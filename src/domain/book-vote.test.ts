@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { backDetail, ballotError, justClosed, nominatedLine, nominatingHelp, nominators, openVotingQuestion, votedLine, winnerLine } from "./book-vote";
+
+const robin = { id: "r", name: "Robin Hale", isAdmin: true };
+const sage = { id: "s", name: "Sage Moss", isAdmin: false };
+const priya = { id: "p", name: "Priya Nair", isAdmin: false };
+const leo = { id: "l", name: "Leo Park", isAdmin: false };
+const club = [robin, sage, priya];
+const by = (id: string | null, from_overlap = false) => ({ nominated_by: id, from_overlap });
+
+describe("who has nominated", () => {
+  it("counts people, not books, and leaves out the club's own and people who left", () => {
+    const { done, waiting } = nominators(club, [by("r"), by("r"), by("s", true), by("gone"), by(null)]);
+    expect(done.map((m) => m.id)).toEqual(["r"]);
+    expect(waiting.map((m) => m.id)).toEqual(["s", "p"]);
+  });
+
+  it("names one or two it's waiting on, you included, and no more", () => {
+    expect(nominatedLine(club, [by("r"), by("s")], "r")).toBe("2 of 3 have nominated. Waiting on Priya.");
+    expect(nominatedLine(club, [by("r")], "p")).toBe("1 of 3 has nominated. Waiting on Sage and you.");
+    expect(nominatedLine([...club, leo], [by("r")], "r")).toBe("1 of 4 has nominated.");
+    expect(nominatedLine(club, [], "r")).toBe("Nobody has nominated yet.");
+    expect(nominatedLine(club, club.map((m) => by(m.id)), "r")).toBe("Everyone has nominated.");
+  });
+});
+
+it("says who opens voting", () => {
+  expect(nominatingHelp(2, club, "s")).toBe("Suggest up to 2 books. Voting starts when Robin opens it.");
+  expect(nominatingHelp(1, [robin, { ...sage, isAdmin: true }, priya], "p")).toBe("Suggest up to 1 book. Voting starts when Robin or Sage opens it.");
+  expect(nominatingHelp(2, club, "r")).toBe("Suggest up to 2 books. Open voting when everyone's had a turn.");
+  expect(nominatingHelp(2, [robin, sage, leo].map((m) => ({ ...m, isAdmin: true })), "p")).toBe("Suggest up to 2 books. Voting starts when an admin opens it.");
+});
+
+it("asks before voting opens, saying who hasn't had a turn", () => {
+  const back = "Nobody can add books while voting is open, but you can go back to nominations.";
+  expect(openVotingQuestion(club, [by("r"), by("s"), by("r")], "r")).toEqual({ question: "Open voting on these 3 books?", detail: `Priya hasn't nominated yet. ${back}` });
+  expect(openVotingQuestion(club, [by("p")], "r")).toEqual({ question: "Open voting on this one book?", detail: `Robin and Sage haven't nominated yet. ${back}`.replace("Robin", "You") });
+  expect(openVotingQuestion(club, [by("s"), by("p")], "r").detail).toBe(`You haven't nominated yet. ${back}`);
+  expect(openVotingQuestion([...club, leo], [by("r")], "r").detail).toBe(`3 people haven't nominated yet. ${back}`);
+  expect(openVotingQuestion(club, club.map((m) => by(m.id)), "r").detail).toBe(back);
+});
+
+it("counts votes", () => {
+  expect([0, 1, 2, 3, 4].map((n) => votedLine(n, 3))).toEqual([
+    "Nobody has voted yet.",
+    "1 of 3 has voted.",
+    "2 of 3 have voted.",
+    "Everyone has voted.",
+    "Everyone has voted.",
+  ]);
+  expect(backDetail(0)).toBe("The books stay, and everyone can add more.");
+  expect(backDetail(1)).toBe("The books stay, and everyone can add more. The 1 vote so far is cleared, since the books can change.");
+  expect(backDetail(2)).toContain("The 2 votes so far are cleared");
+});
+
+it("says why a vote wasn't saved", () => {
+  expect(ballotError("22023")).toBe("The books changed. Check the list, then vote again.");
+  expect(ballotError("42501")).toBe("Voting isn't open right now.");
+  expect(ballotError(undefined)).toBe("Couldn't save your vote. Try again.");
+});
+
+it("says how the book was picked and where it went", () => {
+  expect(winnerLine({ ballots: 3, nominations: 3, place: "upcoming" })).toBe("3 people voted. It's in the club's Up next.");
+  expect(winnerLine({ ballots: 1, nominations: 3, place: "current" })).toBe("1 person voted. The club is reading it now.");
+  expect(winnerLine({ ballots: 0, nominations: 1, place: undefined })).toBe("Chosen without a vote.");
+  expect(winnerLine({ ballots: 0, nominations: 2, place: undefined })).toBe("Closed before anyone voted.");
+});
+
+it("leads with the winner for a week", () => {
+  const now = Date.parse("2026-12-27T12:00:00Z");
+  expect(justClosed("2026-12-21T12:00:00Z", now)).toBe(true);
+  expect(justClosed("2026-12-20T11:00:00Z", now)).toBe(false);
+  expect(justClosed(null, now)).toBe(false);
+});

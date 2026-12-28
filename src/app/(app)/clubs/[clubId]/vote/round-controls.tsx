@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { advanceRoundAction, startRoundAction, type ActivityFormState } from "./actions";
+import { startRoundAction, type ActivityFormState } from "./actions";
 
 /** A book from the club's wishlists to tick. The page draws the row (WishedBook). */
 export interface VoteBook {
@@ -65,24 +65,6 @@ export function StartRoundForm({ clubId, books }: { clubId: string; books: VoteB
               : "Open nominations"}
         </Button>
       </div>
-    </form>
-  );
-}
-
-export function OpenVotingButton({ clubId, roundId }: { clubId: string; roundId: string }) {
-  const [state, action, pending] = useActionState<ActivityFormState, FormData>(
-    (_before, form) => advanceRoundAction(form),
-    {},
-  );
-  return (
-    <form action={action} className="flex flex-col items-start gap-2">
-      <input type="hidden" name="clubId" value={clubId} />
-      <input type="hidden" name="roundId" value={roundId} />
-      <input type="hidden" name="from" value="nominating" />
-      <Button type="submit" size="sm" disabled={pending}>
-        {pending ? "Opening…" : "Open voting"}
-      </Button>
-      {state.error && <Alert tone="danger">{state.error}</Alert>}
     </form>
   );
 }

@@ -105,13 +105,14 @@ struct AudiobookPlayerView: View {
         .sheet(item: $linkingBook) { book in
             if let api { LinkBookSheet(book: book, api: api, library: library) }
         }
-        .confirmationDialog("Remove this audiobook from this \(DeviceName.casual)?", isPresented: $confirmsRemove, titleVisibility: .visible) {
+        .confirmationDialog(current.isBorrowed ? "Remove this audiobook from your files?" : "Remove this audiobook from this \(DeviceName.casual)?", isPresented: $confirmsRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 BookPlaces.shared.remove(current, from: library)
                 dismiss()
             }
         } message: {
-            Text("Its files are deleted from this \(DeviceName.casual).\(current.home.map { " The copy in \($0.kind.yours) stays." } ?? "") Your progress stays in your library.")
+            Text(current.isBorrowed ? BookLending.removeDetail
+                : "Its files are deleted from this \(DeviceName.casual).\(current.home.map { " The copy in \($0.kind.yours) stays." } ?? "") Your progress stays in your library.")
         }
     }
 
@@ -169,7 +170,8 @@ struct AudiobookPlayerView: View {
                     .glassPanel(cornerRadius: 16, padding: 14)
             }
 
-            if isLoaded {
+            // A clubmate's says how long it is once it's open.
+            if isLoaded, player.duration > 0 {
                 chapterButton
                 scrubber
                 transport
@@ -268,15 +270,22 @@ struct AudiobookPlayerView: View {
                 Haptics.tap()
                 player.togglePlay()
             } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .swapsSymbol(player.isPlaying)
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(Theme.primaryInk)
-                    .frame(width: 76, height: 76)
-                    .background(Theme.primary, in: Circle())
+                Group {
+                    if player.isOpening {
+                        ProgressView().tint(Theme.primaryInk)
+                    } else {
+                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                            .swapsSymbol(player.isPlaying)
+                            .font(.system(size: 30, weight: .semibold))
+                            .foregroundStyle(Theme.primaryInk)
+                    }
+                }
+                .frame(width: 76, height: 76)
+                .background(Theme.primary, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+            .accessibilityLabel(player.isOpening ? "Opening" : player.isPlaying ? "Pause" : "Play")
+            .disabled(player.isOpening)
             .frame(maxWidth: .infinity)
             transportButton("goforward.30", size: 28, label: "Forward 30 seconds") { player.skip(by: AudiobookPlayer.skipForwardSeconds) }
             if !player.chapters.isEmpty {
@@ -466,7 +475,7 @@ struct AudiobookPlayerView: View {
                     dismiss()
                 }
             }
-            Button("Remove from this \(DeviceName.casual)", systemImage: "trash", role: .destructive) {
+            Button(current.isBorrowed ? "Remove from your files" : "Remove from this \(DeviceName.casual)", systemImage: "trash", role: .destructive) {
                 confirmsRemove = true
             }
         } label: {

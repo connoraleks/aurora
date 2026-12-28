@@ -37,6 +37,7 @@ import { formatCount } from "@/domain/stats";
 import type { ReaderQuotes } from "@/domain/quotes";
 import { getReaderQuotes } from "@/lib/quotes";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { getMyBorrowing, getMyLending } from "@/lib/lending";
 import { bookcasePalettes } from "@/lib/spine-colors";
 import { PersonMenu } from "./person-menu";
 import { wholePercent } from "@/domain/progress";
@@ -63,8 +64,10 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   preload(guestbook, quotes);
   // Your own page's library card offers to open your page to everyone.
   const ownChoice = viewer?.id === found.id ? createClient().then((supabase) => loadPublicPageChoice(supabase, found.id)) : null;
+  // And what you lend, for the menus of the books in your bookcase.
+  const ownLending = viewer?.id === found.id ? Promise.all([getMyLending(), getMyBorrowing()]) : null;
   // getMyAppTheme and getMySettings are the layout's own reads (cached for this request), so they cost nothing.
-  const [page, space, appTheme, settings, publicPageOn] = await Promise.all([getPerson(username), getProfileSpace(found.id), getMyAppTheme(), getMySettings(), ownChoice]);
+  const [page, space, appTheme, settings, publicPageOn, lends] = await Promise.all([getPerson(username), getProfileSpace(found.id), getMyAppTheme(), getMySettings(), ownChoice, ownLending]);
   if (!page) notFound();
   // The Spines view draws each book in its cover's colors, so it needs the shelf first.
   const palettes =
@@ -226,6 +229,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             pinned={bookcase.pinned}
             profileSettings={isMe ? bookcase : undefined}
             ownDates={isMe ? Object.fromEntries(page.shelf.map((e) => [e.id, e.finished_on])) : undefined}
+            lends={lends ? { lending: lends[0], borrowing: lends[1] } : undefined}
             giveTo={!isMe && friendship?.status === "accepted" ? { username: person.username, firstName: first } : undefined}
             shelfLook={page.shelfLook}
             palettes={palettes}

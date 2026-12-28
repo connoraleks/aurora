@@ -163,6 +163,16 @@ export async function yourPage(page: Page): Promise<string> {
   return (await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "You", exact: true }).getAttribute("href"))!;
 }
 
+/** One asks from the other's page, the other says yes. */
+export async function befriend(asks: Page, says: Page) {
+  await asks.goto(await yourPage(says));
+  await asks.getByRole("button", { name: "Add friend" }).click();
+  await expect(asks.getByRole("button", { name: "Cancel request" })).toBeVisible();
+  await says.goto("/friends");
+  await says.getByRole("listitem").filter({ hasText: "Friend request" }).getByRole("button", { name: "Accept" }).click();
+  await expect(says.getByText("Friend request")).toHaveCount(0);
+}
+
 /** Starts a club and returns its address. */
 export async function startClub(page: Page, name: string): Promise<string> {
   await page.goto("/clubs/new");

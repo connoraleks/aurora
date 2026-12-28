@@ -1,6 +1,13 @@
 import type { Page } from "@playwright/test";
 import { addToLibrary, chooseBook, expect, joinByLink, logPage, pickBook, startClub, test } from "./readers";
 
+/** With two books nominated: opening voting asks first. */
+async function openVoting(admin: Page) {
+  await admin.getByRole("button", { name: "Open voting" }).click();
+  await admin.getByRole("alertdialog", { name: "Open voting on these 2 books?" }).getByRole("button", { name: "Open voting" }).click();
+  await expect(admin.getByRole("button", { name: "Cast my vote" })).toBeVisible();
+}
+
 test("a club comment stays hidden until you reach its place", async ({ reader }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
   const club = await startClub(robin, "Early Birds");
@@ -87,32 +94,52 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await sage.getByLabel(/Search by title/).fill("");
   await wished.click();
   await sage.waitForURL(`**${club}/vote**`);
-  await expect(sage.getByRole("listitem").filter({ hasText: "The Salt Road" })).toContainText("nominated by Sage Tester");
+  await expect(sage.getByRole("listitem").filter({ hasText: "The Salt Road" })).toContainText("Nominated by Sage Tester");
   // Taking out someone else's book asks first, and says whose it is.
   await robin.goto(`${club}/vote`);
   await robin.getByRole("button", { name: "Remove The Salt Road" }).click();
   await expect(robin.getByRole("alertdialog", { name: "Remove The Salt Road?" })).toContainText("Sage Tester nominated it.");
   await robin.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(robin.getByText("Everyone has nominated.")).toBeVisible();
 
-  await robin.getByRole("button", { name: "Open voting" }).click();
-  await expect(robin.getByRole("button", { name: "Cast my vote" })).toBeVisible();
+  // Opening voting asks first, and can be undone: the books stay.
+  await openVoting(robin);
+  await sage.goto(`${club}/vote`);
+  await expect(sage.getByRole("button", { name: "Cast my vote" })).toBeVisible();
+  await robin.getByRole("button", { name: "Back to nominations" }).click();
+  await robin.getByRole("button", { name: "Go back" }).click();
+  await expect(robin.getByRole("button", { name: "Open voting" })).toBeVisible();
+  await expect(robin.getByRole("link", { name: "The Salt Road", exact: true })).toBeVisible();
+  // Taken out and put back in while Sage has the ballot open: it's a new entry on the list.
+  await robin.getByRole("button", { name: "Withdraw" }).click();
+  await expect(robin.getByRole("link", { name: "The Lantern Keeper", exact: true })).toHaveCount(0);
+  await robin.getByRole("link", { name: "Nominate a book" }).click();
+  await pickBook(robin, "The Lantern Keeper", "Nominate");
+  await robin.waitForURL(`**${club}/vote**`);
+  await openVoting(robin);
+  await sage.getByRole("button", { name: "Cast my vote" }).click();
+  await expect(sage.getByText("The books changed. Check the list, then vote again.")).toBeVisible();
+  await expect(sage.getByRole("button", { name: "+ The Lantern Keeper" })).toBeVisible();
+
   // Two books and no votes: nothing to pick a winner from.
-  await robin.getByRole("button", { name: "Close and pick the winner" }).click();
-  await robin.getByRole("button", { name: "Close voting" }).click();
-  await expect(robin.getByText("Nobody has voted yet")).toBeVisible();
+  const closeVoting = async () => {
+    await robin.getByRole("button", { name: "Close voting" }).click();
+    await robin.getByRole("alertdialog", { name: "Close voting and pick the winner?" }).getByRole("button", { name: "Close voting" }).click();
+  };
+  await closeVoting();
+  await expect(robin.getByText("Nobody has voted yet, so there's no winner to pick.")).toBeVisible();
 
   // Both put The Salt Road first, by leaving the other one out.
-  for (const page of [robin, sage]) {
+  for (const [page, count] of [[robin, "1 of 2 has voted."], [sage, "Everyone has voted."]] as const) {
     await page.goto(`${club}/vote`);
     await page.getByRole("button", { name: "Don't rank The Lantern Keeper" }).click();
     await page.getByRole("button", { name: "Cast my vote" }).click();
     await expect(page.getByText("Vote saved.")).toBeVisible();
+    await expect(page.getByText(count)).toBeVisible();
   }
-  // It asks first: the button sits where "Open voting" was.
-  await robin.getByRole("button", { name: "Close and pick the winner" }).click();
-  await robin.getByRole("button", { name: "Close voting" }).click();
-  await expect(robin.getByRole("button", { name: "Close and pick the winner" })).toHaveCount(0);
-  await expect(robin.getByRole("heading", { name: "Last round: Spring pick" })).toBeVisible();
+  await closeVoting();
+  await expect(robin.getByRole("heading", { name: "The Salt Road won" })).toBeVisible();
+  await expect(robin.getByText("2 people voted. The club is reading it now.")).toBeVisible();
   await expect(robin.getByRole("listitem").filter({ hasText: "The Salt Road" }).getByText("Winner")).toBeVisible();
   // The winner is what the club reads next.
   await robin.goto(`${club}/books`);
@@ -171,8 +198,7 @@ test("a club shares its vote, and somebody new sees the books, joins and lands o
   await visitor.waitForURL("**/sign-in?next=**");
 
   await robin.goto(`${club}/vote`);
-  await robin.getByRole("button", { name: "Open voting" }).click();
-  await expect(robin.getByRole("button", { name: "Cast my vote" })).toBeVisible();
+  await openVoting(robin);
   await lee.goto(`/join/${code}`);
   await expect(lee.getByRole("heading", { level: 1, name: "Vote on our next book" })).toBeVisible();
   await lee.getByRole("button", { name: "Join and vote" }).click();

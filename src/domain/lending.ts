@@ -19,6 +19,8 @@ export const REMIND_CHOICES: readonly { days: number | null; label: string }[] =
   { days: 28, label: "4 weeks" },
   { days: null, label: "No date" },
 ];
+/** What a copy starts with when you lend it from its menu. */
+export const REMIND_FIRST = 28;
 /** Two more weeks can be asked for in the last week. */
 export const MORE_TIME_DAYS = 7;
 /** How close the day is before it waits in Social's For you. */
@@ -29,10 +31,12 @@ export const LENDING_COPY = {
   promise: "It is always your book. You say yes to each person, you can ask for it back at any time, and it comes to you before anyone waiting.",
   privateBook: "This book is private, so friends can't see it or borrow it. Turn off Private to lend it.",
   hiddenLibrary: "Your library is set to Only me, so friends won't see this until you share it in Settings.",
-  paperOnly: "For the paper book or comic on your shelf. Files are never lent.",
+  paperOnly: "For the paper book or comic on your shelf, not a file.",
   free: "Out of copyright in the US, so there's no waiting and nothing to give back. Your friend gets a link to the free edition.",
   emptyTitle: "Nothing to borrow yet",
-  empty: "When a friend marks a paper book or comic they'd lend, it stands here. To lend one of yours, open it in your Library, then choose Lend this copy under More.",
+  lentNow: "Friends can now borrow your paper copy",
+  lentHidden: "On your lending shelf. Friends will see it once you share your library.",
+  empty: "When a friend marks a paper book or comic they'd lend, it stands here. To lend one of yours, hold it in your Library, or right-click it, and choose Lend this copy.",
 } as const;
 
 export interface LoanRequest {
@@ -242,6 +246,26 @@ export function lendRowValue(copy: MyCopy | null): string {
   if (copy.kept) return "Yours for now";
   if (copy.waiting.length > 0) return copy.waiting.length === 1 ? `${firstName(copy.waiting[0].person)} asked` : `${copy.waiting.length} waiting`;
   return "Friends can borrow it";
+}
+
+/** "Lend this copy" in the menu behind a book: lend it at once, or see how it's lent. */
+export interface LendMenu {
+  /** On the lending shelf, or out with a friend. */
+  on: boolean;
+  /** The short answer under it. */
+  value: string;
+}
+
+/**
+ * What the menu behind a book of yours offers. Null when there's no paper copy of yours to lend: a
+ * friend's copy, one you only want to read, an ebook or an audiobook. A copy that's already on the
+ * lending shelf keeps its row, whatever it is. A book's own Lend row is there for the rest.
+ */
+export function lendMenu(entry: { id: string; bookId: string; status: string; format: string | null }, lending: MyCopy[], borrowing: Borrowing[]): LendMenu | null {
+  const copy = lending.find((c) => c.user_book_id === entry.id) ?? null;
+  const paper = entry.status !== "want_to_read" && (entry.format ?? "physical") === "physical";
+  if (!copy && (!paper || borrowing.some((b) => b.status === "lent" && b.my_book_id === entry.bookId))) return null;
+  return { on: !!copy && (copy.on || !!copy.loan), value: lendRowValue(copy) };
 }
 
 /** "Priya is 34% in", or "Priya has it" when that's all you may know. */

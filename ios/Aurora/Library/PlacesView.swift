@@ -32,6 +32,7 @@ struct PlacesView: View {
                         .font(.subheadline)
                         .padding(.bottom, 6)
                 }
+                SharedBooksSection()
                 Section {
                     Adding(name: "Home server", detail: "Audiobookshelf, on a computer of your own", symbol: PlaceKind.homeServer.symbol, action: "Connect") { signingIn = true }
                     if places.dropbox.isOffered, places.dropbox.place == nil {
@@ -41,7 +42,7 @@ struct PlacesView: View {
                 } header: {
                     Text("Add a place")
                 } footer: {
-                    Text("Your books stay in your places and your sign-ins stay on this \(DeviceName.model). Book Worms never holds a file, and your clubs can't see them.")
+                    Text("Your books stay in your places and your sign-ins stay on this \(DeviceName.model). Book Worms never holds a file, and your clubs only see a book you share with them.")
                 }
             }
             .themedRows()
@@ -52,7 +53,11 @@ struct PlacesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .usageScreen("Book places")
         .task { await places.refreshIfStale() }
-        .refreshable { await places.refresh(places.keys) }
+        .task { await places.lending.loadShared() }
+        .refreshable {
+            await places.lending.loadShared()
+            await places.refresh(places.keys)
+        }
         .sheet(isPresented: $signingIn) { HomeServerSheet() }
         .sheet(isPresented: $addingDropbox) { DropboxSheet() }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
@@ -99,6 +104,53 @@ struct PlacesView: View {
             .foregroundStyle(Theme.ink)
             .accessibilityLabel("\(action): \(name). \(detail)")
         }
+    }
+}
+
+/// "Books you share": each one, in whichever clubs, and the button that ends it. Also those a club
+/// can't open right now, which its library doesn't show. The website's Settings has the same.
+private struct SharedBooksSection: View {
+    private let lending = BookPlaces.shared.lending
+
+    var body: some View {
+        if !lending.shared.isEmpty || !lending.sharing.isEmpty {
+            Section("Books you share") {
+                ForEach(lending.sharing) { SharingRow(item: $0) }
+                ForEach(lending.shared) { SharedBookRow(book: $0) }
+            }
+        }
+    }
+}
+
+private struct SharedBookRow: View {
+    let book: BookLending.SharedBook
+    @State private var asks = false
+    @State private var isStopping = false
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(book.title).foregroundStyle(Theme.ink)
+                Text(BookLending.sharedText(book)).font(.footnote).foregroundStyle(Theme.inkMuted)
+                if let paused = book.paused { Text(BookLending.pausedText(paused)).font(.footnote).foregroundStyle(Theme.inkMuted) }
+            }
+            .accessibilityElement(children: .combine)
+            Button("Stop sharing") { asks = true }
+                .buttonStyle(.smallPill)
+                .disabled(isStopping)
+                .accessibilityLabel("Stop sharing \(book.title)")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 4)
+        .asksFirst("Stop sharing “\(book.title)”?", isPresented: $asks, confirm: "Stop sharing", message: BookLending.stopDetail) {
+            isStopping = true
+            Task {
+                await perform($problem) { try await BookPlaces.shared.lending.stopSharing(book) }
+                isStopping = false
+            }
+        }
+        .errorAlert($problem)
     }
 }
 
@@ -311,7 +363,7 @@ struct PlaceView: View {
     private func troubleSection(_ trouble: PlaceTrouble) -> some View {
         Section {
             Text(trouble.explained(key.kind)).foregroundStyle(Theme.ink)
-            if trouble == .signedOut, key.kind.keepsItsBooks {
+            if trouble == .signedOut, key.kind == .homeServer || key.kind == .dropbox {
                 AccentButton("Sign in again") { signingIn = true }
             } else if key != .iCloud {
                 AccentButton(isLooking ? "Trying…" : "Try again") { Task { await look() } }
@@ -398,6 +450,7 @@ struct PlaceView: View {
         case .iCloud: "No ebooks or comics yet. The ones you add to Book Worms are kept here."
         case .folder: "No EPUBs or comics in this folder yet."
         case .homeServer: "No books on this server that Book Worms can open."
+        case .loan: "You haven't opened a clubmate's book."
         case .dropbox: "Nothing here yet. In your Dropbox, open Apps, then Book Worms, and put ebooks, comics or audiobooks there. Give an audiobook with several files a folder of its own."
         }
     }
@@ -406,6 +459,7 @@ struct PlaceView: View {
         switch key.kind {
         case .iCloud: "Tap a book to open it. One that isn't on this \(DeviceName.casual) downloads first."
         case .folder: "Tap a book to open it. Its file is copied to this \(DeviceName.casual), so it works offline and stays if you disconnect the folder."
+        case .loan: "Tap a book to open it from its owner's iCloud."
         case .homeServer: "Tap a book to download and open it. Downloaded books work without your server, so get them before you go out. Books you track here find their own file."
         case .dropbox: "Tap a book to download and open it. Add more in your Dropbox, in the Book Worms folder under Apps."
         }

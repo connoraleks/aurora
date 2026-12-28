@@ -14,6 +14,7 @@ recipient into `notifications`:
 | `meeting_new`, `meeting_changed`, `meeting_cancelled` | club members | Meetings |
 | `meeting_reminder` | members who didn't say "can't go", once, within a day of the meeting, and not until six hours after they last heard about it (`meetings.announced_at`: made, or its time or place changed), so a meeting made for tonight isn't followed by a reminder within the hour | Meetings |
 | `round_nominating`, `round_voting`, `poll`, `club_read` | club members | Club news |
+| `nomination_removed` | whoever's book an admin took out of the vote (not the club's own, from the wishlists). An admin going back to nominations sends `round_nominating` again, and unread rows about the earlier step go | Club news |
 | `member_joined` | club owner and admins | Club news |
 | `club_owner` | whoever a club is handed to, or who inherits it when its owner deletes their account; an unread one goes if the club is handed on again | Club news |
 | `friend_request`, `friend_accepted` | the other person | Friends |
@@ -21,6 +22,8 @@ recipient into `notifications`:
 | `loan_request` | the owner of a paper book a friend would like to borrow, once it's theirs to lend | Friends |
 | `loan_lent`, `loan_asked_back`, `loan_due` | whoever asked for or has the book: it's theirs to read, its owner needs it back, it goes back in two days (`queue_loan_reminders()`, one reminder a loan) | Friends |
 | `loan_past_due`, `loan_more_time`, `loan_returned` | the owner: once after the day it was due, when the reader keeps it two more weeks, and when they gave it back | Friends |
+| `file_request` | the owner of a book file shared with a club, when a clubmate asks to take it offline for some days; at most 3 a day from one person, and an unread one goes when it's taken back or answered | Friends |
+| `file_lent`, `file_asked_back` | the clubmate: the owner said yes (a no sends nothing), or would like it back | Friends |
 | `cheer` | whoever was cheered | Cheers |
 
 Rules: never yourself, never across a block, never a comment past your position (spoilers).

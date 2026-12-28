@@ -2,7 +2,8 @@ import SwiftUI
 
 /// One book of the club's library: how you'd open it, and where everyone is (LibraryPanel on the
 /// website). A free book opens for anyone. A book the club is reading opens from your own copy,
-/// wherever you keep it; nobody else sees whether you have one.
+/// wherever you keep it; nobody else sees whether you have one. A book a member lends is borrowed
+/// here (`BorrowCard`), and its owner looks after it here too.
 struct ClubLibraryBookSheet: View {
     let model: ClubLibraryModel
     let bookId: UUID
@@ -25,7 +26,9 @@ struct ClubLibraryBookSheet: View {
     private var read: ClubBook? { model.reads.first { $0.bookId == bookId } }
     /// It's one of the free books.
     private var free: ClubLibraryBook? { model.free.first { $0.id == bookId } }
-    private var book: BookSummary? { read?.book ?? free?.book.summary }
+    /// What a member lends of it.
+    private var lent: [BookLending.File] { model.files(of: bookId) }
+    private var book: BookSummary? { read?.book ?? free?.book.summary ?? lent.first?.book.summary }
     private var entry: ShelfEntry? { shelf.entry(bookId: bookId) }
 
     var body: some View {
@@ -34,13 +37,17 @@ struct ClubLibraryBookSheet: View {
                 if let book {
                     VStack(alignment: .leading, spacing: 16) {
                         header(book)
-                        if let free { freeEditions(free) } else { yourCopies }
+                        if let free { freeEditions(free) } else if hasOwn { yourCopies }
+                        if !lent.isEmpty { BorrowCard(model: model, files: lent, open: { openBook = $0 }, reload: reload) }
+                        if read != nil, free == nil, !hasOwn { yourCopies }
                         inTheClub
-                        Text(free == nil ? ClubLibrary.ownCopyNote : ClubLibrary.freeNote)
-                            .font(.footnote)
-                            .foregroundStyle(Theme.inkMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 4)
+                        if let note {
+                            Text(note)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.inkMuted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 4)
+                        }
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
@@ -76,7 +83,7 @@ struct ClubLibraryBookSheet: View {
         HStack(spacing: 14) {
             BookCoverLink(bookId: book.id, book: book, width: 72)
             VStack(alignment: .leading, spacing: 3) {
-                Text(read.map { $0.status == "current" ? "The club is reading" : "Up next" } ?? "Free for everyone")
+                Text(read.map { $0.status == "current" ? "The club is reading" : "Up next" } ?? (free == nil ? "To borrow" : "Free for everyone"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.inkMuted)
                 BookTitleLink(bookId: book.id, title: book.title, size: 24)
@@ -88,15 +95,22 @@ struct ClubLibraryBookSheet: View {
 
     /// "Mary Shelley · 1818 · You're at 42%".
     private func details(_ book: BookSummary) -> String {
-        let year = read == nil ? free?.book.publishedYear.map(String.init) : nil
+        let year = read == nil ? (free?.book.publishedYear ?? lent.first?.book.publishedYear).map(String.init) : nil
         return [book.authors.joined(separator: ", "), year, ClubLibrary.yourPlaceText(model.mine(bookId))]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     // MARK: How you'd open it
 
-    private var ebook: LocalBook? { entry.flatMap { library.readable(for: $0.id) } }
-    private var audiobook: LocalBook? { entry.flatMap { library.audiobook(for: $0.id) } }
+    /// Your own files. One you borrowed is in `BorrowCard`, with the day it goes back.
+    private var ebook: LocalBook? { entry.flatMap { library.readable(for: $0.id) }.flatMap { $0.isBorrowed ? nil : $0 } }
+    private var audiobook: LocalBook? { entry.flatMap { library.audiobook(for: $0.id) }.flatMap { $0.isBorrowed ? nil : $0 } }
+    private var hasOwn: Bool { ebook != nil || audiobook != nil }
+
+    private var note: String? {
+        if free != nil { return ClubLibrary.freeNote }
+        return read == nil ? nil : ClubLibrary.ownCopyNote
+    }
 
     /// The free ebook and audiobook. One you have already opens from where you keep it.
     private func freeEditions(_ free: ClubLibraryBook) -> some View {
@@ -143,7 +157,7 @@ struct ClubLibraryBookSheet: View {
     /// Your own files of the club's book, or how to get one.
     @ViewBuilder
     private var yourCopies: some View {
-        if ebook != nil || audiobook != nil {
+        if hasOwn {
             BookPageCard(title: "Your copies") {
                 TagBadge(text: "Only you", accent: true)
             } content: {
@@ -288,7 +302,7 @@ struct ClubLibraryBookSheet: View {
 }
 
 /// A way to open a book: what it is, where it is, and its button.
-private struct CopyRow<Action: View>: View {
+struct CopyRow<Action: View>: View {
     let symbol: String
     let title: String
     let detail: String

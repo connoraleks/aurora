@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MORE_ICON, MoreRow } from "@/app/(app)/books/[bookId]/more-list";
+import { BookMenu } from "@/components/book-menu";
 import { AskForItBack, LendForm, LoanButtons } from "@/components/lending";
 import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
@@ -8,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import {
   LENDING_COPY,
+  REMIND_FIRST,
   borrowOffer,
   borrowedLine,
   canHaveMoreTime,
@@ -116,7 +118,7 @@ export async function LendRow({
         <p className="text-sm text-ink-muted">{LENDING_COPY.privateBook}</p>
       ) : (
         <>
-          <LendForm copy={copyId} bookId={bookId} on={copy?.on ?? false} days={copy?.on ? copy.remind_days : 28} note={copy?.note ?? ""} waiting={waiting.length} />
+          <LendForm copy={copyId} bookId={bookId} on={copy?.on ?? false} days={copy?.on ? copy.remind_days : REMIND_FIRST} note={copy?.note ?? ""} waiting={waiting.length} />
           {libraryHidden && <p className="text-sm text-ink-muted">{LENDING_COPY.hiddenLibrary}</p>}
         </>
       )}
@@ -209,9 +211,11 @@ export function LoanInboxList({ items, today }: { items: LoanInboxItem[]; today:
         const href = item.kind === "request" ? `/books/${book.id}#lend` : `/books/${item.loan.my_book_id ?? book.id}`;
         return (
           <li key={item.kind === "request" ? item.request.id : item.loan.id} className="flex items-start gap-3 py-3">
-            <Link href={href} className="shrink-0" tabIndex={-1} aria-hidden>
-              <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-10" />
-            </Link>
+            <BookMenu bookId={item.kind === "return" ? (item.loan.my_book_id ?? book.id) : book.id} title={book.title} compact className="shrink-0">
+              <Link href={href} className="block" tabIndex={-1} aria-hidden>
+                <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-10" />
+              </Link>
+            </BookMenu>
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <Link href={href} className="flex flex-col hover:text-accent">
                 <span className="line-clamp-2 text-sm font-semibold text-ink">{book.title}</span>

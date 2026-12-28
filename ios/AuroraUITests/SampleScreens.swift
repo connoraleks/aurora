@@ -38,6 +38,11 @@ extension XCUIApplication {
         Thread.sleep(forTimeInterval: 1)
     }
 
+    /// A button whose label has these words: a cover in the Library, a row of a menu.
+    func button(_ words: String) -> XCUIElement {
+        buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
     /// Anything on screen whose label has these words.
     func text(_ words: String) -> XCUIElement {
         descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch

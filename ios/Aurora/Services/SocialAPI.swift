@@ -603,6 +603,7 @@ struct BookRound: Decodable, Identifiable, Hashable {
     let nominationsPerMember: Int
     let winnerBookId: UUID?
     let createdAt: String
+    let closedAt: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, status
@@ -610,6 +611,7 @@ struct BookRound: Decodable, Identifiable, Hashable {
         case nominationsPerMember = "nominations_per_member"
         case winnerBookId = "winner_book_id"
         case createdAt = "created_at"
+        case closedAt = "closed_at"
     }
 }
 
@@ -658,6 +660,8 @@ struct RoundDetail {
     let nominations: [Nomination]
     let myBallot: [UUID]?
     let results: [RoundResult]
+    /// While voting: how many of the members have. Never who.
+    let voted: Int
 }
 
 struct Poll: Decodable, Identifiable {
@@ -2154,6 +2158,7 @@ extension AuroraAPI {
             .execute()
             .value
         async let ballot: [Ballot] = client.from("round_ballots").select("ranking").eq("round_id", value: id.uuidString).eq("user_id", value: me.uuidString).limit(1).execute().value
+        async let voted = votesIn(round)
         var results: [RoundResult] = []
         if round.status == "closed" {
             do {
@@ -2162,7 +2167,14 @@ extension AuroraAPI {
                 results = []
             }
         }
-        return RoundDetail(round: round, nominations: try await noms, myBallot: (try? await ballot)?.first?.ranking, results: results)
+        return RoundDetail(round: round, nominations: try await noms, myBallot: (try? await ballot)?.first?.ranking, results: results, voted: await voted)
+    }
+
+    private func votesIn(_ round: BookRound) async -> Int {
+        guard round.status == "voting" else { return 0 }
+        struct Params: Encodable { let p_round: UUID }
+        let count: Int? = try? await client.rpc("round_votes_in", params: Params(p_round: round.id)).execute().value
+        return count ?? 0
     }
 
     /// Opens nominations, with books from the club's wishlists in it or with none. With no name,
@@ -2205,6 +2217,16 @@ extension AuroraAPI {
         }
     }
 
+    /// From voting back to nominations: the books stay, the votes so far don't.
+    func reopenNominations(_ id: UUID) async throws {
+        struct Params: Encodable { let p_round: UUID }
+        do {
+            try await client.rpc("reopen_nominations", params: Params(p_round: id)).execute()
+        } catch is PostgrestError {
+            throw SocialError.message("Couldn't go back to nominations. Try again.")
+        }
+    }
+
     func cancelRound(_ id: UUID, clubId: UUID) async throws {
         try await client.from("book_rounds").delete(returning: .minimal).eq("id", value: id.uuidString).eq("club_id", value: clubId.uuidString).execute()
     }
@@ -2243,8 +2265,8 @@ extension AuroraAPI {
         }
         do {
             try await client.from("round_ballots").upsert(Row(round_id: roundId, ranking: ranking), onConflict: "round_id,user_id", returning: .minimal).execute()
-        } catch {
-            throw SocialError.message("Voting is closed for this round.")
+        } catch let error as PostgrestError {
+            throw SocialError.message(BookVote.ballotError(error.code))
         }
     }
 

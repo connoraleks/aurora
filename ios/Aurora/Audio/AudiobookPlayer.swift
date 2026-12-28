@@ -49,6 +49,8 @@ final class AudiobookPlayer {
     private(set) var isAwayFromPlace = false
     /// Why the book can't play, in the listener's words.
     private(set) var failure: String?
+    /// A clubmate's audiobook is on its way to being open.
+    private(set) var isOpening = false
 
     // MARK: Inside
 
@@ -73,6 +75,13 @@ final class AudiobookPlayer {
     /// The twice-a-second clock. AVPlayer only promises to keep calling while this is held.
     @ObservationIgnored private var clock: Any?
     @ObservationIgnored private var preparing: Task<Void, Never>?
+    /// The copy this needs of a book that is shared in a club, for as long as it is open.
+    @ObservationIgnored private var copy: OpenCopy?
+    @ObservationIgnored private var waiting: Task<Void, Never>?
+    @ObservationIgnored private var lettingGo: Task<Void, Never>?
+    @ObservationIgnored private var remote: RemoteAudio?
+    /// Paused this long, a copy is free for somebody else. Playing takes one again.
+    private static let keepsCopy = Duration.seconds(5 * 60)
 
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var lastSaved = Date.distantPast
@@ -97,8 +106,6 @@ final class AudiobookPlayer {
     private init() {
         let saved = UserDefaults.standard.double(forKey: Self.speedKey)
         speed = saved > 0 ? PlaybackSpeed.clamp(saved) : 1
-        // Files on the phone never need to buffer.
-        player.automaticallyWaitsToMinimizeStalling = false
         clock = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time.seconds) }
         }
@@ -159,13 +166,77 @@ final class AudiobookPlayer {
             return
         }
         stop()
-        guard let fresh = library.book(id: book.id), let audio = fresh.audio, !audio.tracks.isEmpty else {
+        guard let fresh = library.book(id: book.id) else {
             failure = AudiobookImportError.unreadable.localizedDescription
             return
         }
-
         bookId = fresh.id
         title = fresh.title
+        withCopy { $0.load(play: wantsPlay) }
+    }
+
+    /// Does `work` once the book has its copy, at once for one that needs none.
+    private func withCopy(_ work: @escaping (AudiobookPlayer) -> Void) {
+        lettingGo?.cancel()
+        waiting?.cancel()
+        guard let id = bookId, let book, let copy = BookPlaces.shared.lending.copy(for: book) else {
+            isOpening = false
+            return work(self)
+        }
+        self.copy = copy
+        copy.claim(.player) { [weak self] in self?.copyClosed() }
+        guard copy.isWaiting else {
+            isOpening = false
+            return work(self)
+        }
+        isOpening = true
+        waiting = Task { [weak self] in
+            let isOpen = await copy.isReady()
+            guard let self, !Task.isCancelled, self.bookId == id else { return }
+            self.isOpening = false
+            if isOpen { work(self) } else { self.failed(copy.closedWords ?? AudiobookImportError.unreadable.localizedDescription) }
+        }
+    }
+
+    /// Its owner opened it, or the connection was gone for too long.
+    private func copyClosed() {
+        guard bookId != nil, let words = copy?.closedWords else { return }
+        pause()
+        waiting?.cancel()
+        isOpening = false
+        dropItem()
+        copy = nil
+        failed(words)
+    }
+
+    /// A while after it was paused, unless it plays again.
+    private func letGoLater() {
+        guard copy != nil else { return }
+        lettingGo?.cancel()
+        lettingGo = Task { [weak self] in
+            try? await Task.sleep(for: Self.keepsCopy)
+            guard let self, !Task.isCancelled, !self.isPlaying else { return }
+            self.dropItem()
+            self.copy?.release(.player)
+            self.copy = nil
+        }
+    }
+
+    /// Somebody else has a part in this book, so playing it takes a copy.
+    private var isShared: Bool { book.flatMap { BookPlaces.shared.lending.copy(for: $0) } != nil }
+
+    private func dropItem() {
+        clearItemWatch()
+        player.replaceCurrentItem(with: nil)
+        remote = nil
+        isSeeking = false
+    }
+
+    private func load(play wantsPlay: Bool) {
+        guard let library, let fresh = book, let audio = fresh.audio, !audio.tracks.isEmpty else {
+            failed(AudiobookImportError.unreadable.localizedDescription)
+            return
+        }
         author = fresh.authors.isEmpty ? nil : fresh.authors.joined(separator: ", ")
         chapters = audio.chapters
         timeline = AudioTimeline(tracks: audio.tracks)
@@ -202,7 +273,7 @@ final class AudiobookPlayer {
                 if wantsPlay { self.play() }
             }
         } else {
-            if wantsPlay { play() }
+            if wantsPlay { play() } else { letGoLater() }
             preparing = Task { [weak self] in await self?.refreshPlaceMap(for: id, timeout: 20) }
         }
     }
@@ -211,11 +282,15 @@ final class AudiobookPlayer {
     func stop() {
         preparing?.cancel()
         preparing = nil
+        waiting?.cancel()
+        isOpening = false
         guard bookId != nil else { return }
         pause()
         endSession()
-        player.replaceCurrentItem(with: nil)
-        clearItemWatch()
+        dropItem()
+        lettingGo?.cancel()
+        copy?.release(.player)
+        copy = nil
         bookId = nil
         chapters = []
         duration = 0
@@ -226,7 +301,6 @@ final class AudiobookPlayer {
         jumpBack = nil
         isAwayFromPlace = false
         failure = nil
-        isSeeking = false
         syncer = nil
         artwork = nil
         setRemoteCommands(enabled: false)
@@ -255,9 +329,18 @@ final class AudiobookPlayer {
     }
 
     func play() {
-        guard bookId != nil, !isPlaying else { return }
-        if failure != nil {
-            // Try the file again.
+        guard bookId != nil, !isPlaying, !isOpening else { return }
+        // It never got as far as its file.
+        if duration == 0, failure != nil {
+            failure = nil
+            return withCopy { $0.load(play: true) }
+        }
+        withCopy { $0.start() }
+    }
+
+    private func start() {
+        if failure != nil || player.currentItem == nil {
+            // Try the file again, or go back to it.
             failure = nil
             let spot = timeline.locate(position)
             setItem(track: spot.track)
@@ -303,6 +386,7 @@ final class AudiobookPlayer {
         if let current = reading { sessions?.upsert(current) }
         endPresence()
         updateNowPlaying()
+        letGoLater()
     }
 
     func setSpeed(_ rate: Double) {
@@ -405,8 +489,11 @@ final class AudiobookPlayer {
         let target = min(max(0, seconds), duration)
         let spot = timeline.locate(target)
         position = target
-        if spot.track != trackIndex || player.currentItem == nil { setItem(track: spot.track) }
-        seekPlayer(to: spot.offset)
+        // A copy that was let go meanwhile is only asked for again by playing.
+        if copy != nil || !isShared {
+            if spot.track != trackIndex || player.currentItem == nil { setItem(track: spot.track) }
+            seekPlayer(to: spot.offset)
+        }
         updateNowPlaying()
     }
 
@@ -531,6 +618,7 @@ final class AudiobookPlayer {
         endSession()
         endPresence()
         updateNowPlaying()
+        letGoLater()
         // The log is on its way; the stamp lands once nothing covers it.
         Task { [weak self] in
             for _ in 0 ..< 5 {
@@ -637,13 +725,29 @@ final class AudiobookPlayer {
     private func setItem(track: Int) {
         clearItemWatch()
         trackIndex = track
+        remote = nil
+        let files = book.flatMap { BookPlaces.shared.lending.remote($0) }?.files
+        // Files on the phone never need to buffer.
+        player.automaticallyWaitsToMinimizeStalling = files != nil
+        if let files, files.indices.contains(track) {
+            let audio = RemoteAudio(files[track])
+            remote = audio
+            let item = play(audio.asset) { [weak audio] in ErrorText.reason(audio?.problem ?? CloudProblem.notAnswering) }
+            item.preferredForwardBufferDuration = 120
+            return
+        }
         guard let book, let url = library?.trackURL(for: book, track: track), FileManager.default.fileExists(atPath: url.path) else {
             player.replaceCurrentItem(with: nil)
             failed("This audiobook's file is missing from this \(DeviceName.casual). Remove it and import it again.")
             return
         }
         // Exact timing, as at import: chapters and the saved place are measured with it.
-        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        play(AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])) { "This audiobook couldn't be played. The file may be damaged." }
+    }
+
+    /// - Parameter trouble: what to say when it can't be played.
+    @discardableResult
+    private func play(_ asset: AVURLAsset, trouble: @escaping @MainActor () -> String) -> AVPlayerItem {
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = Self.pitchAlgorithm(for: speed)
         itemEnded = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
@@ -653,10 +757,11 @@ final class AudiobookPlayer {
             guard item.status == .failed else { return }
             Task { @MainActor in
                 guard let self, self.player.currentItem === item else { return }
-                self.failed("This audiobook couldn't be played. The file may be damaged.")
+                self.failed(trouble())
             }
         }
         player.replaceCurrentItem(with: item)
+        return item
     }
 
     private func clearItemWatch() {
@@ -667,6 +772,7 @@ final class AudiobookPlayer {
     }
 
     private func failed(_ message: String) {
+        letGoLater()
         failure = message
         isSeeking = false
         if isPlaying {
@@ -797,7 +903,7 @@ final class AudiobookPlayer {
     }
 
     private func audioWasReset() {
-        guard bookId != nil else { return }
+        guard bookId != nil, player.currentItem != nil else { return }
         pause()
         let spot = timeline.locate(position)
         setItem(track: spot.track)

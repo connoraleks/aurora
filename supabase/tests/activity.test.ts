@@ -131,6 +131,114 @@ describe("moving a round on", () => {
   });
 });
 
+describe("a voter who leaves the club", () => {
+  it("takes their vote out of the open round, and leaves closed ones alone", async () => {
+    const [{ id: leaver }] = await db.admin<{ id: string }>("select id from public.profiles where id = $1", [outsider]);
+    const join = () => db.admin("insert into public.club_memberships (club_id, user_id, role) values ($1, $2, 'member')", [clubId, leaver]);
+    const leave = () => db.as(leaver, (q) => q("delete from public.club_memberships where club_id = $1 and user_id = $2", [clubId, leaver]));
+    const ballots = async (round: string) => (await db.admin("select 1 from public.round_ballots where round_id = $1", [round])).length;
+    const voted = async () => {
+      const [round] = await db.as(owner, (q) =>
+        q<{ id: string }>("insert into public.book_rounds (club_id, title, nominations_per_member) values ($1, 'Leaving', 3) returning id", [clubId]),
+      );
+      const picks: string[] = [];
+      for (const t of ["Alpha", "Gamma"]) {
+        picks.push((await db.as(owner, (q) => q<{ id: string }>("insert into public.round_nominations (round_id, book_id) values ($1, $2) returning id", [round.id, books[t]])))[0].id);
+      }
+      await db.as(owner, (q) => q("select public.advance_round($1)", [round.id]));
+      await db.as(leaver, (q) => q("insert into public.round_ballots (round_id, ranking) values ($1, $2)", [round.id, picks]));
+      return round.id;
+    };
+    await join();
+    const closed = await voted();
+    await db.as(owner, (q) => q("select public.advance_round($1)", [closed]));
+    const open = await voted();
+
+    await leave();
+    expect(await ballots(open)).toBe(0);
+    expect(await ballots(closed)).toBe(1);
+    // Nobody has voted, on the page and when it closes.
+    await expect(db.as(owner, (q) => q("select public.advance_round($1)", [open]))).rejects.toThrow(/nobody has voted/);
+    await db.admin("delete from public.book_rounds where id = any($1)", [[open, closed]]);
+  });
+});
+
+describe("back to nominations", () => {
+  type Note = { kind: string; data: Record<string, unknown> };
+  const notes = (user: string, round: string) =>
+    db.admin<Note>(
+      "select kind, data from public.notifications where user_id = $1 and subject_id = $2 order by created_at",
+      [user, round],
+    );
+  const start = async () => {
+    const [round] = await db.as(owner, (q) =>
+      q<{ id: string }>("insert into public.book_rounds (club_id, title, nominations_per_member) values ($1, 'Again', 3) returning id", [clubId]),
+    );
+    return round.id;
+  };
+  const nominate = async (user: string, round: string, title: string) =>
+    (
+      await db.as(user, (q) =>
+        q<{ id: string }>("insert into public.round_nominations (round_id, book_id) values ($1, $2) returning id", [round, books[title]]),
+      )
+    )[0].id;
+  const run = (user: string, fn: string, round: string) => db.as(user, (q) => q<{ s: unknown }>(`select public.${fn}($1) as s`, [round]));
+  const cancel = (round: string) => db.admin("delete from public.book_rounds where id = $1", [round]);
+
+  it("keeps the books, drops the votes, and says so to the club", async () => {
+    const round = await start();
+    const alpha = await nominate(alice, round, "Alpha");
+    await run(owner, "advance_round", round);
+    await db.as(bob, (q) => q("insert into public.round_ballots (round_id, ranking) values ($1, $2)", [round, [alpha]]));
+    // Everyone in the club sees how many have voted, and nobody outside it.
+    expect((await run(alice, "round_votes_in", round))[0].s).toBe(1);
+    expect((await run(outsider, "round_votes_in", round))[0].s).toBe(0);
+
+    await expect(run(alice, "reopen_nominations", round)).rejects.toThrow(/only club admins/);
+    expect((await run(owner, "reopen_nominations", round))[0].s).toBe("nominating");
+    // A second tap changes nothing.
+    expect((await run(owner, "reopen_nominations", round))[0].s).toBe("nominating");
+    expect((await run(alice, "round_votes_in", round))[0].s).toBe(0);
+    await nominate(bob, round, "Gamma");
+
+    // Only the latest step is waiting unread, not one row for each.
+    const told = await notes(alice, round);
+    expect(told.map((n) => n.kind)).toEqual(["round_nominating"]);
+    expect(told[0].data.reopened).toBe(true);
+    const lines = await db.admin<{ type: string }>(
+      "select event ->> 'type' as type from public.messages where event ->> 'title' = 'Again' order by created_at",
+    );
+    expect(lines.map((l) => l.type)).toEqual(["nominating", "voting", "nominating"]);
+    await cancel(round);
+  });
+
+  it("does nothing to a round that's closed", async () => {
+    const round = await start();
+    await nominate(owner, round, "Alpha");
+    await run(owner, "advance_round", round);
+    await run(owner, "advance_round", round);
+    expect((await run(owner, "reopen_nominations", round))[0].s).toBe("closed");
+    await cancel(round);
+  });
+
+  it("tells whoever nominated a book when an admin takes it out, and only then", async () => {
+    const round = await start();
+    const removed = async (user: string) => (await notes(user, round)).filter((n) => n.kind === "nomination_removed");
+    const takeOut = (user: string, id: string) => db.as(user, (q) => q("delete from public.round_nominations where id = $1", [id]));
+
+    await takeOut(owner, await nominate(alice, round, "Alpha"));
+    const [note, ...rest] = await removed(alice);
+    expect(rest).toHaveLength(0);
+    expect(note.data).toMatchObject({ book_title: "Alpha", round_title: "Again", club_name: "Readers", round_status: "nominating" });
+
+    // Withdrawing your own, and the round being canceled, say nothing.
+    await takeOut(bob, await nominate(bob, round, "Beta"));
+    await nominate(bob, round, "Gamma");
+    await db.as(owner, (q) => q("delete from public.book_rounds where id = $1", [round]));
+    expect(await removed(bob)).toHaveLength(0);
+  });
+});
+
 describe("polls", () => {
   it("lets members create and vote, single choice replacing the old vote", async () => {
     const [poll] = await db.as(alice, (q) =>

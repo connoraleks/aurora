@@ -1,0 +1,109 @@
+import { counted, firstName, listed } from "./words";
+
+/**
+ * What a club's book vote says at each step, so everyone can tell where it is, who has had a
+ * turn and what comes next. The iPhone's is ios/Aurora/Domain/BookVote.swift: same words.
+ */
+
+export type VoteStatus = "nominating" | "voting" | "closed";
+export const VOTE_STEPS = ["Nominate", "Vote", "Winner"] as const;
+export const voteStep = (status: VoteStatus): number => ({ nominating: 0, voting: 1, closed: 2 })[status];
+
+export interface VoteMember {
+  id: string;
+  name: string;
+  isAdmin: boolean;
+}
+export interface VoteNomination {
+  nominated_by: string | null;
+  /** The club's, from the wishlists: nobody's turn. */
+  from_overlap: boolean;
+}
+
+/** Named only when it's one or two: a longer list reads like a scolding. */
+const NAMED = 2;
+
+/** Who in the club has nominated something themselves, and who hasn't. */
+export function nominators<M extends VoteMember>(members: readonly M[], nominations: readonly VoteNomination[]): { done: M[]; waiting: M[] } {
+  const ids = new Set(nominations.filter((n) => !n.from_overlap).map((n) => n.nominated_by));
+  return { done: members.filter((m) => ids.has(m.id)), waiting: members.filter((m) => !ids.has(m.id)) };
+}
+
+/** "2 of 3 have nominated. Waiting on Priya." */
+export function nominatedLine(members: readonly VoteMember[], nominations: readonly VoteNomination[], me: string | undefined): string {
+  const { done, waiting } = nominators(members, nominations);
+  if (waiting.length === 0) return "Everyone has nominated.";
+  if (done.length === 0) return "Nobody has nominated yet.";
+  const line = `${done.length} of ${members.length} ${done.length === 1 ? "has" : "have"} nominated.`;
+  if (waiting.length > NAMED) return line;
+  return `${line} Waiting on ${listed(waiting.map((m) => (m.id === me ? "you" : firstName(m.name))))}.`;
+}
+
+/** "Nobody has voted yet.", "1 of 3 has voted.", "Everyone has voted." */
+export function votedLine(voted: number, members: number): string {
+  if (voted <= 0) return "Nobody has voted yet.";
+  if (voted >= members) return "Everyone has voted.";
+  return `${voted} of ${members} ${voted === 1 ? "has" : "have"} voted.`;
+}
+
+/**
+ * Why a vote wasn't saved, by the database's code: it's for a book that's no longer there, or
+ * voting has closed or gone back to nominations.
+ */
+export const BOOKS_CHANGED = "22023";
+export function ballotError(code: string | undefined): string {
+  if (code === BOOKS_CHANGED) return "The books changed. Check the list, then vote again.";
+  if (code === "42501") return "Voting isn't open right now.";
+  return "Couldn't save your vote. Try again.";
+}
+
+/** What to do while nominations are open, and who moves the vote on. */
+export function nominatingHelp(perMember: number, members: readonly VoteMember[], me: string | undefined): string {
+  const admins = members.filter((m) => m.isAdmin);
+  const who = admins.length > NAMED || admins.length === 0 ? "an admin" : listed(admins.map((m) => firstName(m.name)), "or");
+  const next = admins.some((m) => m.id === me) ? "Open voting when everyone's had a turn." : `Voting starts when ${who} opens it.`;
+  return `Suggest up to ${counted(perMember, "book")}. ${next}`;
+}
+
+export const VOTING_HELP = "Put your favorite first. You can change your vote until voting closes.";
+
+/** Before voting opens: what's in it, who hasn't had a turn, and that it can be undone. */
+export function openVotingQuestion(members: readonly VoteMember[], nominations: readonly VoteNomination[], me: string | undefined): { question: string; detail: string } {
+  const { waiting } = nominators(members, nominations);
+  const count = nominations.length;
+  const missing =
+    waiting.length === 0
+      ? ""
+      : waiting.length > NAMED
+        ? `${waiting.length} people haven't nominated yet. `
+        : waiting.length === 1
+          ? waiting[0].id === me
+            ? "You haven't nominated yet. "
+            : `${firstName(waiting[0].name)} hasn't nominated yet. `
+          : `${sentenceStart(listed(waiting.map((m) => (m.id === me ? "you" : firstName(m.name)))))} haven't nominated yet. `;
+  return {
+    question: count === 1 ? "Open voting on this one book?" : `Open voting on these ${count} books?`,
+    detail: `${missing}Nobody can add books while voting is open, but you can go back to nominations.`,
+  };
+}
+
+const sentenceStart = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Before going back: the books stay, the votes don't. */
+export const BACK_QUESTION = "Go back to nominations?";
+export function backDetail(voted: number): string {
+  const votes = voted <= 0 ? "" : voted === 1 ? " The 1 vote so far is cleared, since the books can change." : ` The ${voted} votes so far are cleared, since the books can change.`;
+  return `The books stay, and everyone can add more.${votes}`;
+}
+
+/** "3 people voted. It's in the club's Up next." `place` is where the winner is in the club's books. */
+export function winnerLine({ ballots, nominations, place }: { ballots: number; nominations: number; place: string | undefined }): string {
+  const how = ballots > 0 ? `${ballots} ${ballots === 1 ? "person" : "people"} voted.` : nominations === 1 ? "Chosen without a vote." : "Closed before anyone voted.";
+  const where = place === "current" ? " The club is reading it now." : place === "upcoming" ? " It's in the club's Up next." : "";
+  return how + where;
+}
+
+/** For a week the winner leads the page; after that it's below, as the last round. */
+export function justClosed(closedAt: string | null, now: number = Date.now()): boolean {
+  return closedAt !== null && now - Date.parse(closedAt) < 7 * 86_400_000;
+}

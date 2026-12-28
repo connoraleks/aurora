@@ -24,8 +24,8 @@ export function WishedBook({ book: o, club, lists }: { book: WishlistOverlap; cl
   return (
     <>
       <BookCoverLink book={{ id: o.book_id, title: o.title, authors: o.authors, cover_url: o.cover_url }} className="w-10" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <Link href={`/books/${o.book_id}`} className="truncate font-medium hover:text-accent">
+      <span className="row-words flex flex-col gap-1">
+        <Link href={`/books/${o.book_id}`} className="line-clamp-2 font-medium hover:text-accent">
           {o.title}
         </Link>
         <span className="truncate text-sm text-ink-muted">{o.authors.join(", ")}</span>

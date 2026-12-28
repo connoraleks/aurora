@@ -23,9 +23,9 @@ export function WishedBooks({
   return (
     <ul className={cn("grid grid-cols-1 gap-x-8", !narrow && "lg:grid-cols-2")}>
       {books.map((b) => (
-        <li key={b.book_id} className="flex min-w-0 items-center gap-3 border-b border-line py-3">
+        <li key={b.book_id} className="flex min-w-0 flex-wrap items-center gap-3 border-b border-line py-3">
           <WishedBook book={b} club={club} lists={lists} />
-          {action?.(b)}
+          {action && <span className="ml-auto shrink-0 empty:hidden">{action(b)}</span>}
         </li>
       ))}
     </ul>

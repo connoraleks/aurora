@@ -905,6 +905,7 @@ struct DeleteAccountSheet: View {
             }
             do {
                 try await api.deleteAccount()
+                BookPlaces.shared.lending.leaveCloud()
                 await auth.signOut()
             } catch {
                 self.error = FormError("Couldn't delete your account. Check your connection and try again.")
