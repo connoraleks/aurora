@@ -1,8 +1,10 @@
+import { cardFill, isCustomized, isWashed, pageColors, pagePlain, PRESETS, resolveAccent, softOn, textMode, textTones, type Mode } from "./app-theme";
 import { arrangedSections } from "./arrangement";
 import { authErrorMessage, emailSchema, type AuthAction } from "./auth";
 import type { BookcaseEntry, BookcaseStatus } from "./bookcase";
 import { addDays, dayKey, daysBetween, shortDay, weekday } from "./days";
 import { starterPicture } from "./profile-picture";
+import { DEFAULT_THEME, parseTheme, type PageTheme } from "./profile-space";
 import { amountPercent, percentText, reachPercent, wholePercent } from "./progress";
 import { bookShelfLabel } from "./shelf-label";
 import { displayNameSchema, usernameSchema } from "./usernames";
@@ -123,6 +125,35 @@ interface SignInQuestion {
 const ACTIONS: AuthAction[] = ["send-code", "verify-code", "password"];
 const signIn = (status: number | null, code: string, text = "", actions = ACTIONS): SignInQuestion[] => actions.map((action) => ({ status, code, text, action }));
 
+/** The ready-made themes, and five of somebody's own that are hard to read on or fill the cards. */
+const THEMES: PageTheme[] = [
+  ...PRESETS.map((p) => p.theme),
+  { accent: "custom", accentColor: "#5b8def" },
+  { backdrop: "custom", backdropColor: "#2f6f73" },
+  // Middle gray: neither white nor black text reads easily on it.
+  { backdrop: "custom", backdropColor: "#808080", accent: "custom", accentColor: "#808080" },
+  { backdrop: "custom", backdropColor: "#ffff00", accent: "rose", cards: "accent" },
+  { cards: "custom", cardColor: "#6b4a7a" },
+  { backdrop: "custom", backdropColor: "#2f6f73", accent: "sky", font: "mono", cards: "plain" },
+].map((own) => ({ ...DEFAULT_THEME, ...own }) as PageTheme);
+
+function themeColors(theme: PageTheme) {
+  const inMode = (mode: Mode) => {
+    const plain = pagePlain(theme, mode);
+    return { page: pageColors(theme, mode), bg: plain.bg, raised: plain.raised, card: cardFill(theme, mode), text: textTones(theme, mode), soft: softOn(plain.raised, "#5b8def", mode) };
+  };
+  const accent = resolveAccent(theme);
+  return {
+    customized: isCustomized(theme),
+    washed: isWashed(theme),
+    textMode: theme.backdropColor && textMode(theme.backdropColor),
+    accent: accent && { night: accent.night, paper: accent.paper, page: accent.page },
+    night: inMode("night"),
+    paper: inMode("paper"),
+    onPage: textTones(theme, "page"),
+  };
+}
+
 export const SHARED_CASES: Record<string, SharedCases> = {
   percent: ask("src/domain/progress.ts", [0, 0.4, 0.5, 41.2, 44.6, 99.6, 99.999, 100, 120, -3], (place) => ({
     whole: wholePercent(place),
@@ -232,4 +263,22 @@ export const SHARED_CASES: Record<string, SharedCases> = {
     ],
     starterPicture,
   ),
+
+  "page-theme": ask(
+    "src/domain/profile-space.ts",
+    [
+      {},
+      { backdrop: "rain", accent: "sky", font: "sans", cards: "plain" },
+      { backdrop: "custom", backdropColor: "#2F6F73", accent: "custom", accentColor: "5b8def", cards: "custom", cardColor: " #6b4a7a " },
+      // Words only a newer version knows, and Custom without a color.
+      { backdrop: "volcano", accent: "neon", font: "comic", cards: "glass" },
+      { backdrop: "custom", accent: "custom", cards: "custom" },
+      { backdrop: "custom", backdropColor: "#12345", accent: "custom", accentColor: "red", cards: "custom", cardColor: "#1234567" },
+      // A color kept from before, with something else picked now.
+      { backdrop: "night", backdropColor: "#2f6f73", accent: "lilac", accentColor: "#5b8def", cards: "match", cardColor: "#6b4a7a" },
+    ],
+    parseTheme,
+  ),
+
+  "app-theme": ask("src/domain/app-theme.ts", THEMES, themeColors),
 };
