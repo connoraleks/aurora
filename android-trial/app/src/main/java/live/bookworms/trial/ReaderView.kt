@@ -129,9 +129,11 @@ class ReaderView(context: Context, val name: String, private val start: (ReaderV
         main.post { onMoved?.invoke(p.encode() + (pr?.let { "  %.2f%%".format(it.percent(p)) } ?: "")) }
     }
     @Volatile private var near: Pair<Spot?, Spot?> = null to null
+    @Volatile private var nearTo: Spot? = null
     private fun neighbors() {
         val v = version; val s = spot
-        val n = next(s); val p = previous(s); n?.let { prepare(it) }; p?.let { prepare(it) }; near = p to n
+        val n = next(s); val p = previous(s); n?.let { prepare(it) }; p?.let { prepare(it) }; near = p to n; nearTo = s
+        made.removeAll { it.second != v || it.first !in listOf(s, n, p) } // what the next line lets go of has to be drawn again
         queueEvent { for (k in textures.keys.toList()) if (k.second != v || k.first !in listOf(s, n, p)) GLES30.glDeleteTextures(1, intArrayOf(textures.remove(k)!!), 0) }
         if (progress == null) {
             val t = System.nanoTime(); val b = book!!
@@ -164,12 +166,13 @@ class ReaderView(context: Context, val name: String, private val start: (ReaderV
     private val h get() = height / density
 
     private fun begin(forward: Boolean, kind: String): Turn? {
-        if (turn != null) return null
+        if (turn != null || nearTo != spot) return null
         val other = (if (forward) near.second else near.first) ?: return null
         return Turn(if (forward) spot else other, if (forward) other else spot, forward, kind)
     }
 
     fun tap(forward: Boolean) {
+        if (turn == null && nearTo != null && nearTo != spot) { main.postDelayed({ tap(forward) }, 8); return } // the last turn just landed; its neighbors are on their way
         val t = begin(forward, "tap") ?: return
         t.grabY = h * 0.82f; t.x = if (forward) w else -w; t.y = t.grabY; t.arc = h * 0.05f
         animate(t, if (forward) -w else w, 0.34f, -1f, forward); turn = t; renderMode = RENDERMODE_CONTINUOUSLY
@@ -206,9 +209,9 @@ class ReaderView(context: Context, val name: String, private val start: (ReaderV
     val ready get() = near.second != null && progress != null
 
     private fun landed(t: Turn, now: Long) {
-        turn = null; renderMode = RENDERMODE_WHEN_DIRTY
         val moved = t.forward == t.over
         if (moved) spot = if (t.forward) t.under else t.front
+        turn = null; renderMode = RENDERMODE_WHEN_DIRTY
         val gaps = t.times.zipWithNext { a, b -> (b - a) / 1e6 }
         Log.i(TAG, "turn ${t.kind} ${if (t.forward) "forward" else "back"}: first frame ${"%.1f".format((t.first - t.asked) / 1e6)} ms, ${t.times.size} frames in ${"%.0f".format((now - t.first) / 1e6)} ms, usual gap ${"%.1f".format(gaps.sorted().getOrElse(gaps.size / 2) { 0.0 })} ms, worst ${"%.1f".format(gaps.maxOrNull() ?: 0.0)} ms, our own work ${"%.2f".format(t.drawNs / 1e6 / max(1, t.times.size))} ms a frame")
         requestRender(); if (moved) work.execute { report(); neighbors() }
@@ -233,7 +236,8 @@ class ReaderView(context: Context, val name: String, private val start: (ReaderV
     }
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) = GLES30.glViewport(0, 0, w, h)
 
-    private fun picture(s: Spot) = textures[s to version] ?: textures.entries.lastOrNull { it.key.first == s }?.value
+    private var shown = false
+    private fun picture(s: Spot) = (textures[s to version] ?: textures.entries.lastOrNull { it.key.first == s }?.value).also { if (it != null) shown = true else if (shown) Log.w(TAG, "NO PICTURE of $s") }
     override fun onDrawFrame(gl: GL10?) {
         val now = System.nanoTime(); val bg = look.theme.background
         GLES30.glClearColor(bg.r.toFloat(), bg.g.toFloat(), bg.b.toFloat(), 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
