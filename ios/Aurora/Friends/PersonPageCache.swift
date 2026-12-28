@@ -26,6 +26,12 @@ enum PersonPageCache {
         pages[username.lowercased()]?.page
     }
 
+    /// A profile changed on this phone since it was fetched.
+    static func keep(_ page: PersonPage) {
+        let key = page.person.username.lowercased()
+        pages[key] = (page, pages[key]?.at ?? Date())
+    }
+
     /// Fetches the profile and keeps it. `joinRunning` shares a fetch already under way (the
     /// first load); a reload after a change starts its own.
     static func load(_ username: String, api: AuroraAPI, joinRunning: Bool = true) async -> PersonPage? {

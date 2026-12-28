@@ -226,7 +226,7 @@ struct FavoritesPanelView: View {
     let theme: PageTheme
     let filterProfanity: Bool
     /// A series' books in the bookcase below; nil when the bookcase isn't on the page.
-    var seriesPage: ((String) -> AnyView)?
+    var seriesPage: ((String) -> ProfileStackRoute)?
     var onEdit: () -> Void = {}
     @Environment(\.dynamicTypeSize) private var typeSize
     /// What the catalog said about the authors' photos.
@@ -313,7 +313,7 @@ struct FavoritesPanelView: View {
         CoverGridLayout(minimum: 250, maximum: .infinity, spacing: 16, rowSpacing: 16) {
             ForEach(books.series) { series in
                 if let seriesPage {
-                    NavigationLink { seriesPage(series.key) } label: { seriesRow(series) }
+                    NavigationLink(value: seriesPage(series.key)) { seriesRow(series) }
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens this series")
                 } else {

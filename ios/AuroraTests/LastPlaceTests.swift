@@ -52,6 +52,8 @@ final class LastPlaceTests: XCTestCase {
             PersonRoute(username: "wren"),
             PersonRoute(username: "wren", section: .achievements),
             PersonRoute(username: "wren", section: .guestbook),
+            ProfileStackRoute(username: "wren", stack: .series("earthsea")),
+            ProfileStackRoute(username: "wren", stack: .own(otherId), kind: .comics, layout: .list),
             AuthorRoute(name: "Ursula K. Le Guin", openLibraryKey: "OL31353A"),
             GenreRoute(slug: "fantasy"),
             BuddyReadRoute(id: otherId),
