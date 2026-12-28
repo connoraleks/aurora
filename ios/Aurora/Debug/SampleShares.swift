@@ -9,7 +9,7 @@ import Foundation
 ///     -showcaseLending sharing   the same, and another is on its way to your iCloud
 ///     -showcaseLending allowed   a clubmate said yes to taking their book offline
 ///     -showcaseLending borrowed  you have that book offline
-///     -showcaseLending lentout   both copies of a book you share are offline, on clubmates' phones
+///     -showcaseLending lentout   a book you share is offline, on a clubmate's phone
 ///     -showcaseLending off       the club doesn't lend books
 ///
 /// Without any of them the club lends books and you share none.
@@ -26,6 +26,8 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
         var piece = SharedCopy.piece
         /// What the database says about a book instead of giving a copy of it, or letting it stay open.
         var refuses: [UUID: BookLending.Answer] = [:]
+        /// The copy it gives instead of a taken one: another member's of the same book, and whose.
+        var instead: [UUID: (file: UUID, owner: String)] = [:]
         /// The books that are open, as the database counts them.
         var open: Set<UUID> = []
         /// The books whose owner said yes to taking them offline, and until when that would be.
@@ -64,6 +66,10 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
     func openFile(_ file: UUID, phone: UUID) async throws -> BookLending.Answer {
         try online()
         if let no = now.refuses[file] { return no }
+        if let other = now.instead[file] {
+            lock.withLock { _ = state.open.insert(other.file) }
+            return BookLending.Answer(isOpen: true, address: address(of: other.file), fileId: other.file, owner: other.owner)
+        }
         if !now.saved.contains(file) { lock.withLock { _ = state.open.insert(file) } }
         return BookLending.Answer(isOpen: true, address: address(of: file))
     }
@@ -102,14 +108,14 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
     func shareFile(_ book: BookLending.Sharing, at address: URL) async throws {
         try online()
         lock.withLock {
-            let new = BookLending.Lent(fileId: UUID(), cloudKey: book.key, bookId: book.bookId, format: book.format, copies: book.copies, readers: [])
+            let new = BookLending.Lent(fileId: UUID(), cloudKey: book.key, bookId: book.bookId, format: book.format, readers: [])
             state.mine.lent = state.mine.lent.filter { $0.bookId != book.bookId || $0.format != book.format } + [new]
         }
     }
 
     func sharedBooks() async throws -> [BookLending.SharedBook] {
         try online()
-        return now.mine.lent.map { .init(id: $0.fileId, title: "Dune", format: $0.format, copies: $0.copies, clubs: ["The Night Owls"], paused: nil) }
+        return now.mine.lent.map { .init(id: $0.fileId, title: "Dune", format: $0.format, clubs: ["The Night Owls"], paused: nil) }
     }
 
     func stopSharing(file: UUID, clubId: UUID?) async throws {
@@ -204,7 +210,7 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
 
     /// Your own book, going to your iCloud.
     private static let onItsWay = BookLending.Sharing(id: ShowcaseFixtures.id(987), key: ShowcaseFixtures.id(988), file: ShowcaseBook.id, title: ShowcaseFixtures.lanternTitle,
-                                                      clubId: ShowcaseFixtures.club, bookId: ShowcaseFixtures.lantern, format: .ebook, copies: 1)
+                                                      clubId: ShowcaseFixtures.club, bookId: ShowcaseFixtures.lantern, format: .ebook)
 
     /// Ana's book, and this phone.
     private static let salt = ShowcaseFixtures.id(982), phone = ShowcaseFixtures.id(986)
@@ -215,7 +221,6 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
         var isOffline = SampleShares.wanted == "borrowed"
         /// What you asked Ana, and her answer.
         var request: [String: Any]? = SampleShares.wanted == "allowed" ? ["days": 3, "status": "allowed"] : nil
-        var copies = 2
         /// What Priya asks you.
         var isAsked = SampleShares.wanted != "lentout"
         var priyaHasIt = false
@@ -236,8 +241,7 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
         func reader(_ user: UUID, _ name: String, offline days: Double? = nil) -> [String: Any] {
             ["user_id": F.s(user), "name": name, "offline_until": days.map(F.ahead) ?? NSNull(), "wanted": false]
         }
-        var mine = wanted == "lentout" ? [reader(F.leo, "Leo Martins", offline: 2), reader(F.ana, "Ana Reyes", offline: 6)] : [reader(F.leo, "Leo Martins")]
-        if shelf.priyaHasIt { mine.append(reader(F.priya, "Priya Shah", offline: 3)) }
+        let mine = [shelf.priyaHasIt ? reader(F.priya, "Priya Shah", offline: 3) : reader(F.leo, "Leo Martins", offline: wanted == "lentout" ? 2 : nil)]
 
         func open(_ hasAddress: Bool) -> [String: Any] { ["open": true, "url": hasAddress ? front + salt.uuidString : NSNull()] }
 
@@ -246,7 +250,7 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
             var answer: [String: Any] = ["can_lend": wanted != "off", "offline": [Any](), "lent": [Any]()]
             if isMine {
                 answer["lent"] = [[
-                    "file_id": F.s(F.id(984)), "cloud_key": F.s(F.id(981)), "book_id": F.s(F.ember), "format": "ebook", "copies": shelf.copies, "readers": mine,
+                    "file_id": F.s(F.id(984)), "cloud_key": F.s(F.id(981)), "book_id": F.s(F.ember), "format": "ebook", "readers": mine,
                 ] as [String: Any]]
             }
             if shelf.isOffline { answer["offline"] = [["file_id": F.s(salt), "phone": F.s(phone), "until": myDays, "keep": true] as [String: Any]] }
@@ -254,25 +258,32 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
         case "my_shared_books":
             guard isMine, !shelf.hasStopped else { return [Any]() }
             return [
-                ["id": F.s(F.id(984)), "title": F.book(F.ember)["title"] ?? "", "format": "ebook", "copies": shelf.copies, "clubs": ["The Night Owls"], "paused": NSNull()] as [String: Any],
-                ["id": F.s(F.id(985)), "title": F.book(F.tide)["title"] ?? "", "format": "audiobook", "copies": 1, "clubs": ["Sunday Mysteries", "The Night Owls"], "paused": "private"] as [String: Any],
+                ["id": F.s(F.id(984)), "title": F.book(F.ember)["title"] ?? "", "format": "ebook", "clubs": ["The Night Owls"], "paused": NSNull()] as [String: Any],
+                ["id": F.s(F.id(985)), "title": F.book(F.tide)["title"] ?? "", "format": "audiobook", "clubs": ["Sunday Mysteries", "The Night Owls"], "paused": "private"] as [String: Any],
             ]
         case "club_book_files":
             guard wanted != "off" else { return ["can_lend": false, "files": [Any]()] as [String: Any] }
-            func file(_ id: UUID, _ book: UUID, _ format: String, by owner: UUID, copies: Int, readers: [[String: Any]]) -> [String: Any] {
+            func file(_ id: UUID, _ book: UUID, _ format: String, by owner: UUID, readers: [[String: Any]]) -> [String: Any] {
                 [
-                    "id": F.s(id), "format": format, "copies": copies, "free": max(0, copies - readers.count), "owner_id": F.s(owner), "shared_at": F.ago(minutes: 600),
+                    "id": F.s(id), "format": format, "free": readers.isEmpty, "owner_id": F.s(owner), "shared_at": F.ago(minutes: 600),
                     "readers": readers, "my_request": NSNull(), "requests": NSNull(),
                     "book": F.book(book).merging(["published_year": NSNull()] as [String: Any]) { _, new in new },
                 ]
             }
-            var anas = file(salt, F.salt, "ebook", by: F.ana, copies: 1, readers: shelf.isOffline ? [reader(F.me, "You", offline: 2.5)] : [])
+            var anas = file(salt, F.salt, "ebook", by: F.ana, readers: shelf.isOffline ? [reader(F.me, "You", offline: 2.5)] : [])
             if let request = shelf.request { anas["my_request"] = request }
-            var files = [anas, file(F.id(983), F.tide, "audiobook", by: F.priya, copies: 2, readers: [reader(F.leo, "Leo Martins"), reader(F.ana, "Ana Reyes", offline: 3)])]
+            // Each member who shares a book adds a copy of it.
+            var files = [
+                anas,
+                file(F.id(989), F.salt, "ebook", by: F.leo, readers: [reader(F.priya, "Priya Shah")]),
+                file(F.id(983), F.tide, "audiobook", by: F.priya, readers: [reader(F.leo, "Leo Martins")]),
+                file(F.id(990), F.tide, "audiobook", by: F.leo, readers: [reader(F.ana, "Ana Reyes", offline: 3)]),
+            ]
             if isMine {
-                var ember = file(F.id(984), F.ember, "ebook", by: F.me, copies: shelf.copies, readers: mine)
+                var ember = file(F.id(984), F.ember, "ebook", by: F.me, readers: mine)
                 ember["requests"] = shelf.isAsked ? [["id": F.s(F.id(991)), "user_id": F.s(F.priya), "name": "Priya Shah", "days": 3] as [String: Any]] : [Any]()
                 files.append(ember)
+                if wanted != "lentout" { files.append(file(F.id(992), F.ember, "ebook", by: F.ana, readers: [])) }
             }
             return ["can_lend": true, "files": files] as [String: Any]
         case "open_book_file": return open(isSalt)
@@ -293,9 +304,6 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
         case "answer_offline_request":
             shelf.isAsked = false
             shelf.priyaHasIt = params["p_yes"] as? Bool == true
-            return NSNull()
-        case "set_shared_copies":
-            if let new = params["p_copies"] as? Int { shelf.copies = new }
             return NSNull()
         case "share_book_file": return F.s(F.id(985))
         case "stop_sharing_file":

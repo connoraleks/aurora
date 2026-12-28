@@ -1,6 +1,6 @@
 /**
- * What the database answers about lending book files (20270405000200_book_file_lending.sql), checked
- * as it arrives. Apart from book-lending.ts, so the words can go to the browser without zod.
+ * What the database answers about lending book files (20270405000200_book_file_lending.sql,
+ * 20270405000400_one_copy_each.sql), checked as it arrives. Apart from book-lending.ts, so the words can go to the browser without zod.
  */
 
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { z } from "zod";
 export const FILE_FORMATS = ["ebook", "comic", "audiobook"] as const;
 export type FileFormat = (typeof FILE_FORMATS)[number];
 
-/** Somebody who has a copy: open right now, or on their phone until a day. No name when you may not see what they read. */
+/** Who has it: open right now, or on their phone until a day. No name when you may not see what they read. */
 const readerSchema = z.object({ user_id: z.string().nullable(), name: z.string().nullable(), offline_until: z.string().nullable(), wanted: z.boolean() });
 export type FileReader = z.infer<typeof readerSchema>;
 
@@ -19,8 +19,8 @@ export type OfflineRequest = z.infer<typeof requestSchema>;
 const fileSchema = z.object({
   id: z.string(),
   format: z.enum(FILE_FORMATS),
-  copies: z.number(),
-  free: z.number(),
+  /** Nobody has it. */
+  free: z.boolean(),
   owner_id: z.string(),
   readers: z.array(readerSchema),
   /** What you asked its owner, and their answer. */
@@ -35,7 +35,7 @@ const fileSchema = z.object({
     cover_url: z.string().nullable(),
   }),
 });
-/** A member's book the club may open. */
+/** A member's book the club may open: one copy. The others' of the same book are files of their own (`sharedCopies`). */
 export type ClubFile = z.infer<typeof fileSchema>;
 
 const clubFilesSchema = z.object({ can_lend: z.boolean(), files: z.array(fileSchema) });
@@ -56,7 +56,6 @@ const sharedBookSchema = z.object({
   id: z.string(),
   title: z.string(),
   format: z.enum(FILE_FORMATS),
-  copies: z.number(),
   clubs: z.array(z.string()),
   /** Why no club can open it right now: you keep it private, or lending is off. */
   paused: z.enum(["private", "off"]).nullable(),

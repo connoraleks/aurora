@@ -48,11 +48,8 @@ final class ClubLibraryModel {
         copies.first { $0.bookId == bookId && $0.userId == me }
     }
 
-    /// The files of a book that can be borrowed, the one you have first.
-    func files(of bookId: UUID) -> [BookLending.File] {
-        let found = lending.files.filter { $0.book.id == bookId }
-        return found.filter { BookLending.hasIt($0, me: me) != nil } + found.filter { BookLending.hasIt($0, me: me) == nil }
-    }
+    /// The files of a book that can be borrowed: a copy each.
+    func files(of bookId: UUID) -> [BookLending.File] { lending.files.filter { $0.book.id == bookId } }
 
     /// The books to borrow, each once, newest first.
     var toBorrow: [BookLending.File.Book] {

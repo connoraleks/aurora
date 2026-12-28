@@ -1,4 +1,4 @@
-import { addToLibrary, expect, logPage, test, yourPage } from "./readers";
+import { addToLibrary, befriend, expect, logPage, test, yourPage } from "./readers";
 
 test("friends see each other's reading only once the request is accepted", async ({ reader }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
@@ -80,4 +80,28 @@ test("blocking a friend asks first, from their page and from the chat", async ({
   await robin.waitForURL("**/friends");
   await robin.goto(sagesPage);
   await expect(robin.getByRole("main").getByText("Sage Tester")).toHaveCount(0);
+});
+
+test("a suggestion you're not interested in can be brought back", async ({ reader }) => {
+  const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
+  await befriend(robin, sage);
+  // Loved by a friend: Discover shows it.
+  await addToLibrary(sage, "The Lantern Keeper");
+  await sage.getByRole("button", { name: "I finished it" }).click();
+  await expect(sage.getByRole("button", { name: "Status: Finished. Change" })).toBeVisible();
+  const five = sage.getByRole("radio", { name: "5 stars", exact: true });
+  await five.click();
+  await expect(five).toBeChecked();
+  await sage.waitForLoadState("networkidle");
+
+  await robin.goto("/shelf/discover");
+  const options = robin.getByRole("button", { name: "More options for The Lantern Keeper" });
+  // The card starts under the phone's tab bar, and a scroll closes an open menu: bring it up first.
+  await options.first().evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await options.first().click();
+  await robin.getByRole("menuitem", { name: /Not interested/ }).click();
+  await expect(robin.getByText("It won't be suggested again.")).toBeVisible();
+  await expect(options).toHaveCount(0);
+  await robin.getByRole("button", { name: "Undo" }).click();
+  await expect(options.first()).toBeVisible();
 });

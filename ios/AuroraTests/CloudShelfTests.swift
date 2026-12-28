@@ -106,6 +106,17 @@ final class CloudShelfTests: XCTestCase {
         XCTAssertEqual(try decoder.decode(CloudRecord.self, from: encoder.encode(kept)), kept)
     }
 
+    /// Which cover shows goes with the link, so the book looks the same on every device.
+    func testARecordSaysWhetherTheBookKeepsItsCover() {
+        var emma = book("Emma", path: "Emma.epub")
+        XCTAssertNil(record(emma, path: "Emma.epub").keepsShelfCover)
+        emma.keepsShelfCover = true
+        XCTAssertEqual(record(emma, path: "Emma.epub").keepsShelfCover, true)
+        var own = book("Emma")
+        own.takeLink(of: emma)
+        XCTAssertEqual(own.keepsShelfCover, true)
+    }
+
     func testADownloadedFileKeepsWhatTheReaderDid() {
         let file = CloudFile(path: "Saga 1.cbz", size: 10)
         var away = LocalBook(away: file, record: nil)

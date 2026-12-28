@@ -111,14 +111,14 @@ struct LendingShelfView: View {
     private var empty: some View {
         VStack(alignment: .leading, spacing: 12) {
             EmptyNote(Lending.emptyTitle, detail: Lending.empty)
-            Button("Open your Library") { links.pending = .shelf }.buttonStyle(.pillSecondary)
+            Button("Open your Library") { links.go(.shelf) }.buttonStyle(.pillSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
     }
 
     private var yours: some View {
-        Button { links.pending = .lendingShelf } label: {
+        Button { links.go(.lendingShelf) } label: {
             HStack(spacing: 8) {
                 Image(systemName: LendingSymbol.name).accessibilityHidden(true)
                 Text("\(Bookcase.countLabel(shelf.lending.count)) of yours on your own lending shelf")

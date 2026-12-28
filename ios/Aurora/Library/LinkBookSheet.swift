@@ -274,7 +274,8 @@ struct LinkBookSheet: View {
     }
 
     private func link(to entry: ShelfEntry) {
-        library.link(book.id, to: entry, api: api)
+        // Added from this file just now, unless the library had the book all along.
+        library.link(book.id, to: entry, isNew: !shelf.contains { $0.id == entry.id }, api: api)
         dismiss()
     }
 

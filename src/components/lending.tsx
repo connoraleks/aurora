@@ -1,13 +1,15 @@
 "use client";
 
 import { useActionState, useId, useState, useTransition } from "react";
-import { askToBorrowAction, loanAction, setLendingAction, type LoanState } from "@/app/(app)/friends/lending/actions";
+import { askToBorrowAction, loanAction, setLendingAction, undoNotNowAction, type LoanState } from "@/app/(app)/friends/lending/actions";
 import { AskFirst } from "@/components/ui/ask-first";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/error-text";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { SwitchKnob } from "@/components/ui/menu-icons";
-import { LEND_NOTE_MAX, LOAN_MESSAGE_MAX, REMIND_CHOICES } from "@/domain/lending";
+import { showNote } from "@/components/ui/note";
+import { save } from "@/components/ui/save-form";
+import { LENDING_COPY, LEND_NOTE_MAX, LOAN_MESSAGE_MAX, REMIND_CHOICES } from "@/domain/lending";
 
 function Problem({ text }: { text?: string }) {
   if (!text) return null;
@@ -32,7 +34,14 @@ export function LoanButtons({
   /** In a row with other buttons: these wrap with them. */
   inline?: boolean;
 }) {
-  const [state, act, pending] = useActionState<LoanState, FormData>(loanAction, {});
+  const [state, act, pending] = useActionState<LoanState, FormData>(async (prev, form) => {
+    const next = await loanAction(prev, form);
+    // The request leaves the page with this form, so the note says it.
+    if (!next.error && form.get("op") === "not_now") {
+      showNote({ text: LENDING_COPY.saidNotNow, act: { label: "Undo", run: () => save(() => undoNotNowAction(loan, bookId)) } });
+    }
+    return next;
+  }, {});
   return (
     <form action={act} className={inline ? "contents" : "flex flex-wrap items-center gap-2"}>
       <input type="hidden" name="loan" value={loan} />

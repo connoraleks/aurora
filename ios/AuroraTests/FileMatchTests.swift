@@ -4,16 +4,19 @@ import XCTest
 /// Which book a file is: strict when the app decides by itself, loose when the reader chose.
 final class FileMatchTests: XCTestCase {
     private func entry(_ title: String, by authors: [String] = ["Brandon Sanderson"], subtitle: String? = nil, isbn: String? = nil,
-                       status: String = "want_to_read", percent: Double = 0, comic: String? = nil) throws -> ShelfEntry {
+                       status: String = "want_to_read", percent: Double = 0, comic: String? = nil,
+                       cover: String? = nil, ownCover: String? = nil) throws -> ShelfEntry {
         var book: [String: Any] = ["id": UUID().uuidString, "title": title, "authors": authors]
         book["subtitle"] = subtitle
         book["isbn13"] = isbn
         book["comic_kind"] = comic
-        let row: [String: Any] = [
+        book["cover_url"] = cover
+        var row: [String: Any] = [
             "id": UUID().uuidString, "book_id": book["id"]!, "status": status, "progress_percent": percent,
             "review_has_spoilers": false, "moods": [String](), "spoiler_shield": true,
             "updated_at": "2026-12-24T09:00:00Z", "book": book,
         ]
+        row["cover_url"] = ownCover
         return try JSONDecoder().decode(ShelfEntry.self, from: JSONSerialization.data(withJSONObject: row))
     }
 
@@ -174,5 +177,48 @@ final class FileMatchTests: XCTestCase {
         LibraryStore.tie(&dune, to: try entry("Dune", status: "reading", percent: 42))
         XCTAssertNil(dune.pendingShelfPercent)
         XCTAssertEqual(dune.percent, 60)
+    }
+
+    // MARK: Which cover shows
+
+    /// Connor, 2026-12-28: a book he wanted to read changed its cover when he opened its EPUB.
+    func testAddingAFileKeepsTheCoverABookHad() throws {
+        let tracked = try entry("Dune", cover: "https://x/standard.jpg")
+        var dune = file("Dune")
+        LibraryStore.tie(&dune, to: tracked)
+        XCTAssertFalse(dune.showsItsCover(for: tracked))
+        // Until the reader chooses the file's.
+        dune.keepsShelfCover = nil
+        XCTAssertTrue(dune.showsItsCover(for: tracked))
+    }
+
+    func testAFilesCoverShowsWhenTheBookCameFromItOrHadNone() throws {
+        let covered = try entry("Dune", cover: "https://x/standard.jpg"), bare = try entry("Dune")
+        var added = file("Dune"), joined = file("Dune")
+        LibraryStore.tie(&added, to: covered, isNew: true)
+        XCTAssertTrue(added.showsItsCover(for: covered))
+        LibraryStore.tie(&joined, to: bare)
+        XCTAssertTrue(joined.showsItsCover(for: bare))
+    }
+
+    func testAPickOfCoverArtBeatsTheFilesCover() throws {
+        let picked = try entry("Dune", cover: "https://x/standard.jpg", ownCover: "https://x/pick.jpg")
+        var added = file("Dune"), joined = file("Dune")
+        LibraryStore.tie(&added, to: picked, isNew: true)
+        LibraryStore.tie(&joined, to: picked)
+        XCTAssertFalse(added.showsItsCover(for: picked))
+        XCTAssertFalse(joined.showsItsCover(for: picked))
+        // Giving the pick up goes back to what each showed before it.
+        XCTAssertTrue(added.isDefaultCover(for: picked))
+        XCTAssertFalse(joined.isDefaultCover(for: picked))
+    }
+
+    /// Files saved by an older version of the app have no say recorded: they look as they did.
+    func testAFileFromAnOlderVersionStillShowsItsCover() throws {
+        let tracked = try entry("Dune", cover: "https://x/standard.jpg")
+        var dune = file("Dune")
+        dune.shelfEntryId = tracked.id
+        let saved = try JSONDecoder().decode(LocalBook.self, from: JSONEncoder().encode(dune))
+        XCTAssertTrue(saved.showsItsCover(for: tracked))
     }
 }

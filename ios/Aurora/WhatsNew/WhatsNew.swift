@@ -285,7 +285,7 @@ struct WhatsNewListView: View {
                         WhatsNewItemsList(items: day.items) { route in
                             if inSettings, route == .settings { dismiss() }
                             else if route == .makeItYours, let makeItYours { makeItYours() }
-                            else { links.pending = route }
+                            else { links.go(route) }
                         }
                             .onPage()
                             .listRowBackground(Color.clear)
@@ -351,7 +351,7 @@ private struct StartPresenter: ViewModifier {
             }
             .sheet(item: $update, onDismiss: {
                 // Go to the feature once the sheet is gone, so its own sheets can open.
-                if let chosen { links.pending = chosen }
+                if let chosen { links.go(chosen) }
                 chosen = nil
             }) { update in
                 WhatsNewSheet(update: update) { chosen = $0 }

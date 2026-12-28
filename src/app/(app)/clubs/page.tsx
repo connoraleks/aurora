@@ -12,6 +12,7 @@ import { YourBooksBackdrop } from "@/components/your-books-backdrop";
 import { distinctBooks, SocialHero } from "@/components/social-hero";
 import { formatMeetingTime } from "@/domain/meetings";
 import { PendingButton } from "@/components/ui/pending-button";
+import { SaveForm } from "@/components/ui/save-form";
 import { SocialTabs } from "@/components/social-tabs";
 import { inviteSummary, type MyClubInvite } from "@/domain/club-invites";
 import { getMyClubInvites } from "@/lib/club-invites";
@@ -20,7 +21,7 @@ import { getClubCards, getMyClubs } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/cn";
 import { getViewerTimeZone } from "@/lib/time-zone";
-import { joinWithCodeAction, respondToClubInviteAction } from "./actions";
+import { joinWithCodeAction, respondToClubInviteAction, undoDeclineAction } from "./actions";
 
 export const metadata: Metadata = { title: "Clubs" };
 
@@ -80,15 +81,16 @@ function InvitesForYou({ invites }: { invites: MyClubInvite[] }) {
                 <span className="text-sm text-ink-muted">{inviteSummary(invite)}</span>
                 {invite.club_description && <span className="mt-1 line-clamp-2 text-sm text-ink-faint">{invite.club_description}</span>}
               </span>
-              <form action={respondToClubInviteAction} className="flex shrink-0 gap-2">
+              <SaveForm action={respondToClubInviteAction} undo={undoDeclineAction} className="flex shrink-0 gap-2">
                 <input type="hidden" name="inviteId" value={invite.id} />
+                <input type="hidden" name="clubName" value={invite.club_name} />
                 <PendingButton type="submit" name="answer" value="accept" className={buttonClasses({ size: "sm" })}>
                   Join
                 </PendingButton>
                 <PendingButton type="submit" name="answer" value="decline" className={buttonClasses({ size: "sm", variant: "ghost" })}>
                   Decline
                 </PendingButton>
-              </form>
+              </SaveForm>
             </li>
           ))}
       </ul>
@@ -136,7 +138,6 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
             description={clubs.length === 0 ? "Start one for your friends, or join with an invite someone sent you." : "Read together, meet up, and talk it over without spoilers."}
             books={heroBooks}
           />
-          {params.invite === "gone" && <Alert tone="danger">That invite isn&apos;t open any more.</Alert>}
           <InvitesForYou invites={invites} />
           <StartOrJoin failed={badCode} fieldId="invite-code" className={clubs.length > 0 ? "max-lg:hidden" : undefined} />
         </div>

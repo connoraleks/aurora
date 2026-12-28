@@ -15,7 +15,8 @@ import SwiftUI
 /// have, and with a Live Activity in the column (which pushes every button about 60pt down)
 /// four buttons ran into the rail. Library's (+, Filter and View) sit on the page
 /// on every size, and Friends has none (Search finds people), so today every tab root reads
-/// bell, gear. Elsewhere (a top bar) a tab root could keep up to two of its own.
+/// bell, gear; the one place under them is for the arrow back to the tab whose link led here
+/// (TabReturn). Elsewhere (a top bar) a tab root could keep up to two of its own.
 ///
 /// Each button also reports where it ends in the column (`columnToolbarMeasured`), so the
 /// tab rail below can make room when a Live Activity pushes the column's buttons down.
@@ -24,8 +25,15 @@ struct TabRootToolbar<TabButtons: ToolbarContent, Gear: View>: ToolbarContent {
     let bell: () -> Void
     @ViewBuilder let gear: () -> Gear
     @ToolbarContentBuilder let tabButtons: () -> TabButtons
+    @Environment(\.tabBack) private var back
 
     var body: some ToolbarContent {
+        // A link on another tab led here: the arrow back to it, where a page has its Back.
+        if let back {
+            ToolbarItem(placement: .topBarLeading) {
+                TabBackButton(back: back).columnToolbarMeasured("back")
+            }
+        }
         if column {
             shared
             tabButtons()

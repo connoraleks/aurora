@@ -15,6 +15,9 @@ export const UNSAVED_TEXT = {
   detail: "Leave this page and it's gone.",
 } as const;
 
+/** Sent by a form whose save didn't work: its words are still unsaved (components/use-kept-form.ts). */
+export const TEXT_NOT_SAVED = "text-not-saved";
+
 /**
  * Whether following `href` from `current` (both absolute) would take the typed text with it:
  * another page of this site, opened in this tab. A link to a spot on the same page keeps the

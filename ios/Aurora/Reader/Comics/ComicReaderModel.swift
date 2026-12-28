@@ -561,7 +561,8 @@ final class ComicReaderModel {
     // MARK: - Book mode
 
     var author: String? { library.book(id: bookId)?.authors.first }
-    var shelfEntryId: UUID? { library.book(id: bookId)?.shelfEntryId }
+    var shelfEntryId: UUID? { file?.shelfEntryId }
+    var file: LocalBook? { library.book(id: bookId) }
     var coverImage: UIImage? { library.book(id: bookId).flatMap { library.coverImage(for: $0) } }
 
     /// The first page at full screen size, for the closed cover.
