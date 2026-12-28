@@ -101,10 +101,10 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
               ) : (
                 <ol className="flex flex-col divide-y divide-line">
                   {overlaps.map((o, i) => (
-                    <li key={o.match_key} className="flex items-center gap-3 py-3">
+                    <li key={o.match_key} className="flex flex-wrap items-center gap-3 py-3">
                       <span className="w-5 text-sm text-ink-faint tabular-nums">{i + 1}</span>
                       <WishedBook book={o} club={club} lists={sharers.length} />
-                      <span className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="ml-auto flex shrink-0 flex-col items-end gap-1 empty:hidden">
                         {o.in_club ? (
                           <Badge>Club book</Badge>
                         ) : o.nominated ? (

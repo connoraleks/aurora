@@ -157,6 +157,7 @@ struct LendingShelfView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
+                        .bookMenu(bookId: item.book.id, title: item.book.title, author: item.book.authors.first, coverURL: item.book.coverURL)
                         Button("Send") { sending = item }
                             .buttonStyle(.smallPill)
                             .accessibilityLabel("Send \(item.book.title) to a friend")
@@ -204,12 +205,15 @@ private struct FriendCopyTile: View {
     let today: String
 
     var body: some View {
-        if copy.withMe {
-            BookPageLink(bookId: copy.book.id, fromCover: true) { tile }
-        } else {
-            NavigationLink(value: BorrowRoute(copyId: copy.userBookId)) { tile.contentShape(Rectangle()) }
-                .buttonStyle(.plain)
+        Group {
+            if copy.withMe {
+                BookPageLink(bookId: copy.book.id, fromCover: true) { tile }
+            } else {
+                NavigationLink(value: BorrowRoute(copyId: copy.userBookId)) { tile.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+            }
         }
+        .bookMenu(bookId: copy.book.id, title: copy.book.title, author: copy.book.authors.first, coverURL: copy.book.coverURL)
     }
 
     private var tile: some View {
@@ -287,6 +291,7 @@ struct BorrowCopyView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .bookMenu(bookId: copy.book.id, title: copy.book.title, author: copy.book.authors.first, coverURL: copy.book.coverURL)
     }
 
     /// Who has it now, then everyone waiting, in order.

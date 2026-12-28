@@ -57,7 +57,6 @@ public struct ChapterDOM {
 
 /// An opened EPUB: metadata, reading order, contents, and access to its resources.
 public final class EPUBDocument: @unchecked Sendable {
-    public let url: URL
     public let metadata: EPUBMetadata
     public let readingOrder: [EPUBResource]
     public let tableOfContents: [TOCEntry]
@@ -75,16 +74,23 @@ public final class EPUBDocument: @unchecked Sendable {
     private let images = NSCache<NSString, PlatformImage>()
 
     public static func open(url: URL) throws -> EPUBDocument {
-        try EPUBDocument(url: url)
+        guard let zip = try? ZipContainer(url: url) else { throw EPUBError.notAZip }
+        return try EPUBDocument(zip: zip) { fileHashKey(url: url) }
     }
 
-    private init(url: URL) throws {
-        self.url = url
+    /// A book that isn't a file on this device. It has the same `bookKey` as its file would.
+    public static func open(source: any ByteSource) throws -> EPUBDocument {
+        let zip: ZipContainer
         do {
-            zip = try ZipContainer(url: url)
-        } catch {
+            zip = try ZipContainer(source: source)
+        } catch is ZipContainerError {
             throw EPUBError.notAZip
         }
+        return try EPUBDocument(zip: zip) { hashKey(head: (try? source.read(0 ..< min(1 << 20, source.size))) ?? Data(), size: UInt64(source.size)) }
+    }
+
+    private init(zip: ZipContainer, hashKey: () -> String) throws {
+        self.zip = zip
         guard let containerData = try? zip.data(at: "META-INF/container.xml") else { throw EPUBError.missingContainer }
         guard let packagePath = try? ContainerParser.packagePath(from: containerData),
               let packageData = try? zip.data(at: packagePath),
@@ -126,7 +132,7 @@ public final class EPUBDocument: @unchecked Sendable {
         if let identifier = package.uniqueIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines), !identifier.isEmpty {
             bookKey = identifier
         } else {
-            bookKey = Self.fileHashKey(url: url)
+            bookKey = hashKey()
         }
     }
 
@@ -134,7 +140,10 @@ public final class EPUBDocument: @unchecked Sendable {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return "sha256:" + url.lastPathComponent }
         defer { try? handle.close() }
         let head = (try? handle.read(upToCount: 1 << 20)) ?? Data()
-        let size = (try? handle.seekToEnd()) ?? UInt64(head.count)
+        return hashKey(head: head, size: (try? handle.seekToEnd()) ?? UInt64(head.count))
+    }
+
+    private static func hashKey(head: Data, size: UInt64) -> String {
         var hasher = SHA256()
         hasher.update(data: head)
         hasher.update(data: Data(String(size).utf8))

@@ -4,24 +4,28 @@ import SwiftUI
 struct SectionCard<Trailing: View, Content: View>: View {
     let title: String
     var subtitle: String?
+    /// Over the title, the card's whole width: the steps of a vote.
+    var above: AnyView?
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // At accessibility sizes the header action goes under the title ("Choose a book"
-            // was squeezed beside it and broke mid-word).
-            SectionHeaderRow {
-                VStack(alignment: .leading, spacing: 2) {
+            above
+            VStack(alignment: .leading, spacing: 2) {
+                // At accessibility sizes the header action goes under the title ("Choose a book"
+                // was squeezed beside it and broke mid-word).
+                SectionHeaderRow {
                     Text(title).font(Theme.display(22)).foregroundStyle(Theme.ink)
                         // A one-word title shrinks to fit rather than breaking ("Leaderboa/rd").
                         .lineLimit(title.contains(" ") ? nil : 1)
                         .minimumScaleFactor(title.contains(" ") ? 1 : 0.6)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Theme.inkFaint) }
+                } trailing: {
+                    trailing()
                 }
-            } trailing: {
-                trailing()
+                // Under the row, not in it: a long one would push the action under the title.
+                if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Theme.inkFaint) }
             }
             content()
         }
@@ -31,8 +35,8 @@ struct SectionCard<Trailing: View, Content: View>: View {
 }
 
 extension SectionCard where Trailing == EmptyView {
-    init(title: String, subtitle: String? = nil, @ViewBuilder content: @escaping () -> Content) {
-        self.init(title: title, subtitle: subtitle, trailing: { EmptyView() }, content: content)
+    init(title: String, subtitle: String? = nil, above: AnyView? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title: title, subtitle: subtitle, above: above, trailing: { EmptyView() }, content: content)
     }
 }
 

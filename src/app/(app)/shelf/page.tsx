@@ -138,6 +138,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             sort={sort}
             shelfId={openShelf}
             loans={loans}
+            lends={{ lending, borrowing }}
             estimates={stats?.estimates}
             today={stats?.today}
             lead={<LibraryTabs active="books" flush />}

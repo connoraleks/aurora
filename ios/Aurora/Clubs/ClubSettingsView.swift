@@ -146,7 +146,7 @@ struct ClubSettingsView: View {
                     guard let startsAt, startsAt != .room || room != nil else { return }
                     // Once the form has laid out, or the jump lands short.
                     try? await Task.sleep(for: .milliseconds(350))
-                    Motion.run { proxy.scrollTo(startsAt, anchor: startsAt == .room ? UnitPoint(x: 0.5, y: 0.12) : .center) }
+                    Motion.run { proxy.scrollTo(startsAt, anchor: startsAt == .room ? .top : .center) }
                 }
             }
             .themedForm()

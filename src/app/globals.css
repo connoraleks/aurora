@@ -459,6 +459,15 @@ select:not([multiple], [size]) {
 }
 
 /*
+ * A row's words in a row that wraps (flex-wrap): the buttons after them drop to their own line
+ * before a title loses the room to be read. 6rem is what sits before the words: a cover, a number.
+ */
+@utility row-words {
+  flex: 1 1 min(10rem, 100% - 6rem);
+  min-width: 0;
+}
+
+/*
  * Opt a control into the 44px touch pad by hand (see the base rule "Touch screens" above):
  * for links that aren't laid out as a box, such as a text link in a card header.
  * `tap-target-y` pads only up and down, for controls packed side by side (the half stars).

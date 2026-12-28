@@ -179,7 +179,8 @@ enum CloudShelf {
         var plan = Plan()
         let listed = Dictionary(files.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
         var claimed = Set(books.compactMap(\.cloudPath).filter { listed[$0] != nil })
-        let mine = books.filter { !$0.isAudio }
+        // Never somebody else's book, which goes back.
+        let mine = books.filter { !$0.isAudio && !$0.isBorrowed }
 
         for book in mine {
             guard let path = book.cloudPath, listed[path] == nil else { continue }

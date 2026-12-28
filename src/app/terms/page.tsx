@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Terms of Use" };
 
-const updated = "December 15, 2026";
+const updated = "December 27, 2026";
 
 /** Terms of Use and community rules. People agree to these when they sign in (web and iPhone). */
 export default function TermsPage() {
@@ -13,7 +13,7 @@ export default function TermsPage() {
     <LegalPage title="Terms of Use" updated={updated}>
       <Section title="The short version">
         Book Worms is a place to read with friends. Be kind, don&rsquo;t post anything abusive or illegal, and
-        don&rsquo;t share book files. By creating an account or signing in you agree to these terms and to our{" "}
+        only share books you have the right to share. By creating an account or signing in you agree to these terms and to our{" "}
         <Link href="/privacy" className="underline underline-offset-4">Privacy Policy</Link>.
       </Section>
 
@@ -53,14 +53,19 @@ export default function TermsPage() {
 
       <Section title="Books and files">
         Book files you open in the app stay on your device and in the places you connect: your own iCloud, your home
-        server, your Dropbox or a folder you choose. Book Worms never gets them and never shares them with anyone. Only open files you have the right to use. Book details and covers come from public catalogs and belong to their
+        server, your Dropbox or a folder you choose. Book Worms never gets them. Only open files you have the right to use. Book details and covers come from public catalogs and belong to their
         owners.
+        <p className="mt-2">
+          You can choose to share a book with a club. The app then keeps a copy in your own iCloud, and the club&rsquo;s members can read it from there. You decide what to share, and you&rsquo;re responsible for it: share only books you have
+          the right to lend, and no more copies at once than you own. If you borrow a book, use the app to read it, and don&rsquo;t copy it or pass it on. We can turn sharing off for a book, a club or everyone at any time, and
+          we close the accounts of people who repeatedly share what they have no right to.
+        </p>
       </Section>
 
       <Section title="Copyright">
         Covers, titles and other book details are shown only to identify books, and they remain the property of
-        their publishers, authors and artists. If you own the rights to something shown in Book Worms and want it
-        removed, email <MailLink email={SUPPORT_EMAIL} /> with what it is, where it appears and how to reach you.
+        their publishers, authors and artists. If you own the rights to something shown in Book Worms, or to a book a
+        member shares with a club, and want it removed, email <MailLink email={SUPPORT_EMAIL} /> with what it is, where it appears and how to reach you.
         We take it down promptly, and we close the accounts of people who repeatedly post material that
         isn&rsquo;t theirs.
       </Section>

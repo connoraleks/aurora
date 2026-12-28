@@ -47,6 +47,14 @@ describe("describeNotification", () => {
     for (const k of ["loan_request", "loan_lent", "loan_asked_back", "loan_due", "loan_past_due", "loan_more_time", "loan_returned"]) expect(categoryOf(k)).toBe("friends");
   });
 
+  it("words what a club lends, and leads to the book in its library", () => {
+    const file = (kind: string, days?: number) => describeNotification({ kind, club_id: "c1", subject_id: "s", data: { actor_name: "Priya", book_id: "b1", book_title: "Dune", days } });
+    expect(file("file_request", 3)).toEqual({ title: "Priya asks to borrow Dune for 3 days", body: "To read offline. You may not be able to open it until they're done.", href: "/clubs/c1/library?book=b1" });
+    expect(file("file_lent", 1).title).toBe("Priya lent you Dune for 1 day");
+    expect(file("file_asked_back").title).toBe("Priya would like Dune back");
+    for (const k of ["file_request", "file_lent", "file_asked_back"]) expect(categoryOf(k)).toBe("friends");
+  });
+
   it("links guestbook notes to your page and folds several signers", () => {
     const one = describeNotification({ club_id: null, subject_id: "g1", kind: "guestbook", data: { actor_name: "Sam", snippet: "Read Piranesi!", profile_username: "connor", count: 1, actor_ids: ["s"] } });
     expect(one).toEqual({ title: "Sam signed your guestbook", body: "Read Piranesi!", href: "/people/connor#guestbook" });
@@ -165,6 +173,20 @@ describe("prefs", () => {
     expect(categoryOf("round_voting")).toBe("clubs");
     expect(notifyPrefs(null).cheers.push).toBe(false);
   });
+});
+
+it("says when an admin takes your nomination out, and when nominations are open again", () => {
+  const n = { id: "1", kind: "nomination_removed", club_id: "c1", subject_id: "r1", read_at: null, created_at: "2026-12-13T12:00:00Z", updated_at: "2026-12-13T12:00:00Z" };
+  const data = { actor_name: "Robin", book_title: "Glass Harbor", club_name: "Early Birds", round_title: "February pick", round_status: "nominating" };
+  expect(describeNotification({ ...n, data })).toEqual({
+    title: "Robin removed Glass Harbor from the vote in Early Birds",
+    body: "You can nominate another book.",
+    href: "/clubs/c1/vote",
+  });
+  expect(describeNotification({ ...n, data: { ...data, round_status: "voting" } }).body).toBe("February pick");
+  expect(categoryOf("nomination_removed")).toBe("clubs");
+  const again = { ...n, kind: "round_nominating", data: { club_name: "Early Birds", round_title: "February pick", nominations_per_member: 2, reopened: true } };
+  expect(describeNotification(again).title).toBe("Nominations are open again in Early Birds");
 });
 
 it("gives short ages", () => {

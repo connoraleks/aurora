@@ -214,6 +214,7 @@ describe("every function that touches a cover is accounted for", () => {
     "public.my_borrowing()": ASKS,
     "public.friends_lending(p_book uuid)": ASKS,
     "public.free_to_share(p_limit integer)": ASKS,
+    "public.club_book_files(p_club uuid)": ASKS,
 
     "app.profile_book_json(p_user uuid, p_book uuid)": OWN_JOIN,
     "public.reader_quotes(p_user uuid, p_limit integer)": OWN_JOIN,

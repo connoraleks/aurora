@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { ballotError, BOOKS_CHANGED } from "@/domain/book-vote";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ActivityFormState {
@@ -70,6 +71,17 @@ export async function advanceRoundAction(formData: FormData): Promise<ActivityFo
   return {};
 }
 
+/** From voting back to nominations: the books stay, the votes so far don't. */
+export async function reopenNominationsAction(formData: FormData): Promise<ActivityFormState> {
+  const { clubId, roundId } = roundRef.parse({ clubId: formData.get("clubId"), roundId: formData.get("roundId") });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reopen_nominations", { p_round: roundId });
+  if (error) return { error: "Couldn't go back to nominations. Try again." };
+  revalidatePath(`/clubs/${clubId}/vote`);
+  revalidatePath(`/clubs/${clubId}`);
+  return {};
+}
+
 export async function cancelRoundAction(formData: FormData) {
   const { clubId, roundId } = roundRef.parse({ clubId: formData.get("clubId"), roundId: formData.get("roundId") });
   const supabase = await createClient();
@@ -104,7 +116,11 @@ export async function castBallotAction(_prev: ActivityFormState, formData: FormD
   const { error } = await supabase
     .from("round_ballots")
     .upsert({ round_id: parsed.data.roundId, ranking: parsed.data.ranking }, { onConflict: "round_id,user_id" });
-  if (error) return { error: "Voting is closed for this round." };
+  if (error) {
+    // The ballot stays on the page with the books as they are now.
+    if (error.code === BOOKS_CHANGED) revalidatePath(`/clubs/${parsed.data.clubId}/vote`);
+    return { error: ballotError(error.code) };
+  }
   revalidatePath(`/clubs/${parsed.data.clubId}/vote`);
-  return { ok: "Vote saved. You can change it until the round closes." };
+  return { ok: "Vote saved. You can change it until voting closes." };
 }

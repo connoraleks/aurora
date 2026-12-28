@@ -33,6 +33,10 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var location: String?
         var roundTitle: String?
         var nominationsPerMember: Int?
+        /// An admin went back from voting to nominations.
+        var reopened: Bool?
+        /// A removed nomination: whether another book can go in ("nominating") or not.
+        var roundStatus: String?
         var question: String?
         var status: String?
         var fromVote: Bool?
@@ -74,13 +78,15 @@ struct AppNotification: Codable, Identifiable, Hashable {
         /// A paper book on loan: the day it goes back, and who is next once it's home.
         var dueOn: String?
         var nextName: String?
+        /// A clubmate's book to read offline: for how long.
+        var days: Int?
 
         enum CodingKeys: String, CodingKey {
             case actorName = "actor_name", actorIds = "actor_ids", count, username
             case clubName = "club_name", bookTitle = "book_title", bookId = "book_id", clubBookId = "club_book_id"
             case commentId = "comment_id", snippet, meetingId = "meeting_id", title
             case startsAt = "starts_at", timezone, location, roundTitle = "round_title"
-            case nominationsPerMember = "nominations_per_member", question, status
+            case nominationsPerMember = "nominations_per_member", reopened, roundStatus = "round_status", question, status
             case fromVote = "from_vote", emoji, achievementKey = "achievement_key"
             case reason, subjectType = "subject_type", platform, source
             case metric, lengthDays = "length_days", result
@@ -89,7 +95,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case profileUsername = "profile_username"
             case percent
             case label, week, weeks, endsOn = "ends_on"
-            case dueOn = "due_on", nextName = "next_name"
+            case dueOn = "due_on", nextName = "next_name", days
             case finishBy = "finish_by", perDay = "per_day", perDayUnit = "per_day_unit", started
         }
     }
@@ -168,6 +174,12 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return Text(title: "\(actor) is keeping \(book) a little longer", body: due.map { "Now due back \($0). You can still ask for it back." })
         case "loan_returned":
             return Text(title: "\(actor) gave \(book) back", body: d.nextName.map { "\($0) is next on the waitlist." })
+        case "file_request":
+            return Text(title: "\(actor) asks to borrow \(book) for \(BookLending.daysText(d.days ?? 1))", body: "To read offline. You may not be able to open it until they're done.")
+        case "file_lent":
+            return Text(title: "\(actor) lent you \(book) for \(BookLending.daysText(d.days ?? 1))", body: "Save it in the iPhone app to read offline.")
+        case "file_asked_back":
+            return Text(title: "\(actor) would like \(book) back", body: "It leaves your phone the next time you open Book Worms.")
         case "club_invite":
             return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Social.")
         case "club_owner":
@@ -195,9 +207,12 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return Text(title: "\(d.title ?? "A meeting") was canceled", body: meetingWhen.map { "\(club) · was \($0)" } ?? club)
         case "round_nominating":
             let per = d.nominationsPerMember.map { ": suggest up to \($0) book\($0 == 1 ? "" : "s")" } ?? ""
-            return Text(title: "Nominations are open in \(club)", body: (d.roundTitle ?? "Next book") + per)
+            return Text(title: "Nominations are open\(d.reopened == true ? " again" : "") in \(club)", body: (d.roundTitle ?? "Next book") + per)
         case "round_voting":
             return Text(title: "Voting is open in \(club)", body: d.roundTitle)
+        case "nomination_removed":
+            return Text(title: "\(actor) removed \(book) from the vote in \(club)",
+                        body: d.roundStatus == "nominating" ? "You can nominate another book." : d.roundTitle)
         case "poll":
             return Text(title: "\(actor) started a poll in \(club)", body: d.question.map { DiscussionCopy.display($0, filter: filterProfanity) })
         case "club_read":
@@ -310,6 +325,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "loan_lent", "loan_asked_back", "loan_due":
             // A friend's copy: giving it back is under where you are in the book.
             return d.bookId.map { .book($0) } ?? .lending
+        case "file_request", "file_lent", "file_asked_back":
+            // The answer, saving it and giving it back are all on the book in the club's library.
+            return clubId.map { .club(.library($0)) } ?? .list
         case "message", "club_message", "message_reply":
             return subjectId.map { .chat($0) } ?? .messages
         case "club_invite":
@@ -321,7 +339,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             if let clubId, let meetingId = d.meetingId { return .club(.meeting(clubId: clubId, meetingId: meetingId)) }
         case "meeting_cancelled":
             if let clubId { return .club(.meetings(clubId)) }
-        case "round_nominating", "round_voting":
+        case "round_nominating", "round_voting", "nomination_removed":
             if let clubId { return .club(.vote(clubId)) }
         case "poll":
             if let clubId { return .club(.polls(clubId)) }

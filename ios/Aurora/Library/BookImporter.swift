@@ -278,9 +278,15 @@ extension BookImporter {
 }
 
 /// Opens comics off the main thread.
+@MainActor
 enum ComicOpener {
-    static func open(_ url: URL) async throws -> ComicDocument {
+    /// A comic of the library: its file, or a clubmate's in their iCloud.
+    static func open(_ book: LocalBook, in library: LibraryStore) async throws -> ComicDocument {
         do {
+            if let source = BookPlaces.shared.lending.remote(book)?.source {
+                return try await RemoteFile.waiting { try ComicDocument.open(source: source) }
+            }
+            let url = library.fileURL(for: book)
             return try await Task.detached(priority: .userInitiated) { try ComicDocument.open(url: url) }.value
         } catch {
             throw PublicationError.from(error)
@@ -289,13 +295,88 @@ enum ComicOpener {
 }
 
 /// Opens EPUBs off the main thread and turns engine errors into reader-facing ones.
+@MainActor
 enum BookOpener {
+    /// An ebook of the library: its file, or a clubmate's in their iCloud.
+    static func open(_ book: LocalBook, in library: LibraryStore) async throws -> EPUBDocument {
+        guard let source = BookPlaces.shared.lending.remote(book)?.source else { return try await open(library.fileURL(for: book)) }
+        do {
+            return try await RemoteFile.waiting { try EPUBDocument.open(source: source) }
+        } catch {
+            throw PublicationError.from(error)
+        }
+    }
+
     static func open(_ url: URL) async throws -> EPUBDocument {
         do {
             return try await Task.detached(priority: .userInitiated) { try EPUBDocument.open(url: url) }.value
         } catch {
             throw PublicationError.from(error)
         }
+    }
+}
+
+/// Gets a clubmate's book ready to be read from their iCloud (`OpenCopy`).
+@MainActor
+enum BorrowedBook {
+    /// An ebook up to this size is fetched in one go and kept in memory, so turning a page never
+    /// waits. Comics and audiobooks come a stretch at a time.
+    private static let most: Int64 = 150 << 20
+
+    static func load(_ id: UUID, from copy: SharedCopy, library: LibraryStore?, progress: @escaping @MainActor (Double) -> Void) async throws -> RemoteBook {
+        guard let library, let book = library.book(id: id) else { throw CancellationError() }
+        let files = copy.files.indices.map { RemoteFile($0, of: copy) }
+        let told: @Sendable (Double) -> Void = { part in Task { @MainActor in progress(part) } }
+        return try await withTaskCancellationHandler {
+            do {
+                var remote = RemoteBook(files: files)
+                switch book.format {
+                case .audiobook:
+                    guard files.allSatisfy({ AudioFiles.extensions.contains($0.ext) }) else { throw CloudProblem.cannotOpen }
+                    let names = AudiobookImporter.trackNames(files.map(\.ext))
+                    // Read once: it takes a look into every file.
+                    if book.audio?.tracks.map(\.fileName) != names {
+                        let facts = try await AudiobookImporter.read(files, progress: told)
+                        library.update(id) {
+                            $0.audio?.tracks = facts.tracks
+                            $0.audio?.chapters = facts.chapters
+                            if $0.audio?.narrators == nil, !facts.narrators.isEmpty { $0.audio?.narrators = facts.narrators }
+                        }
+                        if let cover = facts.cover { library.setCover(cover, for: id) }
+                    }
+                case .ebook:
+                    guard let file = files.first, file.ext == "epub" else { throw CloudProblem.cannotOpen }
+                    remote.source = file.size > most ? file : DataSource(try await file.whole(progress: told))
+                case .comic:
+                    guard let file = files.first, file.ext == "pdf" || file.ext == "cbz" || file.ext == "cbr" else { throw CloudProblem.cannotOpen }
+                    let head = try await RemoteFile.waiting { try file.read(0 ..< min(8, file.size)) }
+                    remote.source = ComicFormat.sniff(head) == .rar ? try await unpacked(file, progress: told) : file
+                }
+                return remote
+            } catch {
+                files.forEach { $0.close() }
+                throw PublicationError.from(error)
+            }
+        } onCancel: {
+            files.forEach { $0.close() }
+        }
+    }
+
+    /// A RAR can't be read here and there, and is only unpacked from a file. What that takes is
+    /// deleted before the first page shows, and the pages stay in memory.
+    private static func unpacked(_ file: RemoteFile, progress: @escaping @Sendable (Double) -> Void) async throws -> any ByteSource {
+        let data = try await file.whole(progress: progress)
+        return try await Task.detached(priority: .userInitiated) {
+            let work = FileManager.default.temporaryDirectory.appendingPathComponent("borrowed", isDirectory: true)
+            // One the app was closed in the middle of.
+            try? FileManager.default.removeItem(at: work)
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: work) }
+            let rar = work.appendingPathComponent("book.cbr"), zip = work.appendingPathComponent("book.cbz")
+            try data.write(to: rar)
+            try ComicRarConverter.convert(rar: rar, to: zip)
+            return DataSource(try Data(contentsOf: zip, options: .alwaysMapped))
+        }.value
     }
 }
 

@@ -8,8 +8,8 @@ import Observation
 /// download all, what a book's menu offers, joining the books they track) is done once for all of
 /// them by `BookPlaces`, so a new place is one more type that conforms to this and nothing more.
 ///
-/// All of them are the reader's own today. A place somebody else lets you read from would be one
-/// more of these, and the only one that says whose it is; nothing in the app assumes otherwise.
+/// All but one are the reader's own. `LoanPlace` has the clubmates' books they took offline: those
+/// go again when their days are over, so nothing keeps them (`LocalBook.isBorrowed`).
 @MainActor
 protocol BookPlace {
     var key: PlaceKey { get }
@@ -89,6 +89,11 @@ extension FetchingPlace {
             }
             return library.book(id: file.id) ?? file
         case .alreadyInLibrary(let own):
+            // The reader's own copy, which must not go back with the borrowed one.
+            if key.kind == .loan {
+                if let waiting { library.remove(waiting) }
+                return own
+            }
             library.update(own.id) { $0.sourceKey = book.id }
             // It had joined a book by itself, and the same file was here all along.
             if let waiting, waiting.id != own.id {

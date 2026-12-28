@@ -54,6 +54,15 @@ export default function SupportPage() {
             drive or another computer work through the Files app: choose A folder in Files. Your sign-in stays on your
             phone, and neither we nor your clubs see which books you have.
           </Faq>
+          <Faq id="borrowing" q="Can my club borrow my ebooks and audiobooks?">
+            Yes, in the iPhone app from version 1.4. Open your club&rsquo;s library, tap Add, choose Share one of your books and say
+            how many copies you own. The app puts a copy in your own iCloud for your club to read from, which takes as much room
+            there as the book. One copy is one open book: nothing is kept on a clubmate&rsquo;s phone when they close it, and when
+            you open it yourself, theirs closes. They can ask to take it offline for 1, 3 or 7 days, and you say yes or no each
+            time. Everyone needs to be signed in to iCloud on their iPhone. Only share books you&rsquo;re allowed to lend. You
+            can stop any time, in Settings under Books you share. It also ends when you leave the club or take the book out of
+            your library. The app then deletes the copy from your iCloud.
+          </Faq>
           <Faq q="How do I free up space on my phone without losing a book?">
             Hold a book from your iCloud, your home server or Dropbox in your files and choose Remove download. It stays in your
             library and comes back the next time you open it. Remove from all devices deletes a book in your iCloud
