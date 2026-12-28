@@ -168,6 +168,7 @@ final class ReadAlongTests: XCTestCase {
         isPlaying = false
         pass(60, along)
         XCTAssertEqual(along.phase, .paused)
+        XCTAssertFalse(along.isWithAudiobook)
         XCTAssertEqual(pages.page, 0)
         isPlaying = true
         pass(4, along)
@@ -268,15 +269,62 @@ final class ReadAlongTests: XCTestCase {
         ear.onEvent?(.started)
         XCTAssertEqual(along.phase, .finding)
         XCTAssertFalse(along.hasHeardWords)
+        XCTAssertFalse(along.isWithAudiobook, "nothing heard yet")
         // Word 200 is at character 1,200: page 12.
         say(200 ..< 212)
         XCTAssertEqual(along.phase, .running)
+        XCTAssertTrue(along.isWithAudiobook)
         XCTAssertEqual(pages.page, 12)
         XCTAssertEqual(pages.jumps, 1)
         say(212 ..< 220)
         XCTAssertEqual(pages.page, 13)
         XCTAssertEqual(pages.turns, 1)
         XCTAssertEqual(pages.mark?.index, 1)
+    }
+
+    /// What counts as listened to in the reading log: the page following the narrator, not
+    /// Listening being switched on.
+    func testOnlyAPageThatFollowsTheNarratorCountsAsListening() async {
+        let along = make(.listen)
+        along.start()
+        await settle()
+        ear.onEvent?(.started)
+        say(200 ..< 212)
+        XCTAssertTrue(along.isWithAudiobook)
+        // The audiobook goes quiet, and Listening stays on.
+        pass(40, along)
+        XCTAssertEqual(along.phase, .running)
+        XCTAssertFalse(along.isWithAudiobook, "nothing was heard for a while")
+        say(212 ..< 220)
+        XCTAssertTrue(along.isWithAudiobook)
+        // Turned a moment early, and then read on alone.
+        pages.readerGoes(to: pages.page + 1)
+        XCTAssertTrue(along.isWithAudiobook)
+        pages.readerGoes(to: 30)
+        XCTAssertFalse(along.isWithAudiobook, "reading elsewhere by eye")
+        along.backToNarration()
+        XCTAssertTrue(along.isWithAudiobook)
+    }
+
+    func testAStretchIsWhatMostOfItWas() {
+        var stretch = ReadStretch()
+        // Opening the book isn't reading.
+        stretch.moved(to: 20, from: 20, isFollowing: true)
+        XCTAssertFalse(stretch.isListened)
+        stretch.moved(to: 20.7, from: 20, isFollowing: true)
+        stretch.moved(to: 21, from: 20, isFollowing: false)
+        let sent = stretch.taken()
+        XCTAssertTrue(sent.isListened)
+        // The next one starts afresh, and a failed send goes with it.
+        stretch.moved(to: 21.2, from: 21, isFollowing: false)
+        XCTAssertFalse(stretch.isListened)
+        stretch.add(sent)
+        XCTAssertTrue(stretch.isListened)
+        // Going over old ground adds nothing.
+        var again = ReadStretch()
+        again.moved(to: 5, from: 50, isFollowing: true)
+        again.moved(to: 9, from: 50, isFollowing: true)
+        XCTAssertFalse(again.isListened)
     }
 
     /// Once Listening follows the narrator the page is only the page: the headphones among the
@@ -540,6 +588,7 @@ final class ReadAlongTests: XCTestCase {
         pass(1, along)
         XCTAssertEqual(pages.mark?.offset ?? 0, 300, accuracy: 6, "a moment to find the highlight")
         pass(3, along)
+        XCTAssertFalse(along.isWithAudiobook, "My pace has no audiobook")
         XCTAssertEqual(pages.page, 3)
         pass(2, along)
         XCTAssertEqual(pages.page, 4)

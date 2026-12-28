@@ -8,7 +8,7 @@ import type { Chapter } from "@/domain/chapters";
 import { readPlayerText } from "@/domain/player-screenshot";
 import { formatDuration, toClock, type ProgressMode, type ReadingFormat, wholePercent } from "@/domain/progress";
 import { TIMER_WORDS, timerClock, timerLogFill } from "@/domain/reading-timer";
-import { preferredProgressMode, type UserSettings } from "@/domain/settings";
+import { FORMATS, LABELS, preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { ShelfEntry } from "@/lib/data";
 import { logProgressAction, undoShelfMoveAction, type LogState } from "../actions";
@@ -18,11 +18,7 @@ import { save } from "@/components/ui/save-form";
 import { movedNotice } from "@/domain/shelve";
 import { ChapterFinder } from "./chapter-finder";
 
-const FORMATS: { value: ReadingFormat; label: string }[] = [
-  { value: "physical", label: "Paper" },
-  { value: "ebook", label: "Ebook" },
-  { value: "audiobook", label: "Audiobook" },
-];
+const FORMAT_CHOICES = FORMATS.map((value) => ({ value, label: LABELS.format[value] }));
 
 type LogMode = ProgressMode | "chapter";
 
@@ -41,6 +37,8 @@ const MODES_FOR: Record<ReadingFormat, { value: LogMode; label: string }[]> = {
     { value: "percent", label: "Percent" },
   ],
 };
+/** Before the reader has said how they read it: what fits any format. */
+const MODES_FOR_ANY = MODES_FOR.ebook;
 
 function Segmented<T extends string>({
   label,
@@ -49,7 +47,8 @@ function Segmented<T extends string>({
   onChange,
 }: {
   label: string;
-  value: T;
+  /** Null: nothing picked yet. */
+  value: T | null;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
 }) {
@@ -110,7 +109,7 @@ export function ProgressLogger({
   /** Title and author, to look the book up on Audible when it has no chapters. */
   searchHint?: string;
 }) {
-  const [format, setFormat] = useState<ReadingFormat>(shelf.format ?? "physical");
+  const [format, setFormat] = useState<ReadingFormat | null>(shelf.format);
   const [mode, setMode] = useState<LogMode>(preferredProgressMode(shelf.format, progressUnit));
   const { state, pending, form } = useKeptForm<LogState>(logProgressAction, {}, (result, _data, el) => {
     // Saved: the note and the rest are in the log now, and the form starts over.
@@ -145,7 +144,7 @@ export function ProgressLogger({
   const totalSeconds = shelf.total_seconds ?? bookAudioSeconds;
   // Always offered, like on the iPhone: a book with no chapter list yet finds one from Audible
   // right in this tab, so nobody has to know about the Chapters card.
-  const modes = [...MODES_FOR[format], { value: "chapter" as const, label: "Chapter" }];
+  const modes = [...(format ? MODES_FOR[format] : MODES_FOR_ANY), { value: "chapter" as const, label: "Chapter" }];
   const chapter = chapters[chapterIndex];
   const chapterHasAudio = chapter?.audioStart != null;
 
@@ -207,7 +206,7 @@ export function ProgressLogger({
     <form {...form} className="flex flex-col gap-4">
       <input type="hidden" name="shelfId" value={shelf.id} />
       <input type="hidden" name="bookId" value={shelf.book_id} />
-      <input type="hidden" name="format" value={format} />
+      <input type="hidden" name="format" value={format ?? ""} />
       <input type="hidden" name="mode" value={mode} />
       {mode === "chapter" && (
         <>
@@ -217,7 +216,7 @@ export function ProgressLogger({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented label="Format" value={format} options={FORMATS} onChange={pickFormat} />
+        <Segmented label="Format" value={format} options={FORMAT_CHOICES} onChange={pickFormat} />
         <Segmented
           label="Log by"
           value={mode}

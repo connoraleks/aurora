@@ -148,9 +148,10 @@ export function placeInBook(page: Page, percent: number) {
   return page.getByRole("paragraph").filter({ hasText: new RegExp(`^${percent}%\\s*(read|Page \\d+ of \\d+)$`) });
 }
 
-/** From a book you're reading: logs a page and waits for the page to say so. */
+/** From a book you're reading in paper: logs a page and waits for the page to say so. */
 export async function logPage(page: Page, pageNumber: number, percent: number) {
   await page.getByRole("button", { name: "Log progress" }).click();
+  await page.getByRole("radio", { name: "Paper", exact: true }).click();
   await page.getByLabel("Page", { exact: true }).last().fill(String(pageNumber));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(`Saved: ${percent}%.`)).toBeVisible();

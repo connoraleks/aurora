@@ -69,7 +69,7 @@ describe("Goodreads export", () => {
       rating: 10,
       finishedOn: "2021-03-14",
       readCount: 2,
-      format: "physical",
+      format: null,
       pageCount: 561,
       publishedYear: 2011,
       review: "Loved it.\n\nHolden & crew!",
@@ -80,7 +80,7 @@ describe("Goodreads export", () => {
 
   it("maps currently reading, to-read, DNF and a custom exclusive shelf", () => {
     expect(fifth).toMatchObject({ status: "reading", isbn13: null, rating: null, format: "ebook", finishedOn: null, readCount: null, shelves: [] });
-    expect(piranesi).toMatchObject({ status: "want_to_read", format: "physical" });
+    expect(piranesi).toMatchObject({ status: "want_to_read", format: null });
     expect(dnf).toMatchObject({ status: "did_not_finish", rating: 4, format: "audiobook", shelves: [] });
     expect(owned).toMatchObject({ status: "want_to_read", shelves: ["owned-unread"] });
   });
@@ -152,7 +152,7 @@ describe("Hardcover export", () => {
       startedOn: "2021-03-01",
       finishedOn: "2021-03-14",
       readCount: 2,
-      format: "physical",
+      format: null,
       review: "Loved it.\nHolden & crew!",
       reviewHasSpoilers: true,
       shelves: ["Favourites", "Book club", "Owned"],
@@ -162,7 +162,7 @@ describe("Hardcover export", () => {
   it("maps formats, dates and loose values", () => {
     expect(fifth).toMatchObject({ format: "ebook", startedOn: "2023-01-05", finishedOn: null, publishedYear: 2015, pageCount: 468, readCount: null });
     expect(hailMary).toMatchObject({ format: "audiobook", rating: 10, startedOn: "2022-01-01", finishedOn: "2022-01-23", isbn13: null, readCount: 1 });
-    expect(piranesi).toMatchObject({ shelves: ["Wishlist"], format: "physical", rating: null });
+    expect(piranesi).toMatchObject({ shelves: ["Wishlist"], format: null, rating: null });
     expect(dnf).toMatchObject({ rating: 4, review: "Not for me.", finishedOn: null, startedOn: "2024-05-01" });
     expect(paused).toMatchObject({ format: null, startedOn: "2025-03-01" });
     // "9.78E+12" is no ISBN and 7 stars is no rating; a read with no date still counts once.
@@ -257,7 +257,7 @@ describe("StoryGraph export", () => {
       startedOn: "2021-01-10",
       finishedOn: "2021-01-20",
       readCount: 2,
-      format: "physical",
+      format: null,
       review: "So strange.\n\nSo good.",
       reviewHasSpoilers: false,
       shelves: ["favorites", "book-club", "Owned"],
@@ -312,10 +312,11 @@ describe("helpers", () => {
     expect(splitSeries("Dune (40th Anniversary)")).toEqual({ title: "Dune (40th Anniversary)", seriesName: null, seriesPosition: null });
   });
 
-  it("guesses formats from bindings", () => {
+  it("takes an ebook or audiobook edition as how it was read, and a paper one as nothing", () => {
     expect(formatFromBinding("Kindle Edition")).toBe("ebook");
     expect(formatFromBinding("Audio CD")).toBe("audiobook");
-    expect(formatFromBinding("Mass Market Paperback")).toBe("physical");
+    expect(formatFromBinding("Mass Market Paperback")).toBeNull();
+    expect(formatFromBinding("Hardcover")).toBeNull();
     expect(formatFromBinding("Unknown Binding")).toBeNull();
   });
 
