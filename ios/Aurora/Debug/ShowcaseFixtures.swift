@@ -393,11 +393,12 @@ enum ShowcaseFixtures {
                        ["user_book_id": s(ePines), "added_at": ago(minutes: 6000), "position": 1],
                        ["user_book_id": s(eRivers), "added_at": ago(minutes: 5000), "position": 2]]],
         ]
-        // Clubmates' copies of the club book (the race line and member progress).
+        // Clubmates' copies of the club book (the race line and member progress). With
+        // `-showcaseHome neck`, two have finished and one is right behind Sam.
         t["user_books"]! += [
-            entry(id(211), user: priya, book: lantern, status: "reading", format: "ebook", percent: 55, updated: 30),
-            entry(id(212), user: leo, book: lantern, status: "reading", format: "physical", percent: 38, updated: 200),
-            entry(id(213), user: ana, book: lantern, status: "reading", format: "audiobook", percent: 71, updated: 500),
+            entry(id(211), user: priya, book: lantern, status: neck ? "finished" : "reading", format: "ebook", percent: neck ? 100 : 55, updated: 30),
+            entry(id(212), user: leo, book: lantern, status: "reading", format: "physical", percent: neck ? 41 : 38, updated: 200),
+            entry(id(213), user: ana, book: lantern, status: neck ? "finished" : "reading", format: "audiobook", percent: neck ? 100 : 71, updated: 500),
             // Friends' copies of other books, for the book page's "With your people".
             entry(id(214), user: priya, book: pines, status: "finished", format: "ebook", percent: 100, rating: 9, finished: day(-14),
                   review: "The last hundred pages are a sprint. I read them standing up in the kitchen.", moods: ["tense", "mysterious"], updated: 60 * 24 * 14),
@@ -570,6 +571,8 @@ enum ShowcaseFixtures {
     // MARK: RPCs
 
     static var clubAdmin: Bool { Showcase.homeState.contains("clubadmin") }
+    /// `-showcaseHome neck`: members at the same place in the club's book, for the race line.
+    static var neck: Bool { Showcase.homeState.contains("neck") }
     /// `-showcaseHome sociable`: a league under way, a club goal, wishlists brought to the club,
     /// and Leo's favorite authors, for layout checks of the screens that list them.
     static var sociable: Bool { Showcase.homeState.contains("sociable") }
@@ -765,7 +768,10 @@ enum ShowcaseFixtures {
         case "visit_discussion":
             return [["new_since": ago(minutes: 60 * 30), "unlocked_from": 30]]
         case "club_race":
-            return [(me, 42.0, "reading", 30.0), (priya, 55, "reading", 41), (leo, 38, "reading", 22), (ana, 71, "reading", 60)].map {
+            let places: [(UUID, Double, String, Double)] = neck
+                ? [(me, 42, "reading", 30), (priya, 100, "finished", 41), (leo, 41, "reading", 22), (ana, 100, "finished", 60)]
+                : [(me, 42, "reading", 30), (priya, 55, "reading", 41), (leo, 38, "reading", 22), (ana, 71, "reading", 60)]
+            return places.map {
                 ["user_id": s($0.0), "progress_percent": $0.1, "status": $0.2, "week_ago_percent": $0.3] as [String: Any]
             }
         case "club_leaderboard":

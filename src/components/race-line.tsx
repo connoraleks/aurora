@@ -1,9 +1,10 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
-import { passedYou, raceMarkers, type BoardRow, type RaceRow } from "@/domain/race";
+import { passedYou, raceLeft, raceSpots, type BoardRow, type RaceRow } from "@/domain/race";
 import { percentText } from "@/domain/progress";
-import { counted, firstName } from "@/domain/words";
+import { counted, firstName, formatCount, listed } from "@/domain/words";
 import { cn } from "@/lib/cn";
 
 export interface RacePerson {
@@ -13,12 +14,13 @@ export interface RacePerson {
   avatar_url: string | null;
 }
 
-const STACK_STEP = 30; // px between stacked photos
+const PHOTO_ROOM = 38; // px from one photo's middle to the next: 28, its ring on both sides, and a sliver of line
 const nameOf = (p: RacePerson | undefined) => (p ? firstName(p.display_name) : "Someone");
 
 /**
  * The club's current read as one line, with everyone's photo at their place. Your photo has
  * an accent ring; anyone reading right now has a green one. Positions only, no spoilers.
+ * Photos never cover each other: people close together stand side by side (`raceLeft`).
  * `filled` colors the line up to you and leaves the flag off: the club's room, where it stands
  * right under the book.
  */
@@ -36,16 +38,16 @@ export function RaceLine({
   filled?: boolean;
 }) {
   if (rows.length === 0) return null;
-  const markers = raceMarkers(rows);
-  const tallest = Math.max(0, ...markers.map((m) => m.stack));
+  const spots = raceSpots(rows, viewerId);
   const passed = passedYou(rows, viewerId);
-  const mine = filled ? markers.find((m) => m.user_id === viewerId)?.position : undefined;
+  const mine = filled ? spots.find((s) => s.user_ids[0] === viewerId)?.position : undefined;
 
   return (
     <div className="flex flex-col gap-3">
       <div
-        className={cn("relative ml-4", filled ? "mr-4" : "mr-8")}
-        style={{ height: 44 + tallest * STACK_STEP }}
+        className={cn("relative ml-4 h-11", filled ? "mr-4" : "mr-8")}
+        // Only a club too big for the width squeezes them closer than a photo.
+        style={{ "--race-gap": `min(${PHOTO_ROOM}px, 100% / ${Math.max(1, spots.length - 1)})` } as CSSProperties}
         // A group, not an image: each photo inside is a link to that member, named with their place.
         role="group"
         aria-label="Everyone's place in the book"
@@ -58,30 +60,39 @@ export function RaceLine({
             🏁
           </span>
         )}
-        {markers.map((m) => {
-          const person = people.get(m.user_id);
-          const me = m.user_id === viewerId;
-          const reading = readingIds.has(m.user_id);
-          const at = m.position >= 100 ? "finished" : percentText(m.position);
+        {spots.map((spot, i) => {
+          const [id] = spot.user_ids;
+          const person = people.get(id);
+          const me = id === viewerId;
+          const at = spot.position >= 100 ? "finished" : percentText(spot.position);
+          const names = listed(spot.user_ids.map((u) => people.get(u)?.display_name ?? "Member"));
+          const more = spot.user_ids.length > 1;
           const photo = (
             <span
               className={cn(
                 "inline-flex rounded-full ring-offset-2 ring-offset-bg",
-                me ? "ring-2 ring-accent" : reading ? "ring-2 ring-success" : "ring-1 ring-line-strong",
+                me ? "ring-2 ring-accent" : !more && readingIds.has(id) ? "ring-2 ring-success" : "ring-1 ring-line-strong",
               )}
             >
-              <Avatar name={person?.display_name ?? "Member"} src={person?.avatar_url} size="sm" />
+              {more ? (
+                <span className="grid size-7 place-items-center rounded-full bg-surface-raised text-xs font-semibold text-ink">
+                  <span aria-hidden>+{formatCount(spot.user_ids.length)}</span>
+                  <span className="sr-only">{names}</span>
+                </span>
+              ) : (
+                <Avatar name={names} src={person?.avatar_url} size="sm" />
+              )}
             </span>
           );
           return (
             <span
-              key={m.user_id}
-              className="absolute -translate-x-1/2"
-              style={{ left: `${m.position}%`, bottom: 6 + m.stack * STACK_STEP, zIndex: me ? 10 : 5 - m.stack }}
-              title={`${person?.display_name ?? "Member"} · ${at}`}
+              key={id}
+              className="absolute bottom-1.5 -translate-x-1/2"
+              style={{ left: raceLeft(spots, i, "var(--race-gap)"), zIndex: me ? spots.length + 1 : spots.length - i }}
+              title={`${names} · ${at}`}
             >
               {/* The photo carries the name; the place follows it for screen readers. */}
-              {person ? (
+              {person && !more ? (
                 <Link href={`/people/${person.username}`} className="inline-flex rounded-full">
                   {photo}
                   <span className="sr-only">, {at}</span>

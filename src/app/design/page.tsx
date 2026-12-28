@@ -40,6 +40,19 @@ const SAMPLE_RACE = [
   { user_id: "olive", percent: 100, week_ago_percent: 80, finished: true },
   { user_id: "lee", percent: 12, week_ago_percent: 0, finished: false },
 ];
+// Two have finished, two are neck and neck: photos stand side by side, never on top of each other.
+const SAMPLE_CLOSE_RACE = [
+  { user_id: "me", percent: 100, week_ago_percent: 90, finished: true },
+  { user_id: "olive", percent: 100, week_ago_percent: 80, finished: true },
+  { user_id: "sam", percent: 51, week_ago_percent: 35, finished: false },
+  { user_id: "kit", percent: 50, week_ago_percent: 50, finished: false },
+];
+// A big club: ten have finished, and people who haven't got far share the start of the line.
+const SAMPLE_BIG_RACE = [
+  ...SAMPLE_CLOSE_RACE,
+  ...Array.from({ length: 8 }, (_, i) => ({ user_id: `finisher-${i}`, percent: 100, week_ago_percent: 90, finished: true })),
+  ...Array.from({ length: 3 }, (_, i) => ({ user_id: `starter-${i}`, percent: i, week_ago_percent: 0, finished: false })),
+];
 const SAMPLE_BOARD = [
   { user_id: "kit", days_this_week: 6, streak: 12, books_this_year: 31 },
   { user_id: "me", days_this_week: 5, streak: 5, books_this_year: 18 },
@@ -171,6 +184,8 @@ export default function DesignPage() {
           </CardHeader>
           <CardBody className="flex flex-col gap-6">
             <RaceLine rows={SAMPLE_RACE} people={SAMPLE_PEOPLE} viewerId="me" readingIds={new Set(["kit"])} />
+            <RaceLine rows={SAMPLE_CLOSE_RACE} people={SAMPLE_PEOPLE} viewerId="me" readingIds={new Set()} filled />
+            <RaceLine rows={SAMPLE_BIG_RACE} people={SAMPLE_PEOPLE} viewerId="me" readingIds={new Set()} filled />
             <Leaderboard rows={SAMPLE_BOARD} people={SAMPLE_PEOPLE} viewerId="me" />
           </CardBody>
         </Card>
