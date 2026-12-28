@@ -18,6 +18,8 @@ final class ShelfUndo {
         let text: String
         /// Nil when how the book stood before couldn't be read.
         let undo: Undo?
+        /// What the note offers, when that isn't Undo.
+        var button = "Undo"
     }
 
     private(set) var note: Note?
@@ -55,9 +57,9 @@ final class ShelfUndo {
         show(text, undo: point.map { point in { try await api.undoShelfMove(entryId, to: point) } })
     }
 
-    func show(_ text: String, undo: Undo?) {
+    func show(_ text: String, button: String = "Undo", undo: Undo?) {
         count += 1
-        let shown = Note(id: count, text: text, undo: undo)
+        let shown = Note(id: count, text: text, undo: undo, button: button)
         Motion.run { note = shown }
         leaving?.cancel()
         leaving = Task { [weak self] in

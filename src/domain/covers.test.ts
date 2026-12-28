@@ -11,6 +11,8 @@ import {
   isCleanCover,
   isLibraryScan,
   isPortraitCover,
+  isTinyCover,
+  otherEditionCovers,
   rankEditions,
   sameEditionCovers,
   titleInLanguage,
@@ -284,6 +286,28 @@ describe("covers", () => {
     expect(sameEditionCovers(ranked[0].e, ranked)).toEqual([12518396, 11480375, 77, 78]);
     // Without an ISBN only its own pictures are sure to be the same edition.
     expect(sameEditionCovers({ ...editions[0], isbn13: null }, ranked)).toEqual([77]);
+  });
+
+  it("looks for a bigger copy among the book's other editions, never a translation or an audiobook", () => {
+    // Golden Son (OL19340986W): the ebook leads, and its picture is tiny.
+    const son = (id: number, isbn13: string, more: Partial<Edition> = {}) => ({ ...ed("Golden Son", id, "eng", "Del Rey", "2015"), isbn13, ...more });
+    const editions = [
+      son(15351550, "9780345539823", { readers: 5000 }),
+      son(14624865, "9780345539816", { otherCovers: [9321483] }),
+      son(77, "9780345539823"),
+      son(13963041, "9788364030680", { languages: ["pol"] }),
+      son(12047888, "9781664411418", { publisher: "Recorded Books" }),
+    ];
+    const ranked = rankEditions(editions, "Golden Son", "eng", null);
+    expect(ranked[0].e.coverId).toBe(15351550);
+    // 77 shares its ISBN: that one is the same edition's other picture.
+    expect(otherEditionCovers(ranked[0].e, ranked)).toEqual([14624865, 9321483]);
+
+    expect(isTinyCover({ width: 266, height: 400, source: null })).toBe(true);
+    expect(isTinyCover({ width: 330, height: 500, source: null })).toBe(false);
+    // Unknown sizes are left alone.
+    expect(isTinyCover({ width: 0, height: 0, source: null })).toBe(false);
+    expect(isTinyCover(null)).toBe(false);
   });
 
   it("lists the cover the app picked first, also when it's an edition's second picture", () => {

@@ -170,8 +170,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
               </CardHeader>
               <CardBody className="flex flex-col gap-4">
                 <p className="text-sm text-ink-muted">
-                  Drag a cover onto another to rearrange the stack. To take a book out, right-click it (or tap ⋯) and choose
-                  Take out of stack. <Link href="/shelf" className="font-medium text-ink underline underline-offset-2">Back to your library</Link>
+                  Drag a cover onto another to rearrange the stack, or down to “Take out of the stack” to take it out (right-click it
+                  or tap ⋯ for the same). <Link href="/shelf" className="font-medium text-ink underline underline-offset-2">Back to your library</Link>
                 </p>
                 {openStackYears && (
                   <p className="text-sm text-ink-muted">

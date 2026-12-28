@@ -33,6 +33,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     /// Which sections' books take drops, and where dropping on the middle of a cover stacks.
     var takesBookDrops: (Bookcase.Section<Item>) -> Bool = { _ in true }
     var canStack: (Bookcase.Section<Item>) -> Bool = { _ in false }
+    /// Where a book dropped near a cover's edge goes beside it. Elsewhere it goes back, so no bar shows.
+    var placesBooks: (Bookcase.Section<Item>) -> Bool = { _ in true }
     /// Your Library: each section's tiles with stacks folded in, by section id (nil: books
     /// only). A stack shows once, in the year of its latest finish; see Bookcase.libraryLayout.
     var stackLayout: [String: Bookcase.SectionLayout<Item>]?
@@ -46,7 +48,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     var dropOnStack: ((_ stack: UUID, _ urls: [URL]) -> Bool)?
     /// Someone's profile: the page a stack of theirs opens (read-only). Nil in your own
     /// Library, where a stack opens StackView or SeriesStackView by its route.
-    var stackDestination: ((Bookcase.StackRef) -> AnyView)?
+    var profileStack: ((Bookcase.StackRef) -> ProfileStackRoute)?
     /// Select mode: taps pick books (by id) instead of opening them.
     var selection: Binding<Set<UUID>>?
     /// Your own Library: a book dropped on a status or year section moves there.
@@ -191,7 +193,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                             stackNavigation(stack.ref) {
                                 Label(Bookcase.elsewhereLabel(stack, alone: items(section).isEmpty,
                                                               homeTitle: sections.first { $0.id == stack.home }?.title,
-                                                              own: stackDestination == nil),
+                                                              own: profileStack == nil),
                                       systemImage: "square.stack")
                                     .font(.footnote)
                                     .foregroundStyle(Theme.inkMuted)
@@ -266,7 +268,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                           coverURL: item.bookcaseCoverURL, image: localCover(item), known: ownEntry(item),
                           giveTo: GiftFriend.canGive(status: item.status, isComic: item.bookcaseIsComic) ? giveTo : nil)
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
-                .modifier(BookDropTarget(enabled: dropOnBook != nil && takesBookDrops(section), canStack: canStack(section),
+                .modifier(BookDropTarget(enabled: dropOnBook != nil && takesBookDrops(section), canStack: canStack(section), places: placesBooks(section),
                                          vertical: layout == .list, tile: Self.tile(.book(item)), keepsakes: keepsakes) { urls, intent in
                     dropOnBook?(item, section, urls, intent)
                 })
@@ -415,7 +417,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
         } else if case .own(let id) = ref {
             stackNavigation(ref, label: label)
                 // Your own stack in your Library (not one on someone's profile): hold it to rename or unstack.
-                .stackMenu(stackDestination == nil ? BookActions.StackTarget(id: id, name: name, count: entries.count) : nil)
+                .stackMenu(profileStack == nil ? BookActions.StackTarget(id: id, name: name, count: entries.count) : nil)
                 .modifier(StackDropTarget(enabled: dropOnStack != nil, tile: tile, keepsakes: keepsakes) { urls in dropOnStack?(id, urls) ?? false })
         } else {
             stackNavigation(ref, label: label)
@@ -426,8 +428,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     /// Opens one of your stacks (StackView), or a series stacked by itself (SeriesStackView).
     @ViewBuilder
     private func stackNavigation<Content: View>(_ ref: Bookcase.StackRef, @ViewBuilder label: () -> Content) -> some View {
-        if let stackDestination {
-            NavigationLink { stackDestination(ref) } label: { label() }.buttonStyle(.plain)
+        if let profileStack {
+            NavigationLink(value: profileStack(ref)) { label() }.buttonStyle(.plain)
         } else {
             switch ref {
             case .own(let id):
@@ -696,6 +698,7 @@ extension BookDropIntent {
 private struct BookDropTarget: ViewModifier {
     let enabled: Bool
     let canStack: Bool
+    let places: Bool
     /// List rows: top half before, bottom half after (and the middle stacks).
     let vertical: Bool
     /// Your own bookcase: a keepsake can be let go beside it (KeepsakeDrag.swift).
@@ -739,7 +742,8 @@ private struct BookDropTarget: ViewModifier {
                         guard size.width > 0, size.height > 0 else { return .after }
                         return .at(x: point.x / size.width, y: point.y / size.height, vertical: vertical, canStack: canStack)
                     },
-                    show: { new in
+                    show: { over in
+                        let new = places || over == .stack ? over : nil
                         if new != intent, new != nil { Haptics.select() }
                         intent = new
                     },

@@ -34,9 +34,11 @@ extension BookActions {
     }
 
     /// The drag is moving over something that takes drops: bring up the shelves if they aren't,
-    /// and keep them up. Every drop area calls this, because each hides the ones behind it.
+    /// and keep them up. Every drop area calls this, because each hides the ones behind it. It
+    /// comes many times a second, even while the finger is still, so a second without it means the
+    /// book is over something that takes no drops (a title bar, the tabs) or was let go there.
     func keepDragging(_ info: DropInfo) {
-        endTask?.cancel()
+        endDragSoon(after: .seconds(1))
         guard dragging == nil, let entry = entry(over: info) else { return }
         Haptics.pickUp()
         Motion.run { dragging = entry }
@@ -44,10 +46,10 @@ extension BookActions {
 
     /// The finger left a drop area, or the drag ended without a drop. The next area it enters
     /// calls this off.
-    func endDragSoon() {
+    func endDragSoon(after pause: Duration = .milliseconds(450)) {
         endTask?.cancel()
         endTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(450))
+            try? await Task.sleep(for: pause)
             guard !Task.isCancelled else { return }
             Motion.run { self?.dragging = nil }
         }
@@ -171,9 +173,9 @@ private struct BookDragWatcher: DropDelegate {
     }
 }
 
-/// A shelf's name that takes a dragged book.
-struct ShelfDropTarget: ViewModifier {
-    let collection: ShelfCollection
+/// A pill that takes a dragged book: a shelf's name, or the way out of an open stack.
+struct BookDropPill: ViewModifier {
+    let drop: ([URL]) -> Bool
     @Environment(BookActions.self) private var actions
     @State private var targeted = false
 
@@ -189,7 +191,7 @@ struct ShelfDropTarget: ViewModifier {
             .scaleEffect(targeted ? 1.08 : 1)
             .animation(.snappy(duration: 0.18), value: targeted)
             .dropDestination(for: URL.self) { urls, _ in
-                actions.drop(urls, onShelf: collection)
+                drop(urls)
             } isTargeted: { on in
                 targeted = on
                 if on {
@@ -199,6 +201,36 @@ struct ShelfDropTarget: ViewModifier {
                     actions.endDragSoon()
                 }
             }
+    }
+}
+
+/// While a book of an open stack is dragged: a place along the bottom to let it go, out of the stack.
+struct TakeOutBar: View {
+    let stack: UUID
+    @Environment(BookActions.self) private var actions
+    @Environment(ShelfModel.self) private var shelf
+
+    var body: some View {
+        if let dragged = actions.dragging, shelf.stackOf[dragged.id] == stack {
+            Label("Take out of the stack", systemImage: "square.stack.3d.up.slash")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .padding(.horizontal, 20)
+                .frame(maxWidth: 420, minHeight: 64)
+                .floatingBar(in: Capsule())
+                .contentShape(Capsule())
+                .modifier(BookDropPill { urls in
+                    actions.endDrag()
+                    guard let entry = actions.entry(dropped: urls), shelf.stackOf[entry.id] == stack else { return false }
+                    actions.unstack([entry])
+                    return true
+                })
+                .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
     }
 }
 

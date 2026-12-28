@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One stack of your Library opened: its books in your order. Drag a cover onto another to
-/// rearrange; hold a book for Take out of stack; rename or unstack from the ⋯ menu. Mirrors
+/// rearrange, or down to the bar that shows meanwhile to take it out (also in its menu); rename or unstack from the ⋯ menu. Mirrors
 /// /shelf?stack=<id> on the web.
 struct StackView: View {
     let api: AuroraAPI
@@ -21,10 +21,7 @@ struct StackView: View {
 
     private var name: String { shelf.stackNames[stackId] ?? "Stack" }
 
-    private var entries: [ShelfEntry] {
-        let members = shelf.entries.filter { shelf.stackOf[$0.id] == stackId }
-        return Bookcase.stackOrder(members, positions: shelf.stackOrder, libraryOrder: shelf.libraryOrder)
-    }
+    private var entries: [ShelfEntry] { shelf.entries(inStack: stackId) }
 
     /// "2024–26" when the stack's books were read over more than one year.
     private var years: String? { Bookcase.stackYears(entries) }
@@ -53,7 +50,7 @@ struct StackView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Drag a cover onto another to rearrange the stack. Hold a book to take it out.")
+                Text("Drag a cover onto another to rearrange the stack, or down to “Take out of the stack” to take it out.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
                 if let years {
                     Text("You read these over \(years). The stack sits with the year of your latest finish, and every book still counts in the year you read it.")
@@ -71,6 +68,9 @@ struct StackView: View {
             .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
         }
+        .overlay(alignment: .bottom) { TakeOutBar(stack: stackId) }
+        // The Library's own watcher hears nothing of a drag over a page opened from it.
+        .watchesBookDrags(actions)
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .refreshable { await shelf.refresh() }

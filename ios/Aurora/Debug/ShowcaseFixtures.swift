@@ -615,9 +615,9 @@ enum ShowcaseFixtures {
             return [["unit": g["unit"] ?? "books", "target": g["target"] ?? 0, "done": g["finished"] ?? 0]]
         case "profile_bookcase":
             // `-showcaseShelf`: the boards and keepsakes every bookcase shows.
-            guard let look = Showcase.shelfLook else { return nil }
+            guard let look = Showcase.shelfLook ?? (Showcase.stacks ? ShelfLook() : nil) else { return nil }
             return [[
-                "arrange": "status", "stack_series": false, "show_dates": true, "pinned": [String](),
+                "arrange": "status", "stack_series": Showcase.stacks, "show_dates": true, "pinned": [String](),
                 "shelf": look.shelf.rawValue, "back": look.back.rawValue, "edge": look.edge.rawValue, "keepsakes": look.keepsakes.map(\.rawValue),
                 "keepsake_spots": Dictionary(uniqueKeysWithValues: look.spots.map { keepsake, spot in
                     var fields: [String: Any] = ["section": spot.section]
@@ -1489,6 +1489,36 @@ enum ShowcaseFixtures {
         return copies.filter { asked == nil || ($0["book"] as? [String: Any])?["id"] as? String == asked }
     }
 
+    /// The ids in `eq.<id>` or `in.(<id>,<id>)`.
+    private static func named(_ filter: String) -> [String] {
+        let list = filter.hasPrefix("in.(") ? String(filter.dropFirst(4).dropLast()) : filter.replacingOccurrences(of: "eq.", with: "")
+        return list.split(separator: ",").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")).lowercased() }
+    }
+
+    /// Books stacked together, kept while the app runs. Answers with the stack.
+    static func stackBooks(_ params: [String: Any], store: inout [String: [[String: Any]]]) -> String {
+        let stack = (params["p_stack"] as? String)?.lowercased() ?? s(UUID())
+        if store["book_stacks"]?.contains(where: { $0["id"] as? String == stack }) != true {
+            store["book_stacks", default: []].append(["id": stack, "user_id": s(me), "name": params["p_name"] as? String ?? "Stack"])
+        }
+        let ids = (params["p_entries"] as? [String] ?? []).map { $0.lowercased() }
+        for i in (store["user_books"] ?? []).indices where ids.contains((store["user_books"]![i]["id"] as? String ?? "").lowercased()) {
+            store["user_books"]![i]["stack_id"] = stack
+        }
+        dropLoneStacks(&store)
+        return stack
+    }
+
+    /// A stack left with one book comes apart, as the database does it.
+    private static func dropLoneStacks(_ store: inout [String: [[String: Any]]]) {
+        for stack in (store["book_stacks"] ?? []).compactMap({ $0["id"] as? String }) {
+            let books = (store["user_books"] ?? []).indices.filter { store["user_books"]![$0]["stack_id"] as? String == stack }
+            guard books.count < 2 else { continue }
+            for i in books { store["user_books"]![i]["stack_id"] = NSNull() }
+            store["book_stacks"]?.removeAll { $0["id"] as? String == stack }
+        }
+    }
+
     /// my_lending and set_lending: your copies on the lending shelf, kept as you put them there and take them off.
     static func lending(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> [[String: Any]] {
         var rows = store["my_lending"] ?? (lends ? myLending : [])
@@ -1700,10 +1730,11 @@ enum ShowcaseFixtures {
         if table == "cheers", method == "POST", let row = body as? [String: Any] { store["cheers_given", default: []].append(row) }
         if method == "PATCH" {
             let changes = body as? [String: Any] ?? [:]
-            let ids = filters.filter { $0.name == "id" }.compactMap { $0.value?.replacingOccurrences(of: "eq.", with: "").lowercased() }
+            let ids = filters.filter { $0.name == "id" }.compactMap(\.value).flatMap(named)
             for i in (store[table] ?? []).indices where ids.contains((store[table]![i]["id"] as? String ?? "").lowercased()) {
                 store[table]![i].merge(changes) { _, new in new }
             }
+            if table == "user_books" { dropLoneStacks(&store) }
             // A club's settings ask for the changed row back; no row means "you may not".
             if table == "clubs" { return (store[table] ?? []).filter { ids.contains(($0["id"] as? String ?? "").lowercased()) } }
         }

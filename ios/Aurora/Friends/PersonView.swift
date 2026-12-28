@@ -177,6 +177,11 @@ struct PersonView: View {
                 if let page { await loadSections(page) }
             }.value
         }
+        // A stack's page reads the profile from the cache: it opens on the bookcase as it is here,
+        // also right after you changed how others see it.
+        .onChange(of: page?.bookcase) {
+            if let page { PersonPageCache.keep(page) }
+        }
         // A book moved, shelved or removed from its menu or by a drag on your own profile:
         // the bookcase here is a copy of your library, so fetch it again. Not when the mark
         // first appears, which is the page arriving, already fresh.
@@ -418,7 +423,7 @@ struct PersonView: View {
             let opensSeries = page.canSeeShelf && space.panels.visible.contains(.bookcase)
             FavoritesPanelView(api: api, favorites: space.favorites, books: favorites, genres: page.person.favoriteGenres, isMe: editable,
                                theme: space.theme, filterProfanity: filterProfanity,
-                               seriesPage: opensSeries ? { stackPage(.series($0), page, kind: nil) } : nil) { customizing = .step(.favorites) }
+                               seriesPage: opensSeries ? { stackRoute(.series($0), page, kind: nil) } : nil) { customizing = .step(.favorites) }
         case .prompts:
             PromptsPanelView(prompts: space.prompts, theme: space.theme, filterProfanity: filterProfanity)
         case .reading:
@@ -558,7 +563,7 @@ struct PersonView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassPanel()
             } else {
-                let shown = shownShelf(page, kind: kind)
+                let shown = page.shownShelf(kind: kind)
                 // The Library's own row: the open shelf's name over the others, and the options.
                 HStack(spacing: 8) {
                     ShelfNameMenu(allLabel: kind == .comics ? "All comics" : "All books", total: shown.count, collections: page.collections,
@@ -581,9 +586,9 @@ struct PersonView: View {
                 BookcaseSectionsView(sections: shelves, layout: layout, route: { BookRoute(bookId: $0.book.id) }, library: page.shelf, eager: true,
                                      // Your own books: held, they can be dragged to another section, as in your Library.
                                      ownEntry: { own ? shelf?.entry(bookId: $0.book.id) : nil },
-                                     giveTo: giftFriend(page),
+                                     giveTo: canBuyGifts ? page.giftFriend : nil,
                                      stackLayout: chosen == nil ? stackLayout(page, shelves) : nil,
-                                     stackDestination: { stackPage($0, page, kind: kind) },
+                                     profileStack: { stackRoute($0, page, kind: kind) },
                                      sectionDrops: own,
                                      folded: foldedSections(page, shelf: chosen),
                                      shelfLook: page.bookcase.look,
@@ -601,16 +606,8 @@ struct PersonView: View {
 
     /// The page a stack of theirs opens, or a favorite series: its books on the same shelves.
     /// `kind` keeps a stack to the books or comics the bookcase is showing.
-    private func stackPage(_ ref: Bookcase.StackRef, _ page: PersonPage, kind: BookcaseKind?) -> AnyView {
-        let stack = Bookcase.profileStack(ref, entries: shownShelf(page, kind: kind), names: page.stacks)
-        return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, library: page.shelf, layout: layout, note: stack.note,
-                                        shelfLook: page.bookcase.look, giveTo: giftFriend(page), refresh: { await load() }))
-    }
-
-    /// Who the books on this bookcase can be given to: its owner, when they're your friend.
-    private func giftFriend(_ page: PersonPage) -> GiftFriend? {
-        guard canBuyGifts, !page.isMe, page.friendship?.status == "accepted" else { return nil }
-        return GiftFriend(username: page.person.username, firstName: Words.firstName(page.person.displayName))
+    private func stackRoute(_ ref: Bookcase.StackRef, _ page: PersonPage, kind: BookcaseKind?) -> ProfileStackRoute {
+        ProfileStackRoute(username: page.person.username, stack: ref, kind: kind, layout: layout)
     }
 
     /// Folding applies to the whole bookcase; one custom shelf shows every book.
@@ -624,22 +621,10 @@ struct PersonView: View {
                        })
     }
 
-    /// Their books as the profile shows them. Your own profile shows what others see: for
-    /// them the server has already blanked the dates, for you it blanks them here.
-    private func shownShelf(_ page: PersonPage, kind: BookcaseKind?) -> [FriendShelfEntry] {
-        let shown = Bookcase.filter(page.shelf, kind: kind)
-        guard page.isMe, !page.bookcase.showDates else { return shown }
-        return shown.map { entry in
-            var copy = entry
-            copy.finishedOn = nil
-            return copy
-        }
-    }
-
     /// The whole bookcase as its owner arranged it, pinned groups first.
     private func wholeBookcase(_ page: PersonPage) -> [Bookcase.Section<FriendShelfEntry>] {
         let shelves = page.collections.map { (id: $0.id, name: $0.name, entryIds: $0.entryIds) }
-        return Bookcase.pinSections(Bookcase.arrangedSections(shownShelf(page, kind: kind), page.bookcase.arrangement, shelves: shelves),
+        return Bookcase.pinSections(Bookcase.arrangedSections(page.shownShelf(kind: kind), page.bookcase.arrangement, shelves: shelves),
                                     pinned: page.bookcase.pinned)
     }
 
@@ -656,7 +641,7 @@ struct PersonView: View {
 
     private func sections(_ page: PersonPage, shelf chosen: ShelfCollection?) -> [Bookcase.Section<FriendShelfEntry>] {
         guard let chosen else { return wholeBookcase(page) }
-        let shown = shownShelf(page, kind: kind)
+        let shown = page.shownShelf(kind: kind)
         let byId = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, $0) })
         let entries = Bookcase.sort(chosen.entryIds.compactMap { byId[$0] }, by: sort)
         return entries.isEmpty ? [] : [Bookcase.Section(id: chosen.id.uuidString, title: chosen.name, entries: entries)]
@@ -700,15 +685,7 @@ struct PersonView: View {
     /// else's profile, which your library doesn't touch).
     private var ownLibraryMark: Int? {
         guard page?.isMe == true, preview == nil, let shelf else { return nil }
-        var hasher = Hasher()
-        for entry in shelf.entries {
-            hasher.combine(entry.id)
-            hasher.combine(entry.status)
-            hasher.combine(entry.finishedOn)
-        }
-        for collection in shelf.collections { hasher.combine(collection.entryIds) }
-        hasher.combine(shelf.stackOf)
-        return hasher.finalize()
+        return shelf.profileMark
     }
 
     private func load() async {

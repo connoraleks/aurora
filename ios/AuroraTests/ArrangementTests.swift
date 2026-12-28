@@ -42,6 +42,22 @@ final class ArrangementTests: XCTestCase {
         XCTAssertEqual(LibraryArrangement(rawValue: "author"), LibraryArrangement(by: .author, order: .recent))
     }
 
+    /// Why a dropped book goes back, and where it could stay: the website's words and choices.
+    func testOrderOffer() {
+        for by in [ArrangeBy.status, .year, .shelves] { XCTAssertNil(LibraryArrangement(by: by, order: .mine).orderOffer) }
+        XCTAssertEqual(LibraryArrangement(by: .year, order: .title, stackSeries: true).orderOffer,
+                       OrderOffer(why: "Sorted by title", button: "Use My order",
+                                  arrangement: LibraryArrangement(by: .year, order: .mine, stackSeries: true), places: true))
+        XCTAssertEqual(LibraryArrangement(by: .status, order: .recent).orderOffer?.why, "Recently updated first")
+        XCTAssertEqual(LibraryArrangement(by: .shelves, order: .rating).orderOffer?.why, "Sorted by rating")
+        for by in [ArrangeBy.author, .genre, .series] {
+            XCTAssertEqual(LibraryArrangement(by: by, order: .recent).orderOffer,
+                           OrderOffer(why: "Grouped by \(by.rawValue)", button: "Group by Status",
+                                      arrangement: LibraryArrangement(by: .status, order: .mine), places: false))
+        }
+        XCTAssertEqual(BookcaseSort.finished.note, "Sorted by date finished")
+    }
+
     func testOrdersAndOldSorts() {
         // The menus list Status, the default, first.
         XCTAssertEqual(ArrangeBy.allCases, [.status, .year, .series, .author, .genre, .shelves])

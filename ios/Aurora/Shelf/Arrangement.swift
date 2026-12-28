@@ -93,6 +93,31 @@ struct LibraryArrangement: Equatable {
     }
 }
 
+/// Why a book can't be put where it was dropped, and the arrangement where it could. Mirrors
+/// orderOffer in src/domain/arrangement.ts.
+struct OrderOffer: Equatable {
+    /// "Sorted by title", "Grouped by author".
+    let why: String
+    var button = "Use My order"
+    /// What the whole Library changes to; nil for one shelf, which only changes its sort.
+    var arrangement: LibraryArrangement?
+    /// The same shelves in My order, so the book can also go where it was dropped.
+    var places = true
+}
+
+extension LibraryArrangement {
+    /// Nil in My order, where books stay where they're dropped.
+    var orderOffer: OrderOffer? {
+        let now = normalized
+        guard now.by.orders.contains(.mine) else {
+            return OrderOffer(why: "Grouped by \(now.by.label.lowercased())", button: "Group by \(ArrangeBy.status.label)",
+                              arrangement: LibraryArrangement(stackSeries: now.stackSeries), places: false)
+        }
+        guard now.order != .mine, let sort = BookcaseSort(rawValue: now.order.rawValue) else { return nil }
+        return OrderOffer(why: sort.note, arrangement: LibraryArrangement(by: now.by, order: .mine, stackSeries: now.stackSeries))
+    }
+}
+
 /// "series.recent.1": what the app setting (and the website's cookie) holds. Anything
 /// unreadable is the default.
 extension LibraryArrangement: RawRepresentable {

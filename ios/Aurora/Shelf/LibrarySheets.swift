@@ -71,16 +71,18 @@ struct RoundToolLook: ViewModifier {
     }
 }
 
-/// What a search or filter left, with a way back to everything.
+/// A line over the bookcase, with one way back: what a search or filter left (Clear), or how
+/// your own books are sorted while that isn't My order (Use My order).
 struct FilterNote: View {
     let text: String
+    var button = "Clear"
     let clear: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(text).foregroundStyle(Theme.inkMuted)
             Button(action: clear) {
-                Text("Clear").fontWeight(.semibold).underline().foregroundStyle(Theme.ink)
+                Text(button).fontWeight(.semibold).underline().foregroundStyle(Theme.ink)
                     // One line of text, with a full-size target around it.
                     .padding(12)
                     .contentShape(Rectangle())
@@ -247,7 +249,7 @@ struct ShelfDropRow<Content: View>: View {
                     HStack(spacing: 8) {
                         Text("Add to").font(.footnote).foregroundStyle(Theme.inkMuted)
                         ForEach(collections) { c in
-                            Text(c.name).modifier(SmallPillLook()).modifier(ShelfDropTarget(collection: c))
+                            Text(c.name).modifier(SmallPillLook()).modifier(BookDropPill { actions.drop($0, onShelf: c) })
                         }
                     }
                     .padding(.vertical, 2)

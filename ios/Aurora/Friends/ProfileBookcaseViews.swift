@@ -156,6 +156,108 @@ struct ProfileBookcaseSheet: View {
     }
 }
 
+/// Opens one stack of someone's bookcase, or one of their series, from their profile. A value,
+/// as every page on a tab has to be: a page pushed directly isn't on the tab's path, and a book
+/// opened from it went under it instead of over it.
+struct ProfileStackRoute: Hashable, Codable {
+    let username: String
+    let stack: Bookcase.StackRef
+    /// Only books or only comics, as the bookcase was showing.
+    var kind: BookcaseKind?
+    var layout: BookcaseLayout = .covers
+}
+
+/// The page behind a `ProfileStackRoute`. It opens on the profile it was tapped on, and loads
+/// that profile itself when the app reopens here.
+struct ProfileStackPage: View {
+    let api: AuroraAPI
+    let route: ProfileStackRoute
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
+    @State private var page: PersonPage?
+    @State private var failed = false
+    /// Links to shops may show only on the US App Store, so "Give to …" does too.
+    @State private var canBuyGifts = false
+
+    var body: some View {
+        Group {
+            if let page = page ?? PersonPageCache.cached(route.username) {
+                let stack = Bookcase.profileStack(route.stack, entries: page.shownShelf(kind: route.kind), names: page.stacks)
+                ProfileStackView(title: stack.title, sections: stack.sections, library: page.shelf, layout: route.layout, note: stack.note,
+                                 shelfLook: page.bookcase.look, giveTo: canBuyGifts ? page.giftFriend : nil, refresh: { await load() })
+            } else {
+                ScrollView {
+                    if failed {
+                        ContentUnavailableView {
+                            Label("Couldn't load these books", systemImage: "wifi.slash")
+                        } actions: {
+                            Button("Try again") { Task { await load() } }.buttonStyle(.pill)
+                        }
+                        .padding(.top, 60)
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    }
+                }
+                .ambientBackground()
+                .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        .task {
+            guard page == nil else { return }
+            page = PersonPageCache.cached(route.username)
+            // In a task of its own: a book opened over this page meanwhile can't call it off.
+            if page == nil { await Task { await load() }.value }
+        }
+        .task { canBuyGifts = await CopyStorefront.allowsPurchaseLinks() }
+        // Your own: a book moved or removed from its menu here, or on its page.
+        .onChange(of: page?.isMe == true ? shelf?.profileMark : nil) { before, after in
+            guard Freshness.markChanged(from: before, to: after) else { return }
+            Task { await load() }
+        }
+    }
+
+    private func load() async {
+        failed = false
+        if let fresh = await PersonPageCache.load(route.username, api: api, joinRunning: page == nil) { page = fresh }
+        failed = page == nil
+    }
+}
+
+extension PersonPage {
+    /// Their books as the profile shows them. Your own profile shows what others see: for
+    /// them the server has already blanked the dates, for you it blanks them here.
+    func shownShelf(kind: BookcaseKind?) -> [FriendShelfEntry] {
+        let shown = Bookcase.filter(shelf, kind: kind)
+        guard isMe, !bookcase.showDates else { return shown }
+        return shown.map { entry in
+            var copy = entry
+            copy.finishedOn = nil
+            return copy
+        }
+    }
+
+    /// Who the books on this bookcase can be given to: its owner, when they're your friend.
+    var giftFriend: GiftFriend? {
+        guard !isMe, friendship?.status == "accepted" else { return nil }
+        return GiftFriend(username: person.username, firstName: Words.firstName(person.displayName))
+    }
+}
+
+extension ShelfModel {
+    /// Changes when a book of yours changes status, finish date, shelf or stack: what your
+    /// profile shows of your library.
+    var profileMark: Int {
+        var hasher = Hasher()
+        for entry in entries {
+            hasher.combine(entry.id)
+            hasher.combine(entry.status)
+            hasher.combine(entry.finishedOn)
+        }
+        for collection in collections { hasher.combine(collection.entryIds) }
+        hasher.combine(stackOf)
+        return hasher.finalize()
+    }
+}
+
 /// One stack of someone's bookcase opened from their profile: its books, to look at (their
 /// stacks are theirs to change). Mirrors /people/<name>?stack= and ?series= on the web.
 struct ProfileStackView: View {

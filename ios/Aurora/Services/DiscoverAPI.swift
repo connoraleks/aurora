@@ -144,7 +144,7 @@ struct BookRatings: Decodable {
 }
 
 /// The book "More like this" starts from: a suggestion, or a book's own page.
-struct MoreLikeRef: Hashable {
+struct MoreLikeRef: Hashable, Codable {
     let bookId: UUID?
     let title: String
     let authors: [String]

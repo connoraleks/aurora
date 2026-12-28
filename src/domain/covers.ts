@@ -268,6 +268,11 @@ export function isLibraryScan(facts: CoverFacts | null): boolean {
 /** About as tall as the large picture Open Library serves (500), so nothing turns blurry. */
 const CLEAN_MIN_HEIGHT = 450;
 
+/** Whether a picture is too small to look sharp anywhere it is drawn big (a widget, the book page). */
+export function isTinyCover(facts: CoverFacts | null): boolean {
+  return !!facts && facts.height > 0 && facts.height < CLEAN_MIN_HEIGHT;
+}
+
 /** Whether a cover can stand in for a library scan: not a scan itself, book-shaped, not tiny. */
 export function isCleanCover(facts: CoverFacts | null): boolean {
   return !!facts && facts.height >= CLEAN_MIN_HEIGHT && isPortraitCover(facts) && !isLibraryScan(facts);
@@ -284,6 +289,17 @@ export function sameEditionCovers(edition: Edition, ranked: { e: Edition; score:
     : [];
   const ids = [...twins.map((e) => e.coverId), ...[edition, ...twins].flatMap((e) => e.otherCovers ?? [])];
   return [...new Set(ids)].filter((id) => id !== edition.coverId);
+}
+
+/**
+ * Covers of the book's other editions that may be picked automatically, best first: where a
+ * bigger copy of a tiny cover may be found. Publishers keep the same art from the hardcover to
+ * the ebook, and Open Library often has only one of them in full size.
+ */
+export function otherEditionCovers(edition: Edition, ranked: { e: Edition; score: number }[]): number[] {
+  const mine = new Set([edition.coverId, ...sameEditionCovers(edition, ranked)]);
+  const ids = ranked.filter((r) => r.score >= 0 && r.e.key !== edition.key).flatMap((r) => [r.e.coverId, ...(r.e.otherCovers ?? [])]);
+  return [...new Set(ids)].filter((id) => !mine.has(id));
 }
 
 /** The edition whose cover to use automatically, or null when none is safe to pick. */

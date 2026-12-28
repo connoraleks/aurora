@@ -60,6 +60,19 @@ export const SORT_LABELS: Record<BookcaseSort, string> = {
   custom: "My order",
 };
 
+/** A sort in a sentence: over a bookcase that isn't in your own order, and when a dropped book goes back. */
+export const SORT_NOTES: Record<Exclude<BookcaseSort, "custom">, string> = {
+  recent: "Recently updated first",
+  title: "Sorted by title",
+  author: "Sorted by author",
+  series: "Sorted by series",
+  rating: "Sorted by rating",
+  finished: "Sorted by date finished",
+};
+
+/** What switches a bookcase to your own order. */
+export const USE_MY_ORDER = "Use My order";
+
 /**
  * Your own Library and custom shelves open in your own order (drag to arrange); someone
  * else's bookcase in recently updated. `arrangeable` = your Library, or a custom shelf.
