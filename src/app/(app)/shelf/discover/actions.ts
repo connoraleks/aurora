@@ -31,6 +31,7 @@ async function bookIdFor(formData: FormData): Promise<string | null> {
 /** The pages that show suggestions, and the ones that show the shelf they go on. */
 function refreshSuggestions({ shelf = true } = {}) {
   revalidatePath("/shelf/discover");
+  revalidatePath("/(app)/shelf/discover/awards/[award]", "page");
   if (shelf) revalidatePath("/shelf");
   revalidatePath("/home");
   revalidatePath("/(app)/clubs/[clubId]/wishlists", "page");

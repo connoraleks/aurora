@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AwardYear } from "@/domain/awards";
 
 /**
  * Discover's rows from the database to the card, with a stand-in database that filters the way
@@ -8,6 +9,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/picks", () => ({ loadPicks: async () => null, schedulePicks: () => {}, weeklyPicksOn: async () => false }));
 vi.mock("next/cache", () => ({ unstable_cache: (work: unknown) => work }));
+/** A short list in place of the real ones, for the award rows; empty for every other test. */
+let honored: AwardYear[] = [];
+vi.mock("@/lib/award-lists", () => ({
+  awardList: (award: string, category: string) => (award === "pulitzer" && category === "fiction" ? honored : []),
+}));
 
 type Row = Record<string, unknown>;
 const dcc = ["Dungeon Crawler Carl", "Carl’s Doomsday Scenario", "The Dungeon Anarchist’s Cookbook", "The Gate of the Feral Gods", "The Butcher’s Masquerade", "The Eye of the Bedlam Bride", "This Inevitable Ruin"];
@@ -27,10 +33,11 @@ const find = (title: string) => books.find((b) => b.title === title)!;
 
 let mine: Row[] = [];
 let loved: string[] = [];
+let dismissed: Row[] = [];
 
 function database(): SupabaseClient {
   const query = (table: string) => {
-    let rows: Row[] = table === "books" ? books : table === "user_books" ? mine : [];
+    let rows: Row[] = table === "books" ? books : table === "user_books" ? mine : table === "discovery_dismissals" ? dismissed : [];
     const keep = (test: (r: Row) => boolean) => ((rows = rows.filter(test)), q);
     const q: Record<string, unknown> = {
       select: () => q, order: () => q, limit: () => q,
@@ -69,6 +76,8 @@ async function discover() {
 
 beforeEach(() => {
   mine = [];
+  dismissed = [];
+  honored = [];
   loved = ["This Inevitable Ruin"];
   vi.stubGlobal("fetch", async () => new Response("{}", { status: 200 }));
 });
@@ -104,5 +113,39 @@ describe("Discover and series", () => {
     const { friends } = await discover();
     books.push(ours);
     expect(friends).toEqual([["Red Rising", "Book 1 of a series Maya loves", null]]);
+  });
+});
+
+describe("Discover and awards", () => {
+  const entry = (title: string, author: string, won: boolean, workId: string | null = "OL1W") => ({ title, authors: [author], won, workId });
+
+  it("shows every winner and nominee of the newest year, those the reader has or turned down too", async () => {
+    loved = [];
+    mine = read(["Red Rising"]);
+    honored = [
+      {
+        year: 2025,
+        entries: [
+          entry("Red Rising", "Pierce Brown", true, "OL3W"),
+          // Three by one author, and one Open Library doesn't have: other rows would drop some.
+          ...["Mice 1961", "Mice 1962", "Mice 1963"].map((t, i) => entry(t, "Stacey Levine", false, `OL${i + 4}W`)),
+          entry("No Match", "Nobody", false, null),
+        ],
+      },
+      { year: 2024, entries: [entry("James", "Percival Everett", true, "OL1W")] },
+    ];
+    dismissed = [{ item_key: "ol:OL4W", title: "Mice 1961", authors: ["Stacey Levine"], until: null, reason: "author" }];
+    const { loadDiscover } = await import("./discovery");
+    const row = (await loadDiscover(database(), "me")).find((r) => r.id === "awards")!;
+    expect(row.items.map((s) => [s.candidate.title, s.reason, s.shelf ?? null])).toEqual([
+      ["Red Rising", "Won the Pulitzer, 2025", "finished"],
+      ["Mice 1961", "Finalist for the Pulitzer, 2025", null],
+      ["Mice 1962", "Finalist for the Pulitzer, 2025", null],
+      ["Mice 1963", "Finalist for the Pulitzer, 2025", null],
+      ["No Match", "Finalist for the Pulitzer, 2025", null],
+    ]);
+    expect(row.items.every((s) => s.whole)).toBe(true);
+    // Half a list would be wrong too: by length there is no row.
+    expect((await loadDiscover(database(), "me", { filters: { length: "short" } })).map((r) => r.id)).not.toContain("awards");
   });
 });

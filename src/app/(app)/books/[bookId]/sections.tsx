@@ -17,9 +17,11 @@ import {
   type BookPerson,
   type PersonStatus,
 } from "@/domain/book-page";
+import { awardHref, decadeOf } from "@/domain/awards";
 import { displayText } from "@/domain/moderation";
 import type { RaceRow } from "@/domain/race";
 import { cn } from "@/lib/cn";
+import type { BookAward } from "@/lib/award-lists";
 import { getBookDetails, getBookPeople, getBookRatings } from "@/lib/book-details";
 import type { BookReview, ProgressEventRow } from "@/lib/data";
 import { AddQuote, QuoteItem, type QuoteBook } from "@/components/quotes";
@@ -371,10 +373,32 @@ export async function AboutCard({ bookId, series }: { bookId: string; series?: R
         <p className="text-sm text-ink-muted">No description for this one yet.</p>
       )}
       {series}
+      {details.awards.length > 0 && <AwardLines awards={details.awards} />}
       <Suspense fallback={null}>
         <ReadersFold bookId={bookId} id="readers" />
       </Suspense>
     </Section>
+  );
+}
+
+/** What the book won and was up for, each leading to that year's list. */
+function AwardLines({ awards }: { awards: BookAward[] }) {
+  return (
+    <ul className="flex flex-col text-sm">
+      {awards.map((a) => (
+        <li key={a.text}>
+          <Link
+            href={awardHref(a.award, { category: a.category, decade: decadeOf(a.year) })}
+            className="flex min-h-11 items-center gap-2 text-ink-muted hover:text-ink sm:min-h-8"
+          >
+            <span aria-hidden className={a.won ? "text-accent" : "text-ink-faint"}>
+              {a.won ? "★" : "☆"}
+            </span>
+            <span className="underline-offset-2 hover:underline">{a.text}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

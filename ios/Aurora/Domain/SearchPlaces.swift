@@ -4,7 +4,7 @@ import Foundation
 /// src/domain/search.ts has the shared ones, with the same titles and keywords).
 enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
     // Shared with the website.
-    case importBooks, settings, theme, makeItYours, discover, messages, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
+    case importBooks, settings, theme, makeItYours, discover, awards, messages, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
     // Only on iPhone and iPad.
     case importFile, places, audible, widgets
 
@@ -17,6 +17,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .theme: "Theme and colors"
         case .makeItYours: "Make it yours"
         case .discover: "Discover"
+        case .awards: "Book awards"
         case .messages: "Messages"
         case .notifications: "Notifications"
         case .whatsNew: "What's new"
@@ -39,6 +40,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .theme: "theme dark light mode night paper background backdrop glow accent color font bookcase bookshelf"
         case .makeItYours: "customize personalize walkthrough bookcase shelf"
         case .discover: "suggestions recommendations"
+        case .awards: "prize winners nominees pulitzer booker hugo nebula edgar newbery national"
         case .messages: "chat message friend dm text inbox"
         case .notifications: "alerts"
         case .whatsNew: "updates changes"
@@ -60,6 +62,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .theme: "paintpalette"
         case .makeItYours: "wand.and.stars"
         case .discover: "sparkles"
+        case .awards: "trophy"
         case .messages: "bubble.left.and.bubble.right"
         case .notifications: "bell"
         case .whatsNew: "gift"

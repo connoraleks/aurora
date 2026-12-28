@@ -565,6 +565,7 @@ struct SearchView: View {
         case .readingGoal: path.append(ReadingRoute.goals)
         // Here and not under Social, so its way back leads to what you searched for.
         case .clubGoal: path.append(ClubRoute.goals)
+        case .awards: path.append(AwardsRoute())
         case .notifications: path.append(NotificationsRoute())
         case .settings: showsSettings = true
         case .theme: customizingTheme = true

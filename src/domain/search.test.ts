@@ -114,6 +114,8 @@ describe("matchPlaces", () => {
     expect(titles("theme")).toEqual(["Theme and colors"]);
     expect(titles("dark mode")).toEqual(["Theme and colors"]);
     expect(titles("background")).toEqual(["Theme and colors"]);
+    expect(titles("award")).toEqual(["Book awards"]);
+    expect(titles("pulitzer")).toEqual(["Book awards"]);
   });
 
   it("puts the page named that way before one that only answers to the word", () => {
