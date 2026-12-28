@@ -2,7 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
-import { pageBefore, pageLabel, visit, wayBack, type TrailPage } from "@/domain/back-trail";
+import { arrive, pageBefore, pageLabel, visit, wayBack, type TrailPage } from "@/domain/back-trail";
 
 /** This browser tab's trail (src/domain/back-trail.ts). Only on this device, gone with the tab. */
 const KEY = "aurora-back-trail";
@@ -17,7 +17,19 @@ function read(): TrailPage[] {
   } catch {
     trail = [];
   }
+  const load = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  // Going back or reloading, the browser still names the page you first came from.
+  const from = load?.type === "navigate" ? address(document.referrer) : null;
+  const landed = address(load?.name ?? "");
+  if (landed) trail = arrive(trail, from, landed);
   return trail;
+}
+
+/** One of our own pages as the trail notes it, or null. */
+function address(link: string): string | null {
+  if (!link.startsWith(`${location.origin}/`)) return null;
+  const url = new URL(link);
+  return url.pathname + url.search;
 }
 
 function write(next: TrailPage[]) {

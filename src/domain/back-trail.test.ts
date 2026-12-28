@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageBefore, pageLabel, visit, wayBack, type TrailPage } from "./back-trail";
+import { arrive, pageBefore, pageLabel, visit, wayBack, type TrailPage } from "./back-trail";
 
 const walk = (...urls: string[]) =>
   urls.reduce<TrailPage[]>((trail, url) => {
@@ -29,6 +29,25 @@ describe("the way back", () => {
     const settings = { href: "/settings#appearance", label: "Settings" };
     expect(back(["/home", "/settings", "/profile/customize/theme"], settings)).toEqual(settings);
     expect(walk("/home", "/settings", "/profile/customize/theme", "/settings").map((p) => p.path)).toEqual(["/home", "/settings"]);
+  });
+
+  it("knows a page you left before its scripts ran", () => {
+    const settings = { href: "/settings#appearance", label: "Settings" };
+    const after = (trail: TrailPage[], path: string, fixed: { href: string; label: string }) => wayBack(pageBefore(trail, path), fixed);
+    const theme = arrive(walk("/home"), "/settings", "/profile/customize/theme");
+    expect(theme.map((p) => p.path)).toEqual(["/home", "/settings", "/profile/customize/theme"]);
+    expect(after(theme, "/profile/customize/theme", settings)).toEqual(settings);
+    // It has no name to show, so a page written for another place keeps its own link.
+    expect(after(arrive(walk("/home"), "/people/ada", "/stats"), "/stats", { href: "/home", label: "Home" })).toEqual({ href: "/home", label: "Home" });
+    // A tab's own page starts over, with the shelf you left.
+    expect(after(arrive(walk("/home", "/clubs/1"), "/shelf?view=spines", "/books/1"), "/books/1", { href: "/shelf", label: "Library" })).toEqual({ href: "/shelf?view=spines", label: "Library" });
+  });
+
+  it("adds nothing for a page it had noted, a reload, or an address typed in", () => {
+    const trail = walk("/home", "/settings");
+    expect(arrive(trail, "/settings", "/profile/customize/theme").map((p) => p.path)).toEqual(["/home", "/settings", "/profile/customize/theme"]);
+    expect(arrive(trail, null, "/settings")).toEqual(trail);
+    expect(arrive(trail, null, "/stats").map((p) => p.path)).toEqual(["/home", "/settings", "/stats"]);
   });
 
   it("keeps a page's own link when you arrived straight on it", () => {

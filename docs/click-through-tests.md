@@ -25,7 +25,7 @@ npx supabase stop                             # when done: the script leaves Sup
 | `your-page.spec.ts` | Write a status line, change only the bookcase's look: the line stays, and a friend sees both |
 | `shared-link.spec.ts` | A shared quote takes its book's link along; someone without an account opens it, sees the book and how to join, and the chat's card is drawn |
 | `picture.spec.ts` | Pick a ready-made profile picture, come back to it, remove it; pick one in Make it yours |
-| `bookcase-look.spec.ts` | Change the shelf style in the Library's options, and the bookcase's look in Theme and colors |
+| `bookcase-look.spec.ts` | Change the shelf style in the Library's options, and the bookcase's look in Theme and colors; Save goes back to Settings even when its link was tapped before the page had loaded |
 | `library-card.spec.ts` | Save a theme of your own colors, and the library card is drawn in them |
 | `pages.spec.ts` | Every main page, and the pages one step further in, open with a heading, no error and no sideways scroll |
 
