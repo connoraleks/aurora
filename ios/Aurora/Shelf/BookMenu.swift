@@ -745,8 +745,9 @@ extension BookActions {
             // The stack shows as soon as it's saved; the reload (and its automatic name) follows.
             Motion.run { shelf?.setStack(made, name: name, for: ids) }
             Haptics.success()
-            ShelfUndo.shared.show(target == nil ? "Stacked \(Bookcase.countLabel(entries.count))" : "Added to the stack",
-                                  undo: canUndo ? { try await self.takeOut(joining) } : nil)
+            var undo: ShelfUndo.Undo?
+            if canUndo { undo = { try await self.takeOut(joining) } }
+            ShelfUndo.shared.show(target == nil ? "Stacked \(Bookcase.countLabel(entries.count))" : "Added to the stack", undo: undo)
         }
         await shelf?.refresh()
     }
@@ -781,9 +782,9 @@ extension BookActions {
         Task {
             await perform(binding(\.error)) { try await self.takeOut(entries.map(\.id)) }
             if error == nil {
-                ShelfUndo.shared.show("Taken out of the stack", undo: stack.map { stack in
-                    { try await self.restack(stood, into: stack, named: name, arranged: arranged) }
-                })
+                var undo: ShelfUndo.Undo?
+                if let stack { undo = { try await self.restack(stood, into: stack, named: name, arranged: arranged) } }
+                ShelfUndo.shared.show("Taken out of the stack", undo: undo)
             }
             await shelf?.refresh()
         }
