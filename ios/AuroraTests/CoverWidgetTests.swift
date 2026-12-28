@@ -90,12 +90,4 @@ final class CoverWidgetTests: XCTestCase {
         // A huge ask is capped at twice the tile's pixels.
         XCTAssertEqual(WidgetStore.coverPixels(filling: CGSize(width: 100, height: 1000), scale: 3), 1643)
     }
-
-    func testWholeCoverPixelsMatchWhatItDraws() {
-        // The Duo's tall tile: a book is as tall as the space, 334pt, so 1002px at 3x.
-        XCTAssertEqual(WidgetStore.coverPixels(fitting: CGSize(width: 293, height: 334), scale: 3), 1002)
-        // The large tile is much wider than tall: room for wide art, but no more than it can use.
-        XCTAssertEqual(WidgetStore.coverPixels(fitting: CGSize(width: 293, height: 160), scale: 3), 720)
-        XCTAssertEqual(WidgetStore.coverPixels(fitting: .zero, scale: 3), 300)
-    }
 }

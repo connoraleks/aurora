@@ -13,10 +13,6 @@ enum CoverPreviews {
         for art in PaintedCover.all {
             try WidgetPreviews.png(art.frame(width: 720, height: 1080), scale: 1).write(to: covers.appendingPathComponent(art.file))
         }
-        for art in ShapedCover.all {
-            try WidgetPreviews.png(art.frame(width: art.size.width, height: art.size.height), scale: 1).write(to: covers.appendingPathComponent(art.file))
-        }
-        try WidgetPreviews.png(CoverShapesSheet(), scale: 2).write(to: out.appendingPathComponent("cover-shapes.png"))
         try WidgetPreviews.png(CoverSheet(), scale: 3).write(to: out.appendingPathComponent("cover-duo.png"))
         try WidgetPreviews.png(CoverStatesSheet(), scale: 3).write(to: out.appendingPathComponent("cover-books.png"))
         // At 2x: its seven themes are wider than the renderer can draw (8192 px) at 3x.
@@ -88,66 +84,6 @@ private struct CoverStatesSheet: View {
         }
         .padding(32)
         .background(previewBackdrop)
-    }
-}
-
-/// Covers of every shape at the sizes that show the whole cover: each one's gold frame must be
-/// complete, and the sideways title readable from its first letter to its last.
-private struct CoverShapesSheet: View {
-    var body: some View {
-        HStack(alignment: .top, spacing: 30) {
-            ForEach(ShapedCover.all, id: \.file) { art in
-                let entry = SnapshotEntry(date: Date(), snapshot: CoverSamples.shaped(art)).with(backdrop: .theme, theme: .previewRain)
-                labelled(art.name) {
-                    VStack(alignment: .leading, spacing: 24) {
-                        CoverTile(entry: entry, family: .systemLarge, size: CoverPreviews.tall)
-                        CoverTile(entry: entry, family: .systemLarge, size: CoverPreviews.unfoldedLarge)
-                        CoverTile(entry: entry, family: .systemLarge, size: Sizes.small.large)
-                    }
-                }
-            }
-        }
-        .padding(32)
-        .background(previewBackdrop)
-    }
-}
-
-/// A made-up cover of any shape, framed at its very edge so any cropping shows.
-struct ShapedCover: View {
-    let name: String
-    let file: String
-    let title: String
-    let size: CGSize
-    let paper: Color
-
-    static let all = [
-        ShapedCover(name: "Sideways title", file: "sideways.png", title: "Golden Son", size: CGSize(width: 720, height: 1094), paper: Color(red: 0.05, green: 0.04, blue: 0.04)),
-        ShapedCover(name: "Pale cover, long title", file: "pale.png", title: "The Butcher's Masquerade: Dungeon Crawler Carl Book 5", size: CGSize(width: 720, height: 1080), paper: Color(red: 0.95, green: 0.93, blue: 0.88)),
-        ShapedCover(name: "Tall comic", file: "comic.png", title: "Night Parade", size: CGSize(width: 700, height: 1140), paper: Color(red: 0.55, green: 0.1, blue: 0.14)),
-        ShapedCover(name: "Square audiobook", file: "square.png", title: "The Long Quiet", size: CGSize(width: 900, height: 900), paper: Color(red: 0.12, green: 0.25, blue: 0.42)),
-        ShapedCover(name: "Wraparound scan", file: "wraparound.png", title: "The Maze", size: CGSize(width: 1100, height: 780), paper: Color(red: 0.1, green: 0.3, blue: 0.2)),
-    ]
-
-    var body: some View {
-        ZStack {
-            paper
-            Circle().fill(LinearGradient(colors: [.orange, .red], startPoint: .bottom, endPoint: .top)).frame(width: 300, height: 300).offset(x: 130, y: -120)
-        }
-        .frame(width: size.width, height: size.height)
-        // Overlays, so the title, laid out as wide as the cover is tall, can't stretch the frame past the edge.
-        .overlay {
-            Text(title.uppercased())
-                .font(.system(size: 110, weight: .bold, design: .serif))
-                .minimumScaleFactor(0.2)
-                .lineLimit(1)
-                .foregroundStyle(Color(red: 0.93, green: 0.73, blue: 0.3))
-                .frame(width: size.height - 90)
-                .rotationEffect(.degrees(-90))
-                .fixedSize()
-                .offset(x: -size.width / 2 + 120)
-        }
-        .overlay { Rectangle().strokeBorder(Color(red: 0.93, green: 0.73, blue: 0.3), lineWidth: 14) }
-        .clipped()
     }
 }
 
@@ -298,14 +234,6 @@ enum CoverSamples {
         chapters: chapters(["Prologue", "The Salt Gate", "Cinders", "A Crown of Hours", "Night Market", "The Long Stair", "The Glass Road",
                             "Ashfall", "Kindling", "The Keep", "Embers", "Smoke", "The Crown", "Epilogue", "Afterword", "Notes", "Glossary", "Map", "Thanks", "About"])
     ))
-
-    static func shaped(_ art: ShapedCover) -> WidgetSnapshot {
-        snapshot(.init(
-            id: UUID(), bookId: UUID(), title: art.title, authors: ["P. Brown"], percent: 12,
-            remaining: "408 pages left", finishText: nil, coverFile: art.file, format: "physical", totalPages: 464, pageCount: 464,
-            spineTint: "#8A6A2C", series: "Book 2 · Red Rising Saga"
-        ))
-    }
 
     /// A neon green cover (like The Butcher's Masquerade's).
     static let neon = snapshot(.init(

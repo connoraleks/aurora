@@ -81,12 +81,6 @@ enum WidgetStore {
         return max(300, Int(min(needed, allowed).rounded(.down)))
     }
 
-    /// The longest side, in pixels, for a whole cover fitted into `size` points: its height for a
-    /// book, its width for art wider than it is tall (a square audiobook tile, a wraparound).
-    static func coverPixels(fitting size: CGSize, scale: CGFloat) -> Int {
-        max(300, Int((max(size.height, min(size.width, size.height * 1.5)) * scale).rounded(.down)))
-    }
-
     static func readPending() -> [WidgetLog] {
         guard let url = pendingURL, let data = try? Data(contentsOf: url) else { return [] }
         return (try? decoder.decode([WidgetLog].self, from: data)) ?? []
