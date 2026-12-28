@@ -17,11 +17,25 @@ final class LoreFeaturesTests: XCTestCase {
         XCTAssertEqual(RaceRow.passedYou([row(me, 0), row(sam, 30)], me: me), [])
     }
 
-    func testMarkersStackPeopleWhoAreClose() {
-        let a = UUID(), b = UUID(), c = UUID()
-        let markers = RaceRow.markers([row(a, 50), row(b, 52), row(c, 10)])
-        XCTAssertEqual(markers.map(\.stack), [0, 1, 0])
-        XCTAssertEqual(markers.map(\.row.userId), [b, a, c])
+    /// The same numbers as src/domain/race.test.ts.
+    func testRaceLineStandsPeopleSideBySide() {
+        let a = UUID(), b = UUID(), c = UUID(), d = UUID(), e = UUID(), me = UUID()
+        let spots = RaceRow.spots([row(a, 50), row(b, 52), row(c, 47), row(d, 10), row(e, 100, finished: true), row(me, 100, finished: true)], me: me)
+        XCTAssertEqual(spots.map(\.id), [me, e, b, a, c, d])
+        XCTAssertEqual(RaceRow.places(spots, width: 300, gap: 34), [300, 266, 156, 122, 88, 30])
+    }
+
+    func testRaceLineLinesPeopleUpForwardAtTheStart() {
+        let spots = RaceRow.spots([row(UUID(), 0), row(UUID(), 0), row(UUID(), 5)], me: nil)
+        XCTAssertEqual(RaceRow.places(spots, width: 300, gap: 34), [68, 34, 0])
+    }
+
+    func testRaceLineShowsThreeOfACrowdAndCountsTheRest() {
+        let ids = (0..<6).map { _ in UUID() }
+        let me = ids[4], late = UUID()
+        let spots = RaceRow.spots(ids.map { row($0, 100, finished: true) } + [row(late, 20)], me: me)
+        XCTAssertEqual(spots.map(\.userIds), [[me], [ids[0]], [ids[1]], [ids[2], ids[3], ids[5]], [late]])
+        XCTAssertEqual(RaceRow.spots(ids.prefix(4).map { row($0, 100, finished: true) }, me: nil).count, 4)
     }
 
     func testCheerTally() {

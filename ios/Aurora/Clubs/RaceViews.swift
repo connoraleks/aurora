@@ -32,27 +32,43 @@ struct RaceRow: Decodable, Identifiable {
             .map(\.userId)
     }
 
-    struct Marker: Identifiable {
-        let row: RaceRow
-        let stack: Int
-        var id: UUID { row.userId }
+    /// One person's photo on the line, or several people standing behind one "+4".
+    struct Spot: Identifiable, Equatable {
+        let userIds: [UUID]
+        /// 0...100, their real place in the book.
+        let position: Double
+        var id: UUID { userIds[0] }
     }
 
-    /// People within `gap` percent of each other stack upwards; the cluster's leader sits on the line.
-    static func markers(_ rows: [RaceRow], gap: Double = 6) -> [Marker] {
-        var result: [Marker] = []
-        var anchor = Double.infinity
-        var stack = 0
-        for row in rows.sorted(by: { $0.position > $1.position }) {
-            if anchor - row.position < gap {
-                stack += 1
-            } else {
-                anchor = row.position
-                stack = 0
-            }
-            result.append(Marker(row: row, stack: stack))
+    /// This many at the same place all get a photo; more than that and only the first three do.
+    private static let together = 4
+
+    /// Who stands on the line, furthest ahead first (`raceSpots` on the website). When a crowd is
+    /// at the same place, three of them show and the rest are one "+4". You come first among
+    /// people at your place.
+    static func spots(_ rows: [RaceRow], me: UUID?) -> [Spot] {
+        let places = Dictionary(grouping: rows) { Percent.whole($0.position) }
+        return places.keys.sorted(by: >).flatMap { place -> [Spot] in
+            let ahead = places[place, default: []].sorted { $0.position > $1.position }
+            let here = ahead.filter { $0.userId == me } + ahead.filter { $0.userId != me }
+            let shown = here.count > together ? 3 : here.count
+            let rest = here.dropFirst(shown)
+            return here.prefix(shown).map { Spot(userIds: [$0.userId], position: $0.position) }
+                + (rest.last.map { [Spot(userIds: rest.map(\.userId), position: $0.position)] } ?? [])
         }
-        return result
+    }
+
+    /// How far along a line this long each photo's middle goes (`raceLeft` on the website). The one
+    /// ahead keeps their real place and whoever is close behind steps back until the photos stand
+    /// side by side; at the start of the line, where there is no room behind, people line up
+    /// forward instead. Only a club too big for the width squeezes them closer than `gap`.
+    static func places(_ spots: [Spot], width: CGFloat, gap: CGFloat) -> [CGFloat] {
+        let gap = min(gap, width / CGFloat(max(1, spots.count - 1)))
+        var ahead = CGFloat.infinity
+        return spots.enumerated().map { index, spot in
+            ahead = min(CGFloat(spot.position / 100) * width, ahead - gap)
+            return max(CGFloat(spots.count - 1 - index) * gap, ahead)
+        }
     }
 }
 
@@ -98,6 +114,65 @@ extension AuroraAPI {
     }
 }
 
+/// The line and everyone's photo on it, for the club's screens and a book's page. Photos never
+/// cover each other: people close together stand side by side, all of them on the line.
+struct RaceTrack<Face: View>: View {
+    let rows: [RaceRow]
+    let me: UUID?
+    /// How wide one face is, its ring included.
+    let photo: CGFloat
+    /// Colors the line up to you.
+    var filled = false
+    let name: (UUID) -> String
+    @ViewBuilder let face: (UUID) -> Face
+
+    var body: some View {
+        let spots = RaceRow.spots(rows, me: me)
+        let mine = filled ? spots.first { $0.id == me }?.position ?? 0 : 0
+        GeometryReader { geo in
+            let usable = max(1, geo.size.width - photo)
+            let places = RaceRow.places(spots, width: usable, gap: photo + 2)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.surfaceSunken)
+                    .frame(height: 5)
+                    .overlay(alignment: .leading) {
+                        if mine > 0 {
+                            Capsule().fill(.pageAccent).frame(width: photo / 2 + CGFloat(mine / 100) * usable)
+                        }
+                    }
+                    .padding(.horizontal, filled ? 0 : photo / 2)
+                ForEach(Array(zip(spots, places)), id: \.0.id) { spot, place in
+                    Group {
+                        if spot.userIds.count > 1 { more(spot.userIds.count) } else { face(spot.id) }
+                    }
+                    .frame(width: photo, height: photo)
+                    // Solid underneath: the tint behind an initial is see-through, and the line would show.
+                    .background(Circle().fill(Theme.bg))
+                    .offset(x: place)
+                    .zIndex(spot.id == me ? 101 : spot.position)
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .accessibilityElement()
+        .accessibilityLabel(spots.flatMap { spot in
+            spot.userIds.map { "\(name($0)) \(spot.position >= 100 ? "finished" : Percent.text(spot.position))" }
+        }.joined(separator: ", "))
+    }
+
+    private func more(_ count: Int) -> some View {
+        Text("+\(Words.formatCount(count))")
+            .font(.system(size: photo * 0.38, weight: .semibold))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(2)
+            .frame(width: photo, height: photo)
+            .background(Circle().fill(Theme.surfaceRaised))
+            .overlay(Circle().strokeBorder(Theme.lineStrong, lineWidth: 1))
+    }
+}
+
 /// Everyone in the club on one line, photos at their place, 🏁 at the end. `filled` colors the
 /// line up to you and leaves the flag off: the club's room, where it stands right under the book.
 struct RaceLineView: View {
@@ -108,42 +183,16 @@ struct RaceLineView: View {
     var filled = false
 
     private let photo: CGFloat = 28
-    private let step: CGFloat = 30
 
     var body: some View {
-        let markers = RaceRow.markers(rows)
-        let tallest = CGFloat(markers.map { $0.stack }.max() ?? 0)
         let passed = RaceRow.passedYou(rows, me: me)
-        let mine = filled ? markers.first { $0.row.userId == me }?.row.position ?? 0 : 0
         VStack(alignment: .leading, spacing: 10) {
-            GeometryReader { geo in
-                let usable = max(1, geo.size.width - photo)
-                ZStack(alignment: .bottomLeading) {
-                    Capsule().fill(Theme.surfaceSunken)
-                        .frame(height: 5)
-                        .overlay(alignment: .leading) {
-                            if mine > 0 {
-                                Capsule().fill(.pageAccent).frame(width: photo / 2 + CGFloat(mine / 100) * usable)
-                            }
-                        }
-                        .padding(.horizontal, filled ? 0 : photo / 2)
-                        // Photos sit 4 up, so their middle is 4 + photo / 2: the line runs through it.
-                        .padding(.bottom, 4 + photo / 2 - 2.5)
-                    ForEach(markers) { m in
-                        avatar(for: m.row.userId)
-                            .offset(x: CGFloat(m.row.position / 100) * usable, y: -(4 + CGFloat(m.stack) * step))
-                            .zIndex(m.row.userId == me ? 10 : Double(5 - m.stack))
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            // The flag stands after the line, clear of whoever has finished.
+            HStack(spacing: 4) {
+                RaceTrack(rows: rows, me: me, photo: photo + 4, filled: filled, name: { name($0) }) { avatar(for: $0) }
+                if !filled { Text("🏁").font(.footnote).accessibilityHidden(true) }
             }
-            .frame(height: 44 + tallest * step)
-            .overlay(alignment: .bottomTrailing) {
-                if !filled { Text("🏁").font(.footnote).offset(x: 14, y: -(4 + photo / 2 - 9)) }
-            }
-            .padding(.trailing, filled ? 0 : 14)
-            .accessibilityElement()
-            .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : Percent.text($0.row.position))" }.joined(separator: ", "))
+            .frame(height: 44)
 
             if let first = passed.first {
                 Text(passed.count == 1
