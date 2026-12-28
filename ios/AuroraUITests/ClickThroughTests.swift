@@ -150,7 +150,15 @@ final class ClickThroughTests: XCTestCase {
 
     /// Under another sort a dropped book goes back, says why, and one tap puts it there in My order.
     func testADroppedBookSaysWhyItWentBack() {
-        openWithDrags(["-library.arrange", "status.title.0"])
+        // Picked in the options: a sort given as a launch argument can't be changed while the app runs.
+        openWithDrags([])
+        let options = app.buttons["Filter and view"].firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 40))
+        options.tap()
+        let title = app.buttons["Title"].firstMatch
+        reach(title)
+        title.tap()
+        app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(text("Sorted by title").waitForExistence(timeout: 40), "the Library doesn't say how it's sorted")
         let pines = cover("Hollow Pines"), salt = cover("Salt and Starlight")
         // By title Hollow Pines comes first; it is let go after Salt and Starlight.
@@ -175,7 +183,8 @@ final class ClickThroughTests: XCTestCase {
 
         drag(pines, onto: salt, across: 0.5)
         XCTAssertTrue(pines.waitForNonExistence(timeout: 20))
-        let stack = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Stack")).firstMatch
+        // Not the note, which starts with "Stacked".
+        let stack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stack ")).firstMatch
         reach(stack)
         stack.tap()
         XCTAssertTrue(text("Drag a cover onto another").waitForExistence(timeout: 20))
@@ -184,7 +193,7 @@ final class ClickThroughTests: XCTestCase {
         settle(pines)
         let bar = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -60))
         pines.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.8, thenDragTo: bar, withVelocity: .slow, thenHoldForDuration: 1.5)
+            .press(forDuration: 0.5, thenDragTo: bar, withVelocity: .slow, thenHoldForDuration: 1.5)
         XCTAssertTrue(text("Taken out of the stack").waitForExistence(timeout: 20), "it's still in the stack")
         keepPicture("stack-taken-out")
     }
@@ -209,12 +218,13 @@ final class ClickThroughTests: XCTestCase {
     }
 
     /// Picks a book up and lets it go over another, `across` of the way from its left side.
+    /// Held no longer than that: the hold menu opens next, and then the book doesn't come along.
     private func drag(_ book: XCUIElement, onto target: XCUIElement, across: CGFloat) {
         settle(book)
         settle(target)
         Thread.sleep(forTimeInterval: 2)
         book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.8, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: across, dy: 0.5)),
+            .press(forDuration: 0.5, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: across, dy: 0.5)),
                    withVelocity: .slow, thenHoldForDuration: 1.5)
     }
 

@@ -34,9 +34,11 @@ extension BookActions {
     }
 
     /// The drag is moving over something that takes drops: bring up the shelves if they aren't,
-    /// and keep them up. Every drop area calls this, because each hides the ones behind it.
+    /// and keep them up. Every drop area calls this, because each hides the ones behind it. It
+    /// comes many times a second, even while the finger is still, so a second without it means the
+    /// book is over something that takes no drops (a title bar, the tabs) or was let go there.
     func keepDragging(_ info: DropInfo) {
-        endTask?.cancel()
+        endDragSoon(after: .seconds(1))
         guard dragging == nil, let entry = entry(over: info) else { return }
         Haptics.pickUp()
         Motion.run { dragging = entry }
@@ -44,10 +46,10 @@ extension BookActions {
 
     /// The finger left a drop area, or the drag ended without a drop. The next area it enters
     /// calls this off.
-    func endDragSoon() {
+    func endDragSoon(after pause: Duration = .milliseconds(450)) {
         endTask?.cancel()
         endTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(450))
+            try? await Task.sleep(for: pause)
             guard !Task.isCancelled else { return }
             Motion.run { self?.dragging = nil }
         }

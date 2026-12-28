@@ -69,6 +69,8 @@ struct StackView: View {
             .frame(maxWidth: .infinity)
         }
         .overlay(alignment: .bottom) { TakeOutBar(stack: stackId) }
+        // The Library's own watcher hears nothing of a drag over a page opened from it.
+        .watchesBookDrags(actions)
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .refreshable { await shelf.refresh() }
