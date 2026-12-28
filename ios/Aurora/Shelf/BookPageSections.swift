@@ -582,7 +582,7 @@ private struct BookPersonRow: View {
 }
 
 /// Everyone in a club on one line, photos at their place in the book. A lighter cousin of
-/// the club page's RaceLineView, fed by the people on this page.
+/// the club page's RaceLineView on the same `RaceTrack`, fed by the people on this page.
 struct BookRaceLine: View {
     struct Face {
         let name: String
@@ -594,31 +594,12 @@ struct BookRaceLine: View {
     let me: UUID?
 
     private let photo: CGFloat = 26
-    private let step: CGFloat = 28
 
     var body: some View {
-        let markers = RaceRow.markers(rows)
-        let tallest = CGFloat(markers.map(\.stack).max() ?? 0)
         let passed = RaceRow.passedYou(rows, me: me)
         VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { geo in
-                let usable = max(1, geo.size.width - photo)
-                ZStack(alignment: .bottomLeading) {
-                    Capsule().fill(Theme.surfaceSunken)
-                        .frame(height: 5)
-                        .padding(.horizontal, photo / 2)
-                        .padding(.bottom, 10)
-                    ForEach(markers) { marker in
-                        face(marker.row.userId)
-                            .offset(x: CGFloat(marker.row.position / 100) * usable, y: -(CGFloat(marker.stack) * step))
-                            .zIndex(marker.row.userId == me ? 10 : Double(5 - marker.stack))
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            }
-            .frame(height: photo + 4 + tallest * step)
-            .accessibilityElement()
-            .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : Percent.text($0.row.position))" }.joined(separator: ", "))
+            RaceTrack(rows: rows, me: me, photo: photo, name: { name($0) }) { face($0) }
+                .frame(height: photo + 4)
 
             if let first = passed.first {
                 Text(passed.count == 1

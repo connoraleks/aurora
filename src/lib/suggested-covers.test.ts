@@ -158,6 +158,23 @@ describe("suggested covers", () => {
     expect(await wear([suggestion()])).toEqual([cover(32)]);
   });
 
+  it("takes a bigger copy from the same edition, but only of the same art", async () => {
+    // Kafka on the Shore: somebody had added a phone's screenshot of a food list to its edition.
+    sizes = { [ACE]: [300, 445], 41: [720, 1608], 42: [1000, 1500], 43: [1000, 1500] };
+    paint = { [ACE]: "#101010", 41: "#101010", 42: "#c03030", 43: "#121110" };
+    aceEditions = [{ key: "/books/OL2M", covers: [ACE, 41, 42] }];
+    await wear([suggestion()]);
+    await runBackground();
+    expect(await wear([suggestion()])).toEqual([cover(ACE)]);
+
+    vi.resetModules();
+    tables.work_covers = [];
+    aceEditions = [{ key: "/books/OL2M", covers: [ACE, 41, 42, 43] }];
+    await wear([suggestion()]);
+    await runBackground();
+    expect(await wear([suggestion()])).toEqual([cover(43)]);
+  });
+
   it("keeps a tiny cover when no other edition has its art, or the pictures can't be read", async () => {
     sizes = { [ACE]: [266, 400], 31: [1000, 1500] };
     paint = { [ACE]: "#101010", 31: "#c03030" };
