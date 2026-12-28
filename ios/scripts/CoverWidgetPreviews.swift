@@ -132,6 +132,10 @@ struct ShapedCover: View {
         ZStack {
             paper
             Circle().fill(LinearGradient(colors: [.orange, .red], startPoint: .bottom, endPoint: .top)).frame(width: 300, height: 300).offset(x: 130, y: -120)
+        }
+        .frame(width: size.width, height: size.height)
+        // Overlays, so the title, laid out as wide as the cover is tall, can't stretch the frame past the edge.
+        .overlay {
             Text(title.uppercased())
                 .font(.system(size: 110, weight: .bold, design: .serif))
                 .minimumScaleFactor(0.2)
@@ -141,9 +145,8 @@ struct ShapedCover: View {
                 .rotationEffect(.degrees(-90))
                 .fixedSize()
                 .offset(x: -size.width / 2 + 120)
-            Rectangle().strokeBorder(Color(red: 0.93, green: 0.73, blue: 0.3), lineWidth: 14)
         }
-        .frame(width: size.width, height: size.height)
+        .overlay { Rectangle().strokeBorder(Color(red: 0.93, green: 0.73, blue: 0.3), lineWidth: 14) }
         .clipped()
     }
 }
