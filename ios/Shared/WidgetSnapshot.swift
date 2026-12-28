@@ -113,6 +113,8 @@ struct WidgetSnapshot: Codable, Equatable {
         var percent: Double
         /// Listening as pages (the share of the book heard times its page count); nil in older snapshots.
         var listenedPages: Int? = nil
+        /// Marked as read afterwards to keep the streak ("Missed a day?"); nil in older snapshots.
+        var fixed: Bool? = nil
 
         /// Pages read plus pages listened, else percent points (the app's `effort`).
         var effort: Double {
@@ -121,6 +123,10 @@ struct WidgetSnapshot: Codable, Equatable {
         }
 
         var isActive: Bool { pages > 0 || seconds > 0 || percent > 0 }
+
+        /// The day keeps the streak going: read, or fixed. A fixed day is never blank on a widget,
+        /// but it adds no pages and isn't a reading day (`isActive`), as everywhere in the app.
+        var keepsStreak: Bool { isActive || fixed == true }
     }
 
     /// The last seven days and the week so far (weeks start on Monday, as on the Stats page).
@@ -131,6 +137,12 @@ struct WidgetSnapshot: Codable, Equatable {
         let pages: Int
         let seconds: Int
         let activeDays: Int
+
+        /// What VoiceOver says for the seven days: "Read 5 of the last 7 days, and 1 more marked as read".
+        var spoken: String {
+            let fixed = days.filter { $0.keepsStreak && !$0.isActive }.count
+            return "Read \(days.filter(\.isActive).count) of the last 7 days" + (fixed > 0 ? ", and \(fixed) more marked as read" : "")
+        }
 
         /// "84" + "pages", "2h 10m" + "listened", or "3" + "days": pages when any were logged,
         /// else listening time (as the Stats page's This week tile), else the days read.

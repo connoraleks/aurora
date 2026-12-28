@@ -450,7 +450,7 @@ struct CoverWidgetView: View {
         }
     }
 
-    /// The last seven days, today last: a filled dot for each day with any reading.
+    /// The last seven days, today last: a filled dot for each day with any reading, or fixed to keep the streak.
     @ViewBuilder private var weekDots: some View {
         if let days = entry.week?.days, days.count == 7 {
             HStack(spacing: 5) {
@@ -458,10 +458,10 @@ struct CoverWidgetView: View {
                     let isToday = index == days.count - 1
                     VStack(spacing: 3) {
                         Circle()
-                            .fill(day.isActive ? panelPalette.accent : Color.clear)
+                            .fill(day.keepsStreak ? panelPalette.accent : Color.clear)
                             .overlay(
-                                Circle().strokeBorder(day.isActive ? panelPalette.accent : ink.opacity(isToday ? 0.8 : 0.35),
-                                                      style: StrokeStyle(lineWidth: 1.5, dash: isToday && !day.isActive ? [2, 2] : []))
+                                Circle().strokeBorder(day.keepsStreak ? panelPalette.accent : ink.opacity(isToday ? 0.8 : 0.35),
+                                                      style: StrokeStyle(lineWidth: 1.5, dash: isToday && !day.keepsStreak ? [2, 2] : []))
                             )
                             .frame(width: 11, height: 11)
                             .widgetAccentable()
@@ -472,7 +472,7 @@ struct CoverWidgetView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Read \(days.filter(\.isActive).count) of the last 7 days")
+            .accessibilityLabel(entry.week?.spoken ?? "")
         }
     }
 
