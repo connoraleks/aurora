@@ -42,11 +42,20 @@ struct Suggestion: Decodable, Identifiable, Hashable {
     let social: String?
     /// Already on the reader's want-to-read list ("Read it together"): offer Start reading.
     let onShelf: Bool
+    /// Where the reader has it, on an award's page: "finished".
+    let shelf: String?
+    /// Part of a list that stays whole (an award's year): nothing to turn down.
+    let whole: Bool
+    /// Up for an award without winning it: said more quietly than the winners around it.
+    let runnerUp: Bool
 
     var id: String { key }
 
+    /// "Read", for a book past "want to read" on a page that shows your own books too.
+    var shelfLabel: String? { onShelf ? nil : shelf.flatMap { Bookcase.statusTitles[$0] } }
+
     private enum CodingKeys: String, CodingKey {
-        case key, bookId, candidate, reason, people, rating, pages, moods, genres, social, onShelf
+        case key, bookId, candidate, reason, people, rating, pages, moods, genres, social, onShelf, shelf, whole, runnerUp
     }
 
     init(from decoder: Decoder) throws {
@@ -62,6 +71,9 @@ struct Suggestion: Decodable, Identifiable, Hashable {
         genres = try c.decodeIfPresent([String].self, forKey: .genres) ?? []
         social = try c.decodeIfPresent(String.self, forKey: .social)
         onShelf = try c.decodeIfPresent(Bool.self, forKey: .onShelf) ?? false
+        shelf = try c.decodeIfPresent(String.self, forKey: .shelf)
+        whole = try c.decodeIfPresent(Bool.self, forKey: .whole) ?? false
+        runnerUp = try c.decodeIfPresent(Bool.self, forKey: .runnerUp) ?? false
     }
 
     /// "320 pages · dark · tense"

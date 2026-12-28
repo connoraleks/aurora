@@ -134,6 +134,7 @@ export const SEARCH_PLACES: readonly SearchPlace[] = [
   { id: "theme", title: "Theme and colors", href: "/profile/customize/theme", words: "theme dark light mode night paper background backdrop glow accent color font bookcase bookshelf" },
   { id: "make-it-yours", title: "Make it yours", href: "/make-it-yours", words: "customize personalize walkthrough bookcase shelf" },
   { id: "discover", title: "Discover", href: "/shelf/discover", words: "suggestions recommendations" },
+  { id: "awards", title: "Book awards", href: "/shelf/discover/awards", words: "prize winners nominees pulitzer booker hugo nebula edgar newbery national" },
   { id: "messages", title: "Messages", href: "/messages", words: "chat message friend dm text inbox" },
   { id: "notifications", title: "Notifications", href: "/notifications", words: "alerts" },
   { id: "whats-new", title: "What's new", href: "/whats-new", words: "updates changes" },

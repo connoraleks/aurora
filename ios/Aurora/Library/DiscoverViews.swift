@@ -5,7 +5,8 @@ import SwiftUI
 /// Matches the website's /shelf/discover. With `like` set it shows "More like this" for that
 /// book instead (the website's /shelf/discover/like); `embedded` is the quiet version at the
 /// foot of a book's page (the website's MoreLikeBook). With `club` set it's the rows on that
-/// club's wishlists: what suits you from the others' lists, then what each of them wants.
+/// club's wishlists: what suits you from the others' lists, then what each of them wants. With
+/// `award` set it's that award's books, year by year (AwardView has the choices above them).
 struct DiscoverSection: View {
     let api: AuroraAPI
     var like: MoreLikeRef?
@@ -13,6 +14,9 @@ struct DiscoverSection: View {
     var club: UUID?
     /// The club's page came in, with the words about your own list.
     var onClubPage: (ClubWishlistPage) -> Void = { _ in }
+    var award: AwardQuery?
+    /// The award's page came in, with its prizes, decades and how many you've read.
+    var onAwardPage: (AwardPage) -> Void = { _ in }
     /// "Want to read" went through.
     var onWanted: () -> Void = {}
     /// The genre it opens on (a genre chip on a book's page).
@@ -62,7 +66,7 @@ struct DiscoverSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
-            if club != nil {
+            if club != nil || award != nil {
                 EmptyView()
             } else if like == nil {
                 VStack(alignment: .leading, spacing: 0) {
@@ -194,6 +198,8 @@ struct DiscoverSection: View {
             }
             Button("Tune your picks") { tuning = true }
                 .buttonStyle(.smallPill)
+            NavigationLink("Awards", value: AwardsRoute())
+                .buttonStyle(.smallPill)
             Button { showInfo = true } label: {
                 Image(systemName: "info.circle")
                     .imageScale(.large)
@@ -240,6 +246,10 @@ struct DiscoverSection: View {
                 rows = page.rows
                 clubNote = page.note
                 onClubPage(page)
+            } else if let award {
+                let page = try await api.award(award)
+                rows = page.rows
+                onAwardPage(page)
             } else if let like {
                 rows = try await api.moreLike(like)
             } else {
@@ -249,7 +259,8 @@ struct DiscoverSection: View {
                 taste = await t ?? ReaderTaste()
                 rows = loaded
             }
-            newKeys = SeenSuggestions.markNew(rows?.flatMap { $0.items.map(\.key) } ?? [])
+            // An award's list is the same for everyone: nothing on it is news.
+            newKeys = SeenSuggestions.markNew(rows?.flatMap { $0.items.filter { !$0.whole }.map(\.key) } ?? [])
             failed = false
         } catch {
             failed = rows == nil
@@ -373,7 +384,12 @@ struct DiscoverSection: View {
                     }
                 }
             } trailing: {
-                if row.items.count > Self.preview {
+                if row.id == "awards" {
+                    // The row is a taste of a page of its own.
+                    NavigationLink("All awards", value: AwardsRoute())
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.accent)
+                } else if row.items.count > Self.preview {
                     Button(all ? "Show less" : "See all \(row.items.count)") {
                         Motion.run {
                             if all { expanded.remove(row.rowKey) } else { expanded.insert(row.rowKey) }
@@ -401,10 +417,11 @@ struct DiscoverSection: View {
     }
 
     /// A lazy strip is as tall as the first cards it draws. On a club's lists only some books have a
-    /// reason, so one further along can be taller: those are laid out up front.
+    /// reason, and a book can have two awards to name, so one further along can be taller: those
+    /// are laid out up front.
     @ViewBuilder private func strip(_ row: SuggestionRow) -> some View {
-        let cards = ForEach(row.items.prefix(Self.preview)) { card($0, width: 140) }
-        if club != nil {
+        let cards = ForEach(row.items.prefix(row.id == "awards" ? row.items.count : Self.preview)) { card($0, width: 140) }
+        if club != nil || row.id == "awards" {
             HStack(alignment: .top, spacing: 14) { cards }
         } else {
             LazyHStack(alignment: .top, spacing: 14) { cards }
@@ -414,7 +431,7 @@ struct DiscoverSection: View {
     private func card(_ item: Suggestion, width: CGFloat?) -> some View {
         SuggestionCardView(
             item: item,
-            isNew: newKeys.contains(item.key),
+            isNew: !item.whole && newKeys.contains(item.key),
             busy: busy.contains(item.key),
             added: added.contains(item.key),
             rounds: rounds,
@@ -460,7 +477,7 @@ struct DiscoverSection: View {
         Task {
             await perform($error) {
                 try await api.startReading(item)
-                Motion.run { remove(item) }
+                await settle(item)
                 show("Moved \(item.candidate.title) to Reading.")
             }
             busy.remove(item.key)
@@ -472,7 +489,7 @@ struct DiscoverSection: View {
         Task {
             await perform($error) {
                 try await api.alreadyRead(item, rating: value)
-                Motion.run { remove(item) }
+                await settle(item)
                 show("Added \(item.candidate.title) to your read books.")
             }
             await shelf.refresh()
@@ -511,9 +528,16 @@ struct DiscoverSection: View {
         }
     }
 
+    /// A book that went on the shelf leaves the suggestions. An award's list stays whole, and
+    /// says where you have it.
+    private func settle(_ item: Suggestion) async {
+        Motion.run { remove(item) }
+        if rows?.contains(where: { $0.items.contains { $0.key == item.key } }) == true { await load() }
+    }
+
     private func remove(_ item: Suggestion) {
         rows = rows?.compactMap { row in
-            let items = row.items.filter { $0.key != item.key }
+            let items = row.items.filter { $0.whole || $0.key != item.key }
             return items.isEmpty ? nil : SuggestionRow(id: row.id, title: row.title, note: row.note, items: items)
         }
     }
@@ -621,9 +645,22 @@ struct SuggestionCardView: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                CoverAddButton(symbol: item.onShelf ? "play.fill" : "plus", busy: busy, added: added,
-                               spoken: added ? "On your list" : item.onShelf ? "Start reading \(item.candidate.title)" : "Want to read \(item.candidate.title)",
-                               action: onWant)
+                if let place = item.shelfLabel {
+                    Text(place)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Theme.frost, in: Capsule())
+                        .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 1))
+                        .onCard()
+                        .padding(6)
+                        .allowsHitTesting(false)
+                } else {
+                    CoverAddButton(symbol: item.onShelf ? "play.fill" : "plus", busy: busy, added: added,
+                                   spoken: added ? "On your list" : item.onShelf ? "Start reading \(item.candidate.title)" : "Want to read \(item.candidate.title)",
+                                   action: onWant)
+                }
             }
             // The rest behind a ⋯ you can see, in the same corner as on the website. Holding
             // the card still opens the same menu.
@@ -661,8 +698,8 @@ struct SuggestionCardView: View {
             if !item.reason.isEmpty {
                 Text(item.reason)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(Theme.accent)
-                    .lineLimit(2)
+                    .foregroundStyle(item.runnerUp ? Theme.inkMuted : Theme.accent)
+                    .lineLimit(item.whole ? nil : 2)
             }
             if let social = item.social {
                 Text(social).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
@@ -809,25 +846,27 @@ struct SuggestionMenuItems: View {
     let onDismiss: (DismissChoice) -> Void
 
     var body: some View {
-        if !item.onShelf {
+        if !item.onShelf, item.shelfLabel == nil {
             Button("I've read it", systemImage: "checkmark.circle", action: onRead)
         }
         Button("More like this", systemImage: "sparkles", action: onMoreLike)
         ForEach(rounds) { r in
             Button("Suggest to \(r.clubName)", systemImage: "person.3") { onSuggest(r) }
         }
-        Section("Not for me") {
-            Button("Not interested", systemImage: "hand.thumbsdown") { onDismiss(.notInterested) }
-            if !item.genres.isEmpty {
-                Button("Not my kind of book", systemImage: "books.vertical") { onDismiss(.notMyKind) }
+        if !item.whole {
+            Section("Not for me") {
+                Button("Not interested", systemImage: "hand.thumbsdown") { onDismiss(.notInterested) }
+                if !item.genres.isEmpty {
+                    Button("Not my kind of book", systemImage: "books.vertical") { onDismiss(.notMyKind) }
+                }
+                if let pages = item.pageCount, pages >= 300 {
+                    Button("Too long (under \(pages) pages)", systemImage: "ruler") { onDismiss(.tooLong) }
+                }
+                if let author = item.candidate.authors.first {
+                    Button("Not \(author)", systemImage: "person.slash") { onDismiss(.notThisAuthor) }
+                }
+                Button("Not now", systemImage: "clock") { onDismiss(.notNow) }
             }
-            if let pages = item.pageCount, pages >= 300 {
-                Button("Too long (under \(pages) pages)", systemImage: "ruler") { onDismiss(.tooLong) }
-            }
-            if let author = item.candidate.authors.first {
-                Button("Not \(author)", systemImage: "person.slash") { onDismiss(.notThisAuthor) }
-            }
-            Button("Not now", systemImage: "clock") { onDismiss(.notNow) }
         }
     }
 }

@@ -6,7 +6,7 @@ import { authenticateRequest } from "@/lib/supabase/request";
 
 /**
  * GET /api/v1/books/:bookId/details — "About this book" for the iPhone app: description
- * (with the catalog it came from), up to three genres, first-published year, page count and
+ * (with the catalog it came from), up to three genres, its awards, first-published year, page count and
  * how many chapters it has ("41 chapters": credits and part headings left out).
  * The first request for a book looks the description up and saves it.
  */

@@ -155,6 +155,7 @@ final class SearchMatchTests: XCTestCase {
         XCTAssertEqual(SearchMatch.places("password"), [.settings])
         XCTAssertEqual(SearchMatch.places("theme"), [.theme])
         XCTAssertEqual(SearchMatch.places("dark mode"), [.theme])
+        XCTAssertEqual(SearchMatch.places("pulitzer"), [.awards])
         XCTAssertEqual(SearchMatch.places("background"), [.theme])
         XCTAssertEqual(SearchMatch.places("whats new"), [.whatsNew])
         XCTAssertEqual(SearchMatch.places("epub"), [.importFile])
