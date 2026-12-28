@@ -1,0 +1,57 @@
+name: Android
+
+# Builds the Android app and runs its tests, when it or something it is made from changed.
+# Nothing here runs on a Mac.
+#
+# Until the Android app is public (ANDROID_PUBLIC in src/domain/app-features.ts), a change to the
+# website or iPhone app is never held up by it: the run ends green with a warning that says Android
+# has to catch up. A change to android/ itself has to pass.
+
+on:
+  pull_request:
+    paths: &made_from
+      - "android/**"
+      - "shared/cases/**"
+      - "src/design/tokens.ts"
+      - "src/lib/reads.ts"
+      - "src/domain/app-features.ts"
+      - ".github/workflows/android.yml"
+      - ".github/scripts/android-verdict.mjs"
+  push:
+    branches: [main]
+    paths: *made_from
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commit before too, to see what this one changes.
+          fetch-depth: 2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - id: checks
+        continue-on-error: true
+        working-directory: android
+        run: ./gradlew :rules:test :app:testDebugUnitTest :app:assembleDebug --continue
+      - uses: actions/upload-artifact@v4
+        if: steps.checks.outcome == 'success'
+        with:
+          name: book-worms-android
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+      - name: Decide
+        if: steps.checks.outcome != 'success'
+        run: node .github/scripts/android-verdict.mjs

@@ -17,6 +17,7 @@
     "db:types": "supabase gen types typescript --local > src/lib/database.types.ts",
     "notices": "node scripts/third-party-notices.mjs",
     "reads": "vitest run --project unit src/lib/reads.test.ts -u",
+    "cases": "vitest run --project unit src/domain/shared-cases.test.ts -u",
     "format": "prettier --write ."
   },
   "dependencies": {
