@@ -3,7 +3,7 @@
  * read by src/lib/award-lists.ts. The website shows them under Discover, Awards; the iPhone
  * app reads the same from /api/v1/awards.
  */
-import { keysFor } from "@/domain/discovery";
+import { keysFor, matchKey } from "@/domain/discovery";
 import { counted } from "@/domain/words";
 
 /** One book that was up for an award. */
@@ -257,6 +257,30 @@ export function awardsForReader(genres: string[], filter: string | null, has: (a
   if (filter) return picked;
   const known = picked.length > 0 ? [FOR_ANYONE] : WELL_KNOWN;
   return [...picked, ...all.filter((x) => known.includes(`${x.award.slug}/${x.category.slug}`) && !picked.includes(x))];
+}
+
+/** A book on an award's list, with what its card says about it. */
+export interface AwardBook {
+  entry: AwardEntry;
+  reason: string;
+}
+
+/**
+ * The newest year of each of these awards: every winner, then every nominee, nobody left out. A
+ * book that was up for two of them is there once, and says both.
+ */
+export function newestOf(picks: AwardPick[], list: (award: string, category: string) => AwardYear[]): AwardBook[] {
+  const books = picks.flatMap(({ award, category }) => {
+    const [newest] = list(award.slug, category.slug);
+    return newest ? newest.entries.map((entry) => ({ entry, reason: awardLine(award, category, newest.year, entry.won, "short") })) : [];
+  });
+  const once = new Map<string, AwardBook>();
+  for (const b of [...books.filter((b) => b.entry.won), ...books.filter((b) => !b.entry.won)]) {
+    const key = matchKey(b.entry.workId, b.entry.title, b.entry.authors);
+    const same = once.get(key);
+    once.set(key, same ? { ...same, reason: `${same.reason} · ${b.reason}` } : b);
+  }
+  return [...once.values()];
 }
 
 /** How many of a category's winning books are among `read` (every key of each book: see keysFor). */

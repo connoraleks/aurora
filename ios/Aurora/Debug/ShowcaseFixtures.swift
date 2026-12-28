@@ -1196,18 +1196,24 @@ enum ShowcaseFixtures {
 
     /// Discover's rows: the big cards, then a row of small ones. Books Sam doesn't have.
     private static func suggestionRows() -> [[String: Any]] {
-        let new = catalog.filter { $0.shelf == nil }.map { b -> [String: Any] in
+        let unread: [CatalogBook] = catalog.filter { $0.shelf == nil }
+        let new = unread.dropLast().map { b -> [String: Any] in
             [
                 "key": "tx:\(b.title)", "candidate": candidate(b), "reason": "Because you loved The Lantern Keeper",
                 "pages": 412, "moods": ["dark", "tense"], "genres": ["mystery"], "social": "Priya wants to read it",
             ]
         }
+        // Sam's own books among them: an award's list leaves nobody out. None is in the rows above
+        // as well, since turning one down there leaves it on the award's list.
+        var honored: [CatalogBook] = catalog.filter { $0.shelf == "finished" }
+        honored += catalog.filter { $0.shelf == "reading" }
+        honored += unread.suffix(1)
         return [
             ["id": "picked", "title": "Picked for you", "items": Array(new.prefix(3))],
             ["id": "loved", "title": "Because you loved The Lantern Keeper", "items": Array(new.dropFirst(3))],
             [
-                "id": "awards", "title": "Award winners", "note": "Winners and finalists you haven't read",
-                "items": catalog.filter { $0.shelf == nil }.prefix(5).enumerated().map { awardBook($1, "\($0 % 2 == 0 ? "Won" : "Finalist for") the Pulitzer, \(2026 - $0)") },
+                "id": "awards", "title": "Award winners", "note": "The latest winners and nominees",
+                "items": honored.enumerated().map { awardBook($1, "\($0 == 0 ? "Won" : "Finalist for") the Pulitzer, 2026") },
             ],
         ]
     }
@@ -1570,6 +1576,21 @@ enum ShowcaseFixtures {
         }
         dropLoneStacks(&store)
         return stack
+    }
+
+    /// Your own order, saved: in a Library section, on the one Read shelf and inside a stack, so a
+    /// book stays where it was dropped when the shelf loads again.
+    private static let placeColumns = ["reorder_library": "library_position", "reorder_read_shelf": "read_position", "reorder_stack": "stack_position"]
+
+    /// Numbers the books 1, 2, 3… as those rpcs do. False for any other rpc.
+    static func reorder(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> Bool {
+        guard let column = placeColumns[name] else { return false }
+        let ids = (params["p_entries"] as? [String] ?? []).map { $0.lowercased() }
+        for i in (store["user_books"] ?? []).indices {
+            guard let id = store["user_books"]![i]["id"] as? String, let at = ids.firstIndex(of: id.lowercased()) else { continue }
+            store["user_books"]![i][column] = at + 1
+        }
+        return true
     }
 
     /// A stack left with one book comes apart, as the database does it.

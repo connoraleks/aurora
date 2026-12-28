@@ -9,31 +9,15 @@ import {
   winnersRead,
   type Award,
   type AwardCategory,
-  type AwardEntry,
   type AwardGroup,
 } from "@/domain/awards";
-import { keysFor, type ShelfStatus, type Suggestion, type SuggestionRow } from "@/domain/discovery";
+import { keysFor, type Suggestion, type SuggestionRow } from "@/domain/discovery";
 import { awardList, categoriesOf } from "@/lib/award-lists";
-import { fromAwards, readerContext, wearRowCovers, type ShelfRow } from "@/lib/discovery";
+import { awardItems, readerContext, wearRowCovers, type ShelfRow } from "@/lib/discovery";
 
 /** Every key of the books somebody finished: what "You've read 12 of 98 winners" counts. */
 function readKeys(shelf: ShelfRow[]): Set<string> {
   return new Set(shelf.filter((e) => e.status === "finished").flatMap((e) => keysFor(e.book.open_library_id, e.book.title, e.book.authors)));
-}
-
-/** An award's books, those the reader has shown as their own copy with where they've got to. */
-async function awardItems(books: { entry: AwardEntry; reason: string }[], ctx: Awaited<ReturnType<typeof readerContext>>): Promise<Suggestion[]> {
-  const mine = new Map<string, ShelfRow>();
-  for (const e of ctx.shelf) for (const k of keysFor(e.book.open_library_id, e.book.title, e.book.authors)) mine.set(k, e);
-  return (await fromAwards(books, ctx.lang)).map((s) => {
-    const own = keysFor(s.candidate.openLibraryId, s.candidate.title, s.candidate.authors)
-      .map((k) => mine.get(k))
-      .find(Boolean);
-    if (!own) return ctx.annotate({ ...s, whole: true });
-    const shelf = own.status as ShelfStatus;
-    const coverUrl = own.book.cover_url ?? s.candidate.coverUrl;
-    return ctx.annotate({ ...s, whole: true, bookId: own.book.id, shelf, onShelf: shelf === "want_to_read", candidate: { ...s.candidate, coverUrl } });
-  });
 }
 
 export interface AwardSummary {
