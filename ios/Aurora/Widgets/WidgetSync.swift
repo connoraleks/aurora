@@ -118,9 +118,7 @@ enum WidgetSync {
         palettes.save()
         var snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date(), rings: rings, finished: finished,
                                       shelves: kept, shelfBooks: shelfBooks)
-        snapshot.days = stats?.lastSevenDays.map {
-            .init(date: $0.date, pages: $0.pages, seconds: $0.seconds, percent: $0.percent, listenedPages: $0.listenedPages)
-        }
+        snapshot.days = stats.map(days(of:))
         // Keep a recent widget log's Undo on the widget.
         if let last = WidgetStore.read()?.lastLog, Date().timeIntervalSince(last.at) < WidgetActions.undoWindow {
             snapshot.lastLog = last
@@ -136,6 +134,15 @@ enum WidgetSync {
         }
         pruneCovers(keeping: Set(books.compactMap(\.coverFile) + (finished + shelfBooks).compactMap(\.coverFile)))
         return palettes.missing
+    }
+
+    /// The last seven days as the widgets draw them, a day fixed on Stats included.
+    nonisolated static func days(of stats: ReadingStats) -> [WidgetSnapshot.Day] {
+        let fixed = Set((stats.streakFix?.days ?? []).filter { $0.state == .fixed }.map(\.date))
+        return stats.lastSevenDays.map {
+            .init(date: $0.date, pages: $0.pages, seconds: $0.seconds, percent: $0.percent, listenedPages: $0.listenedPages,
+                  fixed: fixed.contains($0.date) ? true : nil)
+        }
     }
 
     // MARK: The bookshelf widget's shelves
