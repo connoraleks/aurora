@@ -16,6 +16,7 @@ npx supabase stop                             # when done: the script leaves Sup
 | `sign-in.spec.ts` | Sign up with an emailed code, close Make it yours, then come back with a password |
 | `make-it-yours.spec.ts` | The walkthrough opens by itself once, and never over a link; genres and favorites picked in it stay on your page and out of your Library |
 | `reading.spec.ts` | Add a book, log progress, finish it; take back a finish made by mistake and be where you were; a move that can't be saved says so; the stars stay put under a pointer |
+| `shelves.spec.ts` | With a custom shelf open, add a book of yours and a new one to it, and take one off; leave Search for the Library with one step back |
 | `arrange.spec.ts` | Drag a book in front of another in the Library: it moves, and is still there after a reload; under another sort it goes back, and Use My order puts it there; drop one on another to stack them, Undo; drag a book out of a stack, Undo |
 | `picking.spec.ts` | Pick a whole stack while selecting and put it on a shelf made there; "+ Add" on a series' missing book; New shelf from a book's menu; a sixth mood says why not |
 | `club.spec.ts` | Comments that wait for a reader's place (and Show everything with its way back), a vote and its winner, an order that waits until it's sent, starting the next book, which asks, a vote shared with a link that somebody new joins from, an invite declined by mistake and taken back, meetings and answers |
