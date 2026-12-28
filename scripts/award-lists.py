@@ -336,12 +336,15 @@ def search(q: str, limit: int) -> list[dict]:
 
 def best(title: str, authors: list[str], year: int, docs: list[dict], loose: bool = False) -> str | None:
     """The same title by the same author; the one people shelve most when there are several."""
-    names, found = {norm(surname(a)).split()[-1] for a in authors if norm(surname(a))}, []
+    names, found = [(norm(surname(a)).split()[-1], {w[0] for w in norm(a).split()}) for a in authors if norm(surname(a))], []
     for d in docs:
         theirs = d.get("title", "")
         full = f"{theirs}: {d['subtitle']}" if d.get("subtitle") else theirs
         who = {w for n in (d.get("author_name") or []) + (d.get("author_alternative_name") or []) for w in norm(n).split()}
-        if not names & who or (ODD.search(norm(full)) and not ODD.search(norm(title))):
+        # The surname and a first letter: another Parker wrote "The Promised Land".
+        starts = [w[0] for w in who]
+        ours = any(last in who and (len(letters) == 1 or sum(x in starts for x in letters) > 1) for last, letters in names)
+        if not ours or (ODD.search(norm(full)) and not ODD.search(norm(title))):
             continue
         # A translated book is under its first language's title, with the English one on an edition.
         called = [full, theirs] + [e.get("title", "") for e in d.get("editions", {}).get("docs", [])]
