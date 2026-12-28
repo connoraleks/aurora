@@ -48,6 +48,24 @@ them in step.
 - Opening a discussion, a club or the friends page marks what's about it read
   (`mark_notifications_read_for`).
 
+## Asking to send them (iPhone)
+
+iOS shows its own prompt once, so a card of ours asks first (`PushAskCard`), and only where alerts
+are worth having: a club's page (where joining leads), an open book vote, Messages while you wait
+for an answer, and Home for somebody with a club or a friend. Never on a first day with nobody to
+hear from. The website has no push, so it asks nothing.
+
+The rules are in `ios/Aurora/Notifications/PushAsk.swift` (Connor, 2026-12-28: not annoying):
+
+- One memory for all of those places, and only the one that asked first shows the card.
+- Twice at most on a phone, ever. The second is two weeks after "Not now" or later, not on Home,
+  and its button says "Don't ask again".
+- A card nobody answers goes away after three days of being seen, and counts as a "Not now".
+- Nobody is asked once iOS has their answer, yes or no. Settings keeps its own button.
+- "Not now" on the card from before these rules counts as the first of the two.
+
+A new place that wants to ask is a new `PushAsk.Place`, never a prompt of its own.
+
 ## Delivery (push and email)
 
 `/api/v1/notifications/deliver` claims undelivered rows (`claim_notification_deliveries`,

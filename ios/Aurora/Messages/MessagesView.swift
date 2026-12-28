@@ -136,6 +136,7 @@ struct MessagesView: View {
                 }
             } else {
                 rows
+                if waitsForAnAnswer { PushAskCard(place: .messages) }
             }
             if data.hasMore && !data.conversations.isEmpty {
                 Button(loadingMore ? "Loading…" : "Show more") {
@@ -150,6 +151,11 @@ struct MessagesView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+    }
+
+    /// The last word in one of them is yours.
+    private var waitsForAnAnswer: Bool {
+        data.me != nil && data.conversations.contains { $0.last?.isEvent == false && $0.last?.author?.id == data.me }
     }
 
     private var rows: some View {

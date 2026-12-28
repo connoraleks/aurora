@@ -551,7 +551,8 @@ struct HomeView: View {
     private func news(showsUpdate: Bool) -> AnyView {
         Group {
             if showsUpdate { UpdateAvailableCard() }
-            PushPromptCard()
+            // Not on a first day with nobody to hear from yet.
+            if let clubs, !clubs.isEmpty || (friendCount ?? 0) > 0 { PushAskCard(place: .home, friendsOnly: clubs.isEmpty) }
             NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
         }
         .boxed()

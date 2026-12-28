@@ -93,6 +93,12 @@ final class PushRegistration {
     static let shared = PushRegistration()
 
     private(set) var status: UNAuthorizationStatus = .notDetermined
+    /// iOS has said what `status` is. Until then nobody is asked: they may have answered long ago.
+    private var knowsStatus = false
+    /// What the app's own card has been told so far, wherever it was (PushAsk).
+    private var ask = PushAsk.saved() {
+        didSet { if ask != oldValue { ask.save() } }
+    }
     private var api: AuroraAPI?
     private var token: String?
     /// Taps on a notification, as a website path (`href` in the payload).
@@ -113,7 +119,20 @@ final class PushRegistration {
 
     func refreshStatus() async {
         status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        knowsStatus = true
     }
+
+    // MARK: The app's own card, before the system prompt
+
+    /// Whether the card belongs here now. Never once iOS has an answer, yes or no.
+    func asks(at place: PushAsk.Place) -> Bool { knowsStatus && status == .notDetermined && ask.shows(at: place) }
+    var asksForTheLastTime: Bool { ask.isLast }
+    func seen(at place: PushAsk.Place) { ask.seen(at: place) }
+    func notNow() { ask.notNow() }
+
+    #if DEBUG
+    func start(with sample: PushAsk) { ask = sample }
+    #endif
 
     /// Shows the system prompt (once; afterwards Settings decides).
     func request() async {
