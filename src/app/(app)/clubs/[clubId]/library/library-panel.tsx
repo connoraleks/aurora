@@ -42,7 +42,7 @@ export async function LibraryPanel({
 }) {
   const book = read?.book ?? free?.book ?? lent.find((f) => f.book.id === bookId)?.book;
   if (!book) return null;
-  const files = filesOf(lent, book.id, viewerId);
+  const files = filesOf(lent, book.id);
   const mine = copies.find((c) => c.book_id === book.id && c.user_id === viewerId) ?? null;
   const places = placesIn(book.id, copies);
   const person = (id: string) => club.members.find((m) => m.user_id === id)?.profile ?? null;

@@ -1,16 +1,17 @@
 import Foundation
 
-// Lending book files in a club, from their owner's iCloud. The database counts the copies and says
-// who may open what (supabase/migrations/20270405000200_book_file_lending.sql); this is what the
-// phone makes of it: the words, and whether a book may be opened with no connection. Pure logic, so
-// it can be tested; `BookLendingStore` and `OpenCopy` carry it out.
+// Lending book files in a club, from their owner's iCloud. Each member who shares a book adds one
+// copy. The database says who may open what (supabase/migrations/20270405000200_book_file_lending.sql,
+// 20270405000400_one_copy_each.sql); this is what the phone makes of it: the words, and whether a
+// book may be opened with no connection. Pure logic, so it can be tested; `BookLendingStore` and
+// `OpenCopy` carry it out.
 //
 // The website says the same things (src/domain/book-lending.ts).
 
 enum BookLending {
     typealias Format = PlaceBook.Format
 
-    /// Somebody who has a copy: open right now, or on their phone until a day.
+    /// Who has a copy: open right now, or on their phone until a day.
     struct Reader: Codable, Equatable, Hashable {
         /// Neither when you may not see what they read.
         let userId: UUID?
@@ -50,11 +51,10 @@ enum BookLending {
         let cloudKey: UUID
         let bookId: UUID
         let format: Format
-        let copies: Int
         let readers: [Reader]
 
         enum CodingKeys: String, CodingKey {
-            case format, copies, readers
+            case format, readers
             case fileId = "file_id"
             case cloudKey = "cloud_key"
             case bookId = "book_id"
@@ -87,7 +87,6 @@ enum BookLending {
         let id: UUID
         let title: String
         let format: Format
-        let copies: Int
         let clubs: [String]
         let paused: Pause?
     }
@@ -101,7 +100,7 @@ enum BookLending {
             case otherPhone = "other_phone"
             /// Every copy is open or offline, for a clubmate.
             case inUse = "in_use"
-            /// Every copy is on somebody's phone with your own yes.
+            /// Your copy is on somebody's phone with your own yes, and no other is free.
             case offline
             case notShared = "not_shared"
             /// The owner didn't say yes to taking it offline, or that was too long ago.
@@ -111,13 +110,18 @@ enum BookLending {
         let isOpen: Bool
         /// Where it is in its owner's iCloud. Nil for a book of your own, which is here.
         var address: URL?
+        /// Which copy it is: another member's when the one asked for wasn't free.
+        var fileId: UUID?
+        /// Whose. Nil for your own.
+        var owner: String?
         var why: Why?
         var readers: [Reader]?
 
         enum CodingKeys: String, CodingKey {
-            case why, readers
+            case why, readers, owner
             case isOpen = "open"
             case address = "url"
+            case fileId = "file_id"
         }
     }
 
@@ -154,6 +158,8 @@ enum BookLending {
         let status: Status
     }
 
+    /// A member's book the club may open: one copy. The others' of the same book are files of their
+    /// own (`copies`).
     struct File: Decodable, Identifiable {
         struct Book: Decodable {
             let id: UUID
@@ -173,8 +179,8 @@ enum BookLending {
 
         let id: UUID
         let format: Format
-        let copies: Int
-        let free: Int
+        /// Nobody has it.
+        let free: Bool
         let ownerId: UUID
         let readers: [Reader]
         let myRequest: MyRequest?
@@ -183,21 +189,30 @@ enum BookLending {
         let book: Book
 
         enum CodingKeys: String, CodingKey {
-            case id, format, copies, free, readers, requests, book
+            case id, format, free, readers, requests, book
             case ownerId = "owner_id"
             case myRequest = "my_request"
         }
     }
 
-    static let maxCopies = 10
+    /// A book in one format, as a club has it: a copy from each member who shares it.
+    struct Copies: Identifiable {
+        let format: Format
+        /// Newest first, but the copy you have before the others.
+        let files: [File]
+        /// Yours, when you are one of them.
+        let mine: File?
+        var free: Int { files.count(where: \.free) }
+        var id: Format { format }
+    }
+
     /// How long a book can be asked for offline.
     static let offlineDays = [1, 3, 7]
 
-    static let note = "One copy, one open book. It opens straight from its owner's iCloud and isn't kept on your device. If they open it themselves, yours closes."
-    static let myNote = "One copy, one open book. You always get in: opening yours closes a clubmate's."
+    static let note = "Each member who shares this adds a copy, and one copy is one open book. It opens straight from its owner's iCloud and isn't kept on your device. If they open it themselves, yours closes."
+    static let myNote = "Each member who shares this adds a copy, and one copy is one open book. You always get in: opening yours closes whoever is reading it."
     static let stopDetail = "Anyone reading it from you is closed, and saved copies go the next time that phone is online."
-    static let offlineNote = "To read with no connection, ask for some days. It's saved in the app until they're over."
-    static let shareNote = "Only share books you're allowed to lend. As many clubmates can have it open at once as you say here. A copy goes to your iCloud and takes as much room there as the book does. It's deleted when you stop sharing."
+    static let shareNote = "Only share books you're allowed to lend. Each member who shares it adds a copy, and one copy is one open book. Yours goes to your iCloud and takes as much room there as the book does. It's deleted when you stop sharing."
 
     static let removeDetail = "If it's saved here, it goes back to its owner. What you logged in your library stays, and you can open it again from your club's library."
 
@@ -221,20 +236,60 @@ enum BookLending {
     /// The copy you have, if you have one.
     static func hasIt(_ file: File, me: UUID?) -> Reader? { me.flatMap { me in file.readers.first { $0.userId == me } } }
 
-    /// How a copy stands: "Free to open", "1 of 2 copies free", "Sage has this open".
-    static func copiesText(_ file: File, me: UUID?) -> String {
-        if let mine = hasIt(file, me: me) { return readerText(mine, me: me) }
-        if file.free > 0 { return file.copies == 1 ? "Free to open" : "\(file.free) of \(file.copies) copies free" }
-        return file.readers.count == 1 ? readerText(file.readers[0], me: me) : "All \(file.copies) copies are in use"
+    /// A book's files put together by format, the one you have first.
+    static func copies(_ files: [File], me: UUID?) -> [Copies] {
+        let sorted = files.filter { hasIt($0, me: me) != nil } + files.filter { hasIt($0, me: me) == nil }
+        var seen = Set<Format>()
+        return sorted.map(\.format).filter { seen.insert($0).inserted }.map { format in
+            let all = sorted.filter { $0.format == format }
+            return Copies(format: format, files: all, mine: all.first { me != nil && $0.ownerId == me })
+        }
     }
 
-    /// The others who have one, when there are more copies than the line above can speak for.
-    static func otherReaders(_ file: File, me: UUID?) -> [Reader] {
-        file.ownerId == me || file.copies > 1 ? file.readers.filter { $0.userId == nil || $0.userId != me } : []
+    /// How a book stands: "Free to open", "1 of 2 copies free", "Sage has this open".
+    static func copiesText(_ copies: Copies, me: UUID?) -> String {
+        let files = copies.files, free = copies.free
+        if let mine = files.lazy.compactMap({ hasIt($0, me: me) }).first { return readerText(mine, me: me) }
+        if files.count > 1 { return free > 0 ? "\(free) of \(files.count) copies free" : "All \(files.count) copies are in use" }
+        return files.first?.readers.first.map { readerText($0, me: me) } ?? "Free to open"
     }
 
-    /// A clubmate has a copy of one of these that is free.
-    static func canBorrow(_ files: [File], me: UUID?) -> Bool { files.contains { $0.free > 0 && $0.ownerId != me } }
+    /// Whose copies they are: "Yours", "From Ana", "From you and Ana", "From Ana, Leo and 2 more".
+    static func ownersText(_ copies: Copies, name: (UUID) -> String) -> String {
+        if copies.mine != nil, copies.files.count == 1 { return "Yours" }
+        let others = copies.files.filter { $0.id != copies.mine?.id }.map { name($0.ownerId) }
+        return "From \(Words.listedShort((copies.mine == nil ? [] : ["you"]) + others))"
+    }
+
+    /// The others who have one, when the line above can't speak for them, with the copy each has.
+    static func otherReaders(_ copies: Copies, me: UUID?) -> [(file: File, reader: Reader)] {
+        guard copies.mine != nil || copies.files.count > 1 else { return [] }
+        return copies.files.flatMap { file in file.readers.filter { $0.userId == nil || $0.userId != me }.map { (file, $0) } }
+    }
+
+    /// Whose copy opens: the one you have, or a free one. Nil while there is none.
+    static func copyToOpen(_ copies: Copies, me: UUID?) -> File? {
+        copies.files.first { hasIt($0, me: me) != nil } ?? copies.files.first(where: \.free)
+    }
+
+    /// Whose yes to ask for: one owner's, for the copy that goes offline. The copy you have
+    /// offline, then whoever you asked already, the one you have open, and one that is free. Somebody
+    /// who said no comes last.
+    static func copyToAskFor(_ files: [File], me: UUID?) -> File? {
+        func rank(_ file: File) -> Int {
+            let have = hasIt(file, me: me)
+            if have?.offlineUntil != nil { return 0 }
+            if let request = file.myRequest { return request.status == .declined ? 5 : 1 }
+            return have != nil ? 2 : file.free ? 3 : 4
+        }
+        return files.min { rank($0) < rank($1) }
+    }
+
+    /// Said before you ask, with whose copy it would be.
+    static func offlineNote(_ owner: String) -> String { "To read with no connection, ask \(owner) for some days. It's saved in the app until they're over." }
+
+    /// A clubmate has a copy of one of these that is free. Not when you share it yourself: you have it.
+    static func canBorrow(_ files: [File], me: UUID?) -> Bool { copies(files, me: me).contains { $0.mine == nil && $0.free > 0 } }
 
     /// On the shelf's edge: the copy you have, a question waiting for you, else whether you can open one.
     static func label(_ files: [File], me: UUID?) -> String {
@@ -256,7 +311,7 @@ enum BookLending {
     static func yesMeans(copies: Int, name: String) -> String {
         copies == 1
             ? "If you say yes, you can't open it yourself while \(name) has it."
-            : "If you say yes, that copy is out while \(name) has it. If the others are too, you can't open it yourself."
+            : "If you say yes, your copy is out while \(name) has it. You can open it only when somebody else's is free."
     }
 
     /// Where your own question stands. Here it can be saved, so there is no need to say where.
@@ -280,10 +335,8 @@ enum BookLending {
         return known.first { code.contains($0.0) }?.1
     }
 
-    /// Under a book in "Books you share": "Ebook, 2 copies · Early Birds, Night Owls".
-    static func sharedText(_ book: SharedBook) -> String {
-        "\(name(book.format)), \(book.copies == 1 ? "1 copy" : "\(book.copies) copies") · \(book.clubs.joined(separator: ", "))"
-    }
+    /// Under a book in "Books you share": "Ebook · Early Birds, Night Owls".
+    static func sharedText(_ book: SharedBook) -> String { "\(name(book.format)) · \(book.clubs.joined(separator: ", "))" }
 
     /// Why nobody can open one of them right now.
     static func pausedText(_ paused: SharedBook.Pause) -> String {
@@ -314,7 +367,7 @@ enum BookLending {
         case .why(.otherPhone, _): return "You have this open on another device, so it's closed here. Your place is saved."
         case .why(.notShared, _), .why(.notAllowed, _): return "This book isn't shared with you any more. Your place and notes are saved."
         case .why(.offline, let readers):
-            guard readers.count == 1, let who = readers.first, let until = who.offlineUntil else { return "Your copies are all out, so it's closed here until one is back." }
+            guard readers.count == 1, let who = readers.first, let until = who.offlineUntil else { return "Your copy is out, so it's closed here until it's back." }
             return "\(who.name ?? "Someone") has your copy offline until \(Timestamp.short(until)), so it's closed here until then."
         case .why(.inUse, let readers):
             return "\(readers.count == 1 ? readerText(readers[0], me: me) : "All the copies are in use"). Try again when it's free."
@@ -330,9 +383,10 @@ enum BookLending {
         return mine.lent.first { $0.bookId == bookId && $0.format == book.format }
     }
 
-    /// Every copy is on a clubmate's phone, going by what this one was last told: yours stays closed.
+    /// It is on a clubmate's phone, going by what this one was last told: the database has to say
+    /// whether another member's copy is free.
     static func isOut(_ lent: Lent, now: Date = Date()) -> Bool {
-        lent.readers.filter { ($0.offlineUntil.flatMap(Timestamp.date) ?? .distantPast) > now }.count >= lent.copies
+        lent.readers.contains { ($0.offlineUntil.flatMap(Timestamp.date) ?? .distantPast) > now }
     }
 
     /// A borrowed book this device may open from its own copy, with a connection or without.
@@ -353,7 +407,6 @@ enum BookLending {
         let clubId: UUID
         let bookId: UUID
         let format: Format
-        let copies: Int
     }
 
     /// How a book on its way stands.
@@ -389,4 +442,17 @@ extension LocalBook {
     }
 
     var isBorrowed: Bool { borrowedFile != nil }
+
+    /// It opens as this member's copy now, and `owner`'s name is on it.
+    mutating func borrows(_ file: UUID, from owner: String?) {
+        if let owner { lentBy = owner }
+        guard borrowedFile != file else { return }
+        sourceKey = PlaceKey.loans.ref(file.uuidString)
+        // Another file of the same book: it opens as far in as the last one was (`percent`), and what
+        // is known of an audiobook's files is read again.
+        lastLocatorJSON = nil
+        audio?.tracks = []
+        audio?.chapters = []
+        audio?.map = nil
+    }
 }

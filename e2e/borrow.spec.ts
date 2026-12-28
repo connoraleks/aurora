@@ -18,6 +18,10 @@ async function asPhone({ email, password }: Pick<Reader, "email" | "password">) 
 
 const borrowed = (page: Page, says: RegExp | string) => page.getByRole("listitem").filter({ hasText: "Ebook" }).getByText(says);
 
+/** Their phone put the book in their iCloud, and says where. */
+const share = (phone: Awaited<ReturnType<typeof asPhone>>, clubId: string, bookId: string, address: string) =>
+  phone("share_book_file", { p_club: clubId, p_key: randomUUID(), p_url: address, p_book: bookId, p_format: "ebook" });
+
 /**
  * The whole way round: one copy, and two clubmates who want it. The files are in the owner's iCloud,
  * which only the iPhone app reaches, so the phones' part is what they ask the database.
@@ -38,9 +42,8 @@ test("one copy of a book file is one open book, and its owner comes first", asyn
   await expect(sage.page.getByRole("heading", { name: "Free for everyone" })).toBeVisible();
   await expect(sage.page.getByRole("heading", { name: "To borrow" })).toHaveCount(0);
 
-  // Robin's phone put the book in their iCloud, and says where.
   const address = "https://www.icloud.com/share/0abCdEfGhIjKlMnOpQrSt";
-  await phone("share_book_file", { p_club: clubId, p_key: randomUUID(), p_url: address, p_book: bookId, p_format: "ebook", p_copies: 1 });
+  await share(phone, clubId, bookId, address);
 
   const shelf = `${club}/library?book=${bookId}`;
   await sage.page.reload();
@@ -96,9 +99,47 @@ test("one copy of a book file is one open book, and its owner comes first", asyn
 
   // Robin ends it in Settings.
   await owner.page.goto("/settings");
-  await expect(owner.page.getByText("Ebook, 1 copy · Early Birds")).toBeVisible();
+  await expect(owner.page.getByText("Ebook · Early Birds")).toBeVisible();
   await owner.page.getByRole("button", { name: "Stop sharing The Salt Road" }).click();
   await owner.page.getByRole("alertdialog").getByRole("button", { name: "Stop sharing" }).click();
   await expect(owner.page.getByText("Books you share")).toHaveCount(0);
   expect(await sagesPhone<Opened>("keep_book_open", { p_file: file, p_phone: sagesDevice })).toMatchObject({ open: false, why: "not_shared" });
+});
+
+test("everyone who shares a book adds a copy for the club", async ({ reader }) => {
+  test.setTimeout(90_000);
+  const [owner, sage, ash] = await Promise.all([reader("Robin Tester"), reader("Sage Tester"), reader("Ash Tester")]);
+  const club = await startClub(owner.page, "Night Owls");
+  const clubId = club.split("/").pop()!;
+  await joinByLink(owner.page, club, sage.page);
+  await joinByLink(owner.page, club, ash.page);
+  await addToLibrary(owner.page, "The Salt Road");
+  const bookId = new URL(owner.page.url()).pathname.split("/").pop()!;
+  const [robins, sages, ashes] = await Promise.all([asPhone(owner), asPhone(sage), asPhone(ash)]);
+  await addToLibrary(sage.page, "The Salt Road");
+  const [robinsAddress, sagesAddress] = ["https://www.icloud.com/share/0abCdEfGhIjKlMnOpQrSt", "https://www.icloud.com/share/0zYxWvUtSrQpOnMlKjIhG"];
+  await share(robins, clubId, bookId, robinsAddress);
+  await share(sages, clubId, bookId, sagesAddress);
+
+  const shelf = `${club}/library?book=${bookId}`;
+  await ash.page.goto(shelf);
+  await expect(borrowed(ash.page, "From Sage Tester and Robin Tester · 2 of 2 copies free")).toBeVisible();
+
+  // Robin reads their own, so Ash gets Sage's, whichever was asked for.
+  const { files } = await ashes<{ files: { id: string; owner_id: string }[] }>("club_book_files", { p_club: clubId });
+  const { files: seenByRobin } = await robins<{ files: { id: string; requests: unknown[] | null }[] }>("club_book_files", { p_club: clubId });
+  const robinsFile = seenByRobin.find((f) => f.requests)!.id;
+  expect(files.map((f) => f.id)).toContain(robinsFile);
+  await robins("open_book_file", { p_file: robinsFile, p_phone: randomUUID() });
+  expect(await ashes("open_book_file", { p_file: robinsFile, p_phone: randomUUID() })).toMatchObject({ open: true, url: sagesAddress, owner: "Sage Tester" });
+  await ash.page.reload();
+  await expect(borrowed(ash.page, /You have this open/)).toBeVisible();
+  await expect(borrowed(ash.page, "Robin Tester has this open")).toBeVisible();
+
+  // Robin stops, and the club has one copy again.
+  await owner.page.goto(shelf);
+  await expect(borrowed(owner.page, /From you and Sage Tester/)).toBeVisible();
+  await robins("stop_sharing_file", { p_file: robinsFile, p_club: null });
+  await owner.page.reload();
+  await expect(borrowed(owner.page, "From Sage Tester · Ash Tester has this open")).toBeVisible();
 });

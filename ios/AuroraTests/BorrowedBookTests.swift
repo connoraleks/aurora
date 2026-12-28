@@ -11,7 +11,7 @@ final class BorrowedBookTests: XCTestCase {
     private var defaults: UserDefaults!
     private var places: BookPlaces!
     private var file: URL!
-    private let me = UUID(), dune = UUID(), ana = UUID()
+    private let me = UUID(), dune = UUID(), ana = UUID(), lantern = UUID()
 
     override func setUp() async throws {
         library = LibraryStore()
@@ -50,9 +50,13 @@ final class BorrowedBookTests: XCTestCase {
     /// Ana's book, opened from the club's library, where it gets its row.
     private func borrow() throws -> LocalBook {
         sample.now.shared = [dune: [file]]
-        let book = BookLending.File(id: dune, format: .ebook, copies: 1, free: 1, ownerId: ana, readers: [], myRequest: nil, requests: nil,
-                                    book: .init(id: UUID(), title: "The Lantern Keeper", authors: ["Mara Ellison"], publishedYear: nil, coverUrl: nil))
-        return try XCTUnwrap(places.borrowed(book, from: "Ana"))
+        return try XCTUnwrap(places.borrowed(copy(dune), from: "Ana"))
+    }
+
+    /// A member's copy of the book, in the club's library.
+    private func copy(_ id: UUID) -> BookLending.File {
+        BookLending.File(id: id, format: .ebook, free: true, ownerId: ana, readers: [], myRequest: nil, requests: nil,
+                         book: .init(id: lantern, title: "The Lantern Keeper", authors: ["Mara Ellison"], publishedYear: nil, coverUrl: nil))
     }
 
     /// The same, saved here for some days.
@@ -65,13 +69,13 @@ final class BorrowedBookTests: XCTestCase {
 
     private func day(_ days: Double) -> String { ISO8601DateFormatter().string(from: Date().addingTimeInterval(days * 86_400)) }
 
-    /// Your own book, here, and shared with one copy.
+    /// Your own book, here, and shared.
     private func share(readers: [BookLending.Reader] = []) async throws -> LocalBook {
         let id = UUID()
         var book = LocalBook(id: UUID(), fileName: "mine.epub", title: "Dune", authors: [], identifier: nil, isbn13: nil, coverFileName: nil, addedAt: Date(), bookKey: "mine")
         book.auroraBookId = id
         library.add(book)
-        sample.now.mine.lent = [.init(fileId: dune, cloudKey: UUID(), bookId: id, format: .ebook, copies: 1, readers: readers)]
+        sample.now.mine.lent = [.init(fileId: dune, cloudKey: UUID(), bookId: id, format: .ebook, readers: readers)]
         await places.lendingChanged()
         return book
     }
@@ -151,6 +155,50 @@ final class BorrowedBookTests: XCTestCase {
         XCTAssertTrue(sample.now.asked.isEmpty)
     }
 
+    func testAnotherMembersCopyOpensWhenThisOneIsTaken() async throws {
+        let book = try borrow(), leos = UUID()
+        library.update(book.id) {
+            $0.lastLocatorJSON = #"{"v":2,"index":3,"offset":40}"#
+            $0.percent = 42
+        }
+        sample.now.shared[leos] = [file]
+        sample.now.instead = [dune: (leos, "Leo")]
+        let copy = try XCTUnwrap(lending.copy(for: book))
+        copy.claim(.reader)
+        let isOpen = await copy.isReady()
+        XCTAssertTrue(isOpen)
+        XCTAssertEqual(sample.now.open, [leos])
+        XCTAssertNotNil(lending.remote(book)?.source)
+        // The same row, as far in as before.
+        let row = try XCTUnwrap(library.book(id: book.id))
+        XCTAssertEqual(row.borrowedFile, leos)
+        XCTAssertEqual(row.lentBy, "Leo")
+        XCTAssertEqual(row.percent, 42)
+        XCTAssertNil(row.lastLocatorJSON)
+        // It is Leo's word that counts now.
+        sample.now.refuses = [leos: .init(isOpen: false, why: .owner)]
+        try await soon("It stayed open.") { copy.phase == .closed(.why(.owner, [])) }
+        XCTAssertEqual(copy.closedWords, "Leo opened this one, so it closed here. Your place is saved.")
+        XCTAssertTrue(lending.copy(for: row) === copy)
+        XCTAssertEqual(copy.fileId, leos)
+    }
+
+    func testOneRowDoesForEveryMembersCopy() async throws {
+        let row = try borrow()
+        library.update(row.id) { $0.auroraBookId = lantern }
+        let other = UUID()
+        let same = try XCTUnwrap(places.borrowed(self.copy(other), from: "Leo"))
+        XCTAssertEqual(same.id, row.id)
+        XCTAssertEqual(same.borrowedFile, other)
+        XCTAssertEqual(same.lentBy, "Leo")
+        // One that is open stays what it is.
+        sample.now.shared[other] = [file]
+        let open = try XCTUnwrap(lending.copy(for: same))
+        open.claim(.reader)
+        XCTAssertEqual(places.borrowed(self.copy(dune), from: "Ana")?.borrowedFile, other)
+        open.release(.reader)
+    }
+
     func testItClosesWhenTheConnectionStaysGone() async throws {
         let copy = try XCTUnwrap(lending.copy(for: try borrow()))
         copy.claim(.reader)
@@ -220,7 +268,7 @@ final class BorrowedBookTests: XCTestCase {
         copy.release(.reader)
     }
 
-    func testYourOwnWaitsWhileYouLentTheOnlyCopy() async throws {
+    func testYourOwnWaitsWhileItIsOutOffline() async throws {
         let out = leo(days: 3)
         let book = try await share(readers: [out])
         let copy = try XCTUnwrap(lending.copy(for: book))
@@ -235,6 +283,15 @@ final class BorrowedBookTests: XCTestCase {
         copy.claim(.reader)
         let isBack = await copy.isReady()
         XCTAssertTrue(isBack)
+        copy.release(.reader)
+        // Still out, but a clubmate's copy is free: that one is yours to have.
+        let anas = UUID()
+        sample.now.instead = [dune: (anas, "Ana")]
+        copy.claim(.reader)
+        let hasAnas = await copy.isReady()
+        XCTAssertTrue(hasAnas)
+        XCTAssertTrue(sample.now.open.contains(anas))
+        XCTAssertNil(library.book(id: book.id)?.borrowedFile)
         copy.release(.reader)
     }
 
@@ -362,15 +419,14 @@ final class BorrowedBookTests: XCTestCase {
 
     func testSharingPutsACopyInYourICloudFirst() async throws {
         let book = try own(), club = UUID(), id = UUID()
-        lending.share(book, as: id, with: club, copies: 2)
+        lending.share(book, as: id, with: club)
         let item = try XCTUnwrap(lending.sharing.first)
         XCTAssertEqual(item.clubId, club)
         try await soon("It never got there.") { self.lending.sharing.isEmpty && !self.lending.mine.lent.isEmpty }
         XCTAssertEqual(lending.mine.lent.map(\.cloudKey), [item.key])
-        XCTAssertEqual(lending.mine.lent.first?.copies, 2)
         XCTAssertEqual(kept(item.key), try Data(contentsOf: library.fileURL(for: book)))
         // Another club borrows from the same copy.
-        lending.share(book, as: id, with: UUID(), copies: 2)
+        lending.share(book, as: id, with: UUID())
         XCTAssertEqual(lending.sharing.first?.key, item.key)
         try await soon("It never got there.") { self.lending.sharing.isEmpty }
         XCTAssertEqual(sample.now.pieces.count, 1)
@@ -379,7 +435,7 @@ final class BorrowedBookTests: XCTestCase {
     func testItGoesOnFromWhereItWas() async throws {
         let book = try own()
         sample.now.room = 4
-        lending.share(book, as: UUID(), with: UUID(), copies: 1)
+        lending.share(book, as: UUID(), with: UUID())
         let item = try XCTUnwrap(lending.sharing.first)
         try await soon("It never said why.") { self.lending.stuck[item.id] == CloudProblem.full.errorDescription }
         XCTAssertEqual(sample.now.pieces[item.key]?.count, 4)
@@ -394,7 +450,7 @@ final class BorrowedBookTests: XCTestCase {
 
     func testStoppedOnItsWay() async throws {
         sample.now.pace = .milliseconds(30)
-        lending.share(try own(), as: UUID(), with: UUID(), copies: 1)
+        lending.share(try own(), as: UUID(), with: UUID())
         let item = try XCTUnwrap(lending.sharing.first)
         try await soon("It never started.") { self.lending.sent[item.id] ?? 0 > 0 }
         lending.stopSharing(item)
@@ -406,14 +462,14 @@ final class BorrowedBookTests: XCTestCase {
     func testAFileThatIsGoneIsNotShared() async throws {
         let book = try own()
         sample.now.isOnline = false
-        lending.share(book, as: UUID(), with: UUID(), copies: 1)
+        lending.share(book, as: UUID(), with: UUID())
         library.remove(book)
         try await soon("It stayed.") { self.lending.sharing.isEmpty }
         XCTAssertTrue(sample.now.mine.lent.isEmpty)
     }
 
     func testStopSharingInSettings() async throws {
-        lending.share(try own(), as: UUID(), with: UUID(), copies: 1)
+        lending.share(try own(), as: UUID(), with: UUID())
         try await soon("It never got there.") { self.lending.sharing.isEmpty && !self.lending.mine.lent.isEmpty }
         await lending.loadShared()
         let book = try XCTUnwrap(lending.shared.first)
@@ -427,7 +483,7 @@ final class BorrowedBookTests: XCTestCase {
     }
 
     func testWhatIsNotSharedAnyMoreLeavesYourICloud() async throws {
-        lending.share(try own(), as: UUID(), with: UUID(), copies: 1)
+        lending.share(try own(), as: UUID(), with: UUID())
         try await soon("It never got there.") { self.lending.sharing.isEmpty && !self.lending.mine.lent.isEmpty }
         let key = try XCTUnwrap(lending.mine.lent.first?.cloudKey)
         // Stopped here a moment ago.
