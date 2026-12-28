@@ -187,6 +187,8 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("library-went-back")
         pressToast("so it went back")
         XCTAssertTrue(text("Sorted by title").waitForNonExistence(timeout: 20), "it's still sorted by title")
+        // The note's button saves the order and then loads the shelf again: it has to stay there.
+        Thread.sleep(forTimeInterval: 3)
         XCTAssertGreaterThan(pines.frame.minX, salt.frame.minX, "it isn't where it was let go")
     }
 
