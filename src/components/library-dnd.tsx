@@ -16,6 +16,8 @@ import { dropIntent, sectionDrop, type BookcaseStatus, type DropIntent, type Sec
 import { localToday } from "@/domain/days";
 import { cn } from "@/lib/cn";
 import { sectionOutline, useKeepsakeDrop } from "./keepsake-dnd";
+import { MakeShelfForm } from "./shelf-forms";
+import { ShelfDialog } from "./shelf-menu";
 import { useDialogFocus } from "./ui/use-dialog-focus";
 
 /**
@@ -42,12 +44,15 @@ interface LibraryState {
   selecting: boolean;
   setSelecting: (on: boolean) => void;
   selected: Set<string>;
-  toggle: (entryId: string) => void;
+  /** Pick these books, or drop them again when all of them are picked: a book, or a whole stack. */
+  toggle: (entryIds: string[]) => void;
   toast: (text: string) => void;
   /** Ask for the day a dropped book was read. */
   pickDate: (book: DragBook, suggested: string) => void;
   /** What each book shown can stack with (entry id -> its status): books that share it. */
   stackGroupOf: Record<string, string>;
+  /** The stack each stacked book is in (entry id -> stack id). */
+  stackOf: Record<string, string>;
   /**
    * The tile a hovering book would stack onto, if any. While set, the section around it
    * doesn't offer to take the book (a book from another year stacks instead of moving).
@@ -86,9 +91,11 @@ export function LibraryProvider({
   children,
   shelves,
   stackGroupOf = {},
+  stackOf = {},
 }: {
   children: React.ReactNode;
   stackGroupOf?: Record<string, string>;
+  stackOf?: Record<string, string>;
   shelves: { id: string; name: string }[];
 }) {
   const [dragging, setDragging] = useState<DragBook | null>(null);
@@ -129,20 +136,21 @@ export function LibraryProvider({
         setSelected(new Set());
       },
       selected,
-      toggle: (id) =>
+      toggle: (ids) =>
         setSelected((s) => {
           const next = new Set(s);
-          if (next.has(id)) next.delete(id);
-          else next.add(id);
+          const drop = ids.every((id) => s.has(id));
+          for (const id of ids) if (drop) next.delete(id); else next.add(id);
           return next;
         }),
       toast: setMessage,
       pickDate: (book, suggested) => setDating({ book, suggested }),
       stackGroupOf,
+      stackOf,
       stackTarget,
       setStackTarget,
     }),
-    [dragging, selecting, selected, stackGroupOf, stackTarget],
+    [dragging, selecting, selected, stackGroupOf, stackOf, stackTarget],
   );
 
   return (
@@ -201,8 +209,8 @@ function ShelfDrop({ shelf }: { shelf: { id: string; name: string } }) {
         lib.setDragging(null);
         if (!book) return;
         start(async () => {
-          await toggleShelfBookAction(form({ shelfId: shelf.id, entryId: book.entryId, bookId: book.bookId, on: "true" }));
-          lib.toast(`Added to ${shelf.name}`);
+          const { error } = await toggleShelfBookAction(form({ shelfId: shelf.id, entryId: book.entryId, bookId: book.bookId, on: "true" }));
+          lib.toast(error ?? `Added to ${shelf.name}`);
         });
       }}
     >
@@ -340,7 +348,7 @@ export function LibraryBook({
         if (!lib.selecting) return;
         e.preventDefault();
         e.stopPropagation();
-        lib.toggle(book.entryId);
+        lib.toggle([book.entryId]);
       }}
     >
       {(intent === "before" || intent === "after") && (
@@ -355,17 +363,46 @@ export function LibraryBook({
         />
       )}
       {children}
-      {lib.selecting && (
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute right-1.5 top-1.5 z-20 grid size-6 place-items-center rounded-full border-2 text-xs font-bold",
-            on ? "border-transparent bg-primary text-primary-ink" : "border-white/85 bg-black/35",
-          )}
-        >
-          {on ? "✓" : ""}
-        </span>
+      {lib.selecting && <PickMark on={on} />}
+    </div>
+  );
+}
+
+/** While picking books: whether this one is picked. */
+function PickMark({ on }: { on: boolean }) {
+  return (
+    <span
+      className={cn(
+        "pointer-events-none absolute right-1.5 top-1.5 z-20 grid size-6 place-items-center rounded-full border-2 text-xs font-bold",
+        on ? "border-transparent bg-primary text-primary-ink" : "border-white/85 bg-black/35",
       )}
+    >
+      {on && (
+        <>
+          <span aria-hidden>✓</span>
+          <span className="sr-only">Picked</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** A stack tile of your Library: while picking books, a tap picks every book in it. */
+export function PickStack({ entryIds, children }: { entryIds: string[]; children: React.ReactNode }) {
+  const lib = useLibrary();
+  if (!lib) return <>{children}</>;
+  return (
+    <div
+      className="relative"
+      onClickCapture={(e) => {
+        if (!lib.selecting) return;
+        e.preventDefault();
+        e.stopPropagation();
+        lib.toggle(entryIds);
+      }}
+    >
+      {children}
+      {lib.selecting && <PickMark on={entryIds.every((id) => lib.selected.has(id))} />}
     </div>
   );
 }
@@ -420,11 +457,15 @@ export function StackDropTarget({
   );
 }
 
+/** The choice in "Add to shelf…" that makes one. */
+const NEW_SHELF = "new";
+
 /** While picking books (options › View › Select books): what to do with them, and Done. */
 function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) {
   const lib = useLibrary()!;
   const [pending, start] = useTransition();
   const [confirm, setConfirm] = useState(false);
+  const [naming, setNaming] = useState(false);
   const ids = [...lib.selected];
   const count = ids.length;
   const n = `${count} ${count === 1 ? "book" : "books"}`;
@@ -436,6 +477,8 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
       if (ok) lib.setSelecting(false);
     });
   }
+
+  const addTo = (shelf: { id: string; name: string }) => run(addBooksToShelfAction, { shelfId: shelf.id }, `Added ${n} to ${shelf.name}`);
 
   const select = "glass h-10 rounded-full border border-line px-3 text-sm text-ink disabled:opacity-(--faded)";
   return (
@@ -458,24 +501,35 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
         <option value="finished">Read, date unknown</option>
         <option value="did_not_finish">Didn&apos;t finish</option>
       </select>
-      {shelves.length > 0 && (
-        <select
-          aria-label="Add to shelf"
-          className={select}
-          disabled={!count || pending}
-          value=""
-          onChange={(e) => {
-            const shelf = shelves.find((s) => s.id === e.target.value);
-            if (shelf) run(addBooksToShelfAction, { shelfId: shelf.id }, `Added ${n} to ${shelf.name}`);
-          }}
-        >
-          <option value="">Add to shelf…</option>
-          {shelves.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+      <select
+        aria-label="Add to shelf"
+        className={select}
+        disabled={!count || pending}
+        value=""
+        onChange={(e) => {
+          if (e.target.value === NEW_SHELF) return setNaming(true);
+          const shelf = shelves.find((s) => s.id === e.target.value);
+          if (shelf) addTo(shelf);
+        }}
+      >
+        <option value="">Add to shelf…</option>
+        {shelves.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+        <option value={NEW_SHELF}>New shelf…</option>
+      </select>
+      {naming && (
+        <ShelfDialog title="New shelf" onClose={() => setNaming(false)}>
+          <MakeShelfForm
+            onSaved={({ shelf }) => {
+              setNaming(false);
+              if (shelf) addTo(shelf);
+            }}
+            onCancel={() => setNaming(false)}
+          />
+        </ShelfDialog>
       )}
       <button
         type="button"
@@ -486,7 +540,14 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
             lib.toast("Stacks hold books with one status, like all Read.");
             return;
           }
-          run(stackBooksAction, {}, `Stacked ${n}`);
+          // A stack among them takes the others in.
+          const stacks = new Set(ids.map((id) => lib.stackOf[id]));
+          const into = [...stacks].find(Boolean);
+          if (into && stacks.size === 1) {
+            lib.toast("Those are one stack already.");
+            return;
+          }
+          run(stackBooksAction, into ? { stackId: into } : {}, into ? "Added to the stack" : `Stacked ${n}`);
         }}
         className="h-10 rounded-full px-3 text-sm font-medium text-ink disabled:opacity-(--faded)"
       >

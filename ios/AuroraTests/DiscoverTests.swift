@@ -25,6 +25,35 @@ final class DiscoverTests: XCTestCase {
         XCTAssertFalse(o.onShelf)
     }
 
+    func testPutsADismissedSuggestionBackWhereItWas() throws {
+        func item(_ key: String) throws -> Suggestion {
+            let json = """
+            {"key":"\(key)","candidate":{"title":"\(key)","subtitle":null,"authors":["B"],"coverUrl":null,"publishedYear":null,
+             "pageCount":null,"isbn13":null,"openLibraryId":null,"googleBooksId":null},"reason":"","people":[],"moods":[]}
+            """
+            return try JSONDecoder().decode(Suggestion.self, from: Data(json.utf8))
+        }
+        let (a, b, c) = (try item("a"), try item("b"), try item("c"))
+        func row(_ id: String, _ items: [Suggestion]) -> SuggestionRow { SuggestionRow(id: id, title: id, note: nil, items: items) }
+        func keys(_ rows: [SuggestionRow]) -> [[String]] { rows.map { $0.items.map(\.key) } }
+
+        let before = [row("picked", [b]), row("loved", [a, b, c])]
+        XCTAssertEqual(keys([row("loved", [a, c])].puttingBack(b, as: before)), [["b"], ["a", "b", "c"]])
+        // Another was dismissed since, and stays away.
+        XCTAssertEqual(keys([row("loved", [c])].puttingBack(b, as: before)), [["b"], ["c", "b"]])
+        // Discover loaded again and has it already.
+        XCTAssertEqual(keys(before.puttingBack(b, as: before)), keys(before))
+    }
+
+    func testSaysWhatDiscoverWillDo() {
+        func said(_ choice: DismissChoice) -> String { choice.note(pages: 480, author: "Bram Stoker") }
+        XCTAssertEqual(said(.notNow), "Hidden for a month.")
+        XCTAssertEqual(said(.notInterested), "It won't be suggested again.")
+        XCTAssertEqual(said(.notMyKind), "Fewer books like this from now on.")
+        XCTAssertEqual(said(.tooLong), "Under 480 pages from now on.")
+        XCTAssertEqual(said(.notThisAuthor), "Nothing more by Bram Stoker.")
+    }
+
     /// What /api/v1/clubs/<id>/wishlists sends (src/lib/club-wishlists.ts).
     func testClubWishlistPageDecodes() throws {
         let json = """

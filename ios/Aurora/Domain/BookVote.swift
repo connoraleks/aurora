@@ -56,6 +56,41 @@ enum BookVote {
         }
     }
 
+    /// The ballot as it shows: the order this device kept, or else the one sent (or the list as
+    /// it stands), without books that have left the round. A kept order whose books are all gone
+    /// is no order at all. Books in neither show as "Not ranked".
+    static func ballotOrder(kept: [UUID]?, sent: [UUID], books: [UUID]) -> [UUID] {
+        if let kept {
+            let here = kept.filter(books.contains)
+            if kept.isEmpty || !here.isEmpty { return here }
+        }
+        return sent.filter(books.contains)
+    }
+
+    /// Under a ballot whose order was changed and not sent: it isn't lost, and it doesn't count yet.
+    static func unsentLine(voted: Bool) -> String {
+        "Not sent yet. This device keeps your order until you \(voted ? "update" : "cast") your vote."
+    }
+
+    /// Orders not sent yet, by round and reader, so that leaving the page doesn't lose them.
+    struct KeptOrders {
+        var defaults = UserDefaults.standard
+
+        private func key(_ round: UUID, _ reader: UUID?) -> String { "ballot.\(round.uuidString).\(reader?.uuidString ?? "")" }
+
+        func order(round: UUID, reader: UUID?) -> [UUID]? {
+            defaults.stringArray(forKey: key(round, reader))?.compactMap(UUID.init)
+        }
+
+        func keep(_ order: [UUID]?, round: UUID, reader: UUID?) {
+            if let order {
+                defaults.set(order.map(\.uuidString), forKey: key(round, reader))
+            } else {
+                defaults.removeObject(forKey: key(round, reader))
+            }
+        }
+    }
+
     /// What to do while nominations are open, and who moves the vote on.
     static func nominatingHelp(perMember: Int, _ members: [Member], me: UUID?) -> String {
         let admins = members.filter(\.isAdmin)

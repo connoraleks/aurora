@@ -3,12 +3,16 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { updateShelfAction } from "@/app/(app)/books/actions";
+import { undoShelfMoveAction, updateShelfAction } from "@/app/(app)/books/actions";
 import { bookMenuStateAction, quickLendAction, quickRemoveAction } from "@/app/(app)/books/menu-actions";
 import { toggleShelfBookAction, unstackBooksAction } from "@/app/(app)/shelf/actions";
+import { MakeShelfForm } from "@/components/shelf-forms";
+import { ShelfDialog } from "@/components/shelf-menu";
 import { HoldMenu, MenuDivider, menuHeadingClass, menuItemClass } from "@/components/ui/hold-menu";
 import { Forward } from "@/components/ui/menu-icons";
 import { PendingButton } from "@/components/ui/pending-button";
+import { showNote } from "@/components/ui/note";
+import { save } from "@/components/ui/save-form";
 import { useQuickShelve } from "@/components/use-quick-shelve";
 import { LENDING_COPY, type LendMenu } from "@/domain/lending";
 import { cn } from "@/lib/cn";
@@ -88,6 +92,8 @@ export function BookMenu({
   const elsewhere = !usePathname().startsWith("/shelf");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const focusBack = useRef<() => void>(null);
   const [loaded, setLoaded] = useState<BookMenuState | null>(null);
   const shelve = useQuickShelve(bookId);
   const state = known ?? loaded;
@@ -114,9 +120,15 @@ export function BookMenu({
     }
   }
 
+  function named() {
+    setNaming(false);
+    // The menu row that opened it is gone: the keyboard's place goes back to the book's ⋯ button.
+    requestAnimationFrame(() => focusBack.current?.());
+  }
+
   async function moved(fd: FormData) {
-    await updateShelfAction(fd);
-    if (elsewhere) router.refresh();
+    // The menu is on its way out: the note at the foot of the window says how it went, with Undo.
+    if ((await save(() => updateShelfAction(fd), undoShelfMoveAction)) && elsewhere) router.refresh();
   }
 
   const hidden = entry && (
@@ -127,159 +139,185 @@ export function BookMenu({
   );
 
   return (
-    <HoldMenu
-      title={title}
-      onOpen={fresh}
-      busy={!state}
-      compact={compact}
-      row={row}
-      className={className}
-      items={(close) => (
-        <>
-          {!state ? (
-            <p className="px-3 py-1.5 text-sm text-ink-muted" role="status">
-              Checking your library…
-            </p>
-          ) : entry ? (
-            <>
-              {entry.status !== "finished" ? (
-                <>
+    <>
+      <HoldMenu
+        title={title}
+        onOpen={fresh}
+        busy={!state}
+        compact={compact}
+        row={row}
+        className={className}
+        items={(close, back) => (
+          <>
+            {!state ? (
+              <p className="px-3 py-1.5 text-sm text-ink-muted" role="status">
+                Checking your library…
+              </p>
+            ) : entry ? (
+              <>
+                {entry.status !== "finished" ? (
+                  <>
+                    <Link role="menuitem" href={`/books/${bookId}#log`} className={menuItemClass}>
+                      Log progress
+                    </Link>
+                    <form action={moved} onSubmit={() => setTimeout(close, 400)}>
+                      {hidden}
+                      <input type="hidden" name="status" value="finished" />
+                      <PendingButton role="menuitem" type="submit" className={menuItemClass}>
+                        Finished it today
+                      </PendingButton>
+                    </form>
+                  </>
+                ) : (
                   <Link role="menuitem" href={`/books/${bookId}#log`} className={menuItemClass}>
-                    Log progress
+                    Change finish date…
                   </Link>
-                  <form action={moved} onSubmit={() => setTimeout(close, 400)}>
-                    {hidden}
-                    <input type="hidden" name="status" value="finished" />
-                    <PendingButton role="menuitem" type="submit" className={menuItemClass}>
-                      Finished it today
+                )}
+
+                <p className={menuHeadingClass}>Move to</p>
+                <form action={moved} onSubmit={() => setTimeout(close, 400)}>
+                  {hidden}
+                  {STATUSES.map(([value, label]) =>
+                    value === entry.status ? (
+                      <span key={value} className={cn(menuItemClass, "pointer-events-none text-ink-muted")}>
+                        {label} <span aria-hidden>✓</span>
+                      </span>
+                    ) : value === "finished" ? (
+                      <Link key={value} role="menuitem" href={`/books/${bookId}#log`} className={menuItemClass}>
+                        Read…
+                      </Link>
+                    ) : (
+                      <PendingButton key={value} role="menuitem" type="submit" name="status" value={value} className={menuItemClass}>
+                        {label}
+                      </PendingButton>
+                    ),
+                  )}
+                </form>
+
+                <p className={menuHeadingClass}>Shelves</p>
+                {state.shelves.map((s) => (
+                  <form
+                    key={s.id}
+                    action={async (fd) => {
+                      if (!(await save(() => toggleShelfBookAction(fd)))) return;
+                      if (elsewhere) router.refresh();
+                      // Asked for when it opened: show the change here too.
+                      setLoaded((now) => now && { ...now, shelves: now.shelves.map((x) => (x.id === s.id ? { ...x, on: !s.on } : x)) });
+                    }}
+                  >
+                    <input type="hidden" name="shelfId" value={s.id} />
+                    <input type="hidden" name="entryId" value={entry.id} />
+                    <input type="hidden" name="bookId" value={bookId} />
+                    <input type="hidden" name="on" value={String(!s.on)} />
+                    <PendingButton role="menuitemcheckbox" aria-checked={s.on} type="submit" className={menuItemClass}>
+                      <span className="truncate">{s.name}</span>
+                      {s.on && <span aria-hidden>✓</span>}
                     </PendingButton>
                   </form>
-                </>
-              ) : (
-                <Link role="menuitem" href={`/books/${bookId}#log`} className={menuItemClass}>
-                  Change finish date…
-                </Link>
-              )}
-
-              <p className={menuHeadingClass}>Move to</p>
-              <form action={moved} onSubmit={() => setTimeout(close, 400)}>
-                {hidden}
-                {STATUSES.map(([value, label]) =>
-                  value === entry.status ? (
-                    <span key={value} className={cn(menuItemClass, "pointer-events-none text-ink-muted")}>
-                      {label} <span aria-hidden>✓</span>
-                    </span>
-                  ) : value === "finished" ? (
-                    <Link key={value} role="menuitem" href={`/books/${bookId}#log`} className={menuItemClass}>
-                      Read…
-                    </Link>
-                  ) : (
-                    <PendingButton key={value} role="menuitem" type="submit" name="status" value={value} className={menuItemClass}>
-                      {label}
-                    </PendingButton>
-                  ),
-                )}
-              </form>
-
-              <p className={menuHeadingClass}>Shelves</p>
-              {state.shelves.length === 0 && <p className="px-3 py-1 text-sm text-ink-muted">No shelves yet. Make one with “New shelf”.</p>}
-              {state.shelves.map((s) => (
-                <form
-                  key={s.id}
-                  action={async (fd) => {
-                    await toggleShelfBookAction(fd);
-                    if (elsewhere) router.refresh();
-                    // Asked for when it opened: show the change here too.
-                    setLoaded((now) => now && { ...now, shelves: now.shelves.map((x) => (x.id === s.id ? { ...x, on: !s.on } : x)) });
-                  }}
-                >
-                  <input type="hidden" name="shelfId" value={s.id} />
-                  <input type="hidden" name="entryId" value={entry.id} />
-                  <input type="hidden" name="bookId" value={bookId} />
-                  <input type="hidden" name="on" value={String(!s.on)} />
-                  <PendingButton role="menuitemcheckbox" aria-checked={s.on} type="submit" className={menuItemClass}>
-                    <span className="truncate">{s.name}</span>
-                    {s.on && <span aria-hidden>✓</span>}
-                  </PendingButton>
-                </form>
-              ))}
-
-              <MenuDivider />
-              {entry.inStack && (
-                <form
-                  action={async (fd) => {
-                    await unstackBooksAction(fd);
-                    if (elsewhere) router.refresh();
+                ))}
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() => {
+                    focusBack.current = back;
                     close();
+                    setNaming(true);
                   }}
+                  className={menuItemClass}
                 >
-                  <input type="hidden" name="entryIds" value={JSON.stringify([entry.id])} />
-                  <PendingButton role="menuitem" type="submit" className={menuItemClass}>
-                    Take out of stack
+                  New shelf…
+                </button>
+
+                <MenuDivider />
+                {entry.inStack && (
+                  <form
+                    action={async (fd) => {
+                      await unstackBooksAction(fd);
+                      if (elsewhere) router.refresh();
+                      close();
+                    }}
+                  >
+                    <input type="hidden" name="entryIds" value={JSON.stringify([entry.id])} />
+                    <PendingButton role="menuitem" type="submit" className={menuItemClass}>
+                      Take out of stack
+                    </PendingButton>
+                  </form>
+                )}
+                <Link role="menuitem" href={`/books/${bookId}/cover`} className={menuItemClass}>
+                  Choose cover art
+                </Link>
+              </>
+            ) : (
+              <>
+                <button role="menuitem" type="button" disabled={shelve.busy} onClick={() => shelve.add("want_to_read", close)} className={menuItemClass}>
+                  Want to read
+                </button>
+                <button role="menuitem" type="button" disabled={shelve.busy} onClick={() => shelve.add("reading", close)} className={menuItemClass}>
+                  Start reading
+                </button>
+                {shelve.status && (
+                  <p className="px-3 py-1 text-sm text-ink-muted" role="status">
+                    {shelve.status}
+                  </p>
+                )}
+                <MenuDivider />
+              </>
+            )}
+            {state && (
+              <>
+                <Link role="menuitem" href={`/books/${bookId}#friends`} className={menuItemClass}>
+                  Recommend to a friend
+                </Link>
+                {entry?.lend && <LendItem entryId={entry.id} bookId={bookId} lend={entry.lend} close={close} />}
+                {giveTo && (
+                  <Link role="menuitem" href={`/books/${bookId}/give/${giveTo.username}`} className={menuItemClass}>
+                    Give to {giveTo.firstName}
+                  </Link>
+                )}
+                <button role="menuitem" type="button" onClick={() => share(close)} className={menuItemClass}>
+                  {copied ? "Link copied" : "Share"}
+                </button>
+              </>
+            )}
+            {entry &&
+              (confirmRemove ? (
+                <form
+                  action={async (fd) => {
+                    if (await save(() => quickRemoveAction(fd))) close();
+                  }}
+                  className="flex items-center gap-2 px-3 py-1.5"
+                >
+                  <input type="hidden" name="shelfId" value={entry.id} />
+                  <span className="flex-1 text-sm text-ink-muted">Remove with its history?</span>
+                  <PendingButton role="menuitem" type="submit" className="rounded-full bg-danger px-3 py-1 text-sm font-medium text-bg">
+                    Remove
                   </PendingButton>
                 </form>
-              )}
-              <Link role="menuitem" href={`/books/${bookId}/cover`} className={menuItemClass}>
-                Choose cover art
-              </Link>
-            </>
-          ) : (
-            <>
-              <button role="menuitem" type="button" disabled={shelve.busy} onClick={() => shelve.add("want_to_read", close)} className={menuItemClass}>
-                Want to read
-              </button>
-              <button role="menuitem" type="button" disabled={shelve.busy} onClick={() => shelve.add("reading", close)} className={menuItemClass}>
-                Start reading
-              </button>
-              {shelve.status && (
-                <p className="px-3 py-1 text-sm text-ink-muted" role="status">
-                  {shelve.status}
-                </p>
-              )}
-              <MenuDivider />
-            </>
-          )}
-          {state && (
-            <>
-              <Link role="menuitem" href={`/books/${bookId}#friends`} className={menuItemClass}>
-                Recommend to a friend
-              </Link>
-              {entry?.lend && <LendItem entryId={entry.id} bookId={bookId} lend={entry.lend} close={close} />}
-              {giveTo && (
-                <Link role="menuitem" href={`/books/${bookId}/give/${giveTo.username}`} className={menuItemClass}>
-                  Give to {giveTo.firstName}
-                </Link>
-              )}
-              <button role="menuitem" type="button" onClick={() => share(close)} className={menuItemClass}>
-                {copied ? "Link copied" : "Share"}
-              </button>
-            </>
-          )}
-          {entry &&
-            (confirmRemove ? (
-              <form
-                action={async (fd) => {
-                  await quickRemoveAction(fd);
-                  close();
-                }}
-                className="flex items-center gap-2 px-3 py-1.5"
-              >
-                <input type="hidden" name="shelfId" value={entry.id} />
-                <span className="flex-1 text-sm text-ink-muted">Remove with its history?</span>
-                <PendingButton role="menuitem" type="submit" className="rounded-full bg-danger px-3 py-1 text-sm font-medium text-bg">
-                  Remove
-                </PendingButton>
-              </form>
-            ) : (
-              <button role="menuitem" type="button" onClick={() => setConfirmRemove(true)} className={cn(menuItemClass, "text-danger")}>
-                Remove from library
-              </button>
-            ))}
-        </>
+              ) : (
+                <button role="menuitem" type="button" onClick={() => setConfirmRemove(true)} className={cn(menuItemClass, "text-danger")}>
+                  Remove from library
+                </button>
+              ))}
+          </>
+        )}
+      >
+        {children}
+      </HoldMenu>
+      {naming && entry && (
+        <ShelfDialog title="New shelf" onClose={named}>
+          <MakeShelfForm
+            entryId={entry.id}
+            bookId={bookId}
+            onSaved={({ ok }) => {
+              named();
+              if (ok) showNote({ text: ok });
+              if (elsewhere) router.refresh();
+            }}
+            onCancel={named}
+          />
+        </ShelfDialog>
       )}
-    >
-      {children}
-    </HoldMenu>
+    </>
   );
 }
 

@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { Saved } from "@/components/ui/save-form";
+import { dismissedNote } from "@/domain/discovery";
 import { GENRES } from "@/domain/genres";
+import { DIDNT_SAVE } from "@/domain/shelve";
 import { candidateSchema, upsertCandidate } from "@/lib/catalog-add";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { trackUsage } from "@/lib/usage-stats";
@@ -88,7 +91,7 @@ const MONTH_MS = 30 * 86_400_000;
  * A reason teaches Discover more: "Not my kind of book" counts against its genres, "Too
  * long" sets a length limit, and "Not this author" mutes the author straight away.
  */
-export async function dismissSuggestionAction(formData: FormData) {
+export async function dismissSuggestionAction(formData: FormData): Promise<Saved<string>> {
   let authors: unknown = [];
   try {
     authors = JSON.parse(String(formData.get("authors") ?? "[]"));
@@ -104,9 +107,9 @@ export async function dismissSuggestionAction(formData: FormData) {
     genres: formData.getAll("genre").map(String),
     pages: formData.get("pages") || null,
   });
-  if (!parsed.success) return;
+  if (!parsed.success) return { error: DIDNT_SAVE };
   const supabase = await createClient();
-  await supabase.from("discovery_dismissals").upsert(
+  const { error } = await supabase.from("discovery_dismissals").upsert(
     {
       item_key: parsed.data.key,
       title: parsed.data.title || null,
@@ -118,7 +121,22 @@ export async function dismissSuggestionAction(formData: FormData) {
     },
     { onConflict: "user_id,item_key" },
   );
+  if (error) return { error: DIDNT_SAVE };
   refreshSuggestions({ shelf: false });
+  const { mode, reason, pages, authors: by } = parsed.data;
+  return { note: dismissedNote({ later: mode === "later", reason, pages, author: by[0] }), undo: parsed.data.key };
+}
+
+/** Undo after "Not for me": the suggestion may come back, and teaches Discover nothing. */
+export async function undoDismissAction(key: string): Promise<{ error?: string }> {
+  const parsed = dismissSchema.shape.key.safeParse(key);
+  if (!parsed.success) return { error: DIDNT_SAVE };
+  const supabase = await createClient();
+  // The rules let a reader delete only their own.
+  const { error } = await supabase.from("discovery_dismissals").delete().eq("item_key", parsed.data);
+  if (error) return { error: DIDNT_SAVE };
+  refreshSuggestions({ shelf: false });
+  return {};
 }
 
 /** "Already read it": logs it as read a while ago (no date, no reading time), then asks for a rating. */

@@ -103,6 +103,27 @@ struct SuggestionRow: Decodable, Identifiable, Hashable {
     var rowKey: String { "\(id)|\(title)" }
 }
 
+extension [SuggestionRow] {
+    /// The suggestion back where it stood in `before` (Undo after "Not for me"), in the rows as
+    /// they are now: others may have gone, or come, since.
+    func puttingBack(_ item: Suggestion, as before: [SuggestionRow]) -> [SuggestionRow] {
+        var rows = self
+        for (place, row) in before.enumerated() {
+            guard let spot = row.items.firstIndex(where: { $0.key == item.key }) else { continue }
+            guard let i = rows.firstIndex(where: { $0.rowKey == row.rowKey }) else {
+                // It was the last one in its row.
+                rows.insert(SuggestionRow(id: row.id, title: row.title, note: row.note, items: [item]), at: Swift.min(place, rows.count))
+                continue
+            }
+            var items = rows[i].items
+            guard !items.contains(where: { $0.key == item.key }) else { continue }
+            items.insert(item, at: Swift.min(spot, items.count))
+            rows[i] = SuggestionRow(id: row.id, title: row.title, note: rows[i].note, items: items)
+        }
+        return rows
+    }
+}
+
 /// "What readers say" on a book page. Any source can be missing.
 struct BookRatings: Decodable {
     struct BookWorms: Decodable {
@@ -168,6 +189,18 @@ enum DismissChoice: Equatable {
         case .notThisAuthor: return "author"
         case .notInterested, .notNow: return nil
         }
+    }
+
+    /// Said after it, next to Undo: what Discover will do. In step with dismissedNote in src/domain/discovery.ts.
+    func note(pages: Int?, author: String?) -> String {
+        switch self {
+        case .notNow: return "Hidden for a month."
+        case .notMyKind: return "Fewer books like this from now on."
+        case .tooLong: if let pages { return "Under \(pages) pages from now on." }
+        case .notThisAuthor: if let author { return "Nothing more by \(author)." }
+        case .notInterested: break
+        }
+        return "It won't be suggested again."
     }
 }
 
@@ -339,6 +372,11 @@ extension AuroraAPI {
     func bookRatings(bookId: UUID) async throws -> BookRatings {
         let data = try await webRequest("api/v1/books/\(bookId.uuidString.lowercased())/ratings")
         return try JSONDecoder().decode(BookRatings.self, from: data)
+    }
+
+    /// Undo after "Not for me": the suggestion may come back, and teaches Discover nothing.
+    func undoDismissSuggestion(_ s: Suggestion) async throws {
+        try await client.from("discovery_dismissals").delete().eq("item_key", value: s.key).execute()
     }
 
     /// "Not for me". Not interested (`later` false): it never comes back, and two from one

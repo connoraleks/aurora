@@ -455,6 +455,22 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
+            // Nothing is locked once Sam's spoiler shield is off.
+            if name == "discussion_summary", lock.withLock({ (store["user_books"] ?? []).contains { $0["spoiler_shield"] as? Bool == false } }) {
+                log("RPC \(name) -> all of it")
+                return (200, json([["visible_count": 9, "locked_count": 0, "viewer_percent": 100, "next_locked_percent": NSNull()]]), [:])
+            }
+            // Undo after a book moved.
+            if name == "shelf_undo_point" || name == "undo_shelf_move" {
+                let point = lock.withLock { ShowcaseFixtures.shelfUndo(name, params: params, store: &store) }
+                log("RPC \(name) ok")
+                return (200, point.map { json($0) } ?? Data("null".utf8), [:])
+            }
+            // Answers that can be taken back: a club invite and a friend asking for a book.
+            if let value = lock.withLock({ ShowcaseFixtures.answer(name, params: params, store: &store) }) {
+                log("RPC \(name) ok")
+                return (200, value is NSNull ? Data("null".utf8) : json(value), [:])
+            }
             // Your lending shelf, kept as you change it.
             if name == "my_lending" || name == "set_lending" {
                 let rows = lock.withLock { ShowcaseFixtures.lending(name, params: params, store: &store) }

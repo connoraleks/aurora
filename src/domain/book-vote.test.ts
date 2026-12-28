@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { backDetail, ballotError, justClosed, nominatedLine, nominatingHelp, nominators, openVotingQuestion, votedLine, winnerLine } from "./book-vote";
+import {
+  backDetail,
+  ballotError,
+  justClosed,
+  nominatedLine,
+  nominatingHelp,
+  nominators,
+  openVotingQuestion,
+  votedLine,
+  winnerLine,
+  ballotOrder,
+  unsentLine,
+} from "./book-vote";
 
 const robin = { id: "r", name: "Robin Hale", isAdmin: true };
 const sage = { id: "s", name: "Sage Moss", isAdmin: false };
@@ -71,4 +83,19 @@ it("leads with the winner for a week", () => {
   expect(justClosed("2026-12-21T12:00:00Z", now)).toBe(true);
   expect(justClosed("2026-12-20T11:00:00Z", now)).toBe(false);
   expect(justClosed(null, now)).toBe(false);
+});
+
+it("shows the order kept on this device over the one sent", () => {
+  expect(ballotOrder(null, ["a", "b", "c"], ["a", "b", "c"])).toEqual(["a", "b", "c"]);
+  expect(ballotOrder(["c", "a"], ["a", "b", "c"], ["a", "b", "c"])).toEqual(["c", "a"]);
+  // A book that left the round leaves both; one that joined it isn't ranked by itself.
+  expect(ballotOrder(["c", "a"], ["a"], ["a", "b"])).toEqual(["a"]);
+  expect(ballotOrder(["x"], ["b", "a"], ["a", "b"])).toEqual(["b", "a"]);
+  // Everything taken off is a choice too.
+  expect(ballotOrder([], ["a"], ["a"])).toEqual([]);
+});
+
+it("says a changed order isn't a vote yet", () => {
+  expect(unsentLine(false)).toBe("Not sent yet. This device keeps your order until you cast your vote.");
+  expect(unsentLine(true)).toBe("Not sent yet. This device keeps your order until you update your vote.");
 });

@@ -24,6 +24,8 @@ struct ClubBooksView: View {
     /// The current book, while "Mark finished" asks first: it ends the book for the whole club.
     @State private var finishing: ClubBook?
     @State private var removing: ClubBook?
+    /// An Up next book, while starting it asks first: the current one ends for everyone.
+    @State private var starting: ClubBook?
     /// The current book, while its finish date is being picked.
     @State private var datingBook: ClubBook?
     @State private var logging: ShelfEntry?
@@ -82,6 +84,14 @@ struct ClubBooksView: View {
         } message: {
             Text("It moves to the club's finished books for everyone.")
         }
+        .screenConfirmation(
+            startQuestion.question,
+            isPresented: Binding(get: { starting != nil }, set: { if !$0 { starting = nil } })
+        ) {
+            if let book = starting { Button("Start") { start(book) } }
+        } message: {
+            Text(startQuestion.detail)
+        }
         .asksFirst("Remove \(removing?.book.title ?? "this book") from Up next?", about: $removing, confirm: "Remove") { book in
             act { try await api.setClubBookStatus(clubId: clubId, clubBookId: book.id, status: "remove") }
         }
@@ -97,6 +107,14 @@ struct ClubBooksView: View {
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .errorAlert($error)
         .usageScreen("Club books")
+    }
+
+    private var startQuestion: (question: String, detail: String) {
+        ClubBooks.startQuestion(starting?.book.title ?? "this book", ending: club?.current?.book.title ?? "The current book")
+    }
+
+    private func start(_ book: ClubBook) {
+        act { try await api.setClubBookStatus(clubId: clubId, clubBookId: book.id, status: "current") }
     }
 
     private func choose(_ status: String) {
@@ -269,7 +287,7 @@ struct ClubBooksView: View {
                                     Menu {
                                         Button("Share as picture", systemImage: "square.and.arrow.up") { share(cb, in: club) }
                                         Button("Start reading it now", systemImage: "play") {
-                                            act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "current") }
+                                            if club.current == nil { start(cb) } else { starting = cb }
                                         }
                                         Button("Remove", systemImage: "trash", role: .destructive) { removing = cb }
                                     } label: {

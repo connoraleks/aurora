@@ -540,3 +540,12 @@ export function learnedLimits(
     .map((d) => (d.pages as number) - 1);
   return { avoid, maxPages: lengths.length ? Math.min(...lengths) : null };
 }
+
+/** Said after "Not for me", next to Undo: what Discover will do about it. In step with DismissChoice.note on the iPhone. */
+export function dismissedNote(d: { later: boolean; reason: "genre" | "length" | "author" | null; pages?: number | null; author?: string | null }): string {
+  if (d.later) return "Hidden for a month.";
+  if (d.reason === "genre") return "Fewer books like this from now on.";
+  if (d.reason === "length" && d.pages) return `Under ${d.pages} pages from now on.`;
+  if (d.reason === "author" && d.author) return `Nothing more by ${d.author}.`;
+  return "It won't be suggested again.";
+}

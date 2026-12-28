@@ -57,6 +57,6 @@ private struct TabNotificationsView: View {
     private func goToTab(_ route: DeepLinks.Route) {
         // On Social itself the list covers what the notification is about.
         if onSocial { path = NavigationPath() }
-        links.pending = route
+        links.go(route)
     }
 }

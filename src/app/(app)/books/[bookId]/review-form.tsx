@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Star } from "@/components/star-rating";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
-import { MAX_MOODS, MOODS, PACES, formatStars, type Mood, type Pace } from "@/domain/reviews";
+import { save } from "@/components/ui/save-form";
+import { useKeptForm } from "@/components/use-kept-form";
+import { MAX_MOODS, MOODS, MOODS_FULL, PACES, formatStars, type Mood, type Pace } from "@/domain/reviews";
 import { cn } from "@/lib/cn";
 import { clearReviewAction, removeFromShelfAction, saveReviewAction, type FormState } from "../actions";
 
@@ -17,6 +19,8 @@ export interface ReviewValues {
 }
 
 const chip = "rounded-full border px-3 py-1 text-sm font-medium capitalize transition-colors";
+
+const NOT_RATED = "Not rated";
 
 /** Half-star picker: each star has a left (half) and right (full) target. */
 export function RatingInput({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
@@ -46,7 +50,13 @@ export function RatingInput({ value, onChange }: { value: number | null; onChang
           </span>
         ))}
       </div>
-      <span className="text-sm text-ink-muted">{shown ? formatStars(shown) : "Not rated"}</span>
+      {/* As wide as its longest words whatever it says: when it grew under a pointer it moved the
+          stars away from it, which took the words back, and so on, many times a second. */}
+      <span className="grid text-sm whitespace-nowrap text-ink-muted *:[grid-area:1/1]">
+        <span>{shown ? formatStars(shown) : NOT_RATED}</span>
+        <span aria-hidden="true" className="invisible">{NOT_RATED}</span>
+        <span aria-hidden="true" className="invisible">{formatStars(9)}</span>
+      </span>
     </div>
   );
 }
@@ -69,26 +79,19 @@ export function ReviewForm({
   const [hasSaved, setHasSaved] = useState(
     initial.rating != null || !!initial.review || initial.moods.length > 0 || initial.pace != null,
   );
-  const formRef = useRef<HTMLFormElement>(null);
-  const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
-    const res = await saveReviewAction(prev, fd);
-    if (res.ok) {
-      setHasSaved(
-        !!fd.get("rating") || !!String(fd.get("review") ?? "").trim() || fd.getAll("moods").length > 0 || !!fd.get("pace"),
-      );
-    }
-    return res;
-  }, {});
+  const { state, pending, form } = useKeptForm<FormState>(saveReviewAction, {}, (_result, fd) =>
+    setHasSaved(!!fd.get("rating") || !!String(fd.get("review") ?? "").trim() || fd.getAll("moods").length > 0 || !!fd.get("pace")),
+  );
 
   const onCleared = () => {
     setRating(null);
     setMoods([]);
     setPace(null);
     setHasSaved(false);
-    const form = formRef.current;
-    if (form) {
-      (form.elements.namedItem("review") as HTMLTextAreaElement).value = "";
-      (form.elements.namedItem("spoilers") as HTMLInputElement).checked = false;
+    const el = form.ref.current;
+    if (el) {
+      (el.elements.namedItem("review") as HTMLTextAreaElement).value = "";
+      (el.elements.namedItem("spoilers") as HTMLInputElement).checked = false;
     }
   };
 
@@ -96,7 +99,7 @@ export function ReviewForm({
     setMoods((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : cur.length >= MAX_MOODS ? cur : [...cur, m]));
 
   return (
-    <form ref={formRef} action={action} className="flex flex-col gap-6">
+    <form {...form} className="flex flex-col gap-6">
       <input type="hidden" name="shelfId" value={shelfId} />
       <input type="hidden" name="bookId" value={bookId} />
       <input type="hidden" name="rating" value={rating ?? ""} />
@@ -119,14 +122,18 @@ export function ReviewForm({
                 key={m}
                 type="button"
                 aria-pressed={on}
+                disabled={!on && moods.length >= MAX_MOODS}
                 onClick={() => toggleMood(m)}
-                className={cn(chip, on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:border-line-strong hover:text-ink")}
+                className={cn(chip, "disabled:opacity-(--faded)", on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:border-line-strong hover:text-ink")}
               >
                 {m}
               </button>
             );
           })}
         </div>
+        <p role="status" className="text-sm text-ink-muted">
+          {moods.length >= MAX_MOODS && MOODS_FULL}
+        </p>
       </fieldset>
 
       <fieldset className="flex flex-col gap-2">
@@ -202,7 +209,7 @@ function RemoveReview({
         onCleared();
       }
     });
-  const removeBook = () => start(() => removeFromShelfAction(ids()));
+  const removeBook = () => start(async () => void (await save(() => removeFromShelfAction(ids()))));
 
   if (!confirming) {
     return (

@@ -40,8 +40,11 @@ export function HoldMenu({
 }: {
   /** What the menu is for: its heading, and the ⋯ button's name ("More for Dune"). */
   title: string;
-  /** The rows, each a `role="menuitem"` with `menuItemClass`. `close` puts the menu away. */
-  items: (close: () => void) => ReactNode;
+  /**
+   * The rows, each a `role="menuitem"` with `menuItemClass`. `close` puts the menu away;
+   * `focusBack` gives the ⋯ button the keyboard's place again, after a pop-up a row opened.
+   */
+  items: (close: () => void, focusBack: () => void) => ReactNode;
   /** Each time it opens, before it shows: start any question it asks from the beginning. */
   onOpen?: () => void;
   /** Still finding out what to offer. */
@@ -111,7 +114,7 @@ export function HoldMenu({
             className="glass fixed z-50 bg-surface-raised max-h-[calc(100dvh-16px)] overflow-y-auto rounded-2xl p-1.5 shadow-xl animate-pop-in"
           >
             <p className="truncate px-3 pt-1.5 pb-1 font-display text-base font-semibold text-ink">{title}</p>
-            {items(close)}
+            {items(close, floating.focusButton)}
           </div>,
           layer,
         )}

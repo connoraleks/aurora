@@ -4,7 +4,9 @@ import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { setLendingAction } from "@/app/(app)/friends/lending/actions";
 import type { BookMenuState } from "@/components/book-menu";
+import type { Saved } from "@/components/ui/save-form";
 import { REMIND_FIRST, lendMenu } from "@/domain/lending";
+import { DIDNT_REMOVE } from "@/domain/shelve";
 import { getMyCollections, getMySettings } from "@/lib/data";
 import { getMyBorrowing, getMyLending } from "@/lib/lending";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -87,11 +89,13 @@ export async function quickLendAction(entryId: string, bookId: string, on: boole
 }
 
 /** From the book menu: take a book out of your library, staying on the page you're on. */
-export async function quickRemoveAction(formData: FormData) {
+export async function quickRemoveAction(formData: FormData): Promise<Saved> {
   const entryId = z.uuid().parse(formData.get("shelfId"));
   const supabase = await createClient();
-  await supabase.from("user_books").delete().eq("id", entryId);
+  const { error } = await supabase.from("user_books").delete().eq("id", entryId);
+  if (error) return { error: DIDNT_REMOVE };
   revalidatePath("/shelf");
   revalidatePath("/home");
   refresh();
+  return {};
 }

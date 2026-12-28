@@ -198,6 +198,11 @@ struct BookDetailView: View {
             }
             events = (try? await api.progressEvents(shelfEntryId: entryId)) ?? events
         }
+        // A move taken back changes where you are among the readers of this book.
+        .onChange(of: ShelfUndo.shared.undone) {
+            guard let bookId else { return }
+            Task { await model.reloadPeople(api: api, bookId: bookId) }
+        }
         // A friend's copy asked for on the page over this one, or given back here.
         .onChange(of: shelf.borrowing) {
             guard let bookId else { return }
@@ -1173,9 +1178,12 @@ struct BookDetailView: View {
     private func setStatus(_ entry: ShelfEntry, _ status: String) {
         Motion.run { shelf.setStatus(entryId: entry.id, status: status) }
         Task {
+            let point = await api.shelfUndoPoint(entry.id)
             let ok = await performed($error) { try await api.setStatus(shelfEntryId: entry.id, status: status) }
             let settled = Motion.run { shelf.statusAnswered(entryId: entry.id, status: status, saved: ok) }
-            if settled { await shelf.refresh() }
+            guard settled else { return }
+            if ok { ShelfUndo.shared.moved(entry.id, to: status, from: point, api: api) }
+            await shelf.refresh()
         }
     }
 
@@ -1255,7 +1263,7 @@ struct BookDetailView: View {
 
     /// The Library, showing only the books that carry the tag.
     private func openTag(_ tag: String) {
-        links.pending = .libraryTag(tag)
+        links.go(.libraryTag(tag))
     }
 
     private func undo(_ event: ProgressEvent) {
@@ -1366,6 +1374,17 @@ private struct BookChaptersScreen: View {
     }
 }
 
+/// A mood to pick. `.plain` fades a button that's off in its own way, too faint to read on Night.
+private struct MoodStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : Theme.fadedOpacity(scheme)))
+    }
+}
+
 /// Rate, pick moods and pace, and write a review.
 struct ReviewSheet: View {
     let api: AuroraAPI
@@ -1409,8 +1428,9 @@ struct ReviewSheet: View {
                     FlowLayout(spacing: 8) {
                         ForEach(Review.moods, id: \.self) { mood in
                             let on = moods.contains(mood)
+                            let full = !on && moods.count >= Review.maxMoods
                             Button {
-                                if on { moods.remove(mood) } else if moods.count < Review.maxMoods { moods.insert(mood) }
+                                if on { moods.remove(mood) } else { moods.insert(mood) }
                             } label: {
                                 Text(mood)
                                     .font(.footnote.weight(.medium))
@@ -1418,14 +1438,16 @@ struct ReviewSheet: View {
                                     .background(Capsule().fill(on ? Theme.primary : Theme.surfaceSunken))
                                     .foregroundStyle(on ? Theme.primaryInk : Theme.ink)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MoodStyle())
+                            .disabled(full)
+                            .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 4)
                 } header: {
                     Text("Moods")
                 } footer: {
-                    Text("Up to \(Review.maxMoods).")
+                    Text(moods.count < Review.maxMoods ? "Up to \(Review.maxMoods)." : Review.moodsFull)
                 }
                 Section("Pace") {
                     Picker("Pace", selection: $pace) {
