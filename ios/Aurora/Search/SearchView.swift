@@ -53,6 +53,8 @@ struct SearchView: View {
     @Environment(ShelfModel.self) private var shelf
     @Environment(\.usesSideColumn) private var usesSideColumn
     @Environment(DeepLinks.self) private var links
+    /// To the tab that opened Search ("Add a book" in the Library), nil when its own tab did.
+    @Environment(\.tabBack) private var back
 
     enum LoadState { case idle, loading, done, failed }
 
@@ -105,6 +107,7 @@ struct SearchView: View {
                 TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
                                settings: { showsSettings = true })
             }
+            .onChange(of: typing) { _, open in if !open { canceled() } }
             // Always under the title: left to itself iOS 27 shows no box on iPhone (nor on the
             // Duo, where the tab bar is hidden) and only a magnifier on iPad.
             .searchable(text: $query, isPresented: $typing, placement: .navigationBarDrawer(displayMode: .always),
@@ -162,6 +165,13 @@ struct SearchView: View {
                 }
             }
         }
+        // The arrow puts the keyboard away too, or Search would open with it next time.
+        .environment(\.tabBack, back.map { back in
+            TabBack(title: back.title) {
+                typing = false
+                back.go()
+            }
+        })
         // Holding a book's cover anywhere under this tab opens its menu (BookMenu.swift).
         .bookActions(api: api)
         .popsToRoot(on: .search, path: $path)
@@ -185,6 +195,16 @@ struct SearchView: View {
             }
         }
         .errorAlert($error)
+    }
+
+    /// The search was canceled: back to the tab that opened it. Canceling empties the box, so words
+    /// still in it, or a page or sheet opened from here, mean the reader isn't done.
+    private func canceled() {
+        guard let back else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            if !typing, path.isEmpty, query.isEmpty, byHand == nil, !showsSettings { back.go() }
+        }
     }
 
     // MARK: Scopes

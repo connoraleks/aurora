@@ -516,7 +516,10 @@ struct MainTabView: View {
 
     /// Back to the tab a link was tapped on, as it was left.
     private var tabBack: TabBack? {
-        tabReturn.origin.map { tab in TabBack(title: tab.title) { selection = tab } }
+        tabReturn.origin.map { tab in
+            // Still the way back: a search that ends because the reader left Search asks too.
+            TabBack(title: tab.title) { if tabReturn.origin == tab { selection = tab } }
+        }
     }
 
     /// Opens the Social tab on Friends, Clubs or Messages.

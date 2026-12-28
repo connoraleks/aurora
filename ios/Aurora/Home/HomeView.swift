@@ -824,7 +824,7 @@ struct HomeView: View {
             Overline("Nothing on the go")
             Text("Add what you're reading now. Paper, Kindle and audiobooks all count; you log progress as you go.")
                 .foregroundStyle(Theme.inkMuted)
-            Button("Add a book") { links.pending = .findBook }
+            Button("Add a book") { links.go(.findBook) }
                 .buttonStyle(.pill)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -859,7 +859,7 @@ struct HomeView: View {
             SectionHeaderRow {
                 Text(arrangement.isHidden(.current) ? "Reading" : "Also reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
             } trailing: {
-                Button("Add") { links.pending = .findBook }
+                Button("Add") { links.go(.findBook) }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
                     .accessibilityLabel("Add a book")
             }
@@ -1028,7 +1028,7 @@ struct GettingStartedCard: View {
                     Spacer()
                     CardCloseButton(label: "Hide getting started") { Motion.run { dismissed = true } }
                 }
-                step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .findBook }
+                step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.go(.findBook) }
                 if !hasBook, let onImport {
                     Button(action: onImport) {
                         Label("Or bring your library from Goodreads, StoryGraph, Hardcover or Audible", systemImage: "square.and.arrow.down")

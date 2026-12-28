@@ -107,7 +107,7 @@ struct DiscoverSection: View {
                                     length = nil
                                 }
                                 .buttonStyle(.pill)
-                                Button("Find a book") { links.pending = .findBook }
+                                Button("Find a book") { links.go(.findBook) }
                                     .buttonStyle(.pillSecondary)
                             }
                         }
@@ -117,7 +117,7 @@ struct DiscoverSection: View {
                     } else {
                         VStack(spacing: 14) {
                             EmptyNote("No suggestions yet", detail: "Rate a few books you've loved, tune your picks, or add friends, and suggestions will start showing up here.")
-                            Button("Find a book") { links.pending = .findBook }
+                            Button("Find a book") { links.go(.findBook) }
                                 .buttonStyle(.pill)
                         }
                         .frame(maxWidth: .infinity)
