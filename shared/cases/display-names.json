@@ -1,0 +1,10 @@
+{"from": "src/domain/usernames.ts", "cases": [
+  {"in":"","out":false},
+  {"in":"   ","out":false},
+  {"in":"A","out":true},
+  {"in":"Ana de la Cruz","out":true},
+  {"in":"é","out":true},
+  {"in":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","out":true},
+  {"in":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","out":false},
+  {"in":" aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ","out":true}
+]}

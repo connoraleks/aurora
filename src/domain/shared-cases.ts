@@ -1,4 +1,12 @@
+import { arrangedSections } from "./arrangement";
+import { authErrorMessage, emailSchema, type AuthAction } from "./auth";
+import type { BookcaseEntry, BookcaseStatus } from "./bookcase";
+import { addDays, dayKey, daysBetween, shortDay, weekday } from "./days";
+import { starterPicture } from "./profile-picture";
 import { amountPercent, percentText, reachPercent, wholePercent } from "./progress";
+import { bookShelfLabel } from "./shelf-label";
+import { displayNameSchema, usernameSchema } from "./usernames";
+import { counted, firstName, formatCount, listed, listedShort, possessive } from "./words";
 
 /**
  * The rules Android shares with the website, as questions and answers. The website's own
@@ -18,6 +26,103 @@ function ask<In, Out>(from: string, questions: readonly In[], answer: (question:
   return { from, cases: questions.map((question) => ({ in: question, out: answer(question) })) };
 }
 
+type WordsQuestion =
+  | { ask: "formatCount"; n: number }
+  | { ask: "counted"; n: number; one: string; many?: string }
+  | { ask: "firstName" | "possessive"; name: string }
+  | { ask: "listed"; items: string[]; word: "and" | "or" }
+  | { ask: "listedShort"; items: string[]; rest: "more" | "others" };
+
+function words(q: WordsQuestion): string {
+  switch (q.ask) {
+    case "formatCount":
+      return formatCount(q.n);
+    case "counted":
+      return counted(q.n, q.one, q.many);
+    case "firstName":
+      return firstName(q.name);
+    case "possessive":
+      return possessive(q.name);
+    case "listed":
+      return listed(q.items, q.word);
+    case "listedShort":
+      return listedShort(q.items, { rest: q.rest });
+  }
+}
+
+const NAMES = ["Ana", "Leo", "Priya", "Sam", "Ines"];
+/** No names, one, and so on up to five. */
+const LISTS = [0, 1, 2, 3, 4, 5].map((n) => NAMES.slice(0, n));
+
+type DaysQuestion =
+  | { ask: "dayKey"; instant: string; zone: string }
+  | { ask: "addDays"; day: string; days: number }
+  | { ask: "daysBetween"; day: string; to: string }
+  | { ask: "weekday" | "shortDay"; day: string };
+
+/** Every answer as text, so one file can hold days and numbers. */
+function days(q: DaysQuestion): string {
+  switch (q.ask) {
+    case "dayKey":
+      return dayKey(q.instant, q.zone);
+    case "addDays":
+      return addDays(q.day, q.days);
+    case "daysBetween":
+      return String(daysBetween(q.day, q.to));
+    case "weekday":
+      return String(weekday(q.day));
+    case "shortDay":
+      return shortDay(q.day);
+  }
+}
+
+interface LibraryBook {
+  id: string;
+  status: BookcaseStatus;
+  updatedAt: string;
+  finishedOn: string | null;
+}
+
+const book = (id: string, status: BookcaseStatus, updatedAt: string, finishedOn: string | null = null): LibraryBook => ({ id, status, updatedAt, finishedOn });
+
+const LIBRARY: LibraryBook[] = [
+  book("want-old", "want_to_read", "2026-01-02T10:00:00.000Z"),
+  book("read-undated-new", "finished", "2026-12-20T10:00:00.000Z"),
+  book("reading-old", "reading", "2026-12-01T08:00:00.000Z"),
+  book("read-2025", "finished", "2026-12-24T10:00:00.000Z", "2025-06-01"),
+  book("stopped", "did_not_finish", "2026-03-01T10:00:00.000Z", "2026-03-01"),
+  book("reading-new", "reading", "2026-12-27T21:15:00.000Z"),
+  book("read-same-day-older", "finished", "2026-11-02T09:00:00.000Z", "2026-11-02"),
+  book("read-same-day-newer", "finished", "2026-11-03T09:00:00.000Z", "2026-11-02"),
+  book("read-undated-old", "finished", "2024-05-05T10:00:00.000Z"),
+  book("want-new", "want_to_read", "2026-12-26T10:00:00.000Z"),
+];
+
+/** Library as Android first shows it: by status, the latest first, no stacks. */
+function library(books: readonly LibraryBook[]) {
+  const entries: BookcaseEntry[] = books.map((b) => ({
+    id: b.id,
+    status: b.status,
+    rating: null,
+    finished_on: b.finishedOn,
+    updated_at: b.updatedAt,
+    book: { title: b.id, authors: [] },
+  }));
+  return arrangedSections(entries, { by: "status", order: "recent", stackSeries: false }).map(({ key, title, entries }) => ({ key, title, ids: entries.map((e) => e.id) }));
+}
+
+const allowed = (schema: typeof usernameSchema | typeof displayNameSchema | typeof emailSchema) => (text: string) => schema.safeParse(text).success;
+
+interface SignInQuestion {
+  status: number | null;
+  code: string;
+  text: string;
+  action: AuthAction;
+}
+
+const ACTIONS: AuthAction[] = ["send-code", "verify-code", "password"];
+const signIn = (status: number | null, code: string, text = "", actions = ACTIONS): SignInQuestion[] => actions.map((action) => ({ status, code, text, action }));
+
 export const SHARED_CASES: Record<string, SharedCases> = {
   percent: ask("src/domain/progress.ts", [0, 0.4, 0.5, 41.2, 44.6, 99.6, 99.999, 100, 120, -3], (place) => ({
     whole: wholePercent(place),
@@ -25,4 +130,106 @@ export const SHARED_CASES: Record<string, SharedCases> = {
     reach: reachPercent(place),
     amount: amountPercent(place),
   })),
+
+  words: ask<WordsQuestion, string>(
+    "src/domain/words.ts",
+    [
+      ...[0, 1, 999, 1234, 1234567].map((n) => ({ ask: "formatCount", n }) as const),
+      ...[0, 1, 2, 1234].map((n) => ({ ask: "counted", n, one: "book" }) as const),
+      { ask: "counted", n: 1, one: "finish", many: "finishes" },
+      { ask: "counted", n: 2, one: "finish", many: "finishes" },
+      ...["Ana de la Cruz", " Ana ", "Ana", ""].map((name) => ({ ask: "firstName", name }) as const),
+      ...["Ana", "James", "The Night Owls"].map((name) => ({ ask: "possessive", name }) as const),
+      ...(["and", "or"] as const).flatMap((word) => LISTS.map((items) => ({ ask: "listed", items, word }) as const)),
+      ...(["more", "others"] as const).flatMap((rest) => LISTS.map((items) => ({ ask: "listedShort", items, rest }) as const)),
+    ],
+    words,
+  ),
+
+  days: ask<DaysQuestion, string>(
+    "src/domain/days.ts",
+    [
+      // One instant is two different days in two places.
+      ...["America/New_York", "Asia/Tokyo", "UTC"].map((zone) => ({ ask: "dayKey", instant: "2026-12-24T03:30:00Z", zone }) as const),
+      { ask: "dayKey", instant: "2026-12-24T03:30:00.123456+00:00", zone: "America/New_York" },
+      // Either side of midnight in New York on the days its clocks change.
+      { ask: "dayKey", instant: "2026-03-08T04:59:59Z", zone: "America/New_York" },
+      { ask: "dayKey", instant: "2026-03-09T03:59:59Z", zone: "America/New_York" },
+      { ask: "dayKey", instant: "2026-11-01T03:59:59Z", zone: "America/New_York" },
+      { ask: "dayKey", instant: "2026-11-02T04:59:59Z", zone: "America/New_York" },
+      { ask: "addDays", day: "2028-02-28", days: 1 },
+      { ask: "addDays", day: "2028-02-29", days: 1 },
+      { ask: "addDays", day: "2027-02-28", days: 1 },
+      { ask: "addDays", day: "2027-01-01", days: -1 },
+      { ask: "addDays", day: "2026-12-28", days: 7 },
+      { ask: "daysBetween", day: "2028-02-28", to: "2028-03-01" },
+      { ask: "daysBetween", day: "2027-01-02", to: "2026-12-30" },
+      { ask: "daysBetween", day: "2026-03-07", to: "2026-03-09" },
+      ...["2026-12-28", "2026-12-27", "2028-02-29"].map((day) => ({ ask: "weekday", day }) as const),
+      ...["2026-12-24", "2026-05-01", "2028-02-29"].map((day) => ({ ask: "shortDay", day }) as const),
+    ],
+    days,
+  ),
+
+  library: ask("src/domain/arrangement.ts", [LIBRARY, [], LIBRARY.filter((b) => b.status === "want_to_read")], library),
+
+  "shelf-label": ask(
+    "src/domain/shelf-label.ts",
+    [
+      ...[0, 41.2, 99.6].map((percent) => ({ status: "reading", percent, rating: 7, author: "Ana Writer" })),
+      { status: "finished", percent: 100, rating: 7, author: "Ana Writer" },
+      { status: "finished", percent: 100, rating: null, author: "Ana Writer" },
+      { status: "finished", percent: 100, rating: null, author: null },
+      { status: "want_to_read", percent: 0, rating: null, author: "Ana Writer" },
+      { status: "did_not_finish", percent: 30, rating: 2, author: "Ana Writer" },
+    ],
+    (b) => {
+      const { second } = bookShelfLabel({ title: "A book", ...b });
+      return {
+        stars: second.kind === "stars" ? second.rating : null,
+        progress: second.kind === "progress" ? percentText(second.percent) : null,
+        text: second.kind === "text" ? second.text : null,
+      };
+    },
+  ),
+
+  usernames: ask("src/domain/usernames.ts", ["ab", "ana", "a".repeat(24), "a".repeat(25), "Ana_1", "ana-1", "é_ana", " ana ", "an a", "", "ana.b"], allowed(usernameSchema)),
+
+  "display-names": ask("src/domain/usernames.ts", ["", "   ", "A", "Ana de la Cruz", "é", "a".repeat(60), "a".repeat(61), ` ${"a".repeat(60)} `], allowed(displayNameSchema)),
+
+  emails: ask(
+    "src/domain/auth.ts",
+    ["ana@example.com", "ana+books@example.co.uk", "ana..b@example.com", ".ana@example.com", "ana.@example.com", "ana@example", "ana b@example.com", "a@b", "ana@example.c", "", "@example.com", "ana@-example.com", "o'neil@example.com", "ana@exam_ple.com"],
+    allowed(emailSchema),
+  ),
+
+  "sign-in-words": ask(
+    "src/domain/auth.ts",
+    [
+      ...signIn(null, "", "Failed to fetch"),
+      ...signIn(429, "over_request_rate_limit"),
+      ...signIn(400, "over_email_send_rate_limit", "", ["send-code"]),
+      ...signIn(400, "email_address_invalid", "", ["send-code"]),
+      ...signIn(422, "validation_failed", "Unable to validate Email address", ["send-code"]),
+      ...signIn(422, "validation_failed", "Something else", ["send-code"]),
+      ...signIn(500, "unexpected_failure", "Error sending magic link email"),
+      ...signIn(400, "invalid_credentials", "Invalid login credentials"),
+    ],
+    (q) => authErrorMessage({ status: q.status ?? undefined, code: q.code, message: q.text }, q.action),
+  ),
+
+  "starter-picture": ask(
+    "src/domain/profile-picture.ts",
+    [
+      "00000000-0000-4000-8000-000000000001",
+      "00000000-0000-4000-8000-000000000002",
+      "3f2b8c1e-5d47-4a90-9e21-7c6d5b4a3f10",
+      "3F2B8C1E-5D47-4A90-9E21-7C6D5B4A3F10",
+      "a1b2c3d4-e5f6-4789-8abc-def012345678",
+      "ffffffff-ffff-4fff-bfff-ffffffffffff",
+      "7d9e1c52-0b3a-4e68-a7f4-1234567890ab",
+      "c0ffee00-cafe-4bad-8bee-0123456789ab",
+    ],
+    starterPicture,
+  ),
 };

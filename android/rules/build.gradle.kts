@@ -26,4 +26,6 @@ tasks.test {
     // Changed answers run the tests again.
     inputs.dir(cases).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("shared.cases", cases.asFile.absolutePath)
+    // Which answers differ, in the check's own log.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
