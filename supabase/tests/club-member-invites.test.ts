@@ -107,6 +107,19 @@ describe("answering", () => {
     expect(await db.admin("select 1 from public.club_memberships where club_id = $1 and user_id = $2", [clubId, stranger])).toHaveLength(0);
   });
 
+  it("takes back a decline, for a few minutes and only by who declined", async () => {
+    const undo = (as: string, id: string) => rpc(as, "select public.undo_decline_club_invite($1)", [id]);
+    const [{ id }] = await db.admin<{ id: string }>("select id from public.club_member_invites where invitee_id = $1", [stranger]);
+    await expect(undo(owner, id)).rejects.toThrow(/no longer open/);
+    await undo(stranger, id);
+    expect(await rpc(stranger, "select * from public.my_club_invites()")).toHaveLength(1);
+    await expect(undo(stranger, id)).rejects.toThrow(/no longer open/); // nothing to take back
+
+    await rpc(stranger, "select public.respond_to_club_invite($1, false)", [id]);
+    await db.admin("update public.club_member_invites set responded_at = now() - interval '11 minutes' where id = $1", [id]);
+    await expect(undo(stranger, id)).rejects.toThrow(/no longer open/);
+  });
+
   it("waits a week before the same club can invite someone who declined", async () => {
     await expect(invite(owner, stranger)).rejects.toThrow(/declined recently/);
     await db.admin("update public.club_member_invites set responded_at = now() - interval '8 days' where invitee_id = $1", [stranger]);

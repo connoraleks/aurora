@@ -21,8 +21,8 @@ struct MainTabView: View {
     @State private var insets = EdgeInsets()
     @State private var windowSize = CGSize.zero
     @State private var reselect = TabReselect()
-    /// Where canceling a search goes back to.
-    @State private var searchReturn = SearchReturn()
+    /// Where the arrow on a tab that a link opened goes back to.
+    @State private var tabReturn = TabReturn()
     @State private var showsSettings = false
     @State private var makeItYours: MakeItYoursOpening?
     /// Where each tab's toolbar buttons end in the Duo's side column, so the rail keeps clear.
@@ -97,6 +97,7 @@ struct MainTabView: View {
             .environment(reselect)
             .environment(columnToolbar)
             .environment(\.usesSideColumn, usesRail)
+            .environment(\.tabBack, tabBack)
             // Nil until `onAppear` below has claimed the place for whoever is signed in now,
             // so a tab that shows before then doesn't bring back someone else's pages.
             .environment(\.lastPlaceOwner, LastPlace.owner(saved: placeOwner, stamp: placeStamp, signedIn: api.placeOwner))
@@ -210,6 +211,7 @@ struct MainTabView: View {
             }
         }
         .onChange(of: links.pending, initial: true) { _, route in
+            let from = selection
             switch route {
             case .stats, .goals, .history:
                 // HomeView pushes the page and clears the link.
@@ -249,8 +251,7 @@ struct MainTabView: View {
                 makeItYours = .asked
             case .search, .findBook, .author:
                 // SearchView puts the words in its box, gets ready to find a book or opens the
-                // author, and clears the link. Not when a link started the app: nobody was on a tab.
-                if !PlaceLinks.shared.startedByLink { searchReturn.opened(from: selection) }
+                // author, and clears the link.
                 selection = .search
             case .league, .cheers:
                 // SocialView switches to Friends, pushes the league page, or scrolls to
@@ -295,8 +296,12 @@ struct MainTabView: View {
             // The tab a link leads to opens the way the link says, not on the pages it had
             // open last time (LastPlace).
             if route != nil { PlaceLinks.shared.followed(to: selection) }
+            if route != nil, links.leavesWayBack {
+                links.leavesWayBack = false
+                tabReturn.followed(from: from, to: selection)
+            }
         }
-        .onChange(of: selection) { _, tab in searchReturn.showing(tab) }
+        .onChange(of: selection) { _, tab in tabReturn.showing(tab) }
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
     }
 
@@ -325,7 +330,7 @@ struct MainTabView: View {
                     Label { Text("You") } icon: { youIcon }
                 }
                 SwiftUI.Tab(value: Tab.search, role: .search) {
-                    SearchView(api: api, back: searchBack)
+                    SearchView(api: api)
                         .miniPlayer(api: api)
                 }
             }
@@ -375,7 +380,7 @@ struct MainTabView: View {
                 }
                 // Its own round button at the end of the bar on iOS 26 and later.
                 SwiftUI.Tab("Search", systemImage: "magnifyingglass", value: Tab.search, role: searchRole) {
-                    SearchView(api: api, back: searchBack)
+                    SearchView(api: api)
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .search)
                         .hidesTabBar(usesRail)
@@ -413,7 +418,7 @@ struct MainTabView: View {
                     .tabBarOnCard()
                     .tabItem { Label { Text("You") } icon: { youIcon } }
                     .tag(Tab.you)
-                SearchView(api: api, back: searchBack)
+                SearchView(api: api)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .search)
                     .hidesTabBar(usesRail)
@@ -509,10 +514,11 @@ struct MainTabView: View {
         reselect.reselect(tab)
     }
 
-    /// Back from Search to the tab that opened it, as it was left.
-    private var searchBack: SearchBack? {
-        searchReturn.tab.map { tab in
-            SearchBack(title: tab.title) { if selection == .search { selection = tab } }
+    /// Back to the tab a link was tapped on, as it was left.
+    private var tabBack: TabBack? {
+        tabReturn.origin.map { tab in
+            // Still the way back: a search that ends because the reader left Search asks too.
+            TabBack(title: tab.title) { if tabReturn.origin == tab { selection = tab } }
         }
     }
 

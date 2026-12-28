@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
@@ -11,7 +11,11 @@ import { TIMER_WORDS, timerClock, timerLogFill } from "@/domain/reading-timer";
 import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { ShelfEntry } from "@/lib/data";
-import { logProgressAction, type FormState } from "../actions";
+import { logProgressAction, undoShelfMoveAction, type LogState } from "../actions";
+import { useKeptForm } from "@/components/use-kept-form";
+import { showNote } from "@/components/ui/note";
+import { save } from "@/components/ui/save-form";
+import { movedNotice } from "@/domain/shelve";
 import { ChapterFinder } from "./chapter-finder";
 
 const FORMATS: { value: ReadingFormat; label: string }[] = [
@@ -108,7 +112,12 @@ export function ProgressLogger({
 }) {
   const [format, setFormat] = useState<ReadingFormat>(shelf.format ?? "physical");
   const [mode, setMode] = useState<LogMode>(preferredProgressMode(shelf.format, progressUnit));
-  const [state, action, pending] = useActionState<FormState, FormData>(logProgressAction, {});
+  const { state, pending, form } = useKeptForm<LogState>(logProgressAction, {}, (result, _data, el) => {
+    // Saved: the note and the rest are in the log now, and the form starts over.
+    el?.reset();
+    const { undo } = result;
+    if (undo) showNote({ text: movedNotice("finished"), act: { label: "Undo", run: () => save(() => undoShelfMoveAction(undo)) } });
+  });
   const [prefill, setPrefill] = useState<Prefill | null>(null);
   const [prefillKey, setPrefillKey] = useState(0);
   const [reading, setReading] = useState<"idle" | "busy" | string>("idle");
@@ -195,7 +204,7 @@ export function ProgressLogger({
   }
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form {...form} className="flex flex-col gap-4">
       <input type="hidden" name="shelfId" value={shelf.id} />
       <input type="hidden" name="bookId" value={shelf.book_id} />
       <input type="hidden" name="format" value={format} />

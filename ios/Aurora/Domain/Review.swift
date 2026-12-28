@@ -7,6 +7,8 @@ enum Review {
         "inspiring", "lighthearted", "mysterious", "reflective", "relaxing", "sad", "tense",
     ]
     static let maxMoods = 5
+    /// Once that many are picked, so a tap on another isn't left unanswered. Same words as the website.
+    static let moodsFull = "That's \(maxMoods). Take one off to pick another."
     static let paces = ["slow", "medium", "fast"]
     static let maxReviewLength = 5000
 

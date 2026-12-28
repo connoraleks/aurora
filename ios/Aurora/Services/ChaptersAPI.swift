@@ -182,12 +182,14 @@ extension AuroraAPI {
                 .eq("id", value: entry.id.uuidString)
                 .execute()
         }
+        // Logged to the end finishes the book, so it can be taken back like any other finish.
+        let point = percent >= 100 && entry.status != "finished" ? await shelfUndoPoint(entry.id) : nil
         try await client
             .from("progress_events")
             .insert(Event(
                 user_book_id: entry.id, format: format, percent: Chapters.clamp(percent), page: page,
                 position_seconds: positionSeconds, chapter_label: chapter.map { String($0.prefix(200)) },
-                note: note.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000)) }.flatMap { $0.isEmpty ? nil : $0 },
+                note: note.flatMap(Self.logNote),
                 source: "manual",
                 minutes: minutes.map { min(ReadingTimer.maxMinutes, max(1, $0)) }
             ))
@@ -195,5 +197,6 @@ extension AuroraAPI {
         UsageStats.progressLogged(format: format, mode: mode, via: via, finished: percent >= 100)
         // Logged to the end: the same finish moment as "I finished it".
         if percent >= 100 { await FinishMoment.shared.bookFinished(entry) }
+        await ShelfUndo.shared.moved(entry.id, to: "finished", from: point, api: self)
     }
 }

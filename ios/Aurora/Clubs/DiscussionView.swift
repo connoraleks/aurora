@@ -179,16 +179,18 @@ struct DiscussionView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         if let mine = d.myShelf, mine.spoilerShield {
-                            Button("Show everything") { act { try await api.setSpoilerShield(shelfEntryId: mine.id, on: false) } }
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Theme.accent)
-                                .frame(minHeight: 44)
-                                .padding(.leading, 20)
+                            shieldButton("Show everything", mine, on: false).padding(.leading, 20)
                         }
                     }
-                    .foregroundStyle(Theme.inkMuted)
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceSunken))
+                    .shieldBox()
+                } else if let mine = d.myShelf, !mine.spoilerShield, mine.status != "finished" {
+                    // The way back, where "Show everything" was.
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Comments past your place are showing.").font(.footnote)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        shieldButton("Hide spoilers again", mine, on: true)
+                    }
+                    .shieldBox()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -321,6 +323,13 @@ struct DiscussionView: View {
                 .overlay(alignment: .leading) { Rectangle().fill(Theme.line).frame(width: 2) }
             }
         }
+    }
+
+    private func shieldButton(_ title: String, _ mine: MyShelfPosition, on: Bool) -> some View {
+        Button(title) { act { try await api.setSpoilerShield(shelfEntryId: mine.id, on: on) } }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Theme.accent)
+            .frame(minHeight: 44)
     }
 
     private func positionText(_ mine: MyShelfPosition, viewerPercent: Double) -> String {
@@ -744,5 +753,14 @@ struct EditCommentSheet: View {
             }
         }
         .sheetClose("Cancel", unsaved: TypedText.changed(text, from: comment.body))
+    }
+}
+
+private extension View {
+    /// The box for what the spoiler shield hides or shows.
+    func shieldBox() -> some View {
+        foregroundStyle(Theme.inkMuted)
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceSunken))
     }
 }

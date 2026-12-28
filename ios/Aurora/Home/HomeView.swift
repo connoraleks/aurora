@@ -262,7 +262,7 @@ struct HomeView: View {
             ForEach(HomeCheers.group(Array(cheers.prefix(3)), subject: cheerSubject), id: \.subject) { group in
                 if let first = group.cheers.first, first.from != nil, let cheer = first.cheer {
                     // The whole line opens Social's Friend activity, with every cheer you've had lately.
-                    Button { links.pending = .cheers } label: {
+                    Button { links.go(.cheers) } label: {
                         // The emoji hangs to the left, so a second line starts under the name.
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(cheer.emoji)
@@ -824,7 +824,7 @@ struct HomeView: View {
             Overline("Nothing on the go")
             Text("Add what you're reading now. Paper, Kindle and audiobooks all count; you log progress as you go.")
                 .foregroundStyle(Theme.inkMuted)
-            Button("Add a book") { links.pending = .findBook }
+            Button("Add a book") { links.go(.findBook) }
                 .buttonStyle(.pill)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -839,7 +839,7 @@ struct HomeView: View {
                 Text("Your clubs").font(Theme.display(22)).foregroundStyle(Theme.ink)
             } trailing: {
                 if clubs.count > HomeLayout.clubCards {
-                    Button("See all \(clubs.count)") { links.pending = .clubs }
+                    Button("See all \(clubs.count)") { links.go(.clubs) }
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.accent)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -859,7 +859,7 @@ struct HomeView: View {
             SectionHeaderRow {
                 Text(arrangement.isHidden(.current) ? "Reading" : "Also reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
             } trailing: {
-                Button("Add") { links.pending = .findBook }
+                Button("Add") { links.go(.findBook) }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
                     .accessibilityLabel("Add a book")
             }
@@ -939,15 +939,15 @@ struct HomeView: View {
         case .person(let username): path.append(PersonRoute(username: username))
         case .book(let bookId):
             if let entry = shelf.entry(bookId: bookId) { path.append(entry) } else { path.append(BookRoute(bookId: bookId)) }
-        case .friends: links.pending = .friends
-        case .cheers: links.pending = .cheers
+        case .friends: links.go(.friends)
+        case .cheers: links.go(.cheers)
         case .league: path.append(LeagueRoute())
         case .lending: path.append(LendingRoute())
         case .borrow(let copyId): path.append(BorrowRoute(copyId: copyId))
-        case .myLending: links.pending = .lendingShelf
-        case .clubs: links.pending = .clubs
+        case .myLending: links.go(.lendingShelf)
+        case .clubs: links.go(.clubs)
         case .chat(let id): path.append(ChatRoute.conversation(id))
-        case .messages: links.pending = .messages
+        case .messages: links.go(.messages)
         case .list: path.append(HomeRoute.notifications)
         case .web(let webPath): openURL(AppConfig.webURL.appending(path: webPath))
         case .audibleSetup: path.append(HomeRoute.audibleSetup)
@@ -1026,7 +1026,7 @@ struct GettingStartedCard: View {
                     Spacer()
                     CardCloseButton(label: "Hide getting started") { Motion.run { dismissed = true } }
                 }
-                step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .findBook }
+                step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.go(.findBook) }
                 if !hasBook, let onImport {
                     Button(action: onImport) {
                         Label("Or bring your library from Goodreads, StoryGraph, Hardcover or Audible", systemImage: "square.and.arrow.down")
@@ -1035,7 +1035,7 @@ struct GettingStartedCard: View {
                     }
                     .padding(.leading, 36)
                 }
-                step("Join or start a club", detail: "Got an invite code? Use Join with a code.", done: hasClub, action: "Clubs") { links.pending = .clubs }
+                step("Join or start a club", detail: "Got an invite code? Use Join with a code.", done: hasClub, action: "Clubs") { links.go(.clubs) }
                 step("Add a friend", detail: "Friends see what you're reading and can cheer you on.", done: hasFriend, action: "Find", go: onFindFriends)
             }
             .glassPanel()

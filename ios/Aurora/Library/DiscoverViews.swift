@@ -68,7 +68,7 @@ struct DiscoverSection: View {
                 VStack(alignment: .leading, spacing: 0) {
                     toolbar
                     // While looking around, not while narrowing down by genre or length.
-                    if genre == nil, length == nil { PickVoteCallout(api: api) }
+                    if genre == nil, length == nil { PickVoteCallout(api: api) { opened = BookRoute(bookId: $0) } }
                 }
             } else if !embedded {
                 Text("Books about the same things, then more by the same author.")
@@ -103,7 +103,7 @@ struct DiscoverSection: View {
                                     length = nil
                                 }
                                 .buttonStyle(.pill)
-                                Button("Find a book") { links.pending = .findBook }
+                                Button("Find a book") { links.go(.findBook) }
                                     .buttonStyle(.pillSecondary)
                             }
                         }
@@ -113,7 +113,7 @@ struct DiscoverSection: View {
                     } else {
                         VStack(spacing: 14) {
                             EmptyNote("No suggestions yet", detail: "Rate a few books you've loved, tune your picks, or add friends, and suggestions will start showing up here.")
-                            Button("Find a book") { links.pending = .findBook }
+                            Button("Find a book") { links.go(.findBook) }
                                 .buttonStyle(.pill)
                         }
                         .frame(maxWidth: .infinity)
@@ -493,8 +493,18 @@ struct DiscoverSection: View {
     }
 
     private func dismiss(_ item: Suggestion, as choice: DismissChoice) {
+        let before = rows ?? []
         Motion.run { remove(item) }
-        Task { await perform($error) { try await api.dismissSuggestion(item, as: choice) } }
+        Task {
+            guard await performed($error, { try await api.dismissSuggestion(item, as: choice) }) else {
+                Motion.run { rows = rows?.puttingBack(item, as: before) }
+                return
+            }
+            ShelfUndo.shared.show(choice.note(pages: item.pageCount, author: item.candidate.authors.first)) {
+                try await api.undoDismissSuggestion(item)
+                Motion.run { rows = rows?.puttingBack(item, as: before) }
+            }
+        }
     }
 
     private func show(_ text: String) {
@@ -1087,7 +1097,7 @@ struct NextReadCard: View {
                     HStack {
                         Text("Find your next read").font(Theme.display(22)).foregroundStyle(Theme.ink)
                         Spacer()
-                        Button("See more") { links.pending = .discover }
+                        Button("See more") { links.go(.discover) }
                             .font(.subheadline)
                             .foregroundStyle(Theme.inkMuted)
                     }
@@ -1108,7 +1118,7 @@ struct NextReadCard: View {
         .navigationDestination(item: $opened) { route in
             BookRouteView(api: api, bookId: route.bookId)
         }
-        .sheet(isPresented: $asking) { PickVoteSheet(api: api) }
+        .sheet(isPresented: $asking) { PickVoteSheet(api: api) { opened = BookRoute(bookId: $0) } }
         .errorAlert($error)
     }
 

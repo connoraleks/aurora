@@ -13,6 +13,7 @@ import { useCatalogSearch } from "@/components/use-catalog-search";
 import { libraryPicks } from "@/domain/add-to-shelf";
 import { knownLabel, type BookCandidate } from "@/domain/book-search";
 import { bookKey, LIBRARY_STATUS_LABELS, MIN_QUERY, withoutShown } from "@/domain/search";
+import { DIDNT_SAVE } from "@/domain/shelve";
 import { useNoResultsSignal } from "@/lib/usage-client";
 
 /** A book in your library, as little of it as the list needs. */
@@ -29,7 +30,6 @@ interface OpenShelf {
 }
 
 const CATALOG_SHOWN = 12;
-const FAILED = "Couldn't save that. Check your connection and try again.";
 
 /**
  * "Add books" on one of your shelves: finds books in your library and new ones, puts them on the
@@ -80,7 +80,7 @@ function AddToShelfDialog({ shelf, library, onClose }: { shelf: OpenShelf; libra
     const { ok } = await (on ? addBooksToShelfAction(fd) : takeOffShelfAction(fd)).catch(() => ({ ok: false }));
     if (ok) return;
     setTaps((t) => new Map(t).set(entryId, !on));
-    setError(FAILED);
+    setError(DIDNT_SAVE);
   };
 
   const addNew = async (book: BookCandidate) => {
@@ -95,7 +95,7 @@ function AddToShelfDialog({ shelf, library, onClose }: { shelf: OpenShelf; libra
       setMade((m) => new Map(m).set(key, entryId));
       setTaps((t) => new Map(t).set(entryId, true));
     } else {
-      setError(FAILED);
+      setError(DIDNT_SAVE);
     }
     setAdding((s) => new Set([...s].filter((k) => k !== key)));
   };

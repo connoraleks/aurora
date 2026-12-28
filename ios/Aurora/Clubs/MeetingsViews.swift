@@ -450,6 +450,7 @@ struct MeetingFormSheet: View {
     private var hasTyped: Bool {
         TypedText.changed(title, from: meeting?.title ?? "Book club")
             || TypedText.changed(location, from: meeting?.location ?? "")
+            || TypedText.changed(videoUrl, from: meeting?.videoUrl ?? "")
             || TypedText.changed(notes, from: meeting?.notes ?? "")
     }
 

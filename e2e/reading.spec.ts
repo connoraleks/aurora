@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { addToLibrary, expect, logPage, placeInBook, test } from "./readers";
 
 test("add a book, log progress and finish it", async ({ reader }) => {
@@ -65,4 +66,81 @@ test("a book's page leads to Libby and hoopla, for borrowing with a library card
   const search = "The%20Lantern%20Keeper%20Ada%20Whitcombe";
   await expect(row.getByRole("link", { name: /Libby/ })).toHaveAttribute("href", `https://www.overdrive.com/search?q=${search}`);
   await expect(row.getByRole("link", { name: /hoopla/ })).toHaveAttribute("href", `https://www.hoopladigital.com/search?q=${search}`);
+});
+
+/** The line at the foot of the window about what just happened. */
+const note = (page: Page) => page.locator("[data-note]");
+
+test("a book finished by mistake goes back to where you were", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  await addToLibrary(page, "The Lantern Keeper");
+  await logPage(page, 96, 30);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  // Undo, right after.
+  await page.getByRole("button", { name: "I finished it" }).click();
+  await expect(note(page)).toContainText("Finished. Nice one!");
+  await note(page).getByRole("button", { name: "Undo" }).click();
+  await expect(placeInBook(page, 30)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Status: Reading. Change" })).toBeVisible();
+
+  // Or later, by moving it back.
+  await page.getByRole("button", { name: "I finished it" }).click();
+  await page.getByRole("button", { name: "Status: Finished. Change" }).click();
+  await page.getByRole("button", { name: "Reading it again" }).click();
+  await expect(note(page)).toContainText("Moved to Reading now");
+  await expect(placeInBook(page, 30)).toBeVisible();
+  await page.reload();
+  await expect(placeInBook(page, 30)).toBeVisible();
+});
+
+test("a move that can't be saved says so", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  await addToLibrary(page, "The Lantern Keeper");
+  await expect(placeInBook(page, 0)).toBeVisible();
+
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: "I finished it" }).click();
+  await expect(note(page)).toContainText("That didn't save. Check your connection and try again.");
+  await expect(page.getByRole("button", { name: "Status: Reading. Change" })).toBeVisible();
+
+  // A note for the log stays in its box when it can't be saved, and Close asks before it goes.
+  await page.getByRole("button", { name: "Log progress" }).click();
+  await page.getByText("Add a note").click();
+  const box = page.getByPlaceholder(/A thought for your reading log/);
+  await box.fill("The lighthouse again");
+  await page.getByLabel("Page", { exact: true }).last().fill("96");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("That didn't save. Check your connection and try again.").last()).toBeVisible();
+  await expect(box).toHaveValue("The lighthouse again");
+  const asked: string[] = [];
+  page.once("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  expect(asked).toEqual(["Discard what you wrote?"]);
+  await expect(box).toHaveValue("The lighthouse again");
+
+  await page.context().setOffline(false);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(placeInBook(page, 30)).toBeVisible();
+  await expect(box).toHaveValue("");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(box).toHaveCount(0);
+});
+
+test("the stars stay put under a pointer, whatever they say", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  await addToLibrary(page, "The Lantern Keeper");
+  await page.getByRole("button", { name: "I finished it" }).click();
+  await expect(page.getByRole("button", { name: "Status: Finished. Change" })).toBeVisible();
+  const stars = page.getByRole("radiogroup", { name: "Rating" });
+  await expect(stars).toBeVisible();
+  const left = async () => (await stars.boundingBox())!.x;
+  const before = await left();
+  for (const name of ["0.5 stars", "1 star", "4.5 stars", "5 stars"]) {
+    await page.getByRole("radio", { name: name, exact: true }).hover();
+    expect(await left(), `${name} moved them`).toBeCloseTo(before, 1);
+  }
 });

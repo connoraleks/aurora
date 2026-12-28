@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { Saved } from "@/components/ui/save-form";
+import { DIDNT_SAVE } from "@/domain/shelve";
 import { stackName, validateShelfName, type BookcaseEntry } from "@/domain/bookcase";
 import { fillLibraryGenres } from "@/lib/genre-catch-up";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -11,6 +13,8 @@ import { addToWantToReadAction } from "./discover/actions";
 export interface ShelfFormState {
   error?: string;
   ok?: string;
+  /** The shelf just made. */
+  shelf?: { id: string; name: string };
 }
 
 function refresh(bookId?: string | null) {
@@ -43,9 +47,16 @@ export async function createShelfAction(_prev: ShelfFormState, formData: FormDat
   if (error || !data) {
     return { error: error?.message?.includes("up to 100") ? "You can have up to 100 shelves." : "Couldn't make that shelf. Try again." };
   }
-  if (entryId) await supabase.from("collection_books").insert({ collection_id: data.id, user_book_id: entryId });
+  const shelf = { id: data.id as string, name: parsed.name };
+  if (entryId) {
+    const { error: left } = await supabase.from("collection_books").insert({ collection_id: shelf.id, user_book_id: entryId });
+    if (left) {
+      refresh(bookId);
+      return { ok: `Made “${shelf.name}”, but the book didn't go on it. Try again from its menu.`, shelf };
+    }
+  }
   refresh(bookId);
-  return { ok: `Made “${parsed.name}”.` };
+  return { ok: `Made “${shelf.name}”.`, shelf };
 }
 
 export async function renameShelfAction(_prev: ShelfFormState, formData: FormData): Promise<ShelfFormState> {
@@ -71,18 +82,17 @@ export async function deleteShelfAction(formData: FormData) {
 }
 
 /** Put a book on one of your shelves, or take it off. */
-export async function toggleShelfBookAction(formData: FormData) {
+export async function toggleShelfBookAction(formData: FormData): Promise<Saved> {
   const shelfId = z.uuid().parse(formData.get("shelfId"));
   const entryId = z.uuid().parse(formData.get("entryId"));
   const bookId = z.uuid().parse(formData.get("bookId"));
   const on = formData.get("on") === "true";
   const supabase = await createClient();
-  if (on) {
-    await supabase.from("collection_books").upsert({ collection_id: shelfId, user_book_id: entryId }, { ignoreDuplicates: true });
-  } else {
-    await supabase.from("collection_books").delete().eq("collection_id", shelfId).eq("user_book_id", entryId);
-  }
+  const { error } = on
+    ? await supabase.from("collection_books").upsert({ collection_id: shelfId, user_book_id: entryId }, { ignoreDuplicates: true })
+    : await supabase.from("collection_books").delete().eq("collection_id", shelfId).eq("user_book_id", entryId);
   refresh(bookId);
+  return error ? { error: DIDNT_SAVE } : {};
 }
 
 const idList = z.array(z.uuid()).min(1).max(2000);

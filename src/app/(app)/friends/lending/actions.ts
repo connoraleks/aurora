@@ -63,6 +63,17 @@ export async function askToBorrowAction(_prev: LoanState, form: FormData): Promi
   return { done: Date.now() };
 }
 
+/** Undo after "Not now": the request is back where it was in line. */
+export async function undoNotNowAction(loan: string, bookId: string): Promise<{ error?: string }> {
+  const id = z.uuid().safeParse(loan);
+  if (!id.success) return { error: "That request is no longer open." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("undo_loan_not_now", { p_loan: id.data });
+  if (error) return { error: loanError(error) };
+  refresh(z.uuid().safeParse(bookId).data ?? null);
+  return {};
+}
+
 /** Everything else that happens to a loan or a request, by the button that was pressed (`op`). */
 export async function loanAction(_prev: LoanState, form: FormData): Promise<LoanState> {
   if (!(await getViewer())) return { error: "Sign in first." };

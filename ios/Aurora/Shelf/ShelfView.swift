@@ -459,7 +459,7 @@ struct ShelfView: View {
             if mode == .books, let open = selectedShelf {
                 Button("Add books to “\(open.name)”", systemImage: "plus") { addingTo = open }
             } else {
-                Button("Add a book", systemImage: "plus") { links.pending = .findBook }
+                Button("Add a book", systemImage: "plus") { links.go(.findBook) }
             }
             Divider()
             Button("Import a book, comic or audiobook", systemImage: "doc.badge.plus") { showsImporter = true }
@@ -670,7 +670,7 @@ struct ShelfView: View {
             Text("Add what you're reading now, or bring in your history from Goodreads, StoryGraph, Hardcover or Audible. Kindle, library and paper books all count too; you log progress by hand. DRM-free EPUBs, comics (CBZ, CBR, PDF) and audiobooks (M4B, MP3) can be read or played right here.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.inkMuted)
-            Button("Add a book") { links.pending = .findBook }
+            Button("Add a book") { links.go(.findBook) }
                 .buttonStyle(.pill)
             Button("Import your books") { importingBooks = true }
                 .buttonStyle(.pillSecondary)
@@ -716,7 +716,7 @@ struct ShelfView: View {
         let words = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !Bookcase.searchKey(words).isEmpty else { return }
         searchFocused = false
-        links.pending = .search(words)
+        links.go(.search(words))
     }
 
     private var checkBanner: some View {
@@ -911,10 +911,10 @@ struct ShelfView: View {
     }
 
     /// Adds files to this phone. One that is surely a book you already track goes straight to
-    /// it, and its page opens. The last of the others offers to be tracked; the rest wait
-    /// under "Not tracked yet".
+    /// it, and its page opens. One it doesn't know offers to be tracked; several wait together
+    /// under "Not tracked yet", where each has its Track button.
     private func add(_ urls: [URL]) async {
-        var unmatched: LocalBook?
+        var unmatched: [LocalBook] = []
         var matched: (file: LocalBook, entry: ShelfEntry)?
         var known: LocalBook?
         for sources in BookImporter.books(in: urls) {
@@ -931,14 +931,16 @@ struct ShelfView: View {
                 if let entry = await track(file) {
                     matched = (file, entry)
                 } else if known?.id != file.id {
-                    unmatched = file
+                    unmatched.append(file)
                 }
             } catch {
                 importError = ErrorText.reason(error)
             }
         }
-        if let unmatched {
-            linkingBook = unmatched
+        if unmatched.count > 1 {
+            showNotTracked(unmatched.count)
+        } else if let one = unmatched.first {
+            linkingBook = one
         } else if let matched {
             show(matched.entry, for: matched.file)
         } else if let known {
@@ -953,6 +955,19 @@ struct ShelfView: View {
         guard let entry = FileMatch.entry(for: file, in: shelf.entries, taken: library.taken(like: file)) else { return nil }
         library.link(file.id, to: entry, api: api)
         return entry
+    }
+
+    /// Several files that are no book you track yet: the top of the Library, where they all wait.
+    private func showNotTracked(_ count: Int) {
+        Haptics.success()
+        selecting = nil
+        mode = .books
+        path = NavigationPath()
+        clearFilters()
+        selected = nil
+        openLoan = nil
+        topJump += 1
+        bookActions.show("\(count) files added. Tap Track on each one to log it.")
     }
 
     /// The page of the book a file was just added to, ready to start.

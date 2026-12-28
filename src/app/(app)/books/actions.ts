@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audioFromPercent, chapterAt, percentFromAudio, percentFromChapterTime, sameAudioEdition } from "@/domain/chapters";
@@ -20,6 +20,8 @@ import { RATE_LIMITED_MESSAGE, withinRateLimit } from "@/lib/rate-limit";
 import { BOOK_CARD_COLUMNS } from "@/lib/reads";
 import { safeNextPath } from "@/lib/safe-next";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import type { Saved } from "@/components/ui/save-form";
+import { DIDNT_REMOVE, DIDNT_SAVE, movedNotice, type ShelfUndo } from "@/domain/shelve";
 import { BOOK_VIA, PROGRESS_FORMATS, fromList } from "@/domain/usage-stats";
 import { trackUsage } from "@/lib/usage-stats";
 
@@ -27,6 +29,9 @@ export interface FormState {
   error?: string;
   ok?: string;
 }
+
+/** A log that finished the book can be taken back (shown as a note with Undo). */
+export type LogState = FormState & { undo?: ShelfUndo };
 
 const comicSchema = z.object({
   metronId: z.string().regex(/^\d{1,12}$/),
@@ -350,7 +355,7 @@ const logSchema = z.object({
   stopTimer: z.literal("1").optional(),
 });
 
-export async function logProgressAction(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function logProgressAction(_prev: LogState, formData: FormData): Promise<LogState> {
   const parsed = logSchema.safeParse({
     shelfId: formData.get("shelfId"),
     bookId: formData.get("bookId"),
@@ -409,6 +414,8 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
   if (entry.totalSeconds) shelfUpdate.total_seconds = entry.totalSeconds;
   const { error: shelfError } = await supabase.from("user_books").update(shelfUpdate).eq("id", shelfId);
   if (shelfError) return { error: "Couldn't update your library." };
+  // Logged to the end by a slip of the finger: Undo gives the place back.
+  const undo = entry.percent >= 100 ? await shelfUndo(shelfId, bookId) : undefined;
 
   const { error } = await supabase.from("progress_events").insert({
     user_book_id: shelfId,
@@ -436,7 +443,7 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
     "Progress.finished": entry.percent >= 100 ? "true" : "false",
   });
   if (stopTimer) revalidatePath("/", "layout");
-  if (entry.percent >= 100) return { ok: "Finished! Nice work." };
+  if (entry.percent >= 100) return { ok: "Finished! Nice work.", undo };
   return { ok: `Saved: ${percentText(entry.percent)}${chapterLabel ? `, ${chapterLabel}` : ""}.` };
 }
 
@@ -460,7 +467,14 @@ const shelfSchema = z.object({
   private: z.enum(["on", "off"]).optional(),
 });
 
-export async function updateShelfAction(formData: FormData) {
+/** How the book stands before a move, for Undo. Without an answer the move goes ahead, with no Undo. */
+async function shelfUndo(shelfId: string, bookId: string): Promise<ShelfUndo | undefined> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("shelf_undo_point", { p_user_book: shelfId });
+  return data && typeof data === "object" ? { shelfId, bookId, point: data as Record<string, unknown> } : undefined;
+}
+
+export async function updateShelfAction(formData: FormData): Promise<Saved<ShelfUndo>> {
   const parsed = shelfSchema.parse({
     shelfId: formData.get("shelfId"),
     bookId: formData.get("bookId"),
@@ -470,31 +484,56 @@ export async function updateShelfAction(formData: FormData) {
     spoilerShield: formData.get("spoilerShield") || undefined,
     private: formData.get("private") || undefined,
   });
+  const { shelfId, bookId, status } = parsed;
   const supabase = await createClient();
-  if (parsed.status === "finished" && parsed.finishedWhen === "earlier") {
-    await supabase.rpc("finish_book_earlier", { p_user_book: parsed.shelfId, p_finished_on: parsed.finishedOn || null });
-  } else if (parsed.status === "finished") {
+  /** The change, and whether it reached the reader's copy (one that's gone changes nothing, with no error). */
+  const change = async (values: Record<string, unknown>) => {
+    const { data, error } = await supabase.from("user_books").update(values).eq("id", shelfId).select("id");
+    return !error && data.length > 0;
+  };
+
+  const undo = status ? await shelfUndo(shelfId, bookId) : undefined;
+  let saved = true;
+  if (status === "finished" && parsed.finishedWhen === "earlier") {
+    const { error } = await supabase.rpc("finish_book_earlier", { p_user_book: shelfId, p_finished_on: parsed.finishedOn || null });
+    saved = !error;
+  } else if (status === "finished") {
     // Log it, so the history and spoiler position agree with the status.
-    const { data: shelf } = await supabase.from("user_books").select("format").eq("id", parsed.shelfId).maybeSingle();
+    const { data: shelf } = await supabase.from("user_books").select("format").eq("id", shelfId).maybeSingle();
     const format = fromList(PROGRESS_FORMATS, shelf?.format, "physical");
-    const { error } = await supabase.from("progress_events").insert({ user_book_id: parsed.shelfId, format, percent: 100 });
-    if (!error) {
+    const { error } = await supabase.from("progress_events").insert({ user_book_id: shelfId, format, percent: 100 });
+    saved = !error;
+    if (saved) {
       await trackUsage("Progress.logged", { "Progress.format": format, "Progress.mode": "finished", "Progress.via": "book page", "Progress.finished": "true" });
     }
-  } else if (parsed.status) {
-    await supabase
-      .from("user_books")
-      .update({ status: parsed.status, ...(parsed.status === "want_to_read" ? { finished_on: null } : {}) })
-      .eq("id", parsed.shelfId);
+  } else if (status) {
+    saved = await change({ status, ...(status === "want_to_read" ? { finished_on: null } : {}) });
   }
-  if (parsed.spoilerShield) {
-    await supabase.from("user_books").update({ spoiler_shield: parsed.spoilerShield === "on" }).eq("id", parsed.shelfId);
-  }
+  if (parsed.spoilerShield) saved = (await change({ spoiler_shield: parsed.spoilerShield === "on" })) && saved;
   if (parsed.private) {
-    await supabase.from("user_books").update({ private: parsed.private === "on" }).eq("id", parsed.shelfId);
+    saved = (await change({ private: parsed.private === "on" })) && saved;
     revalidatePath("/stats");
   }
-  revalidatePath(`/books/${parsed.bookId}`);
+  shelfChanged(bookId);
+  if (!saved) return { error: DIDNT_SAVE };
+  if (!status) return {};
+  return { note: status === "finished" && undo?.point.status === "finished" ? "Finish date saved" : movedNotice(status), undo };
+}
+
+/** Undo after a move or a finish: the book goes back to how it stood, wherever it was moved from. */
+export async function undoShelfMoveAction(undo: ShelfUndo): Promise<Saved> {
+  const parsed = z.object({ shelfId: z.uuid(), bookId: z.uuid(), point: z.record(z.string(), z.unknown()) }).parse(undo);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("undo_shelf_move", { p_user_book: parsed.shelfId, p_point: parsed.point });
+  if (error) return { error: "That couldn't be undone. Try again from the book's page." };
+  shelfChanged(parsed.bookId);
+  // The page you're on by now shows it too.
+  refresh();
+  return {};
+}
+
+function shelfChanged(bookId: string) {
+  revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
   revalidatePath("/home");
 }
@@ -546,25 +585,28 @@ export async function saveBookDetailsAction(_prev: FormState, formData: FormData
   redirect(safeNextPath(formData.get("back")?.toString(), `/books/${bookId}`));
 }
 
-export async function removeFromShelfAction(formData: FormData) {
+export async function removeFromShelfAction(formData: FormData): Promise<Saved> {
   const shelfId = z.uuid().parse(formData.get("shelfId"));
   const supabase = await createClient();
-  await supabase.from("user_books").delete().eq("id", shelfId);
+  const { error } = await supabase.from("user_books").delete().eq("id", shelfId);
+  if (error) return { error: DIDNT_REMOVE };
   revalidatePath("/shelf");
   revalidatePath("/home");
   redirect("/shelf");
 }
 
 /** Undo a mistaken entry. The shelf falls back to the latest remaining event. */
-export async function deleteProgressEventAction(formData: FormData) {
+export async function deleteProgressEventAction(formData: FormData): Promise<{ error?: string }> {
   const eventId = z.coerce.number().int().positive().parse(formData.get("eventId"));
   const bookId = z.uuid().parse(formData.get("bookId"));
   const supabase = await createClient();
-  await supabase.from("progress_events").delete().eq("id", eventId);
+  const { error } = await supabase.from("progress_events").delete().eq("id", eventId);
+  if (error) return { error: "That didn't delete. Try again." };
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
   // The reading history lists the entry too, and is where it may have been deleted from.
   revalidatePath("/stats/history");
+  return {};
 }
 
 const reviewSchema = z.object({

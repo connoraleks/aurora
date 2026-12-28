@@ -63,6 +63,15 @@ final class DeepLinks {
     }
 
     var pending: Route?
+    /// The link waiting was tapped in the app: the tab it leads to gets an arrow back to the one
+    /// the reader is on. MainTabView reads it and turns it off.
+    @ObservationIgnored var leavesWayBack = false
+
+    /// Follows a link tapped in the app to another tab. Links from outside set `pending` alone.
+    func go(_ route: Route) {
+        leavesWayBack = true
+        pending = route
+    }
 
     /// Returns true if the link was one of ours.
     @discardableResult
