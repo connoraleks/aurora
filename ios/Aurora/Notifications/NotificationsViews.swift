@@ -258,19 +258,12 @@ struct PushAskCard: View {
         self.friendsOnly = friendsOnly
     }
 
-    private var title: String {
-        if place == .messages { return "Know when someone answers" }
-        return friendsOnly ? "Know when a friend writes" : "Know when your club votes or posts"
-    }
+    private var title: String { friendsOnly ? "Know when a friend writes" : "Know when your club votes or posts" }
 
     private var detail: String {
         // What an alert is for, and no more than is so: a club's chat sends one until it's opened.
-        let what = switch place {
-        case .messages: "Messages from friends, and replies to you in a club's chat."
-        case .home where friendsOnly: "Messages and friend requests."
-        default: "Votes, meetings, replies, and the first new message in the chat."
-        }
-        return what + " You can choose which in Settings."
+        (friendsOnly ? "Messages and friend requests." : "Votes, meetings, replies, and the first new message in the chat.")
+            + " You can choose which in Settings."
     }
 
     var body: some View {
@@ -296,6 +289,37 @@ struct PushAskCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel()
             .onceOnScreen { push.seen(at: place) }
+        }
+    }
+}
+
+/// The same question in a conversation with a friend, as one slim line at its top. It takes room of
+/// its own there: the messages start under it, and the box you write in is at the other end.
+struct PushAskBanner: View {
+    let name: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var push = PushRegistration.shared
+
+    init(name: String) { self.name = name }
+
+    var body: some View {
+        if push.asks(at: .chat) {
+            // The words over the button at the largest text sizes, where one line has no room for both.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 10) {
+                layout {
+                    Label("Know when \(Words.firstName(name)) writes", systemImage: "bell.badge")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Theme.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Turn on") { Task { await push.request() } }
+                        .buttonStyle(.smallPill)
+                        .accessibilityLabel("Turn on notifications")
+                }
+                CardCloseButton(label: push.asksForTheLastTime ? "Don't ask again" : "Not now") { Motion.run { push.notNow() } }
+            }
+            .padding(.vertical, 8)
+            .onAppear { push.seen(at: .chat) }
         }
     }
 }

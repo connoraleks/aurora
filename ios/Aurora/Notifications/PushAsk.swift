@@ -4,15 +4,16 @@ import Foundation
 /// where alerts are worth having, "just make sure we aren't being annoying"):
 ///
 ///   * There is one memory of the answer for every place that can ask (`Place`), so "Not now" in one
-///     is "Not now" in all of them, and only the place that asked first shows the card meanwhile.
+///     is "Not now" in all of them, and only one of them shows the card at a time. It stays where it
+///     was first seen, except that it leaves Home for a better place once somebody gets to one.
 ///   * Twice at most, ever. The second time is at least two weeks later, and not on Home.
 ///   * A card nobody answers goes away by itself after three days of being seen, as a "Not now".
 ///   * Nobody is asked once iOS has their answer, whatever it was (`PushRegistration.asks`).
 ///
 /// Settings keeps its own button, for whoever changes their mind.
 struct PushAsk: Codable, Equatable {
-    /// Where the card can stand.
-    enum Place: String, Codable, CaseIterable { case home, club, vote, messages }
+    /// Where the card can stand. In a conversation with a friend it's a slim banner.
+    enum Place: String, Codable, CaseIterable { case home, club, vote, chat }
 
     static let mostTimes = 2
     static let daysUp = 3
@@ -34,7 +35,7 @@ struct PushAsk: Codable, Equatable {
     func shows(at here: Place, now: Date = Date(), calendar: Calendar = .current) -> Bool {
         let ask = settled(now: now, calendar: calendar)
         guard ask.noes < Self.mostTimes else { return false }
-        if let place = ask.place { return place == here }
+        if let place = ask.place { return place == here || place == .home }
         if let lastNo = ask.lastNo, now.timeIntervalSince(lastNo) < Self.rest { return false }
         return ask.noes == 0 || here != .home
     }
@@ -43,8 +44,10 @@ struct PushAsk: Codable, Equatable {
     mutating func seen(at here: Place, now: Date = Date(), calendar: Calendar = .current) {
         guard shows(at: here, now: now, calendar: calendar) else { return }
         self = settled(now: now, calendar: calendar)
-        if let lastSeen, place != nil, calendar.isDate(lastSeen, inSameDayAs: now) { return }
-        (place, days, lastSeen) = (here, days + 1, now)
+        // Moving on from Home isn't a new card: its days go on counting.
+        place = here
+        if let lastSeen, calendar.isDate(lastSeen, inSameDayAs: now) { return }
+        (days, lastSeen) = (days + 1, now)
     }
 
     mutating func notNow(at now: Date = Date()) {
