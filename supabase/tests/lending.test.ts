@@ -252,6 +252,22 @@ describe("the owner comes first", () => {
     expect((await friends(dee, book))[0].state).toBe("home");
   });
 
+  it("can take back a not now, for a few minutes, and the friend keeps their place in line", async () => {
+    const undo = (user: string, loan: string) => db.as(user, (q) => q("select public.undo_loan_not_now($1)", [loan]));
+    const [{ id }] = await borrowing(dee);
+    const line = (await lending(owner, book))[0].waiting.map((w) => w.id);
+    await answer(owner, id, false);
+    await expect(undo(dee, id)).rejects.toThrow(/loan_no_request/); // the owner's call
+    await undo(owner, id);
+    expect((await lending(owner, book))[0].waiting.map((w) => w.id)).toEqual(line);
+    await expect(undo(owner, id)).rejects.toThrow(/loan_no_request/); // nothing to take back
+
+    await answer(owner, id, false);
+    await db.admin("update public.book_loans set answered_at = now() - interval '11 minutes' where id = $1", [id]);
+    await expect(undo(owner, id)).rejects.toThrow(/loan_no_request/);
+    await db.admin("update public.book_loans set status = 'asked', answered_at = null where id = $1", [id]);
+  });
+
   it("can say not now, quietly", async () => {
     const [{ id }] = await borrowing(dee);
     const before = await kinds(dee);

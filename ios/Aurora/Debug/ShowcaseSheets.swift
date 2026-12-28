@@ -73,7 +73,7 @@ enum ShowcaseSheets {
         case "topshelf": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.topShelf)))
         case "yearcolor": ShareCardSheet(api: api, request: ShareCard.Request(.yearColor(2026)))
         case "clubfinish": ShareCardSheet(api: api, request: ShareCard.Request(.clubFinish(clubBookId: UUID(), bookId: entry.bookId, clubName: "The Night Owls")))
-        case "pick": WithShelf(api: api) { PickVoteSheet(api: api) }
+        case "pick": WithShelf(api: api) { PickVoteSheet(api: api) { _ in } }
         case "librarycard": LibraryCardSheet(api: api, username: "wren")
         case "readingmatch": ReadingMatchSheet(api: api, friendId: UUID())
         case "checkoutcard": LibraryCardSheet(api: api, username: "wren", side: .back)

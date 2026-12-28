@@ -295,6 +295,7 @@ describe("every function that reads past the tables' rules", () => {
       "start_pick_vote", // refuses a private copy; pick_vote leaves off one made private later
       "start_reading_timer",
       "undo_import",
+      "undo_loan_not_now", // the caller's copy, locked while a request for it is put back
       "use_import_original",
       "viewer_position",
     ],

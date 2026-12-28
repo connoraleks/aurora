@@ -1263,7 +1263,7 @@ struct BookDetailView: View {
 
     /// The Library, showing only the books that carry the tag.
     private func openTag(_ tag: String) {
-        links.pending = .libraryTag(tag)
+        links.go(.libraryTag(tag))
     }
 
     private func undo(_ event: ProgressEvent) {

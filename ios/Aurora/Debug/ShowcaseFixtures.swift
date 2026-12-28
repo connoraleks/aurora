@@ -1445,6 +1445,8 @@ enum ShowcaseFixtures {
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")
+        // `-showcaseHome suggestions` for something in it.
+        case "discover": return .discover
         case "lending": return .notification("friends/lending")
         // These two need `-showcaseHome lending`: a friend's book you have, and your Lending shelf.
         case "book-borrowed": return .notification("books/\(s(rivers))")
@@ -1500,6 +1502,36 @@ enum ShowcaseFixtures {
         }
         store["my_lending"] = rows
         return rows
+    }
+
+    /// An invite declined or a request answered "Not now", and Undo for both. `-showcaseHome
+    /// invited`: a club invite waits.
+    static func answer(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> Any? {
+        switch name {
+        case "my_club_invites":
+            return Showcase.homeState.contains("invited") && store["invite_declined"] == nil ? [[
+                "id": s(id(1710)), "club_id": s(id(1711)), "club_name": "The Paper Boats", "club_description": "Short books, long walks.", "member_count": 5,
+                "current_book_title": "Hollow Pines", "current_book_cover": NSNull(), "inviter_name": "Priya", "inviter_username": "priya",
+            ] as [String: Any]] : [[String: Any]]()
+        case "respond_to_club_invite" where params["p_accept"] as? Bool == false:
+            store["invite_declined"] = [[:]]
+            return s(id(1711))
+        case "undo_decline_club_invite":
+            store["invite_declined"] = nil
+            return NSNull()
+        case "answer_loan_request" where params["p_lend"] as? Bool == false:
+            let loan = (params["p_loan"] as? String)?.lowercased()
+            let rows = store["my_lending"] ?? (lends ? myLending : [])
+            store["my_lending_before"] = rows
+            store["my_lending"] = rows.map { row in
+                row.merging(["waiting": (row["waiting"] as? [[String: Any]] ?? []).filter { $0["id"] as? String != loan }]) { $1 }
+            }
+            return NSNull()
+        case "undo_loan_not_now":
+            store["my_lending"] = store["my_lending_before"]
+            return NSNull()
+        default: return nil
+        }
     }
 
     static var myLending: [[String: Any]] {

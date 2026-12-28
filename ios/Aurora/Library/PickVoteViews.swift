@@ -4,8 +4,9 @@ import SwiftUI
 /// /shelf/discover/ask. Friends vote on the website, with or without an account.
 struct PickVoteSheet: View {
     let api: AuroraAPI
+    /// A book in the vote was tapped: the page this sheet is over opens it, so Back leads here.
+    let openBook: (UUID) -> Void
     @Environment(ShelfModel.self) private var shelf
-    @Environment(DeepLinks.self) private var links
     @Environment(\.dismiss) private var dismiss
     @State private var vote: PickVote?
     @State private var phase = Phase.loading
@@ -197,7 +198,7 @@ struct PickVoteSheet: View {
         let votes = item.votes ?? 0
         return Button {
             dismiss()
-            links.pending = .book(item.id)
+            openBook(item.id)
         } label: {
             HStack(spacing: 14) {
                 BookCoverView(title: item.book.title, author: item.book.authors.first, url: item.book.coverUrl.flatMap(URL.init(string:)), width: 48)
@@ -250,6 +251,7 @@ struct PickVoteSheet: View {
 /// Nothing at all until it's known that votes work (the website's PickVoteCallout).
 struct PickVoteCallout: View {
     let api: AuroraAPI
+    let openBook: (UUID) -> Void
     @State private var ready = false
     @State private var open: PickVote?
     @State private var asking = false
@@ -275,7 +277,7 @@ struct PickVoteCallout: View {
             }
         }
         .task { await load() }
-        .sheet(isPresented: $asking, onDismiss: { Task { await load() } }) { PickVoteSheet(api: api) }
+        .sheet(isPresented: $asking, onDismiss: { Task { await load() } }) { PickVoteSheet(api: api, openBook: openBook) }
     }
 
     private func load() async {

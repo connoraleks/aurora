@@ -219,7 +219,7 @@ struct ClubsView: View {
         if let list = try? await api.myClubInvites() { invites = list }
     }
 
-    /// Join opens the club; Decline just clears the invite.
+    /// Join opens the club; Decline clears the invite, with Undo for a few seconds.
     private func respond(_ invite: MyClubInvite, accept: Bool) {
         answering = invite.id
         Task {
@@ -229,6 +229,12 @@ struct ClubsView: View {
                 if accept {
                     await load()
                     path.append(ClubRoute.club(invite.clubId))
+                } else {
+                    ShelfUndo.shared.show(AuroraAPI.declinedNote(invite.clubName)) {
+                        try await api.undoDeclineClubInvite(invite.id)
+                        await loadInvites()
+                        await notifications?.refresh()
+                    }
                 }
             } catch {
                 self.error = (error as? SocialError)?.errorDescription ?? "Something went wrong. Try again."

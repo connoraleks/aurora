@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { addToLibrary, chooseBook, expect, joinByLink, logPage, pickBook, startClub, test } from "./readers";
+import { addToLibrary, befriend, chooseBook, expect, joinByLink, logPage, pickBook, startClub, test } from "./readers";
 
 /** With two books nominated: opening voting asks first. */
 async function openVoting(admin: Page) {
@@ -335,4 +335,21 @@ test("the club chat says when a meeting is now, and that it was canceled", async
   await page.goto(chat);
   await expect(line).toContainText("scheduled Part one, now canceled");
   await expect(line).toHaveAttribute("href", `${club}/meetings`);
+});
+
+test("an invite declined by mistake can be taken back, then accepted", async ({ reader }) => {
+  const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
+  await befriend(robin, sage);
+  const club = await startClub(robin, "Early Birds");
+  await robin.goto(`${club}/people`);
+  await robin.getByRole("listitem").filter({ hasText: "Sage Tester" }).getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(robin.getByRole("heading", { name: "Waiting for an answer" })).toBeVisible();
+
+  await sage.goto("/clubs");
+  await sage.getByRole("button", { name: "Decline" }).click();
+  await expect(sage.getByText("Declined. Early Birds can invite you again in a week.")).toBeVisible();
+  await expect(sage.getByRole("button", { name: "Decline" })).toHaveCount(0);
+  await sage.getByRole("button", { name: "Undo" }).click();
+  await sage.getByRole("button", { name: "Join", exact: true }).first().click();
+  await expect(sage).toHaveURL(new RegExp(`${club}$`));
 });

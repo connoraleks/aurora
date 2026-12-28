@@ -64,8 +64,7 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Log progress"].waitForNonExistence(timeout: 20), "the log sheet stayed open")
         XCTAssertTrue(text("Finished. Nice one!").waitForExistence(timeout: 20), "finishing says nothing")
         keepPicture("finish-undo")
-        // The note is one element for VoiceOver, with Undo at its end.
-        text("Undo").coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        tapUndo()
         // Back where the reader was, and reading it again.
         XCTAssertTrue(app.buttons["Status: Reading"].firstMatch.waitForExistence(timeout: 20), "the book stayed in Read")
         XCTAssertTrue(text("42%").waitForExistence(timeout: 20), "the reader's place didn't come back")
@@ -605,6 +604,60 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Update my vote"].waitForExistence(timeout: 20))
     }
 
+    func testTakeBackADeclinedClubInvite() {
+        open("social", ["-showcaseHome", "invited"])
+        let decline = app.buttons["Decline"].firstMatch
+        reach(decline)
+        decline.tap()
+        XCTAssertTrue(text("The Paper Boats can invite you again in a week").waitForExistence(timeout: 20), "declining says nothing")
+        XCTAssertTrue(decline.waitForNonExistence(timeout: 20))
+        keepPicture("invite-declined")
+        tapUndo()
+        XCTAssertTrue(decline.waitForExistence(timeout: 20), "the invite didn't come back")
+    }
+
+    func testTakeBackNotNowToAFriendWhoAsked() {
+        open("friends", ["-showcaseHome", "lending"])
+        let notNow = app.buttons["Not now: Salt and Starlight"].firstMatch
+        reach(notNow)
+        notNow.tap()
+        XCTAssertTrue(text("They can ask again in two weeks").waitForExistence(timeout: 20), "Not now says nothing")
+        XCTAssertTrue(notNow.waitForNonExistence(timeout: 20))
+        keepPicture("loan-not-now")
+        tapUndo()
+        XCTAssertTrue(notNow.waitForExistence(timeout: 20), "the request didn't come back")
+    }
+
+    func testTakeBackNotInterested() {
+        open("discover", ["-showcaseHome", "suggestions"])
+        let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "More options for ")).firstMatch
+        reach(options)
+        let book = options.label
+        options.tap()
+        let never = app.buttons["Not interested"].firstMatch
+        XCTAssertTrue(never.waitForExistence(timeout: 20))
+        never.tap()
+        XCTAssertTrue(text("It won't be suggested again").waitForExistence(timeout: 20), "Not interested says nothing")
+        XCTAssertTrue(app.buttons[book].waitForNonExistence(timeout: 20))
+        keepPicture("not-interested")
+        tapUndo()
+        XCTAssertTrue(app.buttons[book].firstMatch.waitForExistence(timeout: 20), "the suggestion didn't come back")
+    }
+
+    /// Home's cheers open in Social, which offers the way back.
+    func testALinkToAnotherTabHasAWayBack() {
+        open("home")
+        let cheers = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " cheered ")).firstMatch
+        reach(cheers)
+        cheers.tap()
+        let back = app.buttons["Back to Home"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 20), "there's no way back to Home")
+        keepPicture("back-to-home")
+        back.tap()
+        XCTAssertTrue(cheers.waitForExistence(timeout: 20))
+        XCTAssertTrue(back.waitForNonExistence(timeout: 20))
+    }
+
     func testShowSpoilersAndHideThemAgain() {
         open("discussion")
         let show = app.buttons["Show everything"].firstMatch
@@ -746,6 +799,11 @@ final class ClickThroughTests: XCTestCase {
 
     private func text(_ words: String) -> XCUIElement {
         app.text(words)
+    }
+
+    /// The note at the foot is one element for VoiceOver, with Undo at its end.
+    private func tapUndo() {
+        text("Undo").coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
     }
 
     /// Waits for it, then scrolls down until it can be tapped.

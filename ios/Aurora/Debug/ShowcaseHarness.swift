@@ -466,6 +466,11 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, point.map { json($0) } ?? Data("null".utf8), [:])
             }
+            // Answers that can be taken back: a club invite and a friend asking for a book.
+            if let value = lock.withLock({ ShowcaseFixtures.answer(name, params: params, store: &store) }) {
+                log("RPC \(name) ok")
+                return (200, value is NSNull ? Data("null".utf8) : json(value), [:])
+            }
             // Your lending shelf, kept as you change it.
             if name == "my_lending" || name == "set_lending" {
                 let rows = lock.withLock { ShowcaseFixtures.lending(name, params: params, store: &store) }
