@@ -1,0 +1,96 @@
+import XCTest
+@testable import Aurora
+
+/// The book vote's words. Same cases as src/domain/book-vote.test.ts.
+final class BookVoteTests: XCTestCase {
+    private let robin = BookVote.Member(id: UUID(), name: "Robin Hale", isAdmin: true)
+    private let sage = BookVote.Member(id: UUID(), name: "Sage Moss", isAdmin: false)
+    private let priya = BookVote.Member(id: UUID(), name: "Priya Nair", isAdmin: false)
+    private let leo = BookVote.Member(id: UUID(), name: "Leo Park", isAdmin: false)
+    private var club: [BookVote.Member] { [robin, sage, priya] }
+
+    private func by(_ who: UUID?, club fromOverlap: Bool = false) -> Nomination {
+        let book = BookSummary(id: UUID(), title: "Glass Harbor", authors: ["A. Writer"], coverUrl: nil)
+        return Nomination(id: UUID(), bookId: book.id, nominatedBy: who, fromOverlap: fromOverlap, pitch: nil, book: book, nominator: nil)
+    }
+
+    func testCountsPeopleNotBooks() {
+        // Not the club's own books, and nobody who left.
+        let (done, waiting) = BookVote.nominators(club, [by(robin.id), by(robin.id), by(sage.id, club: true), by(UUID()), by(nil)])
+        XCTAssertEqual(done, [robin])
+        XCTAssertEqual(waiting, [sage, priya])
+    }
+
+    func testNamesOneOrTwoItIsWaitingOn() {
+        XCTAssertEqual(BookVote.nominatedLine(club, [by(robin.id), by(sage.id)], me: robin.id), "2 of 3 have nominated. Waiting on Priya.")
+        XCTAssertEqual(BookVote.nominatedLine(club, [by(robin.id)], me: priya.id), "1 of 3 has nominated. Waiting on Sage and you.")
+        XCTAssertEqual(BookVote.nominatedLine(club + [leo], [by(robin.id)], me: robin.id), "1 of 4 has nominated.")
+        XCTAssertEqual(BookVote.nominatedLine(club, [], me: robin.id), "Nobody has nominated yet.")
+        XCTAssertEqual(BookVote.nominatedLine(club, club.map { by($0.id) }, me: robin.id), "Everyone has nominated.")
+    }
+
+    func testSaysWhoOpensVoting() {
+        func admin(_ m: BookVote.Member) -> BookVote.Member { .init(id: m.id, name: m.name, isAdmin: true) }
+        XCTAssertEqual(BookVote.nominatingHelp(perMember: 2, club, me: sage.id), "Suggest up to 2 books. Voting starts when Robin opens it.")
+        XCTAssertEqual(BookVote.nominatingHelp(perMember: 1, [robin, admin(sage), priya], me: priya.id), "Suggest up to 1 book. Voting starts when Robin or Sage opens it.")
+        XCTAssertEqual(BookVote.nominatingHelp(perMember: 2, club, me: robin.id), "Suggest up to 2 books. Open voting when everyone's had a turn.")
+        XCTAssertEqual(BookVote.nominatingHelp(perMember: 2, [robin, admin(sage), admin(leo)], me: priya.id), "Suggest up to 2 books. Voting starts when an admin opens it.")
+    }
+
+    func testAsksBeforeVotingOpens() {
+        let back = "Nobody can add books while voting is open, but you can go back to nominations."
+        let three = BookVote.openVoting(club, [by(robin.id), by(sage.id), by(robin.id)], me: robin.id)
+        XCTAssertEqual(three.question, "Open voting on these 3 books?")
+        XCTAssertEqual(three.detail, "Priya hasn't nominated yet. \(back)")
+        let one = BookVote.openVoting(club, [by(priya.id)], me: robin.id)
+        XCTAssertEqual(one.question, "Open voting on this one book?")
+        XCTAssertEqual(one.detail, "You and Sage haven't nominated yet. \(back)")
+        XCTAssertEqual(BookVote.openVoting(club, [by(sage.id), by(priya.id)], me: robin.id).detail, "You haven't nominated yet. \(back)")
+        XCTAssertEqual(BookVote.openVoting(club + [leo], [by(robin.id)], me: robin.id).detail, "3 people haven't nominated yet. \(back)")
+        XCTAssertEqual(BookVote.openVoting(club, club.map { by($0.id) }, me: robin.id).detail, back)
+    }
+
+    func testCountsVotes() {
+        XCTAssertEqual((0 ... 4).map { BookVote.votedLine($0, of: 3) },
+                       ["Nobody has voted yet.", "1 of 3 has voted.", "2 of 3 have voted.", "Everyone has voted.", "Everyone has voted."])
+        XCTAssertEqual(BookVote.backDetail(voted: 0), "The books stay, and everyone can add more.")
+        XCTAssertEqual(BookVote.backDetail(voted: 1), "The books stay, and everyone can add more. The 1 vote so far is cleared, since the books can change.")
+        XCTAssertTrue(BookVote.backDetail(voted: 2).contains("The 2 votes so far are cleared"))
+    }
+
+    func testSaysWhyAVoteWasntSaved() {
+        XCTAssertEqual(BookVote.ballotError("22023"), "The books changed. Check the list, then vote again.")
+        XCTAssertEqual(BookVote.ballotError("42501"), "Voting isn't open right now.")
+        XCTAssertEqual(BookVote.ballotError(nil), "Couldn't save your vote. Try again.")
+    }
+
+    func testSaysHowTheBookWasPickedAndWhereItWent() {
+        XCTAssertEqual(BookVote.winnerLine(ballots: 3, nominations: 3, place: "upcoming"), "3 people voted. It's in the club's Up next.")
+        XCTAssertEqual(BookVote.winnerLine(ballots: 1, nominations: 3, place: "current"), "1 person voted. The club is reading it now.")
+        XCTAssertEqual(BookVote.winnerLine(ballots: 0, nominations: 1, place: nil), "Chosen without a vote.")
+        XCTAssertEqual(BookVote.winnerLine(ballots: 0, nominations: 2, place: nil), "Closed before anyone voted.")
+    }
+
+    func testLeadsWithTheWinnerForAWeek() throws {
+        let now = try XCTUnwrap(Timestamp.date("2026-12-27T12:00:00Z"))
+        XCTAssertTrue(BookVote.justClosed("2026-12-21T12:00:00Z", now: now))
+        XCTAssertFalse(BookVote.justClosed("2026-12-20T11:00:00Z", now: now))
+        XCTAssertFalse(BookVote.justClosed(nil, now: now))
+    }
+
+    func testSaysAnAdminTookYourBookOut() throws {
+        func notice(_ kind: String, _ data: String) throws -> AppNotification {
+            let row = """
+            {"id":"00000000-0000-4000-8000-000000000001","kind":"\(kind)","club_id":"00000000-0000-4000-8000-000000000002","subject_id":null,
+             "data":\(data),"created_at":"2026-12-27T12:00:00Z","updated_at":"2026-12-27T12:00:00Z","read_at":null}
+            """
+            return try JSONDecoder().decode(AppNotification.self, from: Data(row.utf8))
+        }
+        let who = #""actor_name":"Robin","club_name":"Early Birds","book_title":"Glass Harbor","round_title":"Spring pick""#
+        let open = try notice("nomination_removed", "{\(who),\"round_status\":\"nominating\"}")
+        XCTAssertEqual(open.text().title, "Robin removed Glass Harbor from the vote in Early Birds")
+        XCTAssertEqual(open.text().body, "You can nominate another book.")
+        XCTAssertEqual(try notice("nomination_removed", "{\(who),\"round_status\":\"voting\"}").text().body, "Spring pick")
+        XCTAssertEqual(try notice("round_nominating", "{\"club_name\":\"Early Birds\",\"reopened\":true}").text().title, "Nominations are open again in Early Birds")
+    }
+}

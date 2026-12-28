@@ -25,6 +25,7 @@ export const NOTIFICATION_KINDS = [
   "meeting_reminder",
   "round_nominating",
   "round_voting",
+  "nomination_removed",
   "poll",
   "club_read",
   "member_joined",
@@ -182,6 +183,10 @@ export interface NotificationData {
   location?: string | null;
   round_title?: string;
   nominations_per_member?: number;
+  /** An admin went back from voting to nominations. */
+  reopened?: boolean;
+  /** A removed nomination: whether another book can go in ("nominating") or not. */
+  round_status?: string;
   question?: string;
   status?: string;
   from_vote?: boolean;
@@ -386,13 +391,19 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
     case "round_nominating": {
       const per = d.nominations_per_member;
       return {
-        title: `Nominations are open in ${club}`,
+        title: `Nominations are open${d.reopened ? " again" : ""} in ${club}`,
         body: `${d.round_title ?? "Next book"}${per ? `: suggest up to ${per} book${per === 1 ? "" : "s"}` : ""}`,
         href: `${clubPath}/vote`,
       };
     }
     case "round_voting":
       return { title: `Voting is open in ${club}`, body: d.round_title ?? null, href: `${clubPath}/vote` };
+    case "nomination_removed":
+      return {
+        title: `${actor} removed ${book} from the vote in ${club}`,
+        body: d.round_status === "nominating" ? "You can nominate another book." : (d.round_title ?? null),
+        href: `${clubPath}/vote`,
+      };
     case "poll":
       return { title: `${actor} started a poll in ${club}`, body: d.question ? displayText(d.question, filter) : null, href: `${clubPath}/polls` };
     case "club_read": {

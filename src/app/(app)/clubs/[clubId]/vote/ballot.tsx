@@ -23,20 +23,19 @@ export function Ballot({
   initial: string[] | null;
 }) {
   const known = new Set(nominations.map((n) => n.id));
-  const [ranked, setRanked] = useState<string[]>(() =>
-    (initial ?? nominations.map((n) => n.id)).filter((id) => known.has(id)),
-  );
+  const [order, setRanked] = useState<string[]>(() => initial ?? nominations.map((n) => n.id));
+  // The books can change under an open ballot (an admin goes back to nominations and returns).
+  const ranked = order.filter((id) => known.has(id));
   const [state, action, pending] = useActionState<ActivityFormState, FormData>(castBallotAction, {});
   const byId = new Map(nominations.map((n) => [n.id, n]));
   const unranked = nominations.filter((n) => !ranked.includes(n.id));
 
-  const move = (index: number, delta: number) =>
-    setRanked((list) => {
-      const next = [...list];
-      const [item] = next.splice(index, 1);
-      next.splice(index + delta, 0, item);
-      return next;
-    });
+  const move = (index: number, delta: number) => {
+    const next = [...ranked];
+    const [item] = next.splice(index, 1);
+    next.splice(index + delta, 0, item);
+    setRanked(next);
+  };
 
   return (
     <form action={action} className="flex flex-col gap-4">
@@ -48,23 +47,23 @@ export function Ballot({
         {ranked.map((id, i) => {
           const n = byId.get(id)!;
           return (
-            <li key={id} className="flex items-center gap-3 rounded-md border border-line bg-surface p-2">
+            <li key={id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-surface p-2">
               <span className="w-6 text-center font-display text-lg font-semibold text-accent">{i + 1}</span>
               {/* A new tab: leaving this page would drop a ranking that isn't submitted yet. */}
               <a
                 href={`/books/${n.book.id}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex min-w-0 flex-1 items-center gap-3 hover:text-accent"
+                className="row-words flex items-center gap-3 hover:text-accent"
               >
                 <BookCover title={n.book.title} authors={n.book.authors} src={n.book.cover_url} className="w-8" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium">{n.book.title}</span>
+                  <span className="line-clamp-2 text-sm font-medium">{n.book.title}</span>
                   <span className="truncate text-xs text-ink-muted">{n.book.authors.join(", ")}</span>
                 </span>
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
-              <span className="flex">
+              <span className="ml-auto flex">
                 <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${n.book.title} up`}>
                   ↑
                 </Button>

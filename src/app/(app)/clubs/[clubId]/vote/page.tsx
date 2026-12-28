@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { PersonLink } from "@/components/person-link";
 import { BookCoverLink } from "@/components/book-links";
 import { AskFirstButton } from "@/components/ui/ask-first";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,52 +14,43 @@ import { ClubShareHeader } from "@/components/club-share";
 import { WishedBook } from "@/components/wished-book";
 import { sharesOn, type ClubShowing } from "@/domain/club-showing";
 import {
+  BACK_QUESTION,
+  backDetail,
+  justClosed,
+  nominatedLine,
+  nominatingHelp,
+  nominators,
+  openVotingQuestion,
+  votedLine,
+  VOTING_HELP,
+  winnerLine,
+  type VoteMember,
+} from "@/domain/book-vote";
+import {
   getClub,
   getRoundDetail,
   getRounds,
   getVoteWishes,
   type ClubDetail,
+  type NominationRow,
   type RoundDetail,
   type WishlistOverlap,
 } from "@/lib/data";
 import { getClubShowing } from "@/lib/club-showing";
 import { getViewer } from "@/lib/supabase/server";
-import { advanceRoundAction, cancelRoundAction, withdrawNominationAction } from "./actions";
+import { advanceRoundAction, cancelRoundAction, reopenNominationsAction, withdrawNominationAction } from "./actions";
 import { Ballot } from "./ballot";
 import { ChooseFromWishlists, WishedBooks, WishlistsLink } from "./from-wishlists";
-import { OpenVotingButton, StartRoundForm } from "./round-controls";
+import { StartRoundForm } from "./round-controls";
+import { VoteSteps } from "./steps";
 import { z } from "zod";
 
 export const metadata: Metadata = { title: "Vote" };
 
-const STATUS_COPY = {
-  nominating: {
-    badge: "Nominating",
-    help: "Suggest books for the club. When everyone's had a say, an admin opens voting.",
-  },
-  voting: { badge: "Voting", help: "Rank the books, favorite first. Results stay hidden until the round closes." },
-  closed: { badge: "Closed", help: "" },
-} as const;
+type VotePerson = VoteMember & { src?: string | null };
 
 function Results({ detail }: { detail: RoundDetail }) {
   const byId = new Map(detail.nominations.map((n) => [n.id, n]));
-  const chosen = detail.nominations.find((n) => n.book_id === detail.round.winner_book_id);
-  // Closed with no votes: there are no points or places to show. On its own, an admin chose it.
-  if (chosen && detail.results[0]?.ballots === 0) {
-    return (
-      <div className="flex items-center gap-3">
-        <BookCoverLink book={chosen.book} className="w-10" />
-        <span className="flex min-w-0 flex-col gap-1">
-          <Link href={`/books/${chosen.book.id}`} className="font-medium hover:text-accent">
-            {chosen.book.title}
-          </Link>
-          <span className="text-sm text-ink-muted">
-            {detail.nominations.length === 1 ? "Chosen without a vote" : "Closed before anyone voted"}
-          </span>
-        </span>
-      </div>
-    );
-  }
   const max = Math.max(1, ...detail.results.map((r) => r.points));
   return (
     <ol className="flex flex-col gap-3">
@@ -70,18 +62,16 @@ function Results({ detail }: { detail: RoundDetail }) {
             <span className="w-5 text-sm text-ink-faint">{i + 1}</span>
             <BookCoverLink book={n.book} className="w-8" />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="flex items-center gap-2 text-sm font-medium">
-                <Link href={`/books/${n.book.id}`} className="hover:text-accent">
-                  {n.book.title}
-                </Link>
-                {i === 0 && <Badge tone="success">Winner</Badge>}
-              </span>
+              <Link href={`/books/${n.book.id}`} className="text-sm font-medium hover:text-accent">
+                {n.book.title}
+              </Link>
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
                 <span className="bg-aurora block h-full rounded-full" style={{ width: `${(r.points / max) * 100}%` }} />
               </span>
-            </span>
-            <span className="text-xs text-ink-muted tabular-nums">
-              {r.points} pts · {r.first_place} first
+              <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted tabular-nums">
+                {i === 0 && <Badge tone="success">Winner</Badge>}
+                {r.points} pts · {r.first_place} first
+              </span>
             </span>
           </li>
         );
@@ -96,30 +86,75 @@ function Results({ detail }: { detail: RoundDetail }) {
   );
 }
 
-/** The open round's name and stage, with "Share" for whoever may show it to people outside the club. */
-function RoundHeader({ club, round, showing }: { club: ClubDetail; round: RoundDetail["round"]; showing: ClubShowing | null }) {
-  const stage = STATUS_COPY[round.status];
-  if (showing && sharesOn("vote", showing)) {
+/** The round that ended last: what won, how, and where it went. Lit as the last step while it's news. */
+function LastRound({ detail, club, isNew }: { detail: RoundDetail; club: ClubDetail; isNew: boolean }) {
+  const { round, nominations, results } = detail;
+  const chosen = nominations.find((n) => n.book_id === round.winner_book_id);
+  const ballots = results[0]?.ballots ?? 0;
+  if (!chosen) {
     return (
-      <ClubShareHeader clubId={club.id} clubName={club.name} showing={showing}>
-        <div className="flex min-w-0 flex-col items-start gap-1">
-          <CardTitle>{round.title}</CardTitle>
-          <p className="text-sm text-ink-muted">{stage.help}</p>
-          <Badge tone="accent" className="mt-1">
-            {stage.badge}
-          </Badge>
-        </div>
-      </ClubShareHeader>
+      <Card>
+        <CardHeader>
+          <CardTitle>Last round: {round.title}</CardTitle>
+        </CardHeader>
+        <CardBody>
+          <p className="text-sm text-ink-muted">No votes were cast.</p>
+        </CardBody>
+      </Card>
     );
   }
+  const place = club.currentBooks.find((b) => b.book.id === chosen.book_id)?.status;
   return (
-    <CardHeader>
-      <div className="flex flex-col gap-1">
-        <CardTitle>{round.title}</CardTitle>
-        <p className="text-sm text-ink-muted">{stage.help}</p>
+    <Card>
+      <CardHeader>
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          {isNew && <VoteSteps status="closed" />}
+          <div className="flex flex-col gap-1">
+            <CardTitle>{isNew ? (ballots > 0 ? `${chosen.book.title} won` : `${chosen.book.title} is next`) : `Last round: ${round.title}`}</CardTitle>
+            <p className="text-sm text-ink-muted">
+              {isNew && `${round.title}. `}
+              {winnerLine({ ballots, nominations: nominations.length, place })}
+            </p>
+          </div>
+        </div>
+      </CardHeader>
+      <CardBody>
+        {ballots > 0 ? (
+          <Results detail={detail} />
+        ) : (
+          <div className="flex items-center gap-3">
+            <BookCoverLink book={chosen.book} className="w-10" />
+            <Link href={`/books/${chosen.book.id}`} className="font-medium hover:text-accent">
+              {chosen.book.title}
+            </Link>
+          </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+/** The open round: its step, its name and what to do now, with "Share" for whoever may show it to people outside the club. */
+function RoundHeader({ club, round, help, showing }: { club: ClubDetail; round: RoundDetail["round"]; help: string; showing: ClubShowing | null }) {
+  const title = (
+    <div className="flex min-w-0 flex-col gap-1">
+      <CardTitle>{round.title}</CardTitle>
+      <p className="text-sm text-ink-muted">{help}</p>
+    </div>
+  );
+  return (
+    <>
+      <div className="px-card pt-card">
+        <VoteSteps status={round.status} />
       </div>
-      <Badge tone="accent">{stage.badge}</Badge>
-    </CardHeader>
+      {showing && sharesOn("vote", showing) ? (
+        <ClubShareHeader clubId={club.id} clubName={club.name} showing={showing}>
+          {title}
+        </ClubShareHeader>
+      ) : (
+        <CardHeader>{title}</CardHeader>
+      )}
+    </>
   );
 }
 
@@ -183,6 +218,21 @@ function NoRound({
   );
 }
 
+/** Who has nominated, faces lit, and who it's waiting on. */
+function Turns({ people, nominations, me }: { people: VotePerson[]; nominations: NominationRow[]; me: string | undefined }) {
+  const { done, waiting } = nominators(people, nominations);
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex shrink-0 gap-1" aria-hidden>
+        {[...done, ...waiting].slice(0, 6).map((p) => (
+          <Avatar key={p.id} name={p.name} src={p.src} size="sm" className={done.includes(p) ? "" : "opacity-35"} />
+        ))}
+      </span>
+      <span className="text-sm text-ink-muted">{nominatedLine(people, nominations, me)}</span>
+    </div>
+  );
+}
+
 export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vote">) {
   const { clubId } = await params;
   // A malformed id would make the list queries throw (500) before the club check runs.
@@ -206,6 +256,8 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
     openDetail?.nominations.filter((n) => n.nominated_by === viewer?.id && !n.from_overlap).length ?? 0;
   const perMember = openDetail?.round.nominations_per_member ?? 0;
   const canNominate = myNominations < perMember;
+  const people = club.members.map((m) => ({ id: m.user_id, name: m.profile?.display_name ?? "Member", src: m.profile?.avatar_url, isAdmin: m.role !== "member" }));
+  const winnerLeads = !openDetail && !!lastDetail?.round.winner_book_id && justClosed(lastDetail.round.closed_at);
 
   return (
     <>
@@ -215,11 +267,17 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
         description="Nominate, rank, and let the count decide."
       />
       <div className="flex flex-col gap-6">
+        {lastDetail && winnerLeads && <LastRound detail={lastDetail} club={club} isNew />}
         {!openDetail ? (
           <NoRound club={club} isAdmin={isAdmin} books={books} lists={lists.length} mine={mine} />
         ) : (
           <Card>
-            <RoundHeader club={club} round={openDetail.round} showing={showing} />
+            <RoundHeader
+              club={club}
+              round={openDetail.round}
+              help={openDetail.round.status === "voting" ? VOTING_HELP : nominatingHelp(perMember, people, viewer?.id)}
+              showing={showing}
+            />
             <CardBody className="flex flex-col gap-6">
               {openDetail.round.status === "nominating" && (
                 <>
@@ -228,20 +286,20 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                   ) : (
                     <ul className="flex flex-col divide-y divide-line">
                       {openDetail.nominations.map((n) => (
-                        <li key={n.id} className="flex flex-wrap items-center gap-3 py-3">
+                        <li key={n.id} className="flex flex-wrap items-center gap-3 py-3 [&>button]:ml-auto">
                           <BookCoverLink book={n.book} className="w-10" />
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <Link href={`/books/${n.book.id}`} className="truncate font-medium hover:text-accent">
+                          <span className="row-words flex flex-col">
+                            <Link href={`/books/${n.book.id}`} className="line-clamp-2 font-medium hover:text-accent">
                               {n.book.title}
                             </Link>
-                            <span className="truncate text-sm text-ink-muted">
-                              {n.book.authors.join(", ")} ·{" "}
+                            <span className="truncate text-sm text-ink-muted">{n.book.authors.join(", ")}</span>
+                            <span className="text-sm text-ink-muted">
                               {n.from_overlap ? (
                                 // Nobody's own nomination: the lists it's on put it here.
                                 (n.pitch ?? "From the wishlists")
                               ) : (
                                 <>
-                                  nominated by{" "}
+                                  Nominated by{" "}
                                   <PersonLink username={n.nominator?.username} className="tap-target">
                                     {n.nominator?.display_name ?? "a member"}
                                   </PersonLink>
@@ -253,7 +311,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                             )}
                           </span>
                           {n.nominated_by === viewer?.id && !n.from_overlap ? (
-                            <form action={withdrawNominationAction}>
+                            <form action={withdrawNominationAction} className="ml-auto">
                               <input type="hidden" name="clubId" value={club.id} />
                               <input type="hidden" name="nominationId" value={n.id} />
                               <Button type="submit" size="sm" variant="ghost" edge="end">
@@ -284,6 +342,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                       ))}
                     </ul>
                   )}
+                  <Turns people={people} nominations={openDetail.nominations} me={viewer?.id} />
                   <div className="flex flex-wrap items-center gap-3">
                     {canNominate ? (
                       <ButtonLink href={`/books/add?club=${club.id}&round=${openDetail.round.id}`} size="sm">
@@ -302,28 +361,48 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
               )}
 
               {openDetail.round.status === "voting" && (
-                <Ballot
-                  clubId={club.id}
-                  roundId={openDetail.round.id}
-                  nominations={openDetail.nominations}
-                  initial={openDetail.myBallot}
-                />
+                <>
+                  <Ballot
+                    clubId={club.id}
+                    roundId={openDetail.round.id}
+                    nominations={openDetail.nominations}
+                    initial={openDetail.myBallot}
+                  />
+                  <p className="text-sm text-ink-muted">{votedLine(openDetail.voted, people.length)}</p>
+                </>
               )}
 
               {isAdmin && (
                 <div className="flex flex-wrap items-start gap-3 border-t border-line pt-5">
                   {openDetail.round.status === "nominating" ? (
-                    <OpenVotingButton clubId={club.id} roundId={openDetail.round.id} />
-                  ) : (
                     <AskFirstButton
-                      label="Close and pick the winner"
-                      variant="primary"
-                      question="Close voting and pick the winner?"
-                      detail="Nobody can vote after this, and the winner becomes one of the club's books."
-                      confirmLabel="Close voting"
+                      label="Open voting"
+                      variant="secondary"
+                      {...openVotingQuestion(people, openDetail.nominations, viewer?.id)}
+                      confirmLabel="Open voting"
                       action={advanceRoundAction}
-                      fields={{ clubId: club.id, roundId: openDetail.round.id, from: "voting" }}
+                      fields={{ clubId: club.id, roundId: openDetail.round.id, from: "nominating" }}
                     />
+                  ) : (
+                    <>
+                      <AskFirstButton
+                        label="Close voting"
+                        variant="secondary"
+                        question="Close voting and pick the winner?"
+                        detail={`${votedLine(openDetail.voted, people.length)} Nobody can vote after this, and the winner becomes one of the club's books.`}
+                        confirmLabel="Close voting"
+                        action={advanceRoundAction}
+                        fields={{ clubId: club.id, roundId: openDetail.round.id, from: "voting" }}
+                      />
+                      <AskFirstButton
+                        label="Back to nominations"
+                        question={BACK_QUESTION}
+                        detail={backDetail(openDetail.voted)}
+                        confirmLabel="Go back"
+                        action={reopenNominationsAction}
+                        fields={{ clubId: club.id, roundId: openDetail.round.id }}
+                      />
+                    </>
                   )}
                   <AskFirstButton
                     label="Cancel round"
@@ -351,20 +430,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
           />
         )}
 
-        {lastDetail && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Last round: {lastDetail.round.title}</CardTitle>
-            </CardHeader>
-            <CardBody>
-              {lastDetail.results.length === 0 ? (
-                <p className="text-sm text-ink-muted">No votes were cast.</p>
-              ) : (
-                <Results detail={lastDetail} />
-              )}
-            </CardBody>
-          </Card>
-        )}
+        {lastDetail && !winnerLeads && <LastRound detail={lastDetail} club={club} isNew={false} />}
       </div>
     </>
   );

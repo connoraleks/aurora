@@ -33,6 +33,10 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var location: String?
         var roundTitle: String?
         var nominationsPerMember: Int?
+        /// An admin went back from voting to nominations.
+        var reopened: Bool?
+        /// A removed nomination: whether another book can go in ("nominating") or not.
+        var roundStatus: String?
         var question: String?
         var status: String?
         var fromVote: Bool?
@@ -80,7 +84,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case clubName = "club_name", bookTitle = "book_title", bookId = "book_id", clubBookId = "club_book_id"
             case commentId = "comment_id", snippet, meetingId = "meeting_id", title
             case startsAt = "starts_at", timezone, location, roundTitle = "round_title"
-            case nominationsPerMember = "nominations_per_member", question, status
+            case nominationsPerMember = "nominations_per_member", reopened, roundStatus = "round_status", question, status
             case fromVote = "from_vote", emoji, achievementKey = "achievement_key"
             case reason, subjectType = "subject_type", platform, source
             case metric, lengthDays = "length_days", result
@@ -195,9 +199,12 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return Text(title: "\(d.title ?? "A meeting") was canceled", body: meetingWhen.map { "\(club) · was \($0)" } ?? club)
         case "round_nominating":
             let per = d.nominationsPerMember.map { ": suggest up to \($0) book\($0 == 1 ? "" : "s")" } ?? ""
-            return Text(title: "Nominations are open in \(club)", body: (d.roundTitle ?? "Next book") + per)
+            return Text(title: "Nominations are open\(d.reopened == true ? " again" : "") in \(club)", body: (d.roundTitle ?? "Next book") + per)
         case "round_voting":
             return Text(title: "Voting is open in \(club)", body: d.roundTitle)
+        case "nomination_removed":
+            return Text(title: "\(actor) removed \(book) from the vote in \(club)",
+                        body: d.roundStatus == "nominating" ? "You can nominate another book." : d.roundTitle)
         case "poll":
             return Text(title: "\(actor) started a poll in \(club)", body: d.question.map { DiscussionCopy.display($0, filter: filterProfanity) })
         case "club_read":
@@ -321,7 +328,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             if let clubId, let meetingId = d.meetingId { return .club(.meeting(clubId: clubId, meetingId: meetingId)) }
         case "meeting_cancelled":
             if let clubId { return .club(.meetings(clubId)) }
-        case "round_nominating", "round_voting":
+        case "round_nominating", "round_voting", "nomination_removed":
             if let clubId { return .club(.vote(clubId)) }
         case "poll":
             if let clubId { return .club(.polls(clubId)) }

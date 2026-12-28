@@ -409,6 +409,7 @@ describe("no read-only function shows a hidden book", () => {
     annotations_since: "the caller's own highlights",
     buddy_read: "one buddy read by id, members only; see friends-and-books.test.ts",
     round_results: "a vote's tally by round id; no reader's shelf",
+    round_votes_in: "how many in a club have voted, by round id, members only; no reader's shelf",
     preview_club_invite: "a club's name and size by invite code",
     sign_in_method: "which sign-in an email uses",
     operator_feedback: "operators only",

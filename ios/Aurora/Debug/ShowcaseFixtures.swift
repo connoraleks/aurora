@@ -458,7 +458,8 @@ enum ShowcaseFixtures {
             t["book_rounds"] = [(round, "February pick", "nominating"), (last, "January pick", "closed")].enumerated().map { i, r in
                 [
                     "id": s(r.0), "club_id": s(club), "title": r.1, "status": r.2, "nominations_per_member": 2,
-                    "winner_book_id": i == 1 ? s(rivers) as Any : NSNull(), "created_at": ago(minutes: Double(60 * 24 * (4 + i * 30))), "closed_at": NSNull(),
+                    "winner_book_id": i == 1 ? s(rivers) as Any : NSNull(), "created_at": ago(minutes: Double(60 * 24 * (4 + i * 30))),
+                    "closed_at": i == 1 ? ago(minutes: 60 * 24 * 28) as Any : NSNull(),
                 ] as [String: Any]
             }
             t["round_nominations"] = [(round, tide, me, false), (round, ember, me, true), (last, rivers, me, false)].enumerated().map { i, n in
@@ -468,6 +469,15 @@ enum ShowcaseFixtures {
                     "nominator": ["username": people.first { $0.0 == n.2 }!.1, "display_name": people.first { $0.0 == n.2 }!.2],
                 ] as [String: Any]
             }
+        }
+        // `-showcaseHome sociable,winner`: voting closed an hour ago, and what won is up next.
+        if Showcase.homeState.contains("winner"), var closed = t["book_rounds"]?.first {
+            closed.merge(["status": "closed", "winner_book_id": s(ember), "closed_at": ago(minutes: 60)]) { _, new in new }
+            t["book_rounds"] = [closed]
+            t["club_books", default: []].append([
+                "id": s(id(569)), "club_id": s(club), "status": "upcoming", "book_id": s(ember), "finish_by": NSNull(),
+                "cover_url": NSNull(), "created_at": ago(minutes: 60), "book": book(ember), "club": clubRow,
+            ])
         }
         t["round_ballots"] = []
         t["polls"] = [[
@@ -700,7 +710,14 @@ enum ShowcaseFixtures {
                     "wanted_by": wanted.map(s), "wanted_count": wanted.count, "in_club": inClub, "nominated": !inClub,
                 ] as [String: Any]
             }
+        case "round_votes_in":
+            return 2
         case "round_results":
+            if Showcase.homeState.contains("winner") {
+                return [(561, ember, 10, 2), (562, salt, 8, 1), (563, orchard, 6, 1)].map { n, b, points, first in
+                    ["nomination_id": s(id(n)), "book_id": s(b), "points": points, "first_place": first, "ballots": 4] as [String: Any]
+                }
+            }
             return [["nomination_id": s(id(568)), "book_id": s(rivers), "points": 0, "first_place": 0, "ballots": 0]]
         case "club_showing":
             // What the club would show: the round's books, or Up next with `novote`. Only an admin
