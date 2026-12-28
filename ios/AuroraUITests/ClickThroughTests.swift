@@ -578,10 +578,15 @@ final class ClickThroughTests: XCTestCase {
         let oak = app.buttons["Oak"].firstMatch
         reach(oak)
         oak.tap()
+        // Dragged, not swiped: a swipe carries on, and leaves the button under the sheet's title bar,
+        // where it still counts as in reach but the bar gets the tap.
         let save = app.buttons["Save room"].firstMatch
-        reach(save)
+        for _ in 0 ..< 4 where !(save.exists && save.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         save.tap()
-        reach(text("Saved."))
+        XCTAssertTrue(text("Saved.").waitForExistence(timeout: 20), "the room wasn't saved: button \(save.frame), bar \(app.navigationBars["Club settings"].frame)")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Club settings"].waitForNonExistence(timeout: 20), "club settings stayed open")
         reach(decorate)
