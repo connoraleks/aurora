@@ -62,7 +62,7 @@ final class SetPlaceTests: XCTestCase {
         let library = LibraryStore()
         ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 0)
         defer { ShowcaseBook.unlink(in: library, keeping: false) }
-        let book = try XCTUnwrap(library.books.first { $0.title == ShowcaseFixtures.lanternTitle })
+        let book = try XCTUnwrap(library.book(id: ShowcaseBook.id))
         let model = ReaderModel(book: book, library: library, sessions: SessionLog(), api: nil)
         await model.load()
         guard case let .ready(session) = model.loadState else { return XCTFail("the book didn't open") }
@@ -100,7 +100,7 @@ final class SetPlaceTests: XCTestCase {
         let library = LibraryStore()
         ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 0)
         defer { ShowcaseBook.unlink(in: library, keeping: false) }
-        let book = try XCTUnwrap(library.books.first { $0.title == ShowcaseFixtures.lanternTitle })
+        let book = try XCTUnwrap(library.book(id: ShowcaseBook.id))
         let model = ReaderModel(book: book, library: library, sessions: SessionLog(), api: nil)
         await model.load()
         guard case let .ready(session) = model.loadState else { return XCTFail("the book didn't open") }
