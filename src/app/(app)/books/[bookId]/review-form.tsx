@@ -20,6 +20,8 @@ export interface ReviewValues {
 
 const chip = "rounded-full border px-3 py-1 text-sm font-medium capitalize transition-colors";
 
+const NOT_RATED = "Not rated";
+
 /** Half-star picker: each star has a left (half) and right (full) target. */
 export function RatingInput({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -48,7 +50,13 @@ export function RatingInput({ value, onChange }: { value: number | null; onChang
           </span>
         ))}
       </div>
-      <span className="text-sm text-ink-muted">{shown ? formatStars(shown) : "Not rated"}</span>
+      {/* As wide as its longest words whatever it says: when it grew under a pointer it moved the
+          stars away from it, which took the words back, and so on, many times a second. */}
+      <span className="grid text-sm whitespace-nowrap text-ink-muted *:[grid-area:1/1]">
+        <span>{shown ? formatStars(shown) : NOT_RATED}</span>
+        <span aria-hidden="true" className="invisible">{NOT_RATED}</span>
+        <span aria-hidden="true" className="invisible">{formatStars(9)}</span>
+      </span>
     </div>
   );
 }

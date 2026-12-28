@@ -129,3 +129,18 @@ test("a move that can't be saved says so", async ({ reader }) => {
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(box).toHaveCount(0);
 });
+
+test("the stars stay put under a pointer, whatever they say", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  await addToLibrary(page, "The Lantern Keeper");
+  await page.getByRole("button", { name: "I finished it" }).click();
+  await expect(page.getByRole("button", { name: "Status: Finished. Change" })).toBeVisible();
+  const stars = page.getByRole("radiogroup", { name: "Rating" });
+  await expect(stars).toBeVisible();
+  const left = async () => (await stars.boundingBox())!.x;
+  const before = await left();
+  for (const name of ["0.5 stars", "1 star", "4.5 stars", "5 stars"]) {
+    await page.getByRole("radio", { name: name, exact: true }).hover();
+    expect(await left(), `${name} moved them`).toBeCloseTo(before, 1);
+  }
+});

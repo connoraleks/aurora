@@ -90,11 +90,8 @@ test("a suggestion you're not interested in can be brought back", async ({ reade
   await sage.getByRole("button", { name: "I finished it" }).click();
   await expect(sage.getByRole("button", { name: "Status: Finished. Change" })).toBeVisible();
   const five = sage.getByRole("radio", { name: "5 stars", exact: true });
-  // The page is still settling in from the finish: tapped again until the stars take it.
-  await expect(async () => {
-    if ((await five.getAttribute("aria-checked")) !== "true") await five.click({ timeout: 2_000 });
-    await expect(five).toBeChecked({ timeout: 1_000 });
-  }).toPass({ timeout: 20_000 });
+  await five.click();
+  await expect(five).toBeChecked();
   await sage.waitForLoadState("networkidle");
 
   await robin.goto("/shelf/discover");
