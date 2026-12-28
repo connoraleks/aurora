@@ -10,8 +10,8 @@ data class ReadyPicture(val picture: String, val color: String)
  * device (starterPicture in src/domain/profile-picture.ts).
  */
 object StarterPicture {
-    private val pictures = listOf("worm", "cat", "owl", "fox", "dragon", "ghost", "tea", "lamp", "moon", "phones", "mushroom", "stack")
-    private val colors = listOf("brick", "amber", "moss", "teal", "blue", "plum", "rose", "ink")
+    val pictures = listOf("worm", "cat", "owl", "fox", "dragon", "ghost", "tea", "lamp", "moon", "phones", "mushroom", "stack")
+    val colors = listOf("brick", "amber", "moss", "teal", "blue", "plum", "rose", "ink")
 
     fun of(userId: String): ReadyPicture {
         var hash = 0x811c9dc5u

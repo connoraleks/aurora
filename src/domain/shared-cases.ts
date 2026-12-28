@@ -3,10 +3,11 @@ import { arrangedSections } from "./arrangement";
 import { authErrorMessage, emailSchema, type AuthAction } from "./auth";
 import type { BookcaseEntry, BookcaseStatus } from "./bookcase";
 import { addDays, dayKey, daysBetween, shortDay, weekday } from "./days";
-import { starterPicture } from "./profile-picture";
+import { PICTURE_COLORS, PROFILE_PICTURES, starterPicture } from "./profile-picture";
 import { DEFAULT_THEME, parseTheme, type PageTheme } from "./profile-space";
 import { amountPercent, percentText, reachPercent, wholePercent } from "./progress";
 import { bookShelfLabel } from "./shelf-label";
+import { HEARD_FROM } from "./signup-answers";
 import { displayNameSchema, usernameSchema } from "./usernames";
 import { counted, firstName, formatCount, listed, listedShort, possessive } from "./words";
 
@@ -248,6 +249,10 @@ export const SHARED_CASES: Record<string, SharedCases> = {
     ],
     (q) => authErrorMessage({ status: q.status ?? undefined, code: q.code, message: q.text }, q.action),
   ),
+
+  "heard-from": ask("src/domain/signup-answers.ts", ["choices"], () => HEARD_FROM.map(({ key, label }) => ({ key, label }))),
+
+  "ready-pictures": ask("src/domain/profile-picture.ts", ["pictures", "colors"], (list) => (list === "pictures" ? [...PROFILE_PICTURES] : [...PICTURE_COLORS])),
 
   "starter-picture": ask(
     "src/domain/profile-picture.ts",

@@ -26,6 +26,8 @@ tasks.test {
     // Changed answers run the tests again.
     inputs.dir(cases).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("shared.cases", cases.asFile.absolutePath)
+    // The iPhone app's words, which IPhoneWordsTest reads.
+    inputs.files(listOf("SignInErrors", "WelcomeView").map { rootProject.layout.projectDirectory.file("../ios/Aurora/Auth/$it.swift") })
     // Which answers differ, in the check's own log.
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
