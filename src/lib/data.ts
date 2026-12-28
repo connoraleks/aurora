@@ -21,6 +21,7 @@ import type { ClubLook } from "@/domain/club-look";
 import { loadClubLook } from "@/lib/club-look";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_LOG_FRESH_SECONDS, type PresenceVia } from "@/domain/social";
 import { collapseFriendActivity } from "@/domain/friend-feed";
+import { parseReviewCard, parseReviewCards, type ReviewCard, type ReviewReply, type ReviewThread } from "@/domain/reviews";
 import { collectsProgress } from "@/lib/comics";
 import { friendStatuses } from "@/domain/friend-status";
 import { isSuggestionReason, type SuggestionWhy } from "@/domain/friend-suggestions";
@@ -1136,6 +1137,34 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
   return collapseFriendActivity(raw, limit).map(({ latest, gain }) => ({ ...latest, gain }));
 }
 
+/**
+ * The books friends finished, rated or reviewed lately, one card for each friend and book,
+ * with the cheers and replies on it (see domain/reviews). The database leaves out private
+ * copies and holds a buddy's review back until you finish too.
+ */
+export async function getReviewFeed(friendIds: string[], limit = 20): Promise<ReviewCard[]> {
+  if (friendIds.length === 0) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("review_feed", { p_users: friendIds, p_days: 14, p_limit: limit });
+  return parseReviewCards(data);
+}
+
+/** What readers you can see made of one book, yours included: the cheers and replies for its page. */
+export async function getBookReviewCards(bookId: string): Promise<ReviewCard[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("book_reviews", { p_book: bookId, p_limit: 30 });
+  return parseReviewCards(data);
+}
+
+/** One review with every reply under it, oldest first; null when you may not see it. */
+export async function getReviewThread(userBookId: string): Promise<ReviewThread | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("review_thread", { p_user_book: userBookId });
+  const thread = data as { review?: unknown; replies?: ReviewReply[] } | null;
+  const review = parseReviewCard(thread?.review);
+  return review ? { review, replies: (thread?.replies ?? []).filter((r) => r?.author?.id) } : null;
+}
+
 export interface AchievementFeedItem {
   id: number;
   user: PersonSummary;
@@ -1230,6 +1259,8 @@ export interface CheerReceived {
   event: { id: number; percent: number; book: Pick<BookRow, "id" | "title" | "authors" | "cover_url"> | null } | null;
   /** Set instead of event when the cheer is on one of your achievements. */
   achievement: { id: number; key: string; level: number } | null;
+  /** Set instead of event when the cheer is on a book you finished, rated or reviewed. */
+  copy: { id: string; rating: number | null; review: string | null; book: Pick<BookRow, "id" | "title" | "authors" | "cover_url"> | null } | null;
 }
 
 /** Cheers other people gave your progress lately, newest first: Home's line, until you clear it. */
@@ -1409,7 +1440,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
 
 export interface ReportRow {
   id: string;
-  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message";
+  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message" | "review_reply";
   subject_id: string;
   reason: string;
   details: string | null;
@@ -1463,7 +1494,7 @@ export async function getClubReports(
 
 export interface OperatorReport {
   id: string;
-  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message";
+  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message" | "review_reply";
   subject_id: string;
   reason: string;
   details: string | null;

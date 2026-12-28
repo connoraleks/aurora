@@ -16,7 +16,7 @@ const REASONS = [
   { value: "other", label: "Something else" },
 ];
 
-type Subject = "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message";
+type Subject = "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message" | "review_reply";
 
 /**
  * The report form by itself, for a "Report" row in a three-dot menu: the menu row opens it

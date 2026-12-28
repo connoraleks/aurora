@@ -14,6 +14,44 @@ describe("describeNotification", () => {
     expect(describeNotification({ ...base, club_id: null, kind: "finish_behind", data }).title).toBe("You're a little behind in Kite Season");
     expect(describeNotification({ ...base, club_id: null, kind: "finish_behind", data: { ...data, started: false } }).title).toBe("Time to start Kite Season");
   });
+  it("describes replies and cheers on a review, and a friend's new review", () => {
+    const base = { club_id: null, subject_id: "ub1" };
+    const data = { actor_name: "Sam", actor_ids: ["sam"], user_book_id: "ub1", book_title: "Piranesi", part: "review", reviewer_id: "maya", reviewer_name: "Maya", snippet: "Same here" };
+    expect(describeNotification({ ...base, kind: "review_reply", data: { ...data, yours: true } })).toEqual({
+      title: "Sam replied to your review of Piranesi",
+      body: "Same here",
+      href: "/reviews/ub1",
+    });
+    expect(describeNotification({ ...base, kind: "review_reply", data: { ...data, yours: true, part: "finish", actor_ids: ["sam", "jo", "ana"], count: 3 } })).toEqual({
+      title: "Sam and 2 others replied to your finish of Piranesi",
+      body: null,
+      href: "/reviews/ub1",
+    });
+    // Somebody else who wrote in the thread hears whose review it is.
+    expect(describeNotification({ ...base, kind: "review_reply", data: { ...data, yours: false } }).title).toBe("Sam also replied to Maya's review of Piranesi");
+    expect(describeNotification({ ...base, kind: "review_reply", data: { ...data, yours: false, actor_name: "Maya", actor_ids: ["maya"] } }).title).toBe("Maya replied on their review of Piranesi");
+    expect(describeNotification({ ...base, kind: "cheer", data: { actor_name: "Sam", emoji: "fire", user_book_id: "ub1", book_title: "Piranesi", part: "rating" } })).toEqual({
+      title: "🔥 Sam cheered your rating of Piranesi",
+      body: null,
+      href: "/reviews/ub1",
+    });
+    expect(describeNotification({ ...base, kind: "friend_review", data: { actor_name: "Maya", user_book_id: "ub1", book_title: "Piranesi" } })).toEqual({
+      title: "Maya reviewed Piranesi",
+      body: null,
+      href: "/reviews/ub1",
+    });
+    expect(describeNotification({ ...base, kind: "friend_review", data: { actor_name: "Maya", user_book_id: "ub2", book_title: "Babel", count: 3 } })).toEqual({
+      title: "Maya reviewed 3 books",
+      body: null,
+      href: "/friends#activity",
+    });
+    expect(categoryOf("review_reply")).toBe("replies");
+    expect(categoryOf("friend_review")).toBe("reviews");
+    // Off until somebody asks for it.
+    expect(wants(DEFAULT_NOTIFY_PREFS, "friend_review", "push")).toBe(false);
+    expect(wants(DEFAULT_NOTIFY_PREFS, "review_reply", "push")).toBe(true);
+  });
+
   it("describes what friends send through a book", () => {
     const base = { club_id: null, subject_id: "n1" };
     expect(describeNotification({ ...base, kind: "recommendation", data: { actor_name: "Sam", book_id: "b1", book_title: "Piranesi", snippet: "You'll love it" } })).toEqual({

@@ -387,7 +387,11 @@ begin
         and not v_copy.private and app.reader_visible_to(r.author_id, new.reviewer_id)
     loop
       -- app.notify leaves out the writer themselves and anyone across a block from them.
-      perform app.notify(v_to, 'review_reply', new.author_id, null, new.user_book_id, v_data, 'review_reply:' || new.user_book_id);
+      perform app.notify(
+        v_to, 'review_reply', new.author_id, null, new.user_book_id,
+        v_data || jsonb_build_object('yours', v_to = new.reviewer_id),
+        'review_reply:' || new.user_book_id
+      );
     end loop;
   exception when others then
     raise warning 'review reply notification failed: %', sqlerrm;
@@ -542,8 +546,9 @@ as $$
 $$;
 
 /**
- * What readers you can see thought of one book: a card for everyone who rated or reviewed it,
- * yours included, newest first. The book's page adds the cheers and answers from these.
+ * What readers you can see made of one book: a card for everyone who finished, rated or
+ * reviewed it, yours included, newest first. The book's page adds the cheers and answers from
+ * these.
  */
 create function public.book_reviews(p_book uuid, p_limit int default 30)
 returns setof jsonb
@@ -553,8 +558,8 @@ set search_path = ''
 as $$
   select app.review_card(c)
   from public.user_books c
-  where c.book_id = p_book and c.reviewed_at is not null and (c.user_id = auth.uid() or app.is_answerable(c))
-  order by c.reviewed_at desc
+  where c.book_id = p_book and app.is_answerable(c)
+  order by coalesce(app.review_time(c), c.updated_at) desc
   limit least(greatest(p_limit, 1), 100);
 $$;
 

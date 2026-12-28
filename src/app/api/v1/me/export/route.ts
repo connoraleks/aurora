@@ -24,7 +24,7 @@ export async function GET(request: Request) {
 
   const [
     profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, clubLibraries, comments, rsvps, ballots, pollVotes, cheers, quotes,
-    page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
+    page, topBooks, guestbook, reviewReplies, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
     notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal, chats, messageReactions, passages, passageReactions, lending, loans,
     sharedFiles, filesOpen, fileRequests,
   ] = await Promise.all([
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
     supabase.from("meeting_rsvps").select("*").eq("user_id", userId),
     supabase.from("round_ballots").select("*").eq("user_id", userId),
     supabase.from("poll_votes").select("*").eq("user_id", userId),
-    supabase.from("cheers").select("progress_event_id, emoji, created_at").eq("from_user", userId),
+    supabase.from("cheers").select("progress_event_id, user_achievement_id, user_book_id, emoji, created_at").eq("from_user", userId),
     supabase
       .from("quotes")
       .select("body, note, percent, place_label, visibility, pinned_at, source, created_at, updated_at, book:books(title, authors, isbn13)")
@@ -57,6 +57,13 @@ export async function GET(request: Request) {
       .from("guestbook_entries")
       .select("profile_id, author_id, body, created_at")
       .or(`profile_id.eq.${userId},author_id.eq.${userId}`)
+      .order("created_at")
+      .limit(10_000),
+    // Replies under reviews: the ones you wrote and the ones under your own reviews.
+    supabase
+      .from("review_replies")
+      .select("user_book_id, reviewer_id, author_id, body, created_at")
+      .or(`reviewer_id.eq.${userId},author_id.eq.${userId}`)
       .order("created_at")
       .limit(10_000),
     // Discover: what you told it, what you turned down, and the current "Picked for you" list.
@@ -199,6 +206,7 @@ export async function GET(request: Request) {
     page: page.data,
     top_books: topBooks.data ?? [],
     guestbook: guestbook.data ?? [],
+    review_replies: reviewReplies.data ?? [],
     discover: { tastes: tastes.data, turned_down: dismissals.data ?? [], picked_for_you: picks.data },
     blocks: blocks.data ?? [],
     comment_reactions: reactions.data ?? [],

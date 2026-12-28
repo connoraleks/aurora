@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 27, 2026";
+const updated = "December 28, 2026";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -49,6 +49,10 @@ export default function PrivacyPage() {
           <li>
             Your page: your status line, the look you pick for it, your Top 8 and theme book, and guestbook notes
             (the ones friends leave on your page and the ones you leave on theirs).
+          </li>
+          <li>
+            Replies to reviews: the ones you write under a friend&rsquo;s review and the ones friends write under
+            yours.
           </li>
           <li>
             Club activity: clubs you join, comments, reactions, votes, polls and meetings. When you comment on or
@@ -115,7 +119,8 @@ export default function PrivacyPage() {
         narrow that in <Link href="/settings#privacy" className="underline underline-offset-4">Settings → Privacy</Link>.
         With &ldquo;Show when I&rsquo;m reading&rdquo; on, they also see when you&rsquo;re reading and when you were last
         active. Quotes you save are shown to the same people unless you mark a quote &ldquo;Only me&rdquo;. Notes in a
-        guestbook can be read by the person whose page it is and by the people who can see their library. Discussion and
+        guestbook can be read by the person whose page it is and by the people who can see their library. Replies under
+        a review can be read by the people who can see that review. Discussion and
         quotes are hidden from members who haven&rsquo;t reached that point in the book. People you block
         can&rsquo;t see you. If someone reports something you posted, the people who run Book Worms can see it in
         order to review the report.
@@ -277,7 +282,7 @@ export default function PrivacyPage() {
       <Section title="Deleting your account">
         Go to <Link href="/settings#account" className="underline underline-offset-4">Settings → Account</Link> and
         choose Delete account (in the iPhone app: You → the gear → Settings → Delete account). Your profile, library,
-        progress, quotes, photos and guestbook notes are removed, and comments you left in clubs stay for the other
+        progress, quotes, photos, guestbook notes and replies to reviews are removed, and comments you left in clubs stay for the other
         members but are no longer linked to you. So do messages in a club&rsquo;s chat; your private conversations with
         friends are deleted for both of you. You can also ask us to do it by email.
       </Section>

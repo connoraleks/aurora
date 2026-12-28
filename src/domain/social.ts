@@ -85,13 +85,14 @@ export interface ReceivedCheer {
   emoji: string;
   created_at: string;
   from: { id: string } | null;
-  /** The progress log cheered (its id), or the achievement. */
+  /** The progress log cheered (its id), the achievement, or the finished or reviewed copy. */
   event: { id: number | string } | null;
   achievement: { id: number | string } | null;
+  copy?: { id: string } | null;
 }
 
 export interface CheerGroup<C extends ReceivedCheer> {
-  /** The progress log or achievement cheered: "e:<id>" or "a:<id>". */
+  /** The progress log, achievement or review cheered: "e:<id>", "a:<id>" or "r:<id>". */
   key: string;
   /** The newest cheer in the group, which says what was cheered. */
   latest: C;
@@ -102,7 +103,7 @@ export interface CheerGroup<C extends ReceivedCheer> {
 }
 
 /**
- * Cheers you received, one group per thing cheered (a progress log or an achievement), newest
+ * Cheers you received, one group per thing cheered (a progress log, an achievement or a review), newest
  * first: "Gavin and Ana cheered your progress in Dune" once instead of a line per person.
  * Rows in Social's Friend activity on the website and the iPhone app (CheerHistory).
  */
@@ -113,7 +114,7 @@ export function groupCheers<C extends ReceivedCheer>(cheers: readonly C[]): Chee
   for (const c of sorted) {
     const from = c.from as Person | null;
     if (!from || !isCheer(c.emoji)) continue;
-    const key = c.event ? `e:${c.event.id}` : c.achievement ? `a:${c.achievement.id}` : null;
+    const key = c.event ? `e:${c.event.id}` : c.achievement ? `a:${c.achievement.id}` : c.copy ? `r:${c.copy.id}` : null;
     if (!key) continue;
     const group = groups.get(key) ?? { latest: c, people: [], kinds: new Set<Cheer>() };
     if (!group.people.some((p) => p.id === from.id)) group.people.push(from);

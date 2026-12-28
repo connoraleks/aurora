@@ -23,6 +23,7 @@ const SUBJECT: Record<OperatorReport["subject_type"], string> = {
   meeting: "Meeting",
   quote: "Quote",
   guestbook: "Guestbook note",
+  review_reply: "Reply to a review",
   message: "Message",
   friend_note: "Note between friends",
 };
@@ -33,6 +34,7 @@ const REMOVE: Partial<Record<OperatorReport["subject_type"], string>> = {
   club: "Delete club",
   quote: "Remove quote",
   guestbook: "Remove note",
+  review_reply: "Remove reply",
   message: "Remove message",
   friend_note: "Remove note",
 };

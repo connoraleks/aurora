@@ -45,6 +45,7 @@ import { cn } from "@/lib/cn";
 import {
   getBookChapters,
   getBookPage,
+  getBookReviewCards,
   getClubCards,
   getClubRace,
   getMyCollections,
@@ -898,12 +899,14 @@ async function PeopleSection({
   filterProfanity: boolean;
 }) {
   const current = clubReads.filter((cr) => cr.status === "current");
-  const [people, cards, races, buddies] = await Promise.all([
+  const [people, cards, races, buddies, reviewCards] = await Promise.all([
     getBookPeople(bookId),
     // New comments and the meeting come with the club cards; without them the card still works.
     current.length > 0 ? getClubCards().catch(() => new Map() as Awaited<ReturnType<typeof getClubCards>>) : null,
     Promise.all(current.map((cr) => getClubRace(cr.id).catch(() => []))),
     buddiesHidingReviews(bookId, finished).catch(() => new Set<string>()),
+    // The cheers and replies on what each of them made of it. Without them the reviews still show.
+    getBookReviewCards(bookId).catch(() => []),
   ]);
   const meetingFmt = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" });
   const order = ["current", "upcoming", "finished"];
@@ -929,7 +932,9 @@ async function PeopleSection({
     })
     .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const shown = buddies.size > 0 ? reviews.filter((r) => !buddies.has(r.user_id)) : reviews;
-  return <PeopleCard bookId={bookId} title={title} clubs={clubs} people={people} reviews={shown} viewer={viewer} filterProfanity={filterProfanity} />;
+  // A buddy's card waits with their review.
+  const answerable = reviewCards.filter((c) => !c.waits && !buddies.has(c.user.id));
+  return <PeopleCard bookId={bookId} title={title} clubs={clubs} people={people} reviews={shown} cards={answerable} viewer={viewer} filterProfanity={filterProfanity} />;
 }
 
 /**

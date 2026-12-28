@@ -62,6 +62,8 @@ export const NOTIFICATION_KINDS = [
   "file_request",
   "file_lent",
   "file_asked_back",
+  "review_reply",
+  "friend_review",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -72,7 +74,7 @@ export const isMessageKind = (kind: string): boolean => kind === "message" || ki
 /** Social → Friends, "Friend activity": where cheer notifications and Home's cheers line lead. */
 export const CHEERS_PATH = "/friends#activity";
 
-export const NOTIFY_CATEGORIES = ["messages", "replies", "discussion", "meetings", "clubs", "friends", "cheers", "goals"] as const;
+export const NOTIFY_CATEGORIES = ["messages", "replies", "discussion", "meetings", "clubs", "friends", "cheers", "reviews", "goals"] as const;
 export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
 /** Messages never go by email, so they have no switch for it. */
 export const EMAILED_CATEGORIES: readonly NotifyCategory[] = NOTIFY_CATEGORIES.filter((c) => c !== "messages");
@@ -81,18 +83,21 @@ export type NotifyPrefs = Record<NotifyCategory, Record<NotifyChannel, boolean>>
 
 export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: string }> = {
   messages: { label: "Messages", hint: "From friends, and the first new one in a club's chat. Mute any chat from its menu." },
-  replies: { label: "Replies to you", hint: "When someone answers your comment." },
+  replies: { label: "Replies to you", hint: "When someone answers your comment or your review." },
   discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
   meetings: { label: "Meetings", hint: "New, moved and canceled meetings, and a reminder the day before." },
   clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, club goals, being made a club's owner, and new members (for admins)." },
   friends: { label: "Friends and invites", hint: "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, books you lend and borrow, and when someone accepts your request." },
   cheers: { label: "Cheers", hint: "When friends cheer your reading." },
+  reviews: { label: "Friends' reviews", hint: "When a friend writes a review. Off, their reviews still show in Friends, under Activity." },
   goals: { label: "Your goals", hint: "When you fall behind on a book you want to finish by a date." },
 };
 
 /**
  * Push for everything but cheers (one per thread until you've read it); email only for what's
- * worth an email: replies, meetings and friend requests. Everything always shows in the app.
+ * worth an email: replies, meetings and friend requests. Everything always shows in the app,
+ * except friends' new reviews: those are news only for people who switch them on (the
+ * database sends none otherwise), and sit in Friends > Activity either way.
  */
 export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
   messages: { push: true, email: false },
@@ -102,12 +107,14 @@ export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
   clubs: { push: true, email: false },
   friends: { push: true, email: true },
   cheers: { push: false, email: false },
+  reviews: { push: false, email: false },
   goals: { push: true, email: false },
 };
 
 export function categoryOf(kind: string): NotifyCategory {
   if (isMessageKind(kind)) return "messages";
-  if (kind === "reply") return "replies";
+  if (kind === "reply" || kind === "review_reply") return "replies";
+  if (kind === "friend_review") return "reviews";
   if (kind === "discussion") return "discussion";
   if (kind.startsWith("meeting_")) return "meetings";
   if (kind === "friend_request" || kind === "friend_accepted" || kind === "club_invite" || kind === "guestbook" || kind.startsWith("duel_")) return "friends";
@@ -219,6 +226,13 @@ export interface NotificationData {
   next_name?: string | null;
   /** Book files lent in a club: for how many days, offline. */
   days?: number;
+  /** A cheer or a reply on a finished, rated or reviewed book: the copy, which part, and whose it is. */
+  user_book_id?: string;
+  part?: string;
+  reviewer_id?: string;
+  reviewer_name?: string;
+  /** A reply: true for the reviewer, false for somebody else who wrote in the thread. */
+  yours?: boolean;
 }
 
 export interface DescribeOptions {
@@ -245,6 +259,11 @@ export const REPORT_REASONS: Record<string, string> = {
 };
 
 const CHEER_EMOJI: Record<string, string> = { clap: "👏", fire: "🔥", party: "🎉" };
+
+/** What a cheer or a reply was about: "review", "rating" or "finish" (domain/reviews, reviewPart). */
+function reviewPartWord(part: string | undefined): string {
+  return part === "rating" || part === "finish" ? part : "review";
+}
 
 function others(n: number): string {
   return n === 1 ? "1 other" : `${n} others`;
@@ -280,6 +299,8 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
   const libraryPath = d.book_id && n.club_id ? `${clubPath}/library?book=${d.book_id}` : clubPath;
   const buddyPath = n.subject_id ? `/buddy-reads/${n.subject_id}` : "/friends";
   const commentPath = d.comment_id ? `${discussionPath}#comment-${d.comment_id}` : discussionPath;
+  // A review with its replies (a finished, rated or reviewed copy).
+  const reviewPath = d.user_book_id ? `/reviews/${d.user_book_id}` : CHEERS_PATH;
 
   switch (n.kind) {
     case "friend_request":
@@ -436,9 +457,31 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         href: who <= 1 && d.username ? `/people/${d.username}` : clubPath,
       };
     }
+    case "review_reply": {
+      const who = people(d);
+      const names = who <= 1 ? actor : `${actor} and ${others(who - 1)}`;
+      const what = `${reviewPartWord(d.part)} of ${book}`;
+      // The reviewer is told about "your review"; somebody else who wrote in the thread hears whose it is.
+      const title = d.yours !== false
+        ? `${names} replied to your ${what}`
+        : who <= 1 && d.actor_ids?.[0] === d.reviewer_id
+          ? `${actor} replied on their ${what}`
+          : `${names} also replied to ${d.reviewer_name ?? "a friend"}'s ${what}`;
+      return { title, body: count <= 1 ? snippet : null, href: reviewPath };
+    }
+    case "friend_review":
+      return {
+        title: count <= 1 ? `${actor} reviewed ${book}` : `${actor} reviewed ${count} books`,
+        body: null,
+        href: count <= 1 ? reviewPath : CHEERS_PATH,
+      };
     case "cheer": {
       const who = people(d);
       const emoji = d.emoji ? `${CHEER_EMOJI[d.emoji] ?? ""} ` : "";
+      if (d.user_book_id) {
+        const what = `${reviewPartWord(d.part)} of ${book}`;
+        return { title: who <= 1 ? `${emoji}${actor} cheered your ${what}` : `${emoji}${actor} and ${others(who - 1)} cheered your ${what}`, body: null, href: reviewPath };
+      }
       if (d.achievement_key) {
         const name = ACHIEVEMENTS[d.achievement_key]?.name ?? "achievement";
         return {
@@ -489,7 +532,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       };
     }
     case "report": {
-      const about = d.subject_type === "user" ? "a person" : d.subject_type === "guestbook" ? "a guestbook note" : d.subject_type === "friend_note" ? "a note between friends" : d.subject_type === "message" ? "a message" : d.subject_type ? `a ${d.subject_type}` : "something";
+      const about = d.subject_type === "user" ? "a person" : d.subject_type === "review_reply" ? "a reply to a review" : d.subject_type === "guestbook" ? "a guestbook note" : d.subject_type === "friend_note" ? "a note between friends" : d.subject_type === "message" ? "a message" : d.subject_type ? `a ${d.subject_type}` : "something";
       return {
         title: count <= 1 ? `New report about ${about}` : `${count} new reports to review`,
         body: count <= 1 && d.reason ? `Reason: ${REPORT_REASONS[d.reason] ?? d.reason}. Review it within 24 hours.` : "Review them within 24 hours.",

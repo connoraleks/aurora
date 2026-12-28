@@ -230,7 +230,7 @@ describe("notifications", () => {
     let toMaya = await notes(maya, "review_reply");
     expect(toMaya).toHaveLength(1);
     expect(toMaya[0].subject_id).toBe(copy);
-    expect(toMaya[0].data).toMatchObject({ actor_name: "Sam", book_title: "Piranesi", part: "review", reviewer_id: maya, reviewer_name: "Maya", snippet: "Did you guess who the Other was?", count: 1 });
+    expect(toMaya[0].data).toMatchObject({ actor_name: "Sam", book_title: "Piranesi", part: "review", reviewer_id: maya, reviewer_name: "Maya", snippet: "Did you guess who the Other was?", count: 1, yours: true });
     // Sam is not told about their own reply.
     expect(await notes(sam, "review_reply")).toHaveLength(0);
 
@@ -238,7 +238,7 @@ describe("notifications", () => {
     toMaya = await notes(maya, "review_reply");
     expect(toMaya).toHaveLength(1);
     expect(toMaya[0].data).toMatchObject({ actor_name: "Jo", count: 2 });
-    expect((await notes(sam, "review_reply"))[0].data).toMatchObject({ actor_name: "Jo", reviewer_name: "Maya" });
+    expect((await notes(sam, "review_reply"))[0].data).toMatchObject({ actor_name: "Jo", reviewer_name: "Maya", yours: false });
 
     // Maya answers: both writers hear, she doesn't.
     await reply(maya, copy, "Not until way too late.");

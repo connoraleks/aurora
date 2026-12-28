@@ -3,36 +3,56 @@ import { CHEER_EMOJI, CHEER_LABEL, tallyCheers, type CheerRow } from "@/domain/s
 import { cn } from "@/lib/cn";
 
 /**
- * 👏 🔥 🎉 under a friend's progress or a new achievement. Tapping gives the cheer; tapping
- * again takes it back.
+ * 👏 🔥 🎉 under a friend's progress, a new achievement, or a book they finished, rated or
+ * reviewed (`copyId`). Tapping gives the cheer; tapping again takes it back. `readOnly` is
+ * your own: the cheers you got, as counts.
  */
 export function CheerButtons({
   eventId,
   achievementId,
+  copyId,
   cheers,
   viewerId,
+  readOnly = false,
 }: {
   eventId?: number;
   achievementId?: number;
+  copyId?: string;
   cheers: CheerRow[];
   viewerId: string | null;
+  readOnly?: boolean;
 }) {
+  const pill = "inline-flex h-7 items-center gap-1 rounded-full border px-2 text-sm";
+  if (readOnly) {
+    const given = tallyCheers(cheers, viewerId).filter((c) => c.count > 0);
+    if (given.length === 0) return null;
+    return (
+      <div className="flex gap-1.5">
+        {given.map(({ cheer, count }) => (
+          <span key={cheer} role="img" aria-label={`${CHEER_LABEL[cheer]}, ${count}`} className={cn(pill, "border-line text-ink-muted")}>
+            <span aria-hidden>{CHEER_EMOJI[cheer]}</span>
+            <span aria-hidden className="text-xs tabular-nums">
+              {count}
+            </span>
+          </span>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="flex gap-1.5">
       {tallyCheers(cheers, viewerId).map(({ cheer, count, mine }) => (
         <form key={cheer} action={toggleCheerAction}>
           {eventId !== undefined && <input type="hidden" name="eventId" value={eventId} />}
           {achievementId !== undefined && <input type="hidden" name="achievementId" value={achievementId} />}
+          {copyId !== undefined && <input type="hidden" name="copyId" value={copyId} />}
           <input type="hidden" name="cheer" value={cheer} />
           <input type="hidden" name="on" value={mine ? "false" : "true"} />
           <button
             type="submit"
             aria-pressed={mine}
             aria-label={`${CHEER_LABEL[cheer]}${count > 0 ? `, ${count}` : ""}`}
-            className={cn(
-              "inline-flex h-7 items-center gap-1 rounded-full border px-2 text-sm transition-colors",
-              mine ? "border-accent bg-accent-soft text-ink" : "border-line text-ink-muted hover:border-line-strong",
-            )}
+            className={cn(pill, "transition-colors", mine ? "border-accent bg-accent-soft text-ink" : "border-line text-ink-muted hover:border-line-strong")}
           >
             <span aria-hidden>{CHEER_EMOJI[cheer]}</span>
             {count > 0 && <span className="text-xs tabular-nums">{count}</span>}

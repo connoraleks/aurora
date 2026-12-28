@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collapseFriendActivity, collapseQuoteSaves, gainLabel, quoteFeedVerb } from "./friend-feed";
+import { collapseFriendActivity, collapseQuoteSaves, gainLabel, quoteFeedVerb, withoutCardFinishes } from "./friend-feed";
 
 let nextId = 1;
 const ev = (user: string, book: string, percent: number, created_at: string) => ({
@@ -88,6 +88,16 @@ describe("collapseQuoteSaves", () => {
     expect(rows).toHaveLength(5);
     // Later saves still count toward the rows that made it.
     expect(rows[0].count).toBe(3);
+  });
+
+  it("lets a finish show once, as the card friends can answer", () => {
+    const events = [ev("sam", "dune", 100, "2026-12-13T04:00:00Z"), ev("sam", "piranesi", 100, "2026-12-13T03:00:00Z"), ev("ana", "dune", 60, "2026-12-13T02:00:00Z")];
+    const cards = [{ user: { id: "sam" }, book: { id: "dune" } }, { user: { id: "ana" }, book: { id: "dune" } }];
+    // Sam's finish of Dune has a card; the finish without one and Ana's progress keep their rows.
+    expect(withoutCardFinishes(events, cards).map((e) => [e.user.id, e.book.id])).toEqual([
+      ["sam", "piranesi"],
+      ["ana", "dune"],
+    ]);
   });
 
   it("words the line", () => {

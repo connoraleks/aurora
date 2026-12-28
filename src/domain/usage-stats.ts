@@ -97,6 +97,7 @@ export const SCREENS = [
   "League",
   "Lending shelf",
   "Buddy read",
+  "Review",
   "Messages",
   "Chat",
   "People",
@@ -366,6 +367,9 @@ export function screenName(pathname: string): ScreenName {
       return second === "people" ? "People" : "Friends";
     case "buddy-reads":
       return second ? "Buddy read" : "Friends";
+    // A friend's review with the replies under it.
+    case "reviews":
+      return second ? "Review" : "Friends";
     case "messages":
       return second && second !== "new" ? "Chat" : "Messages";
     case "people":
