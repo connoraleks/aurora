@@ -1406,9 +1406,10 @@ enum ShowcaseFixtures {
         }
     }
 
-    static func shelfEntry(_ entryId: UUID) -> ShelfEntry? {
-        guard let row = tables()["user_books"]?.first(where: { ($0["id"] as? String) == s(entryId) }),
-              let data = try? JSONSerialization.data(withJSONObject: row) else { return nil }
+    static func shelfEntry(_ entryId: UUID, moods: [String] = []) -> ShelfEntry? {
+        guard var row = tables()["user_books"]?.first(where: { ($0["id"] as? String) == s(entryId) }) else { return nil }
+        if !moods.isEmpty { row["moods"] = moods }
+        guard let data = try? JSONSerialization.data(withJSONObject: row) else { return nil }
         return try? JSONDecoder().decode(ShelfEntry.self, from: data)
     }
 

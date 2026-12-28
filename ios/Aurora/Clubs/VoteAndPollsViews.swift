@@ -289,15 +289,18 @@ struct VoteView: View {
                     HStack(spacing: 10) {
                         Text("\(index + 1)").font(.headline.monospacedDigit()).foregroundStyle(index == 0 ? Theme.accent : Theme.inkFaint).frame(width: 22)
                         NominationLabel(nomination: n, compact: true)
+                        // The arrows one over the other: three in a row left a folded screen no room for the names.
                         HStack(spacing: 0) {
-                            ballotButton("chevron.up", "Move \(n.book.title) up") { move(index, by: -1) }
-                                .disabled(index == 0)
-                            ballotButton("chevron.down", "Move \(n.book.title) down") { move(index, by: 1) }
-                                .disabled(index == ranking.count - 1)
+                            VStack(spacing: 0) {
+                                ballotButton("chevron.up", "Move \(n.book.title) up") { move(index, by: -1) }
+                                    .disabled(index == 0)
+                                ballotButton("chevron.down", "Move \(n.book.title) down") { move(index, by: 1) }
+                                    .disabled(index == ranking.count - 1)
+                            }
                             ballotButton("xmark", "Don't rank \(n.book.title)") { rank(ranking.filter { $0 != id }, d) }
                         }
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 2)
                     .padding(.leading, 10)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surfaceSunken))
                 }
@@ -448,13 +451,13 @@ private struct NominationLabel: View {
                 if nomination.fromOverlap == true {
                     // Nobody's own nomination: the lists it's on put it here.
                     Text(nomination.pitch ?? "From the wishlists")
-                        .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                        .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2).multilineTextAlignment(.leading)
                         .padding(.top, 8)
                         .padding(.bottom, 4)
                 } else {
                     PersonLink(username: nomination.nominator?.username, reachBelow: 16) {
                         Text("Nominated by \(nomination.nominator?.displayName ?? "a member")")
-                            .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                            .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2).multilineTextAlignment(.leading)
                             .padding(.top, 8)
                             .padding(.bottom, 4)
                     }

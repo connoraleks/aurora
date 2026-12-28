@@ -680,7 +680,13 @@ final class ClickThroughTests: XCTestCase {
 
     func testTakeBackNotInterested() {
         open("discover", ["-showcaseHome", "suggestions"])
-        let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "More options for ")).firstMatch
+        let every = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "More options for "))
+        XCTAssertTrue(every.firstMatch.waitForExistence(timeout: 40))
+        // The rows go sideways, and the first one listed can be off to the right.
+        let screen = app.frame
+        guard let options = every.allElementsBoundByIndex.first(where: { $0.frame.minX >= 0 && $0.frame.maxX <= screen.width }) else {
+            return XCTFail("no suggestion is in view")
+        }
         reach(options)
         let book = options.label
         options.tap()

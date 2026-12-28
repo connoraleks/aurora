@@ -57,6 +57,9 @@ enum ShowcaseSheets {
         case "finish": FinishDateSheet(api: api, entry: entry) {}
         case "already": AlreadyReadSheet(api: api, bookId: entry.bookId, title: title) {}
         case "review": ReviewSheet(api: api, entry: entry) {}
+        // Every mood it takes is picked, so the rest are off.
+        case "review-moods":
+            ReviewSheet(api: api, entry: ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern, moods: Array(Review.moods.prefix(Review.maxMoods)))!) {}
         case "details":
             BookDetailsSheet(api: api, entry: entry, comic: nil, canSetComicKind: true, deviceCover: nil) { EmptyView() } onSaved: { _ in }
         case "quote": QuoteEditorSheet(api: api, draft: .new(bookId: entry.bookId, title: title, startPercent: 42, totalPages: 320))
