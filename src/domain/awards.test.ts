@@ -96,7 +96,7 @@ describe("the lists we ship", () => {
       expect(year).toBeGreaterThan(1900);
       for (const e of entries) {
         expect(e.title.trim(), String(year)).toBe(e.title);
-        expect(e.title, String(year)).not.toMatch(/^$|\[|\n|&amp;/);
+        expect(e.title, String(year)).not.toMatch(/^$|\[\w{1,3}\]|\n|&amp;/); // footnote marks
         expect(e.authors.length, `${year}: ${e.title}`).toBeGreaterThan(0);
         for (const a of e.authors) expect(a, `${year}: ${e.title}`).toMatch(/^[^[\]()]{2,60}$/);
       }

@@ -64,6 +64,19 @@ FIXES = {
         ["Edna St. Vincent Millay"],
     ),
     ("Solitary", "Leslie George"): ("Solitary", ["Albert Woodfox", "Leslie George"]),
+    # Serials that came out as books under another name, the one people know.
+    ("Here Gather the Stars", "Clifford D. Simak"): ("Way Station", ["Clifford D. Simak"]),
+    ("The Fisherman", "Clifford D. Simak"): ("Time Is the Simplest Thing", ["Clifford D. Simak"]),
+    ("...And Call Me Conrad", "Roger Zelazny"): ("This Immortal", ["Roger Zelazny"]),
+    ("We Have Fed Our Sea", "Poul Anderson"): ("The Enemy Stars", ["Poul Anderson"]),
+    ("Time Killer", "Robert Sheckley"): ("Immortality, Inc.", ["Robert Sheckley"]),
+    ("Call Him Dead", "Eric Frank Russell"): ("Three to Conquer", ["Eric Frank Russell"]),
+    ("Coptown", "Karin Slaughter"): ("Cop Town", ["Karin Slaughter"]),
+    ("Wilmbledon Green", "Seth"): ("Wimbledon Green", ["Seth"]),
+    ("Ivy", "Sarah Olekysk"): ("Ivy", ["Sarah Oleksyk"]),
+    ("Sylva", "Jean Bruller"): ("Sylva", ["Vercors"]),
+    ("A Dangerous Road", "Kristine Kathryn Rusch"): ("A Dangerous Road", ["Kris Nelscott"]),
+    ("Evan's Gate", "Janet Quin-Harkin"): ("Evan's Gate", ["Rhys Bowen"]),
     ("9/11 Commission Report", "9/11 Commission"): ("The 9/11 Commission Report", ["National Commission on Terrorist Attacks"]),
 }
 
@@ -311,7 +324,7 @@ def words(t: str) -> set[str]:
 
 
 def search(q: str, limit: int) -> list[dict]:
-    fields = "key,title,subtitle,author_name,author_alternative_name,edition_count,first_publish_year,readinglog_count"
+    fields = "key,title,subtitle,author_name,author_alternative_name,edition_count,first_publish_year,readinglog_count,editions,editions.title"
     for _ in range(4):
         body, wait = ask("https://openlibrary.org/search.json?" + urllib.parse.urlencode({"q": q, "limit": limit, "fields": fields}))
         if body:
@@ -323,16 +336,18 @@ def search(q: str, limit: int) -> list[dict]:
 
 def best(title: str, authors: list[str], year: int, docs: list[dict], loose: bool = False) -> str | None:
     """The same title by the same author; the one people shelve most when there are several."""
-    names, found = {norm(surname(a)) for a in authors}, []
+    names, found = {norm(surname(a)).split()[-1] for a in authors if norm(surname(a))}, []
     for d in docs:
         theirs = d.get("title", "")
         full = f"{theirs}: {d['subtitle']}" if d.get("subtitle") else theirs
         who = {w for n in (d.get("author_name") or []) + (d.get("author_alternative_name") or []) for w in norm(n).split()}
         if not names & who or (ODD.search(norm(full)) and not ODD.search(norm(title))):
             continue
-        if bare(title) in (bare(full), bare(theirs)):
+        # A translated book is under its first language's title, with the English one on an edition.
+        called = [full, theirs] + [e.get("title", "") for e in d.get("editions", {}).get("docs", [])]
+        if bare(title) in map(bare, called):
             score = 3.0
-        elif bare(main_title(theirs)) == bare(main_title(title)):
+        elif bare(main_title(title)) in [bare(main_title(c)) for c in called]:
             score = 2.0
         elif loose and words(title) and len(words(title) & words(theirs)) / len(words(title) | words(theirs)) >= 0.75:
             score = 1.0
@@ -383,7 +398,8 @@ def match() -> None:
     left = [(k, x) for k, x in todo if not works[k]]
     print(len(left), "to look for one by one", flush=True)
     for k, (t, a, y) in left:
-        works[k] = best(t, a, y, search(f'{" ".join(words(t))} author:"{quoted(surname(a[0]))}"', 30), loose=True)
+        for q in (f"{norm(main_title(t))} {norm(surname(a[0]))}", norm(main_title(t))):  # The title alone finds pen names.
+            works[k] = works[k] or best(t, a, y, search(q, 10), loose=True)
         (WORK / "works.json").write_text(json.dumps(works, ensure_ascii=False))
         if not works[k]:
             print("   not found:", y, k, flush=True)
