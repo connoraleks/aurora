@@ -2,10 +2,11 @@ import CoreImage
 import SwiftUI
 import WidgetKit
 
-/// The cover's art edge to edge, with where you are on a frosted glass panel: series, title,
-/// chapter and time left, Continue (opens the book, the reader when the file is on this phone)
-/// and + (logs a step without opening the app). The tall size on an unfolded iPhone Duo adds
-/// today's ring and the last seven days. Inspired by Lore's widget; the Log style (Book and
+/// The cover's art, with where you are on a frosted glass panel: series, title, chapter and time
+/// left, Continue (opens the book, the reader when the file is on this phone) and + (logs a step
+/// without opening the app). The large sizes show the whole cover, over its own art blurred; small
+/// and medium have no room for that and fill the tile with the top of it. The tall size on an
+/// unfolded iPhone Duo adds today's ring and the last seven days. Inspired by Lore's widget; the Log style (Book and
 /// stats, Continue reading) stays for people who want numbers.
 struct CoverWidget: Widget {
     var body: some WidgetConfiguration {
@@ -49,7 +50,12 @@ struct CoverWidgetBackground: View {
 
     var body: some View {
         ZStack {
-            CoverArtBackground(book: entry.book)
+            if CoverWidgetView.showsWholeCover(size), let book = entry.book, book.coverFile != nil {
+                // Dimmed, so a pale cover still stands out from its own blur.
+                GeometryReader { geo in FrostedCover(book: book, tile: geo.size).overlay(.black.opacity(0.2)) }
+            } else {
+                CoverArtBackground(book: entry.book)
+            }
             CoverWidgetView(entry: entry, size: size, drawsWall: true)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
@@ -100,6 +106,51 @@ private struct CoverArt: View {
     }
 }
 
+/// All of the cover, as big as fits, whatever its shape. Empty without a picture.
+private struct WholeCover: View {
+    let book: WidgetSnapshot.Book?
+    @Environment(\.displayScale) private var scale
+
+    private let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+
+    var body: some View {
+        GeometryReader { geo in
+            if let image = WidgetStore.coverImage(book?.coverFile, maxPixels: WidgetStore.coverPixels(fitting: geo.size, scale: scale)) {
+                let fit = min(geo.size.width / image.size.width, geo.size.height / image.size.height)
+                CoverImage(image: image)
+                    .frame(width: image.size.width * fit, height: image.size.height * fit)
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.45), radius: 9, y: 5)
+                    .frame(width: geo.size.width, height: geo.size.height)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The cover's art, blurred, at the tile's size and top-aligned like `CoverArtBackground`, so
+/// glass drawn over the art shows the blurred version of exactly what's behind it.
+private struct FrostedCover: View {
+    let book: WidgetSnapshot.Book
+    let tile: CGSize
+    var sigma: Double = 7
+
+    var body: some View {
+        if let image = WidgetStore.coverImage(book.coverFile, maxPixels: 360).flatMap({ CoverBlur.blurred($0, sigma: sigma) }) {
+            Image(uiImage: image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFill()
+                .frame(width: tile.width, height: tile.height, alignment: .top)
+                .clipped()
+                .saturation(1.2)
+        } else {
+            book.tintColor.opacity(0.6)
+        }
+    }
+}
+
 struct CoverWidgetView: View {
     let entry: SnapshotEntry
     /// Set to draw a size outside a widget (the preview renderer); nil follows the widget.
@@ -111,6 +162,12 @@ struct CoverWidgetView: View {
     @Environment(\.widgetPalette) private var palette
 
     private var family: WidgetFamily { size ?? widgetFamily }
+
+    /// Whether this size has room for all of the cover above the words (Connor, 2026-12-28:
+    /// filling the tile cut Golden Son's sideways title off).
+    static func showsWholeCover(_ family: WidgetFamily) -> Bool {
+        family != .systemSmall && family != .systemMedium
+    }
 
     @ViewBuilder var body: some View {
         if drawsWall {
@@ -148,7 +205,17 @@ struct CoverWidgetView: View {
         default:
             // Large, and the tall size: the tall one has room for today's ring and the week.
             let tall = size.height > size.width * 1.3
-            panel(book, tile: size, fade: Self.largeFade(tall: tall)) { largePanel(book, tall: tall, width: size.width) }
+            VStack(spacing: 0) {
+                WholeCover(book: drawsWall ? nil : book)
+                    .padding(.top, 16)
+                    .padding(.horizontal, 18)
+                    .zIndex(1)
+                // The words take the height they need, the cover the rest. The panel starts to
+                // melt in behind the cover's foot.
+                panel(book, tile: size, fade: Self.largeFade(tall: tall)) { largePanel(book, tall: tall, width: size.width) }
+                    .padding(.top, Self.coverGap - Self.largeFade(tall: tall))
+                    .layoutPriority(1)
+            }
         }
     }
 
@@ -177,7 +244,7 @@ struct CoverWidgetView: View {
                     ZStack {
                         if showsBackground {
                             Color.clear
-                                .overlay(alignment: .bottom) { frosted(book, tile: tile) }
+                                .overlay(alignment: .bottom) { FrostedCover(book: book, tile: tile) }
                                 .clipped()
                             Self.washColor(for: book).opacity(0.72)
                         }
@@ -209,7 +276,8 @@ struct CoverWidgetView: View {
             ZStack {
                 Color.clear
                     .overlay(alignment: .bottom) {
-                        let art = frosted(book, tile: tile, sigma: 1.2).background(wall.isLight ? Color.white : Color.black).saturation(0.6)
+                        // As blurred as what's behind the whole cover; else nearly sharp, like the art it melts.
+                        let art = FrostedCover(book: book, tile: tile, sigma: Self.showsWholeCover(family) ? 7 : 1.2).background(wall.isLight ? Color.white : Color.black).saturation(0.6)
                         if wall.isLight {
                             art.colorInvert().colorMultiply(Self.inverse(of: wall.top)).colorInvert()
                         } else {
@@ -275,28 +343,14 @@ struct CoverWidgetView: View {
         return Color(hue: Double(h), saturation: Double(saturation), brightness: Double(min(b, 0.42)))
     }
 
-    /// The tile's art, blurred, at the tile's size and top-aligned like `CoverArtBackground`, so
-    /// the glass shows the blurred version of exactly what's behind it.
-    @ViewBuilder private func frosted(_ book: WidgetSnapshot.Book, tile: CGSize, sigma: Double = 7) -> some View {
-        if let image = WidgetStore.coverImage(book.coverFile, maxPixels: 360).flatMap({ CoverBlur.blurred($0, sigma: sigma) }) {
-            Image(uiImage: image)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFill()
-                .frame(width: tile.width, height: tile.height, alignment: .top)
-                .clipped()
-                .saturation(1.2)
-        } else {
-            book.tintColor.opacity(0.6)
-        }
-    }
-
     // MARK: Sizes
 
     /// The space above the words, where the art melts into the panel.
     private static let smallFade: CGFloat = 34
     private static let mediumFade: CGFloat = 40
     private static func largeFade(tall: Bool) -> CGFloat { tall ? 76 : 56 }
+    /// Between the whole cover and the first words.
+    private static let coverGap: CGFloat = 14
 
     private func smallPanel(_ book: WidgetSnapshot.Book) -> some View {
         HStack(spacing: 6) {

@@ -25,6 +25,13 @@ export const MIN_GAIN = 1.4;
 export const MAX_SHAPE_DIFFERENCE = 0.12;
 /** Mean colour difference (0-1) at 8x12 pixels below which two covers are the same picture. */
 export const SAME_PICTURE = 0.12;
+/**
+ * The same for two editions of one book, which may well have different designs: stricter, as
+ * nothing else says the pictures belong together. Of 161 covers in our catalog, the closest two
+ * of different books are 0.051 apart (both nearly black) and only two pairs are under 0.06;
+ * Golden Son's hardcover and ebook, the same art with other small print, are 0.04 apart.
+ */
+export const SAME_ART_ACROSS_EDITIONS = 0.05;
 /** The size both pictures are shrunk to before comparing. */
 export const COMPARE_WIDTH = 8;
 export const COMPARE_HEIGHT = 12;
