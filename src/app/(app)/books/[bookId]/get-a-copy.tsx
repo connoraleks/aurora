@@ -65,10 +65,12 @@ function CopyRow({ link }: { link: CopyLink }) {
   );
 }
 
+const GroupTitle = ({ children }: { children: ReactNode }) => <h3 className="text-xs font-medium tracking-wide text-ink-faint uppercase">{children}</h3>;
+
 function Group({ group }: { group: CopyGroup }) {
   return (
     <div className="flex flex-col gap-1">
-      <h3 className="text-xs font-medium tracking-wide text-ink-faint uppercase">{group.title}</h3>
+      <GroupTitle>{group.title}</GroupTitle>
       {group.note && <Note note={group.note} />}
       <ul className="divide-y divide-line">
         {group.links.map((link) => (
@@ -80,7 +82,8 @@ function Group({ group }: { group: CopyGroup }) {
 }
 
 /**
- * "Get a copy": a friend's paper copy to borrow, a free public-domain ebook when there is one, then stores that sell ebooks
+ * "Get a copy": a friend's paper copy to borrow, a free public-domain ebook when there is one, then Libby
+ * and hoopla for borrowing with a library card, then stores that sell ebooks
  * and audiobooks without DRM, with what we know about each, then Kindle, Audible and Apple
  * Books, marked as locked to their own apps. Loads after the page, since the
  * first visit asks Open Library. The same card as the iPhone app (GET /api/v1/books/:id/copies).
@@ -104,13 +107,15 @@ export async function GetACopyCard({ bookId, as, stores, today }: { bookId: stri
   );
 }
 
-/** What the "Get a copy" row holds: "Free ebook and stores", "Stores and free copies", "Stores", and so on. Matches the iPhone row. */
+/** What the "Get a copy" row holds: "Free ebook and stores", "Stores and free copies", "Libraries and stores", and so on. Matches the iPhone row. */
 function copyRowValue(card: GetACopy): string {
   const stores = card.groups.some((g) => g.purchase && g.links.length > 0);
   if (card.freeEbook) return stores ? "Free ebook and stores" : "Free ebook";
-  const free = card.groups.some((g) => !g.purchase && g.links.length > 0);
-  if (stores) return free ? "Stores and free copies" : "Stores";
-  return "Free copies";
+  const free = card.groups.some((g) => g.key === "free" && g.links.length > 0);
+  if (free) return stores ? "Stores and free copies" : "Free copies";
+  const library = card.groups.some((g) => g.key === "library" && g.links.length > 0);
+  if (library) return stores ? "Libraries and stores" : "Libraries";
+  return "Stores";
 }
 
 /** How many store rows the short card shows before "All N stores". */
@@ -180,11 +185,15 @@ function GetACopyBody({ card, short }: { card: GetACopy; short: boolean }) {
         ) : lead ? (
           // Closed: the first stores. Open: the whole list takes their place.
           <div className="group/copy flex flex-col gap-3">
-            <ul className="divide-y divide-line group-has-[details[open]]/copy:hidden">
-              {lead.map((link) => (
-                <CopyRow key={link.id} link={link} />
-              ))}
-            </ul>
+            <div className="flex flex-col gap-1 group-has-[details[open]]/copy:hidden">
+              {/* Under the libraries, so the first stores don't read as more places to borrow. */}
+              {free.length > 0 && <GroupTitle>Stores</GroupTitle>}
+              <ul className="divide-y divide-line">
+                {lead.map((link) => (
+                  <CopyRow key={link.id} link={link} />
+                ))}
+              </ul>
+            </div>
             <details className="group/shops">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden group-open/shops:hidden">
                 All {shopCount} stores

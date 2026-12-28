@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// "Get a copy" on the book page: a friend's paper copy to borrow, a free public-domain ebook
-/// when there is one, then stores that sell ebooks and audiobooks without DRM, with what we
+/// when there is one, then Libby and hoopla for borrowing with a library card, then stores that sell ebooks and audiobooks without DRM, with what we
 /// know about each, then Kindle, Audible and Apple Books, marked as locked to their own apps.
 /// The same card as the website's (src/app/(app)/books/[bookId]/get-a-copy.tsx); the page passes in only
 /// what this phone may show (`GetACopy.shown`).
@@ -51,15 +51,18 @@ struct GetACopyCard: View {
     }
 
     /// What the row holds, of what this phone may show: "Free ebook and stores", "Stores and
-    /// free copies", "Stores", and so on. Matches the website's row.
+    /// free copies", "Libraries and stores", and so on. Matches the website's row.
     private var rowValue: String {
         if !offers.isEmpty { return "A friend would lend it" }
         guard let card else { return "" }
         let stores = card.shopCount > 0
         if card.freeEbook != nil { return stores ? "Free ebook and stores" : "Free ebook" }
-        let free = card.freeGroups.contains { !$0.links.isEmpty }
-        if stores { return free ? "Stores and free copies" : "Stores" }
-        return "Free copies"
+        // Apple Books outside the US counts with the free copies, as it always has.
+        let free = card.freeGroups.contains { !$0.isLibrary && !$0.links.isEmpty }
+        if free { return stores ? "Stores and free copies" : "Free copies" }
+        let library = card.freeGroups.contains { $0.isLibrary && !$0.links.isEmpty }
+        if library { return stores ? "Libraries and stores" : "Libraries" }
+        return "Stores"
     }
 }
 
@@ -89,7 +92,11 @@ private struct GetACopyList: View {
                 if showsShops { shops }
             } else if short, card.shopCount > Self.shortStores, !showsShops {
                 // The first stores, whichever groups they're in; the rest wait behind one row.
-                rows(Array(card.shops.flatMap(\.links).prefix(Self.shortStores)))
+                VStack(alignment: .leading, spacing: 6) {
+                    // Under the libraries, so the first stores don't read as more places to borrow.
+                    if !card.freeGroups.isEmpty { groupTitle("Stores") }
+                    rows(Array(card.shops.flatMap(\.links).prefix(Self.shortStores)))
+                }
                 allStoresToggle
                 footnote
             } else {
@@ -220,13 +227,17 @@ private struct GetACopyList: View {
         }
     }
 
+    private func groupTitle(_ title: String) -> some View {
+        Text(title.uppercased())
+            .font(.caption.weight(.semibold))
+            .tracking(0.8)
+            .foregroundStyle(Theme.inkFaint)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     private func group(_ group: GetACopy.Group) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(group.title.uppercased())
-                .font(.caption.weight(.semibold))
-                .tracking(0.8)
-                .foregroundStyle(Theme.inkFaint)
-                .accessibilityAddTraits(.isHeader)
+            groupTitle(group.title)
             if let note = group.note { CopyNoteView(note: note) }
             rows(group.links)
         }
@@ -246,7 +257,7 @@ private struct GetACopyList: View {
         .buttonStyle(.plain)
         .disabled(link.destination == nil)
         .accessibilityLabel("\(link.name). \(link.detail). \(link.tagLabel).")
-        .accessibilityHint("Opens in your browser")
+        .accessibilityHint("Opens its app or your browser")
         .accessibilityAddTraits(.isLink)
     }
 }
