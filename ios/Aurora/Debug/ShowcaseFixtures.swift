@@ -614,9 +614,9 @@ enum ShowcaseFixtures {
             return [["unit": g["unit"] ?? "books", "target": g["target"] ?? 0, "done": g["finished"] ?? 0]]
         case "profile_bookcase":
             // `-showcaseShelf`: the boards and keepsakes every bookcase shows.
-            guard let look = Showcase.shelfLook else { return nil }
+            guard let look = Showcase.shelfLook ?? (Showcase.stacks ? ShelfLook() : nil) else { return nil }
             return [[
-                "arrange": "status", "stack_series": false, "show_dates": true, "pinned": [String](),
+                "arrange": "status", "stack_series": Showcase.stacks, "show_dates": true, "pinned": [String](),
                 "shelf": look.shelf.rawValue, "back": look.back.rawValue, "edge": look.edge.rawValue, "keepsakes": look.keepsakes.map(\.rawValue),
                 "keepsake_spots": Dictionary(uniqueKeysWithValues: look.spots.map { keepsake, spot in
                     var fields: [String: Any] = ["section": spot.section]

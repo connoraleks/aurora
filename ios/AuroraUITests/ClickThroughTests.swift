@@ -194,6 +194,52 @@ final class ClickThroughTests: XCTestCase {
 
     // MARK: You
 
+    /// A book opened from a series goes over it, and Back goes the way you came. Both ways into a
+    /// series from your page: your favorites, and its stack in the bookcase.
+    func testOpenABookFromAFavoriteSeries() {
+        open("you", ["-showcaseCovers", "-showcaseBooks", "24"])
+        openABookOfTheSeries(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Harbor Lights' AND label CONTAINS 'in library'")).firstMatch)
+    }
+
+    func testOpenABookFromAStackOnYourPage() {
+        open("you", ["-showcaseCovers", "-showcaseBooks", "24", "-showcaseStacks"])
+        openABookOfTheSeries(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stack Harbor Lights'")).firstMatch)
+    }
+
+    private func openABookOfTheSeries(_ way: XCUIElement) {
+        reach(way)
+        way.tap()
+        let series = app.navigationBars["Harbor Lights"]
+        XCTAssertTrue(series.waitForExistence(timeout: 20), "the series didn't open")
+        let book = app.button("Shelf Book 12")
+        reach(book)
+        book.tap()
+        XCTAssertTrue(series.waitForNonExistence(timeout: 20), "the book didn't open over the series")
+        XCTAssertTrue(app.buttons["Odile Marchetti"].firstMatch.waitForExistence(timeout: 20), "the book's page isn't on screen")
+        keepPicture("series-book")
+        goBack()
+        XCTAssertTrue(series.waitForExistence(timeout: 20), "Back from the book didn't go to the series")
+        goBack()
+        XCTAssertTrue(series.waitForNonExistence(timeout: 20), "Back from the series stayed there")
+        XCTAssertTrue(way.waitForExistence(timeout: 20), "Back from the series didn't go to your page")
+    }
+
+    /// A catalog book opens from an author's page once it has been looked up, then its own links lead on.
+    func testGoOnFromABookOpenedOnAnAuthorsPage() {
+        open("author")
+        let book = app.button("The Quiet Meridian")
+        reach(book)
+        book.tap()
+        let born = text("Born 1971")
+        XCTAssertTrue(born.waitForNonExistence(timeout: 20), "the book didn't open")
+        let author = app.buttons["Ines Calder"].firstMatch
+        reach(author)
+        author.tap()
+        XCTAssertTrue(born.waitForExistence(timeout: 20), "the author's page didn't open over the book")
+        goBack()
+        XCTAssertTrue(born.waitForNonExistence(timeout: 20), "Back from the author's page didn't go to the book")
+    }
+
     func testPickAReadyMadePicture() {
         open("you")
         let settings = app.buttons["Settings"].firstMatch
@@ -684,6 +730,13 @@ final class ClickThroughTests: XCTestCase {
 
     private func text(_ words: String) -> XCUIElement {
         app.text(words)
+    }
+
+    /// The arrow at the top of a page opened on a tab.
+    private func goBack() {
+        let back = app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == 'Back'")).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 20), "there is no way back")
+        back.tap()
     }
 
     /// Waits for it, then scrolls down until it can be tapped.
