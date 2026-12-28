@@ -348,6 +348,9 @@ final class LibraryStore {
     }
 
     private func load() {
+        // What another store saved a moment ago may still be waiting to be written. The app opens
+        // its library once, at launch, with nothing waiting; the tests open one after another.
+        Self.writer.sync {}
         guard let data = try? Data(contentsOf: Self.indexURL) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601

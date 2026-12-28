@@ -26,7 +26,7 @@ final class ListeningOnTests: XCTestCase {
         listeningOn = ListeningOn(center: NotificationCenter())
         ear = Ear()
         ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 0)
-        let book = try XCTUnwrap(library.books.first { $0.title == ShowcaseFixtures.lanternTitle })
+        let book = try XCTUnwrap(library.book(id: ShowcaseBook.id))
         model = ReaderModel(book: book, library: library, sessions: sessions, api: nil)
         await model.load()
         guard case let .ready(session) = model.loadState else { return XCTFail("the book didn't open: \(model.loadState)") }

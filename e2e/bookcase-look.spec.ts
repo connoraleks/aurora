@@ -45,3 +45,24 @@ test("Theme and colors has your bookcase's look too, saved with the colors", asy
   await expect(page.getByRole("button", { name: "Bookcase look Glass" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Paper", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("a tap before the page's scripts have loaded still leads back to that page", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  // A slow connection: Settings is there to tap, and its scripts aren't.
+  let slow = true;
+  const waiting: (() => void)[] = [];
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    if (slow) await new Promise<void>((resolve) => waiting.push(resolve));
+    await route.continue().catch(() => {}); // the page it was for is gone
+  });
+  await page.goto("/settings", { waitUntil: "commit" });
+  const theme = page.getByRole("link", { name: /^Theme and colors/ });
+  await theme.waitFor();
+  await theme.evaluate((link: HTMLAnchorElement) => link.click());
+  slow = false;
+  waiting.forEach((resolve) => resolve());
+  await page.waitForURL("**/profile/customize/theme");
+  await page.getByRole("button", { name: "Paper", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForURL(/\/settings\b/);
+});

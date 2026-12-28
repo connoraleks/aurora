@@ -48,6 +48,16 @@ export function visit(trail: readonly TrailPage[], page: { path: string; url: st
   return [...rest, { ...page, label: null }].slice(-LONGEST);
 }
 
+/**
+ * The trail as a whole new page loads. A link tapped before a page's scripts ran left that page
+ * unnoted, and back led to the one before it. So the page the browser says you came `from`, and
+ * the one it loaded, are noted first. Neither has a name yet: until one does, `wayBack` keeps a
+ * page's own link.
+ */
+export function arrive(trail: readonly TrailPage[], from: string | null, landed: string): TrailPage[] {
+  return [from, landed].reduce<TrailPage[]>((so, url) => (url ? visit(so, { path: url.split("?")[0], url }) : so), [...trail]);
+}
+
 /** The page before `path`, or null when it's a tab's own page or you arrived straight on it. */
 export function pageBefore(trail: readonly TrailPage[], path: string): TrailPage | null {
   if (path in ROOTS) return null;

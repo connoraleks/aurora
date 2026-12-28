@@ -13,6 +13,7 @@ test("a paper book goes to a friend and comes back, with its owner always first"
   const lend = sage.getByRole("switch", { name: /Friends can borrow it/ });
   await lend.click();
   await expect(lend).toBeChecked();
+  await expect(lend).toBeEnabled(); // it shows as on before it's saved
   await expect(sage.getByRole("button", { name: "4 weeks", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   // Robin asks, and Sage says yes from Social.
