@@ -82,6 +82,8 @@ enum Showcase {
     /// `-showcaseShelf "oak|plant,bookends,cat"`: every bookcase (your Library and each profile)
     /// stands on those boards with those keepsakes out (ShelfLook.stored). Plain without it.
     static let shelfLook = argument("-showcaseShelf").map(ShelfLook.init(stored:))
+    /// `-showcaseStacks`: every profile's bookcase shows each series as one stack.
+    static let stacks = ProcessInfo.processInfo.arguments.contains("-showcaseStacks")
     /// `-showcaseKeepsake trophy`: that keepsake's sheet opens on its own once the bookcase
     /// shows it (KeepsakeSheet), for screenshots of the sheet.
     static let openKeepsake = argument("-showcaseKeepsake").flatMap(Keepsake.init(rawValue:))

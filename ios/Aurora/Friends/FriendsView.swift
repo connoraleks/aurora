@@ -584,7 +584,7 @@ extension ActivityRow where Below == EmptyView {
 
 /// Your own reading pages, which any stack can push. Always open them with a link to one of
 /// these: a screen pushed directly (`NavigationLink { … }`) leaves the stack's path behind, and
-/// links on it, like a club's goal on Goals, then do nothing. (Your reading history is one
+/// links on it, like a club's goal on Goals, then do nothing or open underneath. (Your reading history is one
 /// more, with a day to open on: `HistoryRoute`.)
 enum ReadingRoute: String, Hashable, Codable { case stats, goals }
 
@@ -594,6 +594,9 @@ extension View {
         navigationDestination(for: PersonRoute.self) { route in
             PersonView(api: api, username: route.username, opensAt: route.section)
         }
+        .navigationDestination(for: ProfileStackRoute.self) { route in
+            ProfileStackPage(api: api, route: route)
+        }
         .navigationDestination(for: BookRoute.self) { route in
             BookRouteView(api: api, bookId: route.bookId).growsFromCover(of: route.bookId)
         }
@@ -602,6 +605,9 @@ extension View {
         }
         .navigationDestination(for: GenreRoute.self) { route in
             GenreDiscoverView(api: api, genre: route.slug)
+        }
+        .navigationDestination(for: MoreLikeRef.self) { like in
+            MoreLikeView(api: api, like: like)
         }
         .navigationDestination(for: BuddyReadRoute.self) { route in
             BuddyReadView(api: api, id: route.id)

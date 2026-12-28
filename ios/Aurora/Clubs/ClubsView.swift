@@ -352,7 +352,7 @@ struct JoinClubSheet: View {
     private var code: String { InviteCode.extract(from: input) }
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Paste the invite link, or type the code.").foregroundStyle(Theme.inkMuted)

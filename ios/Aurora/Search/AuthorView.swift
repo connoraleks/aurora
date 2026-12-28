@@ -53,7 +53,7 @@ struct AuthorView: View {
         .onChange(of: shelf.entries, initial: true) { arrange() }
         .task(id: route) { if page == nil { await load() } }
         .refreshable { await load() }
-        .navigationDestination(item: $opened) { BookRouteView(api: api, bookId: $0.bookId) }
+        .opensPage($opened)
         .usageScreen("Author")
         .errorAlert($error)
     }

@@ -185,7 +185,7 @@ struct FriendsListSheet: View {
     private var isSearching: Bool { typed.count >= 2 }
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     searchField
