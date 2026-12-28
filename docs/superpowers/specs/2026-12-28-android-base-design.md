@@ -1,6 +1,6 @@
 # Book Worms for Android: the base
 
-Status: waiting for Connor's OK. Nothing here is built. The whole-app plan, with the reasons for a separate app, is the document "Book Worms for Android: how to build it".
+Status: approved by Connor, December 28, 2026. The plan is `docs/superpowers/plans/2026-12-28-android-base.md`. The whole-app plan, with the reasons for a separate app, is the document "Book Worms for Android: how to build it".
 
 ## What this is
 
