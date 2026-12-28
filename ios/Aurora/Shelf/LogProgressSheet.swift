@@ -517,7 +517,7 @@ struct LogProgressSheet: View {
         error = nil
         Task {
             do {
-                try await api.finishToday(entry, via: via, minutes: minutes)
+                try await api.finishToday(entry, via: via, note: noteText, minutes: minutes)
                 Haptics.success()
                 dismiss()
                 await onSaved()

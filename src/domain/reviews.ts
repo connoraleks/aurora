@@ -18,6 +18,8 @@ export const MOODS = [
 ] as const;
 export type Mood = (typeof MOODS)[number];
 export const MAX_MOODS = 5;
+/** Once that many are picked, so a tap on another isn't left unanswered. */
+export const MOODS_FULL = `That's ${MAX_MOODS}. Take one off to pick another.`;
 
 export const PACES = ["slow", "medium", "fast"] as const;
 export type Pace = (typeof PACES)[number];

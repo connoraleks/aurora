@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { UNSAVED_TEXT, linkLeavesPage, textChanged } from "@/domain/unsaved-text";
+import { TEXT_NOT_SAVED, UNSAVED_TEXT, linkLeavesPage, textChanged } from "@/domain/unsaved-text";
 import { opensElsewhere } from "@/lib/scroll-to-top";
 
 /**
@@ -11,6 +11,9 @@ import { opensElsewhere } from "@/lib/scroll-to-top";
  * - a box counts once you've typed in it and its words differ from when you clicked into it;
  * - sending the form (Save, Post) clears it, and so does a box that goes away (Cancel) or
  *   empties itself once it's sent (a chat);
+ * - a save that didn't work (use-kept-form.ts) leaves its boxes counting as before;
+ * - a Close button that puts a form away names it (`data-closes="log-form"`, the id of what it
+ *   closes), and asks when there are words in that form;
  * - a link to another page of the site asks "Discard what you wrote?"; closing or reloading
  *   the tab, or leaving the site, gets the browser's own question.
  * The browser's Back button isn't asked about (a page can't hold it reliably).
@@ -20,10 +23,12 @@ export function UnsavedTextGuard() {
   useEffect(() => {
     // What each box held when you first clicked into it.
     let starts = new WeakMap<HTMLTextAreaElement, string>();
+    // The same, from before the form was last sent.
+    const before = new WeakMap<HTMLTextAreaElement, string>();
     const sent = new WeakSet<HTMLTextAreaElement>();
 
-    const unsaved = () =>
-      Array.from(document.querySelectorAll("textarea")).some((box) => {
+    const unsaved = (within: ParentNode | null = document) =>
+      Array.from(within?.querySelectorAll("textarea") ?? []).some((box) => {
         const start = starts.get(box);
         return start !== undefined && textChanged(box.value, start) && !(sent.has(box) && !box.value.trim());
       });
@@ -37,13 +42,29 @@ export function UnsavedTextGuard() {
     const onSubmit = (e: SubmitEvent) => {
       if (!(e.target instanceof HTMLFormElement)) return;
       for (const box of e.target.querySelectorAll("textarea")) {
+        before.set(box, starts.get(box) ?? box.value);
         starts.set(box, box.value);
         sent.add(box);
       }
     };
 
+    const onNotSaved = (e: Event) => {
+      if (!(e.target instanceof HTMLFormElement)) return;
+      for (const box of e.target.querySelectorAll("textarea")) {
+        starts.set(box, before.get(box) ?? "");
+        sent.delete(box);
+      }
+    };
+
     const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || opensElsewhere(e)) return;
+      if (e.defaultPrevented) return;
+      const closer = e.target instanceof Element ? e.target.closest("[data-closes]") : null;
+      if (closer && unsaved(document.getElementById(closer.getAttribute("data-closes")!)) && !window.confirm(UNSAVED_TEXT.question)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (opensElsewhere(e)) return;
       const link = e.target instanceof Element ? e.target.closest("a[href]") : null;
       if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
       if (!linkLeavesPage(link.href, window.location.href) || !unsaved()) return;
@@ -65,12 +86,14 @@ export function UnsavedTextGuard() {
 
     document.addEventListener("focusin", onFocus);
     document.addEventListener("submit", onSubmit, true);
+    document.addEventListener(TEXT_NOT_SAVED, onNotSaved);
     // Before the link's own handler, so a "stay" stops the page change.
     document.addEventListener("click", onClick, true);
     window.addEventListener("beforeunload", onUnload);
     return () => {
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("submit", onSubmit, true);
+      document.removeEventListener(TEXT_NOT_SAVED, onNotSaved);
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("beforeunload", onUnload);
     };

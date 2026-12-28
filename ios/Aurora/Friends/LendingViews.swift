@@ -308,7 +308,7 @@ private struct LendRowContent: View {
                             .buttonStyle(.smallPill(selected: index == 0 && copy?.kept != true))
                             .accessibilityLabel("Lend it: \(name)")
                     }
-                    Button("Not now") { change { try await api.answerLoanRequest(request.id, lend: false) } }
+                    Button("Not now") { change { try await api.sayNotNow(request.id, shelf: shelf) } }
                         .buttonStyle(.smallPill)
                         .accessibilityLabel("Not now: \(name)")
                 }
@@ -464,6 +464,7 @@ struct LoanInboxRow: View {
     let api: AuroraAPI
     let item: LoanInboxItem
     let change: (_ work: @escaping () async throws -> Void) -> Void
+    @Environment(ShelfModel.self) private var shelf
 
     var body: some View {
         let today = Lending.today()
@@ -489,7 +490,7 @@ struct LoanInboxRow: View {
                         Button("Lend it") { change { try await api.answerLoanRequest(request.id, lend: true) } }
                             .buttonStyle(.smallPill(selected: true))
                             .accessibilityLabel("Lend it: \(book.title)")
-                        Button("Not now") { change { try await api.answerLoanRequest(request.id, lend: false) } }
+                        Button("Not now") { change { try await api.sayNotNow(request.id, shelf: shelf) } }
                             .buttonStyle(.smallPill)
                             .accessibilityLabel("Not now: \(book.title)")
                     case .giveBack(let loan):

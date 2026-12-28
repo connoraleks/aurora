@@ -313,10 +313,13 @@ struct AuroraAPI {
 
     /// Finished just now: logs 100%, so the last stretch counts as reading done today
     /// (a book never logged before counts no reading time; see `dailyActivity` on the web).
-    func finishToday(_ entry: ShelfEntry, via: UsageStats.ProgressVia, minutes: Int? = nil) async throws {
+    /// Says so with an Undo, wherever it was tapped.
+    func finishToday(_ entry: ShelfEntry, via: UsageStats.ProgressVia, note: String? = nil, minutes: Int? = nil) async throws {
         let format = entry.format ?? "physical"
-        try await logProgress(shelfEntryId: entry.id, percent: 100, chapter: nil, format: format, source: "manual", minutes: minutes)
+        let point = await shelfUndoPoint(entry.id)
+        try await logProgress(shelfEntryId: entry.id, percent: 100, chapter: nil, format: format, source: "manual", note: note, minutes: minutes)
         UsageStats.progressLogged(format: format, mode: .finished, via: via, finished: true)
+        await ShelfUndo.shared.moved(entry.id, to: "finished", from: point, api: self)
         // The reader's finish moment: a stamp, confetti or nothing (`entry` is the copy as it was).
         await FinishMoment.shared.bookFinished(entry)
         // A happy moment: the one place the app may ask for an App Store rating.
@@ -338,6 +341,28 @@ struct AuroraAPI {
         }
         try await client
             .rpc("finish_book_earlier", params: Params(p_user_book: shelfEntryId, p_finished_on: day))
+            .execute()
+    }
+
+    /// How a book stands right now, asked for before a move: `undoShelfMove` puts it back. Nil when
+    /// it can't be had, and then the move goes ahead without an Undo.
+    func shelfUndoPoint(_ shelfEntryId: UUID) async -> AnyJSON? {
+        struct Params: Encodable { let p_user_book: UUID }
+        let point: AnyJSON? = try? await client
+            .rpc("shelf_undo_point", params: Params(p_user_book: shelfEntryId))
+            .execute()
+            .value
+        return point == .null ? nil : point
+    }
+
+    /// Takes a move back whole: the place in the book, its dates, stack and spot, and the reading log.
+    func undoShelfMove(_ shelfEntryId: UUID, to point: AnyJSON) async throws {
+        struct Params: Encodable {
+            let p_user_book: UUID
+            let p_point: AnyJSON
+        }
+        try await client
+            .rpc("undo_shelf_move", params: Params(p_user_book: shelfEntryId, p_point: point))
             .execute()
     }
 
@@ -412,7 +437,7 @@ struct AuroraAPI {
 
     /// Appends a progress event. The database moves the shelf position (and so the
     /// reader's spoiler gate) to match.
-    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, page: Int? = nil, positionSeconds: Int? = nil, format: String = "ebook", source: String = "in_app", minutes: Int? = nil) async throws {
+    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, page: Int? = nil, positionSeconds: Int? = nil, format: String = "ebook", source: String = "in_app", note: String? = nil, minutes: Int? = nil) async throws {
         struct Event: Encodable {
             let user_book_id: UUID
             let format: String
@@ -421,15 +446,22 @@ struct AuroraAPI {
             let position_seconds: Int?
             let chapter_label: String?
             let source: String
+            let note: String?
             /// Time read (the reading timer); left out when nil, so it saves before that column exists.
             let minutes: Int?
         }
         let label = chapter.map { String($0.prefix(200)) }
         try await client
             .from("progress_events")
-            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, position_seconds: positionSeconds, chapter_label: label, source: source, minutes: minutes))
+            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, position_seconds: positionSeconds, chapter_label: label, source: source, note: note.flatMap(Self.logNote), minutes: minutes))
             .execute()
         // No usage signal here: the reader saves its place on its own, and only what the
         // reader logged by hand counts (finishToday, logManualProgress).
+    }
+
+    /// A note as the reading log keeps it: trimmed, 1000 characters at most, nil when empty.
+    static func logNote(_ typed: String) -> String? {
+        let note = String(typed.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
+        return note.isEmpty ? nil : note
     }
 }

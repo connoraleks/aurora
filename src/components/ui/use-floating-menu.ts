@@ -74,6 +74,8 @@ export function useFloatingMenu(width: number) {
     /** Where the menu is drawn: over the page, on the themed layer it opened from. */
     layer,
     close,
+    /** The keyboard's place goes back to the ⋯ button, once a pop-up a row opened has closed. */
+    focusButton: () => button.current?.focus(),
     openAt,
     openUnderButton: () => {
       const r = button.current?.getBoundingClientRect();

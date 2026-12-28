@@ -141,7 +141,8 @@ struct BookSearchSheet: View {
                 }
             }
         }
-        .sheetClose("Cancel")
+        // Why you'd read it, typed for a nomination. The rest is quick to search for again.
+        .sheetClose("Cancel", unsaved: TypedText.changed(pitch))
     }
 
     private var title: String {

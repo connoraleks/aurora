@@ -17,3 +17,18 @@ export function shelveNotice(was: string | null | undefined, now: string | null 
   if (was === "finished" && now === "reading") return "You'd already read this. Moved it to Reading now for a re-read.";
   return `It was in ${label(was)}. Moved it to ${label(now)}.`;
 }
+
+/** The note after a book moves to another status, with Undo beside it (ShelfUndo.swift on the iPhone). */
+export function movedNotice(now: string): string {
+  return now === "finished" ? "Finished. Nice one!" : `Moved to ${label(now)}`;
+}
+
+/** What Undo hands back after a move: the book, and how it stood (shelf_undo_point in the database). */
+export interface ShelfUndo {
+  shelfId: string;
+  bookId: string;
+  point: Record<string, unknown>;
+}
+
+export const DIDNT_SAVE = "That didn't save. Try again.";
+export const DIDNT_REMOVE = "The book wasn't removed. Try again.";

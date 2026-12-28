@@ -107,3 +107,19 @@ export function winnerLine({ ballots, nominations, place }: { ballots: number; n
 export function justClosed(closedAt: string | null, now: number = Date.now()): boolean {
   return closedAt !== null && now - Date.parse(closedAt) < 7 * 86_400_000;
 }
+
+/**
+ * The ballot as it shows: the order this device kept, or else the one sent (or the list as it
+ * stands), without books that have left the round. A kept order whose books are all gone is no
+ * order at all. Books in neither are the page's "Not ranked".
+ */
+export function ballotOrder(kept: readonly string[] | null, sent: readonly string[], books: readonly string[]): string[] {
+  const here = (ids: readonly string[]) => ids.filter((id) => books.includes(id));
+  if (kept && (kept.length === 0 || here(kept).length > 0)) return here(kept);
+  return here(sent);
+}
+
+/** Under a ballot whose order was changed and not sent: it isn't lost, and it doesn't count yet. */
+export function unsentLine(voted: boolean): string {
+  return `Not sent yet. This device keeps your order until you ${voted ? "update" : "cast"} your vote.`;
+}

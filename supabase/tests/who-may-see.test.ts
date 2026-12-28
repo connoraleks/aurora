@@ -295,6 +295,7 @@ describe("every function that reads past the tables' rules", () => {
       "start_pick_vote", // refuses a private copy; pick_vote leaves off one made private later
       "start_reading_timer",
       "undo_import",
+      "undo_loan_not_now", // the caller's copy, locked while a request for it is put back
       "use_import_original",
       "viewer_position",
     ],
@@ -321,6 +322,7 @@ describe("every function that reads past the tables' rules", () => {
       "user_books_cover_to_clubs",
       "user_books_defaults",
       "user_books_join_series_stack", // puts a copy in its own reader's stack
+      "user_books_left_read", // a trigger: the place in the copy that left Read
       "user_books_private_presence",
       "user_books_reading_to_front",
       "user_books_stop_lending", // a copy made private leaves the lending shelf
@@ -388,6 +390,7 @@ describe("no read-only function shows a hidden book", () => {
     p_username: [privName, hidName],
     p_book: Object.values(hiddenBooks),
     p_book_id: Object.values(hiddenBooks),
+    p_user_book: hiddenCopies,
     p_club: [club],
     p_club_book: [clubBook],
     p_tz: ["UTC"],

@@ -161,22 +161,24 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                             case .book(let item):
                                 bookLink(item, in: section, swipe: ownEntry(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item), caption: label(item)?.words ?? note(item).text) }
                             case .stack(let ref, let name, let entries):
-                                stackLink(ref, name: name, count: entries.count) { StackRow(name: name, entries: entries, image: localCover) }
+                                stackLink(ref, name: name, entries: entries) { StackRow(name: name, entries: entries, image: localCover) }
                             }
                             if tile.id != tiles.last?.id || !section.missing.isEmpty { RowDivider() }
                         }
                         ForEach(section.missing) { book in
-                            NavigationLink(value: BookRoute(bookId: book.id)) {
-                                HStack {
+                            HStack(spacing: 0) {
+                                NavigationLink(value: BookRoute(bookId: book.id)) {
                                     Text("\(book.position.map { "#\(seriesNumber($0)) " } ?? "")\(book.title)")
                                         .font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(2)
-                                    Spacer()
-                                    Text("+ Add").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                        .contentShape(Rectangle())
                                 }
-                                .padding(.vertical, 10)
-                                .contentShape(Rectangle())
+                                .buttonStyle(.plain)
+                                AddMissingBook(book: book) {
+                                    Text("+ Add").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                        .padding(.leading, 12)
+                                }
                             }
-                            .buttonStyle(.plain)
                             .missingBookMenu(book, enabled: selection == nil)
                             if book.id != section.missing.last?.id { RowDivider() }
                         }
@@ -255,17 +257,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     @ViewBuilder
     private func bookLink<Content: View>(_ item: Item, in section: Bookcase.Section<Item>, keepsakes: KeepsakeTarget? = nil, swipe: ShelfEntry? = nil, @ViewBuilder label: () -> Content) -> some View {
         if let selection {
-            let on = selection.wrappedValue.contains(item.id)
-            Button {
-                if on { selection.wrappedValue.remove(item.id) } else { selection.wrappedValue.insert(item.id) }
-                Haptics.select()
-            } label: {
-                label()
-                    .opacity(on ? 1 : 0.6)
-                    .overlay(alignment: .topTrailing) { SelectionMark(on: on).padding(6) }
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(on ? .isSelected : [])
+            pickable([item.id], in: selection, label: label)
         } else {
             NavigationLink(value: route(item)) { label() }
                 .zoomsFromCover(of: item.bookcaseBookId)
@@ -279,6 +271,22 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                     dropOnBook?(item, section, urls, intent)
                 })
         }
+    }
+
+    /// While selecting: a tap picks these books, or drops them when all of them are picked. One
+    /// book, or every book of a stack.
+    private func pickable<Content: View>(_ ids: [UUID], in selection: Binding<Set<UUID>>, @ViewBuilder label: () -> Content) -> some View {
+        let on = selection.wrappedValue.isSuperset(of: ids)
+        return Button {
+            if on { selection.wrappedValue.subtract(ids) } else { selection.wrappedValue.formUnion(ids) }
+            Haptics.select()
+        } label: {
+            label()
+                .opacity(on ? 1 : 0.6)
+                .overlay(alignment: .topTrailing) { SelectionMark(on: on).padding(6) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func items(_ section: Bookcase.Section<Item>) -> [Bookcase.SectionItem<Item>] {
@@ -398,16 +406,16 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
         return ShelfLook.spots(sections: standing, keepsakes: shelfLook.keepsakes, chosen: shelfLook.spots)[at]
     }
 
-    /// A stack tile: opens the stack. One of your own stacks takes a book with the same
-    /// status dropped on it; a series stack fills itself.
+    /// A stack tile: opens the stack, or while selecting picks every book in it. One of your own
+    /// stacks takes a book with the same status dropped on it; a series stack fills itself.
     @ViewBuilder
-    private func stackLink<Content: View>(_ ref: Bookcase.StackRef, name: String, count: Int, tile: ShelfLook.Tile? = nil, keepsakes: KeepsakeTarget? = nil, @ViewBuilder label: () -> Content) -> some View {
-        if selection != nil {
-            label().opacity(0.4)
+    private func stackLink<Content: View>(_ ref: Bookcase.StackRef, name: String, entries: [Item], tile: ShelfLook.Tile? = nil, keepsakes: KeepsakeTarget? = nil, @ViewBuilder label: () -> Content) -> some View {
+        if let selection {
+            pickable(entries.map(\.id), in: selection, label: label)
         } else if case .own(let id) = ref {
             stackNavigation(ref, label: label)
                 // Your own stack in your Library (not one on someone's profile): hold it to rename or unstack.
-                .stackMenu(profileStack == nil ? BookActions.StackTarget(id: id, name: name, count: count) : nil)
+                .stackMenu(profileStack == nil ? BookActions.StackTarget(id: id, name: name, count: entries.count) : nil)
                 .modifier(StackDropTarget(enabled: dropOnStack != nil, tile: tile, keepsakes: keepsakes) { urls in dropOnStack?(id, urls) ?? false })
         } else {
             stackNavigation(ref, label: label)
@@ -465,7 +473,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 let layouts = shown.map(layoutOf)
                 let width = layouts.reduce(0) { $0 + shelf * $1.width } + CGFloat(max(0, shown.count - 1))
                 return SpinePiece(id: "stack-\(piece.id)", width: width, height: shelf * (layouts.map(\.height).max() ?? 0), content: AnyView(
-                    stackLink(ref, name: name, count: entries.count, tile: piece.tile, keepsakes: target) {
+                    stackLink(ref, name: name, entries: entries, tile: piece.tile, keepsakes: target) {
                         HStack(alignment: .bottom, spacing: 1) {
                             ForEach(shown.indices, id: \.self) { i in
                                 SpineView(layout: layouts[i], palette: spineColors.palette(for: shown[i]), shelf: shelf)
@@ -526,11 +534,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 }
                 .shelfTile(glow: item.status == "reading" ? item.coverPicture(localCover(item)) : nil)
             case .item(.stack(let ref, let name, let entries)):
-                stackLink(ref, name: name, count: entries.count, tile: tile.tile, keepsakes: target) { StackTile(name: name, entries: entries, image: localCover) }
+                stackLink(ref, name: name, entries: entries, tile: tile.tile, keepsakes: target) { StackTile(name: name, entries: entries, image: localCover) }
                     .shelfTile(shade: Bookcase.stackOutline)
             case .missing(let book):
-                NavigationLink(value: BookRoute(bookId: book.id)) { MissingSeriesTile(book: book) }
-                    .buttonStyle(.plain)
+                MissingSeriesTile(book: book)
                     .missingBookMenu(book, enabled: selection == nil)
                     .shelfTile()
                     .keepsakeFrame(tile.tile, on: target)

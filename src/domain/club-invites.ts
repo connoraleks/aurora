@@ -66,6 +66,11 @@ export function inviteSummary(invite: Pick<MyClubInvite, "inviter_name" | "membe
   return parts.join(" · ");
 }
 
+export const INVITE_GONE = "That invite isn't open any more.";
+
+/** Said after declining, next to Undo. */
+export const declinedNote = (clubName: string) => `Declined. ${clubName} can invite you again in a week.`;
+
 /** What to tell an admin when the database refuses an invite. */
 export function inviteErrorMessage(message: string | undefined): string {
   const m = (message ?? "").toLowerCase();
