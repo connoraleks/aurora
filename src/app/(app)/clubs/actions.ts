@@ -6,6 +6,7 @@ import { z } from "zod";
 import { inviteErrorMessage, type ClubInviteOption } from "@/domain/club-invites";
 import { latestFinishBy } from "@/domain/finish-by";
 import { isWellFormedInviteCode, normalizeInviteCode } from "@/domain/invites";
+import { DIDNT_SAVE } from "@/domain/shelve";
 import { dayKey } from "@/domain/stats";
 import { getClubInviteOptions } from "@/lib/club-invites";
 import { createClient } from "@/lib/supabase/server";
@@ -121,29 +122,32 @@ const clubBookStatusSchema = z.object({
 });
 
 /** Admins move a club book between up next, reading now and finished. */
-export async function setClubBookStatusAction(formData: FormData) {
+export async function setClubBookStatusAction(formData: FormData): Promise<{ error?: string }> {
   const { clubId, clubBookId, status } = clubBookStatusSchema.parse({
     clubId: formData.get("clubId"),
     clubBookId: formData.get("clubBookId"),
     status: formData.get("status"),
   });
   const supabase = await createClient();
+  // RLS lets only club admins change these.
+  let failed = false;
   if (status === "remove") {
-    await supabase.from("club_books").delete().eq("id", clubBookId).eq("club_id", clubId);
+    failed = Boolean((await supabase.from("club_books").delete().eq("id", clubBookId).eq("club_id", clubId)).error);
   } else {
     if (status === "current") {
-      await supabase
+      const ended = await supabase
         .from("club_books")
         .update({ status: "finished" })
         .eq("club_id", clubId)
         .eq("status", "current")
         .neq("id", clubBookId);
+      failed = Boolean(ended.error);
     }
-    // RLS lets only club admins change these.
-    await supabase.from("club_books").update({ status }).eq("id", clubBookId).eq("club_id", clubId);
+    if (!failed) failed = Boolean((await supabase.from("club_books").update({ status }).eq("id", clubBookId).eq("club_id", clubId)).error);
   }
   // The club page and its Books page both show these.
   revalidatePath(`/clubs/${clubId}`, "layout");
+  return failed ? { error: DIDNT_SAVE } : {};
 }
 
 const clubFinishBySchema = z.object({

@@ -582,11 +582,53 @@ final class ClickThroughTests: XCTestCase {
         let up = app.buttons["Move Salt and Starlight up"].firstMatch
         reach(up)
         up.tap()
+        // The order isn't lost by leaving before it's sent, and a book can stay unranked.
+        let unsent = text("Not sent yet.")
+        XCTAssertTrue(unsent.waitForExistence(timeout: 20), "a changed order looks sent")
+        let leave = app.buttons["Don't rank Salt and Starlight"].firstMatch
+        reach(leave)
+        leave.tap()
+        XCTAssertTrue(app.buttons["Rank Salt and Starlight"].firstMatch.waitForExistence(timeout: 20))
+        keepPicture("vote-unsent")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(unsent.waitForNonExistence(timeout: 20))
+        reach(vote)
+        vote.tap()
+        XCTAssertTrue(unsent.waitForExistence(timeout: 20), "the order was lost on leaving")
+        let rank = app.buttons["Rank Salt and Starlight"].firstMatch
+        reach(rank)
+        rank.tap()
         let cast = app.buttons["Cast my vote"].firstMatch
         reach(cast)
         cast.tap()
         XCTAssertTrue(text("Vote saved.").waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Update my vote"].waitForExistence(timeout: 20))
+    }
+
+    func testShowSpoilersAndHideThemAgain() {
+        open("discussion")
+        let show = app.buttons["Show everything"].firstMatch
+        reach(show)
+        show.tap()
+        let hide = app.buttons["Hide spoilers again"].firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 20), "there's no way back from Show everything")
+        keepPicture("spoilers-showing")
+        hide.tap()
+        XCTAssertTrue(show.waitForExistence(timeout: 20))
+    }
+
+    func testStartingTheNextClubBookSaysWhichOneEnds() {
+        open("club-books", ["-showcaseHome", "clubadmin"])
+        let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Options for ")).firstMatch
+        reach(options)
+        options.tap()
+        let start = app.buttons["Start reading it now"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        XCTAssertTrue(text("The Lantern Keeper ends for everyone").waitForExistence(timeout: 20), "it doesn't ask first")
+        keepPicture("club-start-asks")
+        app.buttons["Start"].firstMatch.tap()
+        XCTAssertTrue(text("The Lantern Keeper ends for everyone").waitForNonExistence(timeout: 20))
     }
 
     /// The room's shelf: another board, saved, and still there when settings open again.

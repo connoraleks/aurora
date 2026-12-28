@@ -22,6 +22,9 @@ struct VoteView: View {
     /// A round is moving on, so its button waits: it changes what it does once it has.
     @State private var advancing = false
     @State private var ranking: [UUID] = []
+    /// The order isn't the one that was sent: this device keeps it.
+    @State private var unsent = false
+    private let kept = BookVote.KeptOrders()
     @State private var ballotMessage: String?
     /// Until voting opens: what the club wants to read, and who brought a list.
     @State private var wanted: [WishlistOverlap] = []
@@ -286,27 +289,37 @@ struct VoteView: View {
                     HStack(spacing: 10) {
                         Text("\(index + 1)").font(.headline.monospacedDigit()).foregroundStyle(index == 0 ? Theme.accent : Theme.inkFaint).frame(width: 22)
                         NominationLabel(nomination: n, compact: true)
-                        VStack(spacing: 2) {
-                            Button { move(index, by: -1) } label: { Image(systemName: "chevron.up") }
+                        HStack(spacing: 0) {
+                            ballotButton("chevron.up", "Move \(n.book.title) up") { move(index, by: -1) }
                                 .disabled(index == 0)
-                                .accessibilityLabel("Move \(n.book.title) up")
-                            Button { move(index, by: 1) } label: { Image(systemName: "chevron.down") }
+                            ballotButton("chevron.down", "Move \(n.book.title) down") { move(index, by: 1) }
                                 .disabled(index == ranking.count - 1)
-                                .accessibilityLabel("Move \(n.book.title) down")
+                            ballotButton("xmark", "Don't rank \(n.book.title)") { rank(ranking.filter { $0 != id }, d) }
                         }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: 32)
                     }
-                    .padding(10)
+                    .padding(.vertical, 10)
+                    .padding(.leading, 10)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surfaceSunken))
                 }
             }
+            let unranked = d.nominations.filter { !ranking.contains($0.id) }
+            if !unranked.isEmpty {
+                Text("Not ranked").font(.footnote).foregroundStyle(Theme.inkMuted)
+                FlowLayout(spacing: 8) {
+                    ForEach(unranked) { n in
+                        Button("+ \(n.book.title)") { rank(ranking + [n.id], d) }
+                            .buttonStyle(.smallPill)
+                            .accessibilityLabel("Rank \(n.book.title)")
+                    }
+                }
+            }
+            if unsent { Text(BookVote.unsentLine(voted: d.myBallot != nil)).font(.footnote).foregroundStyle(Theme.inkMuted) }
             if let ballotMessage { Text(ballotMessage).font(.footnote).foregroundStyle(Theme.success) }
             Button(d.myBallot == nil ? "Cast my vote" : "Update my vote") {
                 let order = ranking
                 act {
                     try await api.castBallot(roundId: d.round.id, ranking: order)
+                    kept.keep(nil, round: d.round.id, reader: me)
                     ballotMessage = "Vote saved. You can change it until voting closes."
                 }
             }
@@ -326,9 +339,38 @@ struct VoteView: View {
 
     private func move(_ index: Int, by delta: Int) {
         let target = index + delta
-        guard ranking.indices.contains(target) else { return }
-        Motion.run { ranking.swapAt(index, target) }
+        guard let open, ranking.indices.contains(target) else { return }
+        var order = ranking
+        order.swapAt(index, target)
+        rank(order, open)
+    }
+
+    /// A new order, kept on this device until it's sent.
+    private func rank(_ order: [UUID], _ d: RoundDetail) {
+        kept.keep(order, round: d.round.id, reader: me)
+        Motion.run { showBallot(d) }
         ballotMessage = nil
+    }
+
+    /// The order kept here, or the one sent. A first ballot starts with every book on it.
+    private func showBallot(_ d: RoundDetail) {
+        let books = d.nominations.map(\.id)
+        let sent = BookVote.ballotOrder(kept: nil, sent: d.myBallot ?? books, books: books)
+        ranking = BookVote.ballotOrder(kept: kept.order(round: d.round.id, reader: me), sent: sent, books: books)
+        unsent = ranking != sent
+        // Back to what was sent: nothing left to keep.
+        if !unsent { kept.keep(nil, round: d.round.id, reader: me) }
+    }
+
+    private func ballotButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.semibold))
+                .frame(width: 40, height: 44)
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(Theme.ink)
+        .accessibilityLabel(label)
     }
 
     private func load() async {
@@ -347,14 +389,7 @@ struct VoteView: View {
             let (current, previous) = try await (currentTask, previousTask)
             open = current
             last = previous
-            if let open, open.round.status == "voting" {
-                // Saved order first, then anything nominated since.
-                let ids = open.nominations.map(\.id)
-                let saved = (open.myBallot ?? []).filter(ids.contains)
-                if ranking.isEmpty || Set(ranking) != Set(ids) {
-                    ranking = saved + ids.filter { !saved.contains($0) }
-                }
-            }
+            if let open, open.round.status == "voting" { showBallot(open) }
         } catch {
             if !loaded { self.error = "Couldn't load the vote. Pull to try again." }
         }

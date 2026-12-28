@@ -71,6 +71,42 @@ final class BookVoteTests: XCTestCase {
         XCTAssertEqual(BookVote.winnerLine(ballots: 0, nominations: 2, place: nil), "Closed before anyone voted.")
     }
 
+    func testShowsTheOrderKeptOnThisDeviceOverTheOneSent() {
+        let (a, b, c, gone) = (UUID(), UUID(), UUID(), UUID())
+        XCTAssertEqual(BookVote.ballotOrder(kept: nil, sent: [a, b, c], books: [a, b, c]), [a, b, c])
+        XCTAssertEqual(BookVote.ballotOrder(kept: [c, a], sent: [a, b, c], books: [a, b, c]), [c, a])
+        // A book that left the round leaves both; one that joined it isn't ranked by itself.
+        XCTAssertEqual(BookVote.ballotOrder(kept: [c, a], sent: [a], books: [a, b]), [a])
+        XCTAssertEqual(BookVote.ballotOrder(kept: [gone], sent: [b, a], books: [a, b]), [b, a])
+        // Everything taken off is a choice too.
+        XCTAssertEqual(BookVote.ballotOrder(kept: [], sent: [a], books: [a]), [])
+    }
+
+    func testKeepsAnOrderForItsRoundAndReader() throws {
+        let name = "ballot-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let kept = BookVote.KeptOrders(defaults: defaults)
+        let (round, me, order) = (UUID(), UUID(), [UUID(), UUID()])
+        XCTAssertNil(kept.order(round: round, reader: me))
+        kept.keep(order, round: round, reader: me)
+        XCTAssertEqual(kept.order(round: round, reader: me), order)
+        XCTAssertNil(kept.order(round: round, reader: UUID()), "somebody else's order on this phone")
+        kept.keep(nil, round: round, reader: me)
+        XCTAssertNil(kept.order(round: round, reader: me))
+    }
+
+    func testSaysAChangedOrderIsNotAVoteYet() {
+        XCTAssertEqual(BookVote.unsentLine(voted: false), "Not sent yet. This device keeps your order until you cast your vote.")
+        XCTAssertEqual(BookVote.unsentLine(voted: true), "Not sent yet. This device keeps your order until you update your vote.")
+    }
+
+    func testNamesTheBookThatEndsWhenTheNextOneStarts() {
+        let asked = ClubBooks.startQuestion("The Salt Road", ending: "The Lantern Keeper")
+        XCTAssertEqual(asked.question, "Start The Salt Road now?")
+        XCTAssertEqual(asked.detail, "The Lantern Keeper ends for everyone and moves to the club's finished books.")
+    }
+
     func testLeadsWithTheWinnerForAWeek() throws {
         let now = try XCTUnwrap(Timestamp.date("2026-12-27T12:00:00Z"))
         XCTAssertTrue(BookVote.justClosed("2026-12-21T12:00:00Z", now: now))

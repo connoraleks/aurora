@@ -136,6 +136,20 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
               )}
             </div>
           )}
+          {/* The way back, where "Show everything" was. */}
+          {!locked && myShelf && !myShelf.spoiler_shield && myShelf.status !== "finished" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-sunken px-3 py-2 text-sm text-ink-muted">
+              <span>Comments past your place are showing.</span>
+              <SaveForm action={updateShelfAction}>
+                <input type="hidden" name="shelfId" value={myShelf.id} />
+                <input type="hidden" name="bookId" value={book.id} />
+                <input type="hidden" name="spoilerShield" value="on" />
+                <Button type="submit" size="sm" variant="ghost">
+                  Hide spoilers again
+                </Button>
+              </SaveForm>
+            </div>
+          )}
         </CardBody>
       </Card>
 

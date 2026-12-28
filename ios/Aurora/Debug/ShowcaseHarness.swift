@@ -455,6 +455,11 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
+            // Nothing is locked once Sam's spoiler shield is off.
+            if name == "discussion_summary", lock.withLock({ (store["user_books"] ?? []).contains { $0["spoiler_shield"] as? Bool == false } }) {
+                log("RPC \(name) -> all of it")
+                return (200, json([["visible_count": 9, "locked_count": 0, "viewer_percent": 100, "next_locked_percent": NSNull()]]), [:])
+            }
             // Undo after a book moved.
             if name == "shelf_undo_point" || name == "undo_shelf_move" {
                 let point = lock.withLock { ShowcaseFixtures.shelfUndo(name, params: params, store: &store) }

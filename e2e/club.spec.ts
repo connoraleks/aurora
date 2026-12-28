@@ -35,6 +35,16 @@ test("a club comment stays hidden until you reach its place", async ({ reader })
   expect(await answer!.text()).not.toContain(comment);
 
   await addToLibrary(sage, "The Lantern Keeper");
+  const mine = sage.url();
+  // Showing the spoilers has its way back in the same place.
+  await sage.goto(discussion);
+  await sage.getByRole("button", { name: "Show everything" }).click();
+  await expect(sage.getByRole("article").getByText(comment)).toBeVisible();
+  await sage.getByRole("button", { name: "Hide spoilers again" }).click();
+  await expect(sage.getByText(/1 comment further ahead/)).toBeVisible();
+  await expect(sage.getByText(comment)).toHaveCount(0);
+
+  await sage.goto(mine);
   await logPage(sage, 192, 60);
   await sage.goto(discussion);
   await expect(sage.getByRole("article").getByText(comment)).toBeVisible();
@@ -129,6 +139,18 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await closeVoting();
   await expect(robin.getByText("Nobody has voted yet, so there's no winner to pick.")).toBeVisible();
 
+  // An order that isn't sent yet is still there after leaving the page, and says so.
+  await robin.goto(`${club}/vote`);
+  const places = () => robin.getByRole("list", { name: "Your ranking" }).getByRole("listitem");
+  const last = (await places().last().getByRole("link").innerText()).split("\n")[0];
+  await robin.getByRole("button", { name: `Move ${last} up` }).click();
+  await expect(places().first()).toContainText(last);
+  await expect(robin.getByText("Not sent yet.")).toBeVisible();
+  await robin.goto(club);
+  await robin.goto(`${club}/vote`);
+  await expect(places().first()).toContainText(last);
+  await expect(robin.getByText("Not sent yet.")).toBeVisible();
+
   // Both put The Salt Road first, by leaving the other one out.
   for (const [page, count] of [[robin, "1 of 2 has voted."], [sage, "Everyone has voted."]] as const) {
     await page.goto(`${club}/vote`);
@@ -144,6 +166,18 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   // The winner is what the club reads next.
   await robin.goto(`${club}/books`);
   await expect(robin.getByRole("main").getByRole("link", { name: /The Salt Road/ }).first()).toBeVisible();
+
+  // Starting the one after it ends this one for the club, so it asks and names it.
+  await robin.goto(`/books/add?club=${club.split("/").pop()}&as=upcoming`);
+  await pickBook(robin, "The Lantern Keeper", "Choose for club");
+  await robin.waitForURL(`**${club}`);
+  await robin.goto(`${club}/books`);
+  await robin.getByRole("button", { name: "Start The Lantern Keeper" }).click();
+  const asks = robin.getByRole("alertdialog", { name: "Start The Lantern Keeper now?" });
+  await expect(asks).toContainText("The Salt Road ends for everyone");
+  await asks.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(robin.getByRole("button", { name: "Mark finished" })).toBeVisible();
+  await expect(robin.getByRole("heading", { name: "Finished", exact: true })).toBeVisible();
 });
 
 test("a club shares its vote, and somebody new sees the books, joins and lands on the ballot", async ({ reader, visitor }) => {

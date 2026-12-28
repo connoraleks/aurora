@@ -16,7 +16,7 @@ npx supabase stop                             # when done: the script leaves Sup
 | `sign-in.spec.ts` | Sign up with an emailed code, close Make it yours, then come back with a password |
 | `make-it-yours.spec.ts` | The walkthrough opens by itself once, and never over a link; genres and favorites picked in it stay on your page and out of your Library |
 | `reading.spec.ts` | Add a book, log progress, finish it; take back a finish made by mistake and be where you were; a move that can't be saved says so |
-| `club.spec.ts` | Comments that wait for a reader's place, a vote and its winner, a vote shared with a link that somebody new joins from, meetings and answers |
+| `club.spec.ts` | Comments that wait for a reader's place (and Show everything with its way back), a vote and its winner, an order that waits until it's sent, starting the next book, which asks, a vote shared with a link that somebody new joins from, meetings and answers |
 | `borrow.spec.ts` | One copy of a book file and two clubmates (the phones' part is asked of the database, since the files are in iCloud): open, in use for the other, the owner opens it and the borrower is closed, ask for it offline, yes, return |
 | `friends.spec.ts` | Ask, accept, see each other |
 | `messages.spec.ts` | Write to a friend, see that a message waits, read it and answer |
