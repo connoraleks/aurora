@@ -72,7 +72,7 @@ struct ClubSettingsView: View {
     private var others: [ClubMember] { members.filter { $0.userId != me && $0.profile != nil } }
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             ScrollViewReader { proxy in
                 Form {
                     if ClubPermissions.canEditClub(myRole) {

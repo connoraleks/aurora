@@ -56,6 +56,7 @@ final class LastPlaceTests: XCTestCase {
             ProfileStackRoute(username: "wren", stack: .own(otherId), kind: .comics, layout: .list),
             AuthorRoute(name: "Ursula K. Le Guin", openLibraryKey: "OL31353A"),
             GenreRoute(slug: "fantasy"),
+            MoreLikeRef(bookId: bookId, title: "A Wizard of Earthsea", authors: ["Ursula K. Le Guin"]),
             BuddyReadRoute(id: otherId),
             LeagueRoute(),
             LeagueRoute(lastWeek: true),

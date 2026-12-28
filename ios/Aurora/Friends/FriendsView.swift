@@ -606,6 +606,9 @@ extension View {
         .navigationDestination(for: GenreRoute.self) { route in
             GenreDiscoverView(api: api, genre: route.slug)
         }
+        .navigationDestination(for: MoreLikeRef.self) { like in
+            MoreLikeView(api: api, like: like)
+        }
         .navigationDestination(for: BuddyReadRoute.self) { route in
             BuddyReadView(api: api, id: route.id)
         }

@@ -21,7 +21,8 @@ import UIKit
 extension View {
     /// The section's stack for its tab: tapped again, pages opened on it go back to the first
     /// screen. The first screen's scrolling content says `.toTopOnTabTap()`. A book's page
-    /// opened on it grows from the cover that was tapped (CoverZoom.swift).
+    /// opened on it grows from the cover that was tapped (CoverZoom.swift), and its pages can
+    /// open others from code (OpensPage.swift).
     func popsToRoot(on tab: MainTabView.Tab, path: Binding<NavigationPath>) -> some View {
         modifier(PopToRoot(tab: tab, path: path)).coverZoomScope()
     }
@@ -44,7 +45,7 @@ extension View {
     /// A tap the app handles itself: back, or to the top, or (at the top) into the search box.
     func go() {
         let markers = markers.allObjects
-        // A page opened without the path (your stats from You, a Discover card) isn't in it,
+        // A page opened without the path (a book's chapters) isn't in it,
         // so the stack itself is asked: back first, to the top with the next tap.
         if let stack = markers.lazy.compactMap(\.enclosingNavigationController).first(where: { $0.viewControllers.count > 1 }) {
             stack.popToRootViewController(animated: !UIAccessibility.isReduceMotionEnabled)
@@ -137,6 +138,7 @@ private struct PopToRoot: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.tabTop, top)
+            .environment(\.pagePath, $path)
             // The first time the tab shows after a launch: the pages it had open last time.
             .onAppear {
                 guard !lookedForPages else { return }
