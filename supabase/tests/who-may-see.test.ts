@@ -248,7 +248,13 @@ describe("every function that reads past the tables' rules", () => {
       "profile_space",
       "reader_portrait_json", // only called by reader_portrait and public_page, after their checks
       "reader_quotes",
+      "reports_fill", // a reply can be reported only under a review its reporter may see
+      "review_replies_fill", // a reply goes under your own review, or one of your people's that isn't private
       "shared_position",
+    ],
+    "news about one copy, told to its own reader and to those who may see that reader; a private copy tells nobody else": [
+      "notify_cheers", // the book's title, to the reader who was cheered
+      "notify_review_reply", // to the reviewer, and to earlier writers only while the copy isn't private
     ],
     "a reader's public page, which they switched on (app.has_public_page): anyone may ask, signed in or not, and private copies are left out": [
       "public_page",
@@ -437,7 +443,7 @@ describe("no read-only function shows a hidden book", () => {
    * to get the privacy rule right. Kept as a list so the control test below fails when a new
    * one joins them, which is the moment to look at how it decides who may see.
    */
-  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "club_book_files", "club_room", "club_vote_books", "club_wishlist_books", "cover_for", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
+  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "book_reviews", "club_book_files", "club_room", "club_vote_books", "club_wishlist_books", "cover_for", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes", "review_feed", "review_thread"];
 
   const call = async (viewer: string, name: string, args: { name: string; type: string }[], picked: unknown[]) => {
     const list = args.map((a, i) => `${a.name} => $${i + 1}::${a.type}`).join(", ");
