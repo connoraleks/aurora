@@ -63,7 +63,7 @@ The app needs Android 10 or later, the oldest version where hearing another app 
 
 The same as the iPhone app: Supabase directly for most things, and `/api/v1` on bookworms.live where the iPhone uses that. Who may see what is already decided in the database, so Android needs no rules of its own for it.
 
-Supabase's own library for Kotlin (`supabase-kt`, official since December 2026) does the talking, from version 4 on. Only one small layer in the app touches it.
+Supabase's own library for Kotlin (`supabase-kt`, official since December 2026) does the talking. Its version 4, the first under Supabase's own name, is still a test version, so the base starts on 3.9 and moves when 4 is finished. Only one small layer in the app touches it.
 
 Test builds talk to the live service, like the iPhone's. The two public settings they need are kept in GitHub, since the repository doesn't hold them.
 
