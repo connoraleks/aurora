@@ -33,6 +33,15 @@ async function getMyShelfLook(supabase: SupabaseClient, userId: string): Promise
   return { look: { ...look, keepsakes: look.keepsakes.filter((k) => earned.includes(k)) }, earned };
 }
 
+/** The keepsakes you've earned, for decorating a club's room. None when they can't be read. */
+export async function getMyEarnedKeepsakes(): Promise<Keepsake[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("user_achievements").select("key").eq("user_id", viewer.id);
+  return earnedKeepsakes(((data ?? []) as { key: string }[]).map((r) => r.key));
+}
+
 /**
  * What a read for the editor found. A read that failed stops the page: shown as empty, it would be
  * saved over what's there.

@@ -26,7 +26,7 @@ final class ShareCardTests: XCTestCase {
     }
 
     func testTheLinkGoesToTheBookOrTheWebsite() {
-        XCTAssertEqual(ShareCard.Request(.finished(bookId: bookId, title: "P")).link.absoluteString, "https://bookworms.live/books/6f9619ff-8b86-d011-b42d-00c04fc964ff")
+        XCTAssertEqual(ShareCard.Request(.finished(bookId: bookId, title: "P")).link?.absoluteString, "https://bookworms.live/books/6f9619ff-8b86-d011-b42d-00c04fc964ff")
         XCTAssertEqual(ShareCard.Request(.year(2026)).link, AppConfig.webURL)
     }
 
@@ -36,7 +36,7 @@ final class ShareCardTests: XCTestCase {
         XCTAssertEqual(named.payload["kind"], "library_card")
         XCTAssertEqual(named.payload["tz"], TimeZone.current.identifier)
         XCTAssertEqual(named.fileName, "library-card.png")
-        XCTAssertEqual(named.link.absoluteString, "https://bookworms.live/people/sam_reader")
+        XCTAssertEqual(named.link?.absoluteString, "https://bookworms.live/people/sam_reader")
         XCTAssertTrue(named.footnote.contains("your name"))
         // Without the name: no handle in what's asked for or sent along, and the note says so.
         XCTAssertEqual(nameless.link, AppConfig.webURL)
@@ -89,7 +89,7 @@ final class ShareCardTests: XCTestCase {
         XCTAssertEqual(named.payload["kind"], "checkout_card")
         XCTAssertEqual(named.payload["tz"], TimeZone.current.identifier)
         XCTAssertEqual(named.fileName, "checkout-card.png")
-        XCTAssertEqual(named.link.absoluteString, "https://bookworms.live/people/sam_reader")
+        XCTAssertEqual(named.link?.absoluteString, "https://bookworms.live/people/sam_reader")
         XCTAssertEqual(nameless.link, AppConfig.webURL)
         XCTAssertFalse(nameless.payload.values.contains { $0.contains("sam_reader") })
         XCTAssertTrue(nameless.footnote.contains("doesn't name you"))
@@ -108,7 +108,7 @@ final class ShareCardTests: XCTestCase {
         let asked = ShareCard.Request(.clubFinish(clubBookId: bookId, bookId: bookId, clubName: "The Night Owls!"))
         XCTAssertEqual(asked.payload, ["kind": "club_finish", "clubBookId": "6f9619ff-8b86-d011-b42d-00c04fc964ff"])
         XCTAssertEqual(asked.fileName, "the-night-owls-ratings.png")
-        XCTAssertEqual(asked.link.absoluteString, "https://bookworms.live/books/6f9619ff-8b86-d011-b42d-00c04fc964ff")
+        XCTAssertEqual(asked.link?.absoluteString, "https://bookworms.live/books/6f9619ff-8b86-d011-b42d-00c04fc964ff")
         XCTAssertTrue(asked.footnote.contains("never whose it is"))
     }
 

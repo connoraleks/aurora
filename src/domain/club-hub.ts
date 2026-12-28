@@ -1,11 +1,11 @@
 /**
- * The words on the club page's hub (Connor's pick, 2026-12-19): one line under the current
- * book saying where you stand, and a short status on each row of the list under "This week"
- * (Club library, Next book vote, Polls, Wishlists, Meetings, Books, People). Pure, so both the website and
+ * The words on the club's page: one line under the current book saying where you stand, and a
+ * status short enough for a tile on each way into the club (Chat, Vote, Library, Meetings,
+ * Wishlists, Polls). The room itself is in club-room.ts. Pure, so both the website and
  * the iPhone app (ios/Aurora/Domain/ClubHub.swift) say exactly the same thing.
  */
 
-import { dayKey } from "./days";
+import { dayKey, shortDay } from "./days";
 import { planDate } from "./finish-by";
 import { wholePercent } from "./progress";
 import { daysBetween } from "./stats";
@@ -65,57 +65,47 @@ export function readingSince(startedAt: string | null, today: string, timeZone: 
   return `Reading since ${planDate(day, today)} · ${long}`;
 }
 
+const daysOff = (left: number) => (left === 0 ? "today" : left > 0 ? `${counted(left, "day")} left` : `${counted(-left, "day")} ago`);
+
 /**
  * The "Finish by" line under the current book: the day the club aims to be done, and how far
  * off it is. A club that never meets can run on this and its comments alone.
  */
 export function finishByStatus(finishBy: string | null, today: string): string {
-  if (!finishBy) return "No date set";
-  const left = daysBetween(today, finishBy);
-  const when =
-    left === 0 ? "today" : left > 0 ? `${left} ${left === 1 ? "day" : "days"} left` : `${-left} ${left === -1 ? "day" : "days"} ago`;
-  return `${planDate(finishBy, today)} · ${when}`;
+  return finishBy ? `${planDate(finishBy, today)} · ${daysOff(daysBetween(today, finishBy))}` : "No date set";
+}
+
+/** The same beside the book's name in the club's room: "by Jan 1 · 5 days left". Null with no date. */
+export function finishByShort(finishBy: string | null, today: string): string | null {
+  return finishBy ? `by ${shortDay(finishBy)} · ${daysOff(daysBetween(today, finishBy))}` : null;
 }
 
 /** Where the date picker starts for a club that has no date yet, or one that has passed. */
 export const CLUB_FINISH_DAYS = 28;
-
-/** What the club page says when no meeting is coming up. */
-export function noMeetingLine(isAdmin: boolean): string {
-  return isAdmin ? "Nothing scheduled. Optional." : "Nothing scheduled yet.";
-}
 
 export interface RoundLike {
   title: string;
   status: string;
 }
 
-/**
- * The vote row: what the open round is doing, and the word on its badge (none when closed).
- * With no round open but wishlists in, the page shows what the club could vote on.
- */
-export function voteStatus(round: RoundLike | null | undefined, lists = 0): { line: string; badge: string | null } {
-  if (!round) return { line: lists > 0 ? "No round open: see what the club wants" : "No round open", badge: null };
-  if (round.status === "voting") return { line: `${round.title}: voting open`, badge: "Vote" };
-  return { line: `${round.title}: nominations open`, badge: "Nominate" };
+/** The Vote tile. `open`: there is something to do there, so the tile has a badge. */
+export function voteStatus(round: RoundLike | null | undefined): { line: string; open: boolean } {
+  if (!round) return { line: "None open", open: false };
+  return { line: round.status === "voting" ? "Voting is open" : "Nominations open", open: true };
 }
 
 export function pollsStatus(openPolls: number): string {
-  if (openPolls <= 0) return "Ask the club a question";
-  return `${openPolls} open ${openPolls === 1 ? "poll" : "polls"}`;
+  return openPolls > 0 ? `${openPolls} open` : "None open";
 }
 
-/** The Chat row, first in the list: the last thing said, or an invitation to start. */
+/** The Chat tile, first of them: the last thing said, or an invitation to start. */
 export function chatStatus(last: string | null): string {
-  return last ?? "Say hello to the club";
+  return last ?? "Say hello";
 }
 
-/** The Club library row: how many free books everyone can open, and the latest one. `by` is "You" or a name, null when its reader left. */
-export function libraryStatus(count: number, latest: { title: string; by: string | null } | null): string {
-  if (count <= 0) return "Free books everyone can open";
-  const books = `${count} free ${count === 1 ? "book" : "books"}`;
-  if (!latest) return books;
-  return latest.by ? `${books} · ${latest.by} added ${latest.title}` : `${books} · Latest: ${latest.title}`;
+/** The Library tile: how many free books everyone can open. */
+export function libraryStatus(count: number): string {
+  return count > 0 ? counted(count, "free book") : "Free books";
 }
 
 /** The Reports row, there for admins while a report is open. */
@@ -123,46 +113,21 @@ export function reportsStatus(open: number): string {
   return `${open} ${open === 1 ? "report" : "reports"} to look at`;
 }
 
-export function wishlistStatus(overlapCount: number, topTitle: string | null, lists: number): string {
-  if (overlapCount > 0) {
-    return `${overlapCount} ${overlapCount === 1 ? "book" : "books"} on 2+ lists${topTitle ? `, top: ${topTitle}` : ""}`;
-  }
-  if (lists <= 0) return "Bring your wishlist to find shared picks";
+export function wishlistStatus(overlapCount: number, lists: number): string {
+  if (overlapCount > 0) return `${overlapCount} in common`;
   // Nothing in common yet, but the page still shows what everyone wants to read.
-  return lists === 1 ? "1 list brought" : `${lists} lists: see what everyone wants to read`;
+  return lists > 0 ? counted(lists, "list") : "Bring yours";
 }
 
-/** `shown` is how many upcoming meetings were loaded; the club page loads three at most. */
-export function meetingsStatus(shown: number, limit = 3): string {
-  if (shown <= 0) return "Nothing scheduled";
-  if (shown >= limit) return `${limit} or more coming up`;
-  return `${shown} coming up`;
+/** The Meetings tile: the next one's day ("Jan 4"), or none. */
+export function meetingsStatus(next: { starts_at: string; timezone: string } | null | undefined): string {
+  return next ? shortDay(dayKey(next.starts_at, next.timezone)) : "None yet";
 }
 
-/** The Books row: the next pick and how many the club has finished. `finished` counts up to `limit`. */
+/** The line to the club's Books page: the next pick and how many the club has finished. `finished` counts up to `limit`. */
 export function booksStatus(upNextTitle: string | null, finished: number, limit = 20): string {
   const parts: string[] = [];
   if (upNextTitle) parts.push(`Up next: ${upNextTitle}`);
   if (finished > 0) parts.push(`${finished >= limit ? `${limit}+` : finished} finished`);
   return parts.length ? parts.join(" · ") : "Up next and past books";
-}
-
-export interface WeekRow {
-  user_id: string;
-  days_this_week: number;
-}
-
-/** The People row: members, and who read the most days this week (rows already ranked). */
-export function peopleStatus(
-  members: number,
-  ranked: readonly WeekRow[],
-  viewerId: string | null,
-  nameOf: (id: string) => string,
-): string {
-  const count = `${members} ${members === 1 ? "member" : "members"}`;
-  const top = ranked[0];
-  if (!top || top.days_this_week <= 0 || members < 2) return count;
-  // A tie for the most days names nobody.
-  if (ranked[1] && ranked[1].days_this_week === top.days_this_week) return count;
-  return `${count} · ${top.user_id === viewerId ? "You lead" : `${nameOf(top.user_id)} leads`} this week`;
 }

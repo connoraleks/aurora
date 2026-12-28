@@ -20,10 +20,21 @@ export function Spines() {
  * Make it yours, and in the Library's options, where they sit five across (`compact`) among its
  * other rows of menu choices.
  */
-export function ShelfStyleTiles({ value, onPick, compact = false }: { value: ShelfStyle; onPick: (shelf: ShelfStyle) => void; compact?: boolean }) {
+export function ShelfStyleTiles<S extends ShelfStyle>({
+  value,
+  onPick,
+  compact = false,
+  styles = SHELF_STYLES as readonly ShelfStyle[] as readonly S[],
+}: {
+  value: S;
+  onPick: (shelf: S) => void;
+  compact?: boolean;
+  /** Fewer boards to pick from: a club's room always has one. */
+  styles?: readonly S[];
+}) {
   return (
-    <div className={cn("grid", compact ? "w-full grid-cols-5 gap-1.5 @xl/options:max-w-sm" : "grid-cols-3 gap-2 sm:grid-cols-5")}>
-      {SHELF_STYLES.map((shelf) => (
+    <div className={cn("grid", compact ? "w-full grid-cols-5 gap-1.5 @xl/options:max-w-sm" : cn("gap-2", styles.length === 4 ? "grid-cols-4" : "grid-cols-3 sm:grid-cols-5"))}>
+      {styles.map((shelf) => (
         <button
           key={shelf}
           type="button"

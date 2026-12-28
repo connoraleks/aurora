@@ -217,10 +217,8 @@ test("a club that never meets sets a day to finish the book by", async ({ reader
 
   // Nothing to set, and nothing about a date, for someone who doesn't run the club.
   await sage.goto(club);
-  await expect(sage.getByText("Nothing scheduled yet.")).toBeVisible();
-  await expect(sage.getByText("Finish by")).toHaveCount(0);
-  // Everyone sees when the club started the book.
-  await expect(sage.getByText("Started today")).toBeVisible();
+  await expect(sage.getByRole("link", { name: "Discussion" })).toBeVisible();
+  await expect(sage.getByText(/Finish by|Set a date/)).toHaveCount(0);
 
   await robin.goto(club);
   await robin.getByRole("button", { name: "Set a date to finish The Lantern Keeper by" }).click();
@@ -228,17 +226,18 @@ test("a club that never meets sets a day to finish the book by", async ({ reader
   await robin.getByLabel("Finish by").fill(soon.toISOString().slice(0, 10));
   await robin.getByRole("button", { name: "Save" }).click();
   const day = soon.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
-  await expect(robin.getByText(new RegExp(`${day} · \\d+ days left`))).toBeVisible();
+  const short = soon.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  await expect(robin.getByRole("button", { name: new RegExp(`Finish The Lantern Keeper by ${short} · \\d+ days left`) })).toBeVisible();
 
   await sage.goto(club);
-  await expect(sage.getByText(new RegExp(`${day} · \\d+ days left`))).toBeVisible();
-  await expect(sage.getByRole("button", { name: /finish date/ })).toHaveCount(0);
+  await expect(sage.getByText(new RegExp(`by ${short} · \\d+ days left`))).toBeVisible();
+  await expect(sage.getByRole("button", { name: /Finish The Lantern Keeper/ })).toHaveCount(0);
   await expect(sage.getByText("Next meeting")).toHaveCount(0);
   await addToLibrary(sage, "The Lantern Keeper");
   await sage.goto("/goals");
   await expect(sage.getByText(`For Early Birds, ${day}`)).toBeVisible();
 
-  // The Books page has the same row, and the date can go again.
+  // The Books page says when the club started the book, and the date can go again.
   await robin.goto(`${club}/books`);
   await expect(robin.getByText("Started today")).toBeVisible();
   await robin.getByRole("button", { name: "Change the finish date for The Lantern Keeper" }).click();

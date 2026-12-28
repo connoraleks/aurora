@@ -418,6 +418,7 @@ enum ClubCardCopy {
 struct ClubMember: Decodable, Identifiable {
     let userId: UUID
     let role: ClubRole
+    let joinedAt: String
     let profile: Profile?
 
     struct Profile: Decodable {
@@ -436,6 +437,7 @@ struct ClubMember: Decodable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
+        case joinedAt = "joined_at"
         case role, profile
     }
 }

@@ -7,22 +7,25 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { canChangeRole, canEditClub, canLeave, canRemove, isOwner } from "@/domain/club-roles";
+import { ROOM_WORDS, roomKeepsakeChoices } from "@/domain/club-room";
 import { MEMBERS_SHARE } from "@/domain/club-showing";
 import { countOpenReports, getClub } from "@/lib/data";
 import { getClubChatOn } from "@/lib/chat";
+import { getRoomLook } from "@/lib/club-room";
 import { getMembersShare } from "@/lib/club-showing";
 import { getClubSuperlatives } from "@/lib/club-superlatives";
+import { getMyEarnedKeepsakes } from "@/lib/profile-space";
 import { getViewer } from "@/lib/supabase/server";
 import { removeMemberAction, setMemberRoleAction } from "./actions";
 import { ReportClub } from "./report-club";
-import { ClubChatSwitch, ClubDetailsForm, ClubLookForm, ClubSuperlativesSwitch, DeleteClub, LeaveClub, MembersShareSwitch, TransferOwnership } from "./forms";
+import { ClubChatSwitch, ClubDetailsForm, ClubLookForm, ClubRoomForm, ClubSuperlativesSwitch, DeleteClub, LeaveClub, MembersShareSwitch, TransferOwnership } from "./forms";
 
 export const metadata: Metadata = { title: "Club settings" };
 
 /** Everything about running a club: its name, members and roles, leaving, handing over, deleting. */
 export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[clubId]/settings">) {
   const { clubId } = await params;
-  const [club, viewer, superlatives, chatOn, membersShare] = await Promise.all([getClub(clubId), getViewer(), getClubSuperlatives(clubId), getClubChatOn(clubId), getMembersShare(clubId)]);
+  const [club, viewer, superlatives, chatOn, membersShare, roomLook, earned] = await Promise.all([getClub(clubId), getViewer(), getClubSuperlatives(clubId), getClubChatOn(clubId), getMembersShare(clubId), getRoomLook(clubId), getMyEarnedKeepsakes()]);
   if (!club || !viewer) notFound();
   const me = club.myRole;
   const openReports = canEditClub(me) ? await countOpenReports(club.id) : 0;
@@ -39,6 +42,17 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
           </CardHeader>
           <CardBody>
             <ClubDetailsForm clubId={club.id} name={club.name} description={club.description} />
+          </CardBody>
+        </Card>
+      )}
+
+      {canEditClub(me) && (
+        <Card id="room" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>{ROOM_WORDS.room}</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ClubRoomForm clubId={club.id} saved={roomLook} keepsakes={roomKeepsakeChoices(earned, roomLook.keepsakes)} />
           </CardBody>
         </Card>
       )}

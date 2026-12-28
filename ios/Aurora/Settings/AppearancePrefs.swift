@@ -94,12 +94,17 @@ struct FollowsAppTheme: ViewModifier {
         if ProcessInfo.processInfo.arguments.contains("-noSheetTheme") { return AnyView(content) }
         #endif
         let mode = AppearancePrefs.colorScheme(for: trying ?? saved) ?? DeviceScheme.shared.current
-        return AnyView(content.environment(\.cardScheme, mode).preferredColorScheme(AppThemeStore.shared.shownSide ?? mode))
+        return AnyView(content.environment(\.followsAppTheme, true).environment(\.cardScheme, mode).preferredColorScheme(AppThemeStore.shared.shownSide ?? mode))
     }
 
     @MainActor static var deviceScheme: ColorScheme {
         UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light
     }
+}
+
+extension EnvironmentValues {
+    /// Inside a sheet that already keeps the app's theme itself (`followsAppTheme`).
+    @Entry var followsAppTheme = false
 }
 
 extension View {

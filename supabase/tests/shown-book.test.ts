@@ -209,6 +209,7 @@ describe("every function that touches a cover is accounted for", () => {
     "public.conversation(p_conversation uuid)": ASKS,
     "public.waiting_notes(p_book uuid)": ASKS,
     "app.club_showing(p_club uuid)": ASKS,
+    "public.club_room(p_club uuid, p_tz text)": ASKS,
     "public.my_lending(p_book uuid)": ASKS,
     "public.my_borrowing()": ASKS,
     "public.friends_lending(p_book uuid)": ASKS,

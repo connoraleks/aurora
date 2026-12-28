@@ -1,8 +1,9 @@
 import Foundation
 
-/// The words on the club page's hub, the same as the website's src/domain/club-hub.ts: one
-/// line under the current book saying where you stand, and a short status on each row of the
-/// list under "This week". ClubHubTests repeats the website's test cases.
+/// The words on the club's page, the same as the website's src/domain/club-hub.ts: one line under
+/// the current book saying where you stand, and a status short enough for a tile on each way into
+/// the club (Chat, Vote, Library, Meetings, Wishlists, Polls). The room itself is in
+/// ClubRoom.swift. ClubHubTests repeats the website's test cases.
 enum ClubHub {
     struct Standing {
         let userId: UUID
@@ -27,42 +28,29 @@ enum ClubHub {
         return "\(minePart) · \(leaderPart)"
     }
 
-    /// The vote row: what the open round is doing, and the word on its badge (none when closed).
-    /// With no round open but wishlists in, the page shows what the club could vote on.
-    static func vote(title: String?, status: String?, lists: Int = 0) -> (line: String, badge: String?) {
-        guard let title, let status else { return (lists > 0 ? "No round open: see what the club wants" : "No round open", nil) }
-        if status == "voting" { return ("\(title): voting open", "Vote") }
-        return ("\(title): nominations open", "Nominate")
+    /// The Vote tile. `open`: there is something to do there, so the tile has a badge.
+    static func vote(status: String?) -> (line: String, open: Bool) {
+        guard let status else { return ("None open", false) }
+        return (status == "voting" ? "Voting is open" : "Nominations open", true)
     }
 
-    static func polls(open: Int) -> String {
-        open <= 0 ? "Ask the club a question" : "\(open) open \(open == 1 ? "poll" : "polls")"
-    }
+    static func polls(open: Int) -> String { open > 0 ? "\(open) open" : "None open" }
 
-    /// The Chat row: the last thing said, or an invitation to start.
-    static func chat(last: String?) -> String { last ?? "Say hello to the club" }
+    /// The Chat tile, first of them: the last thing said, or an invitation to start.
+    static func chat(last: String?) -> String { last ?? "Say hello" }
 
-    /// The Club library row: how many free books stand there, and who added the last one ("You",
-    /// a name, or nil when they've left).
-    static func library(count: Int, latest: (title: String, by: String?)?) -> String {
-        guard count > 0 else { return "Free books everyone can open" }
-        let free = "\(count) free \(count == 1 ? "book" : "books")"
-        guard let latest else { return free }
-        return "\(free) · " + (latest.by.map { "\($0) added \(latest.title)" } ?? "Latest: \(latest.title)")
-    }
+    /// The Library tile: how many free books everyone can open.
+    static func library(count: Int) -> String { count > 0 ? Words.counted(count, "free book") : "Free books" }
 
     /// The Reports row, there for admins while a report is open.
     static func reports(open: Int) -> String {
         "\(open) \(open == 1 ? "report" : "reports") to look at"
     }
 
-    static func wishlists(overlaps: Int, top: String?, lists: Int) -> String {
-        if overlaps > 0 {
-            return "\(overlaps) \(overlaps == 1 ? "book" : "books") on 2+ lists" + (top.map { ", top: \($0)" } ?? "")
-        }
-        if lists <= 0 { return "Bring your wishlist to find shared picks" }
+    static func wishlists(overlaps: Int, lists: Int) -> String {
+        if overlaps > 0 { return "\(overlaps) in common" }
         // Nothing in common yet, but the page still shows what everyone wants to read.
-        return lists == 1 ? "1 list brought" : "\(lists) lists: see what everyone wants to read"
+        return lists > 0 ? Words.counted(lists, "list") : "Bring yours"
     }
 
     /// "Reading since December 19 · 8 days", under the book a club is reading: the day it started,
@@ -80,49 +68,38 @@ enum ClubHub {
         return "Reading since \(FinishPlan.date(day, today: today)) · \(long)"
     }
 
+    private static func daysOff(_ left: Int) -> String {
+        left == 0 ? "today" : left > 0 ? "\(Words.counted(left, "day")) left" : "\(Words.counted(-left, "day")) ago"
+    }
+
     /// The "Finish by" line under the current book: the day the club aims to be done, and how far
     /// off it is. A club that never meets can run on this and its comments alone.
     static func finishBy(_ day: String?, today: String) -> String {
         guard let day else { return "No date set" }
         guard let left = BuddySchedule.daysBetween(today, day) else { return day }
-        let when = left == 0 ? "today" : left > 0 ? "\(left) \(left == 1 ? "day" : "days") left" : "\(-left) \(left == -1 ? "day" : "days") ago"
-        return "\(FinishPlan.date(day, today: today)) · \(when)"
+        return "\(FinishPlan.date(day, today: today)) · \(daysOff(left))"
+    }
+
+    /// The same beside the book's name in the club's room: "by Jan 1 · 5 days left". Nil with no date.
+    static func finishByShort(_ day: String?, today: String) -> String? {
+        guard let day, let left = BuddySchedule.daysBetween(today, day) else { return nil }
+        return "by \(DateFormatting.monthDay(day) ?? day) · \(daysOff(left))"
     }
 
     /// Where the date picker starts for a club that has no date yet, or one that has passed.
     static let finishDays = 28
 
-    /// What the club page says when no meeting is coming up.
-    static func noMeeting(isAdmin: Bool) -> String {
-        isAdmin ? "Nothing scheduled. Optional." : "Nothing scheduled yet."
+    /// The Meetings tile: the next one's day where the meeting is ("Jan 4"), or none.
+    static func meetings(next: (startsAt: String, timezone: String)?) -> String {
+        guard let next, let start = Timestamp.date(next.startsAt) else { return "None yet" }
+        return DateFormatting.text(start, "MMM d", zone: TimeZone(identifier: next.timezone) ?? .current)
     }
 
-    /// `shown` is how many upcoming meetings were loaded; the club page loads three at most.
-    static func meetings(shown: Int, limit: Int = 3) -> String {
-        if shown <= 0 { return "Nothing scheduled" }
-        if shown >= limit { return "\(limit) or more coming up" }
-        return "\(shown) coming up"
-    }
-
-    /// The Books row: the next pick and how many the club has finished (counted up to `limit`).
+    /// The line to the club's Books page: the next pick and how many the club has finished (counted up to `limit`).
     static func books(upNext: String?, finished: Int, limit: Int = 20) -> String {
         var parts: [String] = []
         if let upNext { parts.append("Up next: \(upNext)") }
         if finished > 0 { parts.append("\(finished >= limit ? "\(limit)+" : String(finished)) finished") }
         return parts.isEmpty ? "Up next and past books" : parts.joined(separator: " · ")
-    }
-
-    struct Week {
-        let userId: UUID
-        let days: Int
-    }
-
-    /// The People row: members, and who read the most days this week (rows already ranked).
-    static func people(members: Int, ranked: [Week], me: UUID?, nameOf: (UUID) -> String) -> String {
-        let count = "\(members) \(members == 1 ? "member" : "members")"
-        guard let top = ranked.first, top.days > 0, members >= 2 else { return count }
-        // A tie for the most days names nobody.
-        if ranked.count > 1, ranked[1].days == top.days { return count }
-        return "\(count) · \(top.userId == me ? "You lead" : "\(nameOf(top.userId)) leads") this week"
     }
 }

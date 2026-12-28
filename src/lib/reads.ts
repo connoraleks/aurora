@@ -137,6 +137,9 @@ export const CLUB_LIBRARY_LATEST_COLUMNS = "added_by, book:shown_book(title)";
 /** A clubmate's copy of a book on the shelf: who is reading what, and where you are yourself. */
 export const CLUB_LIBRARY_COPY_COLUMNS = "user_id, book_id, status, progress_percent, rating";
 
+/** How a club's room is decorated: its shelf and the keepsakes on it. */
+export const CLUB_ROOM_COLUMNS = "room_shelf, room_keepsakes";
+
 /** Which of your clubs read a book: the line on the book's page. */
 export const CLUB_READ_COLUMNS = "id, status, club:clubs!inner(id, name)";
 

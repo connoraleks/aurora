@@ -991,6 +991,12 @@ html .washed.true-color[class*="page-accent-"]:not(.page-accent-cream) {
   /* Grain would shift the color you picked. */
   --grain-opacity: 0;
 }
+/* A page in its own color fills the window, so the app's bar at the top, clear until you scroll,
+   is read on that color, in white or black, one of which reads on any color. Its boxes (the tabs,
+   Search) keep a card's text. */
+html:has(.page-themed.page-ink-light) header[data-scrolled="false"] { --ink: #fff; --ink-muted: #fff; --ink-faint: #fff; color: var(--ink); }
+html:has(.page-themed.page-ink-dark) header[data-scrolled="false"] { --ink: #000; --ink-muted: #000; --ink-faint: #000; color: var(--ink); }
+html:has(.page-themed.true-color) header[data-scrolled="false"] .glass { --ink: var(--base-ink); --ink-muted: var(--base-ink-muted); --ink-faint: var(--base-ink-faint); color: var(--ink); }
 @media (prefers-contrast: more) {
   .true-color { --on-line: 50%; --on-line-strong: 70%; }
 }
@@ -1360,6 +1366,66 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
       0 8px 12px -4px rgb(33 29 24 / 0.28);
   }
 }
+
+/*
+ * A club's room (src/components/club-room.tsx): a lit shelf that runs from one edge of its card to
+ * the other. The light is one soft round pool that fades out inside its own box, so it never ends
+ * in a line; it falls on the wall behind what stands there and stops at the board. Everything on
+ * a shelf is sized by the card's width (cqw), up to the sizes it has on the folded iPhone Duo and a
+ * little over. The board's colors are the shelf's own (shelfProps).
+ */
+.room-shelf {
+  --room-light: rgb(255 232 190 / 0.4);
+  --room-light-far: rgb(255 232 190 / 0.13);
+  position: relative;
+  container-type: inline-size;
+  margin-inline: calc(-1 * var(--spacing-card));
+}
+[data-theme="paper"] .room-shelf { --room-light: rgb(255 246 224 / 0.95); --room-light-far: rgb(255 246 224 / 0.4); }
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] .room-shelf { --room-light: rgb(255 246 224 / 0.95); --room-light-far: rgb(255 246 224 / 0.4); }
+}
+.room-shelf::before {
+  content: "";
+  position: absolute;
+  inset: -2.5rem 0 -0.5rem;
+  pointer-events: none;
+  background: radial-gradient(closest-side, var(--room-light), var(--room-light-far) 55%, transparent);
+}
+.room-things {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: min(0.75rem, 2.4cqw);
+  /* What stands at the ends keeps clear of the card's edge. */
+  padding-inline: min(1rem, 1.5cqw);
+}
+.room-board {
+  position: relative;
+  height: 14px;
+  background:
+    linear-gradient(var(--shelf-top) 0 2px, transparent 2px),
+    linear-gradient(var(--shelf-from), var(--shelf-to));
+  box-shadow: 0 1px 0 var(--shelf-edge), 0 8px 12px -4px rgb(0 0 0 / 0.4);
+}
+.room-book { display: block; flex: none; width: min(4.5rem, 17.5cqw); }
+.room-book[data-lit] { width: min(7rem, 27.5cqw); }
+.room-empty { display: grid; place-items: center; width: min(5.5rem, 21.5cqw); aspect-ratio: 2 / 3; margin-bottom: 4px; border: 1.5px dashed var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
+.room-keepsake { flex: none; width: min(3.25rem, 12.9cqw); filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.35)); }
+.room-seal { width: min(3.375rem, 13.9cqw); height: auto; }
+/* A member's portrait in a thin gold frame, as tall as the seals beside it. */
+.room-frame {
+  display: grid;
+  flex: none;
+  width: min(3.25rem, 13.4cqw);
+  aspect-ratio: 1 / 1.1;
+  padding: 3px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #f9e5ad, var(--stamp-gold) 45%, #ab7d2c);
+  box-shadow: 0 4px 6px rgb(0 0 0 / 0.4);
+}
+.room-frame > * { width: 100%; height: 100%; border-radius: 3px; }
 
 /*
  * Spines view (src/components/spine-shelf.tsx): books standing spine-out in rows that wrap,

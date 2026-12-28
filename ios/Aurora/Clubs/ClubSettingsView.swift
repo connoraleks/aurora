@@ -12,7 +12,7 @@ enum ClubPermissions {
 }
 
 /// Club settings, matching the website's /clubs/[id]/settings: name and description, the
-/// club's look (emblem and motto), its superlatives switch, members and roles, handing the
+/// club's room and look (emblem and motto), its superlatives switch, members and roles, handing the
 /// club over, reports (admins see them, members report the club), leaving or deleting it.
 struct ClubSettingsView: View {
     let api: AuroraAPI
@@ -28,6 +28,11 @@ struct ClubSettingsView: View {
     @State private var look: ClubLook
     /// The look as last saved here, for the "Saved." note.
     @State private var savedLook: ClubLook?
+    /// How the room is decorated, as edited; nil until it's known. `savedRoom`: as last saved here.
+    @State private var room: RoomLook?
+    @State private var savedRoom: RoomLook?
+    /// What can stand in it: the two keepsakes every room has, what's out, and your own.
+    @State private var roomKeepsakes: [Keepsake] = []
     /// Whether the club hands out superlatives; saved as the switch is flipped.
     @State private var superlativesOn: Bool
     /// Whether the club has its chat and whether every member may share its vote; nil until
@@ -45,10 +50,11 @@ struct ClubSettingsView: View {
     @State private var openReports = 0
     @Environment(\.dismiss) private var dismiss
 
-    /// Opened from "Turn on superlatives": the form starts at that switch.
-    private let startsAtSuperlatives: Bool
+    /// Where the form starts: opened from Decorate, or from "Turn on superlatives".
+    enum Start: Hashable { case room, superlatives }
+    private let startsAt: Start?
 
-    init(api: AuroraAPI, club: AuroraAPI.ClubDetail, me: UUID?, superlatives: Bool = false, startsAtSuperlatives: Bool = false, onChanged: @escaping () async -> Void, onGone: @escaping () -> Void) {
+    init(api: AuroraAPI, club: AuroraAPI.ClubDetail, me: UUID?, superlatives: Bool = false, startsAt: Start? = nil, onChanged: @escaping () async -> Void, onGone: @escaping () -> Void) {
         self.api = api
         self.club = club
         self.me = me
@@ -58,7 +64,7 @@ struct ClubSettingsView: View {
         _details = State(initialValue: club.description ?? "")
         _look = State(initialValue: club.look)
         _superlativesOn = State(initialValue: superlatives)
-        self.startsAtSuperlatives = startsAtSuperlatives
+        self.startsAt = startsAt
         _members = State(initialValue: club.members)
     }
 
@@ -80,6 +86,7 @@ struct ClubSettingsView: View {
                             if let savedNote { Text(savedNote) }
                         }
 
+                        roomSection
                         lookSections
                         chatSection
                         sharingSection
@@ -134,11 +141,12 @@ struct ClubSettingsView: View {
                             : "As the owner you can't leave; hand the club to someone else first. Or delete it for everyone.")
                     }
                 }
-                .task {
-                    guard startsAtSuperlatives else { return }
+                // The room's own rows arrive a moment after the form, and would stop the jump halfway.
+                .task(id: startsAt == .room && room == nil) {
+                    guard let startsAt, startsAt != .room || room != nil else { return }
                     // Once the form has laid out, or the jump lands short.
                     try? await Task.sleep(for: .milliseconds(350))
-                    Motion.run { proxy.scrollTo(Self.superlativesAnchor, anchor: .center) }
+                    Motion.run { proxy.scrollTo(startsAt, anchor: startsAt == .room ? .top : .center) }
                 }
             }
             .themedForm()
@@ -186,6 +194,7 @@ struct ClubSettingsView: View {
             // Reports, and the discussions they're about, open inside this sheet.
             .socialDestinations(api: api)
             .task { if ClubPermissions.canEditClub(myRole) { switches = await api.clubSwitches(club.id) } }
+            .task { if ClubPermissions.canEditClub(myRole) { await loadRoom() } }
             .task { if myRole.isAdmin { openReports = await api.openReportCount(clubId: club.id) } }
             .sheet(isPresented: $reporting) {
                 ReportSheet(api: api, subject: .club, subjectId: club.id, title: "Report club")
@@ -216,7 +225,7 @@ struct ClubSettingsView: View {
                         Button(m.role == .admin ? "Make member" : "Make admin", systemImage: m.role == .admin ? "person" : "star") {
                             run { try await api.setMemberRole(clubId: club.id, userId: m.userId, role: next) } after: {
                                 if let i = members.firstIndex(where: { $0.userId == m.userId }) {
-                                    members[i] = ClubMember(userId: m.userId, role: next, profile: m.profile)
+                                    members[i] = ClubMember(userId: m.userId, role: next, joinedAt: m.joinedAt, profile: m.profile)
                                 }
                             }
                         }
@@ -230,6 +239,68 @@ struct ClubSettingsView: View {
                 .accessibilityLabel("Manage \(m.profile?.displayName ?? "member")")
             }
         }
+    }
+
+    /// The shelf this week's book stands on at the top of the club's page, and the keepsake at each end of it.
+    private var roomSection: some View {
+        Section {
+            Text(RoomWords.decorateIntro).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
+                .id(Start.room)
+            if let room {
+                roomPreview(room)
+                ChoiceGroup(title: RoomWords.shelf) {
+                    ShelfStyleTiles(style: Binding(get: { room.shelf }, set: { self.room?.shelf = $0 }), styles: RoomLook.shelves, across: 4)
+                }
+                ChoiceGroup(title: RoomWords.keepsakes, detail: "\(room.keepsakes.count) of \(RoomLook.maxKeepsakes) set out") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 3), spacing: 8) {
+                        ForEach(roomKeepsakes) { keepsake in
+                            OutlinedChoice(label: keepsake.name, selected: room.keepsakes.contains(keepsake), action: { self.room?.keepsakes = RoomLook.toggling(keepsake, in: room.keepsakes) }) {
+                                VStack(spacing: 2) {
+                                    KeepsakeView(keepsake: keepsake, decorative: true).frame(width: 44, height: 66)
+                                    Text(keepsake.name).font(.caption).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                                }
+                            }
+                        }
+                    }
+                    Text(RoomWords.keepsakesHint).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
+                }
+                // Beside the button, not under the section: that is off the screen when Decorate opens here.
+                HStack(spacing: 12) {
+                    AccentButton(working ? "Saving…" : RoomWords.save) { saveRoom(room) }.disabled(working)
+                    Spacer(minLength: 0)
+                    if savedRoom == room { Text("Saved.").font(.footnote).foregroundStyle(Theme.inkMuted) }
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+        } header: {
+            Text(RoomWords.room)
+        }
+    }
+
+    private func roomPreview(_ room: RoomLook) -> some View {
+        ShelfSample(style: room.shelf) {
+            if let left = room.keepsakes.first { KeepsakeView(keepsake: left).frame(width: 48, height: 72) }
+            ShelfSpines().padding(.horizontal, 10)
+            if room.keepsakes.count > 1 { KeepsakeView(keepsake: room.keepsakes[1]).frame(width: 48, height: 72) }
+        }
+        .frame(minHeight: 92, alignment: .bottom)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+
+    private func loadRoom() async {
+        async let look = api.roomLook(club.id)
+        var earned: [Keepsake] = []
+        if let me { earned = (try? await api.myShelfLookSettings(userId: me).earned) ?? [] }
+        let now = await look
+        roomKeepsakes = RoomLook.choices(earned: earned, out: now.keepsakes)
+        room = now
+    }
+
+    private func saveRoom(_ look: RoomLook) {
+        run { try await api.saveRoomLook(club.id, look) } after: { savedRoom = look }
     }
 
     /// The club's look: its emblem, then its motto with "Save look" for both.
@@ -276,8 +347,6 @@ struct ClubSettingsView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("How it looks on the club's page")
     }
-
-    private static let superlativesAnchor = "superlatives"
 
     /// The switch for the club's chat. It saves as it's flipped and goes back if the save fails.
     @ViewBuilder private var chatSection: some View {
@@ -328,7 +397,7 @@ struct ClubSettingsView: View {
         Section {
             Toggle("Hand out superlatives", isOn: Binding(get: { superlativesOn }, set: { saveSuperlatives($0) }))
                 .disabled(working)
-                .id(Self.superlativesAnchor)
+                .id(Start.superlatives)
         } header: {
             Text("Superlatives")
         } footer: {

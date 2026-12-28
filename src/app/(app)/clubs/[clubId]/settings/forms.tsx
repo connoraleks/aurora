@@ -1,5 +1,10 @@
 "use client";
 
+import { cn } from "@/lib/cn";
+import { KeepsakeMark, ShelfSample } from "@/components/shelf-look";
+import { ShelfStyleTiles, Spines } from "@/components/shelf-style-tiles";
+import { ROOM_SHELVES, ROOM_WORDS, toggleRoomKeepsake, type RoomLook } from "@/domain/club-room";
+import { KEEPSAKE_INFO, type Keepsake } from "@/domain/shelf-look";
 import { useActionState, useState, useTransition, type ReactNode } from "react";
 import { ClubEmblem, ClubMotto } from "@/components/club-look";
 import { Alert } from "@/components/ui/alert";
@@ -16,6 +21,7 @@ import {
   saveClubChatAction,
   saveClubDetailsAction,
   saveClubLookAction,
+  saveClubRoomAction,
   saveClubSuperlativesAction,
   saveMembersShareAction,
   transferOwnershipAction,
@@ -73,6 +79,63 @@ export function ClubLookForm({ clubId, clubName, saved }: { clubId: string; club
       <div>
         <Button type="button" onClick={save} disabled={pending || problem != null}>
           {pending ? "Saving…" : "Save look"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** The shelf this week's book stands on at the top of the club's page, and the keepsake at each end of it. */
+export function ClubRoomForm({ clubId, saved, keepsakes }: { clubId: string; saved: RoomLook; keepsakes: Keepsake[] }) {
+  const [room, setRoom] = useState<RoomLook>(saved);
+  const [state, setState] = useState<ClubSettingsState>({});
+  const [pending, start] = useTransition();
+  const [left, right] = room.keepsakes;
+  const decorate = (next: RoomLook) => {
+    setRoom(next);
+    setState({});
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-sm text-ink-muted">{ROOM_WORDS.decorateIntro}</p>
+      <ShelfSample shelf={room.shelf} className="min-h-24 rounded-2xl border border-line px-6 pt-4">
+        {left && <KeepsakeMark keepsake={left} className="w-12" />}
+        <span className="flex items-end gap-1 px-2">
+          <Spines />
+        </span>
+        {right && <KeepsakeMark keepsake={right} className="w-12" />}
+      </ShelfSample>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="pb-3 text-sm font-semibold text-ink">{ROOM_WORDS.shelf}</legend>
+        <ShelfStyleTiles styles={ROOM_SHELVES} value={room.shelf} onPick={(shelf) => decorate({ ...room, shelf })} />
+      </fieldset>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="pb-3 text-sm font-semibold text-ink">{ROOM_WORDS.keepsakes}</legend>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          {keepsakes.map((keepsake) => {
+            const out = room.keepsakes.includes(keepsake);
+            return (
+              <button
+                key={keepsake}
+                type="button"
+                aria-pressed={out}
+                onClick={() => decorate({ ...room, keepsakes: toggleRoomKeepsake(room.keepsakes, keepsake) })}
+                className={cn("flex min-h-11 flex-col items-center gap-1 rounded-xl border px-2 pt-1 pb-2 text-xs transition-colors", out ? "border-ink bg-surface text-ink" : "border-line text-ink-muted hover:border-line-strong")}
+              >
+                <KeepsakeMark keepsake={keepsake} className="w-12" />
+                {KEEPSAKE_INFO[keepsake].name}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-ink-faint">{ROOM_WORDS.keepsakesHint}</p>
+      </fieldset>
+      {state.error && <Alert tone="danger">{state.error}</Alert>}
+      {state.ok && !pending && <Alert tone="success">{state.ok}</Alert>}
+      <div>
+        <Button type="button" onClick={() => start(async () => setState(await saveClubRoomAction(clubId, room)))} disabled={pending}>
+          {pending ? "Saving…" : ROOM_WORDS.save}
         </Button>
       </div>
     </div>

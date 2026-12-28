@@ -19,37 +19,45 @@ const nameOf = (p: RacePerson | undefined) => (p ? firstName(p.display_name) : "
 /**
  * The club's current read as one line, with everyone's photo at their place. Your photo has
  * an accent ring; anyone reading right now has a green one. Positions only, no spoilers.
+ * `filled` colors the line up to you and leaves the flag off: the club's room, where it stands
+ * right under the book.
  */
 export function RaceLine({
   rows,
   people,
   viewerId,
   readingIds,
+  filled = false,
 }: {
   rows: RaceRow[];
   people: Map<string, RacePerson>;
   viewerId: string | null;
   readingIds: Set<string>;
+  filled?: boolean;
 }) {
   if (rows.length === 0) return null;
   const markers = raceMarkers(rows);
   const tallest = Math.max(0, ...markers.map((m) => m.stack));
   const passed = passedYou(rows, viewerId);
+  const mine = filled ? markers.find((m) => m.user_id === viewerId)?.position : undefined;
 
   return (
     <div className="flex flex-col gap-3">
       <div
-        className="relative mr-8 ml-4"
+        className={cn("relative ml-4", filled ? "mr-4" : "mr-8")}
         style={{ height: 44 + tallest * STACK_STEP }}
         // A group, not an image: each photo inside is a link to that member, named with their place.
         role="group"
         aria-label="Everyone's place in the book"
       >
         {/* A photo is 28px tall and sits 6px up, so its middle is 20px up. The line and the flag share it. */}
-        <div className="absolute inset-x-0 bottom-[17px] h-1.5 rounded-full bg-surface-sunken" />
-        <span className="absolute -right-8 bottom-2 text-base leading-6" aria-hidden>
-          🏁
-        </span>
+        <div className={cn("absolute bottom-[17px] h-1.5 rounded-full bg-surface-sunken", filled ? "-inset-x-4" : "inset-x-0")} />
+        {mine ? <div className="absolute bottom-[17px] -left-4 h-1.5 rounded-full bg-accent" style={{ width: `calc(${mine}% + 1rem)` }} /> : null}
+        {!filled && (
+          <span className="absolute -right-8 bottom-2 text-base leading-6" aria-hidden>
+            🏁
+          </span>
+        )}
         {markers.map((m) => {
           const person = people.get(m.user_id);
           const me = m.user_id === viewerId;

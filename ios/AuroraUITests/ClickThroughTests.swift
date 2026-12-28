@@ -556,7 +556,7 @@ final class ClickThroughTests: XCTestCase {
 
     func testVoteForTheNextBook() {
         open("club")
-        let vote = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Next book vote")).firstMatch
+        let vote = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Vote, ")).firstMatch
         reach(vote)
         vote.tap()
         let up = app.buttons["Move Salt and Starlight up"].firstMatch
@@ -567,6 +567,45 @@ final class ClickThroughTests: XCTestCase {
         cast.tap()
         XCTAssertTrue(text("Vote saved.").waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Update my vote"].waitForExistence(timeout: 20))
+    }
+
+    /// The room's shelf: another board, saved, and still there when settings open again.
+    func testDecorateTheClubRoom() {
+        open("club", ["-showcaseHome", "clubadmin"])
+        let decorate = app.buttons["Decorate the club room"].firstMatch
+        reach(decorate)
+        decorate.tap()
+        let oak = app.buttons["Oak"].firstMatch
+        reach(oak)
+        oak.tap()
+        // Dragged, not swiped: a swipe carries on, and leaves the button under the sheet's title bar,
+        // where it still counts as in reach but the bar gets the tap.
+        let save = app.buttons["Save room"].firstMatch
+        for _ in 0 ..< 4 where !(save.exists && save.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        save.tap()
+        XCTAssertTrue(text("Saved.").waitForExistence(timeout: 20), "the room wasn't saved: button \(save.frame), bar \(app.navigationBars["Club settings"].frame)")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Club settings"].waitForNonExistence(timeout: 20), "club settings stayed open")
+        reach(decorate)
+        decorate.tap()
+        reach(oak)
+        XCTAssertTrue(oak.isSelected, "the club room lost its shelf")
+    }
+
+    /// Books in common open up on the page itself, and one leads to its own page.
+    func testBooksTheClubHasInCommon() {
+        open("club")
+        let all = app.buttons["All 6"].firstMatch
+        reach(all)
+        all.tap()
+        let book = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "The Tidewater Almanac, read by")).firstMatch
+        reach(book)
+        book.tap()
+        let author = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Noor Haddad")).firstMatch
+        XCTAssertTrue(author.waitForExistence(timeout: 20), "the book didn't open")
     }
 
     func testShareWhatTheClubIsVotingOn() {

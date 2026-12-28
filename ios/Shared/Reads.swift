@@ -17,6 +17,7 @@ enum Reads {
     static let clubLibraryLatestColumns = "added_by, book:shown_book(title)"
     static let clubMemberColumns = "user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)"
     static let clubReadColumns = "id, status, club:clubs!inner(id, name)"
+    static let clubRoomColumns = "room_shelf, room_keepsakes"
     static let collectionColumns = "id, name, description, books:collection_books(user_book_id, added_at, position)"
     static let commentColumns = "id, parent_id, passage_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url), reactions:comment_reactions(kind, user_id)"
     static let discussionBookColumns = "id, club_id, status, book_id, finish_by, book:shown_book!inner(id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id, cover_url)"

@@ -34,6 +34,7 @@ import { clubFinishAverage, clubFinishEyebrow, clubFinishNext, clubFinishVerdict
 import { type ClubShowingCardData } from "@/domain/club-showing";
 import { cardTheme, type CardTheme } from "@/domain/card-theme";
 import { clubInk } from "@/domain/club-look";
+import { clubTheme, type ClubCardData } from "@/domain/club-room";
 import { WRAP_COVERS, WRAP_EYEBROW, wrapMonthTitle, wrapTile, type MonthWrapData, type WrapStat, type WrapTile } from "@/domain/month-wrap";
 import { votesLabel, type PickVoteCardData } from "@/domain/pick-vote";
 import type { PageTheme } from "@/domain/profile-space";
@@ -65,6 +66,8 @@ export type ShareCardInput =
   /** Its address is the vote's, to be typed off the picture. */
   | { kind: "pick_vote"; data: PickVoteCardData }
   | { kind: "club_showing"; data: ClubShowingCardData }
+  /** Drawn in the club's own color, its emblem's ink, like its page. */
+  | { kind: "club_card"; data: ClubCardData }
   /** Drawn as things, with their own walls and shelves: src/lib/reading-pictures.tsx. */
   | ReadingPictureInput;
 
@@ -796,6 +799,70 @@ function ClubShowingCard({ frame, data, covers }: { frame: Frame; data: ClubShow
   );
 }
 
+/**
+ * The club card: the club's emblem, name and motto, the books its members have in common standing
+ * on a lit shelf, and what the club has read. In the club's own color. Names nobody.
+ */
+function ClubCard({ frame, theme, data, covers }: { frame: Frame; theme: QuoteCardTheme; data: ClubCardData; covers: (string | null)[] }) {
+  const { look } = frame;
+  // With no books in common yet, the emblem and the name have the picture to themselves.
+  const tall = frame.tall || data.books.length === 0;
+  const inner = frame.width - 96 * 2;
+  const align = tall ? "center" : "flex-start";
+  const name = clip(data.clubName.trim(), 44);
+  const emblem = data.look.emblem ? <CardBookplate plate={data.look.emblem} size={tall ? 260 : 200} /> : null;
+  const gap = tall ? 20 : 22;
+  const count = Math.max(data.books.length, 1);
+  const width = Math.min(tall ? 230 : 190, Math.floor((inner - gap * (count - 1)) / count));
+  const glow = frame.tall ? 140 : 80;
+  const [lamp, light] = theme === "paper" ? (["255,250,235", 0.95] as const) : (["255,232,190", 0.4] as const);
+  const rgba = (rgb: string, alpha: number) => `rgba(${rgb},${alpha})`;
+  return (
+    <Body frame={frame}>
+      <div style={{ display: "flex", flexDirection: tall ? "column" : "row", alignItems: "center", width: inner, ...(data.books.length === 0 ? { flex: 1, justifyContent: "center" } : {}) }}>
+        {emblem && <div style={{ display: "flex", ...(tall ? { marginBottom: 40 } : { marginRight: 36 }) }}>{emblem}</div>}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: align, ...(tall ? { width: inner } : { flex: 1 }) }}>
+          <div style={{ display: "flex", fontSize: name.length > 24 ? (tall ? 76 : 58) : tall ? 100 : 80, fontWeight: 600, lineHeight: 1.06, letterSpacing: "-0.02em", color: look.ink, textAlign: tall ? "center" : "left" }}>
+            {name}
+          </div>
+          {data.look.motto && (
+            <div style={{ display: "flex", marginTop: 20, padding: "8px 26px 10px", borderRadius: 999, fontSize: tall ? 38 : 32, backgroundColor: BOOKPLATE_PAPER, color: INK_COLORS[clubInk(data.look)] }}>{data.look.motto}</div>
+          )}
+        </div>
+      </div>
+      {data.books.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: inner, position: "relative" }}>
+          <div
+            style={{
+              position: "absolute",
+              display: "flex",
+              left: -40,
+              top: -glow,
+              width: inner + 80,
+              height: width * 1.5 + glow * 2,
+              backgroundImage: `radial-gradient(ellipse 50% 50% at 50% 50%, ${rgba(lamp, light)} 0%, ${rgba(lamp, light * 0.36)} 55%, ${rgba(lamp, 0)} 100%)`,
+            }}
+          />
+          <div style={{ display: "flex", alignItems: "flex-end" }}>
+            {data.books.map((book, i) => (
+              <CoverTile key={i} look={look} src={covers[i] ?? null} title={book.title} width={width} marginLeft={i ? gap : 0} shadow="0 10px 22px rgba(0,0,0,0.4)" />
+            ))}
+          </div>
+          <div style={{ display: "flex", width: inner + 40, height: 16, borderRadius: 4, backgroundImage: "linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.16))", boxShadow: "0 12px 20px rgba(0,0,0,0.3)" }} />
+        </div>
+      )}
+      <div style={{ display: "flex", justifyContent: tall ? "center" : "space-between", width: inner }}>
+        {data.stats.map((stat, i) => (
+          <div key={stat.label} style={{ display: "flex", flexDirection: "column", alignItems: align, marginLeft: i && tall ? 52 : 0 }}>
+            <div style={{ display: "flex", fontSize: tall ? 76 : 62, fontWeight: 600, lineHeight: 1.1, letterSpacing: "-0.02em", color: look.ink }}>{stat.value}</div>
+            <div style={{ display: "flex", fontSize: tall ? 31 : 27, color: look.soft }}>{stat.label}</div>
+          </div>
+        ))}
+      </div>
+    </Body>
+  );
+}
+
 /** A cover as it goes on a card: the picture, or null when it wouldn't load. */
 interface DrawnCover {
   title: string;
@@ -834,7 +901,8 @@ function themedLook(look: CardLook, theme: CardTheme): CardLook {
 export async function renderShareCard(input: ShareCardInput, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null = null): Promise<ImageResponse> {
   if (isReadingPicture(input)) return renderReadingPicture(input, shape, theme, plate);
   const size = QUOTE_CARD_SIZES[shape];
-  const own = input.kind === "library_card" && input.theme ? cardTheme(input.theme, theme) : null;
+  const ownTheme = input.kind === "library_card" ? input.theme : input.kind === "club_card" ? clubTheme(input.data.look) : null;
+  const own = ownTheme ? cardTheme(ownTheme, theme) : null;
   const frame: Frame = { look: own ? themedLook(CARD_LOOKS[theme], own) : CARD_LOOKS[theme], tall: shape === "tall", width: size.width };
   const art =
     input.kind === "year"
@@ -850,7 +918,7 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
         : Promise.resolve(null);
   // A library card keeps every favorite in its place, so its covers are loaded one for one.
   // So does a vote: every book in it is one of the choices.
-  const placed = input.kind === "library_card" ? input.data.favorites.slice(0, LIBRARY_CARD_COVERS) : input.kind === "pick_vote" || input.kind === "club_showing" ? input.data.books : [];
+  const placed = input.kind === "library_card" ? input.data.favorites.slice(0, LIBRARY_CARD_COVERS) : input.kind === "pick_vote" || input.kind === "club_showing" || input.kind === "club_card" ? input.data.books : [];
   const shelfArt = Promise.all(placed.map((book) => loadCover(book.coverUrl)));
   const [fonts, loaded, shelf] = await Promise.all([cardFonts(), art, shelfArt]);
   const cover = typeof loaded === "string" ? loaded : null;
@@ -872,6 +940,8 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
       <PickVoteCard frame={frame} data={input.data} covers={shelf} />
     ) : input.kind === "club_showing" ? (
       <ClubShowingCard frame={frame} data={input.data} covers={shelf} />
+    ) : input.kind === "club_card" ? (
+      <ClubCard frame={frame} theme={theme} data={input.data} covers={shelf} />
     ) : input.kind === "month" ? (
       <Month frame={frame} data={input.data} show={input.show} covers={Array.isArray(loaded) ? loaded : []} />
     ) : (

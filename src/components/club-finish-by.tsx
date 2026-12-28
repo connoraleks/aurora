@@ -5,14 +5,16 @@ import { setClubFinishByAction } from "@/app/(app)/clubs/actions";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
-import { CLUB_FINISH_DAYS, finishByStatus } from "@/domain/club-hub";
+import { CLUB_FINISH_DAYS, finishByShort, finishByStatus } from "@/domain/club-hub";
 import { latestFinishBy } from "@/domain/finish-by";
 import { addDays } from "@/domain/stats";
+import { cn } from "@/lib/cn";
 
 /**
  * The day a club aims to finish its book by, under the book on the club page and its Books page.
  * The owner and admins set, change or remove it right there; members see it once there is one.
- * It needs no meeting. The iPhone app has the same row (ios/Aurora/Clubs/ClubFinishBy.swift).
+ * It needs no meeting. `beside`: one short line for beside the book's name in the club's room,
+ * which is itself the button for whoever can change it. The iPhone app has the same row (ios/Aurora/Clubs/ClubFinishBy.swift).
  */
 export function ClubFinishBy({
   clubId,
@@ -21,6 +23,7 @@ export function ClubFinishBy({
   finishBy,
   today,
   canEdit,
+  beside = false,
 }: {
   clubId: string;
   clubBookId: string;
@@ -29,6 +32,7 @@ export function ClubFinishBy({
   finishBy: string | null;
   today: string;
   canEdit: boolean;
+  beside?: boolean;
 }) {
   const id = useId();
   const [editing, setEditing] = useState(false);
@@ -52,6 +56,20 @@ export function ClubFinishBy({
       else setEditing(false);
     });
 
+  if (!editing && beside) {
+    const words = finishByShort(finishBy, today) ?? "Set a date";
+    if (!canEdit) return <span className="text-sm text-ink-muted">{words}</span>;
+    return (
+      <button
+        type="button"
+        onClick={open}
+        aria-label={finishBy ? `Finish ${title} ${words}. Change the date` : `Set a date to finish ${title} by`}
+        className="tap-target text-left text-sm text-ink-muted underline decoration-line-strong underline-offset-4 hover:text-ink"
+      >
+        {words}
+      </button>
+    );
+  }
   if (!editing) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -78,7 +96,7 @@ export function ClubFinishBy({
         e.preventDefault();
         save(day);
       }}
-      className="flex animate-settle-in flex-col gap-3"
+      className={cn("flex animate-settle-in flex-col gap-3", beside && "w-full")}
     >
       <div className="flex flex-col gap-1.5">
         <label htmlFor={id} className="text-xs font-semibold text-ink-muted">

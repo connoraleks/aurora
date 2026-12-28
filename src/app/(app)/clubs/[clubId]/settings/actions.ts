@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { bookplateProblem, parseBookplate } from "@/domain/bookplate";
+import { ROOM_WORDS, roomLookToStore, type RoomLook } from "@/domain/club-room";
 import { clubLookToStore } from "@/domain/club-look";
 import { MEMBERS_SHARE } from "@/domain/club-showing";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -58,6 +59,20 @@ export async function saveClubLookAction(clubId: string, emblem: unknown, motto:
   if (error || !data?.length) return { error: "Couldn't save. Only the owner and admins can change the club's look." };
   revalidatePath(`/clubs/${clubId}`, "layout");
   revalidatePath("/clubs");
+  return { ok: "Saved." };
+}
+
+/**
+ * Save how the club's room is decorated: its shelf and the keepsakes on it (owner and admins; RLS
+ * checks, and the database checks that whoever puts a keepsake out has earned it).
+ */
+export async function saveClubRoomAction(clubId: string, room: RoomLook): Promise<ClubSettingsState> {
+  if (!z.uuid().safeParse(clubId).success) return { error: ROOM_WORDS.notSaved };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("clubs").update(roomLookToStore(room)).eq("id", clubId).select("id");
+  if (error?.message.includes("keepsake")) return { error: ROOM_WORDS.notEarned };
+  if (error || !data?.length) return { error: ROOM_WORDS.notSaved };
+  revalidatePath(`/clubs/${clubId}`, "layout");
   return { ok: "Saved." };
 }
 

@@ -1,42 +1,47 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { AuthorLinks } from "@/components/author-links";
-import { BookCoverLink, BookTitleLink } from "@/components/book-links";
-import { Card, CardBody } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
-import { ClubEmblem, ClubMotto } from "@/components/club-look";
-import { GearIcon } from "@/components/settings-link";
-import { ButtonLink } from "@/components/ui/button";
-import { formatMeetingTime } from "@/domain/meetings";
-import { isPollOpen } from "@/components/poll-card";
+import { BookTitleLink } from "@/components/book-links";
+import { ClubCardShare } from "@/components/club-card-share";
 import { ClubFinishBy } from "@/components/club-finish-by";
-import { ClubSeals } from "@/components/league";
-import { getClubQuests } from "@/lib/competition";
-import { clubGoalPath, clubGoalProgress } from "@/domain/club-goals";
+import { BookShelf, PortraitShelf, RoomHeading, RoomStats, type RoomMember } from "@/components/club-room";
+import { RoomMembers, RoomRow, RoomTiles, RoomTrophies, type RoomTile } from "@/components/club-room-cards";
+import { HeaderPictureSlot } from "@/components/header-picture";
+import { isPollOpen } from "@/components/poll-card";
+import { ActionIcon, ProfileActionRow, profileActionClasses } from "@/components/profile-actions";
+import { ThemeWash, themeClasses, themeStyle } from "@/components/profile-space";
+import { RaceLine } from "@/components/race-line";
+import { GearIcon } from "@/components/settings-link";
+import { SharedBooks } from "@/components/shared-books";
+import { ButtonLink } from "@/components/ui/button";
+import { Card, CardBody } from "@/components/ui/card";
+import { Forward } from "@/components/ui/menu-icons";
 import { conversationPreview } from "@/domain/chat";
 import {
   booksStatus,
   chatStatus,
   clubStanding,
-  meetingsStatus,
-  noMeetingLine,
-  peopleStatus,
-  pollsStatus,
-  readingSince,
-  reportsStatus,
   libraryStatus,
+  meetingsStatus,
+  pollsStatus,
+  reportsStatus,
   voteStatus,
   wishlistStatus,
 } from "@/domain/club-hub";
+import { ROOM_WORDS, clubTheme, memberBadge, memberLine, roomShelf, roomStats } from "@/domain/club-room";
+import { formatMeetingTime } from "@/domain/meetings";
+import type { RaceRow } from "@/domain/race";
 import { dayKey } from "@/domain/stats";
+import { possessive } from "@/domain/words";
 import { getClubChat } from "@/lib/chat";
 import { getClubGoal } from "@/lib/club-goals";
 import { getClubLibraryLatest } from "@/lib/club-library";
+import { getClubRoom, getRoomLook } from "@/lib/club-room";
+import { getClubSuperlatives } from "@/lib/club-superlatives";
+import { getClubQuests } from "@/lib/competition";
 import {
   countOpenReports,
   getClub,
-  getClubLeaderboard,
   getClubWishlists,
   getFinishedClubBooks,
   getMembersProgress,
@@ -45,21 +50,24 @@ import {
   getRounds,
   getWishlistOverlap,
 } from "@/lib/data";
-import { getViewerTimeZone } from "@/lib/time-zone";
 import { getClubDiscussionUnread, markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { RsvpButtons, rsvpCounts } from "./meetings/rsvp-buttons";
 import { NewCount } from "./new-count";
 
 export const metadata: Metadata = { title: "Club" };
 
+const upTo99 = (n: number) => (n > 99 ? "99+" : String(n));
+
 /**
- * A club's page as a hub (Connor's pick, 2026-12-19, replacing four numbered sections): the
- * first card answers "this week" (the book with Discussion and Log, the day to finish it by,
- * the next meeting with RSVP), and one list under it opens everything else, each row with a short status. The things
- * you do for the club are on those pages (Invite on People, Choose a book on Books, Schedule on
- * Meetings, Start a poll on Polls); the gear by the name is Club settings. The iPhone app's
- * ClubView matches.
+ * A club's page as its room (Connor's pick, 2026-12-27; src/domain/club-room.ts). The first card
+ * is the room: this week's book lit on a shelf with everyone's place in it, then the club's seals
+ * and its members' portraits, what they have read, and the two things to do with the room
+ * (Decorate, Club card). Six tiles open the rest, and the cards under them are what the club is
+ * proud of: books in common, members, trophies. The whole page is in the club's own color. What
+ * you do for the club is on those pages (Invite on People, Choose a book on Books, Schedule on
+ * Meetings); the gear is Club settings. The iPhone app's ClubView matches.
  */
 export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">) {
   const { clubId } = await params;
@@ -70,7 +78,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const current = club.currentBooks.find((cb) => cb.status === "current");
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
-  const [viewer, progress, polls, rounds, overlaps, wishlists, board, openReports, quests, finished, unread, goal, chat, me, timeZone, library] =
+  const [viewer, progress, polls, rounds, overlaps, wishlists, room, roomLook, superlatives, openReports, quests, finished, unread, goal, chat, me, timeZone, library] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
@@ -78,7 +86,9 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       getRounds(club.id),
       getWishlistOverlap(club.id),
       getClubWishlists(club.id),
-      getViewerTimeZone().then((tz) => getClubLeaderboard(club.id, tz)),
+      getViewerTimeZone().then((tz) => getClubRoom(club.id, tz)),
+      getRoomLook(club.id),
+      getClubSuperlatives(club.id),
       isAdmin ? countOpenReports(club.id) : Promise.resolve(0),
       getClubQuests(club.id),
       getFinishedClubBooks(club.id),
@@ -89,274 +99,221 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       getViewerTimeZone(),
       getClubLibraryLatest(club.id),
     ]);
+  await seen;
+
   const viewerId = viewer?.id ?? null;
   const today = dayKey(new Date(), timeZone);
-  const since = readingSince(current?.started_at ?? null, today, timeZone);
-  const memberName = (id: string) =>
-    id === viewerId ? "You" : (club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member");
-  // Someone who left the club since: the row names the book without them.
-  const addedBy = (id: string | null) => (id && club.members.some((m) => m.user_id === id) ? memberName(id) : null);
+  const base = `/clubs/${club.id}`;
+  const members: (RoomMember & Pick<(typeof club.members)[number], "role" | "joined_at">)[] = club.members.map((m) => ({
+    id: m.user_id,
+    username: m.profile?.username ?? null,
+    name: m.profile?.display_name ?? "Member",
+    avatar_url: m.profile?.avatar_url ?? null,
+    role: m.role,
+    joined_at: m.joined_at,
+  }));
+  const memberName = (id: string) => (id === viewerId ? "You" : (members.find((m) => m.id === id)?.name ?? "Member"));
   const myProgress = progress.find((p) => p.user_id === viewerId);
-  const openRound = rounds.find((r) => r.status !== "closed");
-  const vote = voteStatus(openRound, wishlists.length);
-  const openPolls = polls.filter((p) => isPollOpen(p)).length;
-  const next = club.meetings[0];
-  // New comments on a finished book light the Books row; the current book's show on Discussion.
+  // The line shows where everyone is, not how the week went (that's on the Books page).
+  const race: RaceRow[] = progress
+    .filter((p) => p.status !== "want_to_read" || p.progress_percent > 0)
+    .map((p) => ({ user_id: p.user_id, percent: p.progress_percent, week_ago_percent: p.progress_percent, finished: p.status === "finished" }));
+  const racers = new Map(members.flatMap((m) => (m.username ? [[m.id, { id: m.id, username: m.username, display_name: m.name, avatar_url: m.avatar_url }] as const] : [])));
+
+  // New comments on a finished book light the line to the Books page; the current book's show on Discussion.
   const pastUnread = finished.reduce((n, cb) => n + (unread[cb.id] ?? 0), 0);
-  const showGoal = goal && (goal.target || goal.can_edit);
+  const books = roomShelf(current?.book ?? null, { shared: room?.shared ?? [], upNext: upNext.map((cb) => cb.book), finished: finished.map((cb) => cb.book) });
+  const vote = voteStatus(rounds.find((r) => r.status !== "closed"));
+  const next = club.meetings[0];
+  const booksTile: RoomTile = { href: `${base}/books`, title: "Books", icon: "books", status: booksStatus(upNext[0]?.book.title ?? null, finished.length) };
 
-  const rows: HubRow[] = [
-    // First, under the book: talk is the everyday thing here. Gone when an admin switched it off.
-    ...(chat
-      ? [
-          {
-            href: `/messages/${chat.id}`,
-            title: "Chat",
-            status: chatStatus(chat.last ? conversationPreview(chat, viewerId ?? "", me?.filter_profanity ?? true, timeZone) : null),
-            badge: chat.unread && !chat.muted ? `${chat.unread > 99 ? "99+" : chat.unread} new` : null,
-          },
-        ]
-      : []),
-    {
-      href: `/clubs/${club.id}/library`,
-      title: "Club library",
-      status: libraryStatus(library.count, library.latest && { title: library.latest.title, by: addedBy(library.latest.addedBy) }),
-    },
-    { href: `/clubs/${club.id}/vote`, title: "Next book vote", status: vote.line, badge: vote.badge },
-    { href: `/clubs/${club.id}/polls`, title: "Polls", status: pollsStatus(openPolls) },
-    {
-      href: `/clubs/${club.id}/wishlists`,
-      title: "Wishlists",
-      status: wishlistStatus(overlaps.length, overlaps[0]?.title ?? null, wishlists.length),
-    },
-    { href: `/clubs/${club.id}/meetings`, title: "Meetings", status: meetingsStatus(club.meetings.length) },
-    {
-      href: `/clubs/${club.id}/books`,
-      title: "Books",
-      status: booksStatus(upNext[0]?.book.title ?? null, finished.length),
-      badge: pastUnread ? `${pastUnread > 99 ? "99+" : pastUnread} new` : null,
-    },
-    {
-      href: `/clubs/${club.id}/people`,
-      title: "People",
-      status: peopleStatus(club.members.length, board, viewerId, memberName),
-    },
+  const tiles: RoomTile[] = [
+    // Gone when an admin switched it off, and the club's books take its place.
+    chat
+      ? {
+          href: `/messages/${chat.id}`,
+          title: "Chat",
+          icon: "chat",
+          status: chatStatus(chat.last ? conversationPreview(chat, viewerId ?? "", me?.filter_profanity ?? true, timeZone) : null),
+          badge: chat.unread && !chat.muted ? { text: upTo99(chat.unread), label: `${upTo99(chat.unread)} new` } : null,
+        }
+      : booksTile,
+    { href: `${base}/vote`, title: "Vote", icon: "vote", status: vote.line, badge: vote.open ? { text: "1", label: "" } : null },
+    { href: `${base}/library`, title: "Library", icon: "library", status: libraryStatus(library.count) },
+    { href: `${base}/meetings`, title: "Meetings", icon: "meetings", status: meetingsStatus(next) },
+    { href: `${base}/wishlists`, title: "Wishlists", icon: "wishlists", status: wishlistStatus(overlaps.length, wishlists.length) },
+    { href: `${base}/polls`, title: "Polls", icon: "polls", status: pollsStatus(polls.filter((p) => isPollOpen(p)).length) },
   ];
-  if (showGoal) {
-    rows.push({
-      href: clubGoalPath(club.id),
-      title: "Club goal",
-      status:
-        goal.kind && goal.target
-          ? clubGoalProgress({ kind: goal.kind, target: goal.target, progress: goal.progress })
-          : `Set a ${goal.year} goal`,
-    });
-  }
 
-  // Reports wait for an admin, so they come first; settled ones stay in Club settings.
-  if (openReports > 0) {
-    rows.unshift({ href: `/clubs/${club.id}/reports`, title: "Reports", status: reportsStatus(openReports), badge: String(openReports) });
-  }
-
-  await seen;
+  const theme = clubTheme(club.look);
   return (
-    <>
-      {/* The gear sits by the name's top-right corner at every width (PageHeader would put
-          its actions under the words on a phone, a screen away from where you look first). */}
-      <div className="relative max-sm:[&_h1]:pr-11">
-        <PageHeader
-          eyebrow={
-            <>
-              Club ·{" "}
-              <Link href={`/clubs/${club.id}/people`} className="tap-target underline decoration-line-strong underline-offset-4 hover:text-ink">
-                {club.members.length} {club.members.length === 1 ? "member" : "members"}
-              </Link>
-            </>
-          }
-          lead={club.look.emblem ? <ClubEmblem look={club.look} clubName={club.name} size={72} /> : undefined}
-          title={club.name}
-          description={
-            club.look.motto ? (
-              <>
-                <ClubMotto look={club.look} className="mb-2" />
-                {club.description}
-              </>
-            ) : (
-              club.description
-            )
-          }
-        />
-        <Link
-          href={`/clubs/${club.id}/settings`}
-          aria-label="Club settings"
-          title="Club settings"
-          className="tap-target absolute top-0 right-0 grid size-9 place-items-center rounded-full border border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
-        >
-          <GearIcon size={18} />
-        </Link>
-      </div>
-      {quests.some((q) => q.completed_at) && (
-        <div className="pb-8">
-          <ClubSeals quests={quests} />
-        </div>
-      )}
+    <div
+      {...(theme ? { "data-theme-root": true, style: themeStyle(theme) } : {})}
+      className={`mx-auto flex max-w-5xl flex-col gap-6 ${theme ? themeClasses(theme) : ""}`}
+    >
+      {theme && <ThemeWash className="-z-[9]" />}
+      {/* On a laptop there are two columns, each stacked by itself: the room, the meeting and the
+          members beside the rest. The room reaches past the first row and the trophies start in
+          the second, so neither waits for the other. On a phone they follow each other as written. */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-6 lg:row-span-2">
+          <section
+            aria-label={`${possessive(club.name)} room`}
+            className="glass relative overflow-hidden rounded-[28px] p-card"
+            style={{ borderColor: "color-mix(in srgb, var(--accent) 45%, transparent)" }}
+          >
+            <Link
+              href={`${base}/settings`}
+              aria-label="Club settings"
+              title="Club settings"
+              className="tap-target absolute top-4 right-4 z-10 grid size-9 place-items-center rounded-full border border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
+            >
+              <GearIcon size={18} />
+            </Link>
+            <div className="flex flex-col gap-4">
+              <RoomHeading name={club.name} look={club.look} />
+              <BookShelf look={roomLook} books={books} choosePath={isAdmin ? `/books/add?club=${club.id}` : null} />
 
-      {/* On a laptop "this week" sits beside the list; on a phone the list follows it. */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-        <Card>
-          <CardBody className="flex flex-col gap-5">
-            <h2 className="sr-only">This week</h2>
-            {current ? (
-              <div className="flex items-start gap-4">
-                <BookCoverLink book={current.book} className="w-16 sm:w-20" />
-                <div className="flex min-w-0 flex-col gap-1">
-                  <BookTitleLink book={current.book} className="text-xl" />
-                  <span className="text-sm text-ink-muted">
-                    <AuthorLinks authors={current.book.authors} />
-                  </span>
-                  {since && <span className="text-xs text-ink-muted">{since}</span>}
-                  {/* A full 44px line with a chevron, so it reads as something to tap. */}
-                  <Link
-                    href={`/clubs/${club.id}/books`}
-                    className="inline-flex min-h-11 items-center gap-1 self-start text-xs text-ink-muted hover:text-ink"
-                  >
-                    {clubStanding(progress, viewerId, memberName)}
-                    <svg
-                      aria-hidden
-                      viewBox="0 0 20 20"
-                      className="size-3.5 shrink-0 text-ink-faint"
-                      fill="currentColor"
-                    >
-                      <path d="M7.2 4.2a.75.75 0 0 1 1.06 0l5.25 5.27a.75.75 0 0 1 0 1.06L8.26 15.8a.75.75 0 1 1-1.06-1.06L11.92 10 7.2 5.27a.75.75 0 0 1 0-1.06Z" />
-                    </svg>
-                  </Link>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <ButtonLink href={`/clubs/${club.id}/books/${current.id}`} size="sm">
-                      Discussion
-                      {unread[current.id] ? <NewCount n={unread[current.id]} /> : null}
-                    </ButtonLink>
-                    <ButtonLink href={`/books/${current.book.id}#log`} size="sm" variant="secondary">
-                      {myProgress ? "Log progress" : "Start reading"}
-                    </ButtonLink>
+              <h2 className="sr-only">This week</h2>
+              {current ? (
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <BookTitleLink book={current.book} className="text-2xl" />
+                    {(isAdmin || current.finish_by) && (
+                      <ClubFinishBy
+                        key={current.id}
+                        clubId={club.id}
+                        clubBookId={current.id}
+                        title={current.book.title}
+                        finishBy={current.finish_by}
+                        today={today}
+                        canEdit={isAdmin}
+                        beside
+                      />
+                    )}
+                  </div>
+                  <RaceLine rows={race} people={racers} viewerId={viewerId} readingIds={new Set()} filled />
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                    {/* A full 44px line with a chevron, so it reads as something to tap. */}
+                    <Link href={`${base}/books`} className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-muted hover:text-ink">
+                      {clubStanding(progress, viewerId, memberName)}
+                      {pastUnread > 0 && <NewCount n={pastUnread} />}
+                      <Forward className="size-3.5" />
+                    </Link>
+                    <div className="flex flex-wrap gap-2">
+                      <ButtonLink href={`${base}/books/${current.id}`} size="sm">
+                        Discussion
+                        {unread[current.id] ? <NewCount n={unread[current.id]} onButton /> : null}
+                      </ButtonLink>
+                      <ButtonLink href={`/books/${current.book.id}#log`} size="sm" variant="secondary">
+                        {myProgress ? "Log progress" : "Start reading"}
+                      </ButtonLink>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div className="flex flex-col items-start gap-3">
-                <div className="flex flex-col gap-1">
-                  <p className="font-medium text-ink">No book picked yet</p>
-                  <p className="text-sm text-ink-muted">
-                    {isAdmin
-                      ? "Choose the club's next read, or put a few up next."
-                      : "An admin will pick the next read."}
-                  </p>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                  <div className="flex min-w-0 flex-col">
+                    <p className="font-display text-xl font-semibold tracking-tight text-ink">No book picked yet</p>
+                    <p className="text-sm text-ink-muted">{isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read."}</p>
+                    <Link href={`${base}/books`} className="inline-flex min-h-11 items-center gap-1 self-start text-sm text-ink-muted hover:text-ink">
+                      {booksStatus(upNext[0]?.book.title ?? null, finished.length)}
+                      {pastUnread > 0 && <NewCount n={pastUnread} />}
+                      <Forward className="size-3.5" />
+                    </Link>
+                  </div>
+                  {isAdmin && (
+                    <ButtonLink href={`/books/add?club=${club.id}`} size="sm">
+                      Choose a book
+                    </ButtonLink>
+                  )}
                 </div>
+              )}
+
+              <PortraitShelf look={roomLook} seals={quests.filter((q) => q.completed_at)} members={members} peoplePath={`${base}/people`} />
+              {club.description && <p className="text-sm text-ink-muted">{club.description}</p>}
+              {room && <RoomStats stats={roomStats(room, today, timeZone)} />}
+              <ProfileActionRow>
                 {isAdmin && (
-                  <ButtonLink href={`/books/add?club=${club.id}`} size="sm">
-                    Choose a book
-                  </ButtonLink>
+                  <Link href={`${base}/settings#room`} className={profileActionClasses()}>
+                    <ActionIcon>
+                      <path d="M9.8 12 18.4 3.7a1.35 1.35 0 0 1 1.9 1.9L12 14.2" />
+                      <path d="M9.8 12c-2.7-.3-4.4 1.2-4.6 3.5-.1 1.7-.8 2.8-2.2 3.6 3.7 1.5 8.8.8 9-4.9z" />
+                    </ActionIcon>
+                    {ROOM_WORDS.decorate}
+                  </Link>
                 )}
-              </div>
-            )}
+                <ClubCardShare clubId={club.id} clubName={club.name} timeZone={timeZone} canInvite={isAdmin} className={profileActionClasses()}>
+                  <ActionIcon>
+                    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                    <path d="M6.5 15.5v-7M9.3 15.5v-7M12.1 15.5v-7M15 8.8l2.5 6.7" />
+                  </ActionIcon>
+                  {ROOM_WORDS.card}
+                </ClubCardShare>
+              </ProfileActionRow>
+            </div>
+            <HeaderPictureSlot underActions />
+          </section>
 
-            {current && (isAdmin || current.finish_by) && (
-              <>
-                <div className="border-t border-line" />
-                <ClubFinishBy
-                  key={current.id}
-                  clubId={club.id}
-                  clubBookId={current.id}
-                  title={current.book.title}
-                  finishBy={current.finish_by}
-                  today={today}
-                  canEdit={isAdmin}
-                />
-              </>
-            )}
-
-            {/* A club that runs on a finish date and its comments needn't hear about meetings. */}
-            {(next || isAdmin || !current?.finish_by) && <div className="border-t border-line" />}
-
-            {next ? (
-              <div className="flex flex-col gap-3">
-                <Link
-                  href={`/clubs/${club.id}/meetings/${next.id}`}
-                  className="flex flex-col gap-0.5 hover:text-accent"
-                >
+          {next && (
+            <Card>
+              <CardBody className="flex flex-col gap-3">
+                <Link href={`${base}/meetings/${next.id}`} className="flex flex-col gap-0.5 hover:text-accent">
                   <span className="text-xs font-semibold text-ink-muted">Next meeting</span>
-                  <span className="font-medium">
-                    {formatMeetingTime(next.starts_at, next.timezone, { withZone: true })}
-                  </span>
+                  <span className="font-medium">{formatMeetingTime(next.starts_at, next.timezone, { withZone: true })}</span>
                   <span className="text-sm text-ink-muted">
                     {next.title}
                     {next.location ? ` · ${next.location}` : ""}
                   </span>
                   <span className="text-xs text-ink-faint">{rsvpCounts(next.rsvps)}</span>
                 </Link>
-                <RsvpButtons
-                  clubId={club.id}
-                  meetingId={next.id}
-                  mine={next.rsvps.find((r) => r.user_id === viewerId)?.response ?? null}
-                />
-              </div>
-            ) : isAdmin || !current?.finish_by ? (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-ink-muted">Next meeting</span>
-                  <span className="text-sm text-ink-muted">{noMeetingLine(isAdmin)}</span>
-                </div>
-                {isAdmin && (
-                  <ButtonLink href={`/clubs/${club.id}/meetings/new`} size="sm" variant="secondary">
-                    Schedule
-                  </ButtonLink>
-                )}
-              </div>
-            ) : null}
-          </CardBody>
-        </Card>
+                <RsvpButtons clubId={club.id} meetingId={next.id} mine={next.rsvps.find((r) => r.user_id === viewerId)?.response ?? null} />
+              </CardBody>
+            </Card>
+          )}
+        </div>
 
-        <nav aria-label="More in this club">
-          <Card className="overflow-hidden">
-            <ul className="flex flex-col divide-y divide-line">
-              {rows.map((row) => (
-                <li key={row.href}>
-                  <Link
-                    href={row.href}
-                    className="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-surface-sunken focus-visible:-outline-offset-2"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-sm font-semibold text-ink">{row.title}</span>
-                      <span className="truncate text-xs text-ink-muted">{row.status}</span>
-                    </span>
-                    {row.badge && (
-                      <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
-                        {row.badge}
-                      </span>
-                    )}
-                    <svg
-                      aria-hidden
-                      viewBox="0 0 20 20"
-                      className="size-4 shrink-0 text-ink-faint"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path d="m8 5 5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </nav>
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-6 lg:col-start-2 lg:row-start-1">
+          {/* Reports wait for an admin, so they come first; settled ones stay in Club settings. */}
+          {openReports > 0 && (
+            <Card className="overflow-hidden">
+              <RoomRow href={`${base}/reports`} title="Reports" status={reportsStatus(openReports)} badge={String(openReports)} />
+            </Card>
+          )}
+          <RoomTiles tiles={tiles} />
+          {room && (
+            <SharedBooks
+              books={room.shared}
+              total={room.sharedCount}
+              members={members.length}
+              readers={Object.fromEntries(members.map((m) => [m.id, { name: m.name, isYou: m.id === viewerId, avatar_url: m.avatar_url }]))}
+            />
+          )}
+        </div>
+
+        <div className="min-w-0 lg:col-start-1 lg:row-start-3">
+          <RoomMembers
+            members={members.map((m) => {
+              const place = progress.find((p) => p.user_id === m.id);
+              return {
+                ...m,
+                line: memberLine({
+                  current: current?.book ?? null,
+                  place: place ? { percent: place.progress_percent, finished: place.status === "finished" } : null,
+                  reading: room?.members.get(m.id) ?? null,
+                  joinedAt: m.joined_at,
+                }),
+                badge: memberBadge({ user_id: m.id, role: m.role }, room?.founder ?? null, superlatives),
+              };
+            })}
+            peoplePath={`${base}/people`}
+            canInvite={isAdmin}
+          />
+        </div>
+        <div className="min-w-0 empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-2">
+          <RoomTrophies quests={quests} goal={goal} clubId={club.id} />
+        </div>
       </div>
-    </>
+    </div>
   );
-}
-
-interface HubRow {
-  href: string;
-  title: string;
-  status: string;
-  badge?: string | null;
 }

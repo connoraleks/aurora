@@ -28,6 +28,15 @@ extension View {
             }
         }
     }
+
+    /// A portrait on a shelf instead: straight sides, in a thin gold frame.
+    func pictureFrame() -> some View {
+        clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+            .padding(3)
+            .background(AchievementStamp.goldFrame, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.4), radius: 3, y: 3)
+    }
 }
 
 /// A ready-made profile picture drawn live, for picking one. It fills the square it's given and

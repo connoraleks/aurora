@@ -37,6 +37,8 @@ enum ShareCard {
         case pickVote(code: String)
         /// What a club is voting on or has up next (ClubShowing). Its link lets people join.
         case clubShowing(clubId: UUID, clubName: String, stage: ClubShowing.Stage, code: String)
+        /// A club's own card (ClubRoom): its emblem, what it has read and books in common.
+        case clubCard(clubId: UUID, clubName: String)
     }
 
     /// A link to send without the picture, last on the sheet: its address, the line over the
@@ -83,6 +85,7 @@ enum ShareCard {
             // The website draws your latest vote: the only one the app ever shows.
             case .pickVote: ["kind": "pick_vote"]
             case .clubShowing(let clubId, _, _, _): ["kind": "club_showing", "clubId": clubId.uuidString.lowercased()]
+            case .clubCard(let clubId, _): ["kind": "club_card", "clubId": clubId.uuidString.lowercased(), "tz": TimeZone.current.identifier]
             }
         }
 
@@ -104,13 +107,15 @@ enum ShareCard {
             case .readingMatch: ReadingMatch.fileName
             case .pickVote: PickVote.Picture.fileName
             case .clubShowing(_, let clubName, _, _): ClubShowing.Share.fileName(clubName: clubName)
+            case .clubCard(_, let clubName): "\(ShareCard.slug(clubName, or: "club"))-club-card.png"
             }
         }
 
         /// A page sent along with the picture, so chats show a link people can tap (text inside
         /// a picture can't be tapped anywhere): the book's page, your own page for a library card
-        /// that names you, the vote's page, or the website for the rest.
-        var link: URL {
+        /// that names you, the vote's page, or the website for the rest. A club's card goes alone:
+        /// a club has no page for people outside it.
+        var link: URL? {
             switch moment {
             case .finished(let bookId, _), .clubPick(_, let bookId, _, _), .clubFinish(_, let bookId, _):
                 AppConfig.bookURL(bookId)
@@ -120,6 +125,8 @@ enum ShareCard {
                 PickVote.link(code: code)
             case .clubShowing(_, _, _, let code):
                 InviteCode.link(code)
+            case .clubCard:
+                nil
             case .streak, .year, .month, .portrait, .libraryCard, .checkoutCard, .reading, .yearColor, .readingMatch:
                 AppConfig.webURL
             }
@@ -127,7 +134,7 @@ enum ShareCard {
 
         /// The link alone, for a picture whose link is worth sending without it.
         var plainLink: PlainLink? {
-            guard case .clubShowing = moment else { return nil }
+            guard case .clubShowing = moment, let link else { return nil }
             return PlainLink(url: link, prompt: ClubShowing.Share.linkPrompt, label: ClubShowing.Share.linkButton)
         }
 
@@ -148,6 +155,7 @@ enum ShareCard {
             case .readingMatch: ReadingMatch.alt
             case .pickVote: PickVote.Picture.alt
             case .clubShowing(_, let clubName, let stage, _): ClubShowing.Share.alt(clubName: clubName, stage: stage)
+            case .clubCard(_, let clubName): RoomWords.cardAlt(clubName: clubName)
             }
         }
 
@@ -169,6 +177,7 @@ enum ShareCard {
             case .readingMatch(_, let named): ReadingMatch.note(named: named)
             case .pickVote: PickVote.Picture.note
             case .clubShowing: ClubShowing.Share.note
+            case .clubCard: RoomWords.cardNote
             }
         }
 

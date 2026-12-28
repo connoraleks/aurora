@@ -58,7 +58,7 @@ final class PickVoteTests: XCTestCase {
         let asked = ShareCard.Request(.pickVote(code: "k7mq2xwp"))
         XCTAssertEqual(asked.payload, ["kind": "pick_vote"])
         XCTAssertEqual(asked.fileName, "help-me-pick.png")
-        XCTAssertEqual(asked.link.absoluteString, "https://bookworms.live/pick/k7mq2xwp")
+        XCTAssertEqual(asked.link?.absoluteString, "https://bookworms.live/pick/k7mq2xwp")
         XCTAssertFalse(asked.isCutOut)
     }
 
