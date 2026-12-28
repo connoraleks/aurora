@@ -40,20 +40,29 @@ enum FoldDetector {
 
     /// The fold right now, from the app's key window.
     @MainActor
-    static func current() -> FoldState {
+    static func current() -> FoldState { reading().fold }
+
+    /// The fold, and whether the app is away (in the background). Then the window's size says
+    /// nothing about the phone: iOS lays an app that just left out at both screens' sizes, for
+    /// its app switcher pictures.
+    @MainActor
+    static func reading() -> (fold: FoldState, isAway: Bool) {
         let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
         guard let window = windows.first(where: \.isKeyWindow) ?? windows.first,
-              let scene = window.windowScene else { return .unknown }
+              let scene = window.windowScene else { return (.unknown, false) }
+        // The scene's own state: SwiftUI's scenePhase still says background when the size of a
+        // phone folded or unfolded meanwhile comes in.
+        let isAway = scene.activationState == .background
         let state = state(
             window: window.bounds.size,
             screen: scene.screen.bounds.size,
             isPhone: UIDevice.current.userInterfaceIdiom == .phone,
             deviceFolds: deviceFolds
         )
-        if state == .unfolded { UserDefaults.standard.set(true, forKey: foldsKey) }
-        return state
+        if state == .unfolded, !isAway { UserDefaults.standard.set(true, forKey: foldsKey) }
+        return (state, isAway)
     }
 
     private static let modelIdentifier: String = {
@@ -73,6 +82,29 @@ enum BookCoverState: Equatable {
     case closed(ReadingSession?)
     /// Unfolding: the cover swings open onto the page.
     case opening
+}
+
+/// What the phone's fold does to an open book or comic. Both readers go by this.
+enum BookModeFold: Equatable {
+    /// Unfolded with the cover up: the book opens onto the page.
+    case opens
+    /// Folded while reading: the book closes onto its cover.
+    case closes
+
+    /// Takes in a new window size, and says what it does. While the app is away it does nothing,
+    /// so the reader comes back to the cover or the page as they left it. Ask again once the app
+    /// is back, for a phone folded or unfolded meanwhile.
+    static func change(
+        _ fold: inout FoldState, to now: FoldState, isAway: Bool, cover: BookCoverState?, bookMode: Bool, isReady: Bool
+    ) -> BookModeFold? {
+        guard !isAway, now != fold else { return nil }
+        let was = fold
+        fold = now
+        guard bookMode else { return nil }
+        if now == .unfolded, let cover, cover != .opening { return .opens }
+        if now == .folded, was == .unfolded, cover == nil, isReady { return .closes }
+        return nil
+    }
 }
 
 enum BookModeText {

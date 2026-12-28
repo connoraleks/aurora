@@ -481,6 +481,51 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertGreaterThan(quote.split(separator: " ").count, 4, "only “\(quote)” was selected")
     }
 
+    /// Going to the Home Screen and back leaves a folded book as it was: on its page, or on its
+    /// cover. iOS lays the app out unfolded and folded again on the way out, which used to close
+    /// the page and open the cover.
+    func testLeavingTheAppKeepsThePageOrTheCover() {
+        // A simulator that was never unfolded doesn't know it's a Duo, and shows no cover.
+        open("reader", ["-reader.deviceFolds", "YES"])
+        let toPage = app.buttons["Open to your page"].firstMatch, toCover = app.buttons["Close to the cover"].firstMatch
+        // "Open to your page" is there as long as the cover is, even while its buttons are faded out.
+        // The page's own buttons are found under the cover too, so they can't tell which is showing.
+        let window = app.windows.firstMatch
+        func at(_ x: Double, _ y: Double) -> XCUICoordinate { window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        func openToPage() {
+            // With the buttons faded out, the first tap only brings them back.
+            for _ in 1 ... 3 where toPage.exists {
+                toPage.tap()
+                _ = toPage.waitForNonExistence(timeout: 3)
+            }
+            XCTAssertFalse(toPage.exists, "the book didn't open")
+        }
+        func leaveAndComeBack() {
+            // A swipe up from the bottom edge: the Duo has no Home button, and pressing it does nothing.
+            at(0.5, 0.999).press(forDuration: 0.02, thenDragTo: at(0.5, 0.3), withVelocity: .fast, thenHoldForDuration: 0)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20) || app.state == .runningBackgroundSuspended, "the app didn't leave")
+            Thread.sleep(forTimeInterval: 4)
+            app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+            Thread.sleep(forTimeInterval: 2)
+        }
+
+        XCTAssertTrue(toPage.waitForExistence(timeout: 40), "opened folded, the book isn't on its cover")
+        openToPage()
+        leaveAndComeBack()
+        keepPicture("reader-back-on-page")
+        XCTAssertFalse(toPage.exists, "the cover came back over the page")
+
+        // The page's controls came with the cover's; a tap brings them if those had faded.
+        if !toCover.exists { at(0.4, 0.5).tap() }
+        XCTAssertTrue(toCover.waitForExistence(timeout: 10))
+        toCover.tap()
+        XCTAssertTrue(toPage.waitForExistence(timeout: 10), "the book didn't close")
+        leaveAndComeBack()
+        keepPicture("reader-back-on-cover")
+        XCTAssertTrue(toPage.exists, "the cover was gone")
+    }
+
     /// Highlight is a toggle: it highlights words that aren't all highlighted, and takes the
     /// highlight off words that are.
     func testHighlightIsAToggle() {

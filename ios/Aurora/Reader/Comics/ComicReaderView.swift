@@ -125,7 +125,13 @@ struct ComicReaderView: View {
         .task { await model.load() }
         .task { await model.keepPresence() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.resume() } else { model.flush() }
+            if phase == .active {
+                model.resume()
+                // Folded or unfolded while the app was away, with no new size since.
+                foldChanged()
+            } else {
+                model.flush()
+            }
         }
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsSettings) { ComicSettingsSheet(model: model) }
@@ -192,20 +198,19 @@ struct ComicReaderView: View {
 
     /// Unfolding opens the closed comic onto the page; folding while reading closes it.
     private func foldChanged() {
-        let now = FoldDetector.current()
-        guard now != fold else { return }
-        let was = fold
-        fold = now
-        guard model.preferences.bookMode else { return }
-        if now == .unfolded, let cover = bookCover, cover != .opening {
-            if case .closed = cover { model.resume() }
+        let (now, isAway) = FoldDetector.reading()
+        switch BookModeFold.change(
+            &fold, to: now, isAway: isAway, cover: bookCover, bookMode: model.preferences.bookMode, isReady: isReady
+        ) {
+        case .opens:
+            if case .closed = bookCover { model.resume() }
             if reduceMotion {
                 withAnimation(.easeOut(duration: 0.25)) { bookCover = nil }
             } else {
                 bookCover = .opening
             }
-        } else if now == .folded, was == .unfolded, bookCover == nil, isReady {
-            closeToCover()
+        case .closes: closeToCover()
+        case nil: break
         }
     }
 
