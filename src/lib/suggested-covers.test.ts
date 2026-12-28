@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BookCandidate } from "@/domain/book-search";
 
@@ -65,6 +66,9 @@ const asked: string[] = [];
 /** Ace's records on Open Library, and where each cover came from; a test can add to them. */
 let aceEditions: Row[] = [];
 let sources: Record<string, string> = {};
+/** Sizes of the covers that aren't 330x500, and the plain color each picture is painted in. */
+let sizes: Record<string, [number, number]> = {};
+let paint: Record<string, string> = {};
 
 async function wear(books: BookCandidate[], lang = "eng") {
   const { wearLibraryCovers } = await import("./suggested-covers");
@@ -82,6 +86,8 @@ beforeEach(() => {
   saved.length = asked.length = background.length = 0;
   aceEditions = [{ key: "/books/OL2M", covers: [ACE] }];
   sources = {};
+  sizes = {};
+  paint = {};
   vi.stubGlobal("fetch", async (input: string) => {
     const url = new URL(String(input));
     asked.push(url.pathname);
@@ -93,7 +99,16 @@ beforeEach(() => {
           ...aceEditions.map((e) => ({ title: "Operation Bounce House", languages: [{ key: "/languages/eng" }], publishers: ["Ace"], isbn_13: ["9780593956090"], ...e })),
         ],
       });
-    if (url.host === "covers.openlibrary.org") return Response.json({ width: 330, height: 500, source_url: sources[/(\d+)\.json$/.exec(url.pathname)?.[1] ?? ""] });
+    if (url.host === "covers.openlibrary.org") {
+      const id = /\/(\d+)/.exec(url.pathname)?.[1] ?? "";
+      if (url.pathname.endsWith(".jpg")) {
+        if (!paint[id]) return new Response(null, { status: 404 });
+        const picture = await sharp({ create: { width: 180, height: 270, channels: 3, background: paint[id] } }).jpeg().toBuffer();
+        return new Response(new Uint8Array(picture));
+      }
+      const [width, height] = sizes[id] ?? [330, 500];
+      return Response.json({ width, height, source_url: sources[id] });
+    }
     return Response.json({ title: "Operation Bounce House" });
   });
 });
@@ -129,6 +144,27 @@ describe("suggested covers", () => {
     // Another language has its own answer.
     expect(await wear([suggestion()], "ger")).toEqual([cover(GERMAN)]);
     expect(background).toHaveLength(1);
+  });
+
+  it("takes a bigger copy of a tiny cover's art from another edition", async () => {
+    // Golden Son: the ebook had 266x400, the hardcover the same art at 1684x2560.
+    sizes = { [ACE]: [266, 400], 31: [1000, 1500], 32: [1684, 2560], 33: [280, 420] };
+    paint = { [ACE]: "#101010", 31: "#c03030", 32: "#141210", 33: "#101010" };
+    const edition = (id: number) => ({ key: `/books/OL${id}M`, covers: [id], isbn_13: [`97800000000${id}`] });
+    aceEditions = [{ key: "/books/OL2M", covers: [ACE] }, edition(31), edition(33), edition(32)];
+    await wear([suggestion()]);
+    await runBackground();
+    // Not 31, a different design, nor 33, which is tiny too.
+    expect(await wear([suggestion()])).toEqual([cover(32)]);
+  });
+
+  it("keeps a tiny cover when no other edition has its art, or the pictures can't be read", async () => {
+    sizes = { [ACE]: [266, 400], 31: [1000, 1500] };
+    paint = { [ACE]: "#101010", 31: "#c03030" };
+    aceEditions = [{ key: "/books/OL2M", covers: [ACE] }, { key: "/books/OL31M", covers: [31], isbn_13: ["9780000000031"] }];
+    await wear([suggestion()]);
+    await runBackground();
+    expect(await wear([suggestion()])).toEqual([cover(ACE)]);
   });
 
   it("takes a clean picture over a library's scan of the same edition", async () => {
