@@ -69,7 +69,7 @@ final class BookLendingStore {
     /// Gets one of the reader's books here, if its file is somewhere else (`BookPlaces`).
     @ObservationIgnored var bring: ((UUID) async throws -> LocalBook)?
     @ObservationIgnored private let pace: OpenCopy.Pace
-    /// The books that are open, or were, by the file each is of.
+    /// The books that are open, or were, by `LocalBook.id`: which member's copy a book opens as can change.
     @ObservationIgnored private var copies: [UUID: OpenCopy] = [:]
     /// Books taken offline that are gone from this device, for the database to hear about.
     private var givingBack: Set<UUID> {
@@ -176,19 +176,22 @@ final class BookLendingStore {
             return nil
         }
         let owner = kind.isMine ? nil : book.lentBy
-        if let known = copies[file] {
-            known.update(kind, owner: owner)
+        if let known = copies[book.id] {
+            known.update(file, kind, owner: owner)
             return known
         }
-        let copy = OpenCopy(file, kind, owner: owner, desk: desk, phone: phone, pace: pace) { [cloud, weak library] address, progress in
-            try await BorrowedBook.load(book.id, from: try await cloud.join(address), library: library, progress: progress)
+        let copy = OpenCopy(file, kind, owner: owner, desk: desk, phone: phone, pace: pace) { [cloud, weak library] address, file, owner, progress in
+            library?.update(book.id) { $0.borrows(file, from: owner) }
+            return try await BorrowedBook.load(book.id, from: try await cloud.join(address), library: library, progress: progress)
         }
-        copies[file] = copy
+        copies[book.id] = copy
         return copy
     }
 
     /// Where a borrowed book that is open is read from. Nil for a book that is here.
-    func remote(_ book: LocalBook) -> RemoteBook? { book.borrowedFile.flatMap { copies[$0]?.remote } }
+    func remote(_ book: LocalBook) -> RemoteBook? { copies[book.id]?.remote }
+
+    func isOpen(_ book: LocalBook) -> Bool { copies[book.id]?.isHeld == true }
 
     // MARK: - Books taken offline
 
@@ -209,7 +212,7 @@ final class BookLendingStore {
     func tidy() {
         guard let library, reader != nil else { return }
         for book in library.books where !book.isAway && offline(book) == nil {
-            guard let file = book.borrowedFile, copies[file]?.isHeld != true else { continue }
+            guard book.isBorrowed, !isOpen(book) else { continue }
             library.letGoOfFile(book.id)
         }
         let here = Set(library.books.filter { !$0.isAway }.compactMap(\.borrowedFile))
@@ -255,13 +258,13 @@ final class BookLendingStore {
 
     /// Puts one of the reader's books in their iCloud, and then lends it to a club. It goes on
     /// while the app is open, and from where it was when the app is opened again.
-    func share(_ book: LocalBook, as bookId: UUID, with club: UUID, copies: Int) {
+    func share(_ book: LocalBook, as bookId: UUID, with club: UUID) {
         guard let hasSharedKey else { return }
         defaults.set(true, forKey: hasSharedKey)
         let format = book.format
         // One copy in iCloud does for every club.
         let key = mine.lent.first { $0.bookId == bookId && $0.format == format }?.cloudKey ?? sharing.first { $0.bookId == bookId && $0.format == format }?.key
-        let new = BookLending.Sharing(id: UUID(), key: key ?? UUID(), file: book.id, title: book.title, clubId: club, bookId: bookId, format: format, copies: copies)
+        let new = BookLending.Sharing(id: UUID(), key: key ?? UUID(), file: book.id, title: book.title, clubId: club, bookId: bookId, format: format)
         if let old = sharing.first(where: { $0.bookId == bookId && $0.format == format && $0.clubId == club }) { drop(old) }
         sharing.append(new)
         keepSharing()

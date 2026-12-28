@@ -85,14 +85,20 @@ final class LibraryStore {
         files(for: entryId).max { ($0.lastOpenedAt ?? $0.addedAt) < ($1.lastOpenedAt ?? $1.addedAt) }
     }
 
-    /// A linked file's own cover, shown for its shelf entry in place of the catalog's art
-    /// (unless the reader chose cover art themselves). The EPUB's or comic's; an audiobook's
-    /// square art is cut down to a book's shape, so it stands in only when the book has no cover.
+    /// A linked file's own cover, shown for its shelf entry in place of the catalog's art when
+    /// the book came from the file (`LocalBook.showsItsCover`). The EPUB's or comic's; an
+    /// audiobook's square art is cut down to a book's shape, so it stands in only when the book
+    /// has no cover.
     func entryCover(for entry: ShelfEntry) -> UIImage? {
         guard entry.ownCoverUrl == nil else { return nil }
-        if let file = readable(for: entry.id) { return coverImage(for: file) }
+        if let file = readable(for: entry.id) { return file.showsItsCover(for: entry) ? coverImage(for: file) : nil }
         if entry.coverUrl == nil, let audio = audiobook(for: entry.id) { return coverImage(for: audio) }
         return nil
+    }
+
+    /// The file name of the cover `entryCover` takes from an EPUB or comic, for the widgets.
+    func entryCoverFile(for entry: ShelfEntry) -> String? {
+        readable(for: entry.id).flatMap { $0.showsItsCover(for: entry) ? $0.coverFileName : nil }
     }
 
     /// How far ahead one format must be before the other follows. A quarter of a point is
@@ -308,8 +314,9 @@ final class LibraryStore {
     // MARK: - Tying a file to a book
 
     /// Ties a file to a book in the library, so reading or listening here moves its progress.
-    func link(_ id: UUID, to entry: ShelfEntry, api: AuroraAPI? = nil) {
-        update(id) { Self.tie(&$0, to: entry) }
+    /// - Parameter isNew: the book was only just added to the library, from this file.
+    func link(_ id: UUID, to entry: ShelfEntry, isNew: Bool = false, api: AuroraAPI? = nil) {
+        update(id) { Self.tie(&$0, to: entry, isNew: isNew) }
         guard let file = book(id: id) else { return }
         // What a place offered for this book makes way for the file itself.
         for offer in PlaceShelf.replaced(by: file, in: books) {
@@ -328,9 +335,10 @@ final class LibraryStore {
         Task { try? await api.setListeningLength(entryId: entry.id, seconds: seconds) }
     }
 
-    nonisolated static func tie(_ file: inout LocalBook, to entry: ShelfEntry) {
+    nonisolated static func tie(_ file: inout LocalBook, to entry: ShelfEntry, isNew: Bool = false) {
         file.shelfEntryId = entry.id
         file.auroraBookId = entry.bookId
+        file.keepsShelfCover = !isNew && entry.coverUrl != nil ? true : nil
         // Start from the server's position so the first sync isn't a step backwards by accident.
         file.lastSyncedPercent = entry.progressPercent
         file.lastSyncedAt = Date()

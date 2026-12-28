@@ -4,8 +4,9 @@ import Supabase
 /// What the phone asks our database about lending. Files never come this way.
 protocol LendingDesk {
     func fileLending() async throws -> BookLending.Mine
-    /// Takes a copy of a book, a clubmate's or one of the reader's own that they share. For one this
-    /// phone has offline it only says again where it is.
+    /// Takes a copy of a book, a clubmate's or one of the reader's own that they share. When that one
+    /// is taken, another member's of the same book does, and the answer says whose. For one this phone
+    /// has offline it only says again where it is.
     func openFile(_ file: UUID, phone: UUID) async throws -> BookLending.Answer
     /// It's still open here. The answer says when it has to close.
     func keepOpen(_ file: UUID, phone: UUID) async throws -> BookLending.Answer
@@ -51,10 +52,10 @@ extension AuroraAPI: LendingDesk {
 
     func shareFile(_ book: BookLending.Sharing, at address: URL) async throws {
         struct Params: Encodable, Sendable {
-            let p_club: UUID, p_key: UUID, p_url: String, p_book: UUID, p_format: String, p_copies: Int
+            let p_club: UUID, p_key: UUID, p_url: String, p_book: UUID, p_format: String
         }
         let _: UUID = try await lend("share_book_file", Params(p_club: book.clubId, p_key: book.key, p_url: address.absoluteString, p_book: book.bookId,
-                                                               p_format: book.format.rawValue, p_copies: book.copies))
+                                                               p_format: book.format.rawValue))
     }
 
     func sharedBooks() async throws -> [BookLending.SharedBook] { try await lend("my_shared_books", LendingCalls.None()) }
@@ -94,10 +95,5 @@ extension AuroraAPI: LendingDesk {
     func askBack(_ file: UUID, from reader: UUID) async throws {
         struct Params: Encodable, Sendable { let p_file: UUID, p_reader: UUID }
         try await tell("ask_for_file_back", Params(p_file: file, p_reader: reader))
-    }
-
-    func setCopies(_ copies: Int, file: UUID) async throws {
-        struct Params: Encodable, Sendable { let p_file: UUID, p_copies: Int }
-        try await tell("set_shared_copies", Params(p_file: file, p_copies: copies))
     }
 }

@@ -239,7 +239,7 @@ struct ReaderView: View {
         }
     }
 
-    private var pickedCoverURL: URL? { shelf?.pickedCoverURL(entry: model.shelfEntryId) }
+    private var pickedCoverURL: URL? { shelf?.coverURL(over: model.file) }
     private var bookModeCover: UIImage? { coverArt.image(pick: pickedCoverURL, own: model.coverImage) }
 
     private var closedSittingText: String? {

@@ -142,7 +142,8 @@ final class ReaderModel {
 
     var coverImage: UIImage? { library.book(id: bookId).flatMap { library.coverImage(for: $0) } }
     var author: String? { library.book(id: bookId)?.authors.first }
-    var shelfEntryId: UUID? { library.book(id: bookId)?.shelfEntryId }
+    var shelfEntryId: UUID? { file?.shelfEntryId }
+    var file: LocalBook? { library.book(id: bookId) }
 
     /// The file's own cover at full screen size, for book mode.
     func fullCoverImage() async -> UIImage? {

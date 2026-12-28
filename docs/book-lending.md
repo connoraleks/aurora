@@ -1,17 +1,31 @@
 # Borrowing a clubmate's book
 
-A club member can open a clubmate's ebook, comic or audiobook on their iPhone, straight from the
-owner's iCloud. One copy, one open book. The owner always gets in: opening their own closes the
-borrower's. Reading with no connection takes the owner's yes, for 1, 3 or 7 days.
+A club member can open a clubmate's ebook, comic or audiobook on their iPhone, straight from the owner's
+iCloud. Each member who shares a book adds a copy of it for the club, and one copy is one open book. The
+owner always gets in: opening their own closes the borrower's. Reading with no connection takes the
+owner's yes, for 1, 3 or 7 days.
 
 Book files never pass through us. The rules are ours and the storage is the owner's.
 
 | Who | Does |
 |---|---|
-| Our database (`20270405000200_book_file_lending.sql`) | Knows which books are shared with which club, how many copies, who has one open or offline, and the address of each in its owner's iCloud. Gives that address only with a copy. |
+| Our database (`20270405000200_book_file_lending.sql`, `20270405000400_one_copy_each.sql`) | Knows which books are shared with which club, who has one open or offline, and the address of each in its owner's iCloud. Gives that address only with a copy. |
 | The owner's iPhone (`BookLendingStore`, `CloudShares`) | Puts a copy in their own iCloud, and takes it out once nothing is shared from it. |
 | The borrower's iPhone (`OpenCopy`, `RemoteFile`) | Asks for a copy, reads the book from there, says every ten seconds that it is still open, and closes when told to. |
 | The website | Shows and manages all of it. It has no reader, and sharing starts on the iPhone. |
+
+## How many copies there are
+
+As many as members of the club who share the book in that format. Nobody says a number, so nobody can
+make one up (Connor, 2026-12-28). A borrower doesn't choose whose to read either: they press Read or
+Listen, and `open_book_file` gives them a free one, the one they already have first (`app.copies_for`).
+Their next time may be another member's, so the app follows the answer (`LocalBook.borrows`) and keeps
+how far they were as a percent, because a place in one member's file may not exist in another's.
+
+An owner whose copy is out offline gets a clubmate's free one like anybody else. Someone who shares the
+book reads their own, so the club's page doesn't offer them the others.
+
+A copy taken offline is one member's: the question goes to one owner, and only that owner's copy is out.
 
 ## How long a book is shared
 
@@ -33,8 +47,8 @@ The rule is `app.who_has_it`.
 
 ## When a book closes
 
-- The owner opens theirs, a clubmate's days offline start on the last copy, or it isn't shared any
-  more: at the borrower's next word, so within about ten seconds.
+- The owner opens theirs, a clubmate's days offline start on that copy, or it isn't shared any more:
+  at the borrower's next word, so within about ten seconds.
 - No answer from us for 25 seconds: it closes by itself. We give a copy away after a minute without a
   word.
 - An offline copy locks when its days are over, by the phone's own clock, and its file is deleted.

@@ -12,8 +12,9 @@ struct RemoteBook {
 }
 
 /// One copy of a book the club shares, for as long as it is open here. The database counts the
-/// copies (`LendingDesk`): it is asked for one when the book opens, told every few seconds that it
-/// still is, and says when it has to close, because its owner opened it or somebody else has it.
+/// copies (`LendingDesk`): it is asked for one when the book opens, and says which member's it is. It
+/// is told every few seconds that the book is still open, and says when it has to close, because the
+/// copy's owner opened it or somebody else has it.
 ///
 /// The reader's screen and the audiobook player each hold on to it (`claim`), and it is given up
 /// when neither does.
@@ -21,7 +22,7 @@ struct RemoteBook {
 @Observable
 final class OpenCopy {
     enum Kind: Equatable {
-        /// The reader's own. It opens at once and is counted meanwhile, unless every copy is `isOut`.
+        /// The reader's own. It opens at once and is counted meanwhile, unless it `isOut`.
         case mine(isOut: Bool)
         /// Read straight from a clubmate's iCloud.
         case borrowed
@@ -49,7 +50,8 @@ final class OpenCopy {
         var silence: TimeInterval = 25
     }
 
-    let fileId: UUID
+    /// The copy it is, or would be: another member's when that one is taken.
+    @ObservationIgnored private(set) var fileId: UUID
     @ObservationIgnored private(set) var kind: Kind
     /// Whose it is, for the words. Nil for the reader's own.
     @ObservationIgnored private(set) var owner: String?
@@ -59,7 +61,8 @@ final class OpenCopy {
     @ObservationIgnored private let desk: LendingDesk?
     @ObservationIgnored private let phone: UUID
     @ObservationIgnored private let pace: Pace
-    @ObservationIgnored private let load: (URL, @escaping @MainActor (Double) -> Void) async throws -> RemoteBook
+    /// From where, which copy that is and whose, and how far it is meanwhile.
+    @ObservationIgnored private let load: (URL, UUID, String?, @escaping @MainActor (Double) -> Void) async throws -> RemoteBook
     /// Who has it open, and what to do for each when it closes by itself.
     @ObservationIgnored private var holders: [Holder: () -> Void] = [:]
     @ObservationIgnored private var running: Task<Void, Never>?
@@ -67,7 +70,7 @@ final class OpenCopy {
     @ObservationIgnored private var leaving: Task<Void, Never>?
 
     init(_ fileId: UUID, _ kind: Kind, owner: String?, desk: LendingDesk?, phone: UUID, pace: Pace,
-         load: @escaping (URL, @escaping @MainActor (Double) -> Void) async throws -> RemoteBook) {
+         load: @escaping (URL, UUID, String?, @escaping @MainActor (Double) -> Void) async throws -> RemoteBook) {
         self.fileId = fileId
         self.kind = kind
         self.owner = owner
@@ -80,8 +83,9 @@ final class OpenCopy {
     var isHeld: Bool { !holders.isEmpty }
 
     /// How the book stands now. One that is open stays what it was until it is closed.
-    func update(_ kind: Kind, owner: String?) {
+    func update(_ fileId: UUID, _ kind: Kind, owner: String?) {
         guard !isHeld else { return }
+        self.fileId = fileId
         self.kind = kind
         self.owner = owner
     }
@@ -91,7 +95,7 @@ final class OpenCopy {
         if case .closed(let why) = phase { BookLending.closedText(why, owner: owner) } else { nil }
     }
 
-    /// Not to be shown yet: a clubmate's until it is open, or the reader's own when its copies are out.
+    /// Not to be shown yet: a clubmate's until it is open, or the reader's own while it is out.
     var isWaiting: Bool {
         switch phase {
         case .idle, .opening: kind != .mine(isOut: false)
@@ -164,6 +168,8 @@ final class OpenCopy {
             let answer = try await inTime { [fileId, phone] in try await desk.openFile(fileId, phone: phone) }
             guard !Task.isCancelled else { return }
             guard answer.isOpen else { return refused(answer) }
+            fileId = answer.fileId ?? fileId
+            owner = answer.owner ?? owner
             if kind == .borrowed {
                 // It counts as open from here on, also while a big one is on its way.
                 async let kept: Void = keep()
@@ -177,7 +183,7 @@ final class OpenCopy {
             guard !Task.isCancelled else { return }
             switch kind {
             case .mine(isOut: false): await keep()
-            case .mine: close(.trouble("Your copies are out, and Book Worms can't be reached to see if one is back. Check your connection and try again."))
+            case .mine: close(.trouble("Your copy is out, and Book Worms can't be reached to see if it's back. Check your connection and try again."))
             default:
                 close(.trouble(ErrorText.reason(error)))
                 leave()
@@ -194,7 +200,7 @@ final class OpenCopy {
 
     private func fetch(_ address: URL?) async throws {
         guard let address else { throw CloudProblem.gone }
-        let found = try await load(address) { [weak self] part in
+        let found = try await load(address, fileId, owner) { [weak self] part in
             if case .opening = self?.phase { self?.phase = .opening(part) }
         }
         guard !Task.isCancelled else { return found.close() }

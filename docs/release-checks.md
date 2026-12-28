@@ -41,14 +41,15 @@ On the development build, signed in to a real account, folded and then unfolded:
     open both. Then take the app out at dropbox.com/account/connected_apps: the place says "Sign in
     again" and does. The tests have only a pretend Dropbox (`SampleDropbox`).
 12. If borrowing changed (`BookLending*.swift`, `OpenCopy.swift`, `CloudShares.swift`): it takes two
-    phones with two Apple Accounts, both on the same kind of build. A build from Xcode uses CloudKit's
-    development side and TestFlight and the App Store its production side, and they don't see each
-    other. After a change to what is stored, deploy the schema first (docs/book-lending.md). Share an
-    ebook, a comic and an audiobook with a club from one. From the other, away from its Wi-Fi, open
-    each: no invitation is asked for. Open your own: theirs closes within about ten seconds, with your
-    name. Ask for one offline for a day, say yes, and save it: it opens in airplane mode, and yours
-    waits. Return it. Stop sharing in Settings > Where your books live, and see the copy go from Settings >
-    your name > iCloud > Storage. Share it again, take the book out of your library, and see it go again.
-    Then turn borrowing off on `/reports` and see the open ones close. The tests have only a pretend
-    iCloud (`SampleShares`).
+    phones with two Apple Accounts, both on the same kind of build. A build from Xcode uses
+    CloudKit's development side and TestFlight and the App Store its production side, and they don't
+    see each other. After a change to what is stored, deploy the schema first
+    (docs/book-lending.md). Share an ebook, a comic and an audiobook with a club from one. From the
+    other, away from its Wi-Fi, open each: no invitation is asked for. Open your own: theirs closes
+    within about ten seconds, with your name. Ask for one offline for a day, say yes, and save it:
+    it opens in airplane mode, and yours waits. Return it. Share the same ebook from both phones:
+    the club has two copies. Stop sharing in Settings > Where your books live, and see the copy go
+    from Settings > your name > iCloud > Storage. Share it again, take the book out of your library,
+    and see it go again. Then turn borrowing off on `/reports` and see the open ones close. The
+    tests have only a pretend iCloud (`SampleShares`).
 Anything that closes the app, or loses what somebody typed or logged, stops the release.

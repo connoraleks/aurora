@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// "Borrow it", on a book of the club's library: each member's copies and who has them open, a
-/// button to open one, and asking to take one offline. On your own: how many you share, and your
-/// answer when somebody asks. The same as the website's borrow-card.tsx, which has no reader.
+/// "Borrow it", on a book of the club's library: how many copies there are, one from each member who
+/// shares it, who has them open, a button that opens whichever is free, and asking to take one
+/// offline. On your own: your answer when somebody asks. The same as the website's borrow-card.tsx,
+/// which has no reader.
 struct BorrowCard: View {
     let model: ClubLibraryModel
     let files: [BookLending.File]
@@ -10,8 +11,8 @@ struct BorrowCard: View {
     let reload: () async -> Void
     @Environment(ShelfModel.self) private var shelf
     @Environment(LibraryStore.self) private var library
-    /// The file something is being done with.
-    @State private var busy: UUID?
+    /// The format something is being done with.
+    @State private var busy: BookLending.Format?
     @State private var stopping: BookLending.File?
     @State private var days = 3
     @State private var error: String?
@@ -32,7 +33,7 @@ struct BorrowCard: View {
     var body: some View {
         BookPageCard(title: isAllMine ? "Shared with the club" : "Borrow it") {
             VStack(alignment: .leading, spacing: 0) {
-                DividedRows(files) { copy($0) }
+                DividedRows(BookLending.copies(files, me: model.me)) { row($0) }
                 Text(isAllMine ? BookLending.myNote : BookLending.note)
                     .font(.footnote)
                     .foregroundStyle(Theme.inkMuted)
@@ -40,70 +41,74 @@ struct BorrowCard: View {
                     .padding(.top, 12)
             }
         }
-        .asksFirst("Stop sharing this with the club?", about: $stopping, confirm: "Stop sharing", message: BookLending.stopDetail) { file in
+        .asksFirst(stopping.map(isMine) == false ? "Stop sharing \(Words.possessive(stopping.map(owner) ?? "")) copy with the club?" : "Stop sharing this with the club?", about: $stopping, confirm: "Stop sharing", message: BookLending.stopDetail) { file in
             act(file) { try await api.stopSharing(file: file.id, clubId: model.clubId) }
         }
         .errorAlert($error)
     }
 
-    private func symbol(_ file: BookLending.File) -> String {
-        switch file.format {
+    private func symbol(_ format: BookLending.Format) -> String {
+        switch format {
         case .ebook: "book"
         case .comic: "book.pages"
         case .audiobook: "headphones"
         }
     }
 
-    private func copy(_ file: BookLending.File) -> some View {
-        let status = BookLending.copiesText(file, me: model.me)
+    private func row(_ copies: BookLending.Copies) -> some View {
+        let status = BookLending.copiesText(copies, me: model.me), owners = BookLending.ownersText(copies) { model.member($0)?.name ?? "A member" }
         // The line under the name says it already when there is one copy.
-        let readers = BookLending.otherReaders(file, me: model.me)
-            .filter { BookLending.readerText($0, me: model.me) != status || (isMine(file) && $0.offlineUntil != nil) }
+        let readers = BookLending.otherReaders(copies, me: model.me)
+            .filter { BookLending.readerText($0.reader, me: model.me) != status || (isMine($0.file) && $0.reader.offlineUntil != nil) }
         return VStack(alignment: .leading, spacing: 4) {
-            CopyRow(symbol: symbol(file), title: BookLending.name(file.format), detail: "\(isMine(file) ? "Yours" : "From \(owner(file))") · \(status)") {
+            CopyRow(symbol: symbol(copies.format), title: BookLending.name(copies.format), detail: "\(owners) · \(status)") {
                 HStack(spacing: 4) {
-                    if !isMine(file), file.free > 0 || BookLending.hasIt(file, me: model.me) != nil {
-                        Button(busy == file.id ? "Opening…" : file.format == .audiobook ? "Listen" : "Read") { read(file) }
+                    if copies.mine == nil, let file = BookLending.copyToOpen(copies, me: model.me) {
+                        Button(busy == copies.format ? "Opening…" : copies.format == .audiobook ? "Listen" : "Read") { read(file) }
                             .buttonStyle(.smallPill(selected: true))
-                            .accessibilityHint("Opens from \(owner(file))'s iCloud")
+                            .accessibilityHint("Opens from \(Words.possessive(owner(file))) iCloud")
                     }
-                    if isMine(file) || model.club?.myRole.isAdmin == true { more(file) }
+                    more(copies)
                 }
             }
             // Two whose names you don't see are alike.
-            ForEach(Array(readers.enumerated()), id: \.offset) { _, reader in
-                FileReaderRow(reader: reader, me: model.me, askBack: isMine(file) ? { askBack(reader, for: file) } : nil)
+            ForEach(Array(readers.enumerated()), id: \.offset) { _, found in
+                FileReaderRow(reader: found.reader, me: model.me, askBack: isMine(found.file) ? { askBack(found.reader, for: found.file) } : nil)
             }
-            ForEach(file.requests ?? []) { question($0, about: file) }
-            if isMine(file) {
-                CopiesStepper(copies: file.copies) { copies in
-                    act(file) { try await api.setCopies(copies, file: file.id) }
-                }
-            } else {
+            if let mine = copies.mine {
+                ForEach(mine.requests ?? []) { question($0, about: mine, of: copies.files.count) }
+            } else if let file = BookLending.copyToAskFor(copies.files, me: model.me) {
                 offline(file)
             }
         }
         .padding(.bottom, 8)
-        .disabled(busy == file.id)
+        .disabled(busy == copies.format)
     }
 
-    private func more(_ file: BookLending.File) -> some View {
-        Menu {
-            Button(isMine(file) ? "Stop sharing" : "Stop sharing it here", systemImage: "minus.circle", role: .destructive) { stopping = file }
-        } label: {
-            Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+    /// Ending a share: your own, or as an admin anybody's.
+    @ViewBuilder
+    private func more(_ copies: BookLending.Copies) -> some View {
+        let files = copies.files.filter { isMine($0) || model.club?.myRole.isAdmin == true }
+        if !files.isEmpty {
+            Menu {
+                ForEach(files) { file in
+                    Button(isMine(file) ? "Stop sharing" : "Stop sharing \(Words.possessive(owner(file))) copy", systemImage: "minus.circle", role: .destructive) { stopping = file }
+                }
+            } label: {
+                Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .foregroundStyle(Theme.inkMuted)
+            .accessibilityLabel("More for the \(BookLending.name(copies.format).lowercased())")
         }
-        .foregroundStyle(Theme.inkMuted)
-        .accessibilityLabel(isMine(file) ? "More for your \(BookLending.name(file.format).lowercased())" : "More for \(owner(file))'s copy")
     }
 
     // MARK: Yours: somebody asks
 
     /// "Leo asks to borrow this for 3 days", with your answer. A no isn't announced.
-    private func question(_ request: BookLending.Request, about file: BookLending.File) -> some View {
+    private func question(_ request: BookLending.Request, about file: BookLending.File, of copies: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(BookLending.requestText(request.name, days: request.days)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-            Text(BookLending.yesMeans(copies: file.copies, name: request.name)).font(.footnote).foregroundStyle(Theme.inkMuted)
+            Text(BookLending.yesMeans(copies: copies, name: request.name)).font(.footnote).foregroundStyle(Theme.inkMuted)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { answers(request, about: file) }
                 VStack(alignment: .leading, spacing: 8) { answers(request, about: file) }
@@ -149,7 +154,7 @@ struct BorrowCard: View {
                 }
             }
         } else if BookLending.hasIt(file, me: model.me)?.offlineUntil == nil {
-            line(BookLending.offlineNote) {
+            line(BookLending.offlineNote(owner(file))) {
                 HStack(spacing: 8) {
                     Picker("For how long", selection: $days) {
                         ForEach(BookLending.offlineDays, id: \.self) { Text(BookLending.daysText($0)).tag($0) }
@@ -222,7 +227,7 @@ struct BorrowCard: View {
     }
 
     private func read(_ file: BookLending.File) {
-        busy = file.id
+        busy = file.format
         Task {
             await perform($error) { open(try await row(file)) }
             busy = nil
@@ -245,40 +250,12 @@ struct BorrowCard: View {
     }
 
     private func act(_ file: BookLending.File, _ work: @escaping () async throws -> Void) {
-        busy = file.id
+        busy = file.format
         Task {
             await perform($error, work)
             await places.lendingChanged()
             await reload()
             busy = nil
         }
-    }
-}
-
-/// How many copies of a book its owner has, saved a moment after the last tap.
-struct CopiesStepper: View {
-    let copies: Int
-    let save: (Int) -> Void
-    @State private var value: Int
-
-    init(copies: Int, save: @escaping (Int) -> Void) {
-        self.copies = copies
-        self.save = save
-        _value = State(initialValue: copies)
-    }
-
-    var body: some View {
-        NumberStepper(title: "Copies you own", value: $value, range: 1 ... BookLending.maxCopies)
-            .font(.subheadline)
-            .foregroundStyle(Theme.ink)
-            .task(id: value) {
-                let wanted = min(max(value, 1), BookLending.maxCopies)
-                guard wanted != copies else { return }
-                try? await Task.sleep(for: .milliseconds(700))
-                guard !Task.isCancelled else { return }
-                if value != wanted { value = wanted }
-                save(wanted)
-            }
-            .onChange(of: copies) { value = copies }
     }
 }

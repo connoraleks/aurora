@@ -291,7 +291,6 @@ describe("every function that reads past the tables' rules", () => {
       "set_lending",
       "set_my_book_cover",
       "set_reading_now",
-      "set_shared_copies", // only its name matches: how many copies of the caller's own shared file
       "share_book_file", // the caller's own book, in their own iCloud; never a private copy
       "start_pick_vote", // refuses a private copy; pick_vote leaves off one made private later
       "start_reading_timer",

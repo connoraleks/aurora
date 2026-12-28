@@ -309,7 +309,11 @@ final class CloudLibrary {
             case .follow(let entryId?):
                 guard let entry = entries.first(where: { $0.id == entryId }), !library.taken(like: book).contains(entryId) else { continue }
                 library.link(book.id, to: entry, api: api)
-                library.update(book.id) { $0.cloudEntryId = entryId }
+                library.update(book.id) {
+                    $0.cloudEntryId = entryId
+                    // The book looks the same on every device.
+                    $0.keepsShelfCover = record.keepsShelfCover
+                }
             case .follow(nil):
                 library.update(book.id) {
                     $0.shelfEntryId = nil
@@ -343,6 +347,7 @@ final class CloudLibrary {
                 new.owner = reader
                 new.entryId = book.shelfEntryId
                 new.bookId = book.auroraBookId
+                if new.entryId != old.entryId { new.keepsShelfCover = book.keepsShelfCover }
                 if listing?.books.contains(where: { $0.path == old.path }) != true {
                     new.path = path
                     new.size = size
