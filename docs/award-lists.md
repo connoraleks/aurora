@@ -27,6 +27,6 @@ npm test -- awards                     # no empty author, no book twice in a yea
 - A year is the award's own: the 2025 Pulitzer is for books of 2024, and the 2025 Nebula, given in
   2026, is for books of 2025.
 - A work put in `lists.json` by hand stays when the file is made again. A wrong author on
-  Wikipedia goes in `AUTHORS` in the script.
+  Wikipedia goes in `FIXES` in the script.
 - Left out: longlists, the Retro Hugos, and the National Book Award's finalists in the years it
   split nonfiction (1964 to 1983), fiction and children's books (1980 to 1983) into many prizes.

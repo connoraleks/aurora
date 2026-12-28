@@ -47,15 +47,25 @@ PAGES = [
     ("edgar", "novel", "Edgar Allan Poe Award for Best Novel", "plain"),
     ("newbery", "medal", "Newbery Medal", "plain"),
     ("printz", "award", "Michael L. Printz Award", "plain"),
-    ("eisner", "graphic-novel", "List of Eisner Award winners", "plain"),
+    ("eisner", "graphic-novel", "Eisner Award for Best Graphic Album — New", "plain"),
+    ("eisner", "graphic-novel", "Eisner Award for Best Graphic Album", "plain"),  # 1988 and 1989
 ]
 
 # In these years the National Book Award split a kind of book into several prizes, each with its
 # own finalists (up to 60 books a year). Only the winners are kept.
 SPLIT = {"fiction": range(1980, 1984), "nonfiction": range(1964, 1984), "young-people": range(1980, 1984)}
 
-# What the pages get wrong: (title, author on the page) -> authors.
-AUTHORS = {("Huey Long", "T. Harry William"): ["T. Harry Williams"]}
+# What the pages get wrong, or say in a way that nobody would look for: title and authors on the
+# page -> title and authors.
+FIXES = {
+    ("Huey Long", "T. Harry William"): ("Huey Long", ["T. Harry Williams"]),
+    ('" The Ballad of the Harp-Weaver ," "A Few Figs from Thistles," and "Eight Sonnets"', "Edna St. Vincent Millay"): (
+        "The Ballad of the Harp-Weaver",
+        ["Edna St. Vincent Millay"],
+    ),
+    ("Solitary", "Leslie George"): ("Solitary", ["Albert Woodfox", "Leslie George"]),
+    ("9/11 Commission Report", "9/11 Commission"): ("The 9/11 Commission Report", ["National Commission on Terrorist Attacks"]),
+}
 
 
 def saved(page: str) -> Path:
@@ -175,7 +185,7 @@ def authors_of(cell) -> list[str]:
 
 def add(years: dict, year: int, won: bool, title: str, authors: list[str]) -> None:
     day = years.setdefault(str(year), {"won": [], "up": []})
-    line = [title, AUTHORS.get((title, "; ".join(authors)), authors)]
+    line = list(FIXES.get((title, "; ".join(authors)), (title, authors)))
     if title and line not in day["won"] + day["up"]:
         day["won" if won else "up"].append(line)
 
@@ -188,9 +198,10 @@ def read_table(table, years: dict) -> None:
     if None in (year, author, title) or "year awarded" in names:
         return
     result = column(names, "result", "status", "award")
-    colored = any(WINNER_COLOR.search(r.get("style") or "") for r, _ in rows)
+    color = lambda row, line: bool(WINNER_COLOR.search((row.get("style") or "") + (line[title][0].get("style") or "")))
+    colored = any(len(line) > title and color(row, line) for row, line in rows)
     for row, line in rows[1:]:
-        found = re.search(r"(?:18|19|20)\d\d", line[year][0].get_text()) if len(line) > max(year, author, title) else None
+        found = re.search(r"(?:18|19|20)\d\d(?!s)", line[year][0].get_text()) if len(line) > max(year, author, title) else None
         if not found:
             continue
         day = years.setdefault(found.group(0), {"won": [], "up": []})
@@ -203,7 +214,7 @@ def read_table(table, years: dict) -> None:
         if result is not None:
             won = bool(re.match(r"win|won|medal", text(line[result][0]), re.I))
         else:
-            won = not colored or bool(WINNER_COLOR.search((row.get("style") or "") + (line[title][0].get("style") or "")))
+            won = not colored or color(row, line)
         add(years, int(found.group(0)), won, title_of(line[title][0]), authors_of(line[author][0]))
 
 
@@ -258,7 +269,7 @@ READERS = {"plain": read_plain, "nba": read_nba, "booker": read_booker, "yearly"
 def read() -> None:
     lists: dict = {}
     for award, category, page, how in PAGES:
-        years = READERS[how](page, category)
+        years = READERS[how](page, category) | lists.get(award, {}).get(category, {})
         lists.setdefault(award, {})[category] = years
         nums = sorted(map(int, years))
         won = {y: len(years[str(y)]["won"]) for y in nums}

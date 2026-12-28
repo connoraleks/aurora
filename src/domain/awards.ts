@@ -196,10 +196,10 @@ export const AWARDS: readonly Award[] = [
     name: "Eisner Award",
     short: "Eisner",
     group: "Comics",
-    about: "The best new graphic novel, from the Oscars of comics.",
+    about: "The best graphic novels, from the Oscars of comics, since 1988.",
     runnerUp: NOMINEE,
     site: "https://www.comic-con.org/awards/eisner-awards",
-    categories: [{ slug: "graphic-novel", name: "Best new graphic album", prize: "the Eisner Award for Best Graphic Album", genres: ["graphic-novels"] }],
+    categories: [{ slug: "graphic-novel", name: "Best graphic album", prize: "the Eisner Award for Best Graphic Album", genres: ["graphic-novels"] }],
   },
 ];
 
