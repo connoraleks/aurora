@@ -317,6 +317,11 @@ final class ShelfModel {
         saveSnapshot()
     }
 
+    /// The books of a stack, in the order it shows them.
+    func entries(inStack stack: UUID) -> [ShelfEntry] {
+        Bookcase.stackOrder(entries.filter { stackOf[$0.id] == stack }, positions: stackOrder, libraryOrder: libraryOrder)
+    }
+
     /// Shows a stack's new order at once (saved separately): places 1, 2, 3…
     func setStackOrder(_ ids: [UUID]) {
         for (i, id) in ids.enumerated() { stackOrder[id] = i + 1 }

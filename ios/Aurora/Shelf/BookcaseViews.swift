@@ -33,6 +33,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     /// Which sections' books take drops, and where dropping on the middle of a cover stacks.
     var takesBookDrops: (Bookcase.Section<Item>) -> Bool = { _ in true }
     var canStack: (Bookcase.Section<Item>) -> Bool = { _ in false }
+    /// Where a book dropped near a cover's edge goes beside it. Elsewhere it goes back, so no bar shows.
+    var placesBooks: (Bookcase.Section<Item>) -> Bool = { _ in true }
     /// Your Library: each section's tiles with stacks folded in, by section id (nil: books
     /// only). A stack shows once, in the year of its latest finish; see Bookcase.libraryLayout.
     var stackLayout: [String: Bookcase.SectionLayout<Item>]?
@@ -266,7 +268,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                           coverURL: item.bookcaseCoverURL, image: localCover(item), known: ownEntry(item),
                           giveTo: GiftFriend.canGive(status: item.status, isComic: item.bookcaseIsComic) ? giveTo : nil)
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
-                .modifier(BookDropTarget(enabled: dropOnBook != nil && takesBookDrops(section), canStack: canStack(section),
+                .modifier(BookDropTarget(enabled: dropOnBook != nil && takesBookDrops(section), canStack: canStack(section), places: placesBooks(section),
                                          vertical: layout == .list, tile: Self.tile(.book(item)), keepsakes: keepsakes) { urls, intent in
                     dropOnBook?(item, section, urls, intent)
                 })
@@ -696,6 +698,7 @@ extension BookDropIntent {
 private struct BookDropTarget: ViewModifier {
     let enabled: Bool
     let canStack: Bool
+    let places: Bool
     /// List rows: top half before, bottom half after (and the middle stacks).
     let vertical: Bool
     /// Your own bookcase: a keepsake can be let go beside it (KeepsakeDrag.swift).
@@ -739,7 +742,8 @@ private struct BookDropTarget: ViewModifier {
                         guard size.width > 0, size.height > 0 else { return .after }
                         return .at(x: point.x / size.width, y: point.y / size.height, vertical: vertical, canStack: canStack)
                     },
-                    show: { new in
+                    show: { over in
+                        let new = places || over == .stack ? over : nil
                         if new != intent, new != nil { Haptics.select() }
                         intent = new
                     },

@@ -455,6 +455,11 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
+            if name == "stack_books" {
+                let stack = lock.withLock { ShowcaseFixtures.stackBooks(params, store: &store) }
+                log("RPC \(name) -> \(stack)")
+                return (200, json(stack), [:])
+            }
             // Nothing is locked once Sam's spoiler shield is off.
             if name == "discussion_summary", lock.withLock({ (store["user_books"] ?? []).contains { $0["spoiler_shield"] as? Bool == false } }) {
                 log("RPC \(name) -> all of it")

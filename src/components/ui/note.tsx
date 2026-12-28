@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * A line at the foot of the window about what just happened, with at most one thing to do about
@@ -35,6 +36,15 @@ function subscribe(tell: () => void) {
   return () => void listeners.delete(tell);
 }
 
+const BARS = "foot-bars";
+
+/** A bar along the foot of the window while something is going on (picking books, dragging one). Notes show above it. */
+export function FootBar({ children }: { children: React.ReactNode }) {
+  const place = useSyncExternalStore(noChange, () => document.getElementById(BARS), () => null);
+  return place && createPortal(children, place);
+}
+const noChange = () => () => {};
+
 /** Long enough to read, longer when there is something to press. */
 const SHOWN_MS = 4000;
 const SHOWN_WITH_ACT_MS = 7000;
@@ -60,7 +70,7 @@ export function NoteLayer() {
 
   return (
     // On a phone it sits above the tab bar, not on it.
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.75rem)] z-40 flex justify-center px-3 sm:bottom-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.75rem)] z-40 flex flex-col items-center gap-2 px-3 sm:bottom-4">
       {note && (
         <div
           key={note.key}
@@ -89,6 +99,7 @@ export function NoteLayer() {
           )}
         </div>
       )}
+      <div id={BARS} className="flex w-full flex-col items-center gap-2 empty:hidden" />
     </div>
   );
 }

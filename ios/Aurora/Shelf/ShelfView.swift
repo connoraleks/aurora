@@ -135,10 +135,30 @@ struct ShelfView: View {
             let entries = Bookcase.sort(c.entryIds.compactMap { byId[$0] }, by: shelfSort)
             return entries.isEmpty ? [] : [Bookcase.Section(id: c.id.uuidString, title: c.name, entries: entries)]
         }
+        return librarySections(arrangement)
+    }
+
+    /// The whole Library, grouped and sorted like this.
+    private func librarySections(_ arrangement: LibraryArrangement) -> [Bookcase.Section<ShelfEntry>] {
         // "+ Add" slots for missing series books would be noise in search results.
-        return Bookcase.arrangedSections(visibleEntries, arrangement, missing: isFiltering ? [:] : seriesGaps, libraryOrder: shelf.libraryOrder,
+        Bookcase.arrangedSections(visibleEntries, arrangement, missing: isFiltering ? [:] : seriesGaps, libraryOrder: shelf.libraryOrder,
                                          readOrder: shelf.readOrder,
                                          shelves: shelf.collections.map { (id: $0.id, name: $0.name, entryIds: $0.entryIds) })
+    }
+
+    /// While your books aren't in your own order: why one can't be dragged to a new place, and what
+    /// would let it. Not under a search or filter, which has its own line and way back.
+    private var orderOffer: OrderOffer? {
+        guard !isFiltering, loanShelf == nil else { return nil }
+        guard selectedShelf != nil else { return arrangement.orderOffer }
+        return shelfSort == .custom ? nil : OrderOffer(why: shelfSort.note)
+    }
+
+    private func take(_ offer: OrderOffer) {
+        Haptics.select()
+        Motion.run {
+            if let new = offer.arrangement { arrangement = new } else { shelfSort = .custom }
+        }
     }
 
     /// The custom shelf a "My shelves" section shows.
@@ -192,6 +212,8 @@ struct ShelfView: View {
                             if checkCount > 0 { checkBanner }
                             if isFiltering {
                                 FilterNote(text: LibraryOptions.note(query: searchText, filter: filterName, shown: shownCount, total: openCount), clear: clearFilters)
+                            } else if let offer = orderOffer, offer.places, shelf.entries.count > 1 {
+                                FilterNote(text: offer.why, button: offer.button) { take(offer) }
                             }
                             if let d = selectedShelf?.description, !d.isEmpty {
                                 Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
@@ -219,8 +241,9 @@ struct ShelfView: View {
                                                  // A search shows only part of a section, so its order can't be saved from there.
                                                  // A search shows only part of a section, so nothing is arranged or stacked there.
                                                  dropOnBook: isFiltering ? nil : bookDrop(onto:in:_:intent:),
-                                                 takesBookDrops: { showsAll && Bookcase.sectionTakesDrops($0.id) || rearranges($0) },
+                                                 takesBookDrops: { showsAll && Bookcase.sectionTakesDrops($0.id) || rearranges($0) || orderOffer != nil },
                                                  canStack: { showsAll && Bookcase.sectionTakesDrops($0.id) },
+                                                 placesBooks: rearranges,
                                                  stackLayout: stackLayout,
                                                  label: { loanShelf?.labels[$0.id] },
                                                  dropOnStack: stacking ? addToStack(_:_:) : nil,
@@ -774,7 +797,8 @@ struct ShelfView: View {
     /// A book dropped on another. On your Library: on the center of the cover of a book with
     /// the same status (a Read book of any year), the two are stacked; otherwise, from another
     /// status or year section, it moves there; near an edge, in your own order, it goes before
-    /// or after that book. On a custom shelf in My order, before or after.
+    /// or after that book. On a custom shelf in My order, before or after. In any other order
+    /// it goes back, and a note says why.
     private func bookDrop(onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>, _ urls: [URL], intent: BookDropIntent) {
         guard let moved = bookActions.entry(dropped: urls), moved.id != target.id else {
             bookActions.endDrag()
@@ -791,12 +815,30 @@ struct ShelfView: View {
                 _ = bookActions.drop(urls, onSection: section.id, title: section.title)
                 return
             }
-            guard rearranges(section) else {
-                bookActions.endDrag()
-                return
-            }
+        }
+        guard rearranges(section) else {
+            bookActions.endDrag()
+            if let offer = orderOffer { explain(offer, moved, onto: target, after: intent == .after, in: section) }
+            return
         }
         reorder(moved, onto: target, after: intent == .after, in: section)
+    }
+
+    /// A book that went back because the books aren't in your order: says so, and one tap changes
+    /// to an order where it can stay, with the book where it was dropped.
+    private func explain(_ offer: OrderOffer, _ moved: ShelfEntry, onto target: ShelfEntry, after: Bool, in section: Bookcase.Section<ShelfEntry>) {
+        let shelfThen = selected
+        ShelfUndo.shared.show("\(offer.why), so it went back.", button: offer.button) {
+            take(offer)
+            // Only on the shelves it was dropped on: another may have been opened meanwhile, or a filter.
+            guard offer.places, selected == shelfThen, !isFiltering else { return }
+            var home: Bookcase.Section<ShelfEntry>? = section
+            if let new = offer.arrangement { home = librarySections(new).first { $0.id == section.id } }
+            guard let home, rearranges(home) else { return }
+            // Saved before the note's own reload, which would bring the old order back.
+            await reorder(moved, onto: target, after: after, in: home)?.value
+            if error == nil { ShelfUndo.shared.show("Now in My order", undo: nil) }
+        }
     }
 
     /// A book dropped on a stack tile: into the stack, if it has the same status (a Read book
@@ -815,17 +857,19 @@ struct ShelfView: View {
         return true
     }
 
-    /// My order: the moved book goes just before or after the target in the section (or shelf).
-    private func reorder(_ moved: ShelfEntry, onto target: ShelfEntry, after: Bool, in section: Bookcase.Section<ShelfEntry>) {
+    /// My order: the moved book goes just before or after the target in the section (or shelf),
+    /// at once. Answers with the save.
+    @discardableResult
+    private func reorder(_ moved: ShelfEntry, onto target: ShelfEntry, after: Bool, in section: Bookcase.Section<ShelfEntry>) -> Task<Void, Never>? {
         let collection = selectedShelf ?? shelfShown(in: section)
         let current = collection?.entryIds ?? section.entries.map(\.id)
         bookActions.endDrag()
-        guard current.contains(moved.id) else { return }
+        guard current.contains(moved.id) else { return nil }
         let ids = Self.moving(moved.id, onto: target.id, after: after, in: current)
         if let c = collection {
             Motion.run { shelf.setOrder(of: c.id, entryIds: ids) }
             Haptics.success()
-            Task {
+            return Task {
                 await perform($error) { try await api.reorderCollectionBooks(c.id, entryIds: ids) }
                 if error != nil { await shelf.reloadCollections() }
             }
@@ -833,14 +877,14 @@ struct ShelfView: View {
             // The one Read shelf of "Group by Status" keeps its own order, apart from the year shelves'.
             Motion.run { shelf.setReadOrder(ids) }
             Haptics.success()
-            Task {
+            return Task {
                 await perform($error) { try await api.reorderReadShelf(entryIds: ids) }
                 if error != nil { await shelf.refresh() }
             }
         } else {
             Motion.run { shelf.setLibraryOrder(ids) }
             Haptics.success()
-            Task {
+            return Task {
                 await perform($error) { try await api.reorderLibrary(entryIds: ids) }
                 if error != nil { await shelf.refresh() }
             }
