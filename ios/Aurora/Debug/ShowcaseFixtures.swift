@@ -1598,6 +1598,31 @@ enum ShowcaseFixtures {
             }
             return []
         }
+        // A new book goes into the library, and one put on a shelf or taken off it shows there.
+        if table == "user_books", method == "POST", let row = (body as? [String: Any]) ?? (body as? [[String: Any]])?.first,
+           let bookId = (row["book_id"] as? String)?.lowercased(),
+           let new = store["books"]?.first(where: { ($0["id"] as? String)?.lowercased() == bookId }) {
+            let has = store["user_books"]?.contains { ($0["user_id"] as? String) == s(me) && ($0["book_id"] as? String)?.lowercased() == bookId } == true
+            if !has {
+                var copy = entry(UUID(), book: lantern, status: row["status"] as? String ?? "want_to_read", format: "physical", percent: 0, updated: 0)
+                copy["book_id"] = bookId
+                copy["book"] = book(lantern).merging(new) { _, its in its }
+                store["user_books", default: []].insert(copy, at: 0)
+            }
+            return []
+        }
+        if table == "collection_books" {
+            func filter(_ name: String) -> String { (filters.first { $0.name == name }?.value ?? "").replacingOccurrences(of: "eq.", with: "").lowercased() }
+            let row = (body as? [String: Any]) ?? (body as? [[String: Any]])?.first
+            let shelf = (row?["collection_id"] as? String)?.lowercased() ?? filter("collection_id")
+            let copy = (row?["user_book_id"] as? String)?.lowercased() ?? filter("user_book_id")
+            guard let i = store["collections"]?.firstIndex(where: { ($0["id"] as? String) == shelf }) else { return [] }
+            var held = store["collections"]![i]["books"] as? [[String: Any]] ?? []
+            held.removeAll { ($0["user_book_id"] as? String) == copy }
+            if method == "POST" { held.append(["user_book_id": copy, "added_at": ago(minutes: 0), "position": held.count]) }
+            store["collections"]![i]["books"] = held
+            return []
+        }
         // What Sam posts in a discussion and how Sam votes, there when the page reloads.
         if table == "comments", method == "POST", var row = body as? [String: Any] {
             row.merge([

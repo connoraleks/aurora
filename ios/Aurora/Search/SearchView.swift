@@ -8,6 +8,8 @@ import SwiftUI
 /// be added. In All, a section with nothing in it isn't shown.
 struct SearchView: View {
     let api: AuroraAPI
+    /// To the tab that opened Search ("Add a book" in the Library), nil when its own tab did.
+    var back: SearchBack? = nil
     @State private var path = NavigationPath()
     @State private var query = ""
     @State private var scope = SearchScope.all
@@ -103,8 +105,22 @@ struct SearchView: View {
             .navigationTitle("Search")
             .toolbar {
                 TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
-                               settings: { showsSettings = true })
+                               settings: { showsSettings = true }) {
+                    if let back {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button {
+                                typing = false
+                                back.go()
+                            } label: {
+                                Image(systemName: "chevron.backward").foregroundStyle(Theme.ink).toolbarGlyph()
+                            }
+                            .columnToolbarMeasured("back")
+                            .accessibilityLabel("Back to \(back.title)")
+                        }
+                    }
+                }
             }
+            .onChange(of: typing) { _, open in if !open { canceled() } }
             // Always under the title: left to itself iOS 27 shows no box on iPhone (nor on the
             // Duo, where the tab bar is hidden) and only a magnifier on iPad.
             .searchable(text: $query, isPresented: $typing, placement: .navigationBarDrawer(displayMode: .always),
@@ -185,6 +201,16 @@ struct SearchView: View {
             }
         }
         .errorAlert($error)
+    }
+
+    /// The search was canceled: back to the tab that opened it. Canceling empties the box, so words
+    /// still in it, or a page or sheet opened from here, mean the reader isn't done.
+    private func canceled() {
+        guard let back else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            if !typing, path.isEmpty, query.isEmpty, byHand == nil, !showsSettings { back.go() }
+        }
     }
 
     // MARK: Scopes

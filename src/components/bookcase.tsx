@@ -518,7 +518,7 @@ export function Bookcase({
               ? `Nothing ${openId ? "on this shelf" : "in your library"} matches. Try fewer words${names.length ? ", or clear the filter" : ""}.`
               : `Nothing ${openId ? "on this shelf" : "in your library"} matches that filter.`
             : selected
-              ? `No ${kind === "comics" ? "comics" : "books"} on this shelf yet.${kind ? "" : " Add them from a book's page."}`
+              ? `No ${kind === "comics" ? "comics" : "books"} on this shelf yet.${kind || !menus ? "" : " Tap Add books to fill it."}`
               : `No ${kind === "comics" ? "comics" : "books"} here yet.`}
           </p>
       ) : (

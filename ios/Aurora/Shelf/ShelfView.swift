@@ -54,6 +54,8 @@ struct ShelfView: View {
     @State private var showsSettings = false
     @Environment(\.usesSideColumn) private var usesSideColumn
     @State private var editingShelf: ShelfCollection?
+    /// "Add books" is open for this shelf.
+    @State private var addingTo: ShelfCollection?
     @State private var confirmDelete = false
     @State private var error: String?
     @State private var mode: LibraryMode = .books
@@ -206,7 +208,7 @@ struct ShelfView: View {
                                 if sections.isEmpty { EmptyNote("No \(kindFilter == .comics ? "comics" : "books") here yet.") }
                             } else if !showsAll {
                                 if sections.isEmpty, selectedShelf != nil {
-                                    EmptyNote("No books on this shelf yet.", detail: "Hold a book and choose Add to shelf, or drag it to the shelf names that show up top.")
+                                    EmptyNote("No books on this shelf yet.")
                                 }
                             } else {
                                 CloudLibraryCard()
@@ -237,6 +239,11 @@ struct ShelfView: View {
                                                  } said: { note in
                                                      bookActions.show(note)
                                                  })
+                            if let open = selectedShelf, !isFiltering, selecting == nil {
+                                Button("Add books") { addingTo = open }
+                                    .buttonStyle(.pillSecondary)
+                                    .frame(maxWidth: .infinity)
+                            }
                         }
                     }
                     .padding(.horizontal, 20)
@@ -358,6 +365,7 @@ struct ShelfView: View {
                 selected = id
             }
         }
+        .sheet(item: $addingTo) { AddToShelfSheet(api: api, collection: $0) }
         .sheet(isPresented: $showsOptions, onDismiss: finishOptions) {
             LibraryOptionsSheet(
                 filter: LibraryFilterOptions(status: $statusFilter, kind: kindBinding, tag: tagBinding, tags: shelf.tags.all),
@@ -448,7 +456,11 @@ struct ShelfView: View {
 
     private var addMenu: some View {
         Menu {
-            Button("Add a book", systemImage: "plus") { links.pending = .findBook }
+            if mode == .books, let open = selectedShelf {
+                Button("Add books to “\(open.name)”", systemImage: "plus") { addingTo = open }
+            } else {
+                Button("Add a book", systemImage: "plus") { links.pending = .findBook }
+            }
             Divider()
             Button("Import a book, comic or audiobook", systemImage: "doc.badge.plus") { showsImporter = true }
             Button(PlacesView.title, systemImage: "externaldrive") { showsPlaces = true }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { AddToShelfButton, type ShelfPick } from "@/components/add-to-shelf";
 import { Bookcase } from "@/components/bookcase";
 import { AddBookButton, LibraryTabs } from "@/components/library-tabs";
 import { CurrentReadsBackdrop } from "@/components/your-books-backdrop";
@@ -84,6 +85,10 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const loans = loanShelves(lending, borrowing, shelf, dayKey(new Date(), timeZone));
   const openShelf = selected?.id ?? loans.find((l) => l.id === shelfId)?.id ?? null;
+  // With one of your shelves open, adding is about that shelf.
+  const picks: ShelfPick[] = selected
+    ? shelf.map((e) => ({ id: e.id, status: e.status, book: { title: e.book.title, authors: e.book.authors, series_name: e.series_name ?? e.book.series_name, cover: e.book.cover_url } }))
+    : [];
   const addButton = <ButtonLink href="/search?type=books">Add a book</ButtonLink>;
   // Importing (Goodreads, StoryGraph, Hardcover, Audible) is a one-time job: it's on an empty Library, in Settings, and Search finds it.
   const importButton = (
@@ -142,7 +147,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             estimates={stats?.estimates}
             today={stats?.today}
             lead={<LibraryTabs active="books" flush />}
-            action={<AddBookButton />}
+            action={selected ? <AddToShelfButton key={selected.id} shelf={selected} library={picks} /> : <AddBookButton />}
             menus
             missing={gaps}
             stacks={stacks}

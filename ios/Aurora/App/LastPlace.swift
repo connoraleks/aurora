@@ -72,7 +72,7 @@ enum LastPlace {
 @MainActor final class PlaceLinks {
     static let shared = PlaceLinks()
 
-    private var startedByLink = false
+    private(set) var startedByLink = false
     private var led: Set<MainTabView.Tab> = []
 
     /// A window of the app opens: `byLink`, it was opened to go somewhere in particular.

@@ -276,7 +276,11 @@ struct ShowcaseRoot: View {
             BookPlaces.shared.connect(library: library, reader: ShowcaseFixtures.me, api: AuroraAPI(client: client))
             if let cloud = Showcase.argument("-showcaseCloud") { FolderWatch.startSample(cloud, library: library) }
             Showcase.applyAppTheme()
-            if let route = ShowcaseFixtures.route(for: screen) { links.pending = route }
+            if let route = ShowcaseFixtures.route(for: screen) {
+                // As a link that starts the app: Search has no tab to go back to.
+                PlaceLinks.shared.opened(byLink: true)
+                links.pending = route
+            }
             if screen == "log" {
                 try? await Task.sleep(for: .milliseconds(600))
                 // The ebook, so the sheet doesn't open on another company's audiobook app.
