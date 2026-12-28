@@ -24,6 +24,7 @@ import {
   preferredLanguage,
   titleInLanguage,
   titleKey,
+  titleToSave,
   type CoverOption,
 } from "@/domain/covers";
 import { writeCatalog } from "@/lib/catalog-writes";
@@ -128,9 +129,13 @@ const CLEAN_TRIES = 6;
 /** How many of the book's other editions to search for a bigger copy of a tiny cover. */
 const BIGGER_TRIES = 8;
 
-/** A bigger copy of a tiny cover's art from another edition of the book, or null. */
+/**
+ * A bigger copy of a tiny cover's art, from the same edition or another one, or null. Even the
+ * same edition's pictures are compared: anyone can add one, and Kafka on the Shore's has a
+ * phone's screenshot of a food list.
+ */
 async function biggerCopy(edition: Edition, facts: CoverFacts, ranked: { e: Edition; score: number }[]): Promise<number | null> {
-  const ids = otherEditionCovers(edition, ranked).slice(0, BIGGER_TRIES);
+  const ids = [...sameEditionCovers(edition, ranked).slice(0, CLEAN_TRIES), ...otherEditionCovers(edition, ranked).slice(0, BIGGER_TRIES)];
   const known = await Promise.all(ids.map(coverFacts));
   const clean = ids.flatMap((id, i) => {
     const f = known[i];
@@ -144,9 +149,9 @@ async function biggerCopy(edition: Edition, facts: CoverFacts, ranked: { e: Edit
  * wraparound scan (front, spine and back in one wide image) looked broken on shelves (The
  * Maze Runner). Checks the best few; a cover whose size Open Library can't tell us is kept.
  * And a scan of a library's copy (The Wise Man's Fear had a "Withdrawn from collection"
- * sticker) gives way to a clean picture of the same edition, when there is one. So does a tiny
- * picture (Golden Son's ebook had 266x400), or else to a bigger copy of the same art from
- * another edition: no phone can sharpen a picture that small into a good one.
+ * sticker) gives way to a clean picture of the same edition, when there is one. A tiny picture
+ * (Golden Son's ebook had 266x400) gives way to a bigger copy of the same art: no phone can
+ * sharpen a picture that small into a good one.
  */
 async function pickEditionByPicture(editions: Edition[], title: string, lang: string, workCovers: WorkCovers): Promise<Edition | null> {
   for (const l of lang === "eng" ? ["eng"] : [lang, "eng"]) {
@@ -155,12 +160,12 @@ async function pickEditionByPicture(editions: Edition[], title: string, lang: st
     for (const { e } of ranked.slice(0, 5)) {
       const facts = await coverFacts(e.coverId);
       if (!isPortraitCover(facts)) continue;
-      const tiny = isTinyCover(facts);
-      if (!tiny && !isLibraryScan(facts)) return e;
-      const others = sameEditionCovers(e, ranked).slice(0, CLEAN_TRIES);
-      const clean = (await Promise.all(others.map(coverFacts))).findIndex(isCleanCover);
-      if (clean >= 0) return { ...e, coverId: others[clean] };
-      const bigger = tiny && facts ? await biggerCopy(e, facts, ranked) : null;
+      if (isLibraryScan(facts)) {
+        const others = sameEditionCovers(e, ranked).slice(0, CLEAN_TRIES);
+        const clean = (await Promise.all(others.map(coverFacts))).findIndex(isCleanCover);
+        if (clean >= 0) return { ...e, coverId: others[clean] };
+      }
+      const bigger = facts && isTinyCover(facts) ? await biggerCopy(e, facts, ranked) : null;
       return bigger === null ? e : { ...e, coverId: bigger };
     }
     return null;
@@ -197,9 +202,7 @@ export async function autoCover(book: CoverBook, lang: string): Promise<AutoPick
   const workId = await findWork(book, lang);
   if (!workId) return { coverUrl: null, workId: null, title: null };
   const r = await workForReader(workId, lang, book.title);
-  // Only rename a book still saved under the work's original title.
-  const rename = r.localTitle && titleKey(book.title) === titleKey(r.work.title) ? r.localTitle : null;
-  return { coverUrl: r.coverUrl, workId, title: rename };
+  return { coverUrl: r.coverUrl, workId, title: titleToSave(book.title, r.work.title, r.localTitle) };
 }
 
 /** Every edition cover a reader can pick from, best first. `current` marks the one showing. */
@@ -220,8 +223,7 @@ async function pickFromSuggestion(book: CoverBook, lang: string): Promise<AutoPi
   if (!isWorkId(book.open_library_id)) return null;
   const kept = (await keptWorkCovers([book.open_library_id], lang)).get(book.open_library_id);
   if (!kept?.coverUrl) return null;
-  const rename = kept.localTitle && titleKey(book.title) === titleKey(kept.workTitle ?? "") ? kept.localTitle : null;
-  return { coverUrl: kept.coverUrl, workId: book.open_library_id, title: rename };
+  return { coverUrl: kept.coverUrl, workId: book.open_library_id, title: titleToSave(book.title, kept.workTitle, kept.localTitle) };
 }
 
 /**

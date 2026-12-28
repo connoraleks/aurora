@@ -336,6 +336,24 @@ extension AuroraAPI {
         }
     }
 
+    /// Puts a book from the catalog on one of your shelves. New to your library, it goes on Want
+    /// to read; one you have already stays where it is. Returns your copy's id.
+    func addToCollection(_ collectionId: UUID, candidate: BookCandidate) async throws -> UUID {
+        let bookId = try await upsertBook(candidate)
+        try await shelve(bookId: bookId, status: "want_to_read", pages: candidate.pageCount, via: .search)
+        struct Copy: Decodable { let id: UUID }
+        let copy: Copy = try await client
+            .from("user_books")
+            .select("id")
+            .eq("user_id", value: try await currentUserId().uuidString)
+            .eq("book_id", value: bookId.uuidString)
+            .single()
+            .execute()
+            .value
+        try await setOnCollection(collectionId, entryId: copy.id, on: true)
+        return copy.id
+    }
+
     /// A friend's whole shelf as their profile shows it (empty when it isn't shared with the
     /// reader). profile_shelf() blanks the dates when the owner hides them from others.
     func friendShelf(userId: UUID) async throws -> [FriendShelfEntry] {

@@ -21,12 +21,23 @@ final class TabReturnTests: XCTestCase {
         XCTAssertNil(way.origin, "Social was opened from the tab bar this time")
     }
 
-    func testNoneForALinkWithinTheTabOrToSearch() {
+    func testNoneForALinkWithinTheTab() {
         var way = TabReturn()
         way.followed(from: .social, to: .social)
         XCTAssertNil(way.origin)
-        way.followed(from: .home, to: .search)
-        XCTAssertNil(way.origin)
+    }
+
+    func testASearchOpenedFromTheLibraryGoesBackThere() {
+        var way = TabReturn()
+        way.followed(from: .shelf, to: .search)
+        way.showing(.search)
+        XCTAssertEqual(way.origin, .shelf)
+        // "Search everything for…" asked for again while Search shows.
+        way.followed(from: .search, to: .search)
+        XCTAssertEqual(way.origin, .shelf)
+        way.showing(.home)
+        way.showing(.search)
+        XCTAssertNil(way.origin, "Search was opened from its own tab this time")
     }
 
     func testALinkOnTheTabItLedToStartsAgain() {

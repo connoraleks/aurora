@@ -395,11 +395,12 @@ enum ShowcaseFixtures {
                        ["user_book_id": s(ePines), "added_at": ago(minutes: 6000), "position": 1],
                        ["user_book_id": s(eRivers), "added_at": ago(minutes: 5000), "position": 2]]],
         ]
-        // Clubmates' copies of the club book (the race line and member progress).
+        // Clubmates' copies of the club book (the race line and member progress). With
+        // `-showcaseHome neck`, two have finished and one is right behind Sam.
         t["user_books"]! += [
-            entry(id(211), user: priya, book: lantern, status: "reading", format: "ebook", percent: 55, updated: 30),
-            entry(id(212), user: leo, book: lantern, status: "reading", format: "physical", percent: 38, updated: 200),
-            entry(id(213), user: ana, book: lantern, status: "reading", format: "audiobook", percent: 71, updated: 500),
+            entry(id(211), user: priya, book: lantern, status: neck ? "finished" : "reading", format: "ebook", percent: neck ? 100 : 55, updated: 30),
+            entry(id(212), user: leo, book: lantern, status: "reading", format: "physical", percent: neck ? 41 : 38, updated: 200),
+            entry(id(213), user: ana, book: lantern, status: neck ? "finished" : "reading", format: "audiobook", percent: neck ? 100 : 71, updated: 500),
             // Friends' copies of other books, for the book page's "With your people".
             entry(id(214), user: priya, book: pines, status: "finished", format: "ebook", percent: 100, rating: 9, finished: day(-14),
                   review: "The last hundred pages are a sprint. I read them standing up in the kitchen.", moods: ["tense", "mysterious"], updated: 60 * 24 * 14),
@@ -573,6 +574,8 @@ enum ShowcaseFixtures {
     // MARK: RPCs
 
     static var clubAdmin: Bool { Showcase.homeState.contains("clubadmin") }
+    /// `-showcaseHome neck`: members at the same place in the club's book, for the race line.
+    static var neck: Bool { Showcase.homeState.contains("neck") }
     /// `-showcaseHome sociable`: a league under way, a club goal, wishlists brought to the club,
     /// and Leo's favorite authors, for layout checks of the screens that list them.
     static var sociable: Bool { Showcase.homeState.contains("sociable") }
@@ -768,7 +771,10 @@ enum ShowcaseFixtures {
         case "visit_discussion":
             return [["new_since": ago(minutes: 60 * 30), "unlocked_from": 30]]
         case "club_race":
-            return [(me, 42.0, "reading", 30.0), (priya, 55, "reading", 41), (leo, 38, "reading", 22), (ana, 71, "reading", 60)].map {
+            let places: [(UUID, Double, String, Double)] = neck
+                ? [(me, 42, "reading", 30), (priya, 100, "finished", 41), (leo, 41, "reading", 22), (ana, 100, "finished", 60)]
+                : [(me, 42, "reading", 30), (priya, 55, "reading", 41), (leo, 38, "reading", 22), (ana, 71, "reading", 60)]
+            return places.map {
                 ["user_id": s($0.0), "progress_percent": $0.1, "status": $0.2, "week_ago_percent": $0.3] as [String: Any]
             }
         case "club_leaderboard":
@@ -1679,6 +1685,31 @@ enum ShowcaseFixtures {
             }
             return []
         }
+        // A new book goes into the library, and one put on a shelf or taken off it shows there.
+        if table == "user_books", method == "POST", let row = (body as? [String: Any]) ?? (body as? [[String: Any]])?.first,
+           let bookId = (row["book_id"] as? String)?.lowercased(),
+           let new = store["books"]?.first(where: { ($0["id"] as? String)?.lowercased() == bookId }) {
+            let has = store["user_books"]?.contains { ($0["user_id"] as? String) == s(me) && ($0["book_id"] as? String)?.lowercased() == bookId } == true
+            if !has {
+                var copy = entry(UUID(), book: lantern, status: row["status"] as? String ?? "want_to_read", format: "physical", percent: 0, updated: 0)
+                copy["book_id"] = bookId
+                copy["book"] = book(lantern).merging(new) { _, its in its }
+                store["user_books", default: []].insert(copy, at: 0)
+            }
+            return []
+        }
+        if table == "collection_books" {
+            func filter(_ name: String) -> String { (filters.first { $0.name == name }?.value ?? "").replacingOccurrences(of: "eq.", with: "").lowercased() }
+            let row = (body as? [String: Any]) ?? (body as? [[String: Any]])?.first
+            let shelf = (row?["collection_id"] as? String)?.lowercased() ?? filter("collection_id")
+            let copy = (row?["user_book_id"] as? String)?.lowercased() ?? filter("user_book_id")
+            guard let i = store["collections"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == shelf }) else { return [] }
+            var held = store["collections"]![i]["books"] as? [[String: Any]] ?? []
+            held.removeAll { ($0["user_book_id"] as? String)?.lowercased() == copy }
+            if method == "POST" { held.append(["user_book_id": copy, "added_at": ago(minutes: 0), "position": held.count]) }
+            store["collections"]![i]["books"] = held
+            return []
+        }
         // What Sam posts in a discussion and how Sam votes, there when the page reloads.
         if table == "comments", method == "POST", var row = body as? [String: Any] {
             row.merge([
@@ -1689,7 +1720,7 @@ enum ShowcaseFixtures {
             store["comments", default: []].append(row)
             return []
         }
-        // A shelf Sam makes, and what goes on it. The app asks for the new shelf's id back.
+        // A shelf Sam makes (what goes on it: above). The app asks for the new shelf's id back.
         if table == "collections", method == "POST", let row = body as? [String: Any] {
             let made = row.merging([
                 "id": s(UUID()), "user_id": s(me), "description": NSNull(), "position": store["collections"]?.count ?? 0,
@@ -1697,12 +1728,6 @@ enum ShowcaseFixtures {
             ] as [String: Any]) { sent, _ in sent }
             store["collections", default: []].append(made)
             return [made]
-        }
-        if table == "collection_books", method == "POST", let row = body as? [String: Any], let shelf = row["collection_id"] as? String,
-           let i = store["collections"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == shelf.lowercased() }) {
-            let books = store["collections"]![i]["books"] as? [[String: Any]] ?? []
-            store["collections"]![i]["books"] = books + [["user_book_id": row["user_book_id"] ?? NSNull(), "added_at": ago(minutes: 0), "position": books.count] as [String: Any]]
-            return []
         }
         if table == "round_ballots", method == "POST", var row = body as? [String: Any] {
             row["user_id"] = s(me)

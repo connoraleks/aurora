@@ -9,6 +9,7 @@ import { stackName, validateShelfName, type BookcaseEntry } from "@/domain/bookc
 import { FORMATS } from "@/domain/settings";
 import { fillLibraryGenres } from "@/lib/genre-catch-up";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { addToWantToReadAction } from "./discover/actions";
 
 export interface ShelfFormState {
   error?: string;
@@ -164,6 +165,33 @@ export async function addBooksToShelfAction(formData: FormData): Promise<{ ok: b
     .upsert(entryIds.map((id) => ({ collection_id: shelfId, user_book_id: id })), { ignoreDuplicates: true });
   refresh();
   return { ok: !error };
+}
+
+/** Take books off one of your shelves. They stay in your library. */
+export async function takeOffShelfAction(formData: FormData): Promise<{ ok: boolean }> {
+  const entryIds = ids(formData);
+  const shelfId = z.uuid().parse(formData.get("shelfId"));
+  const supabase = await createClient();
+  const { error } = await supabase.from("collection_books").delete().eq("collection_id", shelfId).in("user_book_id", entryIds);
+  refresh();
+  return { ok: !error };
+}
+
+/**
+ * A book found in the catalog, straight onto one of your shelves. One that's new to your library
+ * goes on Want to read; one you have already stays where it is. Returns your copy's id.
+ */
+export async function addCandidateToShelfAction(formData: FormData): Promise<{ entryId: string | null }> {
+  const shelfId = z.uuid().parse(formData.get("shelfId"));
+  const viewer = await getViewer();
+  const bookId = viewer && (await addToWantToReadAction(formData));
+  if (!viewer || !bookId) return { entryId: null };
+  const supabase = await createClient();
+  const { data: copy } = await supabase.from("user_books").select("id").eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle();
+  if (!copy) return { entryId: null };
+  const { error } = await supabase.from("collection_books").upsert({ collection_id: shelfId, user_book_id: copy.id }, { ignoreDuplicates: true });
+  refresh(bookId);
+  return { entryId: error ? null : (copy.id as string) };
 }
 
 /** Take several books out of your library, with their history, ratings and reviews. */

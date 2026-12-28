@@ -1,15 +1,17 @@
 import SwiftUI
 
 /// Which tab the reader was on when a link in the app took them to another one (Home's "See all
-/// 3 clubs", a tag on a book's page), so the tab it led to can offer an arrow back to it. Only
-/// while that tab shows: leaving it, however it's left, is the end of it.
+/// 3 clubs", a tag on a book's page, "Add a book" in the Library), so the tab it led to can offer
+/// an arrow back to it. Canceling the search goes back too (SearchView). Only while that tab
+/// shows: leaving it, however it's left, is the end of it.
 struct TabReturn: Equatable {
     private(set) var origin: MainTabView.Tab?
     private var destination: MainTabView.Tab?
 
-    /// A link moved the reader from one tab to another. Search has its own way back.
+    /// A link moved the reader from one tab to another. One that stays on the tab leaves the way
+    /// back as it was.
     mutating func followed(from: MainTabView.Tab, to: MainTabView.Tab) {
-        guard from != to, to != .search else { return }
+        guard from != to else { return }
         origin = from
         destination = to
     }
