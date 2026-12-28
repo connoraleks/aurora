@@ -128,8 +128,8 @@ struct LogProgressSheet: View {
                     .pickerStyle(.segmented)
                 }
 
-                // Save asking for a format says so here, with the choice still on screen.
-                if format == nil { FormErrorSection(error) }
+                // Up here, so that when Save asks for a format the choice is still on screen.
+                FormErrorSection(error)
 
                 if format == .audiobook { screenshotSection }
 
@@ -170,7 +170,6 @@ struct LogProgressSheet: View {
                 } footer: {
                     Text("Your clubs see discussion up to this point.")
                 }
-                if format != nil { FormErrorSection(error) }
                 if entry.status != "finished" {
                     Section {
                         AccentButton("I finished the book", systemImage: "checkmark.circle", action: finish)
