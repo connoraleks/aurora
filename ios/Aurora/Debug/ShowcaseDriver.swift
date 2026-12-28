@@ -82,6 +82,9 @@ enum ShowcaseDriver {
         case "log":
             return [.wait(2.2), .tap("Log"), .wait(1.3), .tap("Page"), .wait(0.8),
                     .tap("Add 10 pages"), .wait(0.7), .tap("Add 10 pages"), .wait(1), .tap("Save"), .wait(3)]
+        // With `-showcaseHome noformat`: Save asks how it's read.
+        case "log-asks":
+            return [.wait(3), .tap("Save"), .wait(1.5)]
         case "reader":
             return [.wait(2.5), .turnPage, .wait(1.5), .turnPage, .wait(1.5), .turnPage, .wait(2)]
         // Search inside the book (`-readerSearch <words>` opens the sheet with them): pick the

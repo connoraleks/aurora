@@ -118,12 +118,18 @@ struct LogProgressSheet: View {
                         ForEach(ReadingFormat.allCases) { Text($0.label).tag(ReadingFormat?.some($0)) }
                     }
                     .pickerStyle(.segmented)
-                    .onChange(of: format) { _, new in mode = Self.defaultMode(new) }
+                    .onChange(of: format) { _, new in
+                        mode = Self.defaultMode(new)
+                        error = nil
+                    }
                     Picker("Log by", selection: $mode) {
                         ForEach(modes) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 }
+
+                // Save asking for a format says so here, with the choice still on screen.
+                if format == nil { FormErrorSection(error) }
 
                 if format == .audiobook { screenshotSection }
 
@@ -164,7 +170,7 @@ struct LogProgressSheet: View {
                 } footer: {
                     Text("Your clubs see discussion up to this point.")
                 }
-                FormErrorSection(error)
+                if format != nil { FormErrorSection(error) }
                 if entry.status != "finished" {
                     Section {
                         AccentButton("I finished the book", systemImage: "checkmark.circle", action: finish)

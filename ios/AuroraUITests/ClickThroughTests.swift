@@ -321,6 +321,21 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("Set 2 books to Audiobook").waitForExistence(timeout: 20), "the books weren't set")
     }
 
+    func testLoggingAsksHowItIsReadInsteadOfGuessing() {
+        open("log", ["-showcaseHome", "noformat"])
+        let paper = app.buttons["Paper"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 40))
+        for format in ["Paper", "Ebook", "Audiobook"] {
+            XCTAssertFalse(app.buttons[format].firstMatch.isSelected, "\(format) was picked for the reader")
+        }
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(text("Pick Paper, Ebook or Audiobook first.").waitForExistence(timeout: 20), "Save didn't ask")
+        keepPicture("log-asks")
+        app.buttons["Ebook"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Ebook"].firstMatch.isSelected)
+        XCTAssertFalse(text("Pick Paper, Ebook or Audiobook first.").exists, "it still asks after a pick")
+    }
+
     func testAddAMissingBookOfASeries() {
         open("library", ["-showcaseSpines", "-library.arrange", "series.mine.0"])
         let add = app.buttons["Add Endymion"].firstMatch
