@@ -264,14 +264,17 @@ struct ClubSettingsView: View {
                     }
                     Text(RoomWords.keepsakesHint).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
                 }
-                AccentButton(working ? "Saving…" : RoomWords.save) { saveRoom(room) }.disabled(working)
+                // Beside the button, not under the section: that is off the screen when Decorate opens here.
+                HStack(spacing: 12) {
+                    AccentButton(working ? "Saving…" : RoomWords.save) { saveRoom(room) }.disabled(working)
+                    Spacer(minLength: 0)
+                    if savedRoom == room { Text("Saved.").font(.footnote).foregroundStyle(Theme.inkMuted) }
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
         } header: {
             Text(RoomWords.room)
-        } footer: {
-            if savedRoom != nil, savedRoom == room { Text("Saved.") }
         }
     }
 
