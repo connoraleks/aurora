@@ -277,8 +277,10 @@ struct PushAskCard: View {
                     .foregroundStyle(Theme.inkMuted)
                 // At the largest text sizes the two pills side by side squeeze into circles and cut the label.
                 AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout())) {
-                    Button("Turn on notifications") { Task { await push.request() } }
+                    // Short, so it's whole beside "Don't ask again" on the folded Duo.
+                    Button("Turn on") { Task { await push.request() } }
                         .buttonStyle(PillButtonStyle(fullWidth: typeSize.isAccessibilitySize))
+                        .accessibilityLabel("Turn on notifications")
                     // The second time is the last, and its way out says so.
                     Button(push.asksForTheLastTime ? "Don't ask again" : "Not now") { Motion.run { push.notNow() } }
                         .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: typeSize.isAccessibilitySize))
