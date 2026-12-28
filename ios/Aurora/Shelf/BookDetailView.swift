@@ -1374,6 +1374,17 @@ private struct BookChaptersScreen: View {
     }
 }
 
+/// A mood to pick. `.plain` fades a button that's off in its own way, too faint to read on Night.
+private struct MoodStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : Theme.fadedOpacity(scheme)))
+    }
+}
+
 /// Rate, pick moods and pace, and write a review.
 struct ReviewSheet: View {
     let api: AuroraAPI
@@ -1382,7 +1393,6 @@ struct ReviewSheet: View {
     /// Asks the book page to remove the whole book, after this sheet closes.
     var onRemoveBook: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
     @State private var confirmClear = false
     @State private var rating: Int
     @State private var review: String
@@ -1427,9 +1437,8 @@ struct ReviewSheet: View {
                                     .padding(.horizontal, 12).padding(.vertical, 6)
                                     .background(Capsule().fill(on ? Theme.primary : Theme.surfaceSunken))
                                     .foregroundStyle(on ? Theme.primaryInk : Theme.ink)
-                                    .opacity(full ? Theme.fadedOpacity(scheme) : 1)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MoodStyle())
                             .disabled(full)
                             .accessibilityAddTraits(on ? .isSelected : [])
                         }

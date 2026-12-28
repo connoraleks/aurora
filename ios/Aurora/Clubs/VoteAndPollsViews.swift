@@ -288,7 +288,7 @@ struct VoteView: View {
                 if let n = byId[id] {
                     HStack(spacing: 10) {
                         Text("\(index + 1)").font(.headline.monospacedDigit()).foregroundStyle(index == 0 ? Theme.accent : Theme.inkFaint).frame(width: 22)
-                        NominationLabel(nomination: n, compact: true)
+                        NominationLabel(nomination: n, compact: true).padding(.vertical, 8)
                         // The arrows one over the other: three in a row left a folded screen no room for the names.
                         HStack(spacing: 0) {
                             VStack(spacing: 0) {
