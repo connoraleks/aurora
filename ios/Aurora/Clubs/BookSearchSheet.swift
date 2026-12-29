@@ -169,7 +169,7 @@ struct BookSearchSheet: View {
             if !results.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(results) { c in
-                        Button { picked = c } label: { CandidateRow(candidate: c) }
+                        Button { picked = c } label: { CandidateChoice(candidate: c) }
                             .buttonStyle(.plain)
                         if c.id != results.last?.id { RowDivider() }
                     }
@@ -408,7 +408,7 @@ struct BookSearchSheet: View {
 
     private func placement(_ c: BookCandidate) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            CandidateRow(candidate: c, large: true)
+            CandidateChoice(candidate: c, large: true)
             placementControls
         }
     }
@@ -589,7 +589,7 @@ private struct ComicIssueRow: View {
     }
 }
 
-private struct CandidateRow: View {
+private struct CandidateChoice: View {
     let candidate: BookCandidate
     var large = false
 
