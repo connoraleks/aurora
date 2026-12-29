@@ -119,7 +119,7 @@ internal fun SubPage(
  */
 @Composable
 internal fun LongPage(
-    back: (() -> Unit)?, title: String? = null, width: Dp = 900.dp, list: LazyListState = rememberLazyListState(),
+    back: (() -> Unit)?, title: String? = null, width: Dp = 900.dp, list: LazyListState = rememberLazyListState(), gap: Dp = 24.dp,
     again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, content: LazyListScope.(width: Dp) -> Unit,
 ) = Frame(back, again, end) {
     val room = LocalPageRoom.current
@@ -132,7 +132,7 @@ internal fun LongPage(
         LazyColumn(
             Modifier.fillMaxSize(), list,
             PaddingValues(start = start + side, end = end + side, top = room.calculateTopPadding() + if (back == null) 20.dp else 4.dp, bottom = room.calculateBottomPadding() + 40.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             if (back != null) item("title") { PageName(title) }
             content(across)

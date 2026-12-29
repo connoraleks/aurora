@@ -34,6 +34,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
@@ -421,6 +422,50 @@ class BookPageTest {
     }
 
     // More
+
+    private fun issue(position: Double? = 12.0) {
+        have(copy("reading", 0.0, kind = Comics.ISSUE))
+        service.book = BookRow("book-c1", "Saga (2012) #12", comicKind = Comics.ISSUE, metronSeriesId = "33", seriesName = "Saga (2012)", seriesPosition = position)
+    }
+    private val through get() = page.onNode(hasSetTextAction() and hasText("Read through issue"))
+
+    @Test fun `the issues before this one can be marked read`() {
+        issue()
+        service.marked = 11
+        show(waitFor = "Catch up on the run")
+        through.inView().assert(hasText("11"))
+        page.everyTargetIsBigEnough()
+        button("Mark read").inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); notes.now.value != null }
+        assertTrue("addSeries 33 finished 11.0 null" in service.asked)
+        assertEquals("Marked 11 issues read.", notes.now.value?.text)
+    }
+
+    @Test fun `through any issue, on a day`() {
+        issue(1.0)
+        show(waitFor = "Catch up on the run")
+        page.onNode(hasText("Mark read")).inView().assertIsNotEnabled()
+        through.inView().performTextReplacement("7,5")
+        switch("On a date").inView().performClick()
+        button("Mark read").inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "addSeries 33 finished 7.5 ${LocalDate.now()}" in service.asked }
+    }
+
+    @Test fun `issues that weren't marked say so`() {
+        issue()
+        service.before = { if (it.startsWith("addSeries")) throw BackendError(500, "", "") }
+        show(waitFor = "Catch up on the run")
+        button("Mark read").inView().performClick()
+        appears("Couldn't mark those issues read.", inside = true)
+    }
+
+    @Test fun `only an issue of a series that's yours has a run to catch up on`() {
+        issue()
+        service.book = service.book!!.copy(metronSeriesId = null)
+        show()
+        page.waitUntil(5_000) { page.waitForIdle(); service.asked.any { it.startsWith("book ") } }
+        isGone("Catch up on the run")
+    }
 
     @Test fun `private and the spoiler shield are switches that say what they do`() {
         show()

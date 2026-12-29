@@ -17,7 +17,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -33,7 +35,9 @@ import java.time.LocalDateTime
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.ComicPage
 import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.FoundComics
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.SavedCopies
@@ -41,6 +45,8 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
+import live.bookworms.rules.ComicIssue
+import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
@@ -201,6 +207,27 @@ class MainScreenTest {
         assertEquals(BookKey("cat-Emma"), places.stack(Tab.Search).last())
         back()
         page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasSetTextAction() and hasText("emma")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `a comic's series opens its page, and an issue you name its sheet`() {
+        val issue = ComicIssue("m12", "33", "Saga (2012)", "12", 12.0, "Saga (2012) #12", kind = "issue")
+        service.foundComics = { FoundComics(listOf(ComicSeries("33", "Saga (2012)", kind = "issue")), listOf(issue)) }
+        service.issues = listOf(ComicPage(listOf(issue, issue.copy(metronId = "m13", title = "Saga (2012) #13"))))
+        show()
+        tab("Search").performClick()
+        page.onNode(hasSetTextAction()).performTextInput("saga 12")
+        page.onNode(isSelectable() and hasText("Comics")).performClick()
+        page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText("Saga (2012) #12")).fetchSemanticsNodes().isNotEmpty() }
+        button("Saga (2012) #12").performClick()
+        appears("Single issue")
+        button("Add").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "addComic m12" in service.asked }
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("Single issue")).fetchSemanticsNodes().isEmpty() }
+        appears("Added to Reading now")
+        page.onNode(hasClickAction() and hasTextExactly("Saga (2012)")).performClick()
+        appears("Add the whole series")
+        back()
+        appears("saga 12")
     }
 
     private fun suggested(title: String, id: String? = null) = Suggestion(title, id, FoundBook(title, authors = listOf("Ana Writer"), openLibraryId = title), "Because")

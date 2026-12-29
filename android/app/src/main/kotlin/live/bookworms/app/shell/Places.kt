@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.MoreLike
 import live.bookworms.rules.Author
+import live.bookworms.rules.ComicSeries
 
 enum class Tab { Home, Library, Social, You, Search }
 
@@ -57,6 +58,11 @@ data class MoreLikeKey(val title: String, val authors: List<String>, val likeId:
 
     val like get() = MoreLike(title, authors, likeId, openLibraryId)
 }
+
+/** A comic's run, as the search found it. */
+@Serializable
+@SerialName("series")
+data class SeriesKey(val series: ComicSeries) : OpenedPage
 
 /** Every book award. */
 @Serializable

@@ -131,7 +131,11 @@ internal fun AuthorLine(author: Author, open: () -> Unit) = OpenRow(author.name,
 internal fun SeriesLine(series: ComicSeries, open: () -> Unit) = OpenRow(series.name, listOf(Comics.seriesLine(series)), open)
 
 @Composable
-internal fun IssueLine(issue: ComicIssue, open: () -> Unit) = OpenRow(issue.title, listOfNotNull(issue.seriesName, issue.storeDate ?: issue.publishedYear?.toString()), open)
+internal fun IssueLine(issue: ComicIssue, inTrade: String? = null, open: () -> Unit) =
+    OpenRow(issue.title, issue.facts, open, strong = inTrade?.let { "In your $it" }) { Cover(issue.title, emptyList(), issue.coverUrl) }
+
+/** Its series, and when it came out. */
+internal val ComicIssue.facts: List<String> get() = listOfNotNull(seriesName, storeDate ?: publishedYear?.toString())
 
 internal val SearchPlace.icon: Int
     get() = when (this) {

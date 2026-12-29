@@ -81,9 +81,13 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.pick.PickVoteModel
 import live.bookworms.app.pick.PickVotePage
+import live.bookworms.app.search.ComicSheet
+import live.bookworms.app.search.IssueSaver
 import live.bookworms.app.search.SearchDoors
 import live.bookworms.app.search.SearchModel
 import live.bookworms.app.search.SearchScreen
+import live.bookworms.app.search.SeriesModel
+import live.bookworms.app.search.SeriesPage
 import live.bookworms.app.timer.StoppedLog
 import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
@@ -124,6 +128,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     }
     val timed by timer.now.collectAsStateWithLifecycle()
     var stopped by rememberSaveable { mutableStateOf<Stopped?>(null) }
+    /** An issue that was found by its number. */
+    var comic by rememberSaveable(stateSaver = IssueSaver) { mutableStateOf(null) }
 
     val foot = bars.calculateBottomPadding() + if (wide) 0.dp else BarHeight + 6.dp
     // The timer's height grows with the text.
@@ -147,7 +153,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
-                        SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = {}, issue = {}, place = {
+                        SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
                             when (it) {
                                 SearchPlace.Discover -> places.discover()
                                 SearchPlace.Awards -> places.open(AwardsKey)
@@ -167,6 +173,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
+                    is SeriesKey -> SeriesPage(viewModel { SeriesModel(backend, opened.series) }, adding, actions.notes) { places.back() }
                     AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
                     is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
@@ -184,6 +191,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))
         FinishOverlay(actions.notes)
     }
+    comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
     stopped?.let { (id, minutes) ->
         CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }

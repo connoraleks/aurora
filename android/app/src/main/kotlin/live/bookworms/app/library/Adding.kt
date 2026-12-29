@@ -13,6 +13,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CopyChange
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.ComicIssue
+import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SearchMatch
@@ -53,7 +54,21 @@ class Adding(
         tried(issue.title) {
             val added = backend.addComic(issue)
             ids.update { it + (issue.key to added.bookId) }
-            place(added.bookId, status, added.pageCount) { added.collects?.let { Comics.collectsAdded(it.read, it.total) } }
+            place(added.bookId, status, added.pageCount) { added.collects?.let { Comics.collectsAdded(it.read, it.total) } ?: "Added to ${SearchMatch.statusLabel(status)}" }
+        }
+    }
+
+    /** All of a comic's run, or what comes up to its issue [through]: wanted, or read on [day] (YYYY-MM-DD). What's in your library already stays as it is. */
+    suspend fun addSeries(series: ComicSeries, status: String, through: Double? = null, day: String? = null): Outcome = once(series.key) {
+        try {
+            val added = backend.addSeries(series, status, through, day)
+            shelf.refresh()
+            actions.notes.show(if (added == 0 && through != null) "You'd already read all of those." else Comics.addedMessage(added, status, series.kind))
+            Outcome.Saved
+        } catch (e: BackendError) {
+            // Some of it may be in. Asking again does the rest.
+            if (e.isUnsure) shelf.refresh()
+            Outcome.Failed(e.forReader ?: "${if (through == null) "Couldn't add that series." else "Couldn't mark those issues read."} ${BookActions.reason(e)}")
         }
     }
 
@@ -149,3 +164,5 @@ class Adding(
 val FoundBook.key: String get() = bookId ?: isbn13 ?: openLibraryId ?: googleBooksId ?: (title + "|" + authors.joinToString())
 
 private val ComicIssue.key: String get() = "comic $metronId"
+
+internal val ComicSeries.key: String get() = "series $metronSeriesId"

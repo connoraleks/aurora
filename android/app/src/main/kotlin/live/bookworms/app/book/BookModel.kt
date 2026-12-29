@@ -31,6 +31,7 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.ShelfState
+import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.GetACopy
@@ -74,6 +75,9 @@ data class BookState(
     val authors: List<String> get() = copy?.book?.authors ?: book?.authors.orEmpty()
     val coverUrl: String? get() = copy?.coverUrl ?: book?.coverUrl
     val comicKind: String? get() = copy?.book?.comicKind ?: book?.comicKind
+
+    /** The run an issue of yours is from. */
+    val run: ComicSeries? get() = book?.run { if (copy != null && isIssue && metronSeriesId != null && seriesName != null) ComicSeries(metronSeriesId, seriesName, kind = Comics.ISSUE) else null }
 
     /** A single comic issue is read, not finished, and nobody times it. */
     val isIssue: Boolean get() = comicKind == Comics.ISSUE

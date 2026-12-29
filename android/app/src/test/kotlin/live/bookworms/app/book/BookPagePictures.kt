@@ -119,6 +119,17 @@ class BookPagePictures {
         draw("book-offline", "Couldn't load the rest of this book.")
     }
 
+    @Test fun `an issue, and the run it's from`() {
+        have("reading", 0.0, "Tidebreakers (2019) #12") { it.copy(book = it.book.copy(comicKind = Comics.ISSUE)) }
+        service.book = service.book!!.copy(comicKind = Comics.ISSUE, metronSeriesId = "33", seriesName = "Tidebreakers (2019)", seriesPosition = 12.0)
+        draw("book-run", "Catch up on the run") {
+            // Clear of the tabs before the tap.
+            onNode(hasText("More")).performScrollTo()
+            onNode(hasText("On a date")).performClick()
+            onNode(hasText("Mark read")).performScrollTo()
+        }
+    }
+
     @Test fun `where to get one you want`() {
         have("want_to_read", 0.0)
         val link = { id: String, name: String, mark: String, detail: String, tag: String, tone: String -> GetACopy.Link(id, name, mark, detail, "https://$id.example/", tag, tone) }

@@ -14,6 +14,7 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.rules.ComicIssue
+import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -176,7 +177,7 @@ class AddingTest {
     @Test fun `an issue goes in like a book`() = opened {
         assertEquals(Outcome.Saved, adding.addIssue(saga, "want_to_read"))
         assertEquals(listOf("addComic 7", "shelve comic-7 want_to_read null"), service.asked.take(2))
-        assertNull(notes.now.value)
+        assertEquals("Added to Want to read", notes.now.value?.text)
     }
 
     @Test fun `a volume whose issues you read says so`() = opened {
@@ -188,5 +189,33 @@ class AddingTest {
     @Test fun `the website's own sentence about a comic reaches you`() = opened {
         service.before = { if (it.startsWith("addComic")) throw BackendError(503, "website", "", forReader = "The comic database is busy.") }
         assertEquals(Outcome.Failed("The comic database is busy."), adding.addIssue(saga, "reading"))
+    }
+
+    private val run = ComicSeries("33", "Saga (2012)", kind = "issue")
+
+    @Test fun `a whole series goes in at once, and your library has it then`() = opened {
+        service.marked = 54
+        service.after = { if (it.startsWith("addSeries")) service.books += row("Saga 1", "finished", id = "c7") }
+        assertEquals(Outcome.Saved, adding.addSeries(run, "finished", day = "2026-12-01"))
+        assertEquals("addSeries 33 finished null 2026-12-01", service.asked.first())
+        assertEquals("Marked 54 issues read.", notes.now.value?.text)
+        assertEquals("finished", shelf.row("c7")?.status)
+    }
+
+    @Test fun `the issues before one of yours`() = opened {
+        adding.addSeries(run, "finished", through = 11.0)
+        assertEquals("addSeries 33 finished 11.0 null", service.asked.first())
+        assertEquals("You'd already read all of those.", notes.now.value?.text)
+    }
+
+    @Test fun `a lost answer about a series is a failure, with what did go in`() = opened {
+        service.after = {
+            if (it.startsWith("addSeries")) {
+                service.books += row("Saga 1", "finished", id = "c7")
+                throw lost
+            }
+        }
+        assertTrue((adding.addSeries(run, "finished") as Outcome.Failed).words.startsWith("Couldn't add that series."))
+        assertEquals("finished", shelf.row("c7")?.status)
     }
 }

@@ -179,7 +179,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                             BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
                             BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
                             BookState.Page.Shown -> Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, timer, doing, add, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) { scope.launch { model.reload() } }
+                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, adding, timer, doing, add, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) { scope.launch { model.reload() } }
                                 // Comics have their series.
                                 if (state.title.isNotEmpty() && state.comicKind == null) alike(MoreLike(state.title, state.authors, model.bookId))
                             }
@@ -221,7 +221,7 @@ private val BAR = 56.dp
 @Composable
 private fun Cards(
     state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
-    actions: BookActions, timer: TimerModel, doing: Doing, add: @Composable () -> Unit, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
+    actions: BookActions, adding: Adding, timer: TimerModel, doing: Doing, add: @Composable () -> Unit, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
 ) {
     var summary by rememberSaveable { mutableStateOf(false) }
     var readers by rememberSaveable { mutableStateOf(false) }
@@ -273,7 +273,14 @@ private fun Cards(
     val more = @Composable { modifier: Modifier ->
         state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, doing.say, modifier) } ?: Unit
     }
-    val people: (@Composable () -> Unit)? = if (state.reviews.isEmpty()) null else ({ ReaderReviews(state.reviews, { report(it.user.id) }) })
+    val run = state.run
+    // What others say, and an issue's series.
+    val people: (@Composable () -> Unit)? = if (state.reviews.isEmpty() && run == null) null else ({
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (state.reviews.isNotEmpty()) ReaderReviews(state.reviews, { report(it.user.id) })
+            if (run != null) ComicCard(run, state.book?.seriesPosition, adding)
+        }
+    })
     val gap = Arrangement.spacedBy(16.dp)
     when (layout) {
         BookPageLayout.Single -> Column(verticalArrangement = gap) {
