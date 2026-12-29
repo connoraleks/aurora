@@ -63,6 +63,25 @@ test("say how several books were read, and Undo", async ({ reader }) => {
   }).toPass({ timeout: 20_000 });
 });
 
+test("move several books at once, and Undo puts each back", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  await addToLibrary(page, "The Lantern Keeper");
+  await addToLibrary(page, "The Salt Road");
+  await page.goto("/shelf");
+  const section = (name: string) => page.locator("section").filter({ has: page.getByRole("heading", { name }) }).locator("[data-tile]");
+  await expect(section("Reading now")).toHaveCount(2);
+  await selectBooks(page);
+  await tiles(page).nth(0).getByRole("link").first().click();
+  await tiles(page).nth(1).getByRole("link").first().click();
+  await page.getByLabel("Move to").selectOption("Want to read");
+  await expect(page.getByText("Moved 2 books to Want to read")).toBeVisible();
+  await expect(section("Want to read")).toHaveCount(2);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(section("Reading now")).toHaveCount(2);
+  await page.reload();
+  await expect(section("Reading now")).toHaveCount(2);
+});
+
 test("make a shelf from a book's menu, with the book on it", async ({ reader }) => {
   const { page } = await reader("Robin Tester");
   await addToLibrary(page, "The Lantern Keeper");

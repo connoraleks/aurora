@@ -87,6 +87,7 @@ export async function cancelRoundAction(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("book_rounds").delete().eq("id", roundId).eq("club_id", clubId);
   revalidatePath(`/clubs/${clubId}/vote`);
+  revalidatePath(`/clubs/${clubId}`);
 }
 
 export async function withdrawNominationAction(formData: FormData) {
@@ -95,6 +96,7 @@ export async function withdrawNominationAction(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("round_nominations").delete().eq("id", nominationId);
   revalidatePath(`/clubs/${clubId}/vote`);
+  revalidatePath(`/clubs/${clubId}`);
 }
 
 const ballotSchema = z.object({
@@ -122,5 +124,6 @@ export async function castBallotAction(_prev: ActivityFormState, formData: FormD
     return { error: ballotError(error.code) };
   }
   revalidatePath(`/clubs/${parsed.data.clubId}/vote`);
+  revalidatePath(`/clubs/${parsed.data.clubId}`);
   return { ok: "Vote saved. You can change it until voting closes." };
 }

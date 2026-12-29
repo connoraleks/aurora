@@ -30,5 +30,18 @@ export interface ShelfUndo {
   point: Record<string, unknown>;
 }
 
+/** One book of a move that took several, as move_books in the database answers it, and undo_move_books takes it back. */
+export interface MovedBook {
+  id: string;
+  point: Record<string, unknown>;
+}
+
+/**
+ * How many books one move, or its Undo, names at once (MovedBook.atOnce on the iPhone): each book
+ * put on Reading now renumbers the rest of that row, so a few hundred would run into the
+ * database's time limit.
+ */
+export const MOVE_AT_ONCE = 100;
+
 export const DIDNT_SAVE = "That didn't save. Try again.";
 export const DIDNT_REMOVE = "The book wasn't removed. Try again.";

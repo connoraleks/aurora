@@ -1,5 +1,12 @@
 import { matchLibrary, MIN_QUERY, type LibraryItem } from "./search";
 
+/** A book in your library, as little of it as "Add books" needs. */
+export interface ShelfPick {
+  id: string;
+  status: string;
+  book: { title: string; authors: string[]; series_name?: string | null; cover: string | null };
+}
+
 /** How many of your books show before you type. Typing finds the rest. */
 export const PICKS_SHOWN = 30;
 

@@ -11,6 +11,21 @@ final class ShelfUndoTests: XCTestCase {
         XCTAssertEqual(ShelfUndo.text(movedTo: "did_not_finish"), "Moved to Didn't finish")
     }
 
+    func testOnlyALogToTheEndFinishesTheBook() {
+        XCTAssertFalse(ShelfUndo.finishes(logged: 10, from: "reading"))
+        XCTAssertFalse(ShelfUndo.finishes(logged: 99.9, from: "reading"))
+        XCTAssertTrue(ShelfUndo.finishes(logged: 100, from: "reading"))
+        XCTAssertTrue(ShelfUndo.finishes(logged: 100, from: "want_to_read"))
+        XCTAssertFalse(ShelfUndo.finishes(logged: 100, from: "finished"))
+    }
+
+    func testAMoveOfManyBooksIsSentInParts() {
+        let ids = (0 ..< 230).map { _ in UUID() }
+        let parts = ids.chunked(MovedBook.atOnce)
+        XCTAssertEqual(parts.map(\.count), [100, 100, 30])
+        XCTAssertEqual(parts.flatMap { $0 }, ids)
+    }
+
     func testStaysLongerWhenThereIsSomethingToTap() {
         XCTAssertGreaterThan(ShelfUndo.ticks(canUndo: true), ShelfUndo.ticks(canUndo: false))
     }

@@ -211,3 +211,74 @@ describe("undo", () => {
     expect(await shelf(id)).toMatchObject({ status: "reading", percent: "44.00" });
   });
 });
+
+type Moves = { id: string; point: unknown }[];
+const moveAll = async (ids: string[], status: string, day: string | null = null, who = reader) =>
+  (await db.as(who, (q) => q<{ m: Moves }>("select public.move_books($1, $2, $3) as m", [ids, status, day])))[0].m;
+const undoAll = (moves: Moves, who = reader) => db.as(who, (q) => q("select public.undo_move_books($1::jsonb)", [JSON.stringify(moves)]));
+
+describe("several books at once", () => {
+  it("move together, and one Undo puts every one back, in the same row", async () => {
+    const ids = [await book("reading", [10, "4 days"]), await book("reading", [20, "3 days"]), await book("reading", [30, "2 days"]), await book()];
+    const [a, b, c] = ids;
+    const [order, before] = [await row(), await Promise.all(ids.map(shelf))];
+
+    const moves = await moveAll([b, a, c], "want_to_read");
+    expect(moves.map((m) => m.id)).toEqual([b, a, c]);
+    for (const id of [a, b, c]) expect(await shelf(id)).toMatchObject({ status: "want_to_read" });
+    expect(await shelf(ids[3])).toMatchObject({ status: "reading" });
+
+    await undoAll(moves);
+    expect(await row()).toEqual(order);
+    expect((await Promise.all(ids.map(shelf))).map((s) => [s.status, s.percent])).toEqual(before.map((s) => [s.status, s.percent]));
+  });
+
+  it("move to Read on a day or on none, and come back from different places", async () => {
+    const [read, wanted] = [await book("reading", [44, "2 days"]), await book("want_to_read")];
+    const moves = await moveAll([read, wanted], "finished", "2024-05-01");
+    for (const id of [read, wanted]) expect(await shelf(id)).toMatchObject({ status: "finished", finished_on: "2024-05-01" });
+
+    // Dropped on "date unknown" after that: Undo brings the day back.
+    const dateless = await moveAll([read], "finished");
+    expect(await shelf(read)).toMatchObject({ status: "finished", finished_on: null });
+    await undoAll(dateless);
+    expect(await shelf(read)).toMatchObject({ status: "finished", finished_on: "2024-05-01" });
+
+    await undoAll(moves);
+    expect(await shelf(read)).toMatchObject({ status: "reading", percent: "44.00", finished_on: null });
+    expect(await shelf(wanted)).toMatchObject({ status: "want_to_read", percent: "0.00", finished_on: null });
+  });
+
+  it("bring a finish back that leaving Read dropped", async () => {
+    const id = await book("reading", [44, "2 days"], [100, "1 day"]);
+    const moves = await moveAll([id], "did_not_finish");
+    expect(await log(id)).toEqual([44]);
+    await undoAll(moves);
+    expect(await shelf(id)).toMatchObject({ status: "finished", percent: "100.00" });
+    expect(await log(id)).toEqual([44, 100]);
+  });
+
+  it("are your own only, and no more than 500", async () => {
+    const id = await book("reading", [44, "1 day"]);
+    expect(await moveAll([id], "want_to_read", null, friend)).toEqual([]);
+    expect(await shelf(id)).toMatchObject({ status: "reading" });
+    const moves = await moveAll([id], "want_to_read");
+    await expect(undoAll(moves, friend)).rejects.toThrow(/not your shelf entry/);
+    await expect(moveAll(Array(501).fill(id), "reading")).rejects.toThrow(/too many books/);
+    await expect(db.as(null, (q) => q("select public.move_books($1, 'reading')", [[id]]))).rejects.toThrow(/permission denied/);
+    await expect(db.as(null, (q) => q("select public.undo_move_books('[]')"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("the most the apps send at once, 100, go and come back well inside the database's 8 seconds", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 100; i++) ids.push(await book("want_to_read"));
+    const started = Date.now();
+    const moves = await moveAll(ids, "reading");
+    const moved = Date.now();
+    await undoAll(moves);
+    const took = { move: moved - started, undo: Date.now() - moved };
+    expect(moves).toHaveLength(100);
+    expect(took.move, JSON.stringify(took)).toBeLessThan(6000);
+    expect(took.undo, JSON.stringify(took)).toBeLessThan(6000);
+  }, 120_000);
+});

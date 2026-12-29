@@ -2145,6 +2145,15 @@ extension AuroraAPI {
             .order("created_at", ascending: false).limit(20).execute().value
     }
 
+    /// The round open in a club, with your ballot and nominations in it: the Vote tile.
+    func openRound(clubId: UUID) async throws -> ClubHub.Round? {
+        let me = try await currentUserId()
+        let rounds: [ClubHub.Round] = try await client.from("book_rounds").select(Reads.roundTurnColumns)
+            .eq("club_id", value: clubId.uuidString).neq("status", value: "closed").eq("nominations.nominated_by", value: me.uuidString)
+            .order("created_at", ascending: false).limit(1).execute().value
+        return rounds.first
+    }
+
     /// What's in one of `rounds`: its books, your ballot, and the count once it's closed.
     func roundDetail(_ round: BookRound?) async throws -> RoundDetail? {
         guard let round else { return nil }

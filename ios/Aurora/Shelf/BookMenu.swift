@@ -557,31 +557,16 @@ extension BookActions {
         let changing = entries.filter { $0.status != status }
         // On screen at once (a plain status; "Read" also needs the date the save sets).
         if status != "finished" { Motion.run { shelf?.setStatus(status, for: changing.map(\.id)) } }
-        // Every book's place and dates, for Undo; one that can't be had leaves the Undo out.
-        var points: [(UUID, AnyJSON)] = []
-        await perform(binding(\.error)) {
-            for entry in changing {
-                if let point = await self.api.shelfUndoPoint(entry.id) { points.append((entry.id, point)) }
-                if status == "finished" {
-                    // Several at once: read before, date unknown (as after an import). Each
-                    // book's page can set the real date.
-                    try await self.api.finishEarlier(shelfEntryId: entry.id, day: nil)
-                } else {
-                    try await self.api.setStatus(shelfEntryId: entry.id, status: status)
-                }
-            }
-        }
+        var moves: [MovedBook] = []
+        await perform(binding(\.error)) { moves = try await self.api.moveBooks(changing.map(\.id), to: status) }
         await shelf?.refresh()
         guard error == nil else { return }
         Haptics.success()
         let label = status == "finished" ? "Read" : Self.statusLabel(status)
         var undo: (@MainActor () async -> Void)?
-        if !points.isEmpty, points.count == changing.count {
-            undo = { [points] in
-                await perform(self.binding(\.error)) {
-                    // Last moved, first back, so each finds the shelf as it left it.
-                    for (id, point) in points.reversed() { try await self.api.undoShelfMove(id, to: point) }
-                }
+        if !moves.isEmpty {
+            undo = { [moves] in
+                await perform(self.binding(\.error)) { try await self.api.undoMoves(moves) }
                 await self.shelf?.refresh()
             }
         }

@@ -28,7 +28,7 @@ struct ClubView: View {
     @State private var goal: ClubGoalRow?
     @State private var superlatives = ClubSuperlatives.none
     @State private var polls: [Poll] = []
-    @State private var openRound: BookRound?
+    @State private var openRound: ClubHub.Round?
     @State private var pastBooks: [ClubBook] = []
     /// Unread comments and replies per club book (what keeps the Clubs badge lit).
     @State private var unread: [UUID: Int] = [:]
@@ -201,12 +201,13 @@ struct ClubView: View {
     // MARK: Tiles and members
 
     private func tiles(_ club: AuroraAPI.ClubDetail) -> [ClubTile] {
-        let vote = ClubHub.vote(status: openRound?.status)
+        let vote = ClubHub.vote(openRound)
         return [
             // Gone when an admin switched it off, and the club's books take its place.
             chat.map(chatTile) ?? ClubTile(place: .club(.books(club.id)), title: "Books", symbol: "book",
                                            status: ClubHub.books(upNext: club.upNext.first?.book.title, finished: pastBooks.count)),
-            ClubTile(place: .club(.vote(club.id)), title: "Vote", symbol: "checkmark.square", status: vote.line, badge: vote.open ? 1 : nil),
+            ClubTile(place: .club(.vote(club.id)), title: "Vote", symbol: "checkmark.square", status: vote.line,
+                     badge: vote.yourTurn ? 1 : nil, badgeLabel: vote.yourTurn ? "Your turn" : nil),
             ClubTile(place: .club(.library(club.id)), title: "Library", symbol: "books.vertical", status: ClubHub.library(count: freeBooks)),
             ClubTile(place: .club(.meetings(club.id)), title: "Meetings", symbol: "calendar",
                      status: ClubHub.meetings(next: club.meetings.first.map { ($0.startsAt, $0.timezone) })),
@@ -263,7 +264,7 @@ struct ClubView: View {
                 showsInvites = true
             }
             async let pollsTask: [Poll] = api.polls(clubId: clubId, limit: 5)
-            async let roundsTask: [BookRound] = api.rounds(clubId: clubId)
+            async let roundTask: ClubHub.Round? = api.openRound(clubId: clubId)
             async let overlapTask: [WishlistOverlap] = api.wishlistOverlap(clubId: clubId)
             async let wishlistsTask: [ClubWishlistShare] = api.clubWishlists(clubId: clubId)
             async let goalTask: ClubGoalRow? = api.clubGoal(clubId: clubId)
@@ -280,7 +281,7 @@ struct ClubView: View {
             superlatives = await superlativesTask
             unread = (try? await unreadTask) ?? [:]
             polls = (try? await pollsTask) ?? []
-            openRound = ((try? await roundsTask) ?? []).first { $0.status != "closed" }
+            openRound = (try? await roundTask) ?? nil
             overlaps = (try? await overlapTask) ?? []
             wishlists = (try? await wishlistsTask) ?? []
             chat = await chatTask
