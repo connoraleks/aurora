@@ -1,28 +1,53 @@
 import SwiftUI
 
-/// Where the vote is: Nominate, Vote, Winner, with the step it's on lit.
+/// Where the vote is: Nominate, Vote, Winner. The one that shows is lit, and the ones the round has
+/// reached can be tapped: what was nominated, how you voted. `looking` is the step looked back at;
+/// nil shows the one the round is at.
 struct VoteSteps: View {
     let status: String
+    @Binding var looking: Int?
 
     var body: some View {
-        let on = BookVote.step(status)
-        HStack(alignment: .top, spacing: 6) {
+        let at = BookVote.step(status), shown = looking ?? at
+        let row = HStack(alignment: .top, spacing: 6) {
             ForEach(Array(BookVote.steps.enumerated()), id: \.offset) { i, name in
-                VStack(alignment: .leading, spacing: 6) {
-                    Capsule()
-                        .fill(i == on ? AnyShapeStyle(Theme.accent) : i < on ? AnyShapeStyle(Theme.accent.opacity(0.5)) : AnyShapeStyle(Theme.surfaceSunken))
-                        .frame(height: 4)
-                    Text("\(i + 1) \(name)")
-                        .font(.caption.weight(i == on ? .semibold : .regular))
-                        .foregroundStyle(i == on ? Theme.accent : Theme.inkFaint)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                if at > 0, i <= at {
+                    Button { Motion.run { looking = i == at ? nil : i } } label: {
+                        step(i, name, shown: shown, at: at)
+                            // Looks the same size, but takes taps 10 pt above and below: about 44 in all.
+                            .padding(.vertical, 10)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.vertical, -10)
+                    .accessibilityLabel("Step \(i + 1), \(name)")
+                    .accessibilityAddTraits(i == shown ? .isSelected : [])
+                } else {
+                    step(i, name, shown: shown, at: at)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Step \(on + 1) of \(BookVote.steps.count): \(BookVote.steps[on])")
+        if at == 0 {
+            // Nothing to go back to yet: one thing to read.
+            row.accessibilityElement(children: .ignore)
+                .accessibilityLabel("Step 1 of \(BookVote.steps.count): \(BookVote.steps[0])")
+        } else {
+            row
+        }
+    }
+
+    private func step(_ i: Int, _ name: String, shown: Int, at: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Capsule()
+                .fill(i == shown ? AnyShapeStyle(Theme.accent) : i <= at ? AnyShapeStyle(Theme.accent.opacity(0.5)) : AnyShapeStyle(Theme.surfaceSunken))
+                .frame(height: 4)
+            Text("\(i + 1) \(name)")
+                .font(.caption.weight(i == shown ? .semibold : .regular))
+                .foregroundStyle(i == shown ? Theme.accent : i <= at ? Theme.inkMuted : Theme.inkFaint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

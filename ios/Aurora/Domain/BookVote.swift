@@ -56,9 +56,9 @@ enum BookVote {
         }
     }
 
-    /// The ballot as it shows: the order this device kept, or else the one sent (or the list as
-    /// it stands), without books that have left the round. A kept order whose books are all gone
-    /// is no order at all. Books in neither show as "Not ranked".
+    /// The ballot as it shows: the order this device kept, or else the one sent (none before a
+    /// first vote), without books that have left the round. A kept order whose books are all gone
+    /// is no order at all. Books in neither are the ones left out.
     static func ballotOrder(kept: [UUID]?, sent: [UUID], books: [UUID]) -> [UUID] {
         if let kept {
             let here = kept.filter(books.contains)
@@ -69,7 +69,7 @@ enum BookVote {
 
     /// Under a ballot whose order was changed and not sent: it isn't lost, and it doesn't count yet.
     static func unsentLine(voted: Bool) -> String {
-        "Not sent yet. This device keeps your order until you \(voted ? "update" : "cast") your vote."
+        "Not \(voted ? "saved" : "sent") yet. This device keeps your order."
     }
 
     /// Orders not sent yet, by round and reader, so that leaving the page doesn't lose them.
@@ -99,7 +99,52 @@ enum BookVote {
         return "Suggest up to \(Words.counted(perMember, "book")). \(next)"
     }
 
-    static let votingHelp = "Put your favorite first. You can change your vote until voting closes."
+    /// What to do on the ballot, which goes in two steps: tap the books in the order you want them,
+    /// then, with every one in it, drag to arrange. `ranked` and `left` are how many books are in
+    /// the order and out of it; `changing` is a vote that was sent and is open again.
+    static func votingHelp(ranked: Int, left: Int, changing: Bool) -> String {
+        if changing { return "Change what you like. Your old vote counts until you save." }
+        if ranked == 0 { return "Tap the books in the order you want them, your favorite first." }
+        if left > 0 { return "Tap the rest in order. A book you leave out gets no points." }
+        return ranked > 1 ? "That's all of them. Drag to change the order." : "That's the only book this time."
+    }
+
+    /// Over the books on the Nominate step, looked back at once nominations are over.
+    static func onTheBallot(_ status: String, books: Int) -> String {
+        if status == "voting" { return books == 1 ? "This is the book to vote on." : "These are the \(books) books to vote on." }
+        return books == 1 ? "This was the only book." : "The vote was between these \(books) books."
+    }
+
+    /// Over your own order on the Vote step, looked back at once there's a winner.
+    static func howYouVoted(_ first: String?) -> String {
+        first.map { "\($0) was your first pick." } ?? "You didn't vote in this round."
+    }
+
+    /// The empty place a tapped book goes to.
+    static func nextPlace(ranked: Int) -> String { ranked == 0 ? "Your favorite" : "Your next one" }
+
+    /// Over the books that aren't in the order.
+    static func trayTitle(ranked: Int) -> String { ranked == 0 ? "On the ballot" : "Left out for now" }
+
+    /// Under the button of a first vote, after how many have voted.
+    static let canChange = "You can change your vote until voting closes."
+
+    /// After voting: "The Salt Road is your first pick."
+    static let voteIn = "Your vote is in"
+    static func firstPick(_ title: String) -> String { "\(title) is your first pick." }
+
+    /// After voting: what everyone is waiting for.
+    static func winnerWait(everyone: Bool, isAdmin: Bool) -> String {
+        guard everyone else { return "The winner shows here once voting closes." }
+        return isAdmin ? "Close voting to see the winner." : "The winner shows here once an admin closes voting."
+    }
+
+    /// The order with one book moved to another place (0 is first), the rest closing up around it.
+    static func movedTo(_ order: [UUID], _ id: UUID, _ place: Int) -> [UUID] {
+        var rest = order.filter { $0 != id }
+        rest.insert(id, at: max(0, min(rest.count, place)))
+        return rest
+    }
 
     /// Before voting opens: what's in it, who hasn't had a turn, and that it can be undone.
     static func openVoting(_ members: [Member], _ nominations: [Nomination], me: UUID?) -> (question: String, detail: String) {

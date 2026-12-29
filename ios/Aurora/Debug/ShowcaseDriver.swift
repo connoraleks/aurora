@@ -226,7 +226,15 @@ enum ShowcaseDriver {
         case "club-vote-nominate":
             return [.wait(2.5), .tap("Nominate a book"), .wait(2.5)]
         case "club-vote-book":
-            return [.wait(2), .scroll(400, 0.6), .wait(1), .tap("Vote…"), .wait(2), .tap("Ember Season…"), .wait(2.5)]
+            return [.wait(2), .scroll(400, 0.6), .wait(1), .tap("Vote…"), .wait(2), .tap("Step 1, Nominate"), .wait(1), .tap("Ember Season…"), .wait(2.5)]
+        // From `club-vote` itself: two books tapped in order, and the steps before. With
+        // `-showcaseHome sociable,voted` your vote is in; with `sociable,winner,voted` it's over.
+        case "vote-tapped":
+            return [.wait(2.5), .tap("Put Salt and Starlight…"), .wait(1), .tap("Put Ember Season…"), .wait(1.5)]
+        case "vote-nominated":
+            return [.wait(2.5), .tap("Step 1, Nominate"), .wait(1.5)]
+        case "vote-mine":
+            return [.wait(2.5), .tap("Step 2, Vote"), .wait(1.5)]
         case "club-discussion":
             return [.wait(2), .tap("Discussion…"), .wait(2.5)]
         case "club-discussion-book":

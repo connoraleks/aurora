@@ -78,6 +78,7 @@ final class BookVoteTests: XCTestCase {
         // A book that left the round leaves both; one that joined it isn't ranked by itself.
         XCTAssertEqual(BookVote.ballotOrder(kept: [c, a], sent: [a], books: [a, b]), [a])
         XCTAssertEqual(BookVote.ballotOrder(kept: [gone], sent: [b, a], books: [a, b]), [b, a])
+        XCTAssertEqual(BookVote.ballotOrder(kept: nil, sent: [], books: [a, b]), [], "a first ballot starts empty")
         // Everything taken off is a choice too.
         XCTAssertEqual(BookVote.ballotOrder(kept: [], sent: [a], books: [a]), [])
     }
@@ -97,8 +98,39 @@ final class BookVoteTests: XCTestCase {
     }
 
     func testSaysAChangedOrderIsNotAVoteYet() {
-        XCTAssertEqual(BookVote.unsentLine(voted: false), "Not sent yet. This device keeps your order until you cast your vote.")
-        XCTAssertEqual(BookVote.unsentLine(voted: true), "Not sent yet. This device keeps your order until you update your vote.")
+        XCTAssertEqual(BookVote.unsentLine(voted: false), "Not sent yet. This device keeps your order.")
+        XCTAssertEqual(BookVote.unsentLine(voted: true), "Not saved yet. This device keeps your order.")
+    }
+
+    func testSaysWhatToDoOnTheBallotAtEachPoint() {
+        XCTAssertEqual(BookVote.votingHelp(ranked: 0, left: 3, changing: false), "Tap the books in the order you want them, your favorite first.")
+        XCTAssertEqual(BookVote.votingHelp(ranked: 1, left: 2, changing: false), "Tap the rest in order. A book you leave out gets no points.")
+        XCTAssertEqual(BookVote.votingHelp(ranked: 3, left: 0, changing: false), "That's all of them. Drag to change the order.")
+        XCTAssertEqual(BookVote.votingHelp(ranked: 1, left: 0, changing: false), "That's the only book this time.")
+        XCTAssertEqual(BookVote.votingHelp(ranked: 2, left: 1, changing: true), "Change what you like. Your old vote counts until you save.")
+        XCTAssertEqual([0, 1].map(BookVote.nextPlace), ["Your favorite", "Your next one"])
+        XCTAssertEqual([0, 1].map(BookVote.trayTitle), ["On the ballot", "Left out for now"])
+    }
+
+    func testSaysWhatEveryoneIsWaitingFor() {
+        XCTAssertEqual(BookVote.winnerWait(everyone: false, isAdmin: true), "The winner shows here once voting closes.")
+        XCTAssertEqual(BookVote.winnerWait(everyone: true, isAdmin: true), "Close voting to see the winner.")
+        XCTAssertEqual(BookVote.winnerWait(everyone: true, isAdmin: false), "The winner shows here once an admin closes voting.")
+    }
+
+    func testSaysWhatAStepYouLookBackAtWas() {
+        XCTAssertEqual([1, 5].map { BookVote.onTheBallot("voting", books: $0) }, ["This is the book to vote on.", "These are the 5 books to vote on."])
+        XCTAssertEqual([1, 5].map { BookVote.onTheBallot("closed", books: $0) }, ["This was the only book.", "The vote was between these 5 books."])
+        XCTAssertEqual(BookVote.howYouVoted("The Salt Road"), "The Salt Road was your first pick.")
+        XCTAssertEqual(BookVote.howYouVoted(nil), "You didn't vote in this round.")
+    }
+
+    func testMovesABookToAnotherPlace() {
+        let (a, b, c) = (UUID(), UUID(), UUID())
+        XCTAssertEqual(BookVote.movedTo([a, b, c], c, 0), [c, a, b])
+        XCTAssertEqual(BookVote.movedTo([a, b, c], a, 1), [b, a, c])
+        XCTAssertEqual(BookVote.movedTo([a, b, c], a, 9), [b, c, a])
+        XCTAssertEqual(BookVote.movedTo([a, b, c], b, -1), [b, a, c])
     }
 
     func testNamesTheBookThatEndsWhenTheNextOneStarts() {
