@@ -129,9 +129,11 @@ export function parseAudnexusChapters(json: unknown): AudibleChapters | null {
   };
 }
 
-const titleKey = (title: string) =>
+/** The title up to its subtitle, as bare words. */
+const titleKey = (title: string) => wordsKey(title.split(/[:([]|,\s+or\s/i)[0]);
+
+const wordsKey = (title: string) =>
   title
-    .split(/[:([]|,\s+or\s/i)[0]
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -146,6 +148,11 @@ const surname = (name: string) => {
   return words.filter((w) => !/^(?:jr|sr|ii|iii|phd)$/.test(w)).at(-1) ?? "";
 };
 
+/** Shorter than this, a recording is taken for a sample or the wrong one, unless the book is that short too. */
+const FULL_READING_SECONDS = 1800;
+/** About the most pages read aloud in half an hour, with pictures. */
+const SHORT_BOOK_PAGES = 80;
+
 /** Not the book read aloud: adaptations, summaries and the like. */
 const NOT_THE_READING = /dramati[sz]|summary|review of|study guide|analysis of|workbook|sparknotes|cliffsnotes|\bbbc radio\b/i;
 
@@ -156,18 +163,44 @@ const NOT_THE_READING = /dramati[sz]|summary|review of|study guide|analysis of|w
  * nothing matches well enough; then readers pick in the Chapter tab.
  */
 export function pickAudibleEdition(book: { title: string; authors: string[] }, candidates: AudibleCandidate[]): AudibleCandidate | null {
+  return longest(readingsOf(book, candidates).filter((c) => (c.runtimeSeconds ?? 0) >= FULL_READING_SECONDS));
+}
+
+/**
+ * The recording of a short story or picture book (The Egg is 8 minutes), for its length: what
+ * pickAudibleEdition turns down as too short. Only for a book that isn't known to be longer, and
+ * the titles must be the same to the last word, so a sample of a novel isn't taken for the novel.
+ */
+export function pickShortReading(
+  book: { title: string; authors: string[]; pages: number | null },
+  candidates: AudibleCandidate[],
+): AudibleCandidate | null {
+  if (book.pages != null && book.pages > SHORT_BOOK_PAGES) return null;
+  const whole = wordsKey(book.title);
+  return longest(
+    readingsOf(book, candidates).filter((c) => {
+      const seconds = c.runtimeSeconds ?? 0;
+      return seconds >= 60 && seconds < FULL_READING_SECONDS && wordsKey(c.title) === whole && !A_PIECE.test(c.subtitle ?? "");
+    }),
+  );
+}
+
+const A_PIECE = /\b(?:excerpt|sample|preview|teaser|sneak peek)\b/i;
+
+/** Full English readings of this title by this author, of any length. */
+function readingsOf(book: { title: string; authors: string[] }, candidates: AudibleCandidate[]): AudibleCandidate[] {
   const key = titleKey(book.title);
-  if (!key) return null;
+  if (!key) return [];
   const surnames = new Set(book.authors.map(surname).filter(Boolean));
-  const fits = candidates.filter(
+  return candidates.filter(
     (c) =>
       titleKey(c.title) === key &&
       (surnames.size === 0 || c.authors.some((a) => surnames.has(surname(a)))) &&
       (c.language == null || c.language === "english") &&
       (c.formatType == null || c.formatType === "unabridged") &&
-      !NOT_THE_READING.test(`${c.title} ${c.subtitle ?? ""}`) &&
-      (c.runtimeSeconds ?? 0) >= 1800,
+      !NOT_THE_READING.test(`${c.title} ${c.subtitle ?? ""}`),
   );
-  if (fits.length === 0) return null;
-  return fits.reduce((best, c) => ((c.runtimeSeconds ?? 0) > (best.runtimeSeconds ?? 0) ? c : best));
 }
+
+const longest = (fits: AudibleCandidate[]): AudibleCandidate | null =>
+  fits.reduce<AudibleCandidate | null>((best, c) => (!best || (c.runtimeSeconds ?? 0) > (best.runtimeSeconds ?? 0) ? c : best), null);

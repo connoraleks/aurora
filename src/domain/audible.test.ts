@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAudibleCatalog, pickAudibleEdition, type AudibleCandidate } from "./audible";
+import { parseAudibleCatalog, pickAudibleEdition, pickShortReading, type AudibleCandidate } from "./audible";
 
 const ed = (
   asin: string,
@@ -84,6 +84,38 @@ describe("pickAudibleEdition", () => {
     expect(
       pickAudibleEdition({ title: "Yumi and the Nightmare Painter", authors: ["Brandon Sanderson"] }, []),
     ).toBeNull();
+  });
+});
+
+describe("pickShortReading", () => {
+  // What Audible's catalog answered on 2026-12-29.
+  const EGG = [ed("B00Q5NQ3DO", "The Egg", ["Andy Weir"], 8), ed("B0716H7M7K", "The Egg and Other Stories", ["Andy Weir"], 77)];
+  const WILD = [
+    ed("B002UZNBZE", "Where the Wild Things Are", ["Maurice Sendak"], 5),
+    ed("B0CLGQ1NH9", "Where the Wild Things Are", ["Maurice Sendak"], 4, { subtitle: "A Caldecott Award Winner" }),
+  ];
+
+  it("takes a short story's own recording, which the chapter lookup turns down", () => {
+    const egg = { title: "The Egg", authors: ["Andy Weir"], pages: null };
+    expect(pickAudibleEdition(egg, EGG)).toBeNull();
+    expect(pickShortReading(egg, EGG)?.asin).toBe("B00Q5NQ3DO");
+  });
+
+  it("takes the longest of a picture book's recordings", () => {
+    expect(pickShortReading({ title: "Where the wild things are", authors: ["Maurice Sendak"], pages: 48 }, WILD)?.asin).toBe("B002UZNBZE");
+  });
+
+  it("isn't fooled by a few minutes of a longer book", () => {
+    const sample = [ed("B000000001", "The Martian", ["Andy Weir"], 12)];
+    expect(pickShortReading({ title: "The Martian", authors: ["Andy Weir"], pages: 369 }, sample)).toBeNull();
+    const book = { title: "The Martian", authors: ["Andy Weir"], pages: null };
+    expect(pickShortReading(book, [ed("B000000001", "The Martian", ["Andy Weir"], 12, { subtitle: "Free excerpt" })])).toBeNull();
+    expect(pickShortReading(book, [ed("B000000001", "The Martian: Chapter One", ["Andy Weir"], 12)])).toBeNull();
+  });
+
+  it("needs the same author, and leaves full readings to the chapter lookup", () => {
+    expect(pickShortReading({ title: "The Egg", authors: ["Somebody Else"], pages: null }, EGG)).toBeNull();
+    expect(pickShortReading({ title: "The Hobbit", authors: ["J. R. R. Tolkien"], pages: null }, HOBBIT)).toBeNull();
   });
 });
 

@@ -37,6 +37,7 @@ const KNOWN_COLUMNS: Known[] = [
     website: [
       "books.apple_books_checked_at",
       "books.apple_books_id",
+      "books.audio_chapters_checked_at",
       "books.cover_checked_at",
       "books.description_source",
       "books.details_checked_at",
@@ -91,7 +92,6 @@ const KNOWN_FUNCTIONS: Known[] = [
     website: [
       "app_store_connect_key",
       "audio_chapters_batch",
-      "audio_chapters_due",
       "claim_notification_deliveries",
       "claim_reader_picks",
       "cover_catch_up_batch",

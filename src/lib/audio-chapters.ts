@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { pickAudibleEdition } from "@/domain/audible";
+import { pickAudibleEdition, pickShortReading } from "@/domain/audible";
 import { pause } from "@/domain/wait";
 import { fetchAudibleChaptersOrThrow, searchAudibleOrThrow } from "@/lib/audible";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -10,10 +10,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * Audiobook chapter times without anyone asking: the full English reading of the book on
  * Audible's public catalog (pickAudibleEdition), then that edition's chapters from Audnexus,
  * saved on the book for every reader. Two ways in, like the trade links:
- *  - lookUpAudioChaptersIfDue: after someone opens the book's page (website or iPhone);
+ *  - lookUpAudio: when someone opens the page of a book that's due (website or iPhone);
  *  - catchUpAudioChapters: every 20 minutes (woken by the database), books on anyone's shelf.
  * A book is looked up once, again after 30 days when nothing was found. When the pick is
  * wrong or missing, readers choose an edition in Log progress's Chapter tab or under Chapters.
+ * A recording without a chapter list (a short story, one long track) still gives its length.
  */
 
 interface DueBook {
@@ -26,12 +27,36 @@ interface DueBook {
 /** Fewer than this many entries isn't a chapter list worth having (one track for the whole book). */
 const MIN_CHAPTERS = 3;
 
+/** What a book's row says about whether to look its audiobook up. */
+export interface AudioLookupState {
+  comic_kind?: string | null;
+  audio_chapters_source?: string | null;
+  audio_chapters_checked_at?: string | null;
+  audio_seconds: number | null;
+}
+
+const RETRY_MS = 30 * 86_400_000;
+/** Lookups before this turned short recordings down, so a book without a length is asked about once more. */
+const LENGTHS_SINCE = Date.parse("2026-12-30T06:00:00Z");
+
+/** The same rule as app.audio_chapters_wanted in the database, plus the one more time above. */
+export function audioLookupDue(book: AudioLookupState, now = Date.now()): boolean {
+  if (book.audio_chapters_source || book.comic_kind) return false;
+  if (!book.audio_chapters_checked_at) return true;
+  const checked = Date.parse(book.audio_chapters_checked_at);
+  return checked < now - RETRY_MS || (book.audio_seconds == null && checked < LENGTHS_SINCE);
+}
+
 /** Looks one book up and saves what was found (or that nothing was). Throws when Audible or Audnexus can't be reached. */
 async function lookUp(admin: SupabaseClient, book: DueBook): Promise<boolean> {
   let asin = book.audible_asin;
+  let seconds: number | null = null;
   if (!asin) {
     const query = [book.title, book.authors[0]].filter(Boolean).join(" ");
-    asin = pickAudibleEdition(book, await searchAudibleOrThrow(query))?.asin ?? null;
+    const editions = await searchAudibleOrThrow(query);
+    const full = pickAudibleEdition(book, editions);
+    asin = full?.asin ?? null;
+    seconds = (full ?? pickShortReading({ ...book, pages: await pagesOf(admin, book.id) }, editions))?.runtimeSeconds ?? null;
   }
   const found = asin ? await fetchAudibleChaptersOrThrow(asin) : null;
   const chapters = found && found.chapters.length >= MIN_CHAPTERS ? found.chapters : [];
@@ -45,21 +70,32 @@ async function lookUp(admin: SupabaseClient, book: DueBook): Promise<boolean> {
     console.warn("Audio chapters: saving failed", error.message);
     return false;
   }
+  if (!chapters.length) return saveLength(admin, book.id, found?.runtimeSeconds ?? seconds);
   return (data as number) > 0;
 }
 
-/** After a book page is sent: look this book up if it's due. Never throws. */
-export async function lookUpAudioChaptersIfDue(bookId: string): Promise<void> {
+async function pagesOf(admin: SupabaseClient, bookId: string): Promise<number | null> {
+  const { data } = await admin.from("books").select("page_count").eq("id", bookId).maybeSingle<{ page_count: number | null }>();
+  return data?.page_count ?? null;
+}
+
+/** The audiobook's length alone. One the book already has stays. */
+async function saveLength(admin: SupabaseClient, bookId: string, seconds: number | null): Promise<boolean> {
+  if (!seconds) return false;
+  const { data, error } = await admin.from("books").update({ audio_seconds: seconds }).eq("id", bookId).is("audio_seconds", null).select("id");
+  if (error) console.warn("Audio chapters: saving the length failed", error.message);
+  return !!data?.length;
+}
+
+/** Looks up a book that's due (audioLookupDue). True when something was saved. Never throws. */
+export async function lookUpAudio(book: DueBook): Promise<boolean> {
   const admin = createAdminClient();
-  if (!admin) return;
-  const { data, error } = await admin.rpc("audio_chapters_due", { p_book: bookId });
-  // Before the migration is live there is no such function: nothing to do.
-  const book = !error && Array.isArray(data) ? (data[0] as DueBook | undefined) : undefined;
-  if (!book) return;
+  if (!admin) return false;
   try {
-    await lookUp(admin, book);
+    return await lookUp(admin, book);
   } catch (e) {
     console.warn("Audio chapters: lookup failed", e instanceof Error ? e.message : e);
+    return false;
   }
 }
 
