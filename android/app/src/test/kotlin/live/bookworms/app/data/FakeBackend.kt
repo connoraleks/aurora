@@ -262,6 +262,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun setPrivate(shelfId: String, on: Boolean) {
         ask("setPrivate $shelfId $on")
         private = if (on) private + shelfId else private - shelfId
+        after("setPrivate $shelfId")
     }
 
     override suspend fun removeCopy(shelfId: String) {

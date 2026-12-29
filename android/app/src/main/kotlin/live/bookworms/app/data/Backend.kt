@@ -74,6 +74,9 @@ class BackendError(
 ) : Exception(message) {
     val isOffline: Boolean get() = status == null
 
+    /** Nobody knows whether it was done: no answer came, or one that isn't the database's own. */
+    val isUnsure: Boolean get() = status == null || status < 400 || status >= 502
+
     companion object {
         /** The person closed the browser's page, or said no there. */
         const val CANCELED = "canceled"

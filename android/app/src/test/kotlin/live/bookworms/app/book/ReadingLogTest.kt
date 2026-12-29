@@ -35,7 +35,7 @@ class ReadingLogTest {
 
     private val deleted = mutableListOf<Long>()
 
-    private fun show(log: List<LogEvent>, started: String? = "2026-12-03") {
+    private fun show(log: List<LogEvent>?, started: String? = "2026-12-03") {
         page.setContent { BookWormsTheme { Column(Modifier.verticalScroll(rememberScrollState())) { ReadingLog(log, started, "2026-12-29") { deleted += it.id } } } }
         page.waitForIdle()
     }
@@ -110,6 +110,15 @@ class ReadingLogTest {
         show(emptyList(), started = null)
         row().assert(hasText("Nothing yet")).performClick()
         says("Your log entries will show up here.")
+    }
+
+    @Test fun `a log nobody could load doesn't say there's nothing`() {
+        show(null)
+        row().performClick()
+        isGone("Nothing yet")
+        isGone("Your log entries will show up here.")
+        says("It isn't loaded yet.")
+        says("Started Dec 3")
     }
 
     @Test fun `every target takes a finger`() {

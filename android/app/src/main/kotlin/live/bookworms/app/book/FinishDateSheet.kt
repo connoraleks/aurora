@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -40,7 +39,7 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.OnCard
-import live.bookworms.app.design.Saving
+import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.SwitchRow
 import live.bookworms.app.design.TextButton
@@ -63,7 +62,7 @@ fun FinishDateSheet(row: ShelfRow, actions: BookActions, close: () -> Unit) {
     var day by rememberSaveable { mutableStateOf(row.finishedOn ?: today) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var wrong by rememberSaveable { mutableStateOf<String?>(null) }
-    val saving = viewModel(key = "finish ${row.id}") { Saving() }
+    val saving = rememberSaving("finish ${row.id}")
     LaunchedEffect(saving.answer) { (saving.answer as? Outcome.Failed)?.let { wrong = it.words } }
     AppSheet(
         if (finished) "Finish date" else "Read it before",
@@ -71,7 +70,7 @@ fun FinishDateSheet(row: ShelfRow, actions: BookActions, close: () -> Unit) {
             saving.left { actions.notes.show(it) }
             close()
         },
-        done = saving.answer == Outcome.Saved,
+        done = saving.done(unsaved = false),
         action = SheetAction("Save", saving.busy) {
             wrong = null
             saving.run { actions.finishEarlier(row, day.takeIf { remembers }) }

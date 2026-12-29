@@ -1,6 +1,8 @@
 package live.bookworms.app.shell
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,14 +15,18 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.time.LocalDateTime
@@ -202,6 +208,25 @@ class MainScreenTest {
     }
 
     // You
+
+    /** Android closed it, and it starts over with what it kept. Nothing in it is the same but what's saved. */
+    @Test fun `what you were typing is there after Android closed the app`() {
+        service.books = listOf(row("Circe", percent = 41.0).copy(format = "physical", totalPages = 272))
+        service.book = BookRow(service.books[0].bookId, "Circe")
+        val phone = StateRestorationTester(page)
+        phone.setContent {
+            val account = remember { Account(ME, "sam@example.com") }
+            key(account) { BookWormsTheme { MainScreen(service, copies, account, places) {} } }
+        }
+        page.runOnUiThread { places.open(BookKey(service.books[0].bookId)) }
+        appears("Log progress")
+        button("Log progress").performClick()
+        val note = page.onNode(hasSetTextAction() and hasText("Add a note (optional)", substring = true))
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        note.performScrollTo().performTextInput("What a witch")
+        phone.emulateSavedInstanceStateRestore()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasSetTextAction() and hasText("What a witch")).fetchSemanticsNodes().isNotEmpty() }
+    }
 
     @Test fun `You shows your name, and asks before signing out`() {
         show()

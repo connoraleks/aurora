@@ -59,6 +59,12 @@ class BookActions(
     private class Unsure(val log: NewLog, val since: String)
 
     private val unsure = HashMap<String, Unsure>()
+    private val removed = mutableSetOf<String>()
+
+    /** An open book's copy is gone. Said unless you took it out yourself. */
+    fun tellGone(shelfId: String) {
+        if (shelfId !in removed) notes.show(GONE)
+    }
 
     // Moving a book
 
@@ -111,15 +117,18 @@ class BookActions(
             backend.saveLog(row.id, log)
         } catch (e: BackendError) {
             if (e.code == BackendError.GONE) return@change lostBook()
-            if (!e.isOffline) return@change Outcome.Failed("Couldn't save. ${reason(e)}")
+            if (!e.isUnsure) return@change Outcome.Failed("Couldn't save. ${reason(e)}")
             val lost = Unsure(log, row.updatedAt)
             val there = try {
                 arrived(row.id, lost)
             } catch (_: BackendError) {
-                unsure[row.id] = lost
                 false
             }
-            if (!there) return@change Outcome.Failed("Couldn't save. ${reason(e)}")
+            if (!there) {
+                // It may still be on its way, so the next try looks once more.
+                unsure[row.id] = lost
+                return@change Outcome.Failed("Couldn't save. ${reason(e)}")
+            }
         }
         logged(row, log, point)
     }
@@ -189,23 +198,33 @@ class BookActions(
     suspend fun setPrivate(row: ShelfRow, on: Boolean): Outcome = change(row, "private") {
         shelf.showPrivate(row.id, on)
         val words = if (on) "Couldn't make this book private. It's still shared. Try again." else "Couldn't share this book again. It's still private. Try again."
-        try {
+        val outcome = try {
             backend.setPrivate(row.id, on)
-            again()
+            shelf.privateSaved(row.id, on)
             Outcome.Saved
         } catch (e: BackendError) {
-            // Asking again can fail the same way, and the switch may not say what isn't so.
-            shelf.showPrivate(row.id, !on)
-            again()
-            Outcome.Failed(words)
+            // Who sees a book is never guessed.
+            when (if (e.isUnsure) shelf.askPrivate(row.id) else !on) {
+                on -> Outcome.Saved
+                !on -> Outcome.Failed(words)
+                else -> Outcome.Failed("Couldn't check whether this book is private. Look again once you're online.")
+            }
+        } finally {
+            shelf.privateShown(row.id)
         }
+        again()
+        outcome
     }
 
     suspend fun remove(row: ShelfRow): Outcome = change(row, "remove") {
+        removed += row.id
         try {
             backend.removeCopy(row.id)
         } catch (e: BackendError) {
-            if (!e.isOffline || !shelf.refresh() || shelf.row(row.id) != null) return@change Outcome.Failed("The book wasn't removed. Try again.")
+            if (!e.isUnsure || !shelf.refresh() || shelf.row(row.id) != null) {
+                removed -= row.id
+                return@change Outcome.Failed("The book wasn't removed. Try again.")
+            }
         }
         shelf.gone(row.id)
         Outcome.Saved
@@ -242,7 +261,7 @@ class BookActions(
             ask()
         } catch (e: BackendError) {
             if (e.code == BackendError.GONE) return lostBook()
-            if (!e.isOffline || !shelf.refresh() || shelf.saved(row.id)?.let(done) != true) return Outcome.Failed(words(e))
+            if (!e.isUnsure || !shelf.refresh() || shelf.saved(row.id)?.let(done) != true) return Outcome.Failed(words(e))
         }
         return Outcome.Saved
     }
@@ -251,7 +270,7 @@ class BookActions(
 
     private fun lostBook(): Outcome {
         again()
-        return Outcome.Failed("This book isn't in your library anymore.")
+        return Outcome.Failed(GONE)
     }
 
     /** The database sets more than was asked for: dates, places, how long you'll take. */
@@ -316,6 +335,7 @@ class BookActions(
     companion object {
         private const val FINISHED = "finished"
         const val DIDNT_SAVE = "That didn't save. Try again."
+        private const val GONE = "This book isn't in your library anymore."
         const val OFFLINE = "You're offline. Check your connection and try again."
         const val OUR_END = "Something went wrong on our end. Try again in a moment."
         private const val KIND_TAKEN = "Someone already set what kind of book this is."

@@ -28,14 +28,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.RowDivider
-import live.bookworms.app.design.Saving
+import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.design.Theme
 import live.bookworms.app.library.Outcome
 import live.bookworms.rules.ReportReason
@@ -46,7 +45,7 @@ fun ReportSheet(title: String, send: suspend (ReportReason, String) -> Outcome, 
     var reason by rememberSaveable { mutableStateOf<ReportReason?>(null) }
     val details = rememberTextFieldState()
     var sent by rememberSaveable { mutableStateOf(false) }
-    val saving = viewModel(key = "report") { Saving() }
+    val saving = rememberSaving("report")
     LaunchedEffect(saving.answer) { if (saving.answer == Outcome.Saved) sent = true }
     AppSheet(
         title,

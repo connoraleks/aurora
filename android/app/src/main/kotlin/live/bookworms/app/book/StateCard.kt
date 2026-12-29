@@ -95,7 +95,7 @@ internal fun StateCard(state: BookState, copy: ShelfRow, moves: BookMoves, finis
 
 @Composable
 private fun Reading(state: BookState, copy: ShelfRow, status: @Composable () -> Unit) {
-    val last = state.log.firstOrNull()
+    val last = state.log?.firstOrNull()
     val place = BookWords.place(
         last?.page, last?.positionSeconds, copy.totalPages ?: state.details?.pageCount, copy.totalSeconds ?: state.details?.audioSeconds, copy.format == Format.Audiobook.key,
     )
@@ -147,7 +147,7 @@ private fun Done(state: BookState, copy: ShelfRow, status: @Composable () -> Uni
     val title = if (!finished) "Didn't finish" else copy.finishedOn?.let { "$read ${BookWords.shortDay(it, state.today)}" } ?: read
     val percent = Percent.whole(copy.percent)
     val detail = when {
-        finished -> BookWords.readingSpan(copy.startedOn, copy.finishedOn, state.log.map { Days.dayKey(it.createdAt, ZoneId.systemDefault().id) }) ?: if (state.isIssue) "In your read comics" else "In your read books"
+        finished -> BookWords.readingSpan(copy.startedOn, copy.finishedOn, state.log.orEmpty().map { Days.dayKey(it.createdAt, ZoneId.systemDefault().id) }) ?: if (state.isIssue) "In your read comics" else "In your read books"
         percent > 0 -> "Stopped at $percent%"
         else -> "Set aside"
     }

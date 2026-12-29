@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import live.bookworms.app.R
 import live.bookworms.app.library.Outcome
@@ -118,6 +119,10 @@ private fun Action(action: SheetAction) = Box(contentAlignment = Alignment.Cente
     }
 }
 
+/** What the sheet called [name] is saving. */
+@Composable
+fun rememberSaving(name: String): Saving = viewModel(key = name) { Saving() }.also { LaunchedEffect(it) { it.shown() } }
+
 /**
  * What a sheet is saving. It lives with the page under the sheet, so it goes on and its [answer]
  * waits while the phone turns.
@@ -131,12 +136,26 @@ class Saving : ViewModel() {
         private set
     private var tell: ((String) -> Unit)? = null
 
+    /** What's being saved, or was, comes from before the sheet was opened again. */
+    private var before = false
+
+    /** The sheet can go. Not when it's saved what came before, and there's something [unsaved] since. */
+    fun done(unsaved: Boolean) = answer == Outcome.Saved && !(before && unsaved)
+
+    /** The sheet is there, for the first time or once more. What's still being saved is told in it. */
+    fun shown() {
+        if (tell == null) return
+        tell = null
+        before = busy
+    }
+
     /** A second tap while the first is on its way does nothing. */
     fun run(work: suspend () -> Outcome) {
         if (busy) return
         busy = true
         answer = null
         tell = null
+        before = false
         viewModelScope.launch {
             try {
                 val came = work()

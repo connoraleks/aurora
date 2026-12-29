@@ -15,14 +15,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import live.bookworms.app.data.CopyChange
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.PickField
-import live.bookworms.app.design.Saving
+import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.library.BookActions
@@ -55,7 +54,7 @@ fun EditDetailsSheet(row: ShelfRow, named: TitleSeries?, canSetKind: Boolean, ac
     var format by rememberSaveable { mutableStateOf(savedFormat) }
     var kind by rememberSaveable { mutableStateOf(start.book.comicKind) }
     var wrong by rememberSaveable { mutableStateOf<String?>(null) }
-    val saving = viewModel(key = "details ${row.id}") { Saving() }
+    val saving = rememberSaving("details ${row.id}")
 
     fun shows(placement: SeriesPlacement?) = name.text.toString() == placement?.name.orEmpty() && number.text.toString() == placement.number
     fun fill(placement: SeriesPlacement?) {
@@ -82,7 +81,7 @@ fun EditDetailsSheet(row: ShelfRow, named: TitleSeries?, canSetKind: Boolean, ac
             saving.left { actions.notes.show(it) }
             close()
         },
-        unsaved = !shows(series), done = saving.answer == Outcome.Saved,
+        unsaved = !shows(series), done = saving.done(!shows(series)),
         action = SheetAction("Save", saving.busy, ::save),
     ) {
         FormPart(if (series != null && !series.confirmed && shows(series)) "Guessed from the title." else null, wrong ?: (saving.answer as? Outcome.Failed)?.words) {

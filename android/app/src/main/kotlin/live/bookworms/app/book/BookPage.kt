@@ -108,10 +108,15 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
     val now by model.state.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.shown() } }
-    LaunchedEffect(now.gone) { if (now.gone) leave() }
     // While the page goes, it still shows the book that went.
     val last = remember { arrayOf(now) }
     val state = if (now.gone) last[0] else now.also { last[0] = it }
+    LaunchedEffect(now.gone) {
+        if (now.gone) {
+            last[0].copy?.let { actions.tellGone(it.id) }
+            leave()
+        }
+    }
 
     var over by rememberSaveable { mutableStateOf<Over?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }

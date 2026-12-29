@@ -24,10 +24,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.put
 import live.bookworms.app.data.ChapterKind
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.ShelfRow

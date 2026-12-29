@@ -60,17 +60,17 @@ class BookModelTest {
         val model = main.kept(BookModel(service, shelf, "book-c1"))
         until { !model.state.value.loading }
         assertEquals("A house of statues.", model.state.value.details!!.description)
-        assertEquals(listOf(1L), model.state.value.log.map { it.id })
+        assertEquals(listOf(1L), model.state.value.log?.map { it.id })
         assertEquals(listOf("log c1"), service.asked.filter { it.startsWith("log") })
     }
 
     @Test fun `each change of your books asks for the log again`() = test {
         shelf.load()
         val model = main.kept(BookModel(service, shelf, "book-c1"))
-        until { model.state.value.log.isNotEmpty() }
+        until { !model.state.value.log.isNullOrEmpty() }
         service.log = listOf(LogEvent(2, "physical", 50.0, createdAt = "2026-12-02T10:00:00Z")) + service.log
         shelf.refresh()
-        until { model.state.value.log.size == 2 }
+        until { model.state.value.log?.size == 2 }
     }
 
     @Test fun `without a connection it keeps what it knows, says so, and tries again`() = test {
@@ -94,7 +94,20 @@ class BookModelTest {
         model.reload()
         assertTrue(model.state.value.failed)
         assertEquals("A house of statues.", model.state.value.details!!.description)
-        assertEquals(1, model.state.value.log.size)
+        assertEquals(1, model.state.value.log?.size)
+    }
+
+    @Test fun `a log that couldn't be loaded isn't an empty one`() = test {
+        shelf.load()
+        service.before = { if (it.startsWith("log")) throw lost }
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { !model.state.value.loading }
+        assertNull("Nobody knows", model.state.value.log)
+        assertTrue(model.state.value.failed)
+        service.before = {}
+        model.reload()
+        assertEquals(1, model.state.value.log?.size)
+        assertFalse(model.state.value.failed)
     }
 
     @Test fun `one thing that can't be had doesn't take the rest with it`() = test {
@@ -148,7 +161,7 @@ class BookModelTest {
         launch { shelf.load() }
         answer.complete(Unit)
         until { model.state.value.copy != null }
-        until { model.state.value.log.isNotEmpty() }
+        until { !model.state.value.log.isNullOrEmpty() }
     }
 
     @Test fun `while your library isn't known, nothing says the book isn't in it`() = test {

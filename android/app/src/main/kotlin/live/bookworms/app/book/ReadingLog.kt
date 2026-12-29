@@ -36,13 +36,14 @@ private const val SHOWN = 3
 
 /** Your log of a book, the latest first: closed it says where you last were. [delete] takes an entry off, once you've said so. */
 @Composable
-internal fun ReadingLog(log: List<LogEvent>, startedOn: String?, today: String, delete: (LogEvent) -> Unit) {
+internal fun ReadingLog(entries: List<LogEvent>?, startedOn: String?, today: String, delete: (LogEvent) -> Unit) {
+    val log = entries.orEmpty()
     var all by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf<Long?>(null) }
-    FoldRow(R.drawable.clock, "Reading log", log.firstOrNull()?.let { "${it.place} on ${it.day(today)}" } ?: "Nothing yet") {
+    FoldRow(R.drawable.clock, "Reading log", log.firstOrNull()?.let { "${it.place} on ${it.day(today)}" } ?: if (entries == null) null else "Nothing yet") {
         if (startedOn != null) Text("Started ${BookWords.shortDay(startedOn, today)}", color = Theme.colors.inkMuted, style = Theme.footnote)
         if (log.isEmpty()) {
-            Text("Your log entries will show up here.", color = Theme.colors.inkMuted, style = Theme.footnote)
+            Text(if (entries == null) "It isn't loaded yet." else "Your log entries will show up here.", color = Theme.colors.inkMuted, style = Theme.footnote)
         } else {
             val shown = if (all) log else log.take(SHOWN)
             Column {

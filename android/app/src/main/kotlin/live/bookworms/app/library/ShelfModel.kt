@@ -74,6 +74,10 @@ class ShelfModel(
 
     private val hidden = MutableStateFlow<Set<String>?>(null)
 
+    /** As the database last said, and what's on its way there. */
+    private var privates: Set<String>? = null
+    private val switching = HashMap<String, Boolean>()
+
     /** The copies only you see. Null until that's known, and then nothing may say a book is shared. */
     val private: StateFlow<Set<String>?> = hidden.asStateFlow()
 
@@ -105,6 +109,7 @@ class ShelfModel(
 
     private var asking: Job? = null
     private var writing: Job? = null
+    private var writingPrivate: Job? = null
     private var loadedAt: Long? = null
 
     fun row(id: String): ShelfRow? = mine.value?.find { it.id == id }
@@ -134,7 +139,8 @@ class ShelfModel(
     private suspend fun fetch() = coroutineScope {
         if (rows == null) {
             pace.value = copies.read(userId, STATS, ReadingStats.serializer())
-            hidden.value = copies.read(userId, PRIVATE, ids)
+            privates = copies.read(userId, PRIVATE, ids)
+            drawPrivate()
             // An empty copy could be long out of date, so that one waits for the answer.
             copies.read(userId, COPY, all)?.takeIf { it.isNotEmpty() }?.let {
                 rows = it
@@ -148,9 +154,7 @@ class ShelfModel(
             copies.write(userId, STATS, ReadingStats.serializer(), fresh)
         }
         launch {
-            val fresh = orNull { backend.privateIds() } ?: return@launch
-            hidden.value = fresh
-            copies.write(userId, PRIVATE, ids, fresh)
+            nowPrivate(orNull { backend.privateIds() } ?: return@launch)
         }
         val fresh = try {
             backend.library()
@@ -207,8 +211,32 @@ class ShelfModel(
     /** A copy left your library. */
     fun gone(id: String) = saved { all -> all.filter { it.id != id } }
 
+    /** Shows who sees a copy before it's saved. Then [privateSaved] or [askPrivate], and [privateShown]. */
     fun showPrivate(id: String, on: Boolean) {
-        hidden.value = hidden.value.orEmpty().let { if (on) it + id else it - id }
+        switching[id] = on
+        drawPrivate()
+    }
+
+    /** What the database has for it shows again. */
+    fun privateShown(id: String) {
+        switching -= id
+        drawPrivate()
+    }
+
+    fun privateSaved(id: String, on: Boolean) = nowPrivate(privates?.let { if (on) it + id else it - id })
+
+    /** Whether only you see a copy. Null when it can't be asked, and then it's forgotten who sees what until it can. */
+    suspend fun askPrivate(id: String): Boolean? = orNull { backend.privateIds() }.also(::nowPrivate)?.contains(id)
+
+    private fun nowPrivate(known: Set<String>?) {
+        privates = known
+        drawPrivate()
+        writingPrivate?.cancel()
+        writingPrivate = viewModelScope.launch { if (known == null) copies.remove(userId, PRIVATE) else copies.write(userId, PRIVATE, ids, known) }
+    }
+
+    private fun drawPrivate() {
+        hidden.value = privates?.let { known -> switching.entries.fold(known) { it, (id, on) -> if (on) it + id else it - id } }
     }
 
     fun tookBack() {

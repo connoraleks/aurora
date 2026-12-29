@@ -35,9 +35,15 @@ class BookPathTest : PhoneTest() {
         val log = JSONArray(asks("GET", "rest/v1/progress_events?select=page,note,chapter_label&user_id=eq.${reader.id}&order=created_at.desc&limit=1", reader = reader)).getJSONObject(0)
         assertEquals(listOf(120, "The gulls!", "What the Gulls Knew"), listOf(log.getInt("page"), log.getString("note"), log.getString("chapter_label")))
 
-        // The page is still open after Android closed the app.
+        // The page and what they were typing are still there after Android closed the app.
+        phone.tap("Log progress")
+        phone.fill("Add a note (optional)", "Not done yet")
         phone.closeInBackground()
         phone.open()
+        phone.reaches(By.text("Not done yet"))
+        phone.tap(By.desc("Cancel"))
+        phone.sees("Discard what you wrote?")
+        phone.tap("Discard")
         phone.reaches(READING)
         phone.reaches(By.text("38%"))
 

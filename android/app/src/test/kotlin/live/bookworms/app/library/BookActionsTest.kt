@@ -10,6 +10,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.serializer
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CopyChange
@@ -240,6 +242,30 @@ class BookActionsTest {
         assertEquals(2, asked("saveLog").size)
     }
 
+    @Test fun `a log that arrives after it was looked for isn't written again`() = opened {
+        // The connection gave up first: what was sent is still on its way.
+        fails("saveLog", lost)
+        val late = NewLog("ebook", 50.0, note = "Hm")
+        assertTrue(actions.log(shown(), late) is Outcome.Failed)
+        service.before = {}
+        service.saveLog("c1", late)
+        assertEquals("It got there after all", Outcome.Saved, actions.log(shown(), late))
+        assertEquals("Written once", 1, service.logged.size)
+    }
+
+    @Test fun `an answer from somewhere on the way says nothing about the log`() = opened {
+        for ((day, gateway) in listOf(502, 503, 504, 522).withIndex()) {
+            service.now = "2027-01-0${day + 1}T10:00:00Z"
+            service.logged.clear()
+            service.log = emptyList()
+            service.after = { if (it.startsWith("saveLog")) throw BackendError(gateway, "", "") }
+            assertEquals("$gateway", Outcome.Saved, actions.log(shown(), NewLog("ebook", 50.0)))
+            assertEquals("$gateway", 1, service.logged.size)
+        }
+        service.after = { if (it.startsWith("setStatus")) throw BackendError(504, "", "") }
+        assertEquals(Outcome.Saved, actions.setStatus(shown(), "want_to_read"))
+    }
+
     @Test fun `a change whose answer got lost is what the database says`() = opened {
         service.after = { if (it.startsWith("setStatus")) throw lost }
         assertEquals(Outcome.Saved, actions.setStatus(shown(), "want_to_read"))
@@ -276,6 +302,55 @@ class BookActionsTest {
         assertEquals(setOf("c1"), shelf.private.value)
         assertEquals(Outcome.Failed("Couldn't make this book private. It's still shared. Try again."), actions.setPrivate(shown("c2"), true))
         assertEquals(setOf("c1"), shelf.private.value)
+    }
+
+    @Test fun `private is what the database says when the answer got lost`() = opened {
+        service.after = { if (it.startsWith("setPrivate")) throw lost }
+        assertEquals(Outcome.Saved, actions.setPrivate(shown(), true))
+        assertEquals(setOf("c1"), shelf.private.value)
+        // It never got there.
+        fails("setPrivate", lost)
+        assertEquals(Outcome.Failed("Couldn't share this book again. It's still private. Try again."), actions.setPrivate(shown(), false))
+        assertEquals(setOf("c1"), shelf.private.value)
+    }
+
+    @Test fun `with no way to ask, nothing says a book is private`() = opened {
+        actions.setPrivate(shown(), true)
+        until { copies.read(ME, "private", SetSerializer(String.serializer())) == setOf("c1") }
+        service.after = {
+            if (it.startsWith("setPrivate")) {
+                service.before = { throw lost }
+                throw lost
+            }
+        }
+        assertEquals(Outcome.Failed("Couldn't check whether this book is private. Look again once you're online."), actions.setPrivate(shown(), false))
+        assertNull(shelf.private.value)
+        until { copies.read(ME, "private", SetSerializer(String.serializer())) == null }
+        service.before = {}
+        shelf.refresh()
+        until { shelf.private.value == emptySet<String>() }
+    }
+
+    @Test fun `an old answer doesn't turn the private switch back`() = opened {
+        val old = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            if (it == "privateIds") {
+                old.await()
+                service.private = emptySet()
+            } else if (it.startsWith("setPrivate")) answer.await()
+        }
+        launch { shelf.refresh() }
+        until { asked("privateIds").isNotEmpty() }
+        val saving = async { actions.setPrivate(shown(), true) }
+        until { asked("setPrivate").isNotEmpty() }
+        old.complete(Unit)
+        delay(50)
+        assertEquals(setOf("c1"), shelf.private.value)
+        service.before = {}
+        answer.complete(Unit)
+        assertEquals(Outcome.Saved, saving.await())
+        until { shelf.private.value == setOf("c1") }
     }
 
     @Test fun `spoiler shield and details`() = opened {

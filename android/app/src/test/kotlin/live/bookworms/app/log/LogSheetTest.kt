@@ -322,6 +322,42 @@ class LogSheetTest {
         assertEquals("Couldn't save. Something went wrong on our end. Try again in a moment.", notes.now.value?.text)
     }
 
+    private fun closedWhileSaving(): CompletableDeferred<Unit> {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("saveLog")) answer.await() }
+        show()
+        field("Page you're on").performTextInput("136")
+        button("Save").performClick()
+        named("Cancel").performClick()
+        closes()
+        open = true
+        appears("Log progress")
+        return answer
+    }
+
+    @Test fun `opened again while it was saving, it goes once it's saved`() {
+        val answer = closedWhileSaving()
+        answer.complete(Unit)
+        closes()
+        assertEquals(1, service.logged.size)
+    }
+
+    @Test fun `opened again while it was saving, a new note stays`() {
+        val answer = closedWhileSaving()
+        field("Add a note (optional)").performScrollTo().performTextInput("And another thing")
+        answer.complete(Unit)
+        appears("Save")
+        assertTrue(open)
+        page.onNode(hasSetTextAction() and hasText("And another thing")).assertExists()
+    }
+
+    @Test fun `opened again while it was saving, a failure is told there`() {
+        val answer = closedWhileSaving()
+        answer.completeExceptionally(BackendError(500, "", ""))
+        appears("Couldn't save. Something went wrong on our end. Try again in a moment.")
+        assertNull(notes.now.value)
+    }
+
     @Test fun `what was typed is there after the phone turns`() {
         show()
         field("Page you're on").performTextInput("136")

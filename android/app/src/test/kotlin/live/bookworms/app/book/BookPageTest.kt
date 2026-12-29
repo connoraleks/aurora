@@ -37,6 +37,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRatings
@@ -289,6 +292,16 @@ class BookPageTest {
         button("Remove").performClick()
         page.waitUntil(5_000) { page.waitForIdle(); left == 1 }
         assertTrue(service.asked.contains("removeCopy c1"))
+        assertEquals("You did that yourself", null, notes.now.value)
+    }
+
+    @Test fun `a book that left your library elsewhere says so as its page closes`() {
+        lateinit var books: ShelfModel
+        show { books = it }
+        have(null)
+        page.runOnUiThread { CoroutineScope(Dispatchers.Main).launch { books.refresh() } }
+        page.waitUntil(5_000) { page.waitForIdle(); left == 1 }
+        assertEquals("This book isn't in your library anymore.", notes.now.value?.text)
     }
 
     @Test fun `a book that wasn't removed is still there`() {

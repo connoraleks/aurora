@@ -51,8 +51,8 @@ data class BookState(
     val reviews: List<ReaderReview> = emptyList(),
     /** Nobody but the one who added a comic changes what kind it is, and nobody at all when a catalog said so. */
     val canSetKind: Boolean = false,
-    /** Your entries, the latest first. */
-    val log: List<LogEvent> = emptyList(),
+    /** Your entries, the latest first. Null until they're known. */
+    val log: List<LogEvent>? = null,
     val estimate: FinishEstimate? = null,
     /** Your own day, YYYY-MM-DD. */
     val today: String = LocalDate.now().toString(),
@@ -86,7 +86,8 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         val collects: Collects? = null,
         val reviews: List<ReaderReview> = emptyList(),
         val addedByMe: Boolean = false,
-        val log: List<LogEvent> = emptyList(),
+        val log: List<LogEvent>? = null,
+        val logFailed: Boolean = false,
         val asked: Boolean = false,
         val unknown: Boolean = false,
         val loading: Boolean = true,
@@ -140,7 +141,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
             estimate = copy?.let { stats?.estimates?.get(it.id) },
             today = stats?.today ?: LocalDate.now().toString(),
             private = copy?.let { shelf.private.value?.contains(it.id) },
-            loading = known.loading, failed = known.failed,
+            loading = known.loading, failed = known.failed || copy != null && known.logFailed,
             page = when {
                 copy != null -> BookState.Page.Shown
                 // Whether it's yours isn't known, so nothing may say it isn't.
@@ -231,9 +232,9 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         val log = try {
             backend.log(copyId)
         } catch (_: BackendError) {
-            // The Library's own line says that your books may be out of date.
+            rest.update { it.copy(logFailed = true) }
             return
         }
-        rest.update { it.copy(log = log) }
+        rest.update { it.copy(log = log, logFailed = false) }
     }
 }

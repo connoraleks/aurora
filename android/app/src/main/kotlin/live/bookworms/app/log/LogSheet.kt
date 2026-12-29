@@ -50,7 +50,7 @@ import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.PickField
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
-import live.bookworms.app.design.Saving
+import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.design.Segments
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.SmallPill
@@ -75,7 +75,7 @@ data class Timed(val minutes: Int?) : Serializable
 @Composable
 fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookActions, close: () -> Unit, timed: Timed? = null) {
     val form = rememberSaveable(saver = LogForm.saver(row, timed?.minutes, timed != null)) { LogForm(row, timed?.minutes, timed != null) }
-    val saving = viewModel(key = "log ${row.id}") { Saving() }
+    val saving = rememberSaving("log ${row.id}")
     val picture = viewModel(key = "picture ${row.id}") { PictureModel() }
     var lists by remember { mutableStateOf(Lists.Asked) }
     var tries by remember { mutableIntStateOf(0) }
@@ -102,7 +102,7 @@ fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookA
             saving.left { actions.notes.show(it) }
             close()
         },
-        unsaved = form.unsaved, done = saving.answer == Outcome.Saved,
+        unsaved = form.unsaved, done = saving.done(form.unsaved),
         action = SheetAction("Save", saving.busy) { form.log()?.let { log -> saving.run { actions.log(row, log, ends = form.timing) } } },
     ) {
         fun wrong(vararg fields: LogField) = form.wrong?.takeIf { it.field in fields }?.words

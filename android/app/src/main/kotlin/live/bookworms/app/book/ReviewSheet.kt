@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import live.bookworms.app.data.CopyChange
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.AppSheet
@@ -30,7 +29,7 @@ import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.PickChip
 import live.bookworms.app.design.Question
-import live.bookworms.app.design.Saving
+import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.design.Segments
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.StarPicker
@@ -58,8 +57,9 @@ fun ReviewSheet(row: ShelfRow, actions: BookActions, close: () -> Unit, removeBo
     var asking by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
     var long by rememberSaveable { mutableStateOf(false) }
-    val saving = viewModel(key = "review ${row.id}") { Saving() }
+    val saving = rememberSaving("review ${row.id}")
     val length = words.text.trim().length
+    val unsaved = words.text.toString() != start.review.orEmpty()
     val failed = (saving.answer as? Outcome.Failed)?.words
 
     fun save() {
@@ -75,7 +75,7 @@ fun ReviewSheet(row: ShelfRow, actions: BookActions, close: () -> Unit, removeBo
             close()
             if (leaving) removeBook?.invoke()
         },
-        unsaved = !leaving && words.text.toString() != start.review.orEmpty(), done = leaving || saving.answer == Outcome.Saved,
+        unsaved = !leaving && unsaved, done = leaving || saving.done(unsaved),
         action = SheetAction("Save", saving.busy, ::save),
     ) {
         FormPart(wrong = failed) {
