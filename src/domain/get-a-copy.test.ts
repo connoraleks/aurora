@@ -4,13 +4,11 @@ import {
   appleBooksIdFrom,
   appleBooksSearch,
   drmFreePublisher,
-  FREE_EBOOK_HOSTS,
   getACopy,
   librivoxIdFrom,
   librivoxSearch,
   sameTitle,
   sourcesFromOpenLibrary,
-  standardEbooksEpub,
   storeQuery,
 } from "./get-a-copy";
 
@@ -106,49 +104,62 @@ describe("getACopy", () => {
 
   it("offers a free classic first and folds the shops away", () => {
     expect(classic.note).toMatchObject({ tone: "good", lead: "Free to read." });
-    expect(classic.freeEbook).toEqual({
-      source: "standard_ebooks",
-      name: "Standard Ebooks",
-      pageUrl: "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
-      downloadUrl: "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub",
-    });
     expect(classic.foldPurchases).toBe(true);
     expect(classic.groups.map((g) => [g.key, g.title, g.purchase])).toEqual([
-      ["free", "Also free", false],
+      ["free", "Free", false],
       ["library", "Borrow from your library", false],
       ["ebook", "Ebook", true],
       ["audiobook", "Audiobook", true],
       ["apps", "Popular stores", true],
     ]);
-    expect(classic.groups[0].links.map((l) => l.url)).toEqual(["https://www.gutenberg.org/ebooks/1342", "https://librivox.org/253"]);
+    expect(classic.groups[0].links.map((l) => l.url)).toEqual([
+      "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
+      "https://www.gutenberg.org/ebooks/1342",
+      "https://librivox.org/253",
+    ]);
     // Tor prints classics too; that says nothing about a public-domain book.
     expect(classic.groups[2].links.every((l) => l.tag === "check")).toBe(true);
     expect(classic.groups[2].note).toBeNull();
   });
 
-  it("links to Project Gutenberg's page, never its file, when Standard Ebooks has none", () => {
+  it("links to Project Gutenberg's page when Standard Ebooks has none", () => {
     const card = getACopy({ title: "Old Book", authors: [] }, { ...NO_SOURCES, gutenbergId: "84" })!;
-    expect(card.freeEbook).toBeNull();
     expect(card.note).toMatchObject({ tone: "good", lead: "Free to read.", purchase: false });
     expect(card.foldPurchases).toBe(true);
     expect(card.groups[0]).toMatchObject({ key: "free", title: "Free", links: [{ id: "gutenberg", url: "https://www.gutenberg.org/ebooks/84" }] });
-    expect(JSON.stringify(card)).not.toContain(".epub3");
   });
 
-  it("only ever points free downloads at Standard Ebooks", () => {
-    expect(FREE_EBOOK_HOSTS).toEqual(["standardebooks.org"]);
-    expect(FREE_EBOOK_HOSTS).toContain(new URL(classic.freeEbook!.downloadUrl).host);
-    expect(standardEbooksEpub("leo-tolstoy/war-and-peace/louise-maude_aylmer-maude")).toBe(
-      "https://standardebooks.org/ebooks/leo-tolstoy/war-and-peace/louise-maude_aylmer-maude/downloads/leo-tolstoy_war-and-peace_louise-maude_aylmer-maude.epub",
-    );
+  it("offers the one-tap download only to an app that reads Gutenberg's catalog, with Standard Ebooks as a link", () => {
+    const card = getACopy({ title: "Pride and Prejudice", authors: ["Jane Austen"] }, sourcesFromOpenLibrary(PRIDE), undefined, { catalogDownloads: true })!;
+    expect(card.freeEbook).toEqual({
+      source: "gutenberg",
+      name: "Project Gutenberg",
+      pageUrl: "https://www.gutenberg.org/ebooks/1342",
+      catalogUrl: "https://www.gutenberg.org/ebooks/1342.opds",
+    });
+    expect(card.groups[0]).toMatchObject({ key: "free", title: "Also free" });
+    expect(card.groups[0].links.map((l) => l.id)).toEqual(["standard_ebooks", "librivox"]);
+    // The website, and iPhones on 1.3 or older, get links to pages alone.
+    expect(classic.freeEbook).toBeNull();
+    // Without a Gutenberg edition there is nothing to download, only Standard Ebooks' page.
+    const only = getACopy({ title: "Old Book", authors: [] }, { ...NO_SOURCES, standardEbooksId: "a-writer/old-book" }, undefined, { catalogDownloads: true })!;
+    expect(only.freeEbook).toBeNull();
+    expect(only.groups[0].links.map((l) => [l.id, l.detail])).toEqual([["standard_ebooks", "Ebook · download the EPUB there"]]);
+  });
+
+  it("never points at a book's file", () => {
+    for (const catalogDownloads of [false, true]) {
+      const card = getACopy({ title: "Pride and Prejudice", authors: ["Jane Austen"] }, sourcesFromOpenLibrary(PRIDE), undefined, { catalogDownloads });
+      expect(JSON.stringify(card)).not.toMatch(/\.epub|\/downloads\//);
+    }
     // A stored id that isn't a path under /ebooks/ is ignored, not turned into a link.
-    expect(getACopy({ title: "X Book", authors: [] }, { ...NO_SOURCES, standardEbooksId: "../../x/y" })!.freeEbook).toBeNull();
+    const odd = getACopy({ title: "X Book", authors: [] }, { ...NO_SOURCES, standardEbooksId: "../../x/y" })!;
+    expect(odd.groups.some((g) => g.key === "free")).toBe(false);
   });
 
   it("says a DRM-free publisher's ebook usually works, ebooks first", () => {
     expect(tor.note).toMatchObject({ tone: "good", lead: "Usually works in Book Worms." });
     expect(tor.note!.text).toContain("Tor sells its ebooks without DRM");
-    expect(tor.freeEbook).toBeNull();
     expect(tor.foldPurchases).toBe(false);
     expect(tor.groups.map((g) => g.key)).toEqual(["library", "ebook", "audiobook", "apps"]);
     expect(tor.groups[1].links.map((l) => [l.id, l.tagLabel])).toEqual([

@@ -42,7 +42,6 @@ const KNOWN_COLUMNS: Known[] = [
       "books.details_checked_at",
       "books.goodreads_id",
       "books.google_books_id",
-      "books.gutenberg_id",
       "books.hardcover_id",
       "books.merged_into",
       "books.publishers",
