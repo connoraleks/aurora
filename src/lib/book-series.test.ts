@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ unstable_cache: (work: unknown) => work }));
+const later: (() => Promise<unknown>)[] = [];
+vi.mock("next/server", () => ({ after: (work: () => Promise<unknown>) => later.push(work) }));
 
 let due: Record<string, unknown>[] = [];
 let toCount: string[] = [];
@@ -151,5 +154,39 @@ describe("counting a series' books", () => {
     stubCatalogs({ hardcoverStatus: 429 });
     expect(await run()).toMatchObject({ counted: 0 });
     expect(counts).toEqual([]);
+  });
+});
+
+describe("the series of an author's titles", () => {
+  const hickman = { title: "East of West", contributions: [{ author: { name: "Jonathan Hickman" } }], book_series: [{ ...link, position: 1 }] };
+  /** Hardcover answering after `ms`, unless it's given up first. */
+  const slow = (ms: number) =>
+    vi.stubGlobal("fetch", (_: string, init: RequestInit) =>
+      new Promise((done, fail) => {
+        init.signal?.addEventListener("abort", () => fail(new Error("aborted")));
+        setTimeout(() => done(json({ data: { books: [hickman] } })), ms);
+      }),
+    );
+  const ask = async (waitMs: number) => (await import("./book-series")).seriesOfTitles("Jonathan Hickman", ["East of West"], waitMs);
+
+  beforeEach(() => void (later.length = 0));
+
+  it("is there when Hardcover answers in time", async () => {
+    slow(400);
+    expect(await ask(1000)).toEqual({ "East of West": { name: "Dungeon Crawler Carl", position: 1 } });
+    expect(later).toHaveLength(0);
+  });
+
+  it("isn't waited for past that, but the answer is still collected for next time", async () => {
+    slow(4000);
+    expect(await ask(1000)).toEqual({});
+    expect(later).toHaveLength(1);
+    expect(await later[0]()).toEqual({ "East of West": { name: "Dungeon Crawler Carl", position: 1 } });
+  });
+
+  it("is empty when Hardcover is down", async () => {
+    stubCatalogs({ hardcoverStatus: 500 });
+    expect(await ask(1000)).toEqual({});
+    expect(later).toHaveLength(0);
   });
 });
