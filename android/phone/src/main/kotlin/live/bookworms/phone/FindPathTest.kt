@@ -77,9 +77,9 @@ class FindPathTest : PhoneTest() {
         const val EXPORT = "goodreads_library_export.csv"
         val BOOKS = """
             Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies
-            1,The Winter Ferry,Lena Aalto,"Aalto, Lena",,"=""${'"'}","=""${'"'}",4,4.1,Test Press,Paperback,288,2018,2018,2026/03/14,2026/02/01,,,read,,,,1,1
-            2,Letters to Nobody,Tomas Reyes,"Reyes, Tomas",,"=""${'"'}","=""${'"'}",0,3.9,Test Press,Hardcover,204,2020,2020,,2026/04/02,to-read,,to-read,,,,0,0
-            3,The Salt Road,Idris Okonjo,"Okonjo, Idris",,"=""${'"'}","=""${'"'}",0,4.0,Test Press,Paperback,410,2019,2019,,2026/05/05,currently-reading,,currently-reading,,,,1,0
+            1,The Winter Ferry,Lena Aalto,"Aalto, Lena",,"=""${'"'}"","=""${'"'}"",4,4.1,Test Press,Paperback,288,2018,2018,2026/03/14,2026/02/01,,,read,,,,1,1
+            2,Letters to Nobody,Tomas Reyes,"Reyes, Tomas",,"=""${'"'}"","=""${'"'}"",0,3.9,Test Press,Hardcover,204,2020,2020,,2026/04/02,to-read,,to-read,,,,0,0
+            3,The Salt Road,Idris Okonjo,"Okonjo, Idris",,"=""${'"'}"","=""${'"'}"",0,4.0,Test Press,Paperback,410,2019,2019,,2026/05/05,currently-reading,,currently-reading,,,,1,0
         """.trimIndent()
     }
 }
