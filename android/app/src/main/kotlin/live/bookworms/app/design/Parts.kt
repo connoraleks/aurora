@@ -23,11 +23,9 @@ import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -61,7 +59,7 @@ fun Wordmark(mark: Dp = 28.dp, size: Int = 22, modifier: Modifier = Modifier) {
         // The brand's own colors, whatever your theme.
         val brand = if (Theme.colors.mode == Mode.Night) Tokens.aurora else Tokens.auroraPaper
         Box(Modifier.size(mark).background(Brush.horizontalGradient(brand.map(::Color)), CircleShape))
-        Text("Book Worms", style = Theme.display(size, most = 1.35f))
+        Text("Book Worms", style = Theme.display(size, most = 1.35f, font = Theme.serif))
     }
 }
 
@@ -79,8 +77,8 @@ fun PillButton(
     kind: PillKind = PillKind.Primary,
     enabled: Boolean = true,
     working: Boolean = false,
-    fill: Color = if (kind == PillKind.Primary) Theme.colors.primary else Theme.colors.surface,
-    ink: Color = if (kind == PillKind.Primary) Theme.colors.primaryInk else Theme.colors.ink,
+    fill: Color = if (kind == PillKind.Primary) Theme.colors.primary else Theme.card.surface,
+    ink: Color = if (kind == PillKind.Primary) Theme.colors.primaryInk else Theme.card.ink,
     icon: (@Composable () -> Unit)? = null,
 ) {
     val touches = remember { MutableInteractionSource() }
@@ -93,7 +91,7 @@ fun PillButton(
             .defaultMinSize(minHeight = 50.dp)
             .clip(CircleShape)
             .background(fill)
-            .then(if (kind == PillKind.Secondary) Modifier.border(1.dp, Theme.colors.line, CircleShape) else Modifier)
+            .then(if (kind == PillKind.Secondary) Modifier.border(1.dp, Theme.card.line, CircleShape) else Modifier)
             .then(if (focused) Modifier.border(3.dp, Theme.colors.focus, CircleShape) else Modifier)
             .clickable(touches, ripple(color = ink), enabled = enabled && !working, role = Role.Button, onClick = onClick)
             .then(if (working) Modifier.semantics { contentDescription = label } else Modifier)
@@ -140,7 +138,7 @@ fun GlassField(
     val shape = RoundedCornerShape(16.dp)
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
-    val colors = Theme.colors
+    val colors = Theme.card // The well is filled like one.
     val changed by rememberUpdatedState(onChange)
     LaunchedEffect(text) { snapshotFlow { text.text.toString() }.collect { changed() } }
     val well = TextFieldDecorator { field ->
@@ -177,7 +175,5 @@ fun GlassField(
 @Composable
 fun GlassPanel(modifier: Modifier = Modifier, corner: Dp = 24.dp, padding: Dp = 20.dp, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(corner)
-    Box(modifier.clip(shape).background(Theme.colors.surface).border(1.dp, Theme.colors.line, shape).padding(padding)) {
-        CompositionLocalProvider(LocalContentColor provides Theme.colors.ink, content = content)
-    }
+    Box(modifier.clip(shape).background(Theme.card.surface).border(1.dp, Theme.card.line, shape).padding(padding)) { OnCard(content) }
 }

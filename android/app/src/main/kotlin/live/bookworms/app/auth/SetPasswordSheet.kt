@@ -46,8 +46,8 @@ fun SetPasswordSheet(model: AuthModel, email: String?) {
     ModalBottomSheet(
         onDismissRequest = model::notNow,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
-        containerColor = Theme.colors.surfaceRaised,
-        contentColor = Theme.colors.ink,
+        containerColor = Theme.card.surfaceRaised,
+        contentColor = Theme.card.ink,
     ) {
         Column(
             Modifier.align(Alignment.CenterHorizontally).widthIn(max = 488.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp),

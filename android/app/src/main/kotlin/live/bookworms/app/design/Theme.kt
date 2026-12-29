@@ -1,5 +1,7 @@
 package live.bookworms.app.design
 
+import android.app.UiModeManager
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
@@ -11,12 +13,17 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -79,14 +86,26 @@ data class ThemeColors(
     }
 }
 
+private val LocalDress = staticCompositionLocalOf { dress(null, Mode.Night) }
 private val LocalColors = staticCompositionLocalOf { ThemeColors.of(Mode.Night) }
 private val LocalLook = staticCompositionLocalOf { Look() }
+private val LocalGlow = staticCompositionLocalOf<GlowArt?> { null }
 
 object Theme {
+    /** For where this is drawn: straight on the page, or on a card ([OnCard]). */
     val colors: ThemeColors @Composable @ReadOnlyComposable get() = LocalColors.current
+
+    /** For a card's own fill and line, wherever it stands. */
+    val card: ThemeColors @Composable @ReadOnlyComposable get() = LocalDress.current.card
+    internal val dress: Dress @Composable @ReadOnlyComposable get() = LocalDress.current
+
+    /** The covers every page is lit by. Null in the app's own look. */
+    internal val glow: GlowArt? @Composable @ReadOnlyComposable get() = LocalGlow.current
     val look: Look @Composable @ReadOnlyComposable get() = LocalLook.current
 
     val serif = FontFamily(Font(R.font.fraunces_regular, FontWeight.Normal), Font(R.font.fraunces_semibold, FontWeight.SemiBold))
+
+    val rounded = FontFamily(Font(R.font.nunito_semibold, FontWeight.SemiBold))
 
     /** Text straight under a heading, and everything without a style of its own. */
     val body = TextStyle(fontSize = 16.sp, lineHeight = 22.sp)
@@ -96,44 +115,71 @@ object Theme {
     /**
      * Headings. They grow with the phone's text size to one and a half times, and from there only
      * as far as it takes to stay bigger than the text under them (Theme.display on the iPhone).
-     * [most] stops the wordmark sooner: past it, it would only crowd the page.
+     * They wear your theme's font. The wordmark keeps its own [font], and stops sooner ([most]):
+     * past that, it would only crowd the page.
      */
     @Composable
-    fun display(size: Int, most: Float = 1.5f): TextStyle = with(LocalDensity.current) {
+    fun display(size: Int, most: Float = 1.5f, font: FontFamily = dress.headings): TextStyle = with(LocalDensity.current) {
         val capped = minOf(size.sp.toPx(), maxOf(size.dp.toPx() * most, if (most < 1.5f) 0f else body.fontSize.toPx() * OVER_BODY))
-        TextStyle(fontFamily = serif, fontWeight = FontWeight.SemiBold, fontSize = capped.toSp(), lineHeight = (capped * 1.18f).toSp())
+        TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = capped.toSp(), lineHeight = (capped * 1.18f).toSp())
     }
 
     private const val OVER_BODY = 1.15f
 }
 
-/** Dresses everything in it in your look: Night, Paper or the phone's own, and [theme] over it. */
+/**
+ * Dresses everything in it in your look: Night, Paper or the phone's own, and [theme] over it.
+ * [glow] is what [rememberGlow] made of your theme's books.
+ */
 @Composable
-fun BookWormsTheme(look: Look = Look(), theme: PageTheme? = null, content: @Composable () -> Unit) {
+fun BookWormsTheme(look: Look = Look(), theme: PageTheme? = null, glow: GlowArt? = null, content: @Composable () -> Unit) {
     val mode = when (look.theme) {
         "paper" -> Mode.Paper
         "system" -> if (isSystemInDarkTheme()) Mode.Night else Mode.Paper
         else -> Mode.Night
     }
-    val colors = remember(mode) { ThemeColors.of(mode) }
+    val firm = wantsContrast()
+    val dress = remember(theme, mode, firm) { dress(theme, mode, firm) }
     LocalActivity.current?.window?.let { window ->
         SideEffect {
             WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = mode == Mode.Paper
-                isAppearanceLightNavigationBars = mode == Mode.Paper
+                isAppearanceLightStatusBars = dress.page.mode == Mode.Paper
+                isAppearanceLightNavigationBars = dress.page.mode == Mode.Paper
             }
         }
     }
-    MaterialTheme(colorScheme = remember(colors) { colors.material() }) {
-        CompositionLocalProvider(
-            LocalColors provides colors,
-            LocalLook provides look,
-            LocalContentColor provides colors.ink,
-            LocalTextStyle provides Theme.body,
-            LocalTextSelectionColors provides TextSelectionColors(handleColor = colors.accent, backgroundColor = colors.accent.copy(alpha = 0.3f)),
-            content = content,
-        )
+    MaterialTheme(colorScheme = remember(dress) { dress.card.material() }) {
+        CompositionLocalProvider(LocalDress provides dress, LocalLook provides look, LocalGlow provides glow, LocalTextStyle provides Theme.body) {
+            On(dress.page, content)
+        }
     }
+}
+
+/** What's in it stands on a card, a sheet or a bar: Night or Paper, whatever color the page is. */
+@Composable
+fun OnCard(content: @Composable () -> Unit) = On(Theme.card, content)
+
+@Composable
+private fun On(colors: ThemeColors, content: @Composable () -> Unit) = CompositionLocalProvider(
+    LocalColors provides colors,
+    LocalContentColor provides colors.ink,
+    LocalTextSelectionColors provides TextSelectionColors(handleColor = colors.accent, backgroundColor = colors.accent.copy(alpha = 0.3f)),
+    content = content,
+)
+
+/** Whether the phone was asked for more contrast (Android 14 and later: Settings, Accessibility, Color and motion). */
+@Composable
+private fun wantsContrast(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+    val context = LocalContext.current
+    val phone = remember(context) { context.getSystemService(UiModeManager::class.java) }
+    var contrast by remember(phone) { mutableFloatStateOf(phone.contrast) }
+    DisposableEffect(phone) {
+        val watch = UiModeManager.ContrastChangeListener { contrast = it }
+        phone.addContrastChangeListener(context.mainExecutor, watch)
+        onDispose { phone.removeContrastChangeListener(watch) }
+    }
+    return contrast >= 0.5f // Medium or High
 }
 
 /** For the parts Material draws itself: sheets, dialogs and touches. */

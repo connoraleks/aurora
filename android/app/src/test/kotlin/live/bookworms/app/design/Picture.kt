@@ -1,5 +1,6 @@
 package live.bookworms.app.design
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -23,10 +24,10 @@ private val ways = listOf(
 /**
  * Draws a screen every way and holds it against the pictures in src/test/pictures.
  * `./gradlew :app:recordRoborazziDebug` makes them new; look at each before committing it.
- * Those are drawn without the page's glow, which makes a picture ten times as heavy; [glow] keeps it
+ * [covers] are the ones a theme glows with. Those are drawn without the page's glow, which makes a picture ten times as heavy; [glow] keeps it
  * for the few that are about it. With `PICTURES_TO=<folder>` they go there instead, twice as sharp and all with it, for looking at.
  */
-fun picture(name: String, look: Look = Look(), theme: PageTheme? = null, glow: Boolean = false, content: @Composable () -> Unit) {
+fun picture(name: String, look: Look = Look(), theme: PageTheme? = null, glow: Boolean = false, covers: List<Bitmap> = emptyList(), content: @Composable () -> Unit) {
     val elsewhere = System.getenv("PICTURES_TO")
     val worn = if (glow || elsewhere != null) look else look.copy(backdropStyle = "plain")
     for (way in ways) {
@@ -38,7 +39,9 @@ fun picture(name: String, look: Look = Look(), theme: PageTheme? = null, glow: B
         captureRoboImage(
             File(elsewhere ?: "src/test/pictures", file).path,
             roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.001f)),
-        ) { BookWormsTheme(worn.copy(theme = way.theme), theme, content) }
+        ) {
+            BookWormsTheme(worn.copy(theme = way.theme), theme, covers.takeIf { it.isNotEmpty() }?.let { GlowArt.of(it, w.toInt(), h.toInt()) }, content)
+        }
     }
     RuntimeEnvironment.setFontScale(1f)
 }
