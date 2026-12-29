@@ -1,0 +1,7 @@
+{"from": "src/domain/finish-moment.ts", "cases": [
+  {"in":"stamp","out":{"style":"stamp","ms":2200}},
+  {"in":"confetti","out":{"style":"confetti","ms":3000}},
+  {"in":"none","out":{"style":"none","ms":0}},
+  {"in":"fireworks","out":{"style":"stamp","ms":2200}},
+  {"in":null,"out":{"style":"stamp","ms":2200}}
+]}

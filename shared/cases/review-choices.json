@@ -1,0 +1,3 @@
+{"from": "src/domain/reviews.ts", "cases": [
+  {"in":"choices","out":{"moods":["adventurous","challenging","dark","emotional","funny","hopeful","informative","inspiring","lighthearted","mysterious","reflective","relaxing","sad","tense"],"most":5,"full":"That's 5. Take one off to pick another.","paces":["slow","medium","fast"]}}
+]}

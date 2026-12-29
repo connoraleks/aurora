@@ -26,4 +26,10 @@ class IPhoneWordsTest {
         sentences("ios/Aurora/Auth/WelcomeView.swift", "enum WelcomeRules").toSet(),
         setOf(Usernames.HINT, Usernames.problem("", "ana"), Usernames.problem("a".repeat(61), "ana"), Usernames.problem("Ana", "a")),
     )
+
+    @Test
+    fun `explains a log it can't save in the iPhone app's words`() = assertEquals(
+        sentences("ios/Aurora/Shelf/LogProgressSheet.swift", "private func compute()").toSet(),
+        with(LogEntry.Words) { setOf(PAGE, PAGES, PAST_THE_END, TIME, LENGTH, TOO_LONG, PICK_CHAPTER, CHAPTER_TIME, MINUTES, PICK_FORMAT) },
+    )
 }

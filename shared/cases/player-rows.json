@@ -1,0 +1,6 @@
+{"from": "src/domain/player-screenshot.ts", "cases": [
+  {"in":[],"out":""},
+  {"in":[{"text":"Chapter","x0":0,"x1":70,"height":20},{"text":"XVI","x0":80,"x1":110,"height":20}],"out":"Chapter XVI"},
+  {"in":[{"text":"leaves","x0":0,"x1":70,"height":20},{"text":"Chapter","x0":111,"x1":180,"height":14},{"text":"XVI","x0":190,"x1":210,"height":14}],"out":"leaves\tChapter XVI"},
+  {"in":[{"text":"leaves","x0":0,"x1":70,"height":20},{"text":"Chapter","x0":110,"x1":180,"height":14}],"out":"leaves Chapter"}
+]}
