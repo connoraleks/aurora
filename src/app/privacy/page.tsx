@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 28, 2026";
+const updated = "December 29, 2026";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -30,6 +30,12 @@ export default function PrivacyPage() {
           <li>
             Your reading: books in your library, progress, reading sessions, goals, ratings and reviews, and any
             cover photo you upload for a book.
+          </li>
+          <li>
+            How long you read or listened: while a book is open in the iPhone app, how much of it you covered, in how much
+            time, and the speed the audiobook played at. When you log from an Audible screenshot, the listening speed it
+            shows. Your pages an hour come from this, and only you can see them. How many days a book took you shows to
+            friends and clubs who have the same book, unless you hide your reading dates or keep that book private.
           </li>
           <li>
             Quotes you save from a book, with your note and where the passage is. Each quote is a short passage you
@@ -90,7 +96,7 @@ export default function PrivacyPage() {
         sharing it, the app deletes that copy the next time it is open. Story
         recaps and questions about a book run on your iPhone with Apple Intelligence; the book&rsquo;s text is not
         sent to us or to anyone else. Screenshots you use to log audiobook progress are read on your device and are
-        not uploaded. (On the website, the tool that reads them is downloaded once from a public code host; your
+        not uploaded; only your place and the listening speed they show are saved. (On the website, the tool that reads them is downloaded once from a public code host; your
         screenshot is not sent to it.)
         <p className="mt-2">
           When you read along with an audiobook in the iPhone app, you can let Book Worms listen to it. iOS does this by
@@ -101,8 +107,8 @@ export default function PrivacyPage() {
           audiobook. The pictures are thrown away without being looked at. The sound is turned into words on your device
           with Apple&rsquo;s speech recognition, only to find your place in your own copy of the book. The pictures, the
           sound and the words are never saved, and never sent to us or anyone else. Your device keeps the pace it worked
-          out for each book. Your reading log keeps that the page was following your audiobook (only that, yes or no), so
-          your reader portrait can count that part as listening. You can read along without listening, too.
+          out for each book. Your reading log keeps that the page was following your audiobook, how much of the book you heard
+          and for how long, so your reader portrait and your listening speed can count it. You can read along without listening, too.
         </p>
       </Section>
 

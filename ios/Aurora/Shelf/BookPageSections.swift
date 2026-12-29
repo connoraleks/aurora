@@ -289,6 +289,8 @@ struct BookPeopleCard: View {
     var viewerAvatar: String?
     /// "you'll be about 80% in", for the next meeting, when the reader's pace is known.
     var meetingNote: String?
+    /// Whether Finish times are open. The page owns it, so the pace note above can open them.
+    @Binding var timesOpen: Bool
     @State private var reporting: ReportTarget?
     @State private var showsEveryone = false
 
@@ -365,7 +367,7 @@ struct BookPeopleCard: View {
         BookPageCard(title: "With your people") {
             if !model.peopleLoaded {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 6)
-            } else if model.clubs.isEmpty && rows.isEmpty {
+            } else if model.clubs.isEmpty && rows.isEmpty && model.finishTimes.isEmpty {
                 empty
             } else {
                 ForEach(Array(model.clubs.enumerated()), id: \.element.id) { index, club in
@@ -378,6 +380,12 @@ struct BookPeopleCard: View {
                     if !shown.isEmpty { RowDivider() }
                     everyoneElse(folded)
                     if showsEveryone { people(folded) }
+                }
+                if !model.finishTimes.isEmpty {
+                    if !model.clubs.isEmpty || !rows.isEmpty { RowDivider() }
+                    FinishTimesFold(times: model.finishTimes, me: model.me, isOpen: $timesOpen)
+                        .id("finish-times")
+                        .boxed()
                 }
             }
         }

@@ -25,17 +25,19 @@ struct PaceTracker: Equatable {
         self.secondsPerPosition = secondsPerPosition
     }
 
-    mutating func record(position: Int, at time: Date) {
+    /// Whether the move was a page or a few read, rather than a jump, a flick through or a long break.
+    @discardableResult
+    mutating func record(position: Int, at time: Date) -> Bool {
         defer {
             lastPosition = position
             lastTime = time
         }
-        guard let lastPosition, let lastTime else { return }
+        guard let lastPosition, let lastTime else { return false }
         let step = position - lastPosition
         let elapsed = time.timeIntervalSince(lastTime)
-        guard step > 0, step <= maxStep, elapsed > 0, elapsed <= maxGap else { return }
+        guard step > 0, step <= maxStep, elapsed > 0, elapsed <= maxGap else { return false }
         let sample = elapsed / Double(step)
-        guard sample >= minSecondsPerPosition else { return }
+        guard sample >= minSecondsPerPosition else { return false }
         if let current = secondsPerPosition {
             // Settle faster on the first few turns.
             let weight = samples < 5 ? 0.5 : smoothing
@@ -44,6 +46,7 @@ struct PaceTracker: Equatable {
             secondsPerPosition = sample
         }
         samples += 1
+        return true
     }
 
     func timeLeft(positions: Int) -> TimeInterval? {

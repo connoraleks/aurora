@@ -6,6 +6,9 @@ struct StatsView: View {
     @Environment(SessionLog.self) private var sessions
     @State private var picture: ShareCard.Request?
     @State private var showsMonthWrap = false
+    /// Your pages an hour and your quickest books; nil until they've loaded.
+    @State private var speeds: [BookSpeed]?
+    @State private var quickest: [QuickRead] = []
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A card's title with its link at the far end, or the link under the title at the largest text sizes,
@@ -38,6 +41,11 @@ struct StatsView: View {
         .floatingNavigationBar()
         .refreshable { await shelf.refreshEverything() }
         .task { await shelf.load() }
+        .task(id: shelf.version) {
+            async let quickest = api.myQuickestReads()
+            if let fresh = try? await api.myReadingSpeeds() { speeds = fresh }
+            if let fresh = try? await quickest { self.quickest = fresh }
+        }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $showsMonthWrap) { MonthWrapSheet(api: api) }
     }
@@ -160,6 +168,9 @@ struct StatsView: View {
             }
         }
         .glassPanel()
+
+        if let speeds { YourSpeedCard(speeds: speeds).boxed() }
+        if !quickest.isEmpty { QuickestReadsCard(reads: quickest).boxed() }
 
         VStack(alignment: .leading, spacing: 14) {
             headerRow {

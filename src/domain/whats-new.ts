@@ -46,6 +46,31 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-29a",
+    // Finish times and reading speed: about when its pull request merges.
+    liveAt: "2026-12-30T12:00:00Z",
+    items: [
+      {
+        title: "See who finished it fastest",
+        headline: true,
+        how: "Open a book and look under With your people: how many days it took you and your friends, whatever the format. A club gets its list once it has met.",
+        icon: "people",
+      },
+      {
+        title: "Your pages an hour",
+        how: "Read or listen in the iPhone app, or log from an Audible screenshot that shows its speed. Your speed is on Stats, for reading and for listening. Only you see it.",
+        icon: "chart",
+        action: { label: "Open Stats", to: "stats" },
+      },
+      {
+        title: "The clock starts when you do",
+        how: "Moving a book to Reading now marks its first day, and reading it again starts a fresh count.",
+        icon: "book",
+        action: { label: "Open Library", to: "library" },
+      },
+    ],
+  },
+  {
     id: "2026-12-28e",
     // How you read your books: about when its pull request merges.
     liveAt: "2026-12-28T21:00:00Z",

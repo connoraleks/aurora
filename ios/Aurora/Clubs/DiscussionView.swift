@@ -29,6 +29,8 @@ struct DiscussionView: View {
     @State private var chapters: [Chapters.Chapter] = []
     /// What a new comment is about: nil is where you are.
     @State private var about: String?
+    /// Who finished it in how many days, once the club has met about it.
+    @State private var times: [FinishTime] = []
 
     struct ComposeTarget: Identifiable {
         let parent: DiscussionComment?
@@ -145,6 +147,8 @@ struct DiscussionView: View {
                 }
                 .buttonStyle(.smallPill)
             }
+
+            ClubFinishTimesCard(times: times, me: me).boxed()
 
             // Where the reader is, and what that unlocks.
             VStack(alignment: .leading, spacing: 12) {
@@ -342,6 +346,7 @@ struct DiscussionView: View {
     }
 
     private func load() async {
+        async let finished = api.clubFinishTimes(clubBookId: clubBookId)
         do {
             me = try? await api.currentUserId()
             discussion = try await api.discussion(clubBookId: clubBookId)
@@ -357,6 +362,7 @@ struct DiscussionView: View {
         } catch {
             if !loaded { self.error = "Couldn't load the discussion. Pull to try again." }
         }
+        if let fresh = try? await finished { times = fresh }
         loaded = true
     }
 

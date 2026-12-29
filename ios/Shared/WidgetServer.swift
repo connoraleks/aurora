@@ -55,6 +55,8 @@ enum WidgetServer {
             let chapter_label: String?
             let source: String
             let created_at: String
+            /// The speed an Audible screenshot showed; left out when there's none.
+            let measured: ReadingMeasure.Sent?
         }
         var request = self.request(auth: auth, query: [])
         request.httpMethod = "POST"
@@ -64,7 +66,8 @@ enum WidgetServer {
             user_book_id: log.shelfEntryId, format: log.format, percent: min(100, max(0, log.percent)),
             page: log.page, position_seconds: log.positionSeconds, chapter_label: log.chapterLabel.map { String($0.prefix(200)) },
             source: "manual",
-            created_at: timestamp.string(from: log.createdAt)
+            created_at: timestamp.string(from: log.createdAt),
+            measured: .shown(speed: log.speed)
         ))
         try await send(request)
     }
