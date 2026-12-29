@@ -1,0 +1,6 @@
+{"from": "src/domain/top-results.ts", "cases": [
+  {"in":{"authors":[],"titles":[{"score":3,"author":"Brian Herbert"},{"score":4,"author":" Frank Herbert "},{"score":4,"author":"Somebody Else"}]},"out":[{"name":"Frank Herbert","score":2,"own":false}]},
+  {"in":{"authors":[{"item":{"name":"J. Dune"},"score":1,"own":false},{"item":{"name":"frank herbert"},"score":1,"own":true}],"titles":[{"score":4,"author":"Frank Herbert"}]},"out":[{"name":"frank herbert","score":2,"own":true},{"name":"J. Dune","score":1,"own":false}]},
+  {"in":{"authors":[{"item":{"name":"Stephen King"},"score":3,"own":false}],"titles":[{"score":4,"author":"Frank Herbert"}]},"out":[{"name":"Stephen King","score":3,"own":false}]},
+  {"in":{"authors":[{"item":{"name":"J. Dune"},"score":1,"own":false}],"titles":[{"score":2,"author":"Frank Herbert"},{"score":4,"author":null},{"score":4,"author":"  "}]},"out":[{"name":"J. Dune","score":1,"own":false}]}
+]}

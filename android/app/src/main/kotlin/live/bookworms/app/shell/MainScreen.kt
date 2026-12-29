@@ -94,6 +94,8 @@ import live.bookworms.app.search.SearchModel
 import live.bookworms.app.search.SearchScreen
 import live.bookworms.app.search.SeriesModel
 import live.bookworms.app.search.SeriesPage
+import live.bookworms.app.series.BookSeriesModel
+import live.bookworms.app.series.BookSeriesPage
 import live.bookworms.app.timer.StoppedLog
 import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
@@ -169,7 +171,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
-                        SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
+                        SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(BookSeriesKey(it.name, it.author)) }, comic = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
                             when (it) {
                                 SearchPlace.Discover -> places.discover()
                                 SearchPlace.Awards -> places.open(AwardsKey)
@@ -190,6 +192,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     ImportKey -> ImportPage(importing) { places.back() }
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
+                    is BookSeriesKey -> BookSeriesPage(viewModel { BookSeriesModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
                     is SeriesKey -> SeriesPage(viewModel { SeriesModel(backend, opened.series) }, adding, actions.notes) { places.back() }
                     AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
                     is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }

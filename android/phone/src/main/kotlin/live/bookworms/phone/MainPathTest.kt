@@ -56,7 +56,7 @@ class MainPathTest : PhoneTest() {
         phone.sees("Phone Reader")
         phone.until("no picture was kept") { phone.files().any(::isPicture) }
         phone.tap(By.desc("Search"))
-        phone.sees("Find books, authors and comics, and your own books.")
+        phone.sees("Add another way")
         phone.device.pressBack()
         phone.sees("Log progress")
 

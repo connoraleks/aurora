@@ -219,15 +219,16 @@ fun GlassPanel(modifier: Modifier = Modifier, corner: Dp = 24.dp, padding: Dp = 
 
 /**
  * Asks before something is done. [action] does it, and is the only way it happens, but for
- * [other]: something else that may be meant. [message] says what comes with it.
+ * [other]: something else that may be meant. [message] says what comes with it. It's red unless
+ * nothing is lost by it.
  */
 @Composable
-fun Question(words: String, action: String, onYes: () -> Unit, message: String? = null, keep: String = "Cancel", other: Pair<String, () -> Unit>? = null, close: () -> Unit) = OnCard {
-    val danger = @Composable { label: String, does: () -> Unit ->
+fun Question(words: String, action: String, onYes: () -> Unit, message: String? = null, keep: String = "Cancel", other: Pair<String, () -> Unit>? = null, danger: Boolean = true, close: () -> Unit) = OnCard {
+    val does = @Composable { label: String, act: () -> Unit ->
         TextButton(label, {
             close()
-            does()
-        }, Modifier.padding(start = 8.dp), color = Theme.colors.danger, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
+            act()
+        }, Modifier.padding(start = 8.dp), color = if (danger) Theme.colors.danger else Theme.colors.ink, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
     }
     AlertDialog(
         onDismissRequest = close,
@@ -235,11 +236,11 @@ fun Question(words: String, action: String, onYes: () -> Unit, message: String? 
         text = message?.let { { Text(it, color = Theme.colors.inkMuted, style = Theme.body) } },
         confirmButton = {
             if (other == null) {
-                danger(action, onYes)
+                does(action, onYes)
             } else {
                 Column(horizontalAlignment = Alignment.End) {
-                    danger(action, onYes)
-                    danger(other.first, other.second)
+                    does(action, onYes)
+                    does(other.first, other.second)
                 }
             }
         },

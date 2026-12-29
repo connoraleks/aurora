@@ -1,0 +1,5 @@
+{"from": "src/domain/top-results.ts", "cases": [
+  {"in":{"query":"dune","title":"Dune","others":[]},"out":4},
+  {"in":{"query":"9780441013593","title":"Dune","others":[]},"out":1},
+  {"in":{"query":"herbert","title":"Dune","others":["Frank Herbert",null]},"out":1}
+]}

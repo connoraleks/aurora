@@ -4,6 +4,7 @@ import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -52,6 +53,14 @@ class AddingTest {
         assertEquals("want_to_read", shelf.byBook("cat-Piranesi")?.status)
         assertEquals("Its row knows it's yours now", "want_to_read", adding.copy(piranesi)?.status)
         assertNull("Nothing is said about a new one: it shows where it was added", notes.now.value)
+    }
+
+    @Test fun `another catalog's answer for the same book knows it's yours too`() = opened {
+        adding.add(piranesi.copy(isbn13 = "9781635575637"), "want_to_read")
+        assertEquals("want_to_read", adding.copy(piranesi)?.status)
+        assertNull(adding.copy(piranesi.copy(openLibraryId = "OL2W")))
+        assertEquals("cat-Piranesi", adding.open(piranesi) { })
+        assertEquals(1, asked("addToCatalog").size)
     }
 
     @Test fun `where nothing shows the new book, it's said where it went`() = opened {
@@ -167,6 +176,75 @@ class AddingTest {
         val said = mutableListOf<String>()
         assertNull(adding.open(FoundBook("Beowulf"), said::add))
         assertEquals(listOf("Couldn't open Beowulf. ${BookActions.OFFLINE}"), said)
+    }
+
+    // Several at once
+
+    private fun dune(n: Int) = FoundBook("Dune $n", authors = listOf("Frank Herbert"), pageCount = 100 + n, openLibraryId = "OL${n}W")
+
+    @Test fun `several books go on Want to read, a few at a time`() = opened {
+        val answers = Channel<Unit>()
+        var going = 0
+        var most = 0
+        service.before = {
+            if (it.startsWith("shelve")) {
+                most = maxOf(most, ++going)
+                answers.receive()
+                going--
+            }
+        }
+        val all = (1..9).map(::dune)
+        val page = async { adding.addAll(all) }
+        repeat(9) { answers.send(Unit) }
+        assertEquals(Outcome.Saved, page.await())
+        assertEquals("At once", 4, most)
+        assertEquals(List(9) { "want_to_read" }, all.map { adding.copy(it)?.status })
+        assertEquals("Added 9 books to Want to read", notes.now.value?.text)
+        assertEquals("Your library is read once, at the end", 1, asked("library").size)
+        assertTrue(adding.busy.value.isEmpty())
+    }
+
+    @Test fun `one that's yours already stays where it is, and isn't counted`() = opened {
+        service.books += row("Emma", "finished", id = "c2") // This phone doesn't know yet.
+        adding.addAll(listOf(circe, FoundBook("Emma", bookId = "book-c2"), dune(1)))
+        assertEquals("Added 1 book to Want to read", notes.now.value?.text)
+        assertEquals(listOf("want_to_read", "finished"), listOf("c1", "c2").map { shelf.row(it)?.status })
+        notes.clear()
+        adding.addAll(listOf(circe))
+        assertEquals("They're all in your library already.", notes.now.value?.text)
+    }
+
+    @Test fun `what went in counts when some didn't`() = opened {
+        service.before = { if (it == "addToCatalog Dune 2") throw BackendError(500, "", "") }
+        assertEquals(Outcome.Saved, adding.addAll((1..3).map(::dune)))
+        assertEquals("Added 2 of 3 books to Want to read. Try again for the rest.", notes.now.value?.text)
+        assertNull(adding.copy(dune(2)))
+    }
+
+    @Test fun `without a connection it doesn't ask for every one`() = opened {
+        service.before = { throw lost }
+        assertEquals(Outcome.Failed("Couldn't add those books. ${BookActions.OFFLINE}"), adding.addAll((1..40).map(::dune)))
+        assertTrue("${asked("addToCatalog").size} asked", asked("addToCatalog").size <= 4)
+        assertNull(notes.now.value)
+    }
+
+    @Test fun `a lost answer about one of several is looked up`() = opened {
+        service.after = { if (it.startsWith("shelve cat-Dune 2")) throw lost }
+        assertEquals(Outcome.Saved, adding.addAll((1..2).map(::dune)))
+        assertEquals("Added 2 books to Want to read", notes.now.value?.text)
+    }
+
+    @Test fun `while they're going in none of them is added twice`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("shelve")) answer.await() }
+        val page = async { adding.addAll((1..2).map(::dune)) }
+        until { adding.busy.value.size == 2 }
+        assertEquals(Outcome.Busy, adding.add(dune(1), "reading"))
+        assertEquals(Outcome.Busy, adding.addAll((2..3).map(::dune)))
+        page.cancel()
+        answer.complete(Unit)
+        until { notes.now.value != null }
+        assertEquals("Added 2 books to Want to read", notes.now.value?.text)
     }
 
     // Already read

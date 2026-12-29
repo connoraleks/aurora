@@ -4,8 +4,6 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -17,17 +15,19 @@ import kotlinx.serialization.json.Json
  */
 class SavedCopies(private val root: File) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val lock = Mutex()
+
+    /** A lock would do too, but then a save ends only once whoever asked for it has time again. */
+    private val turns = Dispatchers.IO.limitedParallelism(1)
 
     private fun safe(text: String) = text.replace(Regex("[^A-Za-z0-9-]"), "_")
     private fun file(userId: String, name: String) = root.resolve(safe(userId)).resolve(safe(name) + ".json")
 
-    suspend fun <T> read(userId: String, name: String, of: KSerializer<T>): T? = locked {
+    suspend fun <T> read(userId: String, name: String, of: KSerializer<T>): T? = inTurn {
         runCatching { json.decodeFromString(of, file(userId, name).readText()) }.getOrNull()
     }
 
     /** A copy that can't be written (a full phone) is only a copy: nothing fails over it. */
-    suspend fun <T> write(userId: String, name: String, of: KSerializer<T>, value: T) = locked {
+    suspend fun <T> write(userId: String, name: String, of: KSerializer<T>, value: T) = inTurn {
         try {
             val file = file(userId, name)
             file.parentFile?.mkdirs()
@@ -40,21 +40,22 @@ class SavedCopies(private val root: File) {
     }
 
     /** For what turned out not to be known anymore. */
-    suspend fun remove(userId: String, name: String) = locked {
+    suspend fun remove(userId: String, name: String) = inTurn {
         file(userId, name).delete()
         Unit
     }
 
-    suspend fun clear() = locked {
+    suspend fun clear() = inTurn {
         root.deleteRecursively()
         Unit
     }
 
-    /** One at a time. Whoever was stopped while waiting does nothing: signing out stops everything, then clears. */
-    private suspend fun <T> locked(work: () -> T): T = withContext(Dispatchers.IO) {
-        lock.withLock {
-            ensureActive()
-            work()
-        }
+    /**
+     * One at a time, in the order they were asked for, so the last save is the one that stays. Whoever
+     * was stopped while waiting does nothing: signing out stops everything, then clears.
+     */
+    private suspend fun <T> inTurn(work: () -> T): T = withContext(turns) {
+        ensureActive()
+        work()
     }
 }

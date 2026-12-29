@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
@@ -350,6 +351,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     var foundAtOnce: (query: String) -> List<FoundBook> = { emptyList() }
     var foundAuthors: (query: String) -> List<Author> = { emptyList() }
     var foundComics: (query: String) -> FoundComics = { FoundComics() }
+    var foundSeries: (query: String) -> List<BookSeries> = { emptyList() }
+    var seriesOf: (name: String) -> SeriesAnswer = { SeriesAnswer() }
     var author = AuthorAnswer()
     var rows = listOf<SuggestionRow>()
     var quickRows = listOf<SuggestionRow>()
@@ -385,6 +388,16 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun searchComics(query: String): FoundComics {
         ask("searchComics $query")
         return foundComics(query)
+    }
+
+    override suspend fun searchSeries(query: String): List<BookSeries> {
+        ask("searchSeries $query")
+        return foundSeries(query)
+    }
+
+    override suspend fun seriesBooks(name: String, author: String?): SeriesAnswer {
+        ask("seriesBooks $name $author")
+        return seriesOf(name)
     }
 
     override suspend fun authorPage(name: String, key: String?): AuthorAnswer {
