@@ -960,7 +960,10 @@ final class ClickThroughTests: XCTestCase {
         let library = app.buttons["Library"].firstMatch
         XCTAssertTrue(library.waitForExistence(timeout: 20), "no tabs beside the chat")
         box.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "the keyboard didn't come up")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 20), "the keyboard didn't come up")
+        // The tabs stay for the slim bar of a hardware keyboard, which check.sh keeps away.
+        XCTAssertGreaterThan(keyboard.frame.height, 200, "only a hardware keyboard's bar came up")
         XCTAssertTrue(library.waitForNonExistence(timeout: 20), "the tabs are still there under the keyboard")
         box.typeText("Tomorrow?")
         keepPicture("chat-keyboard")
@@ -970,6 +973,9 @@ final class ClickThroughTests: XCTestCase {
         text("Want to start the next one together?").tap()
         XCTAssertTrue(library.waitForExistence(timeout: 20), "the tabs didn't come back")
         keepPicture("chat-keyboard-away")
+        // The same the next time, once something has been typed.
+        box.tap()
+        XCTAssertTrue(library.waitForNonExistence(timeout: 20), "the tabs stayed the second time, with a keyboard \(keyboard.frame.height) tall")
     }
 
     /// A reply under a friend's review goes up and shows, and can be taken back.

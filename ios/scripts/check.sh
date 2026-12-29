@@ -67,7 +67,11 @@ version = lambda key: [int(n) for n in re.findall(r"\d+", key.split("iOS")[-1])]
 found = [(version(key), d["udid"]) for key, ds in json.load(sys.stdin)["devices"].items() if "iOS" in key for d in ds if d["name"] == name]
 if os != "latest": found = [f for f in found if f[0] == [int(n) for n in os.split(".")]]
 print(max(found)[1] if found else "")' "${DEVICE:-iPhone Duo}" "${OS:-latest}" >"$OUT/simulator"
-  [ -s "$OUT/simulator" ] && xcrun simctl bootstatus "$(cat "$OUT/simulator")" -b >"$OUT/boot.log" 2>&1 || true
+  [ -s "$OUT/simulator" ] || return 0
+  xcrun simctl bootstatus "$(cat "$OUT/simulator")" -b >"$OUT/boot.log" 2>&1 || true
+  # Or iOS may take what a test types for a hardware keyboard's, and from then on show only that
+  # one's slim bar in place of its own keyboard.
+  xcrun simctl spawn "$(cat "$OUT/simulator")" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false >>"$OUT/boot.log" 2>&1 || true
 }
 
 # Folds or unfolds the simulator. Device Hub can take minutes to open, so it presses until it worked:
