@@ -73,6 +73,14 @@ object Series {
     /** "2", or "2.5" for a book between two others. */
     fun number(position: Double): String = if (position % 1 == 0.0) position.toLong().toString() else position.toString()
 
+    /** "Book 3 of 9 in Sherlock Holmes", "Book 2.5 in Discworld" (describeSeries in hardcover.ts). */
+    fun line(name: String?, position: Double?, count: Int?): String? = when {
+        name.isNullOrEmpty() -> null
+        position == null || position <= 0 -> "Part of $name"
+        count != null && count > 0 && position % 1 == 0.0 && position <= count -> "Book ${number(position)} of $count in $name"
+        else -> "Book ${number(position)} in $name"
+    }
+
     private fun wordOrDigits(text: String): Int? = (text.toIntOrNull() ?: WORD_NUMBERS[text.lowercase()])?.takeIf { it > 0 }
 
     /** The series and number a title or subtitle says it has. The name can be missing. */

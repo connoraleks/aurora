@@ -3,16 +3,12 @@ package live.bookworms.app.library
 import androidx.lifecycle.ViewModelStore
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.builtins.ListSerializer
+import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -20,17 +16,15 @@ import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.FinishEstimate
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ShelfModelTest {
+    @get:Rule val main = MainNow()
     @get:Rule val folder = TemporaryFolder()
 
     private val service = FakeBackend().apply { books = listOf(row("Piranesi", percent = 41.0), row("Circe", "finished", 100.0)) }
@@ -38,10 +32,7 @@ class ShelfModelTest {
     private val copies by lazy { SavedCopies(root) }
     private var clock = 0L
 
-    private fun model() = ShelfModel(service, copies, ME) { clock }
-
-    @Before fun start() = Dispatchers.setMain(UnconfinedTestDispatcher())
-    @After fun stop() = Dispatchers.resetMain()
+    private fun model() = main.kept(ShelfModel(service, copies, ME) { clock })
 
     private fun fails(status: Int?) {
         service.before = { throw BackendError(status, "", "") }

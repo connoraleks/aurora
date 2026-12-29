@@ -1,6 +1,11 @@
 package live.bookworms.app.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,7 +18,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -23,9 +27,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -39,15 +41,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,11 +60,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import live.bookworms.app.R
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.CoverShape
 import live.bookworms.app.design.PillButton
+import live.bookworms.app.design.ProgressLine
+import live.bookworms.app.design.Stars
 import live.bookworms.app.design.Theme
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.PageTitle
@@ -71,12 +75,12 @@ import live.bookworms.rules.SecondLine
 import live.bookworms.rules.Words
 
 /**
- * Your books, a shelf for each status. Only for looking, so far. [toTop] goes up with each tap on
- * the open tab, which brings the page back to its top.
+ * Your books, a shelf for each status. A tap on one [open]s its page. [toTop] goes up with each tap
+ * on the open tab, which brings the page back to its top.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(model: ShelfModel, toTop: Int = 0) {
+fun LibraryScreen(model: ShelfModel, toTop: Int = 0, open: (bookId: String) -> Unit = {}) {
     val state by model.state.collectAsStateWithLifecycle()
     val page = LocalLifecycleOwner.current
     LaunchedEffect(model, page) { page.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.load() } }
@@ -122,7 +126,7 @@ fun LibraryScreen(model: ShelfModel, toTop: Int = 0) {
                 line("title") { PageTitle("Library") }
                 when (val now = state) {
                     ShelfState.Loading -> waiting()
-                    is ShelfState.Books -> books(now)
+                    is ShelfState.Books -> books(now, open)
                     ShelfState.Empty -> line("empty") {
                         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Your library is empty.")
@@ -145,7 +149,7 @@ private fun columns(width: Dp): Int = if (width < Wide) 3 else maxOf(4, (width /
 /** Something as wide as the page. */
 private fun LazyGridScope.line(key: String, content: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }, key) { content() }
 
-private fun LazyGridScope.books(now: ShelfState.Books) {
+private fun LazyGridScope.books(now: ShelfState.Books, open: (String) -> Unit) {
     line("count") {
         Text(Words.counted(now.count, "book") + if (now.read > 0) ", ${Words.formatCount(now.read)} read" else "", Modifier.padding(top = 4.dp, bottom = 10.dp), color = Theme.colors.inkMuted)
     }
@@ -157,7 +161,7 @@ private fun LazyGridScope.books(now: ShelfState.Books) {
     }
     for (shelf in now.shelves) {
         item("shelf ${shelf.key}", { GridItemSpan(maxLineSpan) }, "shelf") { ShelfName(shelf) }
-        items(shelf.books, { it.id }, contentType = { "book" }) { Standing(it) }
+        items(shelf.books, { it.id }, contentType = { "book" }) { Standing(it) { open(it.bookId) } }
     }
 }
 
@@ -171,7 +175,7 @@ private fun ShelfName(shelf: Shelf) {
 
 /** A book on its shelf: its cover, and under it how far you are or your stars. */
 @Composable
-private fun Standing(row: ShelfRow) {
+private fun Standing(row: ShelfRow, open: () -> Unit) {
     val author = row.book.authors.firstOrNull()
     val second = Bookcase.secondLine(row.status, row.percent, row.rating, author)
     val says = listOfNotNull(
@@ -182,38 +186,25 @@ private fun Standing(row: ShelfRow) {
             is SecondLine.Text -> null // The author, who is on the cover.
         },
     ).joinToString()
-    Column(Modifier.clearAndSetSemantics { contentDescription = says }) {
-        BookCover(row.book.title, author, row.coverUrl)
+    val touches = remember { MutableInteractionSource() }
+    val pressed by touches.collectIsPressedAsState()
+    val focused by touches.collectIsFocusedAsState()
+    Column(
+        // The line under a cover belongs to it, so a tap there opens the book too.
+        Modifier.alpha(if (pressed) 0.7f else 1f).clickable(touches, null, onClick = open)
+            .clearAndSetSemantics {
+                contentDescription = says
+                role = Role.Button
+                onClick { open(); true }
+            },
+    ) {
+        BookCover(row.book.title, author, row.coverUrl, if (focused) Modifier.border(3.dp, Theme.colors.focus, CoverShape) else Modifier)
         Box(Modifier.fillMaxWidth().height(36.dp).padding(top = 9.dp)) {
             when (second) {
                 is SecondLine.Progress -> ProgressLine(second.percent)
                 is SecondLine.Stars -> Stars(second.rating)
                 is SecondLine.Text -> {}
             }
-        }
-    }
-}
-
-/** How far you are, as a line that fills. */
-@Composable
-private fun ProgressLine(percent: Double) {
-    Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Theme.colors.surfaceSunken)) {
-        Box(Modifier.fillMaxWidth(Percent.whole(percent) / 100f).height(4.dp).background(Brush.horizontalGradient(Theme.colors.aurora), CircleShape))
-    }
-}
-
-/** Your rating, 1 to 10 halves, on five stars. */
-@Composable
-private fun Stars(rating: Int) {
-    // Each drawing has a little room around it, so the row starts where the cover does.
-    Row(Modifier.offset(x = (-2).dp)) {
-        for (star in 1..5) {
-            val drawing = when {
-                rating >= star * 2 -> R.drawable.star_filled
-                rating == star * 2 - 1 -> R.drawable.star_half
-                else -> R.drawable.star
-            }
-            Icon(painterResource(drawing), null, Modifier.weight(1f, fill = false).size(16.dp), tint = Theme.colors.accent)
         }
     }
 }

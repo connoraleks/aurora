@@ -143,6 +143,12 @@ class BookCoverTest {
         assertEquals("https://covers.example/1.jpg", coverAddress("https://covers.example/1.jpg"))
     }
 
+    @Test fun `a small cover asks for the smaller file`() {
+        assertEquals("https://bookworms.live/covers/ol/123-M.jpg", coverAddress("https://covers.openlibrary.org/b/id/123-L.jpg", small = true))
+        assertEquals("https://bookworms.live/covers/ol/123-S.jpg", coverAddress("https://covers.openlibrary.org/b/id/123-S.jpg", small = true))
+        assertEquals("https://covers.example/1-L.jpg", coverAddress("https://covers.example/1-L.jpg", small = true))
+    }
+
     private fun near(expected: Color, actual: Int) = listOf(expected.red to Argb.red(actual), expected.green to Argb.green(actual), expected.blue to Argb.blue(actual))
         .all { (a, b) -> kotlin.math.abs(a * 255 - b) < 6 }
 

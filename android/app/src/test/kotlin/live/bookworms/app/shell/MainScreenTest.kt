@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import java.io.File
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
@@ -138,6 +139,64 @@ class MainScreenTest {
         tab("Library").performClick()
         page.waitForIdle()
         heading("Library").assertIsDisplayed()
+    }
+
+    // A book's page
+
+    private fun back() = page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
+
+    private fun openPiranesi() {
+        service.books = listOf(row("Piranesi", percent = 41.0, id = "c1"), row("Circe", "want_to_read", id = "c2"))
+        service.book = BookRow("book-c1", "Piranesi")
+        show()
+        tab("Library").performClick()
+        appears("2 books")
+        page.onNodeWithContentDescription("Piranesi by Ana Writer, 41%").performClick()
+        appears("More")
+    }
+
+    @Test fun `a cover opens the book's page over its tab, and Back goes back to the covers`() {
+        openPiranesi()
+        assertEquals(BookKey("book-c1"), places.stack(Tab.Library).last())
+        tab("Library").assertIsSelected()
+        page.onNode(hasClickAction() and hasContentDescription("Back")).performClick()
+        appears("2 books")
+        page.onNodeWithContentDescription("Piranesi by Ana Writer, 41%").performClick()
+        appears("More")
+        back()
+        appears("2 books")
+        tab("Library").assertIsSelected()
+    }
+
+    @Test fun `a page left open is there again when you come back to its tab`() {
+        openPiranesi()
+        tab("Home").performClick()
+        heading("Home").assertIsDisplayed()
+        tab("Library").performClick()
+        appears("I finished it")
+        assertEquals("It was asked for once", 1, service.asked.count { it == "details book-c1" })
+    }
+
+    @Test fun `finishing a book can be undone from the note above the tabs`() {
+        openPiranesi()
+        button("I finished it").performClick()
+        appears("Finished. Nice one!")
+        val note = page.onNodeWithText("Finished. Nice one!").getUnclippedBoundsInRoot()
+        assertTrue(note.bottom < tab("Home").getUnclippedBoundsInRoot().top)
+        page.everyTargetIsBigEnough()
+        button("Undo").performClick()
+        appears("41%")
+        page.onNodeWithText("Finished. Nice one!").assertDoesNotExist()
+        assertEquals("reading", service.books.first().status)
+    }
+
+    @Test fun `a book taken out of your library closes its page`() {
+        openPiranesi()
+        page.onNode(hasClickAction() and hasContentDescription("More")).performClick()
+        button("Remove from library").performClick()
+        button("Remove").performClick()
+        appears("1 book")
+        assertEquals(1, places.stack(Tab.Library).size)
     }
 
     // You

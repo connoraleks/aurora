@@ -120,7 +120,7 @@ class SupabaseBooksTest {
                 "series_count":null,"cover_url":"https://c/1.jpg","series_slug":"saga","comic_kind":"issue","issue_number":"12","metron_series_id":"33"}]""",
         )
         assertEquals(
-            BookRow("b1", "Saga #12", publishedYear = 2013, seriesName = "Saga", seriesPosition = 12.0, coverUrl = "https://c/1.jpg", comicKind = "issue", issueNumber = "12", metronSeriesId = "33"),
+            BookRow("b1", "Saga #12", publishedYear = 2013, seriesName = "Saga", seriesPosition = 12.0, seriesSlug = "saga", coverUrl = "https://c/1.jpg", comicKind = "issue", issueNumber = "12", metronSeriesId = "33"),
             backend.book("b1"),
         )
         assertEquals(Reads.BOOK_PAGE_COLUMNS.squeezed(), one("/rest/v1/books").select())

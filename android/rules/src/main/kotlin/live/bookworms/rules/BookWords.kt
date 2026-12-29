@@ -85,6 +85,13 @@ object BookWords {
         audioSeconds?.takeIf { it > 0 }?.let { "${Durations.words(it)} audio" },
     ).joinToString(" ·\u00a0") { it.replace(' ', '\u00a0') }.ifEmpty { null }
 
+    /** "Page 120 of 310" or "2h 14m of 8h 2m" for your last entry, and just "read" when that isn't known. */
+    fun place(page: Int?, seconds: Int?, totalPages: Int?, totalSeconds: Int?, audiobook: Boolean): String = when {
+        page != null && (totalPages ?: 0) > 0 -> "Page $page of $totalPages"
+        seconds != null && (totalSeconds ?: 0) > 0 -> "${Durations.words(seconds)} of ${Durations.words(totalSeconds!!)}"
+        else -> if (audiobook) "listened" else "read"
+    }
+
     /** The note after a book changes shelves, with Undo beside it. */
     fun moved(status: String): String = if (status == "finished") "Finished. Nice one!" else "Moved to ${Bookcase.title(status)}"
 }

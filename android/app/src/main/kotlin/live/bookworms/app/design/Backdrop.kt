@@ -51,13 +51,16 @@ import live.bookworms.rules.Mode
 /**
  * The page behind a whole screen, corner to corner: its color, lit by a soft glow. In the app's own
  * look that is the app's; with a theme, your books. "Calm" keeps only the first one, across the
- * top, and "plain" none (AmbientBackground and ThemeWashView on the iPhone).
+ * top, and "plain" none (AmbientBackground and ThemeWashView on the iPhone). A page about one book is
+ * lit by [own], its cover, on your theme's color.
  */
 @Composable
-fun Modifier.page(): Modifier {
+fun Modifier.page(own: GlowArt? = null): Modifier {
     val dress = Theme.dress
     val look = Theme.look
-    val art = Theme.glow
+    val theirs = Theme.glow
+    val art = own ?: theirs
+    val alone = own != null || theirs == null
     val shown by animateFloatAsState(if (art == null || art === GlowArt.Waiting) 0f else 1f, label = "glow")
     val top = remember(art) { art?.top?.asImageBitmap() }
     val shelf = remember(art) { art?.shelf.orEmpty().map { it.asImageBitmap() } }
@@ -69,7 +72,7 @@ fun Modifier.page(): Modifier {
         val full = look.backdropStyle == "cover"
         // Over a color the covers lend only their hue, and the color keeps its brightness, so text reads on any.
         val blend = if (dress.wash == null) BlendMode.SrcOver else BlendMode.Color
-        if (full && dress.wash == null) layer(0.45f * scale) { glow(brand, whole = art == null) }
+        if (full && dress.wash == null) layer(0.45f * scale) { glow(brand, whole = alone) }
         if (top != null) {
             val strength = scale * (if (dress.wash == null) 1f else 0.75f) * (if (full) 1f else if (dress.wash == null) 0.4f else 0.55f)
             layer(0.5f * strength, shown, blend) { drawImage(top, dstSize = IntSize(size.width.roundToInt(), (size.height * 0.6f).roundToInt())) }

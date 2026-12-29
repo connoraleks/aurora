@@ -14,6 +14,7 @@ import {
 import { COMIC_KIND_LABEL, COMIC_KINDS, collectsReadLine } from "./comics";
 import { confettiPieces, FINISH_MOMENT_HINTS, FINISH_MOMENT_LABELS, FINISH_MOMENT_MS, FINISH_MOMENTS, parseFinishMoment, playsFinishMoment, stampDate } from "./finish-moment";
 import { GENRES, genreOf } from "./genres";
+import { describeSeries } from "./hardcover";
 import { readPlayerText, rowText } from "./player-screenshot";
 import { formatDuration, parseDuration, parseProgressEntry, toClock, type ProgressMode } from "./progress";
 import { minutesText, timerClock, timerElapsedSeconds, timerLogFill, timerMinutes, TIMER_WORDS } from "./reading-timer";
@@ -412,6 +413,21 @@ export const BOOK_CASES: Record<string, SharedCases> = {
       typed(copy({}, { title: "Mistborn #2" }), "Mistborn", "2"),
     ],
     ({ copy: source, name, position }) => seriesEdit(source, { name, position }),
+  ),
+
+  "series-line": ask(
+    "src/domain/hardcover.ts",
+    [
+      { series_name: "Sherlock Holmes", series_position: 3, series_count: 9 },
+      { series_name: "Discworld", series_position: 2.5, series_count: 41 },
+      { series_name: "Discworld", series_position: 42, series_count: 41 },
+      { series_name: "Red Rising", series_position: 2, series_count: null },
+      { series_name: "Red Rising", series_position: 0, series_count: 6 },
+      { series_name: "Red Rising", series_position: null, series_count: null },
+      { series_name: "", series_position: 1, series_count: null },
+      { series_name: null, series_position: null, series_count: null },
+    ],
+    describeSeries,
   ),
 
   recent: ask(

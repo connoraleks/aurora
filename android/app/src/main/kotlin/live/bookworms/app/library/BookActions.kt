@@ -42,7 +42,8 @@ sealed interface Outcome {
 class BookActions(
     private val backend: Backend,
     private val shelf: ShelfModel,
-    private val notes: Notes,
+    /** Where it tells what it did, for the screen to show. */
+    val notes: Notes,
     /** What you chose to see when you finish a book. */
     private val style: () -> FinishMoment = { FinishMoment.Stamp },
     private val today: () -> String = { LocalDate.now().toString() },

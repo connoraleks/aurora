@@ -1,0 +1,460 @@
+package live.bookworms.app.book
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import java.io.File
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BookDetails
+import live.bookworms.app.data.BookRatings
+import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.Collects
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.LogEvent
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.ReadingStats
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.Notes
+import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.row
+import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.rules.Comics
+import live.bookworms.rules.FinishEstimate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-xhdpi")
+class BookPageTest {
+    @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
+
+    private val service = FakeBackend().apply {
+        books = listOf(copy("reading", 41.8))
+        book = BookRow("book-c1", "Piranesi", authors = listOf("Susanna Clarke"), seriesName = "Statues", seriesPosition = 2.0, seriesSlug = "statues")
+        details = BookDetails(
+            description = "A house of statues, and the tides that fill its halls. ".repeat(12).trim(), descriptionSource = "open_library", descriptionUrl = "https://openlibrary.org/works/OL1W",
+            genres = listOf("fantasy" to "Fantasy", "mystery" to "Mystery", "literary" to "Literary fiction", "classics" to "Classics").map { (slug, label) -> BookDetails.Genre(slug, label) },
+            publishedYear = 2020, pageCount = 272,
+        )
+        ratings = BookRatings(BookRatings.BookWorms(6, 4.5, 8, listOf("reflective", "dark"), "fast"), BookRatings.OpenLibrary(4.1, 12_431, 900, "https://openlibrary.org/works/OL1W"))
+        log = listOf(
+            LogEvent(2, "physical", 41.8, page = 112, createdAt = "2026-12-14T10:00:00Z", note = "The albatross!"),
+            LogEvent(1, "physical", 30.0, page = 90, createdAt = "2026-12-13T10:00:00Z"),
+        )
+        stats = ReadingStats("2026-12-29", mapOf("c1" to FinishEstimate("160 pages left", 4.0, 1, "2026-12-30")))
+    }
+    private val notes = Notes()
+    private val opened = mutableListOf<Any>()
+    private var left = 0
+
+    private fun copy(status: String, percent: Double, finished: String? = null, kind: String? = null) =
+        row("Piranesi", status, percent, "Susanna Clarke", finished = finished, id = "c1").let { it.copy(startedOn = "2026-12-03", book = it.book.copy(comicKind = kind)) }
+
+    private fun have(copy: ShelfRow?) {
+        service.books = listOfNotNull(copy)
+    }
+
+    private fun show(bookId: String = "book-c1", waitFor: String = "Piranesi") {
+        val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
+        val actions = BookActions(service, shelf, notes) { "2026-12-29" }
+        val model = BookModel(service, shelf, bookId)
+        page.setContent {
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, opened::add, back = { left++ }, leave = { left++ }) } }
+        }
+        appears(waitFor)
+    }
+
+    private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
+    private fun goes(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isEmpty() }
+    private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
+    private fun named(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))
+    private fun switch(name: String) = page.onNode(isToggleable() and hasText(name))
+    private fun says(words: String) = page.onNodeWithText(words).inView().assertIsDisplayed()
+
+    /** Scrolled to, when it's on the page. What floats over it, and what a question says, is there already. */
+    private fun SemanticsNodeInteraction.inView(): SemanticsNodeInteraction {
+        page.waitForIdle()
+        var over = fetchSemanticsNode().parent
+        while (over != null && SemanticsActions.ScrollBy !in over.config) over = over.parent
+        return if (over == null) this else performScrollTo()
+    }
+    private fun isGone(words: String) = page.onNodeWithText(words).assertDoesNotExist()
+
+    /** What an open menu offers, top to bottom. */
+    private fun menu(open: SemanticsNodeInteraction): List<String> {
+        open.inView().performClick()
+        page.waitForIdle()
+        return page.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text } }
+    }
+
+    private fun shut() {
+        page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
+        page.waitForIdle()
+    }
+
+    // The heading
+
+    @Test fun `the heading says what the book is`() {
+        show()
+        appears("2020 ·\u00a0272\u00a0pages")
+        says("Susanna Clarke")
+        for (genre in listOf("Fantasy", "Mystery", "Literary fiction")) says(genre)
+        isGone("Classics")
+        page.onNodeWithContentDescription("4.1 stars from 12,431 ratings on Open Library").assertIsDisplayed()
+        isGone("Private: only you see this book")
+    }
+
+    @Test fun `a private book says who sees it`() {
+        service.private = setOf("c1")
+        show()
+        appears("Private: only you see this book")
+    }
+
+    // Where you are
+
+    @Test fun `a book you're reading`() {
+        show()
+        appears("Page 112 of 272")
+        says("41%")
+        says("160 pages left · Could finish tomorrow")
+        button("Log progress").assertIsDisplayed()
+        button("I finished it").assertIsDisplayed()
+        isGone("Your rating")
+        assertEquals(listOf("Want to read", "Finished it today", "Finished it before…", "Didn't finish"), menu(named("Status: Reading")))
+    }
+
+    @Test fun `a book on your list`() {
+        have(copy("want_to_read", 0.0))
+        show(waitFor = "On your list")
+        says("Start it whenever you're ready.")
+        assertEquals(listOf("Reading now", "Finished it today", "Finished it before…", "Didn't finish"), menu(named("Status: Want to read")))
+        shut()
+        button("Log progress").assertIsDisplayed()
+        button("Start reading").performClick()
+        appears("0%")
+        assertTrue(service.asked.contains("setStatus c1 reading"))
+        assertEquals("Moved to Reading now", notes.now.value?.text)
+    }
+
+    @Test fun `a book on your list that you once began`() {
+        have(copy("want_to_read", 12.5).copy(format = "audiobook"))
+        show(waitFor = "12% listened so far.")
+    }
+
+    @Test fun `a finished book`() {
+        have(copy("finished", 100.0, finished = "2026-12-13"))
+        show(waitFor = "Finished Dec 13")
+        appears("Read in 11 days · 2 sittings")
+        isGone("Log progress")
+        assertEquals(listOf("Reading it again", "Want to read", "Change finish date…", "Didn't finish"), menu(named("Status: Finished")))
+    }
+
+    @Test fun `finished on a day you don't remember`() {
+        service.log = emptyList()
+        have(copy("finished", 100.0))
+        show(waitFor = "In your read books")
+        page.onAllNodes(hasText("Finished")).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
+    }
+
+    @Test fun `a book you put away`() {
+        have(copy("did_not_finish", 12.4))
+        show(waitFor = "Stopped at 12%")
+        assertEquals(listOf("Reading it again", "Want to read", "Finished it today", "Finished it before…"), menu(named("Status: Didn't finish")))
+    }
+
+    @Test fun `put away before it began`() {
+        have(copy("did_not_finish", 0.0))
+        show(waitFor = "Set aside")
+    }
+
+    @Test fun `a single comic issue is read, not finished`() {
+        have(copy("reading", 0.0, kind = Comics.ISSUE))
+        show()
+        button("I read it").assertIsDisplayed()
+        isGone("I finished it")
+        assertEquals(listOf("Want to read", "Read it today", "Read it before…", "Didn't finish"), menu(named("Status: Reading")))
+    }
+
+    @Test fun `a read issue`() {
+        service.log = emptyList()
+        have(copy("finished", 100.0, finished = "2025-12-13", kind = Comics.ISSUE))
+        show(waitFor = "Read Dec 13, 2025")
+        named("Status: Read").assertIsDisplayed()
+    }
+
+    @Test fun `finishing it turns the card, and offers to take it back`() {
+        show()
+        button("I finished it").performClick()
+        appears("Finished Dec 29")
+        assertEquals("Finished. Nice one!", notes.now.value?.text)
+        page.runOnIdle { notes.undo() }
+        appears("41%")
+    }
+
+    @Test fun `when a change doesn't save, it goes back and says why`() {
+        show()
+        service.before = { if (it.startsWith("setStatus")) throw BackendError(500, "", "") }
+        menu(named("Status: Reading"))
+        button("Want to read").performClick()
+        appears("That didn't save.")
+        says("41%")
+        button("OK").performClick()
+        goes("That didn't save.")
+    }
+
+    // The menu
+
+    @Test fun `the menu for a book you're reading`() {
+        show()
+        assertEquals(listOf("Rate or review", "Edit details", "Remove from library"), menu(named("More")))
+    }
+
+    @Test fun `the menu for a finished one`() {
+        have(copy("finished", 100.0))
+        show()
+        assertEquals(listOf("Log progress", "Edit details", "Remove from library"), menu(named("More")))
+    }
+
+    @Test fun `removing asks first, and then the page closes`() {
+        show()
+        menu(named("More"))
+        button("Remove from library").performClick()
+        appears("Remove this book from your library?")
+        says("Its progress history, rating and review go too.")
+        button("Cancel").performClick()
+        goes("Remove this book from your library?")
+        assertEquals(0, left)
+        menu(named("More"))
+        button("Remove from library").performClick()
+        button("Remove").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); left == 1 }
+        assertTrue(service.asked.contains("removeCopy c1"))
+    }
+
+    @Test fun `a book that wasn't removed is still there`() {
+        show()
+        service.before = { if (it.startsWith("removeCopy")) throw BackendError(500, "", "") }
+        menu(named("More"))
+        button("Remove from library").performClick()
+        button("Remove").performClick()
+        appears("The book wasn't removed.")
+        assertEquals(0, left)
+    }
+
+    // About
+
+    @Test fun `what it's about folds after four lines`() {
+        show()
+        appears("About this book")
+        says("Book 2 in Statues · Hardcover")
+        says("From Open Library")
+        val text = page.onNode(hasText("A house of statues", substring = true))
+        val short = text.getUnclippedBoundsInRoot().run { bottom - top }
+        button("Read more").performScrollTo().performClick()
+        page.waitForIdle()
+        assertTrue(text.getUnclippedBoundsInRoot().run { bottom - top } > short)
+        button("Show less").performScrollTo().performClick()
+    }
+
+    @Test fun `a summary that fits has nothing more to read`() {
+        service.details = BookDetails(description = "ill it ".repeat(24).trim(), publishedYear = 2020)
+        show()
+        appears("About this book")
+        isGone("Read more")
+    }
+
+    @Test fun `a small button takes no more height than what shows of it`() {
+        have(copy("reading", 41.8))
+        show()
+        val status = named("Status: Reading")
+        assertTrue(status.getUnclippedBoundsInRoot().run { bottom - top } >= 47.9.dp)
+        val pill = page.onNode(hasText("Reading"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val number = page.onNode(hasText("41%"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("It stands beside the number, not under it", pill.top < number.bottom && pill.bottom > number.top)
+    }
+
+    @Test fun `the rating beside the title opens what readers say`() {
+        show()
+        appears("About this book")
+        isGone("12,431 ratings")
+        says("Book Worms readers call it reflective, dark, fast-paced.")
+        named("4.1 stars from 12,431 ratings on Open Library").performClick()
+        appears("12,431 ratings")
+        page.onNodeWithText("12,431 ratings").assertIsDisplayed()
+        says("6 ratings")
+        says("900 want to read it on Open Library.")
+        named("What readers say: 4.5 stars on Book Worms, 4.1 stars on Open Library").performScrollTo().performClick()
+        goes("12,431 ratings")
+    }
+
+    @Test fun `a book nobody knows anything about has no empty card`() {
+        service.details = BookDetails()
+        service.ratings = BookRatings()
+        show()
+        appears("Book 2 in Statues · Hardcover")
+        isGone("About this book")
+    }
+
+    @Test fun `with only a year it says there's no description`() {
+        service.details = BookDetails(publishedYear = 2020)
+        show()
+        appears("No description for this one yet.")
+    }
+
+    @Test fun `a collected edition says which issues are in it`() {
+        service.collects = Collects("Hulk #1–5", 5, 2, "123")
+        show()
+        appears("Collects Hulk #1–5")
+        says("You've read 2 of these 5 as single issues.")
+    }
+
+    // More
+
+    @Test fun `private and the spoiler shield are switches that say what they do`() {
+        show()
+        appears("Off. Friends and clubmates who can see your library see this book.")
+        switch("Private").performScrollTo().assertIsOff().performClick()
+        appears("On. Only you see this book: friends, clubs, feeds and pictures don't. It still counts in your stats.")
+        switch("Private").assertIsOn()
+        val was = service.books[0].spoilerShield
+        switch("Spoiler shield").performScrollTo().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); service.books[0].spoilerShield != was }
+        appears(if (was) "Off. You see all club discussion, even what's ahead." else "On. Club discussion past your place stays hidden.")
+    }
+
+    @Test fun `a book that couldn't be made private doesn't look it`() {
+        show()
+        service.before = { if (it.startsWith("setPrivate")) throw BackendError(500, "", "") }
+        switch("Private").performScrollTo().performClick()
+        appears("Couldn't make this book private.")
+        says("It's still shared. Try again.")
+        button("OK").performClick()
+        switch("Private").assertIsOff()
+    }
+
+    // When something is missing
+
+    @Test fun `without a connection it shows what the phone knows, and tries again`() {
+        service.before = { if (listOf("book", "details", "ratings", "collects").any(it::startsWith)) throw BackendError(null, "", "") }
+        show()
+        appears("Couldn't load the rest of this book.")
+        says("41%")
+        service.before = {}
+        button("Try again").performScrollTo().performClick()
+        appears("About this book")
+        goes("Couldn't load the rest of this book.")
+    }
+
+    @Test fun `a book nobody has isn't found`() {
+        service.book = null
+        have(null)
+        show("book-9", "Book not found")
+        named("Back").performClick()
+        assertEquals(1, left)
+    }
+
+    @Test fun `a book that isn't in your library says so`() {
+        have(null)
+        show(waitFor = "This book isn't in your library.")
+        says("Piranesi")
+        page.onNodeWithContentDescription("More").assertDoesNotExist()
+        isGone("Reading log")
+    }
+
+    // How it stands
+
+    private fun left(words: String) = page.onNodeWithText(words).getUnclippedBoundsInRoot().left
+    private fun top(words: String) = page.onNodeWithText(words).getUnclippedBoundsInRoot().top
+
+    @Test fun `one column on a phone`() {
+        show()
+        appears("About this book")
+        assertEquals(left("About this book"), left("More"))
+        assertTrue(top("41%") < top("About this book") && top("About this book") < top("More"))
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `two cards beside each other from 600`() {
+        show()
+        appears("About this book")
+        assertEquals(top("About this book"), top("More"))
+        assertTrue(left("41%") < 60.dp && top("41%") < top("More") && left("More") > 300.dp)
+    }
+
+    @Test @Config(qualifiers = "w840dp-h700dp-land-xhdpi")
+    fun `the summary beside where you are from 840`() {
+        show()
+        appears("About this book")
+        assertTrue(left("About this book") > 400.dp)
+        assertTrue(left("More") < 60.dp && top("More") > top("41%"))
+    }
+
+    @Test @Config(qualifiers = "w1150dp-h800dp-land-xhdpi")
+    fun `three columns on a tablet`() {
+        show()
+        appears("About this book")
+        assertEquals(top("About this book"), top("More"))
+        assertTrue(left("41%") < left("About this book") && left("About this book") < left("More"))
+    }
+
+    @Test @Config(fontScale = 2f)
+    fun `at double text nothing is cut and everything can be tapped`() {
+        have(copy("finished", 100.0, finished = "2026-12-13"))
+        show()
+        appears("About this book")
+        page.everyTargetIsBigEnough()
+        nothingIsCut()
+        have(copy("reading", 41.8))
+    }
+
+    @Test fun `everything can be tapped`() {
+        show()
+        appears("About this book")
+        page.everyTargetIsBigEnough()
+        nothingIsCut()
+    }
+
+    /** Every word can be read, but the summary's, which is folded on purpose. */
+    private fun nothingIsCut() {
+        val texts = page.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(texts.isNotEmpty())
+        val cut = texts.filter { node ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            assertTrue(node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts))
+            layouts.any { it.didOverflowHeight || (0 until it.lineCount).any { line -> it.isLineEllipsized(line) || it.getLineRight(line) - it.getLineLeft(line) > it.size.width + 1 } }
+        }.map { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } }
+        assertEquals(emptyList<String?>(), cut.filter { it?.startsWith("A house of statues") != true })
+    }
+}

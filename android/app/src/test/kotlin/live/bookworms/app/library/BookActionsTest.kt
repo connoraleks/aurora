@@ -4,17 +4,13 @@ import androidx.lifecycle.ViewModelStore
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.builtins.ListSerializer
+import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CopyChange
 import live.bookworms.app.data.FakeBackend
@@ -24,28 +20,23 @@ import live.bookworms.app.data.NewLog
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.FinishMoment
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class BookActionsTest {
+    @get:Rule val main = MainNow()
     @get:Rule val folder = TemporaryFolder()
 
     private val service = FakeBackend().apply { books = listOf(row("Piranesi", percent = 41.0, id = "c1"), row("Circe", "want_to_read", id = "c2")) }
     private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
-    private val shelf by lazy { ShelfModel(service, copies, ME) { 0L } }
+    private val shelf by lazy { main.kept(ShelfModel(service, copies, ME) { 0L }) }
     private val notes = Notes()
-    private val actions by lazy { BookActions(service, shelf, notes, today = { "2026-12-29" }) }
-
-    @Before fun start() = Dispatchers.setMain(UnconfinedTestDispatcher())
-    @After fun stop() = Dispatchers.resetMain()
+    private val actions by lazy { main.kept(BookActions(service, shelf, notes, today = { "2026-12-29" })) }
 
     private fun opened(work: suspend CoroutineScope.() -> Unit) = runBlocking {
         shelf.load()

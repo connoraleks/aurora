@@ -24,6 +24,7 @@ data class BookRow(
     @SerialName("series_name") val seriesName: String? = null,
     @SerialName("series_position") val seriesPosition: Double? = null,
     @SerialName("series_count") val seriesCount: Int? = null,
+    @SerialName("series_slug") val seriesSlug: String? = null,
     @SerialName("cover_url") val coverUrl: String? = null,
     @SerialName("comic_kind") val comicKind: String? = null,
     @SerialName("issue_number") val issueNumber: String? = null,

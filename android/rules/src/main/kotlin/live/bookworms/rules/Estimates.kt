@@ -24,4 +24,10 @@ object Estimates {
             else -> "Done by ${Days.text(date, "EEE, MMM d")} at your pace"
         }
     }
+
+    /** "223 pages left · Done by Friday at your pace", or what it takes to know that. */
+    fun line(estimate: FinishEstimate, today: String): String {
+        val finish = finishText(estimate, today) ?: if (estimate.percentPerDay == null) "log a couple of times to see when you'll finish" else null
+        return listOfNotNull(estimate.remaining, finish).joinToString(" · ")
+    }
 }

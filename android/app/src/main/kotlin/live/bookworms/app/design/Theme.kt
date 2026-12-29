@@ -124,6 +124,9 @@ object Theme {
         TextStyle(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = capped.toSp(), lineHeight = (capped * 1.18f).toSp())
     }
 
+    /** Text so large that a page gives it the width of the screen, one thing under the other. */
+    val largeText: Boolean @Composable @ReadOnlyComposable get() = LocalDensity.current.fontScale >= 1.5f
+
     private const val OVER_BODY = 1.15f
 }
 

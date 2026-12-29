@@ -1,0 +1,173 @@
+package live.bookworms.app.book
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import live.bookworms.app.data.Backend
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BookDetails
+import live.bookworms.app.data.BookRatings
+import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.Collects
+import live.bookworms.app.data.LogEvent
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.ShelfState
+import live.bookworms.rules.Comics
+import live.bookworms.rules.FinishEstimate
+
+/** What a book's page knows. Your [copy] is there at once, the rest comes when it comes. */
+data class BookState(
+    /** Null for a book that isn't in your library. */
+    val copy: ShelfRow? = null,
+    /** The catalog's record. */
+    val book: BookRow? = null,
+    val details: BookDetails? = null,
+    val ratings: BookRatings? = null,
+    val collects: Collects? = null,
+    /** Your entries, the latest first. */
+    val log: List<LogEvent> = emptyList(),
+    val estimate: FinishEstimate? = null,
+    /** Your own day, YYYY-MM-DD. */
+    val today: String = LocalDate.now().toString(),
+    /** Null while it isn't known. */
+    val private: Boolean? = null,
+    val loading: Boolean = true,
+    /** Something couldn't be loaded. What came before stays. */
+    val failed: Boolean = false,
+    val page: Page = Page.Loading,
+    /** Your copy was here and isn't anymore. */
+    val gone: Boolean = false,
+) {
+    enum class Page { Loading, Shown, NotFound, Failed }
+
+    val title: String get() = copy?.book?.title ?: book?.title.orEmpty()
+    val authors: List<String> get() = copy?.book?.authors ?: book?.authors.orEmpty()
+    val coverUrl: String? get() = copy?.coverUrl ?: book?.coverUrl
+    val comicKind: String? get() = copy?.book?.comicKind ?: book?.comicKind
+
+    /** A single comic issue is read, not finished, and nobody times it. */
+    val isIssue: Boolean get() = comicKind == Comics.ISSUE
+}
+
+/** One book's page, for as long as it's open. Your copy is the shelf's; the rest is asked for here. */
+class BookModel(private val backend: Backend, private val shelf: ShelfModel, val bookId: String) : ViewModel() {
+    /** What was asked for here. [asked] once an answer was in, good or bad. */
+    private data class Rest(
+        val book: BookRow? = null,
+        val details: BookDetails? = null,
+        val ratings: BookRatings? = null,
+        val collects: Collects? = null,
+        val log: List<LogEvent> = emptyList(),
+        val asked: Boolean = false,
+        val unknown: Boolean = false,
+        val loading: Boolean = true,
+        val failed: Boolean = false,
+    )
+
+    private val rest = MutableStateFlow(Rest())
+    private var had = false
+    private var asking: Job? = null
+
+    val state: StateFlow<BookState> = combine(shelf.books, shelf.stats, shelf.private, shelf.state, rest) { _, _, _, _, _ -> now() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, now())
+
+    init {
+        ask()
+        // Your log is asked for again with your books: after a log, a finish, an Undo.
+        viewModelScope.launch {
+            combine(shelf.books, shelf.loads) { _, loads -> shelf.byBook(bookId)?.id to loads }.distinctUntilChanged().collect { (id) -> if (id != null) readLog(id) }
+        }
+    }
+
+    private fun now(): BookState {
+        val copy = shelf.byBook(bookId)
+        if (copy != null) had = true
+        val known = rest.value
+        val stats = shelf.stats.value
+        return BookState(
+            copy, known.book, known.details, known.ratings, known.collects, known.log,
+            estimate = copy?.let { stats?.estimates?.get(it.id) },
+            today = stats?.today ?: LocalDate.now().toString(),
+            private = copy?.let { shelf.private.value?.contains(it.id) },
+            loading = known.loading, failed = known.failed,
+            page = when {
+                copy != null -> BookState.Page.Shown
+                // Whether it's yours isn't known, so nothing may say it isn't.
+                shelf.books.value == null -> if (shelf.state.value is ShelfState.Failed) BookState.Page.Failed else BookState.Page.Loading
+                known.book != null -> BookState.Page.Shown
+                known.unknown -> BookState.Page.NotFound
+                known.asked && known.failed -> BookState.Page.Failed
+                else -> BookState.Page.Loading
+            },
+            gone = had && copy == null && shelf.books.value != null,
+        )
+    }
+
+    /** The page is on the screen. */
+    suspend fun shown() = shelf.load()
+
+    /** Everything once more, your books first. */
+    suspend fun reload() {
+        shelf.refresh()
+        shelf.byBook(bookId)?.let { readLog(it.id) }
+        ask().join()
+    }
+
+    private fun ask(): Job {
+        asking?.cancel()
+        rest.update { it.copy(loading = true) }
+        return viewModelScope.launch {
+            var failed = false
+            coroutineScope {
+                part({ failed = true }) {
+                    val book = backend.book(bookId)
+                    rest.update { it.copy(book = book ?: it.book, unknown = book == null) }
+                }
+                part({ failed = true }) {
+                    val details = backend.details(bookId)
+                    rest.update { it.copy(details = details ?: it.details) }
+                }
+                part({ failed = true }) {
+                    val ratings = backend.ratings(bookId)
+                    rest.update { it.copy(ratings = ratings) }
+                }
+                part({ failed = true }) {
+                    val collects = backend.collects(bookId)
+                    rest.update { it.copy(collects = collects) }
+                }
+            }
+            rest.update { it.copy(asked = true, loading = false, failed = failed) }
+        }.also { asking = it }
+    }
+
+    /** One question, whose failure leaves the others alone. */
+    private fun CoroutineScope.part(onFailure: () -> Unit, work: suspend () -> Unit) = launch {
+        try {
+            work()
+        } catch (_: BackendError) {
+            onFailure()
+        }
+    }
+
+    private suspend fun readLog(copyId: String) {
+        val log = try {
+            backend.log(copyId)
+        } catch (_: BackendError) {
+            // The Library's own line says that your books may be out of date.
+            return
+        }
+        rest.update { it.copy(log = log) }
+    }
+}

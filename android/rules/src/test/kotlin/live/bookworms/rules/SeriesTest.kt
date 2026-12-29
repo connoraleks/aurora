@@ -62,6 +62,16 @@ class SeriesTest {
         Both(Series.of(it.source())?.answer(), Series.ofBook(it.source())?.answer())
     }
 
+    @Serializable
+    private data class Line(
+        @SerialName("series_name") val name: String? = null,
+        @SerialName("series_position") val position: Double? = null,
+        @SerialName("series_count") val count: Int? = null,
+    )
+
+    @Test
+    fun `says which book of a series it is, like the website`() = replay<Line, String?>("series-line") { Series.line(it.name, it.position, it.count) }
+
     @Test
     fun `finds the series named after its first book`() = replay<List<Copy>, Map<String, Named>>("series-by-title") { copies ->
         Series.byTitle(copies.associate { it.id to it.source() }).mapValues { (_, series) -> Named(series.name, series.position, series.count) }

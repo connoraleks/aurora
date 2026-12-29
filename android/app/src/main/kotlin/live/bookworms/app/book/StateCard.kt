@@ -1,0 +1,230 @@
+package live.bookworms.app.book
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.time.ZoneId
+import live.bookworms.app.R
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.design.Beside
+import live.bookworms.app.design.Choice
+import live.bookworms.app.design.ChoiceMenu
+import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.OnCard
+import live.bookworms.app.design.PillButton
+import live.bookworms.app.design.PillKind
+import live.bookworms.app.design.ProgressLine
+import live.bookworms.app.design.TextIcon
+import live.bookworms.app.design.Theme
+import live.bookworms.app.design.reaching
+import live.bookworms.app.design.seen
+import live.bookworms.rules.BookWords
+import live.bookworms.rules.Days
+import live.bookworms.rules.Estimates
+import live.bookworms.rules.Format
+import live.bookworms.rules.Percent
+
+/** What a book's page can do with your copy. */
+internal class BookMoves(
+    val setStatus: (String) -> Unit,
+    val finishToday: () -> Unit,
+    val log: () -> Unit,
+    /** Asks for the day it was read. */
+    val finishEarlier: () -> Unit,
+)
+
+/** Where you are with the book, and what comes next. [finishing] while that's being saved. */
+@Composable
+internal fun StateCard(state: BookState, copy: ShelfRow, moves: BookMoves, finishing: Boolean, modifier: Modifier = Modifier) = GlassPanel(modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val status = @Composable { StatusPill(copy.status, state.isIssue, moves) }
+        when (copy.status) {
+            "reading" -> Reading(state, copy, status)
+            "want_to_read" -> OnYourList(copy, status)
+            else -> Done(state, copy, status)
+        }
+        Buttons(state, copy, moves, finishing)
+    }
+}
+
+@Composable
+private fun Reading(state: BookState, copy: ShelfRow, status: @Composable () -> Unit) {
+    val last = state.log.firstOrNull()
+    val place = BookWords.place(
+        last?.page, last?.positionSeconds, copy.totalPages ?: state.details?.pageCount, copy.totalSeconds ?: state.details?.audioSeconds, copy.format == Format.Audiobook.key,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Beside {
+            Figure(Percent.text(copy.percent), place)
+            status()
+        }
+        ProgressLine(copy.percent, height = 7.dp)
+        state.estimate?.let { Text(Estimates.line(it, state.today), color = Theme.colors.inkMuted, style = Theme.footnote) }
+    }
+}
+
+/** "41%", large, and the page beside it. */
+@Composable
+private fun Figure(percent: String, place: String) {
+    val number = @Composable { modifier: Modifier -> Text(percent, modifier, maxLines = 1, softWrap = false, style = Theme.display(38)) }
+    val page = @Composable { modifier: Modifier -> Text(place, modifier, color = Theme.colors.inkMuted, style = Theme.callout) }
+    if (Theme.largeText) {
+        Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            number(Modifier)
+            page(Modifier)
+        }
+    } else {
+        Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            number(Modifier.alignByBaseline())
+            page(Modifier.weight(1f, fill = false).alignByBaseline())
+        }
+    }
+}
+
+@Composable
+private fun OnYourList(copy: ShelfRow, status: @Composable () -> Unit) {
+    val percent = Percent.whole(copy.percent)
+    val line = if (percent < 1) "Start it whenever you're ready." else "$percent% ${if (copy.format == Format.Audiobook.key) "listened" else "read"} so far."
+    Beside {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("On your list", style = Theme.display(20))
+            Text(line, color = Theme.colors.inkMuted, style = Theme.callout)
+        }
+        status()
+    }
+}
+
+@Composable
+private fun Done(state: BookState, copy: ShelfRow, status: @Composable () -> Unit) {
+    val finished = copy.status == "finished"
+    val read = if (state.isIssue) "Read" else "Finished"
+    val title = if (!finished) "Didn't finish" else copy.finishedOn?.let { "$read ${BookWords.shortDay(it, state.today)}" } ?: read
+    val percent = Percent.whole(copy.percent)
+    val detail = when {
+        finished -> BookWords.readingSpan(copy.startedOn, copy.finishedOn, state.log.map { Days.dayKey(it.createdAt, ZoneId.systemDefault().id) }) ?: if (state.isIssue) "In your read comics" else "In your read books"
+        percent > 0 -> "Stopped at $percent%"
+        else -> "Set aside"
+    }
+    val words = @Composable { modifier: Modifier -> Text(detail, modifier, color = Theme.colors.inkMuted, style = Theme.callout) }
+    if (Theme.largeText) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Mark(finished)
+            Text(title, style = Theme.display(20))
+            words(Modifier)
+            status()
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Beside {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Mark(finished)
+                    Text(title, style = Theme.display(20))
+                }
+                status()
+            }
+            words(Modifier.padding(start = 48.dp))
+        }
+    }
+}
+
+@Composable
+private fun Mark(finished: Boolean) {
+    val colors = Theme.colors
+    Box(Modifier.size(36.dp).background(if (finished) colors.success.copy(alpha = 0.16f) else colors.surfaceSunken, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(painterResource(if (finished) R.drawable.check else R.drawable.minus), null, Modifier.size(20.dp), tint = if (finished) colors.success else colors.inkMuted)
+    }
+}
+
+/** What the book is to you, and where you change it. */
+@Composable
+private fun StatusPill(status: String, issue: Boolean, moves: BookMoves) {
+    var open by remember { mutableStateOf(false) }
+    val touches = remember { MutableInteractionSource() }
+    val focused by touches.collectIsFocusedAsState()
+    val label = when (status) {
+        "want_to_read" -> "Want to read"
+        "reading" -> "Reading"
+        "finished" -> if (issue) "Read" else "Finished"
+        else -> "Didn't finish"
+    }
+    Box(Modifier.reaching()) {
+        Box(
+            Modifier.clickable(touches, null, onClickLabel = "Change the status", role = Role.DropdownList) { open = true }.semantics { contentDescription = "Status: $label" }.defaultMinSize(48.dp, 48.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            OnCard {
+                Row(
+                    Modifier.seen().clip(CircleShape).background(Theme.card.surface).border(if (focused) 3.dp else 1.dp, if (focused) Theme.colors.focus else Theme.card.line, CircleShape)
+                        .indication(touches, ripple()).padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, color = Theme.colors.ink, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
+                    TextIcon(R.drawable.down, 16.dp, Theme.colors.ink)
+                }
+            }
+        }
+        ChoiceMenu(open, { open = false }, statusChoices(status, issue, moves))
+    }
+}
+
+private fun statusChoices(status: String, issue: Boolean, moves: BookMoves): List<Choice> {
+    val done = status == "finished" || status == "did_not_finish"
+    val read = if (issue) "Read" else "Finished"
+    return buildList {
+        if (status != "reading") add(Choice(if (done) "Reading it again" else "Reading now") { moves.setStatus("reading") })
+        if (status != "want_to_read") add(Choice("Want to read") { moves.setStatus("want_to_read") })
+        if (status == "finished") {
+            add(Choice("Change finish date…", pick = moves.finishEarlier))
+        } else {
+            add(Choice("$read it today", pick = moves.finishToday))
+            add(Choice("$read it before…", pick = moves.finishEarlier))
+        }
+        if (status != "did_not_finish") add(Choice("Didn't finish") { moves.setStatus("did_not_finish") })
+    }
+}
+
+/** The two next steps. A book you're done with has none: its status leads back to reading it. */
+@Composable
+private fun Buttons(state: BookState, copy: ShelfRow, moves: BookMoves, finishing: Boolean) {
+    val finish = if (state.isIssue) "I read it" else "I finished it"
+    when (copy.status) {
+        "reading" -> Beside(equal = true) {
+            PillButton("Log progress", moves.log)
+            PillButton(finish, moves.finishToday, kind = PillKind.Secondary, working = finishing)
+        }
+        "want_to_read" -> Beside(equal = true) {
+            // Most issues are read in one sitting.
+            if (state.isIssue) PillButton(finish, moves.finishToday, working = finishing) else PillButton("Start reading", { moves.setStatus("reading") })
+            PillButton("Log progress", moves.log, kind = PillKind.Secondary)
+        }
+    }
+}

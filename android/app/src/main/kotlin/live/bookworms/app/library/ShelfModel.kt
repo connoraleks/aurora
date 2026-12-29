@@ -73,6 +73,11 @@ class ShelfModel(
     /** The copies only you see. Null until that's known, and then nothing may say a book is shared. */
     val private: StateFlow<Set<String>?> = hidden.asStateFlow()
 
+    private val came = MutableStateFlow(0)
+
+    /** Counts the times your books came, for what has to be asked again with them. */
+    val loads: StateFlow<Int> = came.asStateFlow()
+
     private val back = MutableStateFlow(0)
 
     /** Counts the changes taken back, so an open page asks again for what else went back with them. */
@@ -153,6 +158,7 @@ class ShelfModel(
         failed = null
         rows = fresh
         draw()
+        came.value++
         keepCopy().join()
     }
 

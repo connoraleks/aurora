@@ -116,7 +116,7 @@ fun TextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Box(
         modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).defaultMinSize(48.dp, 48.dp),
         contentAlignment = Alignment.CenterStart,
-    ) { Text(label, color = color, style = style) }
+    ) { Text(label, Modifier.seen(), color = color, style = style) }
 }
 
 /** One of a few choices, filled once it's picked. */
@@ -204,19 +204,34 @@ fun GlassPanel(modifier: Modifier = Modifier, corner: Dp = 24.dp, padding: Dp = 
     Box(modifier.clip(shape).background(Theme.card.surface).border(1.dp, Theme.card.line, shape).padding(padding)) { OnCard(content) }
 }
 
-/** Asks before something is done. [action] does it, and is the only way it happens. */
+/** Asks before something is done. [action] does it, and is the only way it happens. [message] says what comes with it. */
 @Composable
-fun Question(words: String, action: String, onYes: () -> Unit, close: () -> Unit) = OnCard {
+fun Question(words: String, action: String, onYes: () -> Unit, message: String? = null, keep: String = "Cancel", close: () -> Unit) = OnCard {
     AlertDialog(
         onDismissRequest = close,
         title = { Text(words, style = Theme.display(20)) },
+        text = message?.let { { Text(it, color = Theme.colors.inkMuted, style = Theme.body) } },
         confirmButton = {
             TextButton(action, {
                 close()
                 onYes()
             }, Modifier.padding(start = 8.dp), color = Theme.colors.danger, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
         },
-        dismissButton = { TextButton("Cancel", close, Modifier.padding(horizontal = 8.dp), color = Theme.colors.ink) },
+        dismissButton = { TextButton(keep, close, Modifier.padding(horizontal = 8.dp), color = Theme.colors.ink) },
+        containerColor = Theme.card.surfaceRaised, titleContentColor = Theme.card.ink,
+    )
+}
+
+/** Says why something didn't happen: the first sentence of [words] on top, and the rest under it (ErrorAlert on the iPhone). */
+@Composable
+fun Problem(words: String, close: () -> Unit) = OnCard {
+    val first = words.indexOf(". ").let { if (it < 0) words else words.take(it + 1) }
+    val rest = words.drop(first.length).trim()
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(first, style = Theme.display(20)) },
+        text = rest.ifEmpty { null }?.let { { Text(it, color = Theme.colors.inkMuted, style = Theme.body) } },
+        confirmButton = { TextButton("OK", close, Modifier.padding(horizontal = 8.dp), color = Theme.colors.ink, style = Theme.body.copy(fontWeight = FontWeight.SemiBold)) },
         containerColor = Theme.card.surfaceRaised, titleContentColor = Theme.card.ink,
     )
 }

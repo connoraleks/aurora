@@ -102,6 +102,23 @@ class BookPageTest {
         Estimates.finishText(FinishEstimate(it.remaining, it.percentPerDay, it.daysLeft, it.finishDate), today = "2026-12-28")
     }
 
+    @Test
+    fun `says when you'll finish after how much is left`() {
+        fun line(perDay: Double?, days: Int?, date: String?) = Estimates.line(FinishEstimate("223 pages left", perDay, days, date), today = "2026-12-28")
+        assertEquals("223 pages left · Could finish tomorrow", line(12.0, 1, "2026-12-29"))
+        assertEquals("223 pages left · log a couple of times to see when you'll finish", line(null, null, null))
+        assertEquals("223 pages left", line(0.01, null, null))
+    }
+
+    @Test
+    fun `says where you are in the book, in your copy's own pages or time`() {
+        assertEquals("Page 120 of 1310", BookWords.place(page = 120, seconds = null, totalPages = 1310, totalSeconds = 28_920, audiobook = false))
+        assertEquals("2h 14m of 8h 2m", BookWords.place(page = null, seconds = 8040, totalPages = 310, totalSeconds = 28_920, audiobook = true))
+        assertEquals("read", BookWords.place(page = 120, seconds = null, totalPages = null, totalSeconds = null, audiobook = false))
+        assertEquals("read", BookWords.place(page = 120, seconds = null, totalPages = 0, totalSeconds = null, audiobook = false))
+        assertEquals("listened", BookWords.place(page = null, seconds = null, totalPages = 310, totalSeconds = 28_920, audiobook = true))
+    }
+
     @Serializable
     data class Style(val style: String, val ms: Int, val label: String, val hint: String)
 

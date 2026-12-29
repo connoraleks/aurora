@@ -1,0 +1,102 @@
+package live.bookworms.app.book
+
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import java.io.File
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BookDetails
+import live.bookworms.app.data.BookRatings
+import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.LogEvent
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.ReadingStats
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.Session
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.design.picture
+import live.bookworms.app.library.row
+import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.BookKey
+import live.bookworms.app.shell.MainScreen
+import live.bookworms.app.shell.Places
+import live.bookworms.app.shell.Tab
+import live.bookworms.rules.Comics
+import live.bookworms.rules.FinishEstimate
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+class BookPagePictures {
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply {
+        details = BookDetails(
+            description = "Mara keeps the last lantern on a coast the ships have forgotten. When a boat comes in without a crew and with every lamp aboard still lit, she has until the winter tide to learn who sent it, and what they want her light for.",
+            descriptionSource = "open_library", descriptionUrl = "https://openlibrary.org/works/OL1W",
+            genres = listOf("fantasy" to "Fantasy", "mystery" to "Mystery", "literary" to "Literary fiction").map { (slug, label) -> BookDetails.Genre(slug, label) },
+            publishedYear = 2020, pageCount = 272,
+        )
+        ratings = BookRatings(BookRatings.BookWorms(6, 4.5, 8, listOf("reflective", "dark"), "fast"), BookRatings.OpenLibrary(4.1, 12_431, 900, "https://openlibrary.org/works/OL1W"))
+        stats = ReadingStats("2026-12-29", mapOf("c1" to FinishEstimate("160 pages left", 20.0, 3, "2027-01-01")))
+    }
+
+    private fun have(status: String, percent: Double, title: String = "The Lantern Keeper", change: (ShelfRow) -> ShelfRow = { it }) {
+        val copy = change(row(title, status, percent, "Mara Ellison", id = "c1"))
+        service.books = listOf(copy)
+        service.book = BookRow("book-c1", copy.book.title, authors = copy.book.authors, seriesName = "Lights of the Coast", seriesPosition = 2.0, seriesSlug = "lights-of-the-coast")
+    }
+
+    private fun draw(name: String, shown: String, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = hasText(shown), then = then) {
+        val copies = remember { SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")) }
+        val places = remember {
+            Places().apply {
+                select(Tab.Library)
+                open(BookKey("book-c1"))
+            }
+        }
+        MainScreen(service, copies, Account(ME, "sam@example.com"), places) {}
+    }
+
+    private fun log(vararg entries: Pair<Double, Int?>) {
+        service.log = entries.mapIndexed { i, (percent, page) -> LogEvent(9L - i, "physical", percent, page = page, createdAt = "2026-12-${28 - i}T18:00:00Z") }
+    }
+
+    @Test fun reading() {
+        have("reading", 41.8) { it.copy(startedOn = "2026-12-20") }
+        log(41.8 to 112, 30.0 to 82)
+        draw("book-reading", "About this book")
+    }
+
+    @Test fun `the rest of the page, with what readers say open`() {
+        have("finished", 100.0) { it.copy(startedOn = "2026-12-03", finishedOn = "2026-12-13") }
+        service.private = setOf("c1")
+        log(100.0 to null, 30.0 to 82)
+        draw("book-more", "About this book") {
+            onNode(hasContentDescription("What readers say", substring = true)).performSemanticsAction(SemanticsActions.OnClick) // It may be under the tabs.
+            waitForIdle()
+            onNode(isToggleable() and hasText("Spoiler shield")).performScrollTo()
+        }
+    }
+
+    @Test fun `a comic issue on your list, with a long name`() {
+        have("want_to_read", 0.0, "The Unlikely Captain Meridian and the Clockwork Parliament of Birds #12") { it.copy(book = it.book.copy(comicKind = Comics.ISSUE)) }
+        service.details = BookDetails(publishedYear = 2013)
+        service.ratings = BookRatings()
+        draw("book-issue", "No description for this one yet.")
+    }
+
+    @Test fun `without a connection`() {
+        have("reading", 41.8)
+        service.before = { if (it != "library") throw BackendError(null, "", "") }
+        draw("book-offline", "Couldn't load the rest of this book.")
+    }
+}

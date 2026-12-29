@@ -2,6 +2,7 @@ package live.bookworms.app.data
 
 import android.net.Uri
 import java.time.ZoneId
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -14,7 +15,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override val session = MutableStateFlow(start)
 
     /** Every question, in order, such as "signIn sam@example.com". Passwords and codes stay out of it. */
-    val asked = mutableListOf<String>()
+    val asked: MutableList<String> = CopyOnWriteArrayList() // Asked from any thread, read from the test's.
 
     /** Runs before a question is answered. Throw here to fail it, or wait here to hold it up. */
     var before: suspend (question: String) -> Unit = {}

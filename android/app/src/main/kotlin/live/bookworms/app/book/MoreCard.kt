@@ -1,0 +1,32 @@
+package live.bookworms.app.book
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import live.bookworms.app.R
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.design.RowDivider
+import live.bookworms.app.design.SwitchRow
+
+/** Everything else about your copy, a row each. */
+@Composable
+internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, modifier: Modifier = Modifier) = BookCard("More", modifier) {
+    Column {
+        RowDivider()
+        SwitchRow(
+            "Private",
+            when (state.private) {
+                true -> "On. Only you see this book: friends, clubs, feeds and pictures don't. It still counts in your stats."
+                false -> "Off. Friends and clubmates who can see your library see this book."
+                null -> null // Not known yet, so nothing is said or can be changed.
+            },
+            state.private == true, setPrivate, icon = R.drawable.lock, enabled = state.private != null,
+        )
+        RowDivider()
+        SwitchRow(
+            "Spoiler shield",
+            if (copy.spoilerShield) "On. Club discussion past your place stays hidden." else "Off. You see all club discussion, even what's ahead.",
+            copy.spoilerShield, setShield, icon = R.drawable.shield,
+        )
+    }
+}
