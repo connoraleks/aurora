@@ -12,7 +12,7 @@ import {
   type ChapterLists,
 } from "./chapters";
 import { COMIC_KIND_LABEL, COMIC_KINDS, collectsReadLine } from "./comics";
-import { confettiPieces, FINISH_MOMENT_MS, FINISH_MOMENTS, parseFinishMoment, playsFinishMoment, stampDate } from "./finish-moment";
+import { confettiPieces, FINISH_MOMENT_HINTS, FINISH_MOMENT_LABELS, FINISH_MOMENT_MS, FINISH_MOMENTS, parseFinishMoment, playsFinishMoment, stampDate } from "./finish-moment";
 import { GENRES, genreOf } from "./genres";
 import { readPlayerText, rowText } from "./player-screenshot";
 import { formatDuration, parseDuration, parseProgressEntry, toClock, type ProgressMode } from "./progress";
@@ -329,7 +329,7 @@ export const BOOK_CASES: Record<string, SharedCases> = {
 
   "finish-styles": ask("src/domain/finish-moment.ts", ["stamp", "confetti", "none", "fireworks", null], (style) => {
     const known = parseFinishMoment(style);
-    return { style: known, ms: FINISH_MOMENT_MS[known] };
+    return { style: known, ms: FINISH_MOMENT_MS[known], label: FINISH_MOMENT_LABELS[known], hint: FINISH_MOMENT_HINTS[known] };
   }),
   "finish-plays": ask(
     "src/domain/finish-moment.ts",

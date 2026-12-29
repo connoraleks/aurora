@@ -1,5 +1,7 @@
 package live.bookworms.rules
 
+import java.time.Instant
+
 /** A copy in your library, as far as its shelf and place there depend on it. */
 data class ShelfBook(val id: String, val status: String, val updatedAt: String, val finishedOn: String?)
 
@@ -22,6 +24,9 @@ object Bookcase {
         "did_not_finish" to "Didn't finish",
     )
 
+    /** What a status is called, everywhere it's named. */
+    fun title(status: String): String = shelves.firstOrNull { it.first == status }?.second ?: status
+
     /** The latest change first. */
     private val byChange = compareByDescending<ShelfBook> { it.updatedAt }
 
@@ -38,6 +43,14 @@ object Bookcase {
             at[status]?.let { on -> ShelfSection(status, title, on.sortedWith(if (status == "finished") byFinish else byChange).map { it.id }) }
         }
     }
+
+    /**
+     * Home's order for the books you're reading: the one you were last in first, then the latest
+     * change. The first is Home's main book.
+     */
+    fun <T> byRecentActivity(books: List<T>, lastActiveAt: (T) -> String?, updatedAt: (T) -> String): List<T> = books.sortedWith(
+        compareByDescending<T> { lastActiveAt(it)?.let(Days::instant) ?: Instant.MIN }.thenByDescending { Days.instant(updatedAt(it)) },
+    )
 
     fun secondLine(status: String, percent: Double, rating: Int?, author: String?): SecondLine = when {
         status == "reading" -> SecondLine.Progress(percent)

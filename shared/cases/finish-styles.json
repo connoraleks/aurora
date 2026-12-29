@@ -1,7 +1,7 @@
 {"from": "src/domain/finish-moment.ts", "cases": [
-  {"in":"stamp","out":{"style":"stamp","ms":2200}},
-  {"in":"confetti","out":{"style":"confetti","ms":3000}},
-  {"in":"none","out":{"style":"none","ms":0}},
-  {"in":"fireworks","out":{"style":"stamp","ms":2200}},
-  {"in":null,"out":{"style":"stamp","ms":2200}}
+  {"in":"stamp","out":{"style":"stamp","ms":2200,"label":"A quiet stamp","hint":"A Finished stamp with the date presses onto the page for a moment."}},
+  {"in":"confetti","out":{"style":"confetti","ms":3000,"label":"Confetti","hint":"The Finished stamp, with confetti falling behind it."}},
+  {"in":"none","out":{"style":"none","ms":0,"label":"Nothing","hint":"The book moves to Read, and that's all."}},
+  {"in":"fireworks","out":{"style":"stamp","ms":2200,"label":"A quiet stamp","hint":"A Finished stamp with the date presses onto the page for a moment."}},
+  {"in":null,"out":{"style":"stamp","ms":2200,"label":"A quiet stamp","hint":"A Finished stamp with the date presses onto the page for a moment."}}
 ]}
