@@ -47,11 +47,14 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import java.io.Serializable
+import kotlinx.coroutines.launch
 import live.bookworms.app.book.BookModel
 import live.bookworms.app.book.BookPage
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.page
+import live.bookworms.app.finish.FinishOverlay
+import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.Notes
@@ -74,10 +77,16 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     // Your books, all that changes them, and the reading timer, for every page.
     val shelf = viewModel(account) { ShelfModel(backend, copies, account.userId) }
     val timer = viewModel(account) { TimerModel(backend, Notes()) }
-    val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, timed = timer::logged) }
-    // It runs on the account, so it's asked for whenever the app comes back.
+    val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
+    val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
+    // They're on the account, so they may have changed elsewhere whenever the app comes back.
     val life = LocalLifecycleOwner.current
-    LaunchedEffect(timer, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { timer.refresh() } }
+    LaunchedEffect(timer, life) {
+        life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            launch { timer.refresh() }
+            launch { finish.load() }
+        }
+    }
     val timed by timer.now.collectAsStateWithLifecycle()
     var stopped by rememberSaveable { mutableStateOf<Stopped?>(null) }
 
@@ -117,6 +126,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         val middle = Modifier.align(Alignment.BottomCenter).padding(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction))
         TimerBar(timer, { id, minutes -> stopped = Stopped(id, minutes) }, middle.padding(bottom = foot + 10.dp).onSizeChanged { timerHeight = with(density) { it.height.toDp() } })
         NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))
+        FinishOverlay(actions.notes)
     }
     stopped?.let { (id, minutes) ->
         CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }

@@ -83,7 +83,8 @@ class BookActions(
         val finished = { it: ShelfRow -> it.copy(status = FINISHED, percent = 100.0, finishedOn = day) }
         save(row, { "Couldn't save. ${reason(it)}" }, done = { it.status == FINISHED && it.finishedOn == day }) { backend.finishEarlier(row.id, day) }.then {
             shelf.changed(row.id, finished)
-            moved(row, FINISHED, point)
+            // Another day for a finished book is no news.
+            if (row.status == FINISHED) again() else moved(row, FINISHED, point)
             if (day == today()) celebrate(row)
         }
     }

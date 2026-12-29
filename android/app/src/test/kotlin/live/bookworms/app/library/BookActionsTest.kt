@@ -191,6 +191,7 @@ class BookActionsTest {
         actions.finishEarlier(shown(), null)
         assertEquals(emptyList<String>(), asked("undoPoint"))
         assertNull(shown().finishedOn)
+        assertNull(notes.now.value)
         actions.finishEarlier(shown("c2"), "2026-12-29")
         assertEquals(FinishMoment.Stamp, notes.moment.value?.style)
     }

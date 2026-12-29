@@ -12,7 +12,10 @@ import live.bookworms.rules.FinishMoment
 class Note(val text: String, val undo: (() -> Unit)? = null)
 
 /** The stamp, with or without confetti, that lands when you finish a book. [date] is on it: "DEC 29, 2026". */
-class FinishPlay(val style: FinishMoment, val date: String)
+class FinishPlay(val style: FinishMoment, val date: String) {
+    /** It landed, so it doesn't land again when the phone turns. */
+    var begun = false
+}
 
 /**
  * The one note above the tabs, and the finish moment over everything. There is one for the whole

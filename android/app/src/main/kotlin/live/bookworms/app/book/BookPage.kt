@@ -173,6 +173,7 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
                 val timed by rememberSaveable { mutableStateOf(timer.now.value?.takeIf { it.shelfId == copy.id }?.let { Timed(timer.minutes(copy.id)) }) }
                 LogSheet(copy, { model.chapters() }, actions, { over = null }, timed)
             }
+            Over.FinishDate -> FinishDateSheet(copy, actions) { over = null }
             Over.Remove -> Question(
                 "Remove this book from your library?", "Remove", { doing.run { actions.remove(copy) } },
                 message = "Its progress history, rating and review go too.",
