@@ -181,10 +181,21 @@ enum BookVote {
         return how + went
     }
 
-    /// For a week the winner leads the page; after that it's below, as the last round.
-    static func justClosed(_ closedAt: String?, now: Date = Date()) -> Bool {
+    /// For a week, and as long as it waits in Up next, the winner leads the page; after that it's
+    /// below, as the last round.
+    static func winnerIsNews(_ closedAt: String?, place: String?, now: Date = Date()) -> Bool {
         guard let closed = closedAt.flatMap(Timestamp.date) else { return false }
-        return now.timeIntervalSince(closed) < 7 * 86400
+        return place == "upcoming" || now.timeIntervalSince(closed) < 7 * 86400
+    }
+
+    /// Over the winner, on the Winner step.
+    static func winnerTitle(_ title: String, ballots: Int, place: String?) -> String {
+        place == "current" ? "You're all reading \(title)" : ballots > 0 ? "\(title) won" : "\(title) is next"
+    }
+
+    /// "13 points, 3 first places"
+    static func pointsLine(_ points: Int, firsts: Int) -> String {
+        Words.counted(points, "point") + (firsts > 0 ? ", \(Words.counted(firsts, "first place"))" : "")
     }
 
     private static func called(_ member: Member, me: UUID?) -> String { member.id == me ? "you" : Words.firstName(member.name) }

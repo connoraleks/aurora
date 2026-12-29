@@ -20,22 +20,43 @@ export function searchWords(text: string): string[] {
 }
 
 /**
+ * `words` with neighbors joined where together they make one of `whole`: "spider", "man" become
+ * "spiderman" next to someone who typed that. Whole words only, so "theme" doesn't find "The Mexican".
+ */
+function joinedTo(words: string[], whole: readonly string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i += 1) {
+    const run = [3, 2].find((n) => i + n <= words.length && whole.includes(words.slice(i, i + n).join("")));
+    out.push(run ? words.slice(i, i + run).join("") : words[i]);
+    if (run) i += run - 1;
+  }
+  return out;
+}
+
+/**
  * How well `query` fits a thing, 0 when it doesn't: 4 = the title (or name) is exactly what
  * you typed, 3 = the title starts with it, 2 = every word starts a word of the title, 1 =
- * every word starts a word somewhere (title, author, series).
+ * every word starts a word somewhere (title, author, series). Two words count as one when the
+ * other side writes them together: "spiderman" is "Spider-Man", and the other way around. A
+ * title's leading "The" or "A" needn't be typed: "hobbit" is The Hobbit.
  */
 export function matchScore(query: string, title: string, others: (string | null | undefined)[] = []): number {
-  const q = searchWords(query);
-  if (q.length === 0) return 0;
-  const t = searchWords(title);
+  const typed = searchWords(query);
+  if (typed.length === 0) return 0;
+  const t = joinedTo(searchWords(title), typed);
+  const rest = joinedTo(
+    others.flatMap((o) => (o ? searchWords(o) : [])),
+    typed,
+  );
+  const q = joinedTo(typed, [...t, ...rest]);
   const joinedQ = q.join(" ");
-  const joinedT = t.join(" ");
-  if (joinedT === joinedQ) return 4;
-  if (joinedT.startsWith(joinedQ)) return 3;
+  const names = [t.join(" ")];
+  if (t.length > 1 && ["the", "a", "an"].includes(t[0])) names.push(t.slice(1).join(" "));
+  if (names.includes(joinedQ)) return 4;
+  if (names.some((name) => name.startsWith(joinedQ))) return 3;
   const fits = (words: string[]) => q.every((part) => words.some((w) => w.startsWith(part)));
   if (fits(t)) return 2;
-  const all = [...t, ...others.flatMap((o) => (o ? searchWords(o) : []))];
-  return fits(all) ? 1 : 0;
+  return fits([...t, ...rest]) ? 1 : 0;
 }
 
 export interface LibraryItem {
@@ -81,15 +102,16 @@ export function matchClubs<T extends { name: string; description?: string | null
   return bestMatches(query, clubs, (c) => matchScore(query, c.name, [c.description]), limit);
 }
 
-/** What the Search tab can narrow to. "all" shows a few of each. */
-export const SEARCH_SCOPES = ["all", "books", "authors", "comics", "people", "clubs"] as const;
+/** What Search can narrow to. "all" is Top Results: the best of every kind in one list. */
+export const SEARCH_SCOPES = ["all", "books", "series", "comics", "authors", "people", "clubs"] as const;
 export type SearchScope = (typeof SEARCH_SCOPES)[number];
 
 export const SEARCH_SCOPE_LABELS: Record<SearchScope, string> = {
-  all: "All",
+  all: "Top Results",
   books: "Books",
-  authors: "Authors",
+  series: "Series",
   comics: "Comics",
+  authors: "Authors",
   people: "People",
   clubs: "Clubs",
 };

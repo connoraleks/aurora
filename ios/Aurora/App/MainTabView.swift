@@ -254,7 +254,7 @@ struct MainTabView: View {
             case .makeItYours:
                 links.pending = nil
                 makeItYours = .asked
-            case .search, .findBook, .author:
+            case .search, .findBook, .author, .series:
                 // SearchView puts the words in its box, gets ready to find a book or opens the
                 // author, and clears the link.
                 selection = .search

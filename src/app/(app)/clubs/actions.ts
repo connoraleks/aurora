@@ -129,10 +129,10 @@ export async function undoDeclineAction(invite: string): Promise<{ error?: strin
 const clubBookStatusSchema = z.object({
   clubId: z.uuid(),
   clubBookId: z.uuid(),
-  status: z.enum(["current", "upcoming", "finished", "remove"]),
+  status: z.enum(["finished", "remove"]),
 });
 
-/** Admins move a club book between up next, reading now and finished. */
+/** Admins mark a club book finished, or take one out of Up next. */
 export async function setClubBookStatusAction(formData: FormData): Promise<{ error?: string }> {
   const { clubId, clubBookId, status } = clubBookStatusSchema.parse({
     clubId: formData.get("clubId"),
@@ -141,24 +141,40 @@ export async function setClubBookStatusAction(formData: FormData): Promise<{ err
   });
   const supabase = await createClient();
   // RLS lets only club admins change these.
-  let failed = false;
-  if (status === "remove") {
-    failed = Boolean((await supabase.from("club_books").delete().eq("id", clubBookId).eq("club_id", clubId)).error);
-  } else {
-    if (status === "current") {
-      const ended = await supabase
-        .from("club_books")
-        .update({ status: "finished" })
-        .eq("club_id", clubId)
-        .eq("status", "current")
-        .neq("id", clubBookId);
-      failed = Boolean(ended.error);
-    }
-    if (!failed) failed = Boolean((await supabase.from("club_books").update({ status }).eq("id", clubBookId).eq("club_id", clubId)).error);
-  }
+  const books = supabase.from("club_books");
+  const { error } = await (status === "remove" ? books.delete() : books.update({ status })).eq("id", clubBookId).eq("club_id", clubId);
   // The club page and its Books page both show these.
   revalidatePath(`/clubs/${clubId}`, "layout");
-  return failed ? { error: DIDNT_SAVE } : {};
+  return error ? { error: DIDNT_SAVE } : {};
+}
+
+const startBookSchema = z.object({
+  clubId: z.uuid(),
+  clubBookId: z.uuid(),
+  // Emptied, there is no day.
+  finishBy: z.union([z.literal("").transform(() => null), z.iso.date("Pick a day.")]),
+});
+
+/** An admin starts the winner, or another Up next book: the one being read ends for the club. */
+export async function startClubBookAction(formData: FormData): Promise<{ error?: string }> {
+  const parsed = startBookSchema.safeParse({ clubId: formData.get("clubId"), clubBookId: formData.get("clubBookId"), finishBy: formData.get("finishBy") ?? "" });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? DIDNT_SAVE };
+  const { clubId, clubBookId, finishBy } = parsed.data;
+  const wrongDay = finishBy && (await clubDayProblem(finishBy));
+  if (wrongDay) return { error: wrongDay };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("start_club_book", { p_club_book: clubBookId, p_finish_by: finishBy });
+  if (error) return { error: error.code === "42501" ? "Only the owner and admins can start a book." : DIDNT_SAVE };
+  revalidatePath(`/clubs/${clubId}`, "layout");
+  // Members with the book on their shelf see the club's date there.
+  revalidatePath("/goals");
+  return {};
+}
+
+/** Why a club can't aim to finish on that day. */
+async function clubDayProblem(day: string): Promise<string | null> {
+  const today = dayKey(new Date(), await getViewerTimeZone());
+  return day < today ? "Pick today or a later day." : day > latestFinishBy(today) ? "Pick a day within a year." : null;
 }
 
 const clubFinishBySchema = z.object({
@@ -172,11 +188,8 @@ export async function setClubFinishByAction(input: z.infer<typeof clubFinishBySc
   const parsed = clubFinishBySchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Pick a day." };
   const { clubId, clubBookId, finishBy } = parsed.data;
-  if (finishBy) {
-    const today = dayKey(new Date(), await getViewerTimeZone());
-    if (finishBy < today) return { error: "Pick today or a later day." };
-    if (finishBy > latestFinishBy(today)) return { error: "Pick a day within a year." };
-  }
+  const wrongDay = finishBy && (await clubDayProblem(finishBy));
+  if (wrongDay) return { error: wrongDay };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("club_books")

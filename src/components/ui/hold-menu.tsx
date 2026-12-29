@@ -22,6 +22,9 @@ export const coverMenuButton =
   // `absolute!`: on touch screens globals.css makes every button relative.
   "absolute! z-10 grid size-8 place-items-center rounded-full text-white transition-opacity before:absolute before:rounded-full before:bg-black/55 before:backdrop-blur before:inset-0 [@media(hover:none)]:before:inset-[7px] [@media(hover:none)]:before:bg-black/45 [&>svg]:relative [@media(hover:none)]:[&>svg]:size-3";
 
+/** The same button halfway down a row, on the card instead of on a picture: no disc behind it. */
+const rowMenuButton = "absolute! top-1/2 right-0 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink hover:bg-surface-sunken";
+
 /**
  * The menu behind a thing on the page (a book, a stack, a club's card, a friend): right-click
  * it, hold it on a touch screen, or use its ⋯ button. What the menu offers is up to the caller,
@@ -56,9 +59,10 @@ export function HoldMenu({
   compact?: boolean;
   /**
    * A row of a list, not a cover: the ⋯ button ends where the row's divider ends and starts
-   * level with the title, instead of sitting 6px inside a cover's corner.
+   * level with the title, instead of sitting 6px inside a cover's corner. "middle" puts it
+   * halfway down the row, always showing, where a list has its + and chevrons.
    */
-  row?: boolean;
+  row?: boolean | "middle";
   className?: string;
   children: ReactNode;
 }) {
@@ -84,18 +88,22 @@ export function HoldMenu({
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         title={`More for ${title}`}
-        className={cn(
-          coverMenuButton,
-          compact
-            ? // Out of the pointer's way until the keyboard reaches it: unseen, it must not take a tap meant for the thing itself.
-              "pointer-events-none top-1.5 left-1/2 -translate-x-1/2 opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
+        className={
+          row === "middle"
+            ? rowMenuButton
             : cn(
-                row ? "top-3 right-0" : "top-1.5 right-1.5",
-                "opacity-0 group-hover/menu:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
-              ),
-          // Open from a right-click or a hold, a small cover keeps it out of sight.
-          open && !compact && "opacity-100",
-        )}
+                coverMenuButton,
+                compact
+                  ? // Out of the pointer's way until the keyboard reaches it: unseen, it must not take a tap meant for the thing itself.
+                    "pointer-events-none top-1.5 left-1/2 -translate-x-1/2 opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
+                  : cn(
+                      row ? "top-3 right-0" : "top-1.5 right-1.5",
+                      "opacity-0 group-hover/menu:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+                    ),
+                // Open from a right-click or a hold, a small cover keeps it out of sight.
+                open && !compact && "opacity-100",
+              )
+        }
       >
         <MoreDots />
         <span className="sr-only">More for {title}</span>

@@ -633,6 +633,19 @@ struct BookRound: Decodable, Identifiable, Hashable {
     }
 }
 
+/// The book the last vote picked (nil when nobody voted), and how many it was up against.
+struct LastPick: Decodable {
+    let winnerBookId: UUID?
+    let nominations: [Row]
+
+    struct Row: Decodable { let id: UUID }
+
+    enum CodingKeys: String, CodingKey {
+        case nominations
+        case winnerBookId = "winner_book_id"
+    }
+}
+
 struct Nomination: Decodable, Identifiable, Hashable {
     let id: UUID
     let bookId: UUID
@@ -1749,17 +1762,23 @@ extension AuroraAPI {
             .value
     }
 
-    /// Admins move a club book between up next, reading now and finished, or remove it.
+    /// Admins start a book from Up next: the one being read ends and this one starts, with the day
+    /// to finish it by, and everyone in the club hears. All of it or nothing.
+    func startClubBook(_ clubBookId: UUID, finishBy: String?) async throws {
+        struct Params: Encodable {
+            let p_club_book: UUID
+            let p_finish_by: String?
+        }
+        try await client.rpc("start_club_book", params: Params(p_club_book: clubBookId, p_finish_by: finishBy)).execute()
+    }
+
+    /// Admins mark a club's book finished, or remove one from Up next.
     func setClubBookStatus(clubId: UUID, clubBookId: UUID, status: String) async throws {
         let cid = clubId.uuidString
         struct Status: Encodable { let status: String }
         if status == "remove" {
             try await client.from("club_books").delete(returning: .minimal).eq("id", value: clubBookId.uuidString).eq("club_id", value: cid).execute()
             return
-        }
-        if status == "current" {
-            try await client.from("club_books").update(Status(status: "finished"), returning: .minimal)
-                .eq("club_id", value: cid).eq("status", value: "current").neq("id", value: clubBookId.uuidString).execute()
         }
         try await client.from("club_books").update(Status(status: status), returning: .minimal)
             .eq("id", value: clubBookId.uuidString).eq("club_id", value: cid).execute()
@@ -2173,6 +2192,14 @@ extension AuroraAPI {
             .eq("club_id", value: clubId.uuidString).neq("status", value: "closed").eq("nominations.nominated_by", value: me.uuidString)
             .order("created_at", ascending: false).limit(1).execute().value
         return rounds.first
+    }
+
+    /// What the club's last vote picked, for its page while the book waits to be started.
+    func lastPick(clubId: UUID) async throws -> LastPick? {
+        let picks: [LastPick] = try await client.from("book_rounds").select(Reads.roundPickColumns)
+            .eq("club_id", value: clubId.uuidString).eq("status", value: "closed")
+            .order("created_at", ascending: false).limit(1).execute().value
+        return picks.first
     }
 
     /// What's in one of `rounds`: its books, your ballot, and the count once it's closed.

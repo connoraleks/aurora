@@ -75,6 +75,22 @@ export interface AuthorSpace {
 
 const UNRANKED = 1_000_000;
 
+/** Only what an author's or a series' page draws: a review or a note stays out of the page's data. */
+export function forBookSpace(e: AuthorShelfEntry): AuthorShelfEntry {
+  const { id, title, subtitle, authors, cover_url, page_count, published_year, series_name, series_position, series_count } = e.book;
+  return {
+    id: e.id,
+    status: e.status,
+    updated_at: e.updated_at,
+    rating: e.rating,
+    total_pages: e.total_pages,
+    series_name: e.series_name,
+    series_position: e.series_position,
+    title_series: e.title_series,
+    book: { id, title, subtitle, authors, cover_url, page_count, published_year, series_name, series_position, series_count },
+  };
+}
+
 /** Books you've finished in each series, by any author: a series can change hands. */
 export function readInSeries(shelf: readonly SeriesSource[]): Record<string, number> {
   const out: Record<string, number> = {};
@@ -240,7 +256,8 @@ export function placeInSeries(series: AuthorSeries): number {
   return series.read > 0 ? Math.max(0, (at < 0 ? series.tiles.length : at) - 1) : 0;
 }
 
-const seriesNumber = (n: number) => String(Math.round(n * 100) / 100);
+/** A place in a series as it's written: 2, 2.5. */
+export const seriesNumber = (n: number) => String(Math.round(n * 100) / 100);
 
 /** Under a cover in a series: "3", "4 · Reading", or nothing for one without a number. */
 export function seriesTileLabel(tile: AuthorTile): string {

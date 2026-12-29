@@ -237,7 +237,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "club_read":
             let title = d.fromVote == true ? "\(book) won the vote in \(club)"
                 : d.status == "current" ? "\(club) is now reading \(book)" : "\(club) added \(book) to its reading list"
-            return Text(title: title, body: nil)
+            let by = d.finishBy.map { FinishPlan.date(String($0.prefix(10)), today: String($0.prefix(10))) }
+            return Text(title: title, body: d.status == "current" ? by.map { "Finish by \($0)" } : nil)
         case "member_joined":
             return Text(title: people <= 1 ? "\(actor) joined \(club)" : "\(actor) and \(others(people - 1)) joined \(club)", body: nil)
         case "review_reply":

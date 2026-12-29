@@ -7,5 +7,14 @@
   {"in":{"query":"doctor who","title":"Doctor Sleep","others":[]},"out":0},
   {"in":{"query":"","title":"Doctor Sleep","others":[]},"out":0},
   {"in":{"query":"eowyn","title":"Éowyn","others":[]},"out":4},
-  {"in":{"query":"!!","title":"!!","others":[]},"out":0}
+  {"in":{"query":"!!","title":"!!","others":[]},"out":0},
+  {"in":{"query":"spiderman","title":"Spider-Man","others":[]},"out":4},
+  {"in":{"query":"spiderman blue","title":"Spider-Man: Blue","others":[]},"out":4},
+  {"in":{"query":"spider man","title":"Spiderman","others":[]},"out":4},
+  {"in":{"query":"spiderman","title":"Origins","others":["Spider-Man"]},"out":1},
+  {"in":{"query":"theme","title":"The Mexican","others":[]},"out":0},
+  {"in":{"query":"hobbit","title":"The Hobbit","others":[]},"out":4},
+  {"in":{"query":"the hob","title":"The Hobbit","others":[]},"out":3},
+  {"in":{"query":"hobbit","title":"In the Hobbit","others":[]},"out":2},
+  {"in":{"query":"a","title":"A","others":[]},"out":4}
 ]}

@@ -235,6 +235,12 @@ enum ShowcaseDriver {
             return [.wait(2.5), .tap("Step 1, Nominate"), .wait(1.5)]
         case "vote-mine":
             return [.wait(2.5), .tap("Step 2, Vote"), .wait(1.5)]
+        // What won, started by an admin (`-showcaseHome sociable,winner,clubadmin`), from `club-vote`
+        // or `club`; then what the page says once it is.
+        case "winner-start":
+            return [.wait(3), .tap("Start Ember Season"), .wait(1.5)]
+        case "winner-started":
+            return [.wait(3), .tap("Start Ember Season"), .wait(1.5), .tap("Start Ember Season"), .wait(2.5)]
         case "club-discussion":
             return [.wait(2), .tap("Discussion…"), .wait(2.5)]
         case "club-discussion-book":
@@ -267,8 +273,8 @@ enum ShowcaseDriver {
         // A cheer that earns Cheerleader (`-showcaseUnlockAfterCheer`): its card comes up by itself.
         case "cheer-unlock":
             return [.wait(3), .scroll(760, 0.6), .wait(1), .mark("cheer"), .tapFirst(["Applause", "Celebrate", "On fire"]), .waitFor("ACHIEVEMENT UNLOCKED", 5), .wait(4)]
-        // Search (`-showcaseSearch th`), Books only: a book put on Want to read, which then asks
-        // "Reading it now?", and one moved on to Reading now.
+        // Search (`-showcaseSearch th`), in its Books category: a book put on Want to read, which
+        // then asks "Reading it now?", and one moved on to Reading now.
         case "search-want":
             return [.wait(3), .tap("Books"), .wait(1), .scroll(360, 0.5), .wait(0.8), .tap("Want to read The Mapmaker's Daughter"), .wait(1.5),
                     .tap("Want to read The Tidewater Almanac"), .wait(1.5), .tap("Reading it now?"), .wait(1.5)]

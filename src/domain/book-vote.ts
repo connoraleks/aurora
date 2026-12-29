@@ -148,10 +148,18 @@ export function winnerLine({ ballots, nominations, place }: { ballots: number; n
   return how + where;
 }
 
-/** For a week the winner leads the page; after that it's below, as the last round. */
-export function justClosed(closedAt: string | null, now: number = Date.now()): boolean {
-  return closedAt !== null && now - Date.parse(closedAt) < 7 * 86_400_000;
+/** For a week, and as long as it waits in Up next, the winner leads the page; after that it's below, as the last round. */
+export function winnerIsNews(closedAt: string | null, place: string | undefined, now: number = Date.now()): boolean {
+  return closedAt !== null && (place === "upcoming" || now - Date.parse(closedAt) < 7 * 86_400_000);
 }
+
+/** Over the winner, on the Winner step. */
+export function winnerTitle(title: string, { ballots, place }: { ballots: number; place: string | undefined }): string {
+  return place === "current" ? `You're all reading ${title}` : ballots > 0 ? `${title} won` : `${title} is next`;
+}
+
+/** "13 points, 3 first places" */
+export const pointsLine = (points: number, firsts: number): string => counted(points, "point") + (firsts > 0 ? `, ${counted(firsts, "first place")}` : "");
 
 /**
  * The ballot as it shows: the order this device kept, or else the one sent (none before a first

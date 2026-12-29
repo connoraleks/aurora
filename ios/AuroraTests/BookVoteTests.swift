@@ -136,14 +136,60 @@ final class BookVoteTests: XCTestCase {
     func testNamesTheBookThatEndsWhenTheNextOneStarts() {
         let asked = ClubBooks.startQuestion("The Salt Road", ending: "The Lantern Keeper")
         XCTAssertEqual(asked.question, "Start The Salt Road now?")
-        XCTAssertEqual(asked.detail, "The Lantern Keeper ends for everyone and moves to the club's finished books.")
+        XCTAssertEqual(asked.detail, "The Lantern Keeper moves to the club's finished books. Its discussion stays open, and everyone keeps their own place.")
+        XCTAssertNil(ClubBooks.startQuestion("The Salt Road", ending: nil).detail)
     }
 
-    func testLeadsWithTheWinnerForAWeek() throws {
+    func testSaysHowManyHaveFinishedAndWhatTheWinnerWaitsFor() {
+        XCTAssertEqual([(3, 5), (1, 5), (0, 5), (5, 5), (1, 1)].map { ClubBooks.finishedCount($0, of: $1) },
+                       ["3 of 5 have finished it", "1 of 5 has finished it", "Nobody has finished it yet", "Everyone has finished it", "You've finished it"])
+        XCTAssertEqual(ClubBooks.startsWhen("The Lantern Keeper", count: "3 of 5 have finished it"),
+                       "An admin starts it when the club is done with The Lantern Keeper. 3 of 5 have finished it.")
+        XCTAssertEqual(ClubBooks.startsWhen(nil, count: ""), "An admin starts it when the club is ready.")
+    }
+
+    func testShowsTheWinnerOnTheClubsPageWhileItWaits() {
+        let admin = ClubBooks.winnerRow("The Salt Road", nominations: 3, isAdmin: true, current: "The Lantern Keeper")
+        XCTAssertEqual([admin.title, admin.detail], ["The Salt Road won the vote", "Up next, when you're ready"])
+        XCTAssertEqual(ClubBooks.winnerRow("The Salt Road", nominations: 3, isAdmin: false, current: "The Lantern Keeper").detail, "Up next, after The Lantern Keeper")
+        let alone = ClubBooks.winnerRow("The Salt Road", nominations: 1, isAdmin: false, current: nil)
+        XCTAssertEqual([alone.title, alone.detail], ["The Salt Road is next", "Up next"])
+    }
+
+    func testSaysSinceWhenTheClubReadsTheWinnerAndByWhen() throws {
+        let newYork = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        func line(_ started: String?, _ by: String?) -> String { ClubBooks.startedLine(startedAt: started, finishBy: by, today: "2026-12-29", zone: newYork) }
+        XCTAssertEqual(line("2026-12-29T17:00:00Z", "2027-01-31"), "Started today. Finish by January 31.")
+        // Evening on the 27th in New York is the 28th in UTC.
+        XCTAssertEqual(line("2026-12-28T02:00:00Z", nil), "Started December 27.")
+        XCTAssertEqual(line(nil, nil), "")
+    }
+
+    func testLeadsWithTheWinnerForAWeekAndUntilItStarts() throws {
         let now = try XCTUnwrap(Timestamp.date("2026-12-27T12:00:00Z"))
-        XCTAssertTrue(BookVote.justClosed("2026-12-21T12:00:00Z", now: now))
-        XCTAssertFalse(BookVote.justClosed("2026-12-20T11:00:00Z", now: now))
-        XCTAssertFalse(BookVote.justClosed(nil, now: now))
+        XCTAssertTrue(BookVote.winnerIsNews("2026-12-21T12:00:00Z", place: "current", now: now))
+        XCTAssertFalse(BookVote.winnerIsNews("2026-12-20T11:00:00Z", place: "current", now: now))
+        XCTAssertTrue(BookVote.winnerIsNews("2026-11-20T11:00:00Z", place: "upcoming", now: now))
+        XCTAssertFalse(BookVote.winnerIsNews(nil, place: nil, now: now))
+    }
+
+    func testNamesTheWinnerByWhereItIsAndCountsItsPoints() {
+        XCTAssertEqual(BookVote.winnerTitle("Dune", ballots: 3, place: "upcoming"), "Dune won")
+        XCTAssertEqual(BookVote.winnerTitle("Dune", ballots: 0, place: "upcoming"), "Dune is next")
+        XCTAssertEqual(BookVote.winnerTitle("Dune", ballots: 3, place: "current"), "You're all reading Dune")
+        XCTAssertEqual([BookVote.pointsLine(13, firsts: 3), BookVote.pointsLine(1, firsts: 1), BookVote.pointsLine(7, firsts: 0)],
+                       ["13 points, 3 first places", "1 point, 1 first place", "7 points"])
+    }
+
+    func testSaysTheDayWhenTheClubsBookStarts() throws {
+        func notice(_ data: String) throws -> AppNotification.Text {
+            let json = #"{"id":"\#(UUID().uuidString)","kind":"club_read","data":\#(data),"read_at":null,"created_at":"2026-12-29T17:00:00Z","updated_at":"2026-12-29T17:00:00Z"}"#
+            return try JSONDecoder().decode(AppNotification.self, from: Data(json.utf8)).text()
+        }
+        let started = try notice(#"{"club_name":"Inklings","book_title":"Dune","status":"current","from_vote":false,"finish_by":"2027-01-31"}"#)
+        XCTAssertEqual(started.title, "Inklings is now reading Dune")
+        XCTAssertEqual(started.body, "Finish by January 31")
+        XCTAssertNil(try notice(#"{"club_name":"Inklings","book_title":"Dune","status":"upcoming","from_vote":true,"finish_by":null}"#).body)
     }
 
     func testSaysAnAdminTookYourBookOut() throws {

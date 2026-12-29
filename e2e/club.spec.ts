@@ -228,9 +228,10 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await voteTile(sage, club, "Voting is open", false);
   await robin.goto(`${club}/vote`);
   await closeVoting();
-  await expect(robin.getByRole("heading", { name: "The Salt Road won" })).toBeVisible();
-  await expect(robin.getByText("2 people voted. The club is reading it now.")).toBeVisible();
-  await expect(robin.getByRole("listitem").filter({ hasText: "The Salt Road" }).getByText("Winner")).toBeVisible();
+  // The club was reading nothing, so it starts by itself.
+  await expect(robin.getByRole("heading", { name: "You're all reading The Salt Road" })).toBeVisible();
+  await expect(robin.getByText("Started today.")).toBeVisible();
+  await expect(robin.getByRole("listitem").filter({ hasText: "The Salt Road" })).toBeVisible();
   // How you voted is still a tap away.
   await step(robin, "2 Vote").click();
   await expect(robin.getByText("The Salt Road was your first pick.")).toBeVisible();
@@ -245,10 +246,74 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await robin.goto(`${club}/books`);
   await robin.getByRole("button", { name: "Start The Lantern Keeper" }).click();
   const asks = robin.getByRole("alertdialog", { name: "Start The Lantern Keeper now?" });
-  await expect(asks).toContainText("The Salt Road ends for everyone");
-  await asks.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(asks).toContainText("The Salt Road moves to the club's finished books.");
+  await asks.getByRole("button", { name: "Start The Lantern Keeper" }).click();
   await expect(robin.getByRole("button", { name: "Mark finished" })).toBeVisible();
   await expect(robin.getByRole("heading", { name: "Finished", exact: true })).toBeVisible();
+});
+
+test("a vote's winner waits until an admin starts it, and then everyone hears", async ({ reader }) => {
+  const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
+  const club = await startClub(robin, "Slow Finishers");
+  await joinByLink(robin, club, sage);
+  await chooseBook(robin, club, "The Time Machine");
+  await robin.goto(`${club}/vote`);
+  await robin.getByRole("button", { name: "Open nominations" }).click();
+  for (const title of ["The Lantern Keeper", "The Salt Road"]) {
+    await robin.getByRole("link", { name: "Nominate a book" }).click();
+    await pickBook(robin, title, "Nominate");
+    await robin.waitForURL(`**${club}/vote**`);
+  }
+  await openVoting(robin);
+  await tapInOrder(robin, "The Salt Road", "The Lantern Keeper");
+  await robin.getByRole("button", { name: "Cast my vote" }).click();
+  await expect(robin.getByRole("heading", { name: "Your vote is in" })).toBeVisible();
+  await robin.getByRole("button", { name: "Close voting" }).click();
+  await robin.getByRole("alertdialog", { name: /^Close voting/ }).getByRole("button", { name: "Close voting" }).click();
+
+  // It won, and the book the club is reading stays until an admin says so.
+  await expect(robin.getByRole("heading", { name: "The Salt Road won" })).toBeVisible();
+  await expect(robin.getByText("You're still reading The Time Machine")).toBeVisible();
+  await expect(robin.getByText("Nobody has finished it yet")).toBeVisible();
+  await expect(robin.getByText("The Salt Road waits in Up next until you start it.")).toBeVisible();
+  await sage.goto(`${club}/vote`);
+  await expect(sage.getByText("It's up next")).toBeVisible();
+  await expect(sage.getByText("An admin starts it when the club is done with The Time Machine.")).toBeVisible();
+  await expect(sage.getByRole("link", { name: "Get a copy" })).toBeVisible();
+  await expect(sage.getByRole("button", { name: "Start The Salt Road" })).toHaveCount(0);
+  await sage.goto(club);
+  await expect(sage.getByText("Up next, after The Time Machine")).toBeVisible();
+  await expect(sage.getByRole("button", { name: "Start The Salt Road" })).toHaveCount(0);
+
+  // The club page has it too. "Not yet" leaves everything as it was.
+  await robin.goto(club);
+  await expect(robin.getByRole("link", { name: /^The Salt Road won the vote/ })).toBeVisible();
+  await robin.getByRole("button", { name: "Start The Salt Road" }).click();
+  const asks = robin.getByRole("alertdialog", { name: "Start The Salt Road now?" });
+  await expect(asks).toContainText("The Time Machine moves to the club's finished books.");
+  await expect(asks).toContainText("Everyone in the club gets a note that it started.");
+  await asks.getByRole("button", { name: "Not yet" }).click();
+  await expect(asks).toHaveCount(0);
+
+  // The day to finish it by is part of the question, and can be left out or changed.
+  await robin.goto(`${club}/vote`);
+  await robin.getByRole("button", { name: "Start The Salt Road" }).click();
+  await asks.getByRole("button", { name: /Change the day to finish The Salt Road by/ }).click();
+  await asks.getByRole("button", { name: "No date" }).click();
+  await asks.getByRole("button", { name: /Set a day to finish The Salt Road by/ }).click();
+  const day = new Date(Date.now() + 40 * 86_400_000);
+  await asks.getByLabel("Finish The Salt Road by").fill(day.toISOString().slice(0, 10));
+  await asks.getByRole("button", { name: "Start The Salt Road" }).click();
+  const finishBy = new RegExp(`Finish by ${day.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}`);
+  await expect(robin.getByRole("heading", { name: "You're all reading The Salt Road" })).toBeVisible();
+  await expect(robin.getByText(finishBy)).toBeVisible();
+
+  await sage.goto("/notifications");
+  await expect(sage.getByText("Slow Finishers is now reading The Salt Road")).toBeVisible();
+  await expect(sage.getByText(finishBy)).toBeVisible();
+  await sage.goto(club);
+  await expect(sage.getByText(/won the vote/)).toHaveCount(0);
+  await expect(sage.getByRole("link", { name: "The Salt Road", exact: true }).first()).toBeVisible();
 });
 
 test("a club shares its vote, and somebody new sees the books, joins and lands on the ballot", async ({ reader, visitor }) => {

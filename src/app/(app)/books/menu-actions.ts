@@ -5,8 +5,10 @@ import { z } from "zod";
 import { setLendingAction } from "@/app/(app)/friends/lending/actions";
 import type { BookMenuState } from "@/components/book-menu";
 import type { Saved } from "@/components/ui/save-form";
+import type { BookCandidate } from "@/domain/book-search";
 import { REMIND_FIRST, lendMenu } from "@/domain/lending";
 import { DIDNT_REMOVE } from "@/domain/shelve";
+import { candidateSchema, upsertCandidate } from "@/lib/catalog-add";
 import { getMyCollections, getMySettings } from "@/lib/data";
 import { getMyBorrowing, getMyLending } from "@/lib/lending";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -28,7 +30,7 @@ export async function bookMenuStateAction(bookId: string): Promise<BookMenuState
     getMyLending(),
     getMyBorrowing(),
   ]);
-  if (!row) return { entry: null, shelves: [] };
+  if (!row) return { entry: null, shelves: collections.map((c) => ({ id: c.id, name: c.name, on: false })) };
   // A stack of one shows as a plain book: nothing to take it out of.
   let inStack = false;
   if (row.stack_id) {
@@ -45,9 +47,23 @@ export async function bookMenuStateAction(bookId: string): Promise<BookMenuState
   };
 }
 
-/** From the book menu: put a book that isn't in your library on it, as Want to read or Reading now. */
-export async function quickShelveAction(bookId: string, status: "want_to_read" | "reading"): Promise<{ ok: boolean }> {
-  const parsed = z.object({ bookId: z.uuid(), status: z.enum(["want_to_read", "reading"]) }).safeParse({ bookId, status });
+/**
+ * The same for a book found in a catalog, which has no page here until somebody opens it: it
+ * gets its entry first, as opening its page would, so every row of the menu can act on it.
+ */
+export async function candidateMenuStateAction(candidate: BookCandidate): Promise<{ bookId: string; state: BookMenuState } | null> {
+  const parsed = candidateSchema.safeParse(candidate);
+  if (!parsed.success || !(await getViewer())) return null;
+  const bookId = await upsertCandidate(await createClient(), parsed.data);
+  return bookId ? { bookId, state: await bookMenuStateAction(bookId) } : null;
+}
+
+/**
+ * From the book menu: put a book that isn't in your library on it, as Want to read, Reading now
+ * or Read. A book read before it was added has no date, and adds no reading time.
+ */
+export async function quickShelveAction(bookId: string, status: "want_to_read" | "reading" | "finished"): Promise<{ ok: boolean }> {
+  const parsed = z.object({ bookId: z.uuid(), status: z.enum(["want_to_read", "reading", "finished"]) }).safeParse({ bookId, status });
   if (!parsed.success) return { ok: false };
   const supabase = await createClient();
   const { data: book } = await supabase.from("books").select("page_count, comic_kind").eq("id", parsed.data.bookId).maybeSingle();
@@ -55,11 +71,16 @@ export async function quickShelveAction(bookId: string, status: "want_to_read" |
   const { data: added, error } = await supabase
     .from("user_books")
     .upsert(
-      { book_id: parsed.data.bookId, status: parsed.data.status, total_pages: book.page_count ?? null },
+      // A past read goes through finish_book_earlier: straight to Read would stamp today's date.
+      { book_id: parsed.data.bookId, status: parsed.data.status === "finished" ? "want_to_read" : parsed.data.status, total_pages: book.page_count ?? null },
       { onConflict: "user_id,book_id", ignoreDuplicates: true },
     )
     .select("id");
   if (error) return { ok: false };
+  if (parsed.data.status === "finished" && added?.length) {
+    const { error: unfinished } = await supabase.rpc("finish_book_earlier", { p_user_book: added[0].id, p_finished_on: null });
+    if (unfinished) return { ok: false };
+  }
   revalidatePath(`/books/${parsed.data.bookId}`);
   revalidatePath("/shelf");
   revalidatePath("/home");

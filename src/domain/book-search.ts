@@ -329,11 +329,11 @@ export interface HardcoverHit {
 }
 
 /**
- * Hardcover's `search { results }` for books. The shape isn't documented beyond "result
+ * The documents in Hardcover's `search { results }`. The shape isn't documented beyond "result
  * objects from Typesense", so this accepts a JSON string or object, a `hits` list or a plain
  * list, and documents wrapped in `document` or not.
  */
-export function parseHardcoverSearch(results: unknown): HardcoverHit[] {
+export function hardcoverDocuments(results: unknown): Record<string, unknown>[] {
   let value = results;
   if (typeof value === "string") {
     try {
@@ -344,12 +344,19 @@ export function parseHardcoverSearch(results: unknown): HardcoverHit[] {
   }
   const list = Array.isArray(value) ? value : (value as { hits?: unknown } | null)?.hits;
   if (!Array.isArray(list)) return [];
-  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()) : []);
   return list.flatMap((item) => {
     const wrapped = (item as { document?: unknown } | null)?.document;
     const d = (wrapped && typeof wrapped === "object" ? wrapped : item) as Record<string, unknown> | null;
-    const title = clean(d?.title, 500);
-    if (!d || !title) return [];
+    return d && typeof d === "object" ? [d] : [];
+  });
+}
+
+/** Hardcover's book search as hits. */
+export function parseHardcoverSearch(results: unknown): HardcoverHit[] {
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()) : []);
+  return hardcoverDocuments(results).flatMap((d) => {
+    const title = clean(d.title, 500);
+    if (!title) return [];
     return [
       {
         title,

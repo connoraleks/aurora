@@ -1,7 +1,7 @@
 {"from": "src/domain/author-search.ts", "cases": [
-  {"in":{"query":"jk rowling","name":"J. K. Rowling"},"out":1},
-  {"in":{"query":"j k rowling","name":"JK Rowling"},"out":1},
-  {"in":{"query":"jrr","name":"J.R.R. Tolkien"},"out":1},
+  {"in":{"query":"jk rowling","name":"J. K. Rowling"},"out":4},
+  {"in":{"query":"j k rowling","name":"JK Rowling"},"out":4},
+  {"in":{"query":"jrr","name":"J.R.R. Tolkien"},"out":3},
   {"in":{"query":"jk rowling","name":"J. R. Rowling"},"out":0},
   {"in":{"query":"ing","name":"Stephen King"},"out":0},
   {"in":{"query":"j","name":"J. K. Rowling"},"out":3},

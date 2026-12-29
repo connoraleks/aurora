@@ -149,11 +149,12 @@ export const APP_FEATURES: readonly AppFeature[] = [
   ]),
 
   ...area("Find books", "books", [
-    { id: "search", name: "Search books, authors, comics and pages of the app from one box", screens: ["Search", "Find a book"], android: true },
-    { id: "search-people", name: "Find people and clubs in that same box", stage: "people" },
-    { id: "add-from-search", name: "Add a book from search in one tap", android: true },
+    { id: "search", name: "Search from one box: the best books, series, comics, authors and pages of the app in one list, or one kind at a time", screens: ["Search", "Find a book"] },
+    { id: "search-people", name: "Find people and clubs in that same list", stage: "people" },
+    { id: "add-from-search", name: "Add a book from search in one tap, or hold it to say you're reading it, read it, or want it on a shelf" },
     { id: "add-by-hand", name: "Add a book by hand when search can't find it", android: true },
     { id: "author-page", name: "Open an author's page: their series in order and what's next for you", screens: ["Author"], android: true },
+    { id: "series-page", name: "Open a series: every book in order with yours marked, and add the rest at once", screens: ["Series"] },
     { id: "favorite-author", name: "Make an author one of your favorites", android: true },
     { id: "discover", name: "Browse picks made for you in Discover, and tune them", screens: ["Discover"], android: true },
     { id: "more-like-this", name: "Ask for more like a book, or say it's not for you", android: true },

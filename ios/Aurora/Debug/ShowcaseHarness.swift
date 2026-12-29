@@ -531,6 +531,7 @@ enum ShowcaseRouter {
             }
             var rows = query(table: table, items: items)
             if table == "book_rounds", select.contains("ballots:") { rows = lock.withLock { rows.map { ShowcaseFixtures.withMyPart($0, store: store) } } }
+            if table == "book_rounds", select.contains("round_nominations(id)") { rows = lock.withLock { rows.map { ShowcaseFixtures.withNominations($0, store: store) } } }
             if table == "comments" { rows = lock.withLock { ShowcasePassages.readable(rows, store: store) } }
             if Showcase.homeState.contains("noclubs"), table == "club_memberships" { rows = [] }
             if Showcase.homeState.contains("onebook"), table == "user_books" {

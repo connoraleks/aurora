@@ -35,6 +35,42 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("Added to Want to read").waitForExistence(timeout: 20))
     }
 
+    /// Everything the words could mean is in one list: a series in it opens its page, where the
+    /// rest of its books go on the list at once, and a pill enters one kind.
+    func testASeriesFromTopResults() {
+        // Series and authors come from the catalog from three letters on: the usual "ma" is too short.
+        open("search", ["-showcaseSearch", "calder"])
+        let series = app.button("Series · Ines Calder")
+        reach(series)
+        XCTAssertTrue(app.button("Author · ").exists, "Top Results has no author")
+        keepPicture("top-results")
+        series.tap()
+        let rest = app.buttons["Add the other 4 books"].firstMatch
+        XCTAssertTrue(rest.waitForExistence(timeout: 20), "the series' page didn't open")
+        reach(app.button("The Quiet Meridian"))
+        for _ in 0 ..< 4 where !rest.isHittable { app.swipeDown() }
+        rest.tap()
+        XCTAssertTrue(text("Added 4 books to Want to read").waitForExistence(timeout: 20), "adding the rest says nothing")
+        keepPicture("series-added")
+        goBack()
+        // The pills are one line that scrolls sideways; Authors begins past its edge on a folded Duo.
+        let top = app.buttons["Top Results"].firstMatch
+        XCTAssertTrue(top.waitForExistence(timeout: 20), "Back from the series didn't go to the search")
+        for _ in 0 ..< 4 where !top.isHittable { app.swipeDown() }
+        // Past the edge a pill lies under the Duo's side column, where it still counts as hittable: go by its place.
+        let authors = app.buttons["Authors"].firstMatch
+        let edge = series.frame.maxX
+        for _ in 0 ..< 3 where authors.frame.maxX > edge { app.buttons["Series"].firstMatch.swipeLeft() }
+        // A tap on a line that is still gliding only stops it.
+        for _ in 0 ..< 3 where !authors.isSelected {
+            authors.tap()
+            _ = authors.wait(for: \.isSelected, toEqual: true, timeout: 3)
+        }
+        XCTAssertTrue(authors.isSelected, "the Authors pill at \(authors.frame) wasn't picked; the list ends at \(edge)")
+        XCTAssertTrue(series.waitForNonExistence(timeout: 20), "the Authors pill still shows a series")
+        reach(app.button("Ines Calder"))
+    }
+
     func testLogPagesFromTheBookPage() {
         open("book")
         let log = app.buttons["Log progress"].firstMatch
@@ -281,7 +317,7 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Bookcase look"].waitForExistence(timeout: 20))
     }
 
-    /// "Add a book" from the Library, then a change of mind: back in the Library, not left in Search.
+    /// + in the Library goes straight to Search, and a change of mind goes back.
     func testCancelingASearchGoesBackToTheLibrary() {
         open("library")
         let add = app.buttons["Add"].firstMatch
@@ -289,9 +325,6 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(library.waitForExistence(timeout: 40))
         reach(add)
         add.tap()
-        let addABook = app.button("Add a book")
-        XCTAssertTrue(addABook.waitForExistence(timeout: 20))
-        addABook.tap()
         let cancel = app.buttons.matching(NSPredicate(format: "label IN[c] {'Cancel', 'Close'}")).firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 20), "the search box isn't ready to type in")
         keepPicture("search-from-library")
@@ -1293,10 +1326,45 @@ final class ClickThroughTests: XCTestCase {
         let start = app.buttons["Start reading it now"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         start.tap()
-        XCTAssertTrue(text("The Lantern Keeper ends for everyone").waitForExistence(timeout: 20), "it doesn't ask first")
+        let asks = text("The Lantern Keeper moves to the club's finished books")
+        XCTAssertTrue(asks.waitForExistence(timeout: 20), "it doesn't ask first")
         keepPicture("club-start-asks")
-        app.buttons["Start"].firstMatch.tap()
-        XCTAssertTrue(text("The Lantern Keeper ends for everyone").waitForNonExistence(timeout: 20))
+        let yes = app.buttons["Start A Map of Quiet Rivers"].firstMatch
+        reach(yes)
+        yes.tap()
+        XCTAssertTrue(asks.waitForNonExistence(timeout: 20))
+        // Its label goes on to say how many comments are new.
+        let discussion = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Discussion for The Lantern Keeper")).firstMatch
+        XCTAssertTrue(discussion.waitForExistence(timeout: 20), "the last book isn't finished")
+    }
+
+    /// What won waits until an admin starts it, on the Winner step or the club's page.
+    func testStartTheVotesWinner() {
+        open("club", ["-showcaseHome", "clubadmin,winner"])
+        let start = app.buttons["Start Ember Season"].firstMatch
+        reach(start)
+        XCTAssertTrue(text("Ember Season won the vote").exists)
+        start.tap()
+        let asks = text("Start Ember Season now?")
+        XCTAssertTrue(asks.waitForExistence(timeout: 20), "it doesn't ask first")
+        let notYet = app.buttons["Not yet"].firstMatch
+        reach(notYet)
+        notYet.tap()
+        XCTAssertTrue(asks.waitForNonExistence(timeout: 20))
+
+        open("club-vote", ["-showcaseHome", "clubadmin,winner"])
+        reach(start)
+        XCTAssertTrue(text("You're still reading The Lantern Keeper").exists)
+        start.tap()
+        XCTAssertTrue(asks.waitForExistence(timeout: 20))
+        reach(app.buttons["No date"].firstMatch)
+        app.buttons["No date"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Set a day to finish Ember Season by"].firstMatch.waitForExistence(timeout: 20))
+        keepPicture("vote-start-asks")
+        reach(start)
+        start.tap()
+        XCTAssertTrue(text("You're all reading Ember Season").waitForExistence(timeout: 20), "it didn't start")
+        XCTAssertTrue(text("Started today.").exists)
     }
 
     /// The room's shelf: another board, saved, and still there when settings open again.

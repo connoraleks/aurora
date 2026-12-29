@@ -11,13 +11,31 @@ const CATALOG = [
   editions: { numFound: 1, start: 0, docs: [{ key: `/books/OL90000${i + 1}M`, title: book.title, language: ["eng"], isbn: [`978000000001${i}`], publisher: ["Test Press"] }] },
 }));
 
+// Books that say their series, for the series search and a series' page.
+const SERIES = ["Tidewater", "The Low Bridge", "Lamplight"].map((title, i) => ({
+  key: `/works/OL90010${i}W`, title, author_name: ["Ada Whitcombe"], first_publish_year: 2010 + i, number_of_pages_median: 300, edition_count: 5, readinglog_count: 600 - i,
+  series_name: ["The Harbor Books"], series_position: [String(i + 1)],
+  editions: { numFound: 1, start: 0, docs: [{ key: `/books/OL90010${i}M`, title, language: ["eng"], isbn: [`978000000010${i}`], publisher: ["Test Press"] }] },
+}));
+
+const LANTERN_COMIC = { id: 9001, series: "Lantern Watch (2018)", year_began: 2018, volume: 1, issue_count: 12, publisher: { name: "Test Comics" }, series_type: { name: "Ongoing Series" } };
+
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 function answer(url) {
   if (url.host === "openlibrary.org" && url.pathname === "/search.json") {
-    const words = (url.searchParams.get("q") ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+    const q = url.searchParams.get("q") ?? "";
+    if (q.startsWith("series_name:")) {
+      const docs = /harbor/i.test(q) ? SERIES : [];
+      return json({ numFound: docs.length, start: 0, docs });
+    }
+    const words = q.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
     const docs = CATALOG.filter((b) => words.some((w) => w.length > 3 && `${b.title} ${b.author_name}`.toLowerCase().includes(w)));
     return json({ numFound: docs.length, start: 0, docs });
+  }
+  if (url.host === "metron.cloud" && url.pathname === "/api/series/") {
+    const fits = /^lantern/i.test(url.searchParams.get("name") ?? "");
+    return json({ count: fits ? 1 : 0, results: fits ? [LANTERN_COMIC] : [] });
   }
   return json({ error: "not in the click-through tests" }, 404);
 }

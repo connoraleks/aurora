@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   backDetail,
   ballotError,
-  justClosed,
   nominatedLine,
   nominatingHelp,
   nominators,
   openVotingQuestion,
   votedLine,
+  pointsLine,
+  winnerIsNews,
   winnerLine,
+  winnerTitle,
   ballotOrder,
   unsentLine,
   votingHelp,
@@ -88,9 +90,20 @@ it("says how the book was picked and where it went", () => {
 
 it("leads with the winner for a week", () => {
   const now = Date.parse("2026-12-27T12:00:00Z");
-  expect(justClosed("2026-12-21T12:00:00Z", now)).toBe(true);
-  expect(justClosed("2026-12-20T11:00:00Z", now)).toBe(false);
-  expect(justClosed(null, now)).toBe(false);
+  expect(winnerIsNews("2026-12-21T12:00:00Z", "current", now)).toBe(true);
+  expect(winnerIsNews("2026-12-20T11:00:00Z", "current", now)).toBe(false);
+  // One nobody has started yet still needs its button.
+  expect(winnerIsNews("2026-11-20T11:00:00Z", "upcoming", now)).toBe(true);
+  expect(winnerIsNews(null, undefined, now)).toBe(false);
+});
+
+it("names the winner by where it is, and counts its points", () => {
+  expect(winnerTitle("Dune", { ballots: 3, place: "upcoming" })).toBe("Dune won");
+  expect(winnerTitle("Dune", { ballots: 0, place: "upcoming" })).toBe("Dune is next");
+  expect(winnerTitle("Dune", { ballots: 3, place: "current" })).toBe("You're all reading Dune");
+  expect(pointsLine(13, 3)).toBe("13 points, 3 first places");
+  expect(pointsLine(1, 1)).toBe("1 point, 1 first place");
+  expect(pointsLine(7, 0)).toBe("7 points");
 });
 
 it("shows the order kept on this device over the one sent", () => {

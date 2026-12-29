@@ -27,28 +27,42 @@ object SearchMatch {
     private val ACCENTS = Regex("""[\u0300-\u036f]""")
     private val APOSTROPHES = Regex("""['’]""")
     private val NOT_A_LETTER = Regex("""[^\p{L}\p{N}]+""")
+    private val ARTICLES = setOf("the", "a", "an")
     private val SPACES = Regex("""\s+""")
 
     /** "Don't Panic!" is "dont" and "panic". */
     fun words(text: String): List<String> = Normalizer.normalize(text, Normalizer.Form.NFD)
         .replace(ACCENTS, "").lowercase().replace(APOSTROPHES, "").split(NOT_A_LETTER).filter { it.isNotEmpty() }
 
+    /** Neighbors that together make one of [whole] as one word: "spider", "man" beside someone's "spiderman". */
+    private fun joinedTo(words: List<String>, whole: List<String>): List<String> = buildList {
+        var i = 0
+        while (i < words.size) {
+            val run = listOf(3, 2).find { i + it <= words.size && words.subList(i, i + it).joinToString("") in whole } ?: 1
+            add(words.subList(i, i + run).joinToString(""))
+            i += run
+        }
+    }
+
     /**
      * 4 is exactly the title, 3 its start, 2 when every word starts a word of the title, 1 when
-     * every word starts a word somewhere, 0 when it doesn't fit.
+     * every word starts a word somewhere, 0 when it doesn't fit. "spiderman" is "Spider-Man" and the
+     * other way around, and a title's leading "The" or "A" needn't be typed.
      */
     fun score(query: String, title: String, others: List<String?> = emptyList()): Int {
-        val asked = words(query)
-        if (asked.isEmpty()) return 0
-        val inTitle = words(title)
-        val whole = inTitle.joinToString(" ")
-        val typed = asked.joinToString(" ")
+        val typed = words(query)
+        if (typed.isEmpty()) return 0
+        val inTitle = joinedTo(words(title), typed)
+        val rest = joinedTo(others.flatMap { words(it.orEmpty()) }, typed)
+        val asked = joinedTo(typed, inTitle + rest)
+        val line = asked.joinToString(" ")
+        val names = listOfNotNull(inTitle, inTitle.drop(1).takeIf { it.isNotEmpty() && inTitle[0] in ARTICLES }).map { it.joinToString(" ") }
         fun fits(words: List<String>) = asked.all { part -> words.any { it.startsWith(part) } }
         return when {
-            whole == typed -> 4
-            whole.startsWith(typed) -> 3
+            line in names -> 4
+            names.any { it.startsWith(line) } -> 3
             fits(inTitle) -> 2
-            fits(inTitle + others.flatMap { words(it.orEmpty()) }) -> 1
+            fits(inTitle + rest) -> 1
             else -> 0
         }
     }

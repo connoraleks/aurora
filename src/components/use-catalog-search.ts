@@ -5,12 +5,14 @@ import type { Author } from "@/domain/author-search";
 import type { BookCandidate } from "@/domain/book-search";
 import type { FreeBook } from "@/domain/club-library";
 import type { ComicIssue, ComicSeries } from "@/domain/comics";
+import type { SeriesResult } from "@/domain/series-search";
 
 /** What each catalog answers with. */
 interface Answers {
   books: { results: BookCandidate[] };
   comics: { series: ComicSeries[]; issues: ComicIssue[] };
   authors: { results: Author[] };
+  series: { results: SeriesResult[] };
   /** Books with a free edition, for a club's library. */
   free: { results: FreeBook[] };
 }
@@ -19,6 +21,7 @@ const ADDRESS: Record<keyof Answers, string> = {
   books: "books/search",
   comics: "comics/search",
   authors: "authors/search",
+  series: "series/search",
   free: "books/free",
 };
 
@@ -36,7 +39,7 @@ interface Search<T> {
 const IDLE: Search<never> = { status: "idle", found: null, settled: "", error: null };
 
 /**
- * Search as you type, for every box that looks in a catalog (books, comics, authors or free books): it asks
+ * Search as you type, for every box that looks in a catalog (books, comics, authors, series or free books): it asks
  * once you pause for `waitMs`, stops asking when you type on, and forgets the answer when the box
  * is cleared. With `instant`, books show the matches from our own list while the full catalog
  * answers. `club` is whose library the free books are for.
@@ -84,4 +87,9 @@ export function useCatalogSearch<K extends keyof Answers>(
   }, [catalog, q, asks, waitMs, instant, club]);
 
   return search;
+}
+
+/** The answer for exactly these words, or null while it's on its way (or didn't come). */
+export function answeredFor<T>(search: Search<T>, text: string): T | null {
+  return search.status === "done" && search.settled === text.trim() ? search.found : null;
 }

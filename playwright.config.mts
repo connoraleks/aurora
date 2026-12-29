@@ -27,7 +27,7 @@ export default defineConfig({
   webServer: {
     command: "npx next start -p 3000",
     url: "http://localhost:3000/sign-in",
-    env: { NODE_OPTIONS: `--import ${new URL("./e2e/outside-world.mjs", import.meta.url).pathname}` },
+    env: { NODE_OPTIONS: `--import ${new URL("./e2e/outside-world.mjs", import.meta.url).pathname}`, METRON_API_TOKEN: "answered-by-outside-world" },
     // A server left running still serves the build it started with.
     reuseExistingServer: false,
   },

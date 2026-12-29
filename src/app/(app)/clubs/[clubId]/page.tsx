@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { BookTitleLink } from "@/components/book-links";
+import type { ReactNode } from "react";
+import { BookCoverLink, BookTitleLink } from "@/components/book-links";
 import { ClubCardShare } from "@/components/club-card-share";
 import { ClubFinishBy } from "@/components/club-finish-by";
 import { BookShelf, PortraitShelf, RoomHeading, RoomStats, type RoomMember } from "@/components/club-room";
@@ -13,10 +14,12 @@ import { ThemeWash, themeClasses, themeStyle } from "@/components/profile-space"
 import { RaceLine } from "@/components/race-line";
 import { GearIcon } from "@/components/settings-link";
 import { SharedBooks } from "@/components/shared-books";
+import { StartClubBook } from "@/components/start-club-book";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { Forward } from "@/components/ui/menu-icons";
 import { conversationPreview } from "@/domain/chat";
+import { winnerRow } from "@/domain/club-books";
 import {
   booksStatus,
   chatStatus,
@@ -44,6 +47,7 @@ import {
   getClub,
   getClubWishlists,
   getFinishedClubBooks,
+  getLastPick,
   getMembersProgress,
   getMyProfile,
   getPolls,
@@ -57,6 +61,20 @@ import { RsvpButtons, rsvpCounts } from "./meetings/rsvp-buttons";
 import { NewCount } from "./new-count";
 
 export const metadata: Metadata = { title: "Club" };
+
+/** The vote's winner while it waits in Up next, under the book being read. Admins start it here. */
+function WaitingWinner({ book, row, votePath, children }: { book: Parameters<typeof BookCoverLink>[0]["book"]; row: { title: string; detail: string }; votePath: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+      <BookCoverLink book={book} className="w-11" />
+      <Link href={votePath} className="flex min-w-0 flex-1 flex-col hover:text-accent">
+        <span className="font-medium">{row.title}</span>
+        <span className="text-sm text-ink-muted">{row.detail}</span>
+      </Link>
+      {children}
+    </div>
+  );
+}
 
 const upTo99 = (n: number) => (n > 99 ? "99+" : String(n));
 
@@ -78,7 +96,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const current = club.currentBooks.find((cb) => cb.status === "current");
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
-  const [viewer, progress, polls, openRound, overlaps, wishlists, room, roomLook, superlatives, openReports, quests, finished, unread, goal, chat, me, timeZone, library] =
+  const [viewer, progress, polls, openRound, overlaps, wishlists, room, roomLook, superlatives, openReports, quests, finished, unread, goal, chat, me, timeZone, library, pick] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
@@ -98,6 +116,8 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       getMyProfile(),
       getViewerTimeZone(),
       getClubLibraryLatest(club.id),
+      // What the last vote picked, while it waits to be started.
+      upNext.length > 0 ? getLastPick(club.id) : null,
     ]);
   await seen;
 
@@ -124,6 +144,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const pastUnread = finished.reduce((n, cb) => n + (unread[cb.id] ?? 0), 0);
   const books = roomShelf(current?.book ?? null, { shared: room?.shared ?? [], upNext: upNext.map((cb) => cb.book), finished: finished.map((cb) => cb.book) });
   const vote = voteStatus(openRound);
+  const waiting = pick && upNext.find((cb) => cb.book_id === pick.bookId);
   const next = club.meetings[0];
   const booksTile: RoomTile = { href: `${base}/books`, title: "Books", icon: "books", status: booksStatus(upNext[0]?.book.title ?? null, finished.length) };
 
@@ -230,6 +251,25 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                 </div>
               )}
 
+              {waiting && (
+                <WaitingWinner
+                  book={waiting.book}
+                  row={winnerRow({ title: waiting.book.title, nominations: pick.nominations, isAdmin, current: current?.book.title ?? null })}
+                  votePath={`${base}/vote`}
+                >
+                  {isAdmin && (
+                    <StartClubBook
+                      look="row"
+                      clubId={club.id}
+                      clubBookId={waiting.id}
+                      title={waiting.book.title}
+                      finishBy={waiting.finish_by}
+                      current={current?.book.title ?? null}
+                      today={today}
+                    />
+                  )}
+                </WaitingWinner>
+              )}
               <PortraitShelf look={roomLook} seals={quests.filter((q) => q.completed_at)} members={members} peoplePath={`${base}/people`} />
               {club.description && <p className="text-sm text-ink-muted">{club.description}</p>}
               {room && <RoomStats stats={roomStats(room, today, timeZone)} />}

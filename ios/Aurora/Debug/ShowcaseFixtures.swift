@@ -263,6 +263,32 @@ enum ShowcaseFixtures {
         }
     }
 
+    /// Her books as the catalog lists them, the ones of the made-up series with their number.
+    private static func inesCandidates() -> [[String: Any]] {
+        inesBooks.enumerated().map { i, b in
+            var row = candidate((b.title, "Ines Calder", b.year, b.at == 1 ? "finished" : nil, 0))
+            row["coverUrl"] = inesCover(i)
+            if let at = b.at {
+                row["seriesName"] = "The Mapmaker Books"
+                row["seriesPosition"] = at
+            }
+            return row
+        }
+    }
+
+    /// The books of that series, in order.
+    private static func mapmakerBooks() -> [[String: Any]] {
+        inesCandidates().filter { $0["seriesPosition"] != nil }.sorted { ($0["seriesPosition"] as? Double ?? 0) < ($1["seriesPosition"] as? Double ?? 0) }
+    }
+
+    /// The one series the catalog knows, for Search and its page (`showcase-series`).
+    private static func seriesSearch(_ query: String) -> [[String: Any]] {
+        guard SearchMatch.score(query, title: "The Mapmaker Books", others: ["Ines Calder"]) > 0 else { return [] }
+        let books = mapmakerBooks()
+        let covers = books.prefix(SeriesSearch.covers).map { b in ["title": b["title"], "authors": b["authors"], "coverUrl": b["coverUrl"]].compactMapValues { $0 } }
+        return [["key": SeriesShelf.key("The Mapmaker Books"), "name": "The Mapmaker Books", "author": "Ines Calder", "count": books.count, "books": covers]]
+    }
+
     /// An author's page. Ines Calder's has everything on it; without Sam's own copies, the
     /// catalog says Sam read the first of the series, so there is a book up next.
     private static func authorPage(_ name: String) -> [String: Any] {
@@ -270,20 +296,12 @@ enum ShowcaseFixtures {
         let isInes = key == SearchMatch.authorKey("Ines Calder")
         let author = authors.first { SearchMatch.authorKey($0.name) == key }
         let found = catalog.filter { SearchMatch.authorKey($0.author) == key }
-        let ines: [[String: Any]] = inesBooks.enumerated().map { i, b in
-            var row = candidate((b.title, "Ines Calder", b.year, b.at == 1 ? "finished" : nil, 0))
-            row["coverUrl"] = inesCover(i)
-            if let at = b.at {
-                row["seriesName"] = "The Meridian Books"
-                row["seriesPosition"] = at
-            }
-            return row
-        }
+        let ines = inesCandidates()
         let others = found.filter { b in !inesBooks.contains { $0.title == b.title } }.map(candidate)
         let friends: [String: Any] = ["people": [priya, leo].map(person), "line": "2 friends read Ines Calder. They rate River Grammar highest."]
         return [
             "author": author.map(authorJSON) ?? NSNull(),
-            "bio": isInes ? "Ines Calder surveyed rivers for twenty years before writing about them. Her Meridian books follow a family of mapmakers across a country that keeps redrawing itself. She lives by the sea with two dogs and a great many maps." as Any : NSNull(),
+            "bio": isInes ? "Ines Calder surveyed rivers for twenty years before writing about them. Her Mapmaker books follow a family of mapmakers across a country that keeps redrawing itself. She lives by the sea with two dogs and a great many maps." as Any : NSNull(),
             "books": isInes ? ines + others : found.map(candidate),
             "friends": isInes ? friends as Any : NSNull(),
             "favorite": isInes,
@@ -477,7 +495,8 @@ enum ShowcaseFixtures {
                 ] as [String: Any]
             }
         }
-        // `-showcaseHome sociable,winner`: voting closed an hour ago, and what won is up next.
+        // `-showcaseHome sociable,winner`: voting closed an hour ago, and what won is up next
+        // (with `clubadmin`, to start it).
         if Showcase.homeState.contains("winner"), var closed = t["book_rounds"]?.first {
             closed.merge(["status": "closed", "winner_book_id": s(ember), "closed_at": ago(minutes: 60)]) { _, new in new }
             t["book_rounds"] = [closed]
@@ -1184,6 +1203,8 @@ enum ShowcaseFixtures {
         case "/api/v1/authors/search":
             let q = items.first { $0.name == "q" }?.value ?? ""
             return ["results": SearchMatch.best(authors, limit: 8) { SearchMatch.score(q, title: $0.name) }.map(authorJSON)]
+        case "/api/v1/series/search": return ["results": seriesSearch(items.first { $0.name == "q" }?.value ?? "")]
+        case "/api/v1/series/books": return ["author": "Ines Calder", "books": mapmakerBooks()] as [String: Any]
         case "/api/v1/authors/books":
             // `-showcaseHome noauthor`: the catalog is down.
             if Showcase.homeState.contains("noauthor") { return nil }
@@ -1621,6 +1642,8 @@ enum ShowcaseFixtures {
         case "search": return .search(Showcase.searchWords)
         // An author with a book in the library and more in the catalog, or any other by name.
         case "author": return .author(AuthorRoute(name: Showcase.authorName))
+        // A series with some of its books in the library (`-showcaseCovers -showcaseBooks 24`), or one read.
+        case "series": return .series(SeriesRoute(name: "The Mapmaker Books", author: "Ines Calder"))
         // The Social tab on each half, and the You tab.
         case "social": return .clubs
         case "friends": return .friends
@@ -1747,6 +1770,16 @@ enum ShowcaseFixtures {
     /// invited`: a club invite waits.
     static func answer(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> Any? {
         switch name {
+        // The club's next book starts, and the one it was reading ends.
+        case "start_club_book":
+            let next = (params["p_club_book"] as? String)?.lowercased()
+            store["club_books"] = (store["club_books"] ?? []).map { row in
+                if row["id"] as? String == next {
+                    return row.merging(["status": "current", "started_at": ago(minutes: 0), "finish_by": params["p_finish_by"] ?? NSNull()]) { $1 }
+                }
+                return row["status"] as? String == "current" ? row.merging(["status": "finished"]) { $1 } : row
+            }
+            return NSNull()
         // Shelves worth sharing (ShowcaseShelves).
         case "shelf_page", "shelf_feed", "add_shelf_to_list", "save_shelf_copy", "decide_shelf_suggestion", "reorder_collection_books":
             return sharedShelves(name, params: params, store: &store)
@@ -1854,6 +1887,12 @@ enum ShowcaseFixtures {
             "ballots": inside("round_ballots"),
             "nominations": inside("round_nominations").filter { $0["nominated_by"] as? String == s(me) },
         ]) { _, new in new }
+    }
+
+    /// A round with every book that was in it, as the club page asks for the last one.
+    static func withNominations(_ round: [String: Any], store: [String: [[String: Any]]]) -> [String: Any] {
+        let books = (store["round_nominations"] ?? []).filter { ($0["round_id"] as? String)?.lowercased() == (round["id"] as? String)?.lowercased() }
+        return round.merging(["nominations": books.map { ["id": $0["id"] ?? NSNull()] }]) { $1 }
     }
 
     /// start_, pause_ and resume_reading_timer, on the one row of `reading_timers`.

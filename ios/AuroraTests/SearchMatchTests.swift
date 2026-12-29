@@ -28,6 +28,23 @@ final class SearchMatchTests: XCTestCase {
         XCTAssertEqual(SearchMatch.score("dont", title: "Don't Look Up"), 3)
     }
 
+    func testTwoWordsWrittenTogetherAreTheSame() {
+        XCTAssertEqual(SearchMatch.score("spiderman", title: "Spider-Man"), 4)
+        XCTAssertEqual(SearchMatch.score("spiderman blue", title: "Spider-Man: Blue"), 4)
+        XCTAssertEqual(SearchMatch.score("spiderman", title: "The Amazing Spider-Man"), 2)
+        XCTAssertEqual(SearchMatch.score("spider man", title: "Spiderman"), 4)
+        XCTAssertEqual(SearchMatch.score("spiderman", title: "Origins", others: ["Spider-Man"]), 1)
+        XCTAssertEqual(SearchMatch.score("theme", title: "The Mexican"), 0)
+    }
+
+    func testATitlesLeadingTheOrANeedntBeTyped() {
+        XCTAssertEqual(SearchMatch.score("hobbit", title: "The Hobbit"), 4)
+        XCTAssertEqual(SearchMatch.score("game of th", title: "A Game of Thrones"), 3)
+        XCTAssertEqual(SearchMatch.score("the hob", title: "The Hobbit"), 3)
+        XCTAssertEqual(SearchMatch.score("the", title: "The"), 4)
+        XCTAssertEqual(SearchMatch.score("hobbit", title: "In the Hobbit"), 2)
+    }
+
     func testBestPutsTitleMatchesFirstAndKeepsOrderOnTies() {
         let books = [("The Shining", "Stephen King"), ("Doctor Sleep", "Stephen King"), ("Piranesi", "Susanna Clarke"), ("The Way of Kings", "Brandon Sanderson")]
         let found = SearchMatch.best(books, limit: 10) { SearchMatch.score("king", title: $0.0, others: [$0.1]) }
@@ -145,7 +162,7 @@ final class SearchMatchTests: XCTestCase {
     }
 
     func testScopesMatchTheWebsite() {
-        XCTAssertEqual(SearchScope.allCases.map(\.title), ["All", "Books", "Authors", "Comics", "People", "Clubs"])
+        XCTAssertEqual(SearchScope.allCases.map(\.title), ["Top Results", "Books", "Series", "Comics", "Authors", "People", "Clubs"])
     }
 
     func testPlacesMatchByTitleOrKeyword() {
