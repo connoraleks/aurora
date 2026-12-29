@@ -47,6 +47,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import java.io.Serializable
+import java.time.LocalDateTime
 import kotlinx.coroutines.launch
 import live.bookworms.app.book.BookModel
 import live.bookworms.app.book.BookPage
@@ -57,6 +58,7 @@ import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.page
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
+import live.bookworms.app.home.HomeScreen
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.Notes
@@ -70,7 +72,7 @@ private val Wide = 600.dp
 
 /** The app once you're in: the open tab's pages, and the tabs floating over them. */
 @Composable
-fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: Places, signOut: () -> Unit) {
+fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: Places, now: () -> LocalDateTime = LocalDateTime::now, signOut: () -> Unit) {
     val wide = LocalWindowInfo.current.containerDpSize.width >= Wide
     val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     val direction = LocalLayoutDirection.current
@@ -79,6 +81,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     // Your books, all that changes them, and the reading timer, for every page.
     val shelf = viewModel(account) { ShelfModel(backend, copies, account.userId) }
     val timer = viewModel(account) { TimerModel(backend, Notes()) }
+    val you = viewModel(account) { YouModel(backend, copies, account.userId) }
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
@@ -87,6 +90,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             launch { timer.refresh() }
             launch { finish.load() }
+            you.load()
         }
     }
     val timed by timer.now.collectAsStateWithLifecycle()
@@ -106,11 +110,11 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         CompositionLocalProvider(LocalPageRoom provides room) {
             Pages(account, places, first = { tab ->
                 when (tab) {
-                    Tab.Home -> ComingPage("Home", "What you're reading, your streak and your friends' news will be here.")
+                    Tab.Home -> HomeScreen(shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, places.toTop, now) { places.open(BookKey(it)) }
                     Tab.Library -> LibraryScreen(shelf, places.toTop) { places.open(BookKey(it)) }
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
                     Tab.Search -> ComingPage("Search", "Finding books, people and clubs will be here.")
-                    Tab.You -> YouPage(viewModel(account) { YouModel(backend, copies, account.userId) }, account.email, signOut)
+                    Tab.You -> YouPage(you, account.email, signOut)
                 }
             }) { opened ->
                 when (opened) {

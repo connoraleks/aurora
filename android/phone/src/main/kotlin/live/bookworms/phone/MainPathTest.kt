@@ -54,7 +54,7 @@ class MainPathTest {
         phone.fill("Username", username)
         phone.tap("Continue")
 
-        phone.sees("What you're reading, your streak and your friends' news will be here.")
+        phone.sees("NOTHING ON THE GO")
         phone.tap("Library")
         phone.sees("Your library is empty.")
         phone.tap("You")
@@ -72,7 +72,7 @@ class MainPathTest {
         phone.fill("Password", checkNotNull(told.getString("password")))
         phone.tap("Sign in")
 
-        phone.sees("What you're reading, your streak and your friends' news will be here.")
+        phone.sees("Log progress")
         phone.tap("Library")
         seesTheirBooks()
         assertTrue("Not Rainy window's blue: #%08x".format(phone.pageColor()), isBluish(phone.pageColor()))
@@ -85,7 +85,7 @@ class MainPathTest {
         phone.tap(By.desc("Search"))
         phone.sees("Finding books, people and clubs will be here.")
         phone.device.pressBack()
-        phone.sees("What you're reading, your streak and your friends' news will be here.")
+        phone.sees("Log progress")
 
         phone.tap("Library")
         phone.reaches(COUNT)

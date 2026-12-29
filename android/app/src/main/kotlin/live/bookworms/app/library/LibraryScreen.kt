@@ -1,11 +1,6 @@
 package live.bookworms.app.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,50 +15,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import live.bookworms.app.data.ShelfRow
-import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.CoverShape
-import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.ProgressLine
 import live.bookworms.app.design.Stars
 import live.bookworms.app.design.Theme
@@ -78,42 +51,15 @@ import live.bookworms.rules.Words
  * Your books, a shelf for each status. A tap on one [open]s its page. [toTop] goes up with each tap
  * on the open tab, which brings the page back to its top.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(model: ShelfModel, toTop: Int = 0, open: (bookId: String) -> Unit = {}) {
-    val state by model.state.collectAsStateWithLifecycle()
-    val page = LocalLifecycleOwner.current
-    LaunchedEffect(model, page) { page.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.load() } }
-
-    val scope = rememberCoroutineScope()
-    var asked by remember { mutableStateOf(false) }
-    fun again() {
-        scope.launch {
-            asked = true
-            try {
-                model.load(force = true)
-            } finally {
-                asked = false
-            }
-        }
-    }
-
     val grid = rememberLazyGridState()
     val seen = remember { toTop }
     LaunchedEffect(toTop) { if (toTop != seen) grid.animateScrollToItem(0) }
 
-    val room = LocalPageRoom.current
-    val pull = rememberPullToRefreshState()
-    PullToRefreshBox(
-        isRefreshing = asked && state !is ShelfState.Failed, onRefresh = ::again, Modifier.fillMaxSize(), state = pull,
-        indicator = {
-            PullToRefreshDefaults.Indicator(
-                pull, asked && state !is ShelfState.Failed, Modifier.align(Alignment.TopCenter).padding(top = room.calculateTopPadding()),
-                containerColor = Theme.card.surfaceRaised, color = Theme.card.accent,
-            )
-        },
-    ) {
+    BooksPage(model) { state, trying, again ->
         BoxWithConstraints {
+            val room = LocalPageRoom.current
             val direction = LocalLayoutDirection.current
             val start = room.calculateStartPadding(direction)
             val end = room.calculateEndPadding(direction)
@@ -124,16 +70,16 @@ fun LibraryScreen(model: ShelfModel, toTop: Int = 0, open: (bookId: String) -> U
                 horizontalArrangement = Arrangement.spacedBy(if (width < Wide) 14.dp else 16.dp),
             ) {
                 line("title") { PageTitle("Library") }
-                when (val now = state) {
+                when (state) {
                     ShelfState.Loading -> waiting()
-                    is ShelfState.Books -> books(now, open)
+                    is ShelfState.Books -> books(state, open)
                     ShelfState.Empty -> line("empty") {
                         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Your library is empty.")
-                            Text("Books you add on the website or iPhone app show up here.", color = Theme.colors.inkMuted)
+                            Text(ELSEWHERE, color = Theme.colors.inkMuted)
                         }
                     }
-                    is ShelfState.Failed -> line("failed") { Failure(now.offline, asked, ::again) }
+                    is ShelfState.Failed -> line("failed") { NoBooks(state.offline, trying, Modifier.padding(top = 8.dp), again) }
                 }
             }
         }
@@ -154,10 +100,7 @@ private fun LazyGridScope.books(now: ShelfState.Books, open: (String) -> Unit) {
         Text(Words.counted(now.count, "book") + if (now.read > 0) ", ${Words.formatCount(now.read)} read" else "", Modifier.padding(top = 4.dp, bottom = 10.dp), color = Theme.colors.inkMuted)
     }
     now.old?.let { old ->
-        line("old") {
-            val why = if (old == Old.Offline) "You're not connected." else "Couldn't load your library."
-            Text("These may be out of date. $why", Modifier.padding(bottom = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
-        }
+        line("old") { OutOfDate(old, Modifier.padding(bottom = 10.dp)) }
     }
     for (shelf in now.shelves) {
         item("shelf ${shelf.key}", { GridItemSpan(maxLineSpan) }, "shelf") { ShelfName(shelf) }
@@ -179,26 +122,14 @@ private fun Standing(row: ShelfRow, open: () -> Unit) {
     val author = row.book.authors.firstOrNull()
     val second = Bookcase.secondLine(row.status, row.percent, row.rating, author)
     val says = listOfNotNull(
-        if (author == null) row.book.title else "${row.book.title} by $author",
+        row.named,
         when (second) {
             is SecondLine.Progress -> Percent.text(second.percent)
             is SecondLine.Stars -> Words.formatStars(second.rating)
             is SecondLine.Text -> null // The author, who is on the cover.
         },
     ).joinToString()
-    val touches = remember { MutableInteractionSource() }
-    val pressed by touches.collectIsPressedAsState()
-    val focused by touches.collectIsFocusedAsState()
-    Column(
-        // The line under a cover belongs to it, so a tap there opens the book too.
-        Modifier.alpha(if (pressed) 0.7f else 1f).clickable(touches, null, onClick = open)
-            .clearAndSetSemantics {
-                contentDescription = says
-                role = Role.Button
-                onClick { open(); true }
-            },
-    ) {
-        BookCover(row.book.title, author, row.coverUrl, if (focused) Modifier.border(3.dp, Theme.colors.focus, CoverShape) else Modifier)
+    CoverButton(row, says, open) {
         Box(Modifier.fillMaxWidth().height(36.dp).padding(top = 9.dp)) {
             when (second) {
                 is SecondLine.Progress -> ProgressLine(second.percent)
@@ -209,26 +140,10 @@ private fun Standing(row: ShelfRow, open: () -> Unit) {
     }
 }
 
-@Composable
-private fun Failure(offline: Boolean, trying: Boolean, again: () -> Unit) {
-    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text(
-            if (offline) "You're not connected. Connect to see your books." else "Couldn't load your library.",
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted,
-        )
-        PillButton("Try again", again, Modifier.widthIn(min = 160.dp), working = trying)
-    }
-}
-
 /** Where books will stand. What this phone knows shows at once, so these only come when that takes a while. */
 private fun LazyGridScope.waiting() {
     line("waiting") {
-        var slow by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            delay(300)
-            slow = true
-        }
-        if (slow) {
+        WhenSlow {
             Row(
                 Modifier.padding(top = 60.dp).clearAndSetSemantics { contentDescription = "Loading your library" },
                 horizontalArrangement = Arrangement.spacedBy(14.dp),

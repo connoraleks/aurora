@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import java.io.File
+import java.time.LocalDateTime
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
@@ -52,7 +53,7 @@ class MainScreenTest {
     private val places = Places()
     private var signedOut = 0
 
-    private fun show() = page.setContent { BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places) { signedOut++ } } }
+    private fun show() = page.setContent { BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places, { LocalDateTime.of(2026, 12, 29, 19, 0) }) { signedOut++ } } }
 
     private val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
     private fun tab(name: String) = page.onNode(isTab and (hasText(name) or hasContentDescription(name)))
@@ -60,10 +61,11 @@ class MainScreenTest {
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name) and !isTab)
     private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun `every tab has its heading and says what will be there`() {
+    @Test fun `every tab has its heading, and says what will be there`() {
         show()
+        appears("Good evening, Sam.")
+        appears("NOTHING ON THE GO")
         for ((name, line) in listOf(
-            "Home" to "What you're reading, your streak and your friends' news will be here.",
             "Social" to "Your friends, clubs and messages will be here.",
             "Search" to "Finding books, people and clubs will be here.",
             "You" to "Your page will be here.",
@@ -101,7 +103,7 @@ class MainScreenTest {
         val places = listOf("Home", "Library", "Social", "You", "Search").map { tab(it).getUnclippedBoundsInRoot() }
         assertTrue(places.all { it.right < 100.dp })
         assertEquals(places.map { it.top }.sorted(), places.map { it.top })
-        assertTrue(heading("Home").getUnclippedBoundsInRoot().left > places.maxOf { it.right })
+        assertTrue(heading("Good evening, Sam.").getUnclippedBoundsInRoot().left > places.maxOf { it.right })
     }
 
     @Test @Config(qualifiers = "w740dp-h360dp-land-xhdpi")
@@ -121,7 +123,7 @@ class MainScreenTest {
         page.waitForIdle()
         page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
         tab("Home").assertIsSelected()
-        heading("Home").assertIsDisplayed()
+        heading("Good evening, Sam.").assertIsDisplayed()
         page.runOnUiThread { assertTrue(!page.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
     }
 
@@ -171,7 +173,7 @@ class MainScreenTest {
     @Test fun `a page left open is there again when you come back to its tab`() {
         openPiranesi()
         tab("Home").performClick()
-        heading("Home").assertIsDisplayed()
+        heading("Good evening, Sam.").assertIsDisplayed()
         tab("Library").performClick()
         appears("I finished it")
         assertEquals("It was asked for once", 1, service.asked.count { it == "details book-c1" })
