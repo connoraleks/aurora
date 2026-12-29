@@ -31,6 +31,7 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.data.SignInMethod
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.design.heard
 import live.bookworms.rules.SignInWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -65,6 +66,16 @@ class SignInScreenTest {
     private fun toPassword() {
         service.method = SignInMethod.Password
         toCode()
+    }
+
+    @Test fun `TalkBack is told what a box is for, empty and full`() {
+        show()
+        fun boxes() = page.activity.heard().all.filter { it.kind == "android.widget.EditText" }.map { box -> box.inside.flatMap { it.all }.mapNotNull { it.text } }
+        page.waitForIdle()
+        assertEquals(listOf(listOf("Email")), boxes())
+        field("Email").performTextInput("a.very.long.address.that.fills.the.whole.box.and.then.some.more@example.com")
+        page.waitForIdle()
+        assertEquals(listOf(listOf("Email")), boxes())
     }
 
     @Test fun `the first step says and asks what the iPhone's does`() {

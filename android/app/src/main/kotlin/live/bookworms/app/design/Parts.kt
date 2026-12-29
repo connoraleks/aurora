@@ -175,9 +175,10 @@ fun GlassField(
         ) {
             if (before != null) Text(before, Modifier.padding(end = 2.dp).clearAndSetSemantics {}, color = colors.inkFaint, style = style)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                Box(Modifier.semantics { this.text = AnnotatedString(name) })
                 if (text.text.isEmpty()) Text(label, color = colors.inkFaint, style = style, modifier = Modifier.clearAndSetSemantics {})
                 field()
+                // The phone only tells TalkBack about what has a size and nothing on top.
+                Box(Modifier.matchParentSize().semantics { this.text = AnnotatedString(name) })
             }
         }
     }
