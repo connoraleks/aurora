@@ -9,9 +9,27 @@ struct ReadingSession: Codable, Identifiable, Equatable {
     var endedAt: Date
     let startPercent: Double
     var endPercent: Double
+    /// Seconds in between that weren't reading: the audiobook Listening follows was paused.
+    /// Nil for none, and in sittings from before this was kept.
+    var paused: TimeInterval?
 
-    var seconds: TimeInterval { max(0, endedAt.timeIntervalSince(startedAt)) }
+    var seconds: TimeInterval { max(0, endedAt.timeIntervalSince(startedAt) - (paused ?? 0)) }
     var percentRead: Double { max(0, endPercent - startPercent) }
+
+    /// Reading got to here; `paused` of the time since the last such moment wasn't reading.
+    mutating func goesOn(to now: Date, percent: Double, paused: TimeInterval) {
+        endedAt = now
+        endPercent = percent
+        if paused > 0 { self.paused = (self.paused ?? 0) + paused }
+    }
+
+    /// The sitting is over. The time since the last page turn counts too, without its pauses,
+    /// and capped so a forgotten book doesn't inflate it.
+    mutating func ends(at now: Date, lastActivity: Date, percent: Double, paused: TimeInterval) {
+        let tail = min(max(0, now.timeIntervalSince(lastActivity) - paused), 5 * 60)
+        endedAt = lastActivity.addingTimeInterval(tail)
+        endPercent = percent
+    }
 }
 
 /// Groups sessions into days and totals, for the stats screen.

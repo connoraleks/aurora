@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 27, 2026";
+const updated = "December 28, 2026";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -95,8 +95,9 @@ export default function PrivacyPage() {
         <p className="mt-2">
           When you read along with an audiobook in the iPhone app, you can let Book Worms listen to it. iOS does this by
           sharing your screen with the app, asks you each time, and shows that sharing is on. It goes on after you close
-          the book, so your place keeps up, and ends when you stop it, open another book, or have played no audiobook for
-          15 minutes with the book closed. While it is on, the app receives everything on the screen and all the sound your phone plays from other apps, not only the
+          the book, so your place keeps up, and ends when you stop it or open another book. From version 1.4 on, it also ends by
+          itself while you are away from the book&rsquo;s page: after 10 minutes with no audiobook playing, or after 30 minutes of
+          other talk that is not in your book. While it is on, the app receives everything on the screen and all the sound your phone plays from other apps, not only the
           audiobook. The pictures are thrown away without being looked at. The sound is turned into words on your device
           with Apple&rsquo;s speech recognition, only to find your place in your own copy of the book. The pictures, the
           sound and the words are never saved, and never sent to us or anyone else. Your device keeps the pace it worked
