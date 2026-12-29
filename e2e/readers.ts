@@ -143,6 +143,18 @@ export async function addToLibrary(page: Page, title: string) {
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 }
 
+/**
+ * Does something the page shows at once and saves behind it (a switch, a choice, stars, a new
+ * order), and waits for the server's answer to it: the next step may be somebody else's page.
+ * `waitForLoadState("networkidle")` can't do this: once a page has been quiet, it returns at once.
+ * A save with nothing in it ("[]") is a new stamp's card saying it was seen, not what `act` did.
+ */
+export async function saved(page: Page, act: () => Promise<unknown>) {
+  const asked = page.waitForRequest((r) => r.method() === "POST" && "next-action" in r.headers() && r.postData() !== "[]");
+  await act();
+  await (await asked).response();
+}
+
 /** Where you are on a book's page: "30% read", or "30% Page 96 of 320" once a page is logged (drawn apart, so no space between). */
 export function placeInBook(page: Page, percent: number) {
   return page.getByRole("paragraph").filter({ hasText: new RegExp(`^${percent}%\\s*(read|Page \\d+ of \\d+)$`) });
