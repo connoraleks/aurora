@@ -38,6 +38,8 @@ import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.ComicPage
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
+import live.bookworms.app.data.ImportCheck
+import live.bookworms.app.data.Imports
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.SavedCopies
@@ -294,6 +296,25 @@ class MainScreenTest {
         appears("Share the link")
         page.onNodeWithContentDescription("Back").performClick()
         appears("See the vote")
+    }
+
+    @Test fun `books come in from another app while you look around`() {
+        service.imports = Imports(checks = listOf(ImportCheck("c1", null, ImportCheck.Book("b1", "Emma"))))
+        show()
+        tab("Library").performClick()
+        appears("1 imported book to check")
+        button("1 imported book to check").performClick()
+        appears("Check these matches")
+        assertEquals(ImportKey, places.stack(Tab.Library).last())
+        button("Looks right").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "resolveCheck c1 true" in service.asked }
+        back()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("1 imported book to check")).fetchSemanticsNodes().isEmpty() }
+        tab("Search").performClick()
+        page.onNode(hasSetTextAction()).performTextInput("goodreads")
+        page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText("Import from Goodreads and more")).fetchSemanticsNodes().isNotEmpty() }
+        button("Import from Goodreads and more").performClick()
+        appears("Import books")
     }
 
     @Test fun `Search's way to Discover`() {

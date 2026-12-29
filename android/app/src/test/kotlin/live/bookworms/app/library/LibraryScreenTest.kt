@@ -63,11 +63,13 @@ class LibraryScreenTest {
 
     private var discovering by mutableStateOf(false)
     private var finds = 0
+    private var imports = 0
+    private var checks by mutableIntStateOf(0)
 
     private fun show() {
         val model = ShelfModel(service, copies, ME)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, discovering, { discovering = it }, { finds++ }, toTop.intValue, { list, head -> LongPage(null, list = list) { item("head") { head() }; item("rows") { Text("Books for you") } } }, opened::add) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, discovering, { discovering = it }, { finds++ }, { imports++ }, checks, toTop.intValue, { list, head -> LongPage(null, list = list) { item("head") { head() }; item("rows") { Text("Books for you") } } }, opened::add) } }
         }
     }
 
@@ -207,6 +209,22 @@ class LibraryScreenTest {
         page.onNodeWithText("Add a book").performClick()
         page.onNodeWithContentDescription("Add a book").performClick()
         assertEquals(2, finds)
+        page.onNodeWithText("Import your books").performClick()
+        assertEquals(1, imports)
+    }
+
+    @Test fun `imported books that wait to be checked are told of over the others`() {
+        service.books = listOf(row("Emma", author = null))
+        checks = 1
+        show()
+        appears("1 imported book to check")
+        checks = 3
+        appears("3 imported books to check")
+        page.onNodeWithText("3 imported books to check").performClick()
+        assertEquals(1, imports)
+        checks = 0
+        page.waitForIdle()
+        page.onNodeWithText("imported", substring = true).assertDoesNotExist()
     }
 
     @Test fun `Discover is its other half, under the same head`() {

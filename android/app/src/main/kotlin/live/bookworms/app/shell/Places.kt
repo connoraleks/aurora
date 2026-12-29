@@ -76,6 +76,11 @@ data class AwardKey(val slug: String, val name: String, val category: String? = 
     constructor(award: BookDetails.Award) : this(award.award, award.name, award.category, award.year / 10 * 10)
 }
 
+/** Bringing your books in from another app. */
+@Serializable
+@SerialName("import")
+data object ImportKey : OpenedPage
+
 /** The vote on what you read next. */
 @Serializable
 @SerialName("pick")

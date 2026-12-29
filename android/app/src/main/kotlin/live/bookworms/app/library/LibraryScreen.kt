@@ -1,6 +1,7 @@
 package live.bookworms.app.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,22 +34,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.R
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.design.Chevron
 import live.bookworms.app.design.CoverShape
 import live.bookworms.app.design.EmptyNote
+import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.PillButton
+import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.ProgressLine
 import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.Segments
 import live.bookworms.app.design.Stars
+import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.PageTitle
@@ -58,12 +67,13 @@ import live.bookworms.rules.Words
 
 /**
  * Your books, a shelf for each status, or [discover]: books for you, under the same head. A tap on
- * one [open]s its page, and [find] leads to Search. [toTop] goes up with each tap on the open tab,
+ * one [open]s its page, [find] leads to Search, and [import] to bringing books in from another app.
+ * [checks] of those wait for you to look at. [toTop] goes up with each tap on the open tab,
  * which brings the page back to its top.
  */
 @Composable
 fun LibraryScreen(
-    model: ShelfModel, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: () -> Unit, toTop: Int = 0,
+    model: ShelfModel, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: () -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
     discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, open: (bookId: String) -> Unit,
 ) {
     // Each half keeps its place while the other one shows.
@@ -87,12 +97,16 @@ fun LibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(if (width < Wide) 14.dp else 16.dp),
             ) {
                 line("title") { head() }
+                if (checks > 0) line("checks") { ToCheck(checks, import) }
                 when (state) {
                     ShelfState.Loading -> waiting()
                     is ShelfState.Books -> books(state, open)
                     ShelfState.Empty -> line("empty") {
                         Box(Modifier.padding(top = 16.dp)) {
-                            EmptyNote("Your library is empty.", "Add what you're reading now. Kindle, library and paper books all count; you log progress by hand.") { PillButton("Add a book", find) }
+                            EmptyNote("Your library is empty.", "Add what you're reading now, or bring in your history from Goodreads, StoryGraph, Hardcover or Audible. Kindle, library and paper books all count too; you log progress by hand.") {
+                                PillButton("Add a book", find)
+                                PillButton("Import your books", import, kind = PillKind.Secondary)
+                            }
                         }
                     }
                     is ShelfState.Failed -> line("failed") { NoBooks(state.offline, trying, Modifier.padding(top = 8.dp), again) }
@@ -120,6 +134,19 @@ private fun columns(width: Dp): Int = if (width < Wide) 3 else maxOf(4, (width /
 
 /** Something as wide as the page. */
 private fun LazyGridScope.line(key: String, content: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }, key) { content() }
+
+/** Books of an import that were matched by title alone. */
+@Composable
+private fun ToCheck(count: Int, open: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    GlassPanel(Modifier.padding(top = 14.dp).fillMaxWidth().clip(shape).clickable(role = Role.Button, onClick = open), corner = 18.dp, padding = 14.dp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextIcon(R.drawable.info, 20.dp, Theme.colors.accent)
+            Text(if (count == 1) "1 imported book to check" else "${Words.formatCount(count)} imported books to check", Modifier.weight(1f), color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.Medium))
+            Chevron()
+        }
+    }
+}
 
 private fun LazyGridScope.books(now: ShelfState.Books, open: (String) -> Unit) {
     line("count") {

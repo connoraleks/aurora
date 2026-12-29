@@ -2,6 +2,7 @@ package live.bookworms.app.search
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,7 +28,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.launch
 import live.bookworms.app.book.Day
 import live.bookworms.app.book.PickDay
-import live.bookworms.app.design.Beside
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.Hint
@@ -115,7 +115,7 @@ private fun WholeSeries(series: ComicSeries, now: SeriesNow, adding: Adding, mod
         SwitchRow("Finished on a date", null, dated, { dated = it })
         if (dated) Day("Finished on", day) { picking = true }
     }
-    Beside {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PillButton("I've read them all", { add("finished") }, enabled = !busy, working = busy && asked == "finished")
         PillButton("Want to read them all", { add("want_to_read") }, kind = PillKind.Secondary, enabled = !busy, working = busy && asked == "want_to_read")
     }

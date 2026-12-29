@@ -74,6 +74,8 @@ import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.home.HomeScreen
+import live.bookworms.app.importing.ImportModel
+import live.bookworms.app.importing.ImportPage
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.LibraryScreen
@@ -115,6 +117,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, SeenSuggestions(copies, account.userId), actions.notes) }
     val discover = viewModel(account) { DiscoverModel(backend, parts) }
     val vote = viewModel(account) { PickVoteModel(backend) }
+    val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }
     val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
     val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
@@ -146,10 +149,13 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
             Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, places::find, places.toTop, now) { places.open(BookKey(it)) }
-                    Tab.Library -> LibraryScreen(
-                        shelf, places.discovering, places::turn, places::find, places.toTop,
-                        discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
-                    ) { places.open(BookKey(it)) }
+                    Tab.Library -> {
+                        LaunchedEffect(importing) { importing.look() }
+                        LibraryScreen(
+                            shelf, places.discovering, places::turn, places::find, { places.open(ImportKey) }, importing.state.collectAsStateWithLifecycle().value.overview.checks.size, places.toTop,
+                            discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
+                        ) { places.open(BookKey(it)) }
+                    }
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
@@ -157,7 +163,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                             when (it) {
                                 SearchPlace.Discover -> places.discover()
                                 SearchPlace.Awards -> places.open(AwardsKey)
-                                SearchPlace.Import -> {}
+                                SearchPlace.Import -> places.open(ImportKey)
                             }
                         }),
                         places.toTop, places.finding, places::found,
@@ -171,6 +177,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     }
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
+                    ImportKey -> ImportPage(importing) { places.back() }
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
                     is SeriesKey -> SeriesPage(viewModel { SeriesModel(backend, opened.series) }, adding, actions.notes) { places.back() }
