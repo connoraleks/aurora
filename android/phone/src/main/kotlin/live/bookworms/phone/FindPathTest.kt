@@ -25,7 +25,7 @@ class FindPathTest : PhoneTest() {
         phone.reaches(By.text(HOLDS_ADDED))
         phone.tap(By.desc("Reading it now? The Salt Road"))
         phone.until("it isn't being read") { copy(reader, "The Salt Road").getString("status") == "reading" }
-        phone.device.pressBack() // The keyboard.
+        phone.closeKeyboard()
         phone.tap("Home")
         phone.sees("CONTINUE READING")
 

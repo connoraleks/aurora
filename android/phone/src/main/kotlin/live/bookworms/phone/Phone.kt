@@ -125,6 +125,13 @@ class Phone {
         trying { reaches(box).text = words }
     }
 
+    /** Back closes the keyboard when it's up. When it isn't, it would close the page. */
+    fun closeKeyboard() {
+        if (keyboard() == null) return
+        device.pressBack()
+        until("the keyboard stayed") { keyboard() == null }
+    }
+
     /** Where the keyboard is, when it's up. */
     private fun keyboard(): Rect? = instrumentation.uiAutomation.run {
         clearCache() // What it knows of the windows can be old.
