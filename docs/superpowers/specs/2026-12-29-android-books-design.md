@@ -1,6 +1,6 @@
 # Book Worms for Android: books and reading
 
-Status: waiting for Connor's OK. The stage before it is `2026-12-28-android-base-design.md`, which decides how the whole Android app is put together. Nothing here changes that.
+Status: approved by Connor, December 29, 2026. The stage before it is `2026-12-28-android-base-design.md`, which decides how the whole Android app is put together. Nothing here changes that.
 
 ## What this is
 
