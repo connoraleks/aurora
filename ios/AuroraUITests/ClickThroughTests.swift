@@ -57,7 +57,7 @@ final class ClickThroughTests: XCTestCase {
     }
 
     func testTakeBackABookFinishedByMistake() {
-        open("book")
+        open("book", Self.slowUndo)
         let log = app.buttons["Log progress"].firstMatch
         reach(log)
         log.tap()
@@ -385,7 +385,7 @@ final class ClickThroughTests: XCTestCase {
     }
 
     func testMoveSeveralBooksAndUndo() {
-        open("library")
+        open("library", Self.slowUndo)
         func section(_ name: String, _ count: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", name, count)).firstMatch
         }
@@ -1081,7 +1081,7 @@ final class ClickThroughTests: XCTestCase {
     }
 
     func testTakeBackADeclinedClubInvite() {
-        open("social", ["-showcaseHome", "invited"])
+        open("social", ["-showcaseHome", "invited"] + Self.slowUndo)
         let decline = app.buttons["Decline"].firstMatch
         reach(decline)
         decline.tap()
@@ -1093,7 +1093,7 @@ final class ClickThroughTests: XCTestCase {
     }
 
     func testTakeBackNotNowToAFriendWhoAsked() {
-        open("friends", ["-showcaseHome", "lending"])
+        open("friends", ["-showcaseHome", "lending"] + Self.slowUndo)
         let notNow = app.buttons["Not now: Salt and Starlight"].firstMatch
         reach(notNow)
         notNow.tap()
@@ -1105,7 +1105,7 @@ final class ClickThroughTests: XCTestCase {
     }
 
     func testTakeBackNotInterested() {
-        open("discover", ["-showcaseHome", "suggestions"])
+        open("discover", ["-showcaseHome", "suggestions"] + Self.slowUndo)
         let every = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "More options for "))
         XCTAssertTrue(every.firstMatch.waitForExistence(timeout: 40))
         // The rows go sideways, and the first one listed can be off to the right.
@@ -1282,6 +1282,9 @@ final class ClickThroughTests: XCTestCase {
     private func text(_ words: String) -> XCUIElement {
         app.text(words)
     }
+
+    /// Undo stays 30 seconds instead of 7: a slow Mac can need more to get to it.
+    private static let slowUndo = ["-undoSeconds", "30"]
 
     /// The note at the foot is one element for VoiceOver, with Undo at its end.
     private func tapUndo() {
