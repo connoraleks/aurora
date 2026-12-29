@@ -44,6 +44,7 @@ date and reason, and comes out with the fix.
 - `e2e/outside-world.mjs` answers for the services the website asks (book search gets three made-up
   books, everything else a 404), and the browser may only talk to this machine.
 - Sizes: 466 x 678 with touch, and 1280 x 800. The browser is in New York and the server is not.
-- On GitHub this is the "Click-through" workflow. A failed run keeps pictures of the pages.
+- On GitHub this is `website / website` in the "CI" run, and a pull request can't merge without it. A failed run
+  keeps pictures of the pages.
 - Adding a page: list it in `pages.spec.ts`. Adding something readers do: give it a test here, and
   one for the iPhone app.
