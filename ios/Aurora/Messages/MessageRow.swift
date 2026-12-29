@@ -94,7 +94,7 @@ private struct MessageRow: View {
                 }
                 if let book = said.book {
                     BookLinkCard(book: book, copy: library?.entry(bookId: book.id))
-                        .accessibilityCustomContent("Sent", Chat.time(message), importance: .high)
+                        .accessibilityCustomContent(Text("Sent"), Text(Chat.time(message)), importance: .high)
                         .opacity(message.hidden ? 0.6 : 1)
                         .heldMenu(corner: MessageBubble<EmptyView>.corner, margin: 0) { menu }
                 }
@@ -164,7 +164,7 @@ private struct MessageRow: View {
                     Text(linked(words)).font(.callout).foregroundStyle(ink).tint(ink)
                         .fixedSize(horizontal: false, vertical: true)
                         // On screen it comes with a swipe or the menu.
-                        .accessibilityCustomContent("Sent", Chat.time(message), importance: .high)
+                        .accessibilityCustomContent(Text("Sent"), Text(Chat.time(message)), importance: .high)
                 }
             }
             .opacity(message.hidden ? 0.6 : 1)
