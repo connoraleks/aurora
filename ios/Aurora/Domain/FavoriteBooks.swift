@@ -108,16 +108,24 @@ struct BigNumber: Equatable, Identifiable {
     let label: String
     /// Set for a rating, which shows in place of `value`: "4.2" and a star.
     var stars: Double? = nil
+    /// What it opens on a profile: the books it counts, or the trophies. Nil: it's only a number.
+    var opens: Opens? = nil
     var id: String { label }
 
-    /// The header's: books read, read this year, and being read now. `summary` is
+    enum Opens { case books, year, reading, trophies }
+
+    /// The header's: books read, read this year, being read now, and trophies earned. `summary` is
     /// reader_summary()'s, nil for someone who may not see the reading. A zero is left out.
-    static func header(summary: ReaderSummary?, statuses: [String]) -> [BigNumber] {
+    /// `datesShown` is false for a reader who keeps from others when they read each book: this
+    /// year's books can't be listed then. Trophies count also when their Achievements card is
+    /// hidden: that tidies the page, and who may see them is the library's privacy setting.
+    static func header(summary: ReaderSummary?, statuses: [String], trophies: Int, datesShown: Bool = true) -> [BigNumber] {
         guard let summary else { return [] }
         return [
-            BigNumber(value: summary.booksAllTime, label: summary.booksAllTime == 1 ? "book read" : "books read"),
-            BigNumber(value: summary.booksThisYear, label: "this year"),
-            BigNumber(value: statuses.filter { $0 == "reading" }.count, label: "reading now"),
+            BigNumber(value: summary.booksAllTime, label: summary.booksAllTime == 1 ? "book read" : "books read", opens: .books),
+            BigNumber(value: summary.booksThisYear, label: "this year", opens: datesShown ? .year : nil),
+            BigNumber(value: statuses.filter { $0 == "reading" }.count, label: "reading now", opens: .reading),
+            BigNumber(value: trophies, label: trophies == 1 ? "trophy" : "trophies", opens: .trophies),
         ].filter { $0.value > 0 }
     }
 }

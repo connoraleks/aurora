@@ -1,0 +1,109 @@
+package live.bookworms.app.book
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import live.bookworms.app.R
+import live.bookworms.app.design.BookCover
+import live.bookworms.app.design.OnCard
+import live.bookworms.app.design.TextIcon
+import live.bookworms.app.design.Theme
+import live.bookworms.app.design.reaching
+import live.bookworms.app.design.seen
+import live.bookworms.rules.BookWords
+import live.bookworms.rules.Comics
+import live.bookworms.rules.HeadlineRating
+import live.bookworms.rules.Words
+
+/** The cover, and beside it what the book is: its genres, title, authors, year and length, and what readers give it. */
+@Composable
+internal fun BookHero(state: BookState, wide: Boolean, onRating: () -> Unit, modifier: Modifier = Modifier) {
+    // Large text gets the width of the page, with the cover over it.
+    val stacked = Theme.largeText
+    val cover = @Composable { BookCover(state.title, state.authors.firstOrNull(), state.coverUrl, Modifier.width(if (wide || stacked) 140.dp else 112.dp)) }
+    if (stacked) {
+        Column(modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            cover()
+            About(state, wide, onRating)
+        }
+    } else {
+        Row(modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            cover()
+            About(state, wide, onRating, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun About(state: BookState, wide: Boolean, onRating: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = Theme.colors
+    val details = state.details
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val chips = listOfNotNull(Comics.kindLabel(state.comicKind)) + details?.genres.orEmpty().take(3).map { it.label }
+        if (chips.isNotEmpty()) {
+            FlowRow(Modifier.padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (chip in chips) Tag(chip) }
+        }
+        Text(state.title, Modifier.semantics { heading() }, style = Theme.display(if (wide) 30 else 24))
+        if (state.authors.isNotEmpty()) Text(state.authors.joinToString(), color = colors.inkMuted, style = Theme.callout)
+        BookWords.meta(details?.publishedYear, details?.pageCount, details?.chapterCount, details?.audioSeconds)?.let { Text(it, color = colors.inkMuted, style = Theme.footnote) }
+        if (state.private == true) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextIcon(R.drawable.lock, 16.dp, colors.inkMuted)
+                Text("Private: only you see this book", color = colors.inkMuted, style = Theme.footnote.copy(fontWeight = FontWeight.Medium))
+            }
+        }
+        state.ratings?.rated()?.let(BookWords::headlineRating)?.let { Headline(it, onRating) }
+    }
+}
+
+/** A genre, or what kind of comic it is. */
+@Composable
+private fun Tag(label: String) = OnCard {
+    Text(
+        label, Modifier.background(Theme.card.surface, CircleShape).border(1.dp, Theme.card.line, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+        color = Theme.colors.ink, style = Theme.footnote.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+    )
+}
+
+/** "★ 4.1 (12.4k)". A tap opens what readers say. */
+@Composable
+private fun Headline(rating: HeadlineRating, open: () -> Unit) {
+    val says = "${BookWords.stars(rating.average)} stars from ${Words.formatCount(rating.count)} ratings on ${rating.source}"
+    Row(
+        Modifier.reaching().clip(RoundedCornerShape(12.dp)).clickable(onClick = open).heightIn(min = 48.dp).widthIn(min = 48.dp).clearAndSetSemantics {
+            contentDescription = says
+            role = Role.Button
+            onClick { open(); true }
+        },
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("★ ${BookWords.stars(rating.average)}", Modifier.seen(), color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+        Text("(${BookWords.compactCount(rating.count)})", color = Theme.colors.inkMuted, style = Theme.footnote)
+    }
+}

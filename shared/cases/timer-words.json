@@ -1,0 +1,3 @@
+{"from": "src/domain/reading-timer.ts", "cases": [
+  {"in":"words","out":{"start":"Start timer","pause":"Pause","resume":"Resume","stop":"Stop and log","discard":"Discard","paused":"Paused","timeRead":"Time read"}}
+]}

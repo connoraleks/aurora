@@ -1066,6 +1066,46 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("shelf-shared")
     }
 
+    // MARK: Trophies and the numbers on a profile
+
+    /// A friend's trophy in Activity opens on their trophies page, with what it took; the others
+    /// they have are under it, and each opens its details.
+    func testOpenAFriendsTrophyFromActivity() {
+        open("friends", ["-showcaseHome", "trophy"])
+        let trophy = app.button("earned Night owl")
+        reach(trophy)
+        trophy.tap()
+        let page = app.navigationBars["Leo's trophies"]
+        XCTAssertTrue(page.waitForExistence(timeout: 20), "the trophy didn't open their trophies")
+        XCTAssertTrue(text("Read between midnight and 4 am").waitForExistence(timeout: 20), "it doesn't say what the trophy took")
+        keepPicture("trophies-from-activity")
+        let other = app.button("Read and listen")
+        reach(other)
+        other.tap()
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 20), "another trophy's details didn't open")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(page.waitForExistence(timeout: 20))
+        goBack()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 20), "Back from the trophies stayed there")
+    }
+
+    /// Each number at the top of a profile opens what it counts, and Back comes back to it.
+    func testTheNumbersOnAProfileOpenWhatTheyCount() {
+        open("friend")
+        for (number, title) in [("trophies", "Leo's trophies"), ("reading now", "Reading now")] {
+            let link = app.button(number)
+            XCTAssertTrue(link.waitForExistence(timeout: 40), "their page has no number for \(number)")
+            link.tap()
+            let page = app.navigationBars[title]
+            XCTAssertTrue(page.waitForExistence(timeout: 20), "\(number) didn't open")
+            keepPicture("profile-\(number)")
+            goBack()
+            XCTAssertTrue(page.waitForNonExistence(timeout: 20), "Back from \(number) stayed there")
+        }
+        app.button("books read").tap()
+        XCTAssertTrue(text("34 books · average 4.0 stars").waitForExistence(timeout: 20), "books read didn't open the books")
+    }
+
     // MARK: Books in numbers
 
     /// Your books in numbers: all time counts every year, a number opens the books behind it,

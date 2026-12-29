@@ -86,7 +86,8 @@
 
 Being built, and public only when it can do everything the iPhone app does: `src/domain/app-features.ts`
 lists that and says how far it is. The design is
-`docs/superpowers/specs/2026-12-28-android-base-design.md`; building and testing it is `android/README.md`.
+`docs/superpowers/specs/2026-12-28-android-base-design.md`, and for books and reading
+`docs/superpowers/specs/2026-12-29-android-books-design.md`; building and testing it is `android/README.md`.
 
 - **Its own app** in Kotlin and Compose (`android/`), talking to Supabase with the reader's token like
   the iPhone app. `rules` is plain Kotlin: what the website and iPhone also work out. `app` is the screens.
@@ -99,6 +100,13 @@ lists that and says how far it is. The design is
 - **What the phone keeps:** the sealed sign-in, and the last copy of what was loaded, a folder an account
   (`SavedCopies`), so pages open at once and without a connection. All of it is outside Android's
   backup and is deleted on signing out, with the covers it had shown.
+- **Your books are in one place:** `ShelfModel` has the copies every screen shows, and only
+  `BookActions` changes them. A change shows at once and is put back when it fails; two changes to one
+  book go one after the other; after an answer that got lost the book is read again before anything is
+  repeated. What a page needs besides (details, log, chapters) is its `BookModel`, which ends with the page.
+- **Logging** keeps what was typed until the service has it. There is no queue for logs without a connection.
+- **A screenshot of Audible** is read by the website's reader (tesseract.js) in a hidden page that has
+  only the app's own files and no network (`log/PlayerPicture.kt`). The build gets it from npm, by checksum.
 - **Your theme** is worked out once, in `AppThemeStore`, and worn by the whole app through `Theme`.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 

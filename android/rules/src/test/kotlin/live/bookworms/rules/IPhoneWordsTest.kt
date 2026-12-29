@@ -26,4 +26,18 @@ class IPhoneWordsTest {
         sentences("ios/Aurora/Auth/WelcomeView.swift", "enum WelcomeRules").toSet(),
         setOf(Usernames.HINT, Usernames.problem("", "ana"), Usernames.problem("a".repeat(61), "ana"), Usernames.problem("Ana", "a")),
     )
+
+    @Test
+    fun `explains a log it can't save in the iPhone app's words`() = assertEquals(
+        sentences("ios/Aurora/Shelf/LogProgressSheet.swift", "private func compute()").toSet(),
+        with(LogEntry.Words) { setOf(PAGE, PAGES, PAST_THE_END, TIME, LENGTH, TOO_LONG, PICK_CHAPTER, CHAPTER_TIME, MINUTES, PICK_FORMAT) },
+    )
+
+    @Test
+    fun `offers the iPhone app's reasons to report`() {
+        val repository = File(checkNotNull(System.getProperty("shared.cases"))).parentFile.parentFile
+        val code = File(repository, "ios/Aurora/Services/SocialAPI.swift").readText().substringAfter("enum ReportReason").substringBefore("\n}")
+        val theirs = Regex("case \\.(\\w+): \"([^\"]+)\"").findAll(code).associate { it.groupValues[1] to it.groupValues[2] }
+        assertEquals(theirs, ReportReason.entries.associate { it.key to it.label })
+    }
 }

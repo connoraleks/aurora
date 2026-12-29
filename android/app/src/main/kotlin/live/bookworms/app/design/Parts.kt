@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,8 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldDecorator
@@ -116,12 +117,12 @@ fun TextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Box(
         modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).defaultMinSize(48.dp, 48.dp),
         contentAlignment = Alignment.CenterStart,
-    ) { Text(label, color = color, style = style) }
+    ) { Text(label, Modifier.seen(), color = color, style = style) }
 }
 
 /** One of a few choices, filled once it's picked. */
 @Composable
-fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     // A pill on one line, and round corners clear of the words when large text wraps.
     val shape = RoundedCornerShape(24.dp)
     val touches = remember { MutableInteractionSource() }
@@ -132,8 +133,9 @@ fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modi
         modifier.clip(shape)
             .then(if (picked) Modifier.background(colors.primary) else Modifier.border(1.dp, colors.fieldEdge, shape))
             .then(if (focused) Modifier.border(3.dp, colors.focus, shape) else Modifier)
-            .clickable(touches, ripple(color = ink), role = Role.Button, onClick = onClick)
+            .clickable(touches, ripple(color = ink), enabled, role = Role.Button, onClick = onClick)
             .semantics { selected = picked }
+            .alpha(if (enabled) 1f else 0.6f)
             .defaultMinSize(minHeight = 48.dp)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -143,7 +145,8 @@ fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modi
 /**
  * A text field in a glass well. [label] stands in it while it's empty; [name] is what TalkBack
  * calls it, also once something is typed. [before] always stands in front of what's typed.
- * [onSubmit] is the keyboard's own button, and [secret] hides what's typed.
+ * [onSubmit] is the keyboard's own button, [secret] hides what's typed, and one with [lines] grows
+ * with it, up to so many. The edge is red while it's [wrong].
  */
 @Composable
 fun GlassField(
@@ -154,6 +157,10 @@ fun GlassField(
     before: String? = null,
     enabled: Boolean = true,
     secret: Boolean = false,
+    lines: Int = 1,
+    /** How many of its [lines] show when it's empty. */
+    least: Int = 2,
+    wrong: Boolean = false,
     style: TextStyle = Theme.body,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     onChange: () -> Unit = {},
@@ -169,12 +176,12 @@ fun GlassField(
         Row(
             Modifier.defaultMinSize(minHeight = 54.dp)
                 .background(colors.surface, shape)
-                .border(if (focused) 2.dp else 1.dp, if (focused) colors.inkMuted else colors.fieldEdge, shape)
+                .border(if (focused || wrong) 2.dp else 1.dp, if (wrong) colors.danger else if (focused) colors.inkMuted else colors.fieldEdge, shape)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (lines > 1) Alignment.Top else Alignment.CenterVertically,
         ) {
             if (before != null) Text(before, Modifier.padding(end = 2.dp).clearAndSetSemantics {}, color = colors.inkFaint, style = style)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.weight(1f), contentAlignment = if (lines > 1) Alignment.TopStart else Alignment.CenterStart) {
                 if (text.text.isEmpty()) Text(label, color = colors.inkFaint, style = style, modifier = Modifier.clearAndSetSemantics {})
                 field()
                 // The phone only tells TalkBack about what has a size and nothing on top.
@@ -192,7 +199,7 @@ fun GlassField(
     } else {
         BasicTextField(
             text, modifier.fillMaxWidth(), enabled = enabled, textStyle = ink, keyboardOptions = keyboard, onKeyboardAction = submit,
-            lineLimits = TextFieldLineLimits.SingleLine, interactionSource = touches, cursorBrush = SolidColor(colors.accent), decorator = well,
+            lineLimits = if (lines > 1) TextFieldLineLimits.MultiLine(least, lines) else TextFieldLineLimits.SingleLine, interactionSource = touches, cursorBrush = SolidColor(colors.accent), decorator = well,
         )
     }
 }
@@ -204,19 +211,47 @@ fun GlassPanel(modifier: Modifier = Modifier, corner: Dp = 24.dp, padding: Dp = 
     Box(modifier.clip(shape).background(Theme.card.surface).border(1.dp, Theme.card.line, shape).padding(padding)) { OnCard(content) }
 }
 
-/** Asks before something is done. [action] does it, and is the only way it happens. */
+/**
+ * Asks before something is done. [action] does it, and is the only way it happens, but for
+ * [other]: something else that may be meant. [message] says what comes with it.
+ */
 @Composable
-fun Question(words: String, action: String, onYes: () -> Unit, close: () -> Unit) = OnCard {
+fun Question(words: String, action: String, onYes: () -> Unit, message: String? = null, keep: String = "Cancel", other: Pair<String, () -> Unit>? = null, close: () -> Unit) = OnCard {
+    val danger = @Composable { label: String, does: () -> Unit ->
+        TextButton(label, {
+            close()
+            does()
+        }, Modifier.padding(start = 8.dp), color = Theme.colors.danger, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
+    }
     AlertDialog(
         onDismissRequest = close,
         title = { Text(words, style = Theme.display(20)) },
+        text = message?.let { { Text(it, color = Theme.colors.inkMuted, style = Theme.body) } },
         confirmButton = {
-            TextButton(action, {
-                close()
-                onYes()
-            }, Modifier.padding(start = 8.dp), color = Theme.colors.danger, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
+            if (other == null) {
+                danger(action, onYes)
+            } else {
+                Column(horizontalAlignment = Alignment.End) {
+                    danger(action, onYes)
+                    danger(other.first, other.second)
+                }
+            }
         },
-        dismissButton = { TextButton("Cancel", close, Modifier.padding(horizontal = 8.dp), color = Theme.colors.ink) },
+        dismissButton = { TextButton(keep, close, Modifier.padding(horizontal = 8.dp), color = Theme.colors.ink) },
+        containerColor = Theme.card.surfaceRaised, titleContentColor = Theme.card.ink,
+    )
+}
+
+/** Says why something didn't happen: the first sentence of [words] on top, and the rest under it (ErrorAlert on the iPhone). */
+@Composable
+fun Problem(words: String, close: () -> Unit) = OnCard {
+    val first = words.indexOf(". ").let { if (it < 0) words else words.take(it + 1) }
+    val rest = words.drop(first.length).trim()
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(first, style = Theme.display(20)) },
+        text = rest.ifEmpty { null }?.let { { Text(it, color = Theme.colors.inkMuted, style = Theme.body) } },
+        confirmButton = { TextButton("OK", close, Modifier.padding(horizontal = 8.dp), color = Theme.colors.ink, style = Theme.body.copy(fontWeight = FontWeight.SemiBold)) },
         containerColor = Theme.card.surfaceRaised, titleContentColor = Theme.card.ink,
     )
 }

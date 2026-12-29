@@ -8,6 +8,7 @@ import { ProfileActions } from "@/components/profile-actions";
 import { TrophyCase } from "@/components/trophy-case";
 import { ReaderPicture } from "@/components/reader-picture";
 import { Badge } from "@/components/ui/badge";
+import { HeaderNumbers } from "@/components/header-numbers";
 import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody } from "@/components/ui/card";
 import { describe, showcase } from "@/domain/achievements";
@@ -33,7 +34,6 @@ import { preload } from "@/lib/preload";
 import { getPublicPage, loadPublicPageChoice } from "@/lib/public-page";
 import { getGuestbook, getMyAppTheme, getProfileSpace, type GuestbookNote } from "@/lib/profile-space";
 import { washStops } from "@/domain/app-theme";
-import { formatCount } from "@/domain/stats";
 import type { ReaderQuotes } from "@/domain/quotes";
 import { getReaderQuotes } from "@/lib/quotes";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -87,10 +87,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const shelf = isMe && !bookcase.showDates ? withoutDates(page.shelf) : page.shelf;
   const read = shelf.filter((e) => e.status === "finished").length;
   const achievements = page.achievements.map(describe);
-  const numbers = headerNumbers(page.summary, shelf);
+  const numbers = headerNumbers(page.summary, shelf, achievements.filter((a) => a.earned).length, isMe || bookcase.showDates);
+  const thisYear = Number(dayKey(new Date(), timeZone).slice(0, 4));
   // What they read most, from the shelf this page already has: private books never reach it,
   // and a reader who hides their reading days gets all time.
-  const teaser = canSeeShelf ? shelfTeaser(shelf, Number(dayKey(new Date(), timeZone).slice(0, 4))) : null;
+  const teaser = canSeeShelf ? shelfTeaser(shelf, thisYear) : null;
   // Sections of this profile folded shut on this device (SectionFold keeps the cookie).
   const collapsed = profileFolds(parseCollapsed(cookieStore.get(PROFILE_COLLAPSED_COOKIE)?.value), person.id);
 
@@ -301,16 +302,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
               ))}
             </div>
           )}
-          {numbers.length > 0 && (
-            <dl className="flex gap-x-8 pt-3">
-              {numbers.map((n) => (
-                <div key={n.label} className="flex flex-col">
-                  <dd className="font-page text-2xl leading-tight font-semibold tracking-tight text-ink tabular-nums">{formatCount(n.value)}</dd>
-                  <dt className="text-xs text-ink-muted">{n.label}</dt>
-                </div>
-              ))}
-            </dl>
-          )}
+          <HeaderNumbers numbers={numbers} base={`/people/${person.username}`} year={thisYear} />
         </div>
         {isMe && (
           <ProfileActions

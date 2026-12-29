@@ -1,0 +1,8 @@
+{"from": "src/domain/book-page.ts", "cases": [
+  {"in":{"bookWorms":null,"openLibrary":null,"google":null},"out":null},
+  {"in":{"bookWorms":{"average":null,"ratingsCount":0},"openLibrary":{"average":0,"count":0},"google":null},"out":null},
+  {"in":{"bookWorms":{"average":4.5,"ratingsCount":2},"openLibrary":null,"google":null},"out":{"average":4.5,"count":2,"source":"Book Worms"}},
+  {"in":{"bookWorms":{"average":4.5,"ratingsCount":2},"openLibrary":{"average":4.1,"count":12431},"google":{"average":4.4,"count":90}},"out":{"average":4.1,"count":12431,"source":"Open Library"}},
+  {"in":{"bookWorms":null,"openLibrary":{"average":4.1,"count":12},"google":{"average":4.4,"count":90}},"out":{"average":4.4,"count":90,"source":"Google Books"}},
+  {"in":{"bookWorms":null,"openLibrary":{"average":4.1,"count":90},"google":{"average":4.4,"count":90}},"out":{"average":4.1,"count":90,"source":"Open Library"}}
+]}

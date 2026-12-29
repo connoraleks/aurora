@@ -113,10 +113,17 @@ final class FavoriteBooksTests: XCTestCase {
     func testTheHeadersNumbersLeaveOutZerosAndEverythingForSomeoneWhoCantSeeTheReading() {
         func summary(_ all: Int, _ year: Int) -> ReaderSummary { ReaderSummary(booksThisYear: year, booksAllTime: all, streak: 0, daysThisWeek: 0) }
         let statuses = ["reading", "reading", "finished"]
-        XCTAssertEqual(BigNumber.header(summary: summary(57, 22), statuses: statuses), [
-            BigNumber(value: 57, label: "books read"), BigNumber(value: 22, label: "this year"), BigNumber(value: 2, label: "reading now"),
+        XCTAssertEqual(BigNumber.header(summary: summary(57, 22), statuses: statuses, trophies: 15), [
+            BigNumber(value: 57, label: "books read", opens: .books), BigNumber(value: 22, label: "this year", opens: .year),
+            BigNumber(value: 2, label: "reading now", opens: .reading), BigNumber(value: 15, label: "trophies", opens: .trophies),
         ])
-        XCTAssertEqual(BigNumber.header(summary: summary(1, 0), statuses: []), [BigNumber(value: 1, label: "book read")])
-        XCTAssertEqual(BigNumber.header(summary: nil, statuses: statuses), [])
+        XCTAssertEqual(BigNumber.header(summary: summary(1, 0), statuses: [], trophies: 1),
+                       [BigNumber(value: 1, label: "book read", opens: .books), BigNumber(value: 1, label: "trophy", opens: .trophies)])
+        XCTAssertEqual(BigNumber.header(summary: nil, statuses: statuses, trophies: 15), [])
+    }
+
+    func testThisYearsBooksHaveNoListForAReaderWhoHidesWhenTheyRead() {
+        let summary = ReaderSummary(booksThisYear: 2, booksAllTime: 3, streak: 0, daysThisWeek: 0)
+        XCTAssertEqual(BigNumber.header(summary: summary, statuses: [], trophies: 0, datesShown: false).map(\.opens), [.books, nil])
     }
 }

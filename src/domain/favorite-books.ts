@@ -115,20 +115,35 @@ export function bannerBooks(topBooks: readonly SpaceBook[], favorites: Favorites
   return picked.size < BANNER_MIN ? [] : [...picked.values()];
 }
 
+/** What a number of the header opens: the books it counts, or the trophies. */
+export type HeaderNumberOpens = "books" | "year" | "reading" | "trophies";
+
 export interface HeaderNumber {
   value: number;
   label: string;
+  /** Null when there is no such list to open. */
+  opens: HeaderNumberOpens | null;
 }
 
 /**
- * The numbers under the name: books read, read this year, and being read now. `summary` is
- * reader_summary()'s, null for someone who may not see the reading. A zero is left out.
+ * The numbers under the name: books read, read this year, being read now, and trophies earned.
+ * `summary` is reader_summary()'s, null for someone who may not see the reading. A zero is left
+ * out. `datesShown` is false for a reader who keeps from others when they read each book: this
+ * year's books can't be listed then. Trophies count also when their Achievements card is hidden:
+ * that tidies the page, and who may see them is the library's privacy setting.
  */
-export function headerNumbers(summary: { books_all_time: number; books_this_year: number } | null, shelf: readonly { status: string }[]): HeaderNumber[] {
+export function headerNumbers(
+  summary: { books_all_time: number; books_this_year: number } | null,
+  shelf: readonly { status: string }[],
+  trophies: number,
+  datesShown = true,
+): HeaderNumber[] {
   if (!summary) return [];
-  return [
-    { value: summary.books_all_time, label: summary.books_all_time === 1 ? "book read" : "books read" },
-    { value: summary.books_this_year, label: "this year" },
-    { value: shelf.filter((e) => e.status === "reading").length, label: "reading now" },
-  ].filter((n) => n.value > 0);
+  const numbers: HeaderNumber[] = [
+    { value: summary.books_all_time, label: summary.books_all_time === 1 ? "book read" : "books read", opens: "books" },
+    { value: summary.books_this_year, label: "this year", opens: datesShown ? "year" : null },
+    { value: shelf.filter((e) => e.status === "reading").length, label: "reading now", opens: "reading" },
+    { value: trophies, label: trophies === 1 ? "trophy" : "trophies", opens: "trophies" },
+  ];
+  return numbers.filter((n) => n.value > 0);
 }

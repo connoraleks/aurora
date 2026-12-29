@@ -1,0 +1,10 @@
+{"from": "src/domain/reading-timer.ts", "cases": [
+  {"in":{"startedAt":"2026-12-28T20:00:00.000Z","pausedAt":null,"pausedSeconds":0,"now":"2026-12-28T20:00:00.000Z"},"out":{"seconds":0,"minutes":null}},
+  {"in":{"startedAt":"2026-12-28T20:00:00.000Z","pausedAt":null,"pausedSeconds":0,"now":"2026-12-28T19:59:00.000Z"},"out":{"seconds":0,"minutes":null}},
+  {"in":{"startedAt":"2026-12-28T20:00:00.000Z","pausedAt":null,"pausedSeconds":0,"now":"2026-12-28T20:25:29.900Z"},"out":{"seconds":1529,"minutes":25}},
+  {"in":{"startedAt":"2026-12-28T20:00:00.000Z","pausedAt":null,"pausedSeconds":90,"now":"2026-12-28T20:25:30.000Z"},"out":{"seconds":1440,"minutes":24}},
+  {"in":{"startedAt":"2026-12-28T20:00:00.000Z","pausedAt":"2026-12-28T20:10:00.000Z","pausedSeconds":30,"now":"2026-12-28T23:00:00.000Z"},"out":{"seconds":570,"minutes":10}},
+  {"in":{"startedAt":"2026-12-28T20:00:00.000Z","pausedAt":null,"pausedSeconds":0,"now":"2026-12-28T20:00:29.000Z"},"out":{"seconds":29,"minutes":null}},
+  {"in":{"startedAt":"2026-12-28T20:00:00.000Z","pausedAt":null,"pausedSeconds":0,"now":"2026-12-28T20:00:30.000Z"},"out":{"seconds":30,"minutes":1}},
+  {"in":{"startedAt":"2026-12-28T20:00:00.000Z","pausedAt":null,"pausedSeconds":0,"now":"2026-12-31T20:00:00.000Z"},"out":{"seconds":259200,"minutes":1440}}
+]}

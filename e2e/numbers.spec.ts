@@ -120,6 +120,16 @@ test("your books in numbers: a year and all time, the books behind a number, and
   await expect(robin.getByRole("link", { name: "Quiet Orbit", exact: true })).toBeVisible();
   await expect(robin.getByText("A Private Matter")).toHaveCount(0);
 
+  // The numbers at the top of Sage's page lead to the same books. A private book is in the
+  // number, as it has always been, and never on the page behind it.
+  for (const [number, scope] of [["6 books read", "all"], ["5 this year", String(year)]]) {
+    await robin.goto(sagePage);
+    await robin.getByRole("link", { name: number, exact: true }).click();
+    await robin.waitForURL(`**${sagePage}/numbers/books?scope=${scope}&in=all`);
+    await expect(robin.getByRole("link", { name: "Quiet Orbit", exact: true })).toBeVisible();
+    await expect(robin.getByText("A Private Matter")).toHaveCount(0);
+  }
+
   // Somebody who isn't their friend has no such page.
   const stranger = (await reader("Quinn Tester")).page;
   await stranger.goto(`${sagePage}/numbers`);

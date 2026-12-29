@@ -365,7 +365,9 @@ struct PersonView: View {
                 if let bio = page.person.bio, !bio.isEmpty {
                     Text(bio).foregroundStyle(Theme.inkMuted)
                 }
-                BigNumbers(numbers: BigNumber.header(summary: page.summary, statuses: page.shelf.map(\.status)))
+                BigNumbers(numbers: BigNumber.header(summary: page.summary, statuses: page.shelf.map(\.status), trophies: achievements.filter(\.earned).count,
+                                                     datesShown: page.isMe || page.bookcase.showDates),
+                           links: BigNumberLinks(username: page.person.username, reader: numbersReader(page)))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, HeaderPictureFrame.top(overBanner: overBanner, inset: inset))
@@ -381,6 +383,11 @@ struct PersonView: View {
         }
         .background(ThemedHeaderBackground(tint: space.theme.tint, banner: favorites.banner))
         .onCard()
+    }
+
+    /// Whose books in numbers this page leads to: nil for your own.
+    private func numbersReader(_ page: PersonPage) -> NumbersRoute.Reader? {
+        page.isMe ? nil : NumbersRoute.Reader(id: page.person.id, firstName: Words.firstName(page.person.displayName))
     }
 
     /// Who the guestbook shows for: you, anyone who may see their shelf, and their friends.
@@ -532,7 +539,7 @@ struct PersonView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if page.summary != nil || page.goal != nil { RowDivider() }
                     NumbersTeaserRows(teaser: teaser, words: words)
-                    NavigationLink(value: NumbersRoute(reader: page.isMe ? nil : NumbersRoute.Reader(id: page.person.id, firstName: firstName))) {
+                    NavigationLink(value: NumbersRoute(reader: numbersReader(page))) {
                         MoreLabel(words.title, color: .pageAccent)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())

@@ -1,0 +1,12 @@
+{"from": "src/domain/finish-moment.ts", "cases": [
+  {"in":{"style":"stamp","was":"reading","now":"finished","finishedOn":"2026-12-28","today":"2026-12-28","issue":false},"out":true},
+  {"in":{"style":"confetti","was":"reading","now":"finished","finishedOn":"2026-12-28","today":"2026-12-28","issue":false},"out":true},
+  {"in":{"style":"none","was":"reading","now":"finished","finishedOn":"2026-12-28","today":"2026-12-28","issue":false},"out":false},
+  {"in":{"style":"stamp","was":"reading","now":"finished","finishedOn":"2026-12-29","today":"2026-12-28","issue":false},"out":true},
+  {"in":{"style":"stamp","was":"reading","now":"finished","finishedOn":"2026-12-26","today":"2026-12-28","issue":false},"out":false},
+  {"in":{"style":"stamp","was":"want_to_read","now":"finished","finishedOn":null,"today":"2026-12-28","issue":false},"out":false},
+  {"in":{"style":"stamp","was":"finished","now":"finished","finishedOn":"2026-12-28","today":"2026-12-28","issue":false},"out":false},
+  {"in":{"style":"stamp","was":null,"now":"finished","finishedOn":"2026-12-28","today":"2026-12-28","issue":false},"out":false},
+  {"in":{"style":"stamp","was":"reading","now":"did_not_finish","finishedOn":null,"today":"2026-12-28","issue":false},"out":false},
+  {"in":{"style":"confetti","was":"reading","now":"finished","finishedOn":"2026-12-28","today":"2026-12-28","issue":true},"out":false}
+]}
