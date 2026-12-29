@@ -118,8 +118,11 @@ function authorKey(e: BookcaseEntry): string {
   return `${last} ${name}`.toLowerCase();
 }
 
+/** A title as lists are ordered by it: "The Hobbit" stands under H. */
+export const titleOrderKey = (title: string): string => title.replace(/^(the|a|an)\s+/i, "").toLowerCase();
+
 function titleKey(e: BookcaseEntry): string {
-  return e.book.title.replace(/^(the|a|an)\s+/i, "").toLowerCase();
+  return titleOrderKey(e.book.title);
 }
 
 export function sortEntries<T extends BookcaseEntry>(entries: readonly T[], sort: BookcaseSort): T[] {

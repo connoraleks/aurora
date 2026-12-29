@@ -140,6 +140,7 @@ export const SEARCH_PLACES: readonly SearchPlace[] = [
   { id: "whats-new", title: "What's new", href: "/whats-new", words: "updates changes" },
   { id: "new-club", title: "Start a club", href: "/clubs/new", words: "new create club" },
   { id: "stats", title: "Reading stats", href: "/stats", words: "stats streak pages time" },
+  { id: "numbers", title: "Your books in numbers", href: "/stats/numbers", words: "numbers genres decades ratings" },
   // Your own goals; a club's goal has its own page.
   { id: "goal", title: "Goals", href: "/goals", words: "reading goal yearly daily challenge target" },
   { id: "club-goal", title: "Club goal", href: "/goal", words: "goal club challenge" },
