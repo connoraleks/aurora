@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paper and Night, tokens.color.*.bg: what shows for the moment before the app draws. -->
+<resources>
+    <color name="page">#E6DBC9</color>
+</resources>

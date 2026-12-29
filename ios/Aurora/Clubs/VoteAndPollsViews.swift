@@ -77,6 +77,7 @@ struct VoteView: View {
                 if let last, winnerLeads { LastRound(detail: last, club: club, isNew: true) }
                 if let open {
                     openRound(open)
+                    PushAskCard(place: .vote)
                     if open.round.status == "nominating" { choose(for: open) }
                 } else if loaded {
                     noRound

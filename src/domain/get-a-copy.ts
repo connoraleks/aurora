@@ -73,20 +73,25 @@ export interface CopyGroup {
 }
 
 /**
- * An ebook the reader's own device downloads in one tap. Only Standard Ebooks: Project
- * Gutenberg asks other sites to link to a book's page, never to its files
- * (https://gutenberg.org/policy/linking.html), so it's a row under "Free" instead.
+ * An ebook the iPhone app downloads in one tap, through Project Gutenberg's catalog for reading
+ * apps (OPDS). Gutenberg lets an app do that when it says who it is and asks no more than a
+ * person browsing would (https://gutenberg.org/policy/terms_of_use.html). A link anywhere else
+ * goes to a book's page, never its file (https://gutenberg.org/policy/linking.html).
+ *
+ * Standard Ebooks can't be this: since December 2026 it answers a direct link to a file with its
+ * donation page, and keeps its app catalog for supporters. It is a link to the book's page.
  */
 export interface FreeEbook {
-  source: "standard_ebooks";
+  source: "gutenberg";
   name: string;
   pageUrl: string;
-  /** The EPUB file itself, fetched straight from the source by the reader's own device. */
-  downloadUrl: string;
+  /** The book's entry in the catalog, which says where its EPUB is. Read by the reader's own device. */
+  catalogUrl: string;
 }
 
 export interface GetACopy {
   note: CopyNote | null;
+  /** Only for an app that asked with `catalogDownloads`; the website links to pages instead. */
   freeEbook: FreeEbook | null;
   groups: CopyGroup[];
   /** A free ebook exists, so the shops sit behind "Buy another edition". */
@@ -282,9 +287,9 @@ const link = (id: string, name: string, monogram: string, detail: string, url: s
 });
 
 export const standardEbooksPage = (id: string) => `https://standardebooks.org/ebooks/${id}`;
-/** The "compatible epub" on a Standard Ebooks page: its path with the slashes as underscores. */
-export const standardEbooksEpub = (id: string) => `${standardEbooksPage(id)}/downloads/${id.replaceAll("/", "_")}.epub`;
 export const gutenbergPage = (id: string) => `https://www.gutenberg.org/ebooks/${id}`;
+/** The book's entry in Gutenberg's catalog for reading apps. They expect to replace this XML catalog with a JSON one in 2027. */
+export const gutenbergCatalogEntry = (id: string) => `${gutenbergPage(id)}.opds`;
 export const librivoxPage = (id: string) => `https://librivox.org/${id}`;
 export const appleBooksPage = (id: string) => `https://books.apple.com/us/book/id${id}`;
 
@@ -379,9 +384,6 @@ export const librarySearch = {
   hoopla: (q: string) => `https://www.hoopladigital.com/search?q=${q}`,
 } as const;
 
-/** The only place the iPhone app will download a free ebook from. */
-export const FREE_EBOOK_HOSTS = ["standardebooks.org"] as const;
-
 /** "DRM-free" with a hyphen that doesn't break, so a narrow row never ends a line on "DRM-". */
 const DRM_FREE = "DRM\u2011free";
 
@@ -417,6 +419,8 @@ export function getACopy(
   book: { title: string; authors: readonly string[]; isComic?: boolean; isbn13?: string | null },
   sources: BookSources,
   referrals?: ReferralContext,
+  /** The reader's app can download through Gutenberg's catalog (iPhone builds after 1.3). */
+  { catalogDownloads = false }: { catalogDownloads?: boolean } = {},
 ): GetACopy | null {
   if (book.isComic || !book.title.trim()) return null;
   const q = encodeURIComponent(storeQuery(book.title, book.authors));
@@ -426,14 +430,18 @@ export function getACopy(
   const librivox = isNumericId(sources.librivoxId) ? sources.librivoxId : null;
   const appleBooks = typeof sources.appleBooksId === "string" && APPLE_ID.test(sources.appleBooksId) ? sources.appleBooksId : null;
 
-  const freeEbook: FreeEbook | null = standardEbooks
-    ? { source: "standard_ebooks", name: "Standard Ebooks", pageUrl: standardEbooksPage(standardEbooks), downloadUrl: standardEbooksEpub(standardEbooks) }
-    : null;
-  // An ebook on Project Gutenberg's own page counts as one to read for free, too.
-  const freeToRead = freeEbook !== null || gutenberg !== null;
+  const freeEbook: FreeEbook | null =
+    catalogDownloads && gutenberg
+      ? { source: "gutenberg", name: "Project Gutenberg", pageUrl: gutenbergPage(gutenberg), catalogUrl: gutenbergCatalogEntry(gutenberg) }
+      : null;
+  const freeToRead = standardEbooks !== null || gutenberg !== null;
 
   const freeLinks: CopyLink[] = [];
-  if (gutenberg) {
+  if (standardEbooks) {
+    const detail = gutenberg ? "Ebook · nicer edition" : "Ebook · download the EPUB there";
+    freeLinks.push(link("standard_ebooks", "Standard Ebooks", "SE", detail, standardEbooksPage(standardEbooks), "free"));
+  }
+  if (gutenberg && !freeEbook) {
     const detail = standardEbooks ? "Ebook · plainer edition" : "Ebook · download the EPUB there";
     freeLinks.push(link("gutenberg", "Project Gutenberg", "PG", detail, gutenbergPage(gutenberg), "free"));
   }

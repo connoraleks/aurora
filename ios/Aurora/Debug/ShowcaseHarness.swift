@@ -256,7 +256,13 @@ struct ShowcaseRoot: View {
             let defaults = UserDefaults.standard
             defaults.set(Showcase.theme, forKey: AppearancePrefs.themeKey)
             defaults.set(true, forKey: "onboarded.\(ShowcaseFixtures.me.uuidString)")
-            defaults.set(true, forKey: "aurora.push.promptDismissed")
+            // `-pushAsk first|last`: the card that asks for notifications, the first or the last time.
+            var ask = PushAsk.over
+            if let which = Showcase.argument("-pushAsk") {
+                ask = PushAsk()
+                if which == "last" { ask.notNow(at: .distantPast) }
+            }
+            PushRegistration.shared.start(with: ask)
             // Make it yours has been had, so it doesn't open over the screen that was asked for.
             // `-makeItYoursDue`: it hasn't (the sample account always says so).
             let due = ProcessInfo.processInfo.arguments.contains("-makeItYoursDue")

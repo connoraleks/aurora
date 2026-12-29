@@ -419,7 +419,8 @@ enum ShowcaseFixtures {
             [
                 "club_id": s(club), "book_id": s(b.id), "added_by": s([ana, me, priya, leo, ana][i]), "created_at": ago(minutes: 60 * 24 * Double(6 + i * 4)),
                 "book": book(b.id).merging([
-                    "published_year": b.year, "standard_ebooks_id": b.ebook ?? NSNull(), "librivox_id": b.audiobook ?? NSNull(),
+                    "published_year": b.year, "standard_ebooks_id": b.ebook ?? NSNull(),
+                    "gutenberg_id": b.ebook.map { _ in "84" } ?? NSNull(), "librivox_id": b.audiobook ?? NSNull(),
                 ] as [String: Any]) { _, new in new },
             ]
         }
@@ -1050,16 +1051,16 @@ enum ShowcaseFixtures {
             let free: [String: Any] = [
                 "key": "free", "title": "Also free", "purchase": false, "note": NSNull(),
                 "links": [
-                    link("gutenberg", "Project Gutenberg", "PG", "Ebook · plainer edition", "free", "Free"),
+                    link("standard_ebooks", "Standard Ebooks", "SE", "Ebook · nicer edition", "free", "Free"),
                     link("librivox", "LibriVox", "LV", "Audiobook · read by volunteers", "free", "Free"),
                 ],
             ]
             return [
                 "note": ["tone": "good", "lead": "Free to read.", "text": "This book is in the public domain in the US.", "purchase": false],
                 "freeEbook": [
-                    "source": "standard_ebooks", "name": "Standard Ebooks",
-                    "pageUrl": "https://standardebooks.org/ebooks/example/book",
-                    "downloadUrl": "https://standardebooks.org/ebooks/example/book/downloads/example_book.epub",
+                    "source": "gutenberg", "name": "Project Gutenberg",
+                    "pageUrl": "https://www.gutenberg.org/ebooks/84",
+                    "catalogUrl": "https://www.gutenberg.org/ebooks/84.opds",
                 ],
                 "groups": [free, library, ebooks, audiobooks, apps], "foldPurchases": true, "purchaseFootnote": footnote,
             ]

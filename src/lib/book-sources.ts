@@ -185,6 +185,7 @@ export async function loadGetACopy(
   supabase: SupabaseClient,
   bookId: string,
   surface: ReferralContext["surface"] = "web",
+  options: { catalogDownloads?: boolean } = {},
 ): Promise<GetACopyResult | null> {
   const { book, level } = await readBook(supabase, bookId);
   if (!book) return null;
@@ -213,7 +214,7 @@ export async function loadGetACopy(
 
   const referrals: ReferralContext = { ids: referralIdsFrom(process.env), surface };
   try {
-    return { card: getACopy({ title: book.title, authors: book.authors, isbn13: book.isbn13 }, sources, referrals), settled };
+    return { card: getACopy({ title: book.title, authors: book.authors, isbn13: book.isbn13 }, sources, referrals, options), settled };
   } catch (error) {
     // One odd title mustn't break the whole book page.
     console.error("Get a copy: couldn't build the card", error);

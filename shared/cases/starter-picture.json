@@ -1,0 +1,10 @@
+{"from": "src/domain/profile-picture.ts", "cases": [
+  {"in":"00000000-0000-4000-8000-000000000001","out":{"picture":"owl","color":"brick"}},
+  {"in":"00000000-0000-4000-8000-000000000002","out":{"picture":"fox","color":"amber"}},
+  {"in":"3f2b8c1e-5d47-4a90-9e21-7c6d5b4a3f10","out":{"picture":"worm","color":"amber"}},
+  {"in":"3F2B8C1E-5D47-4A90-9E21-7C6D5B4A3F10","out":{"picture":"worm","color":"amber"}},
+  {"in":"a1b2c3d4-e5f6-4789-8abc-def012345678","out":{"picture":"dragon","color":"ink"}},
+  {"in":"ffffffff-ffff-4fff-bfff-ffffffffffff","out":{"picture":"stack","color":"brick"}},
+  {"in":"7d9e1c52-0b3a-4e68-a7f4-1234567890ab","out":{"picture":"worm","color":"amber"}},
+  {"in":"c0ffee00-cafe-4bad-8bee-0123456789ab","out":{"picture":"dragon","color":"blue"}}
+]}

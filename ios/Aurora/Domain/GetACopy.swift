@@ -85,8 +85,9 @@ struct GetACopy: Decodable, Equatable {
         let source: String
         let name: String
         let pageUrl: String
-        /// The EPUB itself, which this phone fetches straight from the source.
-        let downloadUrl: String
+        /// The book's entry in the source's catalog for reading apps, which says where its EPUB is.
+        /// This phone reads it, and then fetches the EPUB, straight from the source.
+        let catalogUrl: String
     }
 
     let note: Note?
@@ -136,11 +137,39 @@ enum CopyStorefront {
     }
 }
 
-/// Where the app will fetch a free ebook from: Standard Ebooks, nowhere else, whatever address the
-/// server sends. Project Gutenberg asks apps to link to a book's page there, not to its files, so
-/// its books open in the browser.
+/// Where the app will fetch a free ebook from: Project Gutenberg, nowhere else, whatever address the
+/// server sends. Gutenberg keeps a catalog for reading apps (OPDS) and says how to use it: name the
+/// app and a contact address, and ask no more than a person browsing would
+/// (https://gutenberg.org/policy/terms_of_use.html). So one tap reads the book's own entry there,
+/// once, and then the file the entry points to.
+///
+/// Gutenberg expects to replace this XML catalog with a JSON one in 2027. Until the app reads that,
+/// the button then says to get the book from their site.
 enum FreeEbookSource {
-    static let hosts: Set<String> = ["standardebooks.org"]
+    static let hosts: Set<String> = ["www.gutenberg.org"]
+    private static let sites = ["gutenberg.org"]
+
+    /// "BookWorms/1.4.0 (+https://bookworms.live; support@bookworms.live)". Gutenberg blocks apps
+    /// that don't say how to reach their makers.
+    static func userAgent(version: String?) -> String {
+        "BookWorms/\(version ?? "1") (+https://bookworms.live; support@bookworms.live)"
+    }
+
+    /// The best EPUB a book's catalog entry offers: EPUB 3 with pictures, then the older EPUB with
+    /// pictures, then whichever is left. Nil when it has none (a recording, say), or when what
+    /// came back isn't a catalog.
+    static func epub(inCatalog data: Data, at base: URL) -> URL? {
+        let found = CatalogLinks.read(data).filter {
+            $0.type.lowercased().hasPrefix("application/epub+zip") && $0.rel.hasPrefix("http://opds-spec.org/acquisition")
+        }
+        func rank(_ href: String) -> Int {
+            if href.contains(".epub3") { return href.contains("noimages") ? 2 : 0 }
+            return href.contains("noimages") ? 3 : 1
+        }
+        guard let best = found.min(by: { rank($0.href) < rank($1.href) }),
+              let url = URL(string: best.href, relativeTo: base)?.absoluteURL, canDownload(url) else { return nil }
+        return url
+    }
 
     /// The address to ask: https on that host.
     static func canDownload(_ url: URL) -> Bool {
@@ -151,11 +180,36 @@ enum FreeEbookSource {
     /// The address that answered, after any redirect: still that site.
     static func isTrusted(_ url: URL?) -> Bool {
         guard let url, url.scheme == "https", let host = url.host()?.lowercased() else { return false }
-        return hosts.contains { host == $0 || host.hasSuffix(".\($0)") }
+        return sites.contains { host == $0 || host.hasSuffix(".\($0)") }
     }
 
     /// EPUBs are zip files, which start "PK". A web page saying "not found" doesn't.
     static func looksLikeEPUB(_ start: Data) -> Bool {
         start.starts(with: [0x50, 0x4B])
+    }
+
+    /// The `<link>`s of an Atom feed.
+    private final class CatalogLinks: NSObject, XMLParserDelegate {
+        struct Link {
+            let type: String
+            let rel: String
+            let href: String
+        }
+
+        private var links: [Link] = []
+
+        static func read(_ data: Data) -> [Link] {
+            let reader = CatalogLinks()
+            let parser = XMLParser(data: data)
+            parser.shouldResolveExternalEntities = false
+            parser.delegate = reader
+            return parser.parse() ? reader.links : []
+        }
+
+        func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
+                    qualifiedName qName: String?, attributes: [String: String] = [:]) {
+            guard elementName == "link", let href = attributes["href"] else { return }
+            links.append(Link(type: attributes["type"] ?? "", rel: attributes["rel"] ?? "", href: href))
+        }
     }
 }
