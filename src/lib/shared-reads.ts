@@ -298,11 +298,18 @@ export function sameOrder(list: string): string {
     .join(", ");
 }
 
+export type Missing = {
+  columns: string[];
+  functions: string[];
+  /** Android's column lists that couldn't be followed, such as one renamed in reads.ts. */
+  unread: string[];
+};
+
 /**
  * What the iPhone app asks the database for and the Android app doesn't yet. Android has to
  * do everything the iPhone does, so each of these is something it can't show or change.
  */
-export function notYetOnAndroid(iphone: Reads, android: Reads): { columns: string[]; functions: string[] } {
+export function notYetOnAndroid(iphone: Reads, android: Reads): Missing {
   const columns: string[] = [];
   for (const [table, asked] of iphone.tables) {
     const has = android.tables.get(table);
@@ -312,6 +319,7 @@ export function notYetOnAndroid(iphone: Reads, android: Reads): { columns: strin
   return {
     columns: columns.sort(),
     functions: [...iphone.functions.keys()].filter((name) => !android.text.includes(`"${name}"`)).sort(),
+    unread: android.unread,
   };
 }
 
@@ -320,14 +328,16 @@ export function notYetOnAndroid(iphone: Reads, android: Reads): { columns: strin
  * From that day on, each missing thing by name (`failures`), and the check fails.
  */
 export function androidReport(
-  missing: { columns: string[]; functions: string[] },
+  missing: Missing,
   isPublic: boolean,
 ): { line: string | null; failures: string[] } {
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  const { columns, functions } = missing;
-  if (!columns.length && !functions.length) return { line: null, failures: [] };
+  const { columns, functions, unread } = missing;
+  const lines: string[] = [];
+  if (columns.length || functions.length) lines.push(`Android doesn't yet read ${count(columns.length, "column")} or call ${count(functions.length, "function")} that the iPhone does.`);
+  if (unread.length) lines.push(`Android has ${count(unread.length, "column list")} this can't follow: ${unread.join("; ")}.`);
   return {
-    line: `Android doesn't yet read ${count(columns.length, "column")} or call ${count(functions.length, "function")} that the iPhone does.`,
-    failures: isPublic ? [...columns, ...functions.map((name) => `${name}()`)] : [],
+    line: lines.join(" ") || null,
+    failures: isPublic ? [...columns, ...functions.map((name) => `${name}()`), ...unread] : [],
   };
 }

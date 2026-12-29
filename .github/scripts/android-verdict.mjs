@@ -10,7 +10,12 @@ export const GENERATED = [
 ];
 
 /** Whether anyone can get the Android app, from the text of src/domain/app-features.ts. */
-export const isPublic = (features) => /^export const ANDROID_PUBLIC = true;/m.test(features);
+export function isPublic(features) {
+  const said = /^export const ANDROID_PUBLIC\b[^=\n]*= *(true|false)\b/m.exec(features);
+  // Not found is not "no": the day Android goes public, this has to notice.
+  if (!said) throw new Error("src/domain/app-features.ts no longer says ANDROID_PUBLIC = true or false");
+  return said[1] === "true";
+}
 
 /**
  * What a failing Android build or test does to a change (.github/workflows/android.yml). Until

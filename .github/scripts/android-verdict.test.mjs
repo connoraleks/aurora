@@ -16,6 +16,8 @@ describe("what a failing Android build does to a change", () => {
 
   it("reads whether Android is public from the list of features", () => {
     expect(isPublic("export const ANDROID_PUBLIC = true;")).toBe(true);
+    expect(isPublic("export const ANDROID_PUBLIC: boolean = true")).toBe(true);
+    expect(() => isPublic("export const ANDROID_IS_PUBLIC = true;")).toThrow("ANDROID_PUBLIC");
     expect(isPublic("// when ANDROID_PUBLIC = true, it blocks\nexport const ANDROID_PUBLIC = false;")).toBe(false);
   });
 

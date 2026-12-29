@@ -39,17 +39,24 @@ jobs:
         with:
           # The commit before too, to see what this one changes.
           fetch-depth: 2
+          persist-credentials: false
+      # Whatever fails from here on, "Decide" says what it means for this change.
       - uses: actions/setup-java@v4
+        continue-on-error: true
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+        continue-on-error: true
       - id: checks
         continue-on-error: true
+        # Less than the job's, so a build that hangs is decided on too.
+        timeout-minutes: 18
         working-directory: android
         run: ./gradlew :rules:test :app:testDebugUnitTest :app:assembleDebug --continue
       - uses: actions/upload-artifact@v4
         if: steps.checks.outcome == 'success'
+        continue-on-error: true
         with:
           name: book-worms-android
           path: android/app/build/outputs/apk/debug/app-debug.apk

@@ -227,7 +227,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
 
   usernames: ask("src/domain/usernames.ts", ["ab", "ana", "a".repeat(24), "a".repeat(25), "Ana_1", "ana-1", "é_ana", " ana ", "an a", "", "ana.b"], allowed(usernameSchema)),
 
-  "display-names": ask("src/domain/usernames.ts", ["", "   ", "A", "Ana de la Cruz", "é", "a".repeat(60), "a".repeat(61), ` ${"a".repeat(60)} `], allowed(displayNameSchema)),
+  "display-names": ask("src/domain/usernames.ts", ["", "   ", "A", "Ana de la Cruz", "é", "a".repeat(60), "a".repeat(61), ` ${"a".repeat(60)} `, "😀".repeat(31), "😀".repeat(60), "😀".repeat(61)], allowed(displayNameSchema)),
 
   emails: ask(
     "src/domain/auth.ts",
@@ -239,6 +239,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
     "src/domain/auth.ts",
     [
       ...signIn(null, "", "Failed to fetch"),
+      ...signIn(0, "", ""),
       ...signIn(429, "over_request_rate_limit"),
       ...signIn(400, "over_email_send_rate_limit", "", ["send-code"]),
       ...signIn(400, "email_address_invalid", "", ["send-code"]),

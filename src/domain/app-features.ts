@@ -75,6 +75,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "welcome", name: "Set up a new account: your name, username and how you heard about us", screens: ["Welcome"] },
     { id: "sign-out", name: "Sign out, which takes everything of yours off the phone" },
     { id: "change-password", name: "Change your password later on", stage: "people" },
+    { id: "download-my-data", name: "Download everything Book Worms has about you", stage: "people" },
     { id: "delete-account", name: "Delete your account", stage: "people" },
   ]),
 
@@ -110,13 +111,13 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "library-undo", name: "Undo a move or a change you just made" },
     { id: "book-menu", name: "Hold a book for its menu: log, move, stack, share or remove it" },
     { id: "import-library", name: "Bring your books from Goodreads, StoryGraph, Hardcover or Audible, and undo it", screens: ["Import"] },
+    { id: "export-library", name: "Take your library with you as a file Goodreads can read" },
   ]),
 
   ...area("Books", "books", [
     { id: "book-page", name: "Open a book's page: where you are, what it's about, your people and more", screens: ["Book"] },
     { id: "log-progress", name: "Log where you are by page, percent, chapter, time or time left, in any format" },
     { id: "log-note", name: "Add a note to an update" },
-    { id: "one-tap-log", name: "Mark today as read in one tap" },
     { id: "audible-screenshot", name: "Fill in your place from a screenshot of Audible", instead: "The same, with text read from the picture by Google's on-phone library." },
     { id: "book-status", name: "Set a book to want to read, reading, read or didn't finish" },
     { id: "finish-date", name: "Set or change the day you finished, or leave it unknown" },
@@ -147,6 +148,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
   ...area("Find books", "books", [
     { id: "search", name: "Search books, authors, comics, people, clubs and pages of the app from one box", screens: ["Search", "Find a book"] },
     { id: "add-from-search", name: "Add a book from search in one tap" },
+    { id: "add-by-hand", name: "Add a book by hand when search can't find it" },
     { id: "author-page", name: "Open an author's page: their series in order and what's next for you", screens: ["Author"] },
     { id: "favorite-author", name: "Make an author one of your favorites" },
     { id: "discover", name: "Browse picks made for you in Discover, and tune them", screens: ["Discover"] },
@@ -183,7 +185,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "duels", name: "Challenge a friend to a reading duel" },
     { id: "lending-shelf", name: "Borrow a paper book from a friend, or join its waitlist", screens: ["Lending shelf"] },
     { id: "lend-a-copy", name: "Lend your own copy, and ask for it back" },
-    { id: "block-report", name: "Block or report someone" },
+    { id: "block-report", name: "Block, unblock or report someone" },
     { id: "unfriend", name: "Unfriend someone" },
   ]),
 
@@ -252,12 +254,14 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "whats-new", name: "See what's new after an update", screens: ["What's new"] },
     { id: "update-notice", name: "Hear when a newer version is ready" },
     { id: "usage-choice", name: "Choose whether to share anonymous usage stats and crash reports" },
+    { id: "help", name: "Get help, write to us, and read the terms and privacy policy" },
     { id: "credits", name: "See whose data and work the app uses", screens: ["Acknowledgements"] },
   ]),
 
   ...area("Reader", "reader", [
     { id: "read-ebook", name: "Read your own EPUB books in the app, and log as you go", screens: ["Reader"] },
     { id: "import-file", name: "Add an ebook, comic or audiobook file from the phone" },
+    { id: "add-free-ebook", name: "Add a classic's free ebook straight from the book's page" },
     { id: "add-own-file", name: "Add your file to a book you already track" },
     { id: "page-turn", name: "Turn pages with a curl or a slide, by swipe or tap" },
     { id: "reader-look", name: "Keep the book's own look, or set color, typeface, size, spacing and margins and save them" },

@@ -293,23 +293,26 @@ describe("what Android asks the database for", () => {
   it("finds what the iPhone reads and Android doesn't", () => {
     const iphone = madeUp({ books: ["id", "title"], clubs: ["name"], profiles: ["bio"] }, ["cheer", "sign_in_method"]);
     const android = madeUp({ books: ["id"], profiles: ["*"] }, ["sign_in_method", "android_only"]);
-    expect(notYetOnAndroid(iphone, android)).toEqual({ columns: ["books.title", "clubs.name"], functions: ["cheer"] });
+    expect(notYetOnAndroid(iphone, android)).toEqual({ columns: ["books.title", "clubs.name"], functions: ["cheer"], unread: [] });
   });
 
   it("only counts what is missing until Android is public, then names it and fails", () => {
-    const missing = { columns: ["books.title", "clubs.name"], functions: ["cheer"] };
+    const missing = { columns: ["books.title", "clubs.name"], functions: ["cheer"], unread: [] };
     expect(androidReport(missing, false)).toEqual({
       line: "Android doesn't yet read 2 columns or call 1 function that the iPhone does.",
       failures: [],
     });
     expect(androidReport(missing, true).failures).toEqual(["books.title", "clubs.name", "cheer()"]);
-    expect(androidReport({ columns: [], functions: [] }, true)).toEqual({ line: null, failures: [] });
+    // A list renamed on the website is still asked for by its old name in Kotlin: not the website's to fix, until Android is public.
+    const lost = { columns: [], functions: [], unread: ["Shelf.kt:3 Columns.raw(Reads.OLD)"] };
+    expect(androidReport(lost, false)).toEqual({ line: "Android has 1 column list this can't follow: Shelf.kt:3 Columns.raw(Reads.OLD).", failures: [] });
+    expect(androidReport(lost, true).failures).toEqual(["Shelf.kt:3 Columns.raw(Reads.OLD)"]);
+    expect(androidReport({ columns: [], functions: [], unread: [] }, true)).toEqual({ line: null, failures: [] });
   });
 
   it("what the iPhone reads and Android doesn't yet", () => {
     const android = readsOf("android", [".kt"], [/\/src\/(test|androidTest)\//]);
     expect(android.text).toContain("object Reads");
-    expect(android.unread, "Android column lists this can't follow").toEqual([]);
     const report = androidReport(notYetOnAndroid(iphone, android), ANDROID_PUBLIC);
     if (report.line) console.info(report.line);
     expect(report.failures, "Android has to read these too: see src/domain/app-features.ts").toEqual([]);

@@ -3,6 +3,7 @@ package live.bookworms.rules
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class SignInWordsTest {
@@ -29,4 +30,7 @@ class SignInWordsTest {
 
     @Test
     fun `takes the addresses the website takes`() = replay<String, Boolean>("emails") { SignInWords.isValidEmail(it) }
+
+    @Test
+    fun `says no to a whole page pasted as an address`() = assertFalse(SignInWords.isValidEmail("a.".repeat(2000) + "a@example.com"))
 }

@@ -14,10 +14,10 @@ object Usernames {
     /** A username as it is saved: capitals and spaces around it are no reason to say no. */
     fun clean(username: String): String = username.trim().lowercase(Locale.ROOT)
 
-    /** What to change, or null when both can be saved. */
+    /** What to change, or null when both can be saved. An emoji counts as one letter, as it does in the database. */
     fun problem(name: String, username: String): String? = when {
         name.isBlank() -> "Add a name."
-        name.trim().length > 60 -> "Keep your name under 60 characters."
+        name.trim().let { it.codePointCount(0, it.length) } > 60 -> "Keep your name under 60 characters."
         !allowed.matches(clean(username)) -> "Use 3 to 24 lowercase letters, numbers or underscores for your username."
         else -> null
     }

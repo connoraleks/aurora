@@ -18,14 +18,17 @@ object SignInWords {
     const val SERVER_DOWN = "Something went wrong on our end. Try again in a moment."
     const val CANCELED = "Sign-in was canceled."
 
+    /** No address is longer, and the pattern below runs out of memory on a pasted page. */
+    private const val LONGEST_EMAIL = 254
+
     private val email = Regex("""(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}""")
 
     /** The website's check, so both refuse the same addresses before anything is sent. */
-    fun isValidEmail(address: String): Boolean = email.matches(address)
+    fun isValidEmail(address: String): Boolean = address.length <= LONGEST_EMAIL && email.matches(address)
 
-    /** [status] is null when no answer came back at all. */
+    /** [status] is null or 0 when no answer came back at all. */
     fun message(status: Int?, code: String, text: String, action: Action): String = when {
-        status == null -> OFFLINE
+        status == null || status == 0 -> OFFLINE
         status == 429 || code.startsWith("over_") -> TOO_MANY
         code == "email_address_invalid" || (code == "validation_failed" && "email" in text.lowercase(Locale.ROOT)) -> BAD_EMAIL
         status >= 500 -> if (action == Action.SendCode) EMAIL_NOT_SENT else SERVER_DOWN
