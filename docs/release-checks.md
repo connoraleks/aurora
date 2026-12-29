@@ -1,7 +1,8 @@
 # Checks before a release build
 
 Two parts: what GitHub can check, and the few things only a real phone shows. Do both on the
-commit the build is made from, before `ios/scripts/release-testflight.sh`.
+commit the build is made from, before `ios/scripts/release-testflight.sh`. If main has
+moved on since, `--commit <sha>` builds the one you checked.
 
 ## On GitHub
 
