@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { quickShelveAction } from "@/app/(app)/books/menu-actions";
 import { reorderShelfBooksAction, takeOffShelfAction } from "@/app/(app)/shelf/actions";
 import {
@@ -38,6 +39,7 @@ import { showNote } from "@/components/ui/note";
 import { Popover } from "@/components/ui/popover";
 import { QuietButton } from "@/components/ui/quiet-button";
 import { SectionCard } from "@/components/ui/section-card";
+import { themeRoot } from "@/components/ui/theme-root";
 import { useCatalogSearch } from "@/components/use-catalog-search";
 import type { BookCandidate } from "@/domain/book-search";
 import { matchFriends } from "@/domain/friend-status";
@@ -160,18 +162,21 @@ export function ShelfActions({ shelf }: { shelf: SharedShelf }) {
           ))}
         </ul>
       )}
-      {suggesting && (
-        <SuggestBookDialog
-          shelf={shelf}
-          onClose={(sent) => {
-            setSuggesting(false);
-            if (sent) {
-              setSaid(`Sent. ${owner} decides whether it goes on.`);
-              router.refresh();
-            }
-          }}
-        />
-      )}
+      {/* On the page's own layer: inside this frosted card "fixed" would mean the card, not the window. */}
+      {suggesting &&
+        createPortal(
+          <SuggestBookDialog
+            shelf={shelf}
+            onClose={(sent) => {
+              setSuggesting(false);
+              if (sent) {
+                setSaid(`Sent. ${owner} decides whether it goes on.`);
+                router.refresh();
+              }
+            }}
+          />,
+          themeRoot(),
+        )}
     </div>
   );
 }
@@ -465,6 +470,8 @@ export function ShelfSharing({ shelf, librarySetting, friends }: { shelf: Shared
         <Popover
           key={visibility}
           menu
+          // Over the page: the card under this one would paint over a panel kept inside it.
+          floating
           ariaLabel={`Who can see it: ${pill}. Choose another`}
           panelClassName="w-[min(19rem,calc(100vw-2rem))]"
           buttonClassName="tap-target glass inline-flex h-9 max-w-full shrink-0 items-center gap-2 rounded-full border border-line-strong pr-3 pl-3.5 text-sm font-medium text-ink transition-colors hover:border-ink-faint"
@@ -551,11 +558,16 @@ export function ShelfSharing({ shelf, librarySetting, friends }: { shelf: Shared
           onCancel={() => setAsking(false)}
         />
       )}
-      {status && !closed && <p className="text-xs text-ink-faint">{status}</p>}
+      {/* The day is the reader's own, which the server doesn't know. */}
+      {status && !closed && (
+        <p className="text-xs text-ink-faint" suppressHydrationWarning>
+          {status}
+        </p>
+      )}
       <p aria-live="polite" className={cn("text-sm", !saving && !problem && "sr-only", problem ? "text-danger" : "text-ink-faint")}>
         {saving ? "Saving…" : (problem ?? "")}
       </p>
-      {sending && <SendShelfDialog shelf={shelf} friends={friends} onClose={() => setSending(false)} />}
+      {sending && createPortal(<SendShelfDialog shelf={shelf} friends={friends} onClose={() => setSending(false)} />, themeRoot())}
     </SectionCard>
   );
 }
@@ -701,8 +713,8 @@ export function ShelfSuggestions({ shelf, filterProfanity }: { shelf: SharedShel
 const MIME = "application/x-aurora-shelf-book";
 
 /**
- * Your shelf's books in your order, each with its note. Drag a book by its grip to move it, or
- * open the grip for Move up and Move down; the numbers follow the order.
+ * Your shelf's books in your order, each with its note. Drag a row to move it, or open its
+ * grip for Move up and Move down (a finger's way); the numbers follow the order.
  */
 export function OwnShelfBooks({ shelf, filterProfanity, add }: { shelf: SharedShelf; filterProfanity: boolean; add?: ReactNode }) {
   const router = useRouter();
@@ -761,10 +773,12 @@ export function OwnShelfBooks({ shelf, filterProfanity, add }: { shelf: SharedSh
             return (
               <li
                 key={id}
-                draggable={dragging === id}
+                // The whole row drags, as a book does in the Library; not while its note is being typed.
+                draggable={editing !== id}
                 onDragStart={(e) => {
                   e.dataTransfer.setData(MIME, id);
                   e.dataTransfer.effectAllowed = "move";
+                  setDragging(id);
                 }}
                 onDragEnd={() => {
                   setDragging(null);
@@ -798,7 +812,7 @@ export function OwnShelfBooks({ shelf, filterProfanity, add }: { shelf: SharedSh
                     )
                   }
                   trailing={
-                    <span onPointerDown={() => setDragging(id)} onPointerUp={() => setDragging(null)} className="cursor-grab">
+                    <span className="cursor-grab">
                       <Popover
                         ariaLabel={`Move ${entry.book.title}`}
                         floating

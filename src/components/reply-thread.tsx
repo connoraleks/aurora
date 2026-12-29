@@ -276,7 +276,8 @@ function ReplyItem({ reply, owner, ownerBadge, reportType, viewerId, filterProfa
             {name}
           </Link>
           {reply.author.id === owner.id && <Badge>{ownerBadge}</Badge>}
-          <time dateTime={reply.created_at} className="text-xs text-ink-faint">
+          {/* "3 h ago" and the day depend on the reader's clock and time zone, which the server doesn't have. */}
+          <time dateTime={reply.created_at} className="text-xs text-ink-faint" suppressHydrationWarning>
             {noteTime(reply.created_at)}
           </time>
           {viewerId && (

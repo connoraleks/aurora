@@ -24,6 +24,7 @@ npx supabase stop                             # when done: the script leaves Sup
 | `borrow.spec.ts` | One copy of a book file and two clubmates (the phones' part is asked of the database, since the files are in iCloud): open, in use for the other, the owner opens it and the borrower is closed, ask for it offline, yes, return |
 | `friends.spec.ts` | Ask, accept, see each other; a suggestion you're not interested in, and Undo |
 | `reviews.spec.ts` | A friend cheers a finished book in Activity and answers it; the reader opens the news, sees their cheers as counts and answers back; a reply taken back; the same cheers and replies on the book's page |
+| `shared-shelves.spec.ts` | Make a shelf, number it, write a note and share it; a friend cheers it in Activity, adds its books, answers and suggests one; the owner says yes and reorders; the friend saves a copy; someone without an account opens its link once the owner allows that |
 | `messages.spec.ts` | Write to a friend, see that a message waits, read it and answer |
 | `lending.spec.ts` | Lend a paper book: ask, Not now and Undo, say yes, see it with the friend, ask for it back, get it back; lend one from its menu in the Library, and Undo |
 | `club-library.spec.ts` | Add a free book to the club library, open it as another member, take it out |
