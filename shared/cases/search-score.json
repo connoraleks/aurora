@@ -1,0 +1,11 @@
+{"from": "src/domain/search.ts", "cases": [
+  {"in":{"query":"doctor sleep","title":"Doctor Sleep","others":[]},"out":4},
+  {"in":{"query":"doctor sl","title":"Doctor Sleep","others":[]},"out":3},
+  {"in":{"query":"sleep doc","title":"Doctor Sleep","others":[]},"out":2},
+  {"in":{"query":"doc king","title":"Doctor Sleep","others":["Stephen King",null]},"out":1},
+  {"in":{"query":"ing","title":"Doctor Sleep","others":["Stephen King"]},"out":0},
+  {"in":{"query":"doctor who","title":"Doctor Sleep","others":[]},"out":0},
+  {"in":{"query":"","title":"Doctor Sleep","others":[]},"out":0},
+  {"in":{"query":"eowyn","title":"Éowyn","others":[]},"out":4},
+  {"in":{"query":"!!","title":"!!","others":[]},"out":0}
+]}

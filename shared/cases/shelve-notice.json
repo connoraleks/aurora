@@ -1,0 +1,22 @@
+{"from": "src/domain/shelve.ts", "cases": [
+  {"in":{"was":null,"now":"reading"},"out":null},
+  {"in":{"was":null,"now":"want_to_read"},"out":null},
+  {"in":{"was":null,"now":"finished"},"out":null},
+  {"in":{"was":null,"now":"did_not_finish"},"out":null},
+  {"in":{"was":"reading","now":"reading"},"out":"Already in Reading now."},
+  {"in":{"was":"reading","now":"want_to_read"},"out":"It was in Reading now. Moved it to Want to read."},
+  {"in":{"was":"reading","now":"finished"},"out":"It was in Reading now. Moved it to Read."},
+  {"in":{"was":"reading","now":"did_not_finish"},"out":"It was in Reading now. Moved it to Didn't finish."},
+  {"in":{"was":"want_to_read","now":"reading"},"out":"It was in Want to read. Moved it to Reading now."},
+  {"in":{"was":"want_to_read","now":"want_to_read"},"out":"Already in Want to read."},
+  {"in":{"was":"want_to_read","now":"finished"},"out":"It was in Want to read. Moved it to Read."},
+  {"in":{"was":"want_to_read","now":"did_not_finish"},"out":"It was in Want to read. Moved it to Didn't finish."},
+  {"in":{"was":"finished","now":"reading"},"out":"You'd already read this. Moved it to Reading now for a re-read."},
+  {"in":{"was":"finished","now":"want_to_read"},"out":"It was in Read. Moved it to Want to read."},
+  {"in":{"was":"finished","now":"finished"},"out":"Already in Read."},
+  {"in":{"was":"finished","now":"did_not_finish"},"out":"It was in Read. Moved it to Didn't finish."},
+  {"in":{"was":"did_not_finish","now":"reading"},"out":"It was in Didn't finish. Moved it to Reading now."},
+  {"in":{"was":"did_not_finish","now":"want_to_read"},"out":"It was in Didn't finish. Moved it to Want to read."},
+  {"in":{"was":"did_not_finish","now":"finished"},"out":"It was in Didn't finish. Moved it to Read."},
+  {"in":{"was":"did_not_finish","now":"did_not_finish"},"out":"Already in Didn't finish."}
+]}

@@ -1,0 +1,9 @@
+{"from": "src/domain/discovery.ts", "cases": [
+  {"in":{"later":true,"reason":null,"pages":480,"author":"Bram Stoker"},"out":"Hidden for a month."},
+  {"in":{"later":false,"reason":null,"pages":480,"author":"Bram Stoker"},"out":"It won't be suggested again."},
+  {"in":{"later":false,"reason":"genre","pages":480,"author":"Bram Stoker"},"out":"Fewer books like this from now on."},
+  {"in":{"later":false,"reason":"length","pages":480,"author":"Bram Stoker"},"out":"Under 480 pages from now on."},
+  {"in":{"later":false,"reason":"length","pages":null,"author":null},"out":"It won't be suggested again."},
+  {"in":{"later":false,"reason":"author","pages":480,"author":"Bram Stoker"},"out":"Nothing more by Bram Stoker."},
+  {"in":{"later":false,"reason":"author","pages":null,"author":null},"out":"It won't be suggested again."}
+]}

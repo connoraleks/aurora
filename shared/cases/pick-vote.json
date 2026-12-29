@@ -1,0 +1,16 @@
+{"from": "src/domain/pick-vote.ts", "cases": [
+  {"in":{"closed":true,"votes":[]},"out":{"result":"Nobody voted this time","leaders":[],"shows":false,"labels":[]}},
+  {"in":{"closed":false,"votes":[]},"out":{"result":"No votes yet","leaders":[],"shows":false,"labels":[]}},
+  {"in":{"closed":true,"votes":[0,0]},"out":{"result":"Nobody voted this time","leaders":[],"shows":true,"labels":["No votes","No votes"]}},
+  {"in":{"closed":false,"votes":[0,0]},"out":{"result":"No votes yet","leaders":[],"shows":true,"labels":["No votes","No votes"]}},
+  {"in":{"closed":true,"votes":[1,3]},"out":{"result":"The pick: Book 2","leaders":["Book 2"],"shows":true,"labels":["1 vote","3 votes"]}},
+  {"in":{"closed":false,"votes":[1,3]},"out":{"result":"Book 2 is ahead","leaders":["Book 2"],"shows":true,"labels":["1 vote","3 votes"]}},
+  {"in":{"closed":true,"votes":[2,2]},"out":{"result":"A tie: Book 1 and Book 2","leaders":["Book 1","Book 2"],"shows":true,"labels":["2 votes","2 votes"]}},
+  {"in":{"closed":false,"votes":[2,2]},"out":{"result":"It's a tie so far","leaders":["Book 1","Book 2"],"shows":true,"labels":["2 votes","2 votes"]}},
+  {"in":{"closed":true,"votes":[2,2,1]},"out":{"result":"A tie: Book 1 and Book 2","leaders":["Book 1","Book 2"],"shows":true,"labels":["2 votes","2 votes","1 vote"]}},
+  {"in":{"closed":false,"votes":[2,2,1]},"out":{"result":"It's a tie so far","leaders":["Book 1","Book 2"],"shows":true,"labels":["2 votes","2 votes","1 vote"]}},
+  {"in":{"closed":true,"votes":[null,null]},"out":{"result":"Nobody voted this time","leaders":[],"shows":false,"labels":["No votes","No votes"]}},
+  {"in":{"closed":false,"votes":[null,null]},"out":{"result":"No votes yet","leaders":[],"shows":false,"labels":["No votes","No votes"]}},
+  {"in":{"closed":true,"votes":[1200,1]},"out":{"result":"The pick: Book 1","leaders":["Book 1"],"shows":true,"labels":["1,200 votes","1 vote"]}},
+  {"in":{"closed":false,"votes":[1200,1]},"out":{"result":"Book 1 is ahead","leaders":["Book 1"],"shows":true,"labels":["1,200 votes","1 vote"]}}
+]}

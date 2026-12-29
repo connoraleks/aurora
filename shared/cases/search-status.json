@@ -1,0 +1,7 @@
+{"from": "src/domain/search.ts", "cases": [
+  {"in":"reading","out":"Reading now"},
+  {"in":"want_to_read","out":"Want to read"},
+  {"in":"finished","out":"Read"},
+  {"in":"did_not_finish","out":"Didn't finish"},
+  {"in":"borrowed","out":null}
+]}

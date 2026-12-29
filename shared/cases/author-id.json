@@ -1,0 +1,7 @@
+{"from": "src/domain/author-search.ts", "cases": [
+  {"in":"OL23919A","out":true},
+  {"in":"OL23919W","out":false},
+  {"in":"ol23919a","out":false},
+  {"in":"OL1A/../x","out":false},
+  {"in":"","out":false}
+]}

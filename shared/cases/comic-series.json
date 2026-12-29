@@ -1,0 +1,7 @@
+{"from": "src/domain/comics.ts", "cases": [
+  {"in":{"metronSeriesId":"1","name":"Saga (2012)","publisher":"Image Comics","yearBegan":2012,"yearEnd":null,"issueCount":72,"kind":"issue","seriesType":null},"out":{"title":"Saga","line":"Image Comics · 2012– · 72 issues"}},
+  {"in":{"metronSeriesId":"1","name":"Saga (2012)","publisher":"Image Comics","yearBegan":2012,"yearEnd":2012,"issueCount":1,"kind":"issue","seriesType":null},"out":{"title":"Saga","line":"Image Comics · 2012 · 1 issue"}},
+  {"in":{"metronSeriesId":"1","name":"Saga (2012)","publisher":"Image Comics","yearBegan":2012,"yearEnd":2019,"issueCount":1200,"kind":"collected","seriesType":null},"out":{"title":"Saga","line":"Image Comics · 2012–2019 · 1,200 volumes"}},
+  {"in":{"metronSeriesId":"1","name":"Saga (2012)","publisher":null,"yearBegan":null,"yearEnd":null,"issueCount":null,"kind":"issue","seriesType":null},"out":{"title":"Saga","line":""}},
+  {"in":{"metronSeriesId":"1","name":"(2012)","publisher":"Image Comics","yearBegan":2012,"yearEnd":null,"issueCount":0,"kind":"issue","seriesType":null},"out":{"title":"(2012)","line":"Image Comics · 2012– · 0 issues"}}
+]}

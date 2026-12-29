@@ -1,0 +1,3 @@
+{"from": "src/domain/search.ts", "cases": [
+  {"in":{"shown":[["DRACULA","bram stoker"],["Beowulf",null]],"results":[{"title":"Dracula","authors":["Bram Stoker"],"shelf":"reading"},{"title":"Dracula","authors":["Bram Stoker"],"shelf":null},{"title":"Dracula's Guest","authors":["Bram Stoker"],"shelf":"finished"},{"title":"Beowulf","authors":[],"shelf":"finished"}]},"out":["Dracula/null","Dracula's Guest/finished"]}
+]}
