@@ -149,6 +149,9 @@ final class BookPageModel {
     private var reviewCards: [ReviewCard] = []
     private var reviewCardsLoaded: Date?
     private(set) var clubs: [BookClubContext] = []
+    /// Who finished it in how many days and who is reading it now, and your own pages an hour.
+    private var times: [FinishTime] = []
+    private(set) var speeds: [BookSpeed] = []
     private(set) var me: UUID?
     /// The reader's "hide strong language" setting, for friends' reviews.
     private(set) var filterProfanity = true
@@ -163,6 +166,12 @@ final class BookPageModel {
     private var loadedFor: UUID?
 
     var headline: BookPageCopy.Headline? { ratings.flatMap(BookPageCopy.headlineRating) }
+
+    /// Finish times, once it's known which of them is you. None with nobody but you in them.
+    var finishTimes: [FinishTime] {
+        guard let me, times.contains(where: { $0.userId != me }) else { return [] }
+        return times
+    }
 
     /// The "Get a copy" card this phone may show, or nil.
     var copies: GetACopy? { allCopies?.shown(purchaseLinks: purchaseLinks) }
@@ -252,6 +261,13 @@ final class BookPageModel {
         setCards((try? await cards) ?? [], hidden: hidden)
         self.clubs = await clubs
         peopleLoaded = true
+    }
+
+    /// Whenever your library does: finishing the book puts you in the list, and shows your speed.
+    func loadTimes(api: AuroraAPI, bookId: UUID, finished: Bool) async {
+        async let times = api.finishTimes(bookId: bookId)
+        if finished, let fresh = try? await api.myReadingSpeeds(bookId: bookId) { speeds = fresh }
+        if let fresh = try? await times { self.times = fresh }
     }
 
     /// After something changed that this page shows (a rating, a new log): friends and clubs again.

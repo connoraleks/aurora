@@ -41,6 +41,7 @@ final class AudibleLogTests: XCTestCase {
         let fast = "Chapter 2\n10:00 2h 30m left -30:00\n2.0×"
         let place = AudibleLog.place(text: fast, in: book(1, percent: 40, lists: audio)).place
         XCTAssertEqual(place?.positionSeconds, 18000)
+        XCTAssertEqual(place?.speed, 2, "saved with the log, for pages an hour")
     }
 
     func testWithoutALengthTheChapterAndTimeInItPlaceIt() {

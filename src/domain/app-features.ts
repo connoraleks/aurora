@@ -120,6 +120,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "log-note", name: "Add a note to an update" },
     { id: "audible-screenshot", name: "Fill in your place from a screenshot of Audible", instead: "The same, with text read from the picture by Google's on-phone library." },
     { id: "book-status", name: "Set a book to want to read, reading, read or didn't finish" },
+    { id: "finish-times", name: "See how many days a book took you, your friends and your clubs" },
     { id: "finish-date", name: "Set or change the day you finished, or leave it unknown" },
     { id: "already-read", name: "Add a book you read before Book Worms, with no progress needed" },
     { id: "finish-moment", name: "See a moment on the screen when you finish a book" },
@@ -160,6 +161,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
 
   ...area("Stats and goals", "books", [
     { id: "stats", name: "See your streak, your week, your year and your reading time", screens: ["Stats"] },
+    { id: "reading-speed", name: "See your own pages an hour, reading and listening, and your quickest reads" },
     { id: "history", name: "See what you read on any day, and delete an entry", screens: ["Reading history"] },
     {
       id: "books-in-numbers",

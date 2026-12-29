@@ -22,6 +22,12 @@ final class ProgressSyncer {
         self.bookId = bookId
     }
 
+    /// So much of the book was read in so many seconds, by an ordinary page turn or by playing on.
+    /// It goes with the next send, for the reader's own pages an hour.
+    func read(percent: Double, seconds: Double, listening: Bool, speed: Double? = nil) {
+        stretch.read(percent: percent, seconds: seconds, listening: listening, speed: speed)
+    }
+
     /// Call after every location change; it decides whether to send.
     func positionChanged(force: Bool = false) {
         guard let book = library.book(id: bookId), book.shelfEntryId != nil else { return }
@@ -41,11 +47,16 @@ final class ProgressSyncer {
     func setPlace() async throws {
         guard let book = library.book(id: bookId), let shelfEntryId = book.shelfEntryId else { return }
         let percent = book.percent
-        try await api.logProgress(
-            shelfEntryId: shelfEntryId, percent: percent, chapter: book.chapter, page: Self.page(book),
-            positionSeconds: Self.seconds(book), format: Self.format(book), readAlong: stretch.isListened
-        )
-        _ = stretch.taken()
+        let sent = stretch.taken()
+        do {
+            try await api.logProgress(
+                shelfEntryId: shelfEntryId, percent: percent, chapter: book.chapter, page: Self.page(book),
+                positionSeconds: Self.seconds(book), format: Self.format(book), readAlong: sent.isListened, measured: sent.measured
+            )
+        } catch {
+            stretch.add(sent)
+            throw error
+        }
         lastError = nil
         library.update(bookId) {
             $0.lastSyncedPercent = percent
@@ -85,7 +96,7 @@ final class ProgressSyncer {
         Task {
             defer { inFlight = false }
             do {
-                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter, page: page, positionSeconds: seconds, format: format, readAlong: sent.isListened)
+                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter, page: page, positionSeconds: seconds, format: format, readAlong: sent.isListened, measured: sent.measured)
                 lastError = nil
                 library.update(bookId) {
                     $0.lastSyncedPercent = percent
@@ -107,6 +118,16 @@ struct ReadStretch: Equatable {
     private(set) var listened = 0.0
     private(set) var byEye = 0.0
     private var place: Double?
+    /// What was timed on the way, by ear and by eye. A log carries one of them.
+    private var heard = ReadingMeasure()
+    private var seen = ReadingMeasure()
+
+    /// What was timed, to go with the log: the longer of the two, once there's enough of it.
+    var measured: ReadingMeasure.Sent? {
+        let byEar = heard.seconds > seen.seconds
+        let measure = byEar ? heard : seen
+        return measure.isWorthSending ? measure.sent(listening: byEar) : nil
+    }
 
     var isListened: Bool { listened > byEye }
 
@@ -119,15 +140,36 @@ struct ReadStretch: Equatable {
         if isFollowing { listened += gained } else { byEye += gained }
     }
 
-    /// Hands over what there is and starts again from the same place.
+    mutating func read(percent: Double, seconds: Double, listening: Bool, speed: Double? = nil) {
+        if listening {
+            heard.add(percent: percent, seconds: seconds, speed: speed)
+        } else {
+            seen.add(percent: percent, seconds: seconds)
+        }
+    }
+
+    /// Hands over what there is and starts again from the same place. Time that doesn't go with
+    /// this log stays for the next one.
     mutating func taken() -> ReadStretch {
-        defer { (listened, byEye) = (0, 0) }
-        return self
+        var sent = self
+        (listened, byEye) = (0, 0)
+        guard let measured else {
+            (sent.heard, sent.seen) = (ReadingMeasure(), ReadingMeasure())
+            return sent
+        }
+        if measured.listening {
+            (heard, sent.seen) = (ReadingMeasure(), ReadingMeasure())
+        } else {
+            (seen, sent.heard) = (ReadingMeasure(), ReadingMeasure())
+        }
+        return sent
     }
 
     /// A send that failed goes with the next one.
     mutating func add(_ other: ReadStretch) {
         listened += other.listened
         byEye += other.byEye
+        heard.add(other.heard)
+        seen.add(other.seen)
     }
 }

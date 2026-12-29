@@ -24,6 +24,9 @@ enum AudibleLog {
         var chapter: String?
         /// How it was placed, in the words the log sheet uses for its modes.
         var byChapter: Bool
+        /// How fast it was playing, when the screen said. It's saved with the log, for the
+        /// listener's own pages an hour.
+        var speed: Double? = nil
     }
 
     /// Whether the text looks like an audiobook player at all. Anything else (a screenshot of a
@@ -48,7 +51,7 @@ enum AudibleLog {
                     ? Chapters.percent(fromAudio: position, total: total, chapters: chapters)
                     : Chapters.clamp(Double(position) / Double(total) * 100)
                 return (r, Place(percent: p, positionSeconds: position, totalSeconds: total,
-                                 chapter: Chapters.chapter(at: p, in: chapters)?.title, byChapter: false))
+                                 chapter: Chapters.chapter(at: p, in: chapters)?.title, byChapter: false, speed: r.speed))
             }
         }
         if let index = r.chapterIndex, chapters.indices.contains(index) {
@@ -65,7 +68,7 @@ enum AudibleLog {
                 position = Chapters.audio(fromPercent: p, total: audioTotal, chapters: chapters)
             }
             return (r, Place(percent: p, positionSeconds: position, totalSeconds: position != nil ? book.lists.audioSeconds : nil,
-                             chapter: c.title, byChapter: true))
+                             chapter: c.title, byChapter: true, speed: r.speed))
         }
         return (r, nil)
     }
