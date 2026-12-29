@@ -20,7 +20,10 @@ import org.robolectric.RobolectricTestRunner
 /** A phone's key store, as far as the sealed files need one. */
 class TestKeys : Keys {
     var key: SecretKey? = null
-    override fun find(): SecretKey? = key
+
+    /** A phone's takes its time. */
+    var takes = 0L
+    override fun find(): SecretKey? = key.also { Thread.sleep(takes) }
     override fun make(): SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().also { key = it }
 }
 
@@ -58,6 +61,22 @@ class SealedSessionTest {
         assertEquals(Stored.Unread, again.stored.value)
         assertEquals(session, again.loadSession())
         assertEquals(Stored.Session(session), again.stored.value)
+    }
+
+    @Test fun `after signing out nothing brings the old one back, until somebody signs in`() = runTest {
+        val now = sessions()
+        now.saveSession(session)
+        now.out()
+        now.saveSession(session)
+        now.deleteSession()
+        assertNull(now.loadSessionOrNull())
+        assertEquals(Stored.Left, now.stored.value)
+        assertFalse(file.exists())
+        now.signsIn()
+        assertEquals(Stored.Left, now.stored.value)
+        now.saveSession(session.copy(refreshToken = "next"))
+        assertEquals("next", sessions().loadSession().refreshToken)
+        assertEquals("next", (now.stored.value as Stored.Session).session.refreshToken)
     }
 
     @Test fun `saving twice never writes the same bytes`() = runTest {

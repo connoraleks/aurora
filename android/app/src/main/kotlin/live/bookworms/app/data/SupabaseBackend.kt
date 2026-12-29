@@ -122,15 +122,13 @@ class SupabaseBackend(
     /** For what goes on when the screen that asked for it is gone. */
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** The person signed out themselves, so the service didn't end it. True until the next sign-in. */
-    @Volatile private var left = false
-
     override val session: StateFlow<Session> = combine(client.auth.sessionStatus, saved.stored) { status, stored ->
         when {
+            stored == Stored.Left -> Session.SignedOut(ended = false)
             status is SessionStatus.Authenticated -> status.session.shown()
-            status is SessionStatus.NotAuthenticated -> Session.SignedOut(ended = status.isSignOut && !left)
             // Not asked yet, asking again, or no connection to ask: you are who the phone says.
             stored is Stored.Session -> stored.session.shown()
+            status is SessionStatus.NotAuthenticated -> Session.SignedOut(ended = status.isSignOut)
             // Not read yet, or just thrown away: which of the two ways out it was comes next.
             else -> Session.Loading
         }
@@ -149,11 +147,11 @@ class SupabaseBackend(
     }
 
     override suspend fun signIn(email: String, password: String) = asked {
+        saved.signsIn()
         client.auth.signInWith(Email) {
             this.email = email
             this.password = password
         }
-        left = false
     }
 
     override suspend fun sendCode(email: String) = asked {
@@ -164,8 +162,9 @@ class SupabaseBackend(
     }
 
     override suspend fun verify(email: String, code: String) = asked {
+        saved.signsIn()
         client.auth.verifyEmailOtp(OtpType.Email.EMAIL, email = email, token = code)
-        left = false
+        Unit
     }
 
     override suspend fun setPassword(password: String) = asked {
@@ -205,16 +204,15 @@ class SupabaseBackend(
         }
         val code = parts.getQueryParameter("code") ?: return@asked
         if (verifier.loadCodeVerifier() == null) throw BackendError(400, "no_verifier", "This phone didn't ask for that sign-in")
+        saved.signsIn()
         client.auth.exchangeCodeForSession(code)
-        left = false
     }
 
     override suspend fun signOut() {
-        left = true
         val token = (saved.stored.value as? Stored.Session)?.session?.accessToken
-        // The phone forgets first, and all the way: after this nothing can bring the sign-in back.
+        // The phone forgets first, and all the way, also when the screen that asked is gone.
         withContext(NonCancellable) {
-            client.auth.stopAutoRefreshForCurrentSession()
+            saved.out()
             client.auth.clearSession()
         }
         if (token != null) background.launch { giveUp(token) }

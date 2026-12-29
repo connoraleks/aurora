@@ -1,6 +1,10 @@
 package live.bookworms.app.data
 
 import android.net.Uri
+import android.os.Looper
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ProcessLifecycleOwner
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -16,7 +20,10 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -36,6 +43,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 internal const val ME = "11111111-1111-4111-8111-111111111111"
 
@@ -298,6 +306,38 @@ class SupabaseBackendTest {
         assertEquals("local", told.param("scope"))
         assertEquals("Bearer access-1", told.bearer)
         assertEquals("sb_publishable_made_up", told.request.headers["apikey"])
+    }
+
+    /**
+     * The library starts watching for the app to come to the front only once its work on the sign-in
+     * ends, which signing out does. It then finds the app in front, and reads the sign-in again.
+     */
+    @Test fun `the library doesn't sign you back in while you sign out`() {
+        keys.takes = 20
+        val inFront = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        inFront.currentState = Lifecycle.State.STARTED
+        val work = CoroutineScope(Dispatchers.Default).async {
+            repeat(40) {
+                signedIn()
+                service.answer("auth/v1/logout", "")
+                service.answer("/user_books", "[]")
+                // As after the app was closed and opened again.
+                val backend = backend(followsTheApp = true)
+                backend.waitFor { it is Session.SignedIn }
+                backend.library()
+                delay(50)
+                backend.signOut()
+                delay(100)
+                assertEquals("Time ${it + 1}", Session.SignedOut(ended = false), backend.session.value)
+                assertFalse(File(folder.root, "session").exists())
+            }
+        }
+        // The app's own thread goes on meanwhile.
+        while (!work.isCompleted) {
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        inFront.currentState = Lifecycle.State.CREATED
+        runBlocking { work.await() }
     }
 
     @Test fun `signing out is finished when the screen that asked is gone`() = runBlocking {

@@ -104,35 +104,59 @@ class SealedFile(private val file: File, private val keys: Keys) {
 sealed interface Stored {
     data object Unread : Stored
     data object None : Stored
+
+    /** The person signed out themselves. Until somebody signs in. */
+    data object Left : Stored
     data class Session(val session: UserSession) : Stored
 }
 
-/** Keeps the sign-in between launches, sealed. */
+/**
+ * Keeps the sign-in between launches, sealed. Once the person signed [out] it takes and gives
+ * nothing until somebody [signsIn]: whatever Supabase's library was still doing with the old sign-in
+ * (renewing it, reading it again because the app came to the front) would bring it back.
+ */
 class SealedSession(private val file: SealedFile) : SessionManager {
     private val json = Json { ignoreUnknownKeys = true }
     private val known = MutableStateFlow<Stored>(Stored.Unread)
     val stored: StateFlow<Stored> = known.asStateFlow()
+    private val lock = Mutex()
+    private var shut = false
+
+    /** From when this returns, the sign-in is gone. */
+    suspend fun out(): Unit = lock.withLock {
+        shut = true
+        file.delete()
+        known.value = Stored.Left
+    }
+
+    suspend fun signsIn() = lock.withLock { shut = false }
 
     /** Not kept only means signing in again after the app is closed. */
-    override suspend fun saveSession(session: UserSession) {
+    override suspend fun saveSession(session: UserSession): Unit = lock.withLock {
+        if (shut) return
         file.write(json.encodeToString(session))
         known.value = Stored.Session(session)
     }
 
-    override suspend fun loadSession(): UserSession {
+    override suspend fun loadSession(): UserSession = lock.withLock {
+        if (shut) throw NoSessionFoundException()
         val session = file.read()?.let { text ->
             runCatching { json.decodeFromString<UserSession>(text) }.getOrElse {
                 file.delete()
                 null
             }
         }
-        known.value = session?.let(Stored::Session) ?: Stored.None
-        return session ?: throw NoSessionFoundException()
+        if (session != null) known.value = Stored.Session(session) else gone()
+        session ?: throw NoSessionFoundException()
     }
 
-    override suspend fun deleteSession() {
+    override suspend fun deleteSession() = lock.withLock {
         file.delete()
-        known.value = Stored.None
+        gone()
+    }
+
+    private fun gone() {
+        if (known.value != Stored.Left) known.value = Stored.None
     }
 }
 
