@@ -53,16 +53,19 @@ struct ClubRoom: Equatable {
         var middle: SpaceBook?
     }
 
-    /// This week's book in the middle, large, and one on each side of it. The sides are books the
-    /// club has in common, then what is up next, then what it finished. With no book picked, those
-    /// fill the shelf by themselves.
+    /// This week's book in the middle, large, and one on each side of it. Before it stands the one
+    /// the club finished last (`finished` is latest first), whoever logged it. The rest are books
+    /// members have in common, then what is up next, then older ones it finished. With no book
+    /// picked, those fill the shelf by themselves, the last one in the middle.
     static func shelf(current: SpaceBook?, shared: [SpaceBook], upNext: [SpaceBook], finished: [SpaceBook]) -> Shelf {
         var ids = Set(current.map { [$0.id] } ?? [])
         var titles = Set(current.map { [titleKey($0.title)] } ?? [])
+        // Another edition of a book already there is the same book to look at.
+        func isTaken(_ book: SpaceBook) -> Bool { ids.contains(book.id) || titles.contains(titleKey(book.title)) }
+        let last = finished.first { !isTaken($0) }
         var others: [SpaceBook] = []
-        for book in shared + upNext + finished {
-            // Another edition of a book already there is the same book to look at.
-            guard !ids.contains(book.id), !titles.contains(titleKey(book.title)) else { continue }
+        for book in (last.map { [$0] } ?? []) + shared + upNext + finished {
+            guard !isTaken(book) else { continue }
             ids.insert(book.id)
             titles.insert(titleKey(book.title))
             others.append(book)
