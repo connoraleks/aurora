@@ -73,12 +73,11 @@ enum SeriesSearch {
         var found: [String: (name: String, count: Int, entries: [(entry: ShelfEntry, position: Double?)])] = [:]
         for entry in shelf {
             guard let series = SeriesShelf.placement(entry.bookcaseSeries) else { continue }
-            if found[series.key] == nil {
-                order.append(series.key)
-                found[series.key] = (series.name, 0, [])
-            }
-            found[series.key]?.count = max(found[series.key]?.count ?? 0, series.count ?? 0, Int(series.position ?? 0))
-            found[series.key]?.entries.append((entry, series.position))
+            if found[series.key] == nil { order.append(series.key) }
+            var group = found[series.key] ?? (series.name, 0, [])
+            group.count = max(group.count, series.count ?? 0, Int(series.position ?? 0))
+            group.entries.append((entry, series.position))
+            found[series.key] = group
         }
         let all: [SeriesMatch] = order.compactMap { key in
             guard let s = found[key] else { return nil }
