@@ -78,6 +78,8 @@ class AuthorScreenTest {
         page.setContent {
             BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { AuthorScreen(model, adding, opened::add) {} } }
         }
+        // Your books are read from the phone first, which takes a moment of its own.
+        page.waitUntil(5_000) { page.waitForIdle(); shelf.books.value != null && model.state.value.run { answer != null || failed } }
         page.waitForIdle()
     }
 
