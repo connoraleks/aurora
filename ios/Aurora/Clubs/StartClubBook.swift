@@ -17,6 +17,8 @@ struct StartQuestion: View {
     @State private var starting = false
     @State private var error: String?
     @AccessibilityFocusState private var reads: Bool
+    @Environment(\.showsStartQuestion) private var show
+    fileprivate static let anchor = "start-question"
     private let days: ClosedRange<Date>
 
     init(api: AuroraAPI, book: ClubBook, current: String?, onCancel: @escaping () -> Void, onStarted: @escaping () async -> Void) {
@@ -76,7 +78,11 @@ struct StartQuestion: View {
         .sunkenPanel()
         .disabled(starting)
         .errorAlert($error)
-        .onAppear { reads = true }
+        .id(Self.anchor)
+        .onAppear {
+            reads = true
+            show()
+        }
     }
 
     private var finishLabel: some View {
@@ -179,7 +185,32 @@ struct WaitingWinnerRow: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Brings the open question into view: it's taller than the button it takes the place of.
+    @Entry var showsStartQuestion: @MainActor () -> Void = {}
+}
+
+private struct ShowsStartQuestion: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.environment(\.showsStartQuestion) {
+                Task {
+                    // Once the question has its room on the page.
+                    try? await Task.sleep(for: .milliseconds(100))
+                    // Taller than the screen in the largest text: from its first line, then.
+                    Motion.run { proxy.scrollTo(StartQuestion.anchor, anchor: typeSize.isAccessibilitySize ? .top : .center) }
+                }
+            }
+        }
+    }
+}
+
 extension View {
+    /// On a page's scroll view: a `StartQuestion` in it scrolls to where all of it shows.
+    func showsStartQuestion() -> some View { modifier(ShowsStartQuestion()) }
+
     /// A darker panel inside a card, for the one thing to decide in it.
     func sunkenPanel() -> some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)

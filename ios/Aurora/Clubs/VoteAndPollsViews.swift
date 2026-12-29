@@ -110,6 +110,7 @@ struct VoteView: View {
                 if let open { Motion.run { proxy.scrollTo(open.round.id, anchor: .top) } }
             }
         }
+        .showsStartQuestion()
         .onChange(of: open?.round.status) {
             looking = nil
             changing = false

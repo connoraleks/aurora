@@ -81,6 +81,7 @@ struct ClubView: View {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
+        .showsStartQuestion()
         .clubPage(club.flatMap { ClubRoom.theme($0.look) }, cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)

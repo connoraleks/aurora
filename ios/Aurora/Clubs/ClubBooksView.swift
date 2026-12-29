@@ -55,6 +55,7 @@ struct ClubBooksView: View {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
+        .showsStartQuestion()
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Books")
