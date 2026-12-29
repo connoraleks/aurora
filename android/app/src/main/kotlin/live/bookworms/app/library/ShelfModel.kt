@@ -69,6 +69,7 @@ class ShelfModel(
         val fresh = try {
             backend.library()
         } catch (error: BackendError) {
+            loadedAt = null
             val before = now.value
             now.value = if (before is ShelfState.Books) before.copy(old = if (error.isOffline) Old.Offline else Old.Failed) else ShelfState.Failed(error.isOffline)
             return

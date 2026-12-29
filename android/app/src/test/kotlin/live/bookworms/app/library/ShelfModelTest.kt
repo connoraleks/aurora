@@ -197,6 +197,16 @@ class ShelfModelTest {
         assertEquals(3, service.asked.size)
     }
 
+    @Test fun `after a load that failed it asks again at once, however new the books are`() = runBlocking {
+        val model = model().apply { load() }
+        fails(null)
+        model.load(force = true)
+        assertEquals(Old.Offline, (model.state.value as ShelfState.Books).old)
+        service.before = {}
+        model.load()
+        assertEquals(null, (model.state.value as ShelfState.Books).old)
+    }
+
     @Test fun `a load that failed doesn't count`() = runBlocking {
         fails(null)
         val model = model().apply { load() }

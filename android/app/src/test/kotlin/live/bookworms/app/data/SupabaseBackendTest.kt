@@ -13,8 +13,14 @@ import io.ktor.http.headersOf
 import java.io.File
 import java.io.IOException
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import live.bookworms.app.auth.TestKeys
@@ -43,6 +49,9 @@ class PretendService {
 
     val asked = mutableListOf<Asked>()
     var offline = false
+
+    /** A request with this in its line never gets an answer. */
+    var silentOn: String? = null
     private val answers = linkedMapOf<String, Pair<Int, String>>()
 
     /** The answer for every request whose "METHOD path?query" has [part] in it; the latest rule wins. */
@@ -61,6 +70,7 @@ class PretendService {
         val body = request.body.toByteArray().toString(Charsets.ISO_8859_1)
         synchronized(asked) { asked += Asked(request, body) }
         if (offline) throw IOException("no network")
+        if (silentOn?.let { it in line(request) } == true) awaitCancellation()
         val (status, text) = answers.entries.lastOrNull { it.key in line(request) }?.value ?: (404 to """{"message":"no answer for ${line(request)}"}""")
         return respond(text, HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, "application/json"))
     }
@@ -80,14 +90,14 @@ class SupabaseBackendTest {
     private val keys = TestKeys()
     private val opened = mutableListOf<String>()
 
-    private fun backend(): SupabaseBackend = SupabaseBackend(
+    private fun backend(followsTheApp: Boolean = false): SupabaseBackend = SupabaseBackend(
         url = "https://made-up.supabase.co",
         key = "sb_publishable_made_up",
         folder = folder.root,
         keys = keys,
         engine = service.engine,
         open = { opened += it },
-        followsTheApp = false,
+        followsTheApp = followsTheApp,
     )
 
     private suspend fun Backend.waitFor(what: (Session) -> Boolean): Session = withTimeout(5_000) { session.first(what) }
@@ -211,12 +221,12 @@ class SupabaseBackendTest {
 
     // Staying signed in, and signing out
 
-    private fun age() = runBlocking {
-        // An access token that ran out while the app was closed.
+    /** The access token ran out while the app was closed, or has only [left] to go. */
+    private fun age(left: Duration = -5.hours) = runBlocking {
         val file = File(folder.root, "session")
         val sealed = live.bookworms.app.auth.SealedFile(file, keys)
         val json = kotlinx.serialization.json.Json.parseToJsonElement(sealed.read()!!) as kotlinx.serialization.json.JsonObject
-        val old = (Clock.System.now() - 5.hours).toString()
+        val old = (Clock.System.now() + left).toString()
         sealed.write(kotlinx.serialization.json.JsonObject(json + ("expiresAt" to kotlinx.serialization.json.JsonPrimitive(old))).toString())
     }
 
@@ -230,6 +240,20 @@ class SupabaseBackendTest {
         val error = failure { backend.library() } as BackendError
         assertTrue(error.isOffline)
         assertTrue(service.asked("user_books").isEmpty())
+        assertTrue(backend.session.value is Session.SignedIn)
+    }
+
+    /** The library then asks for a new one, again and again, and says nothing until the old one runs out. */
+    @Test fun `a sign-in about to run out, without a connection, is no reason to wait`() = runBlocking {
+        signedIn()
+        age(left = 10.minutes)
+        service.offline = true
+        // As in the app. Without it the library gives up on the sign-in after the first try.
+        val backend = backend(followsTheApp = true)
+        assertEquals(ME, (backend.waitFor { it != Session.Loading } as Session.SignedIn).userId)
+        val error = withTimeout(8_000) { failure { backend.library() } } as BackendError
+        assertTrue(error.isOffline)
+        withTimeout(8_000) { backend.returned(Uri.parse("aurora://auth-callback?code=c")) }
         assertTrue(backend.session.value is Session.SignedIn)
     }
 
@@ -260,9 +284,29 @@ class SupabaseBackendTest {
             backend.signOut()
             assertEquals(Session.SignedOut(ended = false), backend.waitFor { it is Session.SignedOut })
             assertEquals(emptyList<File>(), folder.root.walk().filter { it.isFile }.toList())
-            // Only this phone: your other devices stay signed in.
-            assertEquals("local", service.asked("auth/v1/logout").last().param("scope"))
         }
+    }
+
+    @Test fun `the service is told, for this phone only, and nobody waits for its answer`() = runBlocking {
+        val backend = signedIn()
+        service.silentOn = "auth/v1/logout"
+        withTimeout(2_000) { backend.signOut() }
+        assertFalse(File(folder.root, "session").exists())
+        withTimeout(5_000) { while (service.asked("auth/v1/logout").isEmpty()) delay(5) }
+        val told = service.asked("auth/v1/logout").single()
+        // Your other devices stay signed in.
+        assertEquals("local", told.param("scope"))
+        assertEquals("Bearer access-1", told.bearer)
+        assertEquals("sb_publishable_made_up", told.request.headers["apikey"])
+    }
+
+    @Test fun `signing out is finished when the screen that asked is gone`() = runBlocking {
+        val backend = signedIn()
+        service.silentOn = "auth/v1/logout"
+        launch(start = CoroutineStart.UNDISPATCHED) { backend.signOut() }.cancel()
+        backend.waitFor { it is Session.SignedOut }
+        assertFalse(File(folder.root, "session").exists())
+        assertEquals(Session.SignedOut(ended = false), backend().waitFor { it != Session.Loading })
     }
 
     // Your profile
@@ -366,6 +410,13 @@ class SupabaseBackendTest {
         )
         assertEquals(listOf("c1", "c3"), backend.library().map { it.id })
         assertEquals(0.0, backend.library()[1].percent, 0.0)
+    }
+
+    @Test fun `books that can't be read, all of them, are never an empty library`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/user_books", """[{"id":"c1","status":"reading","updated_at":"2026-12-01","book":null}]""")
+        val error = failure { backend.library() } as BackendError
+        assertFalse(error.isOffline)
     }
 
     @Test fun `an error is never an empty library`() = runBlocking {

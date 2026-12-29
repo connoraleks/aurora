@@ -13,7 +13,7 @@ npx supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,postgr
 npx supabase migration up >/dev/null
 # These are the same on every machine and open nothing but this local copy.
 eval "$(npx supabase status --output env 2>/dev/null | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_KEY)=')"
-export API_URL SECRET_KEY AURORA_SUPABASE_URL="$API_URL" AURORA_SUPABASE_KEY="$PUBLISHABLE_KEY"
+export API_URL PUBLISHABLE_KEY SECRET_KEY AURORA_SUPABASE_URL="$API_URL" AURORA_SUPABASE_KEY="$PUBLISHABLE_KEY"
 [ -z "${ONLY_PREPARE:-}" ] || exec android/gradlew -p android --console=plain -q :app:assembleDebug :phone:assembleDebug
 
 adb wait-for-device

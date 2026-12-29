@@ -3,8 +3,10 @@ package live.bookworms.phone
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -90,7 +92,10 @@ class MainPathTest {
         phone.tap("Library")
         phone.reaches(COUNT)
         phone.closeInBackground()
+        readOnElsewhere("Piranesi", 63.9)
         phone.open()
+        // Not from last time: the app is still signed in, and asked.
+        phone.reaches(By.desc("Piranesi by Susanna Clarke, 63%"))
         phone.reaches(COUNT)
         phone.doesNotSee(OUT_OF_DATE)
 
@@ -99,7 +104,7 @@ class MainPathTest {
         phone.closeInBackground()
         phone.open()
         phone.reaches(OUT_OF_DATE)
-        seesTheirBooks()
+        seesTheirBooks(piranesi = "63%")
         phone.airplaneMode(false)
         phone.until("the network never came back", within = 60_000) { phone.connected() }
 
@@ -113,11 +118,34 @@ class MainPathTest {
     }
 
     /** All four shelves, and what stands under a book on each. */
-    private fun seesTheirBooks() {
+    private fun seesTheirBooks(piranesi: String = "41%") {
         for (words in listOf("Reading now", "Read", "Want to read", "Didn't finish")) {
             phone.reaches(By.text(words))
-            for (book in SHELVES.getValue(words)) phone.reaches(By.desc(book))
+            for (book in SHELVES.getValue(words)) phone.reaches(By.desc(book.replace("41%", piranesi)))
         }
+    }
+
+    /** As when they read on their iPhone: this phone isn't told. */
+    private fun readOnElsewhere(title: String, percent: Double) {
+        val session = JSONObject(asks("POST", "auth/v1/token?grant_type=password", JSONObject(mapOf("email" to told.getString("email"), "password" to told.getString("password")))))
+        val token = session.getString("access_token")
+        val book = JSONArray(asks("GET", "rest/v1/user_books?select=id,book:books!inner(title)&book.title=eq.$title&user_id=eq.${told.getString("userId")}", token = token))
+        asks("PATCH", "rest/v1/user_books?id=eq.${book.getJSONObject(0).getString("id")}", JSONObject(mapOf("progress_percent" to percent)), token)
+    }
+
+    /** Asks the local Supabase, past the app. */
+    private fun asks(method: String, path: String, body: JSONObject? = null, token: String? = null): String {
+        val line = URL("http://${Tunnel.COMPUTER}:${Phone.SUPABASE}/$path").openConnection() as HttpURLConnection
+        line.requestMethod = method
+        line.setRequestProperty("apikey", checkNotNull(told.getString("key")))
+        if (token != null) line.setRequestProperty("Authorization", "Bearer $token")
+        if (body != null) {
+            line.setRequestProperty("Content-Type", "application/json")
+            line.doOutput = true
+            line.outputStream.use { it.write(body.toString().toByteArray()) }
+        }
+        check(line.responseCode < 300) { "$method $path: ${line.responseCode} ${line.errorStream?.reader()?.readText()}" }
+        return line.inputStream.reader().readText()
     }
 
     private fun signOut() {

@@ -8,7 +8,6 @@ import io.github.jan.supabase.annotations.SupabaseExperimental
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.FlowType
 import io.github.jan.supabase.auth.OtpType
-import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Apple
 import io.github.jan.supabase.auth.providers.Google
@@ -32,8 +31,10 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -41,11 +42,14 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -115,6 +119,9 @@ class SupabaseBackend(
         install(Postgrest)
     }
 
+    /** For what goes on when the screen that asked for it is gone. */
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     /** The person signed out themselves, so the service didn't end it. True until the next sign-in. */
     @Volatile private var left = false
 
@@ -127,7 +134,7 @@ class SupabaseBackend(
             // Not read yet, or just thrown away: which of the two ways out it was comes next.
             else -> Session.Loading
         }
-    }.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, Session.Loading)
+    }.stateIn(background, SharingStarted.Eagerly, Session.Loading)
 
     private fun UserSession.shown(): Session {
         val user = user ?: return Session.SignedOut()
@@ -187,7 +194,7 @@ class SupabaseBackend(
 
     override suspend fun returned(link: Uri) = asked {
         if (link.scheme != SCHEME || link.host != HOST) return@asked
-        client.auth.awaitInitialization()
+        settled()
         if (session.value is Session.SignedIn) return@asked
         // The service puts an error after ? or after #.
         val parts = Uri.parse("$SCHEME://$HOST?" + listOfNotNull(link.encodedQuery, link.encodedFragment).joinToString("&"))
@@ -204,16 +211,26 @@ class SupabaseBackend(
 
     override suspend fun signOut() {
         left = true
-        // Only this phone, as on the website. Without a connection the phone still forgets you.
-        withTimeoutOrNull(5.seconds) {
-            try {
-                client.auth.signOut(SignOutScope.LOCAL)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-            }
+        val token = (saved.stored.value as? Stored.Session)?.session?.accessToken
+        // The phone forgets first, and all the way: after this nothing can bring the sign-in back.
+        withContext(NonCancellable) {
+            client.auth.stopAutoRefreshForCurrentSession()
+            client.auth.clearSession()
         }
-        client.auth.clearSession()
+        if (token != null) background.launch { giveUp(token) }
+    }
+
+    /** Tells the service this sign-in is over, only this phone's, as on the website. Without a connection it just runs out. */
+    private suspend fun giveUp(token: String) {
+        try {
+            nobody.httpClient.post("$url/auth/v1/logout?scope=local") {
+                header("apikey", key)
+                header(HttpHeaders.Authorization, "Bearer $token")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     // Your profile
@@ -275,7 +292,10 @@ class SupabaseBackend(
             filter { eq("user_id", me) }
             order("updated_at", Order.DESCENDING)
         }
-        rows(answer.data).mapNotNull(::orNothing)
+        val rows = rows(answer.data)
+        val books = rows.mapNotNull<_, ShelfRow>(::orNothing)
+        if (books.isEmpty() && rows.isNotEmpty()) throw BackendError(200, "unreadable", "No book could be read")
+        books
     }
 
     override suspend fun look(): Look = signedIn { me ->
@@ -299,9 +319,17 @@ class SupabaseBackend(
     /** One row this version can't read is left out, and the others stay. */
     private inline fun <reified T> orNothing(row: JsonElement): T? = runCatching { json.decodeFromJsonElement<T>(row) }.getOrNull()
 
+    /**
+     * Until it's known who is signed in, but only for so long. When the sign-in is about to run out
+     * and there's no connection, the library tries for minutes before it says anything.
+     */
+    private suspend fun settled() {
+        withTimeoutOrNull(5.seconds) { client.auth.awaitInitialization() }
+    }
+
     /** Asks as the person signed in, once that is known. */
     private suspend fun <T> signedIn(work: suspend (me: String) -> T): T = asked {
-        client.auth.awaitInitialization()
+        settled()
         val now = client.auth.currentSessionOrNull()?.user?.id ?: throw BackendError(null, "no_session", "The sign-in couldn't be renewed yet")
         work(now)
     }

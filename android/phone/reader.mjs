@@ -4,8 +4,8 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-const { API_URL: api, SECRET_KEY: key } = process.env;
-if (!api || !key) throw new Error("API_URL and SECRET_KEY are not set. Run android/phone-test.sh.");
+const { API_URL: api, PUBLISHABLE_KEY: publishable, SECRET_KEY: key } = process.env;
+if (!api || !publishable || !key) throw new Error("API_URL, PUBLISHABLE_KEY and SECRET_KEY are not set. Run android/phone-test.sh.");
 
 async function ask(path, method, body, headers = {}) {
   const picture = body instanceof Buffer;
@@ -55,5 +55,5 @@ await add("user_books", [
   own("Ulysses", { status: "did_not_finish", progress_percent: 12 }),
 ]);
 
-const args = { email, password, userId: id };
+const args = { email, password, userId: id, key: publishable };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));
