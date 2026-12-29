@@ -41,7 +41,6 @@ import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
 import live.bookworms.rules.TextChapter
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -59,13 +58,13 @@ class LogSheetTest {
     private val service = FakeBackend().apply { books = listOf(row("Piranesi", percent = 41.0, id = "c1").copy(format = "physical", totalPages = 272)) }
     private val notes = Notes()
     private val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
-    private val actions = BookActions(service, shelf, notes) { "2026-12-29" }
+    private val actions = BookActions(service, shelf, notes, timed = { ended += it }) { "2026-12-29" }
     private var open by mutableStateOf(true)
-    private var saved = 0
+    private val ended = mutableListOf<String>()
     private val turns by lazy { StateRestorationTester(page) }
 
     private fun show(timed: Timed? = null) {
-        turns.setContent { BookWormsTheme { if (open) LogSheet(service.books[0], { service.chapters("book-c1") }, actions, { open = false }, timed) { saved++ } } }
+        turns.setContent { BookWormsTheme { if (open) LogSheet(service.books[0], { service.chapters("book-c1") }, actions, { open = false }, timed) } }
         page.waitUntil(5_000) { page.onAllNodes(hasText("Log progress")).fetchSemanticsNodes().isNotEmpty() }
         page.waitForIdle()
     }
@@ -89,7 +88,7 @@ class LogSheetTest {
         button("Save").performClick()
         closes()
         assertEquals(listOf(NewLog("physical", 50.0, page = 136)), service.logged)
-        assertEquals(1, saved)
+        assertEquals("Nothing was timed", emptyList<String>(), ended)
         assertNull("A log says nothing, as on the iPhone", notes.now.value)
     }
 
@@ -225,7 +224,7 @@ class LogSheetTest {
         turns.emulateSavedInstanceStateRestore()
         page.waitForIdle()
         page.onNode(hasSetTextAction() and hasText("136")).assertExists()
-        assertFalse(saved > 0)
+        assertEquals(emptyList<NewLog>(), service.logged)
     }
 
     // Other ways
@@ -264,6 +263,27 @@ class LogSheetTest {
         show(Timed(25))
         page.onNode(hasSetTextAction() and hasText("25")).performScrollTo().assertIsDisplayed()
         page.onNodeWithText("Saving ends the timer. Change the time if you stepped away.").performScrollTo().assertIsDisplayed()
+        field("Page you're on").performScrollTo().performTextInput("136")
+        button("Save").performClick()
+        closes()
+        assertEquals(25, service.logged.single().minutes)
+        assertEquals("Saving ends the timer", listOf("c1"), ended)
+    }
+
+    @Test fun `finishing ends the timer too`() {
+        show(Timed(25))
+        button("I finished the book").performScrollTo().performClick()
+        closes()
+        assertEquals(25, service.logged.single().minutes)
+        assertEquals(listOf("c1"), ended)
+    }
+
+    @Test fun `a log that didn't save leaves the timer`() {
+        service.before = { if (it.startsWith("saveLog")) throw BackendError(500, "", "") }
+        show(Timed(25))
+        button("I finished the book").performScrollTo().performClick()
+        appears("Couldn't save. Something went wrong on our end. Try again in a moment.")
+        assertEquals(emptyList<String>(), ended)
     }
 
     // How it stands

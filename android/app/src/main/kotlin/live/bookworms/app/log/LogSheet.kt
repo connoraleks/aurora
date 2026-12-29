@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.io.Serializable
 import live.bookworms.app.R
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ChapterLists
@@ -48,15 +49,15 @@ import live.bookworms.rules.LogMode
 import live.bookworms.rules.ReadingTimer
 
 /** The reading timer's time for a log: null [minutes] when nothing worth counting was timed. */
-data class Timed(val minutes: Int?)
+data class Timed(val minutes: Int?) : Serializable
 
 /**
  * Logs where you are in a book, however you read it (LogProgressSheet on the iPhone). [chapters]
- * asks for the book's, which come while you type. [timed] when the timer is on this book: [saved]
- * then ends it. The sheet goes once the database has the log, and else keeps all you typed.
+ * asks for the book's, which come while you type. [timed] when the timer is on this book, which
+ * ends it. The sheet goes once the database has the log, and else keeps all you typed.
  */
 @Composable
-fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookActions, close: () -> Unit, timed: Timed? = null, saved: () -> Unit = {}) {
+fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookActions, close: () -> Unit, timed: Timed? = null) {
     val form = rememberSaveable(saver = LogForm.saver(row, timed?.minutes, timed != null)) { LogForm(row, timed?.minutes, timed != null) }
     val saving = viewModel(key = "log ${row.id}") { Saving() }
     LaunchedEffect(form) {
@@ -67,11 +68,7 @@ fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookA
         }
     }
     LaunchedEffect(saving.answer) {
-        when (val answer = saving.answer) {
-            is Outcome.Failed -> form.failed(answer.words)
-            Outcome.Saved -> saved()
-            else -> {}
-        }
+        (saving.answer as? Outcome.Failed)?.let { form.failed(it.words) }
     }
     AppSheet(
         "Log progress",
@@ -80,7 +77,7 @@ fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookA
             close()
         },
         unsaved = form.unsaved, done = saving.answer == Outcome.Saved,
-        action = SheetAction("Save", saving.busy) { form.log()?.let { log -> saving.run { actions.log(row, log) } } },
+        action = SheetAction("Save", saving.busy) { form.log()?.let { log -> saving.run { actions.log(row, log, ends = form.timing) } } },
     ) {
         fun wrong(vararg fields: LogField) = form.wrong?.takeIf { it.field in fields }?.words
 
@@ -106,7 +103,7 @@ fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookA
         if (row.status != "finished") {
             FormPart("Marks it read today. No page or time needed.") {
                 PillButton(
-                    "I finished the book", { form.finish()?.let { last -> saving.run { actions.finishToday(row, last.note, last.minutes, last.format) } } },
+                    "I finished the book", { form.finish()?.let { last -> saving.run { actions.finishToday(row, last.note, last.minutes, last.format, ends = form.timing) } } },
                     Modifier.fillMaxWidth(), PillKind.Secondary, enabled = !saving.busy, icon = { TextIcon(R.drawable.check, 20.dp, Theme.colors.ink) },
                 )
             }

@@ -12,19 +12,32 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
@@ -43,6 +56,9 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.timer.StoppedLog
+import live.bookworms.app.timer.TimerBar
+import live.bookworms.app.timer.TimerModel
 
 /** From this wide the tabs stand at the side: an open foldable, a tablet, a phone on its side. */
 private val Wide = 600.dp
@@ -55,15 +71,26 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val direction = LocalLayoutDirection.current
     val start = bars.calculateStartPadding(direction)
     val end = bars.calculateEndPadding(direction)
+    // Your books, all that changes them, and the reading timer, for every page.
+    val shelf = viewModel(account) { ShelfModel(backend, copies, account.userId) }
+    val timer = viewModel(account) { TimerModel(backend, Notes()) }
+    val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, timed = timer::logged) }
+    // It runs on the account, so it's asked for whenever the app comes back.
+    val life = LocalLifecycleOwner.current
+    LaunchedEffect(timer, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { timer.refresh() } }
+    val timed by timer.now.collectAsStateWithLifecycle()
+    var stopped by rememberSaveable { mutableStateOf<Stopped?>(null) }
+
+    val foot = bars.calculateBottomPadding() + if (wide) 0.dp else BarHeight + 6.dp
+    // The timer's height grows with the text.
+    val density = LocalDensity.current
+    var timerHeight by remember { mutableStateOf(0.dp) }
     val room = PaddingValues(
         start = start + if (wide) 14.dp + RailWidth + 20.dp else 20.dp,
         top = bars.calculateTopPadding(),
         end = end + if (wide) 28.dp else 20.dp,
-        bottom = bars.calculateBottomPadding() + if (wide) 0.dp else BarHeight + 6.dp,
+        bottom = foot + if (timed == null) 0.dp else timerHeight + 10.dp,
     )
-    // Your books, and all that changes them, for every page.
-    val shelf = viewModel(account) { ShelfModel(backend, copies, account.userId) }
-    val actions = viewModel(account) { BookActions(backend, shelf, Notes()) }
     Box(Modifier.page()) {
         CompositionLocalProvider(LocalPageRoom provides room) {
             Pages(account, places, first = { tab ->
@@ -76,7 +103,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                 }
             }) { opened ->
                 when (opened) {
-                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) })
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) })
                     is ChaptersKey -> {}
                 }
             }
@@ -86,14 +113,18 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         } else {
             TabBar(places.tab, places::select, Modifier.align(Alignment.BottomCenter).padding(start = start + 16.dp, end = end + 16.dp, bottom = bars.calculateBottomPadding() + 6.dp))
         }
-        NotePill(
-            actions.notes,
-            Modifier.align(Alignment.BottomCenter).padding(
-                start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction), bottom = room.calculateBottomPadding() + 12.dp,
-            ).widthIn(max = 480.dp),
-        )
+        // Both over the middle of the page.
+        val middle = Modifier.align(Alignment.BottomCenter).padding(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction))
+        TimerBar(timer, { id, minutes -> stopped = Stopped(id, minutes) }, middle.padding(bottom = foot + 10.dp).onSizeChanged { timerHeight = with(density) { it.height.toDp() } })
+        NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))
+    }
+    stopped?.let { (id, minutes) ->
+        CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }
 }
+
+/** The timer was stopped, and its [minutes] wait to be logged. */
+private data class Stopped(val shelfId: String, val minutes: Int?) : Serializable
 
 /**
  * The open tab's pages lie on Home's, because that's where Back leads. So a swipe back shows Home

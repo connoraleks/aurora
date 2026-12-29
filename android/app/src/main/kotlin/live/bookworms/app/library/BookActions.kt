@@ -46,6 +46,8 @@ class BookActions(
     val notes: Notes,
     /** What you chose to see when you finish a book. */
     private val style: () -> FinishMoment = { FinishMoment.Stamp },
+    /** A log took the reading timer's time with it. */
+    private val timed: (shelfId: String) -> Unit = {},
     private val today: () -> String = { LocalDate.now().toString() },
 ) : ViewModel() {
     private val saving = mutableSetOf<String>()
@@ -70,10 +72,10 @@ class BookActions(
 
     /**
      * Finished just now: the last stretch counts as read today. How you read the book stays as it
-     * is, or unknown, unless you picked [format] on the way.
+     * is, or unknown, unless you picked [format] on the way. [ends] the reading timer, as in [log].
      */
-    suspend fun finishToday(row: ShelfRow, note: String? = null, minutes: Int? = null, format: Format? = null): Outcome =
-        log(row, NewLog(format?.key ?: row.format ?: Format.Physical.key, 100.0, note = note, minutes = minutes, copy = format?.let { NewLog.Copy() }))
+    suspend fun finishToday(row: ShelfRow, note: String? = null, minutes: Int? = null, format: Format? = null, ends: Boolean = false): Outcome =
+        log(row, NewLog(format?.key ?: row.format ?: Format.Physical.key, 100.0, note = note, minutes = minutes, copy = format?.let { NewLog.Copy() }), ends)
 
     /** Read before, on [day] (YYYY-MM-DD) or on one you don't remember. Also changes the day of a finished book. */
     suspend fun finishEarlier(row: ShelfRow, day: String?): Outcome = change(row, "earlier") {
@@ -88,7 +90,8 @@ class BookActions(
 
     // Logging
 
-    suspend fun log(row: ShelfRow, log: NewLog): Outcome = change(row, "log") {
+    /** With [ends] the log was filled in from the reading timer, which is over once it's saved. */
+    suspend fun log(row: ShelfRow, log: NewLog, ends: Boolean = false): Outcome = change(row, "log", told = { if (ends) timed(row.id) }) {
         val before = unsure[row.id]
         if (before != null) {
             val there = try {

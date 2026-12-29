@@ -299,16 +299,19 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun pauseTimer() {
         ask("pauseTimer")
         timer = timer?.copy(pausedAt = now)
+        after("pauseTimer")
     }
 
     override suspend fun resumeTimer() {
         ask("resumeTimer")
         timer = timer?.copy(pausedAt = null)
+        after("resumeTimer")
     }
 
     override suspend fun discardTimer() {
         ask("discardTimer")
         timer = null
+        after("discardTimer")
     }
 
     override suspend fun finishMoment(): String? {

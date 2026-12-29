@@ -12,22 +12,23 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import java.io.File
+import java.time.Instant
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRatings
@@ -46,6 +47,7 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
 import org.junit.Assert.assertEquals
@@ -90,10 +92,11 @@ class BookPageTest {
 
     private fun show(bookId: String = "book-c1", waitFor: String = "Piranesi") {
         val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
-        val actions = BookActions(service, shelf, notes) { "2026-12-29" }
+        val timer = TimerModel(service, notes) { Instant.parse(service.now) }
+        val actions = BookActions(service, shelf, notes, timed = timer::logged) { "2026-12-29" }
         val model = BookModel(service, shelf, bookId)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, opened::add, back = { left++ }, leave = { left++ }) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, timer, opened::add, back = { left++ }, leave = { left++ }) } }
         }
         appears(waitFor)
     }

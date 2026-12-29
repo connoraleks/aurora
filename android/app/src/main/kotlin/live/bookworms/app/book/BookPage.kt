@@ -70,8 +70,10 @@ import live.bookworms.app.design.rememberGlow
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.log.LogSheet
+import live.bookworms.app.log.Timed
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.OpenedPage
+import live.bookworms.app.timer.TimerModel
 
 /** What lies over a book's page. */
 private enum class Over { Log, FinishDate, Review, Details, Remove }
@@ -101,7 +103,7 @@ private class Doing(private val scope: CoroutineScope, private val say: (String)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookPage(model: BookModel, actions: BookActions, open: (OpenedPage) -> Unit, back: () -> Unit, leave: () -> Unit) {
+fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (OpenedPage) -> Unit, back: () -> Unit, leave: () -> Unit) {
     val now by model.state.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.shown() } }
@@ -154,7 +156,7 @@ fun BookPage(model: BookModel, actions: BookActions, open: (OpenedPage) -> Unit,
                             BookState.Page.Loading -> CircularProgressIndicator(Modifier.padding(top = 60.dp).size(32.dp).semantics { contentDescription = "Looking for it in your library" }, color = Theme.colors.inkMuted)
                             BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
                             BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
-                            BookState.Page.Shown -> Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, doing, { over = it }) { scope.launch { model.reload() } }
+                            BookState.Page.Shown -> Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, timer, doing, { over = it }) { scope.launch { model.reload() } }
                         }
                     }
                 }
@@ -166,7 +168,11 @@ fun BookPage(model: BookModel, actions: BookActions, open: (OpenedPage) -> Unit,
 
     state.copy?.let { copy ->
         when (over) {
-            Over.Log -> LogSheet(copy, { model.chapters() }, actions, { over = null })
+            Over.Log -> {
+                // As it was when the sheet opened.
+                val timed by rememberSaveable { mutableStateOf(timer.now.value?.takeIf { it.shelfId == copy.id }?.let { Timed(timer.minutes(copy.id)) }) }
+                LogSheet(copy, { model.chapters() }, actions, { over = null }, timed)
+            }
             Over.Remove -> Question(
                 "Remove this book from your library?", "Remove", { doing.run { actions.remove(copy) } },
                 message = "Its progress history, rating and review go too.",
@@ -184,11 +190,13 @@ private val BAR = 56.dp
 @Composable
 private fun Cards(
     state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
-    actions: BookActions, doing: Doing, open: (Over) -> Unit, again: () -> Unit,
+    actions: BookActions, timer: TimerModel, doing: Doing, open: (Over) -> Unit, again: () -> Unit,
 ) {
     var summary by rememberSaveable { mutableStateOf(false) }
     var readers by rememberSaveable { mutableStateOf(false) }
     val folds = Folds(summary, readers, { summary = !summary }, { readers = !readers })
+
+    val timed by timer.now.collectAsStateWithLifecycle()
 
     // The rating beside the title leads to what readers say, further down.
     val scope = rememberCoroutineScope()
@@ -213,6 +221,7 @@ private fun Cards(
                     finishToday = { doing.finish { actions.finishToday(copy) } },
                     log = { open(Over.Log) },
                     finishEarlier = { open(Over.FinishDate) },
+                    startTimer = if (timed?.shelfId == copy.id) null else ({ scope.launch { timer.start(copy) } }),
                 ),
                 doing.finishing,
             )

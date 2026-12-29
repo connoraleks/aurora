@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,7 @@ import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.ProgressLine
+import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.reaching
@@ -52,6 +54,7 @@ import live.bookworms.rules.Days
 import live.bookworms.rules.Estimates
 import live.bookworms.rules.Format
 import live.bookworms.rules.Percent
+import live.bookworms.rules.ReadingTimer
 
 /** What a book's page can do with your copy. */
 internal class BookMoves(
@@ -60,6 +63,8 @@ internal class BookMoves(
     val log: () -> Unit,
     /** Asks for the day it was read. */
     val finishEarlier: () -> Unit,
+    /** Null while the timer is on this book: it's over the tabs then. */
+    val startTimer: (() -> Unit)?,
 )
 
 /** Where you are with the book, and what comes next. [finishing] while that's being saved. */
@@ -214,12 +219,16 @@ private fun statusChoices(status: String, issue: Boolean, moves: BookMoves): Lis
 
 /** The two next steps. A book you're done with has none: its status leads back to reading it. */
 @Composable
-private fun Buttons(state: BookState, copy: ShelfRow, moves: BookMoves, finishing: Boolean) {
+private fun ColumnScope.Buttons(state: BookState, copy: ShelfRow, moves: BookMoves, finishing: Boolean) {
     val finish = if (state.isIssue) "I read it" else "I finished it"
     when (copy.status) {
         "reading" -> Beside(equal = true) {
             PillButton("Log progress", moves.log)
             PillButton(finish, moves.finishToday, kind = PillKind.Secondary, working = finishing)
+        }.also {
+            if (!state.isIssue && moves.startTimer != null) {
+                SmallPill(ReadingTimer.Words.START, moves.startTimer, Modifier.align(Alignment.CenterHorizontally), R.drawable.timer)
+            }
         }
         "want_to_read" -> Beside(equal = true) {
             // Most issues are read in one sitting.

@@ -18,6 +18,7 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadingStats
+import live.bookworms.app.data.RunningTimer
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.ShelfRow
@@ -74,6 +75,13 @@ class BookPagePictures {
         have("reading", 41.8) { it.copy(startedOn = "2026-12-20") }
         log(41.8 to 112, 30.0 to 82)
         draw("book-reading", "About this book")
+    }
+
+    @Test fun `while it's timed`() {
+        have("reading", 41.8) { it.copy(startedOn = "2026-12-20") }
+        log(41.8 to 112, 30.0 to 82)
+        service.timer = RunningTimer("c1", "book-c1", "The Lantern Keeper", "Mara Ellison", "2026-12-29T10:00:00Z", "2026-12-29T10:24:07Z", 0)
+        draw("book-timed", "About this book")
     }
 
     @Test fun `the rest of the page, with what readers say open`() {
