@@ -1,6 +1,8 @@
 package live.bookworms.app.design
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -27,6 +29,9 @@ fun Context.openLink(address: String): Boolean = start(Intent(Intent.ACTION_VIEW
 
 /** Android's own sheet to send [words] with. */
 fun Context.shareWords(words: String): Boolean = start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words), null))
+
+/** Puts [words] where they can be pasted. */
+fun Context.copyWords(words: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, words))
 
 private fun Context.start(intent: Intent): Boolean = try {
     startActivity(intent)

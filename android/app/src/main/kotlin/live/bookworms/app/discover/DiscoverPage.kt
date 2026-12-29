@@ -42,6 +42,9 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
+import live.bookworms.app.pick.PickVoteCallout
+import live.bookworms.app.pick.PickVoteModel
+import live.bookworms.app.pick.votes
 import live.bookworms.app.shell.LongPage
 import live.bookworms.app.shell.Tab.Library
 import live.bookworms.rules.Discovery
@@ -64,19 +67,25 @@ private const val SOURCES = "Ratings and popular books come from Open Library. F
 /**
  * Discover (DiscoverSection on the iPhone): books for you, each saying why, narrowed to a genre or a
  * length if you like. The Library shows it under its own [head]. Opened from a genre it has a way [back].
+ * With [votes] it offers to [ask] friends, while you look around and don't narrow it down.
  */
 @Composable
-fun DiscoverPage(model: DiscoverModel, doors: SuggestionDoors, back: (() -> Unit)?, scroll: LazyListState = rememberLazyListState(), head: (@Composable () -> Unit)? = null) {
+fun DiscoverPage(
+    model: DiscoverModel, doors: SuggestionDoors, back: (() -> Unit)?, scroll: LazyListState = rememberLazyListState(), head: (@Composable () -> Unit)? = null,
+    votes: PickVoteModel? = null, ask: () -> Unit = {},
+) {
     Shown(model.list)
     val (genre, length) = model.filter.collectAsStateWithLifecycle().value
     var filtering by rememberSaveable { mutableStateOf(false) }
     var tuning by rememberSaveable { mutableStateOf(false) }
     var sources by rememberSaveable { mutableStateOf(false) }
     val large = Theme.largeText
+    val vote = votes?.let { votes(it) }?.takeIf { it.known && genre == null && length == null }
     WithMoves(model.list, doors) { moves ->
         LongPage(back, "Discover", if (back == null) Dp.Infinity else 900.dp, scroll, again = { model.list.load().join() }) { width ->
             if (head != null) item("head") { head() }
             item("toolbar") { Toolbar(genre, length, model::narrow, { filtering = true }, { tuning = true }, doors.awards) { sources = true } }
+            if (vote != null) item("vote") { PickVoteCallout(vote, ask) }
             val rows = moves.now.rows
             when {
                 rows == null -> item("waiting") { if (moves.now.failed) NoSuggestions { model.list.load() } else OnTheirWay("Finding books…") }

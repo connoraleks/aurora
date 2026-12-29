@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import io.github.jan.supabase.postgrest.from
 import java.io.File
 import kotlinx.coroutines.flow.map
@@ -50,6 +51,7 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
+import live.bookworms.app.pick.PickVoteModel
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Suggestion
@@ -84,7 +86,7 @@ class DiscoverPageTest {
     private var finds = 0
     private var awards = 0
     private val notes = Notes()
-    private val doors = SuggestionDoors(opened::add, alike::add, { finds++ }, { awards++ })
+    private val doors = SuggestionDoors(opened::add, alike::add, find = { finds++ }) { awards++ }
     private val parts by lazy {
         val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
         val shelf = ShelfModel(service, copies, ME)
@@ -248,6 +250,23 @@ class DiscoverPageTest {
         button("All awards").performClick()
         assertEquals(2, awards)
         card("Winner 9").assertExists()
+    }
+
+    @Test fun `friends can be asked, but not while you narrow it down`() {
+        var asks = 0
+        val model = DiscoverModel(service, parts)
+        service.before = { if (it == "pickVote") throw BackendError(500, "", "") }
+        val votes = PickVoteModel(service)
+        put { DiscoverPage(model, doors, null, votes = votes) { asks++ } }
+        appears("Picked for you")
+        button("Ask friends").assertDoesNotExist()
+        service.before = {}
+        page.activityRule.scenario.moveToState(Lifecycle.State.CREATED).moveToState(Lifecycle.State.RESUMED)
+        appears("Ask friends")
+        button("Ask friends").performClick()
+        assertEquals(1, asks)
+        page.runOnUiThread { model.narrow("horror", null) }
+        goes("Ask friends")
     }
 
     @Test fun `where they come from`() {

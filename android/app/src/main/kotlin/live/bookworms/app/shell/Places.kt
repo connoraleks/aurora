@@ -70,6 +70,11 @@ data class AwardKey(val slug: String, val name: String, val category: String? = 
     constructor(award: BookDetails.Award) : this(award.award, award.name, award.category, award.year / 10 * 10)
 }
 
+/** The vote on what you read next. */
+@Serializable
+@SerialName("pick")
+data object PickVoteKey : OpenedPage
+
 /**
  * Where you are in the app: the open tab, and the pages opened on each. They come back after the
  * phone closed the app, for the account that was on them and nobody else.

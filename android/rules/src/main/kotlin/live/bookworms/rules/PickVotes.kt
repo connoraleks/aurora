@@ -44,6 +44,9 @@ object PickVotes {
 
     fun address(code: String): String = "bookworms.live/pick/$code"
 
+    /** What friends are asked. */
+    fun heading(name: String): String = "What should $name read next?"
+
     fun showsCounts(books: List<PickVoteBook>): Boolean = books.any { it.votes != null }
 
     /** The book or books ahead. None while nobody has voted. */

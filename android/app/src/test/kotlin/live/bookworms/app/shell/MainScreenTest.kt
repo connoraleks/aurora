@@ -69,7 +69,7 @@ class MainScreenTest {
     private fun tab(name: String) = page.onNode(isTab and (hasText(name) or hasContentDescription(name)))
     private fun heading(name: String) = page.onNode(isHeading() and hasText(name))
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name) and !isTab)
-    private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
+    private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words) or hasContentDescription(words)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun `every tab has its heading, and says what will be there`() {
         show()
@@ -246,6 +246,27 @@ class MainScreenTest {
         button("Won the Pulitzer Prize for Fiction, 2025").performScrollTo().performClick()
         page.waitUntil(5_000) { page.waitForIdle(); "award pulitzer fiction years 2020" in service.asked }
         heading("Pulitzer Prize").assertIsDisplayed()
+    }
+
+    @Test fun `a vote started from Discover is told of there`() {
+        service.books = listOf(row("Salt", "want_to_read"), row("Harbor", "want_to_read"))
+        service.rows = listOf(SuggestionRow("x", "New for you", items = listOf(suggested("Reef"))))
+        show()
+        tab("Library").performClick()
+        button("Discover").performClick()
+        appears("Ask friends")
+        button("Ask friends").performClick()
+        for (title in listOf("Salt", "Harbor")) {
+            appears("Add a book")
+            page.onNodeWithContentDescription("Add a book").performClick()
+            appears("$title, Ana Writer")
+            page.onNodeWithContentDescription("$title, Ana Writer").performClick()
+            appears("Remove $title")
+        }
+        button("Get the link").performScrollTo().performClick()
+        appears("Share the link")
+        page.onNodeWithContentDescription("Back").performClick()
+        appears("See the vote")
     }
 
     @Test fun `Search's way to Discover`() {

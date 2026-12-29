@@ -12,6 +12,9 @@ object WebLinks {
 
     fun openLibraryAuthor(key: String): String = "https://openlibrary.org/authors/$key"
 
+    /** Where friends vote. */
+    fun pickVote(code: String): String = "https://${PickVotes.address(code)}"
+
     /** As JavaScript's encodeURIComponent does it. */
     private fun part(words: String): String = URLEncoder.encode(words, "UTF-8")
         .replace("+", "%20").replace("%21", "!").replace("%27", "'").replace("%28", "(").replace("%29", ")").replace("%7E", "~")

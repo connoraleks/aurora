@@ -79,6 +79,8 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.pick.PickVoteModel
+import live.bookworms.app.pick.PickVotePage
 import live.bookworms.app.search.SearchDoors
 import live.bookworms.app.search.SearchModel
 import live.bookworms.app.search.SearchScreen
@@ -108,6 +110,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, SeenSuggestions(copies, account.userId), actions.notes) }
     val discover = viewModel(account) { DiscoverModel(backend, parts) }
+    val vote = viewModel(account) { PickVoteModel(backend) }
     val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
     val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
@@ -139,7 +142,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     Tab.Home -> HomeScreen(shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, places::find, places.toTop, now) { places.open(BookKey(it)) }
                     Tab.Library -> LibraryScreen(
                         shelf, places.discovering, places::turn, places::find, places.toTop,
-                        discover = { list, head -> DiscoverPage(discover, suggested, null, list, head) },
+                        discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
                     ) { places.open(BookKey(it)) }
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
                     Tab.Search -> SearchScreen(
@@ -161,7 +164,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                         MoreLikeThis(viewModel(key = "alike") { MoreLikeModel(backend, parts, like) }, suggested)
                     }
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
-                    is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() })
+                    is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
+                    PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
                     AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
                     is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
