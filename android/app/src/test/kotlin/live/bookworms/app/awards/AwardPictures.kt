@@ -1,6 +1,5 @@
 package live.bookworms.app.awards
 
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest

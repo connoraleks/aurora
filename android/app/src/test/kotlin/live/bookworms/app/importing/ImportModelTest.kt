@@ -2,7 +2,6 @@ package live.bookworms.app.importing
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
-import io.github.jan.supabase.postgrest.from
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map

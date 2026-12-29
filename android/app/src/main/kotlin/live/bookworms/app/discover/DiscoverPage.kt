@@ -27,7 +27,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.jan.supabase.postgrest.from
 import live.bookworms.app.R
 import live.bookworms.app.book.Heading
 import live.bookworms.app.design.AppSheet

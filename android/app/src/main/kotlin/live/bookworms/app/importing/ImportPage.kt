@@ -41,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.jan.supabase.postgrest.from
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -72,7 +71,6 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.openLink
 import live.bookworms.app.discover.SmallPrint
-import live.bookworms.app.library.reading
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.Days
 import live.bookworms.rules.Words

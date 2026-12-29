@@ -21,10 +21,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
-import io.github.jan.supabase.postgrest.from
 import java.io.File
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.json.add
 import live.bookworms.app.data.AuthorAnswer
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend

@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.add
 import live.bookworms.app.R
 import live.bookworms.app.data.AuthorAnswer
 import live.bookworms.app.design.Avatar

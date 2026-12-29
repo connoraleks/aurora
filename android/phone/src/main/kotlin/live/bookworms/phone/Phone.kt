@@ -170,6 +170,7 @@ class Phone {
     companion object {
         const val APP = "live.bookworms.app"
         const val SUPABASE = 54321
+        const val WEBSITE = 3000
         const val MAILPIT = 54324
     }
 }

@@ -21,7 +21,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import io.github.jan.supabase.postgrest.from
 import java.io.File
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CopyChange

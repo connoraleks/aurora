@@ -3,7 +3,6 @@ package live.bookworms.app.awards
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -18,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import java.io.File
-import kotlinx.serialization.json.add
 import live.bookworms.app.data.AwardAnswer
 import live.bookworms.app.data.AwardSummary
 import live.bookworms.app.data.BackendError

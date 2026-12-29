@@ -11,21 +11,21 @@ import org.junit.Rule
 /** Somebody reader.mjs made. */
 class Reader(val id: String, val email: String, val password: String)
 
-/** A phone with the app on it as if it were just installed, and the local Supabase behind it. */
+/** A phone with the app on it as if it were just installed, and the local Supabase and website behind it. */
 abstract class PhoneTest {
     protected val phone = Phone()
     private val told = InstrumentationRegistry.getArguments()
-    private var tunnel: Tunnel? = null
+    private var tunnels = emptyList<Tunnel>()
 
     @get:Rule val pictures = KeepsPictures(phone) {
-        tunnel?.close()
+        tunnels.forEach(Tunnel::close)
         phone.startOver()
     }
 
     @Before fun startOver() {
         phone.startOver()
         phone.until("the phone has no network", within = 60_000) { phone.connected() }
-        tunnel = Tunnel(Phone.SUPABASE)
+        tunnels = listOf(Phone.SUPABASE, Phone.WEBSITE).map(::Tunnel)
         phone.open()
     }
 

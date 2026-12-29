@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.serialization.json.add
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ComicPage
 import live.bookworms.app.data.FakeBackend
