@@ -1300,7 +1300,9 @@ final class ClickThroughTests: XCTestCase {
         reach(yes)
         yes.tap()
         XCTAssertTrue(asks.waitForNonExistence(timeout: 20))
-        XCTAssertTrue(app.buttons["Discussion for The Lantern Keeper"].firstMatch.waitForExistence(timeout: 20), "the last book isn't finished")
+        // Its label goes on to say how many comments are new.
+        let discussion = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Discussion for The Lantern Keeper")).firstMatch
+        XCTAssertTrue(discussion.waitForExistence(timeout: 20), "the last book isn't finished")
     }
 
     /// What won waits until an admin starts it, on the Winner step or the club's page.
