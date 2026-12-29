@@ -1,15 +1,26 @@
 package live.bookworms.app.data
 
 import android.net.Uri
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import live.bookworms.rules.Author
+import live.bookworms.rules.ComicIssue
+import live.bookworms.rules.ComicSeries
+import live.bookworms.rules.Dismissal
+import live.bookworms.rules.FoundBook
+import live.bookworms.rules.GetACopy
 import live.bookworms.rules.HeardFrom
+import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.Suggestion
+import live.bookworms.rules.SuggestionRow
 
 /** The service for tests of screens and models: set what it answers, then look at [asked]. */
 class FakeBackend(start: Session = Session.SignedOut()) : Backend {
@@ -330,5 +341,217 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun saveFinishMoment(key: String) {
         ask("saveFinishMoment $key")
         moment = key
+    }
+
+    // Finding books. What's added shows in the library asked for next.
+
+    /** What a search finds, by the words typed. */
+    var found: (query: String) -> List<FoundBook> = { emptyList() }
+    var foundAtOnce: (query: String) -> List<FoundBook> = { emptyList() }
+    var foundAuthors: (query: String) -> List<Author> = { emptyList() }
+    var foundComics: (query: String) -> FoundComics = { FoundComics() }
+    var author = AuthorAnswer()
+    var rows = listOf<SuggestionRow>()
+    var quickRows = listOf<SuggestionRow>()
+    var alike = listOf<SuggestionRow>()
+    var taste = Taste()
+    var awards = listOf<AwardSummary>()
+    var award: AwardAnswer? = null
+    var copies: GetACopy? = null
+    var vote: PickVote? = null
+    var collectsAdded: Collects? = null
+    var issues = listOf<ComicPage>()
+    var marked = 0
+    var imports = Imports()
+    var export: ReadExport? = null
+    var counted: (rows: List<JsonObject>) -> ImportCount = { ImportCount(added = it.size) }
+
+    /** The catalog's books by id, for [shelve] to know what it's adding. */
+    val catalog = mutableMapOf<String, FoundBook>()
+
+    /** What was turned down, by its key. */
+    val dismissed = mutableMapOf<String, Dismissal>()
+
+    override suspend fun searchBooks(query: String, quick: Boolean): List<FoundBook> {
+        ask("searchBooks $query${if (quick) " quick" else ""}")
+        return if (quick) foundAtOnce(query) else found(query)
+    }
+
+    override suspend fun searchAuthors(query: String): List<Author> {
+        ask("searchAuthors $query")
+        return foundAuthors(query)
+    }
+
+    override suspend fun searchComics(query: String): FoundComics {
+        ask("searchComics $query")
+        return foundComics(query)
+    }
+
+    override suspend fun authorPage(name: String, key: String?): AuthorAnswer {
+        ask("authorPage $name $key")
+        return author
+    }
+
+    override suspend fun setFavoriteAuthor(name: String, favorite: Boolean) {
+        ask("setFavoriteAuthor $name $favorite")
+        author = author.copy(favorite = favorite)
+        after("setFavoriteAuthor $name")
+    }
+
+    override suspend fun addToCatalog(book: FoundBook): String {
+        ask("addToCatalog ${book.title}")
+        return (book.bookId ?: "cat-${book.title}").also { catalog[it] = book }
+    }
+
+    override suspend fun shelve(bookId: String, status: String, pages: Int?): Boolean {
+        ask("shelve $bookId $status $pages")
+        val isNew = books.none { it.bookId == bookId }
+        if (isNew) {
+            val known = catalog[bookId] ?: FoundBook(book?.title ?: bookId, authors = book?.authors.orEmpty())
+            val done = status == "finished"
+            books = listOf(
+                ShelfRow(
+                    id = "copy-$bookId", status = status, totalPages = pages, percent = if (done) 100.0 else 0.0, finishedOn = today.takeIf { done }, updatedAt = now,
+                    book = ShelfRow.Book(bookId, known.title, known.authors, known.coverUrl, pageCount = known.pageCount),
+                ),
+            ) + books
+        }
+        after("shelve $bookId")
+        return isNew
+    }
+
+    override suspend fun refreshCovers(): Int {
+        ask("refreshCovers")
+        return 0
+    }
+
+    override suspend fun discover(quick: Boolean, genre: String?, length: String?): List<SuggestionRow> {
+        ask("discover${if (quick) " quick" else ""}${genre?.let { " $it" }.orEmpty()}${length?.let { " $it" }.orEmpty()}")
+        return if (quick) quickRows else rows
+    }
+
+    override suspend fun moreLike(book: MoreLike): List<SuggestionRow> {
+        ask("moreLike ${book.title}")
+        return alike
+    }
+
+    override suspend fun dismiss(item: Suggestion, why: Dismissal) {
+        ask("dismiss ${item.key} $why")
+        dismissed[item.key] = why
+        after("dismiss ${item.key}")
+    }
+
+    override suspend fun bringBack(key: String) {
+        ask("bringBack $key")
+        dismissed -= key
+        after("bringBack $key")
+    }
+
+    override suspend fun taste(): Taste {
+        ask("taste")
+        return taste
+    }
+
+    override suspend fun saveTaste(taste: Taste) {
+        ask("saveTaste")
+        this.taste = taste
+        after("saveTaste")
+    }
+
+    override suspend fun awards(): List<AwardSummary> {
+        ask("awards")
+        return awards
+    }
+
+    override suspend fun award(slug: String, category: String?, winners: Boolean, decade: Int?): AwardAnswer {
+        ask("award $slug $category ${if (winners) "winners" else "years"} $decade")
+        return award ?: throw BackendError(404, "website", "No such award")
+    }
+
+    override suspend fun copies(bookId: String): GetACopy? {
+        ask("copies $bookId")
+        return copies
+    }
+
+    override suspend fun pickVote(): PickVote? {
+        ask("pickVote")
+        return vote
+    }
+
+    override suspend fun startPickVote(books: List<String>, hours: Int): PickVote {
+        ask("startPickVote $books $hours")
+        val up = books.map { id -> PickVoteBook(id, this.books.first { it.bookId == id }.book.title, votes = 0) }
+        val closes = OffsetDateTime.parse(now).plusHours(hours.toLong()).toString()
+        return PickVote("abc123", "Sam", closes, closed = false, books = up).also {
+            vote = it
+            after("startPickVote")
+        }
+    }
+
+    override suspend fun closePickVote(code: String) {
+        ask("closePickVote $code")
+        vote = vote?.copy(closed = true)
+        after("closePickVote $code")
+    }
+
+    override suspend fun deletePickVote(code: String) {
+        ask("deletePickVote $code")
+        vote = null
+        after("deletePickVote $code")
+    }
+
+    override suspend fun addComic(issue: ComicIssue): AddedComic {
+        ask("addComic ${issue.metronId}")
+        val id = "comic-${issue.metronId}"
+        catalog[id] = FoundBook(issue.title, coverUrl = issue.coverUrl)
+        return AddedComic(id, collects = collectsAdded)
+    }
+
+    override suspend fun comicIssues(series: ComicSeries, page: Int): ComicPage {
+        ask("comicIssues ${series.metronSeriesId} $page")
+        return issues.getOrNull(page - 1) ?: ComicPage(emptyList())
+    }
+
+    override suspend fun addSeries(series: ComicSeries, status: String, through: Double?, finishedOn: String?): Int {
+        ask("addSeries ${series.metronSeriesId} $status $through $finishedOn")
+        after("addSeries ${series.metronSeriesId}")
+        return marked
+    }
+
+    override suspend fun imports(): Imports {
+        ask("imports")
+        return imports
+    }
+
+    override suspend fun readExport(name: String, file: ByteArray): ReadExport {
+        ask("readExport $name ${file.size}")
+        return export ?: throw BackendError(422, "website", "Not an export", forReader = "That doesn't look like an export.")
+    }
+
+    override suspend fun startImport(source: ImportSource, fileName: String, total: Int): String {
+        ask("startImport ${source.key} $fileName $total")
+        imports = imports.copy(imports = listOf(ImportRecord("import-1", source.key, fileName, createdAt = now)) + imports.imports)
+        return "import-1"
+    }
+
+    override suspend fun importRows(importId: String, rows: List<JsonObject>, wantToRead: Boolean, reviews: Boolean): ImportCount {
+        ask("importRows $importId ${rows.size} $wantToRead $reviews")
+        val count = counted(rows)
+        after("importRows $importId")
+        return count
+    }
+
+    override suspend fun finishImport(importId: String) = ask("finishImport $importId")
+
+    override suspend fun undoImport(importId: String) {
+        ask("undoImport $importId")
+        imports = imports.copy(imports = imports.imports.map { if (it.id == importId) it.copy(undoneAt = now) else it })
+        after("undoImport $importId")
+    }
+
+    override suspend fun resolveCheck(id: String, keep: Boolean) {
+        ask("resolveCheck $id $keep")
+        imports = imports.copy(checks = imports.checks.filter { it.id != id })
+        after("resolveCheck $id")
     }
 }

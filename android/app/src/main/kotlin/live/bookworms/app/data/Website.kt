@@ -5,6 +5,7 @@ import io.github.jan.supabase.auth.auth
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.request
@@ -14,8 +15,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
-import io.ktor.http.contentType
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.isSuccess
+import kotlin.time.Duration
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -45,20 +47,26 @@ internal class Website(private val door: SupabaseDoor, engine: HttpClientEngine,
         if (e.status == 404) null else throw e
     }
 
-    suspend fun get(path: String, vararg query: Pair<String, String>): JsonElement = ask(HttpMethod.Get, path, query)
+    /** [within] is how long an answer is worth waiting for, when that isn't the usual minute. */
+    suspend fun get(path: String, vararg query: Pair<String, String>, within: Duration? = null): JsonElement = ask(HttpMethod.Get, path, query, within = within)
 
-    suspend fun post(path: String, body: JsonObject): JsonElement = ask(HttpMethod.Post, path, emptyArray(), body)
+    suspend fun post(path: String, body: JsonObject, within: Duration? = null): JsonElement =
+        ask(HttpMethod.Post, path, emptyArray(), body.toString().encodeToByteArray(), ContentType.Application.Json, within)
 
-    private suspend fun ask(method: HttpMethod, path: String, query: Array<out Pair<String, String>>, body: JsonObject? = null): JsonElement = door.signedIn {
+    /** A file, as it is. */
+    suspend fun post(path: String, file: ByteArray, vararg query: Pair<String, String>, within: Duration? = null): JsonElement =
+        ask(HttpMethod.Post, path, query, file, ContentType.Application.OctetStream, within)
+
+    private suspend fun ask(
+        method: HttpMethod, path: String, query: Array<out Pair<String, String>>, body: ByteArray? = null, type: ContentType? = null, within: Duration? = null,
+    ): JsonElement = door.signedIn {
         suspend fun once() = client.request("$ADDRESS/api/v1/$path") {
             this.method = method
             query.forEach { (name, value) -> parameter(name, value) }
             header(HttpHeaders.Authorization, "Bearer ${token()}")
             header(HttpHeaders.AcceptLanguage, languages())
-            if (body != null) {
-                contentType(ContentType.Application.Json)
-                setBody(body.toString())
-            }
+            if (within != null) timeout { requestTimeoutMillis = within.inWholeMilliseconds }
+            if (body != null) setBody(ByteArrayContent(body, type))
         }
         var answer = once()
         if (answer.status.value == 401) {

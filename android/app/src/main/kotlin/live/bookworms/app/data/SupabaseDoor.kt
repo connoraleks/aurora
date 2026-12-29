@@ -12,6 +12,7 @@ import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.logging.LogLevel
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.storage.resumable.MemoryResumableCache
 import io.ktor.client.engine.HttpClientEngine
@@ -23,6 +24,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import live.bookworms.app.auth.Keys
@@ -80,6 +82,11 @@ internal class SupabaseDoor(url: String, key: String, folder: File, keys: Keys, 
         if (read.isEmpty() && rows.isNotEmpty()) throw BackendError(200, "unreadable", "No row could be read")
         return read
     }
+
+    /** One of the database's functions. They check for themselves that what you change is yours. */
+    suspend fun call(name: String, params: JsonObject = JsonObject(emptyMap())): String = client.postgrest.rpc(name, params).data
+
+    suspend fun call(name: String, vararg params: Pair<String, JsonElement>): String = call(name, JsonObject(mapOf(*params)))
 
     /**
      * Until it's known who is signed in, but only for so long. When the sign-in is about to run out
