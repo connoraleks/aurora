@@ -31,9 +31,10 @@ enum ReadAlongBook {
     static func language(of document: EPUBDocument) async -> String? {
         await Task.detached(priority: .userInitiated) {
             // From the middle on: the front pages can hold other languages, or next to no words.
-            let chapters = document.readingOrder.indices
+            let count = document.readingOrder.count
             var text = ""
-            for index in chapters.dropFirst(chapters.count / 2) + chapters.prefix(chapters.count / 2) where text.count < 2000 {
+            for step in 0 ..< count where text.count < 2000 {
+                let index = (count / 2 + step) % count
                 text += autoreleasepool { String((content(of: document, at: index)?.canonicalText ?? "").prefix(4000)) } + "\n"
             }
             return language(saying: document.metadata.language, text: text)
