@@ -51,7 +51,7 @@ jobs:
     needs: touched
     if: needs.touched.outputs.ios == 'true'
     runs-on: ${{ needs.touched.outputs.mac || 'xcode-27' }}
-    timeout-minutes: 150
+    timeout-minutes: 120
     env:
       OUT: ${{ github.workspace }}/ios/build/check
     steps:
@@ -79,8 +79,8 @@ jobs:
         run: ios/scripts/check.sh test
       - name: Click through the app
         if: success() || failure()
-        # 24 minutes on Connor's Mac, and 67 on a slow one of GitHub's (2026-12-29).
-        timeout-minutes: 90
+        # 24 minutes on both kinds of Mac, and more on a slow one of GitHub's (2026-12-28).
+        timeout-minutes: 60
         run: ios/scripts/check.sh click
       - name: Reading engine tests
         if: success() || failure()
