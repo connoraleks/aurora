@@ -273,6 +273,8 @@ private struct NeededUpdateView: View {
                             .foregroundStyle(Theme.inkMuted)
                     }
                     .multilineTextAlignment(.center)
+                    // Else the title is cut to one line on the folded Duo.
+                    .fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: 8) {
                         Button(update.buttonTitle) { OpenUpdate(openURL: openURL)(update) }
                             .buttonStyle(.pillWide)
