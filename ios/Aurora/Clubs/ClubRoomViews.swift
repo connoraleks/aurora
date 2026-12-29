@@ -87,6 +87,7 @@ private struct RoomLight: View {
 struct ClubRoomCard: View {
     static let padding: CGFloat = 18
 
+    let api: AuroraAPI
     let club: AuroraAPI.ClubDetail
     let look: RoomLook
     /// Nil when it couldn't be read: the room stands without its numbers and books in common.
@@ -99,6 +100,9 @@ struct ClubRoomCard: View {
     let me: UUID?
     /// The current book is on your shelf, so you log it rather than start it.
     let isReading: Bool
+    /// The vote's winner, while it waits in Up next.
+    let waiting: (book: ClubBook, nominations: Int)?
+    let onStarted: () async -> Void
     let onChoose: () -> Void
     let onDate: (ClubBook) -> Void
     let onRead: () -> Void
@@ -122,6 +126,13 @@ struct ClubRoomCard: View {
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("This week")
+                if let waiting {
+                    WaitingWinnerRow(
+                        api: api, clubId: club.id, book: waiting.book, nominations: waiting.nominations,
+                        isAdmin: isAdmin, current: club.current?.book.title, onStarted: onStarted
+                    )
+                    .boxed()
+                }
                 portraits
                 if let about = club.description, !about.isEmpty {
                     Text(about).font(.subheadline).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
