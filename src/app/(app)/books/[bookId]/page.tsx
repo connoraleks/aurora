@@ -41,7 +41,7 @@ import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { describeProgress, formatDuration, wholePercent } from "@/domain/progress";
 import { shelveNotice } from "@/domain/shelve";
 import { dayKey, describeFinish, estimateFinish, projectedPercent } from "@/domain/stats";
-import { getBookPeople } from "@/lib/book-details";
+import { getBookDetails, getBookPeople, loadChapterCount } from "@/lib/book-details";
 import { largeCoverArt } from "@/lib/cover-art";
 import { cn } from "@/lib/cn";
 import {
@@ -105,6 +105,31 @@ const menuItem =
   "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:-outline-offset-2 disabled:opacity-(--faded)";
 const chip =
   "inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap text-ink hover:border-line-strong";
+
+interface Facts {
+  year: number | null;
+  pages: number | null;
+  chapters: number | null;
+  audioSeconds: number | null;
+}
+
+/** "2021 · 496 pages · 32 chapters · 16h 10m audio", with what's known. */
+function FactsLine({ year, pages, chapters, audioSeconds }: Facts) {
+  const facts = [
+    year,
+    pages && `${formatCount(pages)} pages`,
+    chapters && `${chapters} ${chapters === 1 ? "chapter" : "chapters"}`,
+    audioSeconds && `${formatDuration(audioSeconds)} audio`,
+  ].filter(Boolean);
+  return facts.length > 0 && <p className="text-sm text-ink-faint">{facts.join(" · ")}</p>;
+}
+
+/** The same line once the book's first visit has looked its audiobook up. */
+async function HeroFacts({ bookId, known }: { bookId: string; known: Facts }) {
+  const details = await getBookDetails(bookId);
+  if (details?.audioLookup !== "found") return <FactsLine {...known} />;
+  return <FactsLine {...known} audioSeconds={details.audioSeconds} chapters={await loadChapterCount(await createClient(), bookId)} />;
+}
 
 /** What you and your friends have sent each other about this book, and buddy reads of it. */
 async function FriendsCard({ bookId, viewerId, filterProfanity }: { bookId: string; viewerId: string; filterProfanity: boolean }) {
@@ -186,12 +211,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
 
   const audioSeconds = chapterData.lists.audioSeconds;
   const chapters = chapterCount(chapterData.chapters.map((c) => c.title));
-  const meta = [
-    book.published_year,
-    book.page_count && `${formatCount(book.page_count)} pages`,
-    chapters && `${chapters} ${chapters === 1 ? "chapter" : "chapters"}`,
-    audioSeconds && `${formatDuration(audioSeconds)} audio`,
-  ].filter(Boolean);
+  const facts: Facts = { year: book.published_year, pages: book.page_count, chapters, audioSeconds };
   const finished =
     shelf?.status === "finished"
       ? finishedLines(
@@ -247,7 +267,9 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                   {comic ? book.authors.join(", ") : <AuthorLinks authors={book.authors} />}
                 </p>
               )}
-              {meta.length > 0 && <p className="text-sm text-ink-faint">{meta.join(" · ")}</p>}
+              <Suspense fallback={<FactsLine {...facts} />}>
+                <HeroFacts bookId={book.id} known={facts} />
+              </Suspense>
               {shelf && isPrivate && (
                 <p className="flex items-center gap-1.5 text-sm font-medium text-ink-muted">
                   <LockIcon />

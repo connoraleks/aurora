@@ -4,16 +4,20 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { cache } from "react";
 import { cleanDescription, descriptionSourceUrl, sortPeople, type BookPerson, type DescriptionSource } from "@/domain/book-page";
+import { chapterCount, mergeChapters } from "@/domain/chapters";
 import { COMICS_GENRE, genre, genresFromSubjects } from "@/domain/genres";
+import { inTime } from "@/domain/wait";
 import { awardsOf, type BookAward } from "@/lib/award-lists";
 import { loadBookRatings, type BookRatings } from "@/lib/discovery";
 import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { createClient } from "@/lib/supabase/server";
-import { lookUpAudioChaptersIfDue } from "@/lib/audio-chapters";
+import { audioLookupDue, lookUpAudio } from "@/lib/audio-chapters";
 import { linkTradeIfDue } from "@/lib/trade-links";
 
 const TIMEOUT_MS = 5000;
+/** How long the first visit waits for the audiobook's length (Audible answers in under a second). */
+const AUDIO_WAIT_MS = 2000;
 
 async function getJson(url: string): Promise<unknown> {
   // Open Library lookups share one polite client (request limits, who we are).
@@ -37,6 +41,11 @@ export interface BookDetails {
   pageCount: number | null;
   /** Length of the audiobook edition the chapter times come from, when one is known. */
   audioSeconds: number | null;
+  /**
+   * This visit's own look for the audiobook: "found" saved its length (and chapters) just now,
+   * so what was read beside this is out of date; "late" is still going, for the next visit.
+   */
+  audioLookup: "found" | "late" | null;
   /** What it won, then what it was up for: "Won the Pulitzer Prize for Fiction, 2025". */
   awards: BookAward[];
 }
@@ -56,6 +65,10 @@ interface DetailsRow {
   details_checked_at?: string | null;
   subjects?: string[] | null;
   subjects_checked_at?: string | null;
+  audible_asin?: string | null;
+  comic_kind?: string | null;
+  audio_chapters_source?: string | null;
+  audio_chapters_checked_at?: string | null;
 }
 
 const BASE = "id, title, authors, isbn13, open_library_id, google_books_id, description, published_year, page_count, audio_seconds";
@@ -107,12 +120,13 @@ async function attempt<T>(work: () => Promise<T>, what: string): Promise<T | nul
  * What the book page says about the book itself: description, genres, year and pages.
  * The first visit looks the description (and genres) up and the server saves them on the catalog row;
  * later visits read the row. Never throws: an unreachable catalog just means no description
- * this time, and the next visit tries again.
+ * this time, and the next visit tries again. The audiobook is looked up beside it, and waited on
+ * for a moment, so a book nobody has opened before shows its length the first time.
  */
 export async function loadBookDetails(supabase: SupabaseClient, bookId: string): Promise<BookDetails | null> {
   let { data: book, error } = await supabase
     .from("books")
-    .select(`${BASE}, description_source, details_checked_at, subjects, subjects_checked_at`)
+    .select(`${BASE}, description_source, details_checked_at, subjects, subjects_checked_at, audible_asin, comic_kind, audio_chapters_source, audio_chapters_checked_at`)
     .eq("id", bookId)
     .maybeSingle<DetailsRow>();
   // Before the book-page migration has run there are no "checked" columns: show what's stored.
@@ -123,6 +137,13 @@ export async function loadBookDetails(supabase: SupabaseClient, bookId: string):
   let description = book.description;
   let source = book.description_source ?? null;
   let subjects = book.subjects ?? [];
+  const audio =
+    migrated && !subjects.includes(COMICS_GENRE) && audioLookupDue(book)
+      ? lookUpAudio({ id: book.id, title: book.title, authors: book.authors, audible_asin: book.audible_asin ?? null })
+      : null;
+  // It finishes even when the page doesn't wait for all of it.
+  if (audio) after(() => audio);
+  const audioWait = audio ? inTime(audio, AUDIO_WAIT_MS, "late" as const) : null;
 
   if (migrated && !description && !book.details_checked_at) {
     const work = await attempt(() => openLibraryWork(book), "Open Library work");
@@ -154,9 +175,13 @@ export async function loadBookDetails(supabase: SupabaseClient, bookId: string):
   // A comic (a trade from the Books tab, say): once the page is sent, link it to the single
   // issues it collects if nobody has yet. The next visit shows "Collects …".
   if (migrated && subjects.includes(COMICS_GENRE)) after(() => linkTradeIfDue(book.id));
-  // No audiobook chapter times yet: once the page is sent, look them up on Audible (once per
-  // book). The next visit's Chapter tab and chapter count have them.
-  else if (migrated) after(() => lookUpAudioChaptersIfDue(book.id));
+
+  const audioFound = await audioWait;
+  let audioSeconds = book.audio_seconds;
+  if (audioFound === true) {
+    const { data: now } = await supabase.from("books").select("audio_seconds").eq("id", book.id).maybeSingle<{ audio_seconds: number | null }>();
+    audioSeconds = now?.audio_seconds ?? audioSeconds;
+  }
 
   return {
     description,
@@ -174,9 +199,25 @@ export async function loadBookDetails(supabase: SupabaseClient, bookId: string):
     genres: labels(subjects).slice(0, 3),
     publishedYear: book.published_year,
     pageCount: book.page_count,
-    audioSeconds: book.audio_seconds,
+    audioSeconds,
+    audioLookup: audioFound === "late" ? "late" : audioFound ? "found" : null,
     awards: awardsOf(book),
   };
+}
+
+/** How many chapters the book has ("41 chapters": credits and part headings left out). */
+export async function loadChapterCount(supabase: SupabaseClient, bookId: string): Promise<number | null> {
+  const [{ data: rows }, { data: book }] = await Promise.all([
+    supabase.from("book_chapters").select("kind, title, start_percent, start_seconds").eq("book_id", bookId).order("idx"),
+    supabase.from("books").select("audio_seconds").eq("id", bookId).maybeSingle<{ audio_seconds: number | null }>(),
+  ]);
+  const all = (rows ?? []) as { kind: string; title: string; start_percent: number | string | null; start_seconds: number | null }[];
+  const chapters = mergeChapters({
+    text: all.filter((r) => r.kind === "text").map((r) => ({ title: r.title, startPercent: Number(r.start_percent) })),
+    audio: all.filter((r) => r.kind === "audio").map((r) => ({ title: r.title, startSeconds: r.start_seconds ?? 0 })),
+    audioSeconds: book?.audio_seconds ?? null,
+  });
+  return chapterCount(chapters.map((c) => c.title));
 }
 
 /** Friends and clubmates who have this book, in the order the page lists them. */
