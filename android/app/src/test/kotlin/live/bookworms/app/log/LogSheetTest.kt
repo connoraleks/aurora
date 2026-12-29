@@ -1,0 +1,291 @@
+package live.bookworms.app.log
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.ChapterLists
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.NewLog
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.Notes
+import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.row
+import live.bookworms.rules.TextChapter
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-xhdpi")
+class LogSheetTest {
+    @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
+
+    private val service = FakeBackend().apply { books = listOf(row("Piranesi", percent = 41.0, id = "c1").copy(format = "physical", totalPages = 272)) }
+    private val notes = Notes()
+    private val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
+    private val actions = BookActions(service, shelf, notes) { "2026-12-29" }
+    private var open by mutableStateOf(true)
+    private var saved = 0
+    private val turns by lazy { StateRestorationTester(page) }
+
+    private fun show(timed: Timed? = null) {
+        turns.setContent { BookWormsTheme { if (open) LogSheet(service.books[0], { service.chapters("book-c1") }, actions, { open = false }, timed) { saved++ } } }
+        page.waitUntil(5_000) { page.onAllNodes(hasText("Log progress")).fetchSemanticsNodes().isNotEmpty() }
+        page.waitForIdle()
+    }
+
+    private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
+    private fun named(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))
+    private fun field(name: String) = page.onNode(hasSetTextAction() and hasText(name))
+    private fun choice(name: String) = page.onNode(isSelectable() and hasText(name))
+    private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
+    private fun closes() = page.waitUntil(5_000) { page.waitForIdle(); !open }
+    private fun back() {
+        page.runOnUiThread { androidx.test.espresso.Espresso.pressBackUnconditionally() }
+        page.waitForIdle()
+    }
+
+    @Test fun `a page takes the number and Save`() {
+        show()
+        page.onNodeWithText("You were on page 112. Type the page you're on now, or add to it.").assertIsDisplayed()
+        field("Page you're on").performTextInput("136")
+        page.onNodeWithText("Saves as 50%").performScrollTo().assertIsDisplayed()
+        button("Save").performClick()
+        closes()
+        assertEquals(listOf(NewLog("physical", 50.0, page = 136)), service.logged)
+        assertEquals(1, saved)
+        assertNull("A log says nothing, as on the iPhone", notes.now.value)
+    }
+
+    @Test fun `ten pages on, for TalkBack too`() {
+        show()
+        named("Add 10 pages").performClick()
+        button("Save").performClick()
+        closes()
+        assertEquals(122, service.logged.single().page)
+    }
+
+    @Test fun `what's missing is told where it is, and nothing is saved`() {
+        show()
+        button("Save").performClick()
+        page.onNodeWithText("Enter the page you're on.").assertIsDisplayed()
+        assertEquals(emptyList<NewLog>(), service.logged)
+        field("Page you're on").performTextInput("1")
+        page.onNodeWithText("Enter the page you're on.").assertDoesNotExist()
+    }
+
+    @Test fun `without a format Save asks`() {
+        service.books = listOf(service.books[0].copy(format = null))
+        show()
+        button("Save").performClick()
+        page.onNodeWithText("Pick Paper, Ebook or Audiobook first.").assertIsDisplayed()
+        choice("Ebook").performClick()
+        choice("Percent").assertIsSelected()
+        field("Percent read").performTextReplacement("60")
+        button("Save").performClick()
+        closes()
+        assertEquals(NewLog("ebook", 60.0, copy = NewLog.Copy()), service.logged.single())
+    }
+
+    @Test fun `a second tap on Save does nothing`() {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("saveLog")) answer.await() }
+        show()
+        field("Page you're on").performTextInput("136")
+        button("Save").performClick()
+        page.waitForIdle()
+        button("Save").assertDoesNotExist()
+        page.onNode(hasText("I finished the book")).performScrollTo().performClick()
+        answer.complete(Unit)
+        closes()
+        assertEquals(1, service.logged.size)
+    }
+
+    @Test fun `without a connection everything typed stays, and it says why`() {
+        service.before = { if (it.startsWith("saveLog") || it.startsWith("log")) throw BackendError(null, "offline", "") }
+        show()
+        field("Page you're on").performTextInput("136")
+        field("Add a note (optional)").performScrollTo().performTextInput("The albatross!")
+        button("Save").performClick()
+        appears("Couldn't save. You're offline. Check your connection and try again.")
+        page.onNodeWithText("Couldn't save. You're offline. Check your connection and try again.").assertIsDisplayed()
+        page.onNode(hasSetTextAction() and hasText("136")).assertExists()
+        page.onNode(hasSetTextAction() and hasText("The albatross!")).assertExists()
+        assertTrue(open)
+        service.before = {}
+        button("Save").performClick()
+        closes()
+        assertEquals(1, service.logged.size)
+    }
+
+    @Test fun `saved, but the answer got lost`() {
+        service.now = "2027-01-01T10:00:00Z"
+        service.after = { if (it.startsWith("saveLog")) throw BackendError(null, "timeout", "") }
+        show()
+        field("Page you're on").performTextInput("136")
+        button("Save").performClick()
+        closes()
+        assertEquals("Written once", 1, service.logged.size)
+    }
+
+    @Test fun `finished needs no page`() {
+        show()
+        field("Time read, in minutes").performScrollTo().performTextInput("30")
+        button("I finished the book").performScrollTo().performClick()
+        closes()
+        assertEquals(NewLog("physical", 100.0, minutes = 30), service.logged.single())
+        assertEquals("Finished. Nice one!", notes.now.value?.text)
+    }
+
+    @Test fun `a finished book isn't finished again`() {
+        service.books = listOf(service.books[0].copy(status = "finished"))
+        show()
+        page.onNodeWithText("I finished the book").assertDoesNotExist()
+    }
+
+    // Leaving
+
+    @Test fun `closing asks when a note would be lost`() {
+        show()
+        field("Add a note (optional)").performScrollTo().performTextInput("Oh no")
+        named("Cancel").performClick()
+        appears("Discard what you wrote?")
+        button("Keep writing").performClick()
+        page.waitForIdle()
+        assertTrue(open)
+        page.onNode(hasSetTextAction() and hasText("Oh no")).assertExists()
+        back()
+        appears("Discard what you wrote?")
+        button("Discard").performClick()
+        closes()
+        assertEquals(emptyList<NewLog>(), service.logged)
+    }
+
+    @Test fun `a number alone closes at once`() {
+        show()
+        field("Page you're on").performTextInput("136")
+        back()
+        closes()
+    }
+
+    @Test fun `closed while it was saving, a failure is still told`() {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("saveLog")) { answer.await(); throw BackendError(500, "", "") } }
+        show()
+        field("Page you're on").performTextInput("136")
+        button("Save").performClick()
+        named("Cancel").performClick()
+        closes()
+        answer.complete(Unit)
+        page.waitUntil(5_000) { page.waitForIdle(); notes.now.value != null }
+        assertEquals("Couldn't save. Something went wrong on our end. Try again in a moment.", notes.now.value?.text)
+    }
+
+    @Test fun `what was typed is there after the phone turns`() {
+        show()
+        field("Page you're on").performTextInput("136")
+        choice("Percent").performClick()
+        choice("Page").performClick()
+        turns.emulateSavedInstanceStateRestore()
+        page.waitForIdle()
+        page.onNode(hasSetTextAction() and hasText("136")).assertExists()
+        assertFalse(saved > 0)
+    }
+
+    // Other ways
+
+    @Test fun `an audiobook asks for the time, and a chapter`() {
+        service.books = listOf(service.books[0].copy(format = "audiobook", totalSeconds = 36_000))
+        service.chapters = ChapterLists(text = listOf(TextChapter("One", 0.0), TextChapter("Two", 40.0), TextChapter("Three", 70.0)))
+        show()
+        choice("Time left").assertIsSelected()
+        field("Time left").performTextInput("5:00")
+        page.onNodeWithText("Saves as 50% · Two").performScrollTo().assertIsDisplayed()
+        choice("Chapter").performScrollTo().performClick()
+        named("Chapter: Two").performClick()
+        page.waitForIdle()
+        choice("Three").performClick()
+        page.waitForIdle()
+        named("Chapter: Three").assertExists()
+        choice("in").assertIsSelected()
+        field("Time in the chapter").performTextInput("10:00")
+        field("Chapter length").performTextInput("20:00")
+        button("Save").performClick()
+        closes()
+        assertEquals("audiobook" to 85.0, service.logged.single().run { format to percent })
+    }
+
+    @Test fun `the slider moves by TalkBack and writes the number`() {
+        service.books = listOf(service.books[0].copy(format = "ebook"))
+        show()
+        val slider = page.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo) and hasContentDescription("Percent read"))
+        assertEquals(ProgressBarRangeInfo(41f, 0f..100f), slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo])
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { move -> assertTrue(move(64f)) }
+        page.onNode(hasSetTextAction() and hasText("64")).assertExists()
+    }
+
+    @Test fun `the timer's minutes are there, with what it says`() {
+        show(Timed(25))
+        page.onNode(hasSetTextAction() and hasText("25")).performScrollTo().assertIsDisplayed()
+        page.onNodeWithText("Saving ends the timer. Change the time if you stepped away.").performScrollTo().assertIsDisplayed()
+    }
+
+    // How it stands
+
+    @Test @Config(qualifiers = "w360dp-h340dp-xhdpi", fontScale = 2f) // What a 640 high phone has left over the keyboard.
+    fun `Save stays in view over the keyboard at double text`() {
+        show()
+        field("Add a note (optional)").performScrollTo()
+        button("Save").assertIsDisplayed()
+        assertTrue(button("Save").getUnclippedBoundsInRoot().run { top >= 0.dp && bottom <= 340.dp })
+    }
+
+    @Test @Config(fontScale = 2f)
+    fun `everything can be tapped at double text`() {
+        show()
+        page.everyTargetIsBigEnough()
+        choice("Percent").performClick()
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `everything can be tapped`() {
+        show()
+        page.everyTargetIsBigEnough()
+    }
+}

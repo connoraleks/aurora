@@ -6,10 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import live.bookworms.app.data.Look
 import live.bookworms.rules.PageTheme
@@ -35,7 +38,7 @@ private val ways = listOf(
  * [until] is what has to be on the page first, for a page that reads something from the phone or the service,
  * and [then] what's done with it before the picture.
  */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalRoborazziApi::class)
 fun picture(name: String, look: Look = Look(), theme: PageTheme? = null, glow: Boolean = false, covers: List<Bitmap> = emptyList(), until: SemanticsMatcher? = null, then: ComposeUiTest.() -> Unit = {}, content: @Composable () -> Unit) {
     val elsewhere = System.getenv("PICTURES_TO")
     val worn = if (glow || elsewhere != null) look else look.copy(backdropStyle = "plain")
@@ -52,10 +55,10 @@ fun picture(name: String, look: Look = Look(), theme: PageTheme? = null, glow: B
             until?.let { shown -> waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(shown).fetchSemanticsNodes().isNotEmpty() } }
             then()
             waitForIdle()
-            onRoot().captureRoboImage(
-                File(elsewhere ?: "src/test/pictures", file).path,
-                roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.001f)),
-            )
+            val to = File(elsewhere ?: "src/test/pictures", file)
+            val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.001f))
+            // A sheet or a dialog is a window of its own, over the page.
+            if (onAllNodes(isRoot()).fetchSemanticsNodes().size > 1) captureScreenRoboImage(to, options) else onRoot().captureRoboImage(to.path, roborazziOptions = options)
         }
     }
     RuntimeEnvironment.setFontScale(1f)

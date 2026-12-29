@@ -143,7 +143,8 @@ fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modi
 /**
  * A text field in a glass well. [label] stands in it while it's empty; [name] is what TalkBack
  * calls it, also once something is typed. [before] always stands in front of what's typed.
- * [onSubmit] is the keyboard's own button, and [secret] hides what's typed.
+ * [onSubmit] is the keyboard's own button, [secret] hides what's typed, and one with [lines] grows
+ * with it, up to so many. The edge is red while it's [wrong].
  */
 @Composable
 fun GlassField(
@@ -154,6 +155,8 @@ fun GlassField(
     before: String? = null,
     enabled: Boolean = true,
     secret: Boolean = false,
+    lines: Int = 1,
+    wrong: Boolean = false,
     style: TextStyle = Theme.body,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     onChange: () -> Unit = {},
@@ -169,12 +172,12 @@ fun GlassField(
         Row(
             Modifier.defaultMinSize(minHeight = 54.dp)
                 .background(colors.surface, shape)
-                .border(if (focused) 2.dp else 1.dp, if (focused) colors.inkMuted else colors.fieldEdge, shape)
+                .border(if (focused || wrong) 2.dp else 1.dp, if (wrong) colors.danger else if (focused) colors.inkMuted else colors.fieldEdge, shape)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (lines > 1) Alignment.Top else Alignment.CenterVertically,
         ) {
             if (before != null) Text(before, Modifier.padding(end = 2.dp).clearAndSetSemantics {}, color = colors.inkFaint, style = style)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.weight(1f), contentAlignment = if (lines > 1) Alignment.TopStart else Alignment.CenterStart) {
                 if (text.text.isEmpty()) Text(label, color = colors.inkFaint, style = style, modifier = Modifier.clearAndSetSemantics {})
                 field()
                 // The phone only tells TalkBack about what has a size and nothing on top.
@@ -192,7 +195,7 @@ fun GlassField(
     } else {
         BasicTextField(
             text, modifier.fillMaxWidth(), enabled = enabled, textStyle = ink, keyboardOptions = keyboard, onKeyboardAction = submit,
-            lineLimits = TextFieldLineLimits.SingleLine, interactionSource = touches, cursorBrush = SolidColor(colors.accent), decorator = well,
+            lineLimits = if (lines > 1) TextFieldLineLimits.MultiLine(2, lines) else TextFieldLineLimits.SingleLine, interactionSource = touches, cursorBrush = SolidColor(colors.accent), decorator = well,
         )
     }
 }

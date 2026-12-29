@@ -20,6 +20,7 @@ import live.bookworms.app.data.NewLog
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.FinishMoment
+import live.bookworms.rules.Format
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -336,5 +337,13 @@ class BookActionsTest {
         delay(50)
         assertFalse(File(folder.root, "copies").exists())
         assertNull(notes.now.value)
+    }
+
+    @Test fun `finished on the log sheet, with how you read it picked there`() = opened {
+        service.books = service.books.map { it.copy(format = null) }
+        shelf.refresh()
+        assertEquals(Outcome.Saved, actions.finishToday(shown(), "Wow", 30, Format.Ebook))
+        assertEquals(NewLog("ebook", 100.0, note = "Wow", minutes = 30, copy = NewLog.Copy()), service.logged.single())
+        until { shown().format == "ebook" }
     }
 }

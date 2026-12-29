@@ -19,6 +19,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRatings
 import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.Collects
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ShelfRow
@@ -124,6 +125,9 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         shelf.byBook(bookId)?.let { readLog(it.id) }
         ask().join()
     }
+
+    /** Asked for only when something needs them. */
+    suspend fun chapters(): ChapterLists = backend.chapters(bookId)
 
     private fun ask(): Job {
         asking?.cancel()

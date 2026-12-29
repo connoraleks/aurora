@@ -15,6 +15,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isToggleable
@@ -153,6 +155,19 @@ class BookPageTest {
         button("I finished it").assertIsDisplayed()
         isGone("Your rating")
         assertEquals(listOf("Want to read", "Finished it today", "Finished it before…", "Didn't finish"), menu(named("Status: Reading")))
+    }
+
+    @Test fun `logging from the page moves the book`() {
+        have(copy("reading", 41.8).copy(format = "physical", totalPages = 272))
+        show()
+        appears("Page 112 of 272")
+        button("Log progress").performClick()
+        appears("I finished the book")
+        page.onNode(hasSetTextAction() and hasText("Page you're on")).performTextInput("136")
+        button("Save").performClick()
+        goes("I finished the book")
+        appears("50%")
+        assertEquals(136, service.logged.single().page)
     }
 
     @Test fun `a book on your list`() {

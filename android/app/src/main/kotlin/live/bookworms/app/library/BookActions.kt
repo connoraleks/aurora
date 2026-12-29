@@ -68,9 +68,12 @@ class BookActions(
         }
     }
 
-    /** Finished just now: the last stretch counts as read today. It never says how you read the book. */
-    suspend fun finishToday(row: ShelfRow, note: String? = null, minutes: Int? = null): Outcome =
-        log(row, NewLog(row.format ?: Format.Physical.key, 100.0, note = note, minutes = minutes))
+    /**
+     * Finished just now: the last stretch counts as read today. How you read the book stays as it
+     * is, or unknown, unless you picked [format] on the way.
+     */
+    suspend fun finishToday(row: ShelfRow, note: String? = null, minutes: Int? = null, format: Format? = null): Outcome =
+        log(row, NewLog(format?.key ?: row.format ?: Format.Physical.key, 100.0, note = note, minutes = minutes, copy = format?.let { NewLog.Copy() }))
 
     /** Read before, on [day] (YYYY-MM-DD) or on one you don't remember. Also changes the day of a finished book. */
     suspend fun finishEarlier(row: ShelfRow, day: String?): Outcome = change(row, "earlier") {

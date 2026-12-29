@@ -1,0 +1,64 @@
+package live.bookworms.app.log
+
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import java.io.File
+import live.bookworms.app.data.ChapterLists
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.design.picture
+import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.Notes
+import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.row
+import live.bookworms.rules.TextChapter
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+class LogPictures {
+    private val book = row("The Lantern Keeper", percent = 41.0, author = "Mara Ellison", id = "c1").copy(format = "physical", totalPages = 272)
+    private val chapters = ChapterLists(text = listOf(TextChapter("The Empty Boat", 0.0), TextChapter("What the Gulls Knew", 40.0), TextChapter("Winter Tide", 70.0)))
+
+    private fun draw(name: String, copy: ShelfRow, lists: ChapterLists = ChapterLists(), timed: Timed? = null, then: ComposeUiTest.() -> Unit = {}) =
+        picture(name, until = hasText("Log progress"), then = then) {
+            val service = remember { FakeBackend() }
+            val actions = remember { BookActions(service, ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME), Notes()) { "2026-12-29" } }
+            LogSheet(copy, { lists }, actions, {}, timed)
+        }
+
+    @Test fun `by page`() = draw("log-page", book) { onNode(hasSetTextAction() and hasText("Page you're on")).performTextInput("136") }
+
+    @Test fun `by percent`() = draw("log-percent", book.copy(format = "ebook"), timed = Timed(25))
+
+    @Test fun `by time left, with a problem`() = draw("log-time", book.copy(format = "audiobook", totalSeconds = 36_000)) {
+        onNode(hasClickAction() and hasText("Save")).performClick()
+    }
+
+    @Test fun `by chapter`() = draw("log-chapter", book.copy(format = "audiobook", totalSeconds = 36_000), chapters) {
+        onNode(isSelectable() and hasText("Chapter")).performClick()
+        waitForIdle()
+        onNode(hasSetTextAction() and hasText("Time in the chapter")).performTextInput("12:30")
+    }
+
+    @Test fun `choosing a chapter`() = draw("log-chapters", book.copy(format = "audiobook", totalSeconds = 36_000), chapters) {
+        onNode(isSelectable() and hasText("Chapter")).performClick()
+        waitForIdle()
+        onNode(hasClickAction() and hasContentDescription("Chapter: What the Gulls Knew")).performClick()
+    }
+
+    @Test fun `without a format`() = draw("log-blank", book.copy(format = null, totalPages = null, percent = 0.0))
+}

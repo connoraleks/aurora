@@ -69,6 +69,7 @@ import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Outcome
+import live.bookworms.app.log.LogSheet
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.OpenedPage
 
@@ -165,6 +166,7 @@ fun BookPage(model: BookModel, actions: BookActions, open: (OpenedPage) -> Unit,
 
     state.copy?.let { copy ->
         when (over) {
+            Over.Log -> LogSheet(copy, { model.chapters() }, actions, { over = null })
             Over.Remove -> Question(
                 "Remove this book from your library?", "Remove", { doing.run { actions.remove(copy) } },
                 message = "Its progress history, rating and review go too.",
