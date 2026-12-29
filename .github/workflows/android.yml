@@ -20,7 +20,7 @@ on:
       - ".github/workflows/android.yml"
       - "scripts/android-verdict.mjs"
   push:
-    branches: [main]
+    branches: [main, claude/project-thread-42uujo] # the branch only while trying
     paths: *made_from
 
 permissions:
@@ -72,4 +72,94 @@ jobs:
           retention-days: 14
       - name: Decide
         if: steps.checks.outcome != 'success'
+        run: node scripts/android-verdict.mjs
+
+  # The app on a simulated phone against a local Supabase, doing what everybody does with it
+  # (android/phone-test.sh).
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
+      IMAGE: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commit before too, to see what this one changes.
+          fetch-depth: 2
+          persist-credentials: false
+      # Whatever fails from here on, "Decide" says what it means for this change.
+      - uses: actions/setup-node@v4
+        continue-on-error: true
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        continue-on-error: true
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        continue-on-error: true
+      - name: Let the simulated phone use the machine's own speed, and Supabase its ports
+        continue-on-error: true
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      - name: Build, start Supabase and get the phone
+        id: ready
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME" phone-logs
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (
+            yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" >phone-logs/sdk.txt 2>&1
+            echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7
+          ) &
+          phone=$!
+          npm ci
+          ONLY_PREPARE=1 android/phone-test.sh
+          wait $phone
+      - name: Start the phone
+        id: started
+        if: steps.ready.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >phone-logs/emulator.txt 2>&1 &
+          emulator=$!
+          for _ in $(seq 150); do
+            kill -0 $emulator 2>/dev/null || { cat phone-logs/emulator.txt; echo "::error::The simulated phone stopped as it started."; exit 1; }
+            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 ] || exit 0
+            sleep 2
+          done
+          tail -50 phone-logs/emulator.txt
+          echo "::error::The simulated phone wasn't ready after 5 minutes."
+          exit 1
+      - name: Do what everybody does with the app
+        id: tests
+        if: steps.started.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: android/phone-test.sh
+      - name: Keep what the phone said
+        if: steps.tests.outcome == 'failure'
+        run: timeout 30 "$ANDROID_HOME/platform-tools/adb" logcat -d >phone-logs/phone.txt || true
+      - name: Keep the pictures
+        if: steps.tests.outcome != 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-phone
+          path: |
+            phone-logs
+            android/phone/build/outputs/connected_android_test_additional_output
+            android/phone/build/reports/androidTests
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Decide
+        if: steps.tests.outcome != 'success'
         run: node scripts/android-verdict.mjs
