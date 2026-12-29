@@ -43,9 +43,14 @@ class PickVotePictures {
         }
     }
 
-    private fun ComposeUiTest.add(title: String) {
+    /** The list, once your books are in it. */
+    private fun ComposeUiTest.list() {
         onNode(hasContentDescription("Add a book")).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription(title, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("The Glass Orchard", substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun ComposeUiTest.add(title: String) {
+        list()
         onNode(hasContentDescription(title, substring = true) and hasClickAction()).performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Remove $title")).fetchSemanticsNodes().isNotEmpty() }
     }
@@ -55,7 +60,7 @@ class PickVotePictures {
         add("Winter Ferry")
     }
 
-    @Test fun `picking a book for it`() = draw("vote-books", PickVotes.INVITE) { onNode(hasContentDescription("Add a book")).performClick() }
+    @Test fun `picking a book for it`() = draw("vote-books", PickVotes.INVITE) { list() }
 
     @Test fun `how it's going`() {
         service.vote = PickVote(
