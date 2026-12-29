@@ -185,6 +185,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "review-replies", name: "Read a friend's review when they finish a book, cheer it and reply", screens: ["Review"] },
     { id: "share-shelves", name: "Share a shelf of yours, and cheer, answer, copy or suggest a book for a friend's", screens: ["Shelf"] },
     { id: "view-profile", name: "Open someone's page and their bookcase", screens: ["Profile"] },
+    { id: "friend-trophies", name: "See a friend's trophies, and what each one took", screens: ["Trophies"] },
     { id: "reading-match", name: "See how well your reading matches a friend's" },
     { id: "guestbook", name: "Sign a friend's guestbook" },
     { id: "recommend", name: "Recommend a book to a friend, with a note" },

@@ -236,7 +236,7 @@ export function TopEight({ books, isMe, firstName }: { books: ProfileSpace["top_
   );
 }
 
-/** The theme book: one cover shown big, with the owner's line about it. */
+/** The theme book: its cover, small, with the owner's line about it. Kept low: it is the first thing under the header. */
 export function ThemeBook({
   book,
   isMe,
@@ -247,29 +247,29 @@ export function ThemeBook({
   filterProfanity: boolean;
 }) {
   return (
-    <section aria-labelledby="theme-book-title" className="glass flex items-center gap-5 rounded-[28px] p-card">
+    <section aria-labelledby="theme-book-title" className="glass flex items-center gap-4 rounded-[28px] p-card">
       <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
         <Link href={`/books/${book.id}`} className="block rounded-[6px]">
           <LitBook>
-            <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-24 sm:w-28" />
+            <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-12 sm:w-14" />
           </LitBook>
         </Link>
       </BookMenu>
-      <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p id="theme-book-title" className="text-page-accent text-xs font-semibold uppercase tracking-wider">
           Theme book
         </p>
-        <Link href={`/books/${book.id}`} className="font-page text-2xl font-semibold leading-tight text-ink hover:underline">
+        <Link href={`/books/${book.id}`} className="font-page text-lg font-semibold leading-tight text-ink hover:underline">
           {book.title}
         </Link>
         {book.authors.length > 0 && <p className="text-sm text-ink-muted">{book.authors.join(", ")}</p>}
-        {book.note && <p className="pt-1 text-ink">&ldquo;{displayText(book.note, filterProfanity)}&rdquo;</p>}
-        {isMe && (
-          <Link href="/profile/customize#theme-book" className="pt-1 text-sm font-medium text-ink underline-offset-2 hover:underline">
-            Change
-          </Link>
-        )}
+        {book.note && <p className="pt-1 text-sm text-ink">&ldquo;{displayText(book.note, filterProfanity)}&rdquo;</p>}
       </div>
+      {isMe && (
+        <Link href="/profile/customize#theme-book" className="tap-target shrink-0 text-sm font-medium text-ink underline-offset-2 hover:underline">
+          Change
+        </Link>
+      )}
     </section>
   );
 }

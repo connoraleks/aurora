@@ -559,11 +559,13 @@ enum FeedEntry: Identifiable {
 }
 
 /// A line of the timeline in two parts, each its own link: who (their profile), and what they
-/// did with which book (its page). The website puts both links in one sentence; a phone needs
+/// did (the book's page, or the trophy they earned). The website puts both links in one sentence; a phone needs
 /// them far enough apart to hit.
-struct FeedLine: View {
+struct FeedLine<Route: Hashable>: View {
     let user: Person
-    let bookId: UUID
+    /// The page behind the words.
+    let opens: Route
+    let hint: String
     let words: Text
 
     var body: some View {
@@ -577,19 +579,28 @@ struct FeedLine: View {
                     .padding(.trailing, 24)
             }
             .padding(.top, -24)
-            BookPageLink(bookId: bookId) {
+            NavigationLink(value: opens) {
                 words
                     .multilineTextAlignment(.leading)
                     // Always as tall as its words: beside another card (an unfolded Duo held
                     // upright) it was squeezed to one line, "is 71% through The La…".
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    // Into the gap below the words. The cover beside them is the same link.
+                    // Into the gap below the words. The picture beside them is the same link.
                     .padding(.bottom, 7)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityHint(hint)
             .padding(.bottom, -7)
         }
         .font(.subheadline)
+    }
+}
+
+extension FeedLine where Route == BookRoute {
+    init(user: Person, bookId: UUID, words: Text) {
+        self.init(user: user, opens: BookRoute(bookId: bookId), hint: "Opens the book's page", words: words)
     }
 }
 
@@ -664,7 +675,8 @@ extension ActivityRow where Below == EmptyView {
 /// Your own reading pages, which any stack can push. Always open them with a link to one of
 /// these: a screen pushed directly (`NavigationLink { … }`) leaves the stack's path behind, and
 /// links on it, like a club's goal on Goals, then do nothing or open underneath. (Your reading history is one
-/// more, with a day to open on: `HistoryRoute`; your books in numbers, or a friend's, another: `NumbersRoute`.)
+/// more, with a day to open on: `HistoryRoute`; your books in numbers, or a friend's, another: `NumbersRoute`;
+/// and your trophies, or a friend's: `TrophiesRoute`.)
 enum ReadingRoute: String, Hashable, Codable { case stats, goals }
 
 extension View {
@@ -726,6 +738,9 @@ extension View {
         }
         .navigationDestination(for: NumbersBooksRoute.self) { route in
             NumbersBooksView(api: api, route: route)
+        }
+        .navigationDestination(for: TrophiesRoute.self) { route in
+            TrophiesView(api: api, route: route)
         }
         .navigationDestination(for: ChatRoute.self) { route in
             // A link from one chat to another starts afresh instead of keeping the first one's words.

@@ -16,6 +16,27 @@ import { ProgressBar } from "./ui/progress";
 
 const ORDER: AchievementCategory[] = ["milestones", "range", "social", "competition", "hidden"];
 
+/** Everybody sees what a reader earned; what is still to earn shows only on your own. */
+const shownTrophies = (views: AchievementView[], isMe: boolean) => (isMe ? views : views.filter((v) => v.earned));
+
+/** Which achievement's details are open, and the stamp that opened them. */
+function useTrophyDetail(listed: AchievementView[], opensOn: string | null = null) {
+  const [selected, setSelected] = useState<string | null>(opensOn);
+  // Closing the details puts keyboard focus back on the stamp that opened them.
+  const opener = useRef<HTMLElement | null>(null);
+  return {
+    detail: listed.find((v) => v.key === selected) ?? null,
+    select(key: string, from: HTMLElement) {
+      opener.current = from;
+      setSelected(key);
+    },
+    closeDetail() {
+      setSelected(null);
+      opener.current?.focus();
+    },
+  };
+}
+
 /**
  * A reader's achievements on their profile: three to show off up front, then every
  * achievement as a stamp with progress toward its next level. Tap one for details; on your
@@ -40,20 +61,9 @@ export function TrophyCase({
   keepsakesOut?: readonly Keepsake[];
 }) {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
   const earned = views.filter((v) => v.earned).length;
-  const listed = isMe ? views : views.filter((v) => v.earned);
-  const detail = views.find((v) => v.key === selected) ?? null;
-  // The stamp that opened the details, so closing them puts keyboard focus back on it.
-  const opener = useRef<HTMLElement | null>(null);
-  function select(key: string, from: HTMLElement) {
-    opener.current = from;
-    setSelected(key);
-  }
-  function closeDetail() {
-    setSelected(null);
-    opener.current?.focus();
-  }
+  const listed = shownTrophies(views, isMe);
+  const { detail, select, closeDetail } = useTrophyDetail(listed);
 
   return (
     // id="achievements": Home's "Almost there" lands here.
@@ -98,50 +108,91 @@ export function TrophyCase({
               <Button variant="ghost" edge="start" size="sm" className="self-start" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
                 {open ? "Hide" : isMe ? "See all achievements" : "See all"}
               </Button>
-              {open &&
-                ORDER.map((category) => {
-                  const items = listed.filter((v) => v.category === category);
-                  if (items.length === 0) return null;
-                  return (
-                    <div key={category} className="flex flex-col gap-2">
-                      <h3 className="text-xs font-semibold tracking-wide text-ink-muted uppercase">{CATEGORY_TITLES[category]}</h3>
-                      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {items.map((v) => (
-                          <li key={v.key}>
-                            <button
-                              type="button"
-                              onClick={(event) => select(v.key, event.currentTarget)}
-                              className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-surface-sunken"
-                            >
-                              <AchievementStamp glyph={v.glyph} tone={v.tone} size={44} />
-                              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                                <span className="text-sm font-semibold text-ink">
-                                  {v.name}
-                                  {v.levelCount > 1 && v.level > 0 && (
-                                    <span className="font-normal text-ink-faint"> · Level {v.level}</span>
-                                  )}
-                                </span>
-                                {v.next && isMe ? (
-                                  <>
-                                    <span className="truncate text-xs text-ink-muted">{v.next.goal}</span>
-                                    <ProgressBar value={v.next.fraction * 100} label={`${v.name} progress`} className="h-1" />
-                                  </>
-                                ) : (
-                                  <span className="truncate text-xs text-ink-muted">{v.earnedText ?? v.next?.goal}</span>
-                                )}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
+              {open && <TrophyList views={listed} isMe={isMe} onSelect={select} />}
             </div>
           )}
         </CardBody>
       </Card>
     </section>
+  );
+}
+
+/** A page of all of a reader's achievements, open on one of them when a link named it. */
+export function TrophyRoom({
+  views,
+  opensOn,
+  isMe,
+  firstName,
+  timeZone,
+  keepsakesOut = [],
+}: {
+  views: AchievementView[];
+  /** The achievement to show the details of first: the one tapped in the friends feed. */
+  opensOn: string | null;
+  isMe: boolean;
+  firstName: string;
+  timeZone: string;
+  keepsakesOut?: readonly Keepsake[];
+}) {
+  const listed = shownTrophies(views, isMe);
+  const { detail, select, closeDetail } = useTrophyDetail(listed, opensOn);
+  return (
+    <Card>
+      <CardBody className="flex flex-col gap-5">
+        {detail && <Detail view={detail} isMe={isMe} timeZone={timeZone} keepsakesOut={keepsakesOut} onClose={closeDetail} />}
+        {listed.length === 0 ? (
+          <p className="text-sm text-ink-muted">{firstName} hasn&apos;t earned any yet.</p>
+        ) : (
+          <TrophyList views={listed} isMe={isMe} onSelect={select} />
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+/** Achievements by kind, each a row that opens its details. */
+function TrophyList({ views, isMe, onSelect }: { views: AchievementView[]; isMe: boolean; onSelect: (key: string, from: HTMLElement) => void }) {
+  return (
+    <div className="flex flex-col gap-4">
+      {ORDER.map((category) => {
+        const items = views.filter((v) => v.category === category);
+        if (items.length === 0) return null;
+        return (
+          <div key={category} className="flex flex-col gap-2">
+            <h3 className="text-xs font-semibold tracking-wide text-ink-muted uppercase">{CATEGORY_TITLES[category]}</h3>
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {items.map((v) => (
+                <li key={v.key}>
+                  <button
+                    type="button"
+                    onClick={(event) => onSelect(v.key, event.currentTarget)}
+                    className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-surface-sunken"
+                  >
+                    <AchievementStamp glyph={v.glyph} tone={v.tone} size={44} />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="text-sm font-semibold text-ink">
+                        {v.name}
+                        {v.levelCount > 1 && v.level > 0 && (
+                          <span className="font-normal text-ink-faint"> · Level {v.level}</span>
+                        )}
+                      </span>
+                      {v.next && isMe ? (
+                        <>
+                          <span className="truncate text-xs text-ink-muted">{v.next.goal}</span>
+                          <ProgressBar value={v.next.fraction * 100} label={`${v.name} progress`} className="h-1" />
+                        </>
+                      ) : (
+                        <span className="truncate text-xs text-ink-muted">{v.earnedText ?? v.next?.goal}</span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -249,7 +300,7 @@ function Detail({
               {view.pinned ? "Unpin" : "Pin to front"}
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={onClose}>
+          <Button size="sm" variant="ghost" edge={isMe && view.earned ? undefined : "start"} onClick={onClose}>
             Close
           </Button>
         </div>
