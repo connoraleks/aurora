@@ -76,6 +76,7 @@ class TimerBarTest {
     private fun isThere(name: String) = until { page.onAllNodes(hasContentDescription(name)).fetchSemanticsNodes().isNotEmpty() }
     private fun isGone(name: String) = until { page.onAllNodes(hasContentDescription(name)).fetchSemanticsNodes().isEmpty() }
 
+    // The sheet is known by its ✕: "Log progress" is a button on Home as well.
     @Test fun `without a timer there's no bar`() {
         show()
         page.onNode(hasContentDescription("Pause")).assertDoesNotExist()
@@ -108,7 +109,7 @@ class TimerBarTest {
         show()
         isThere("Stop and log")
         named("Stop and log").performClick()
-        appears("Log progress")
+        isThere("Cancel")
         until { service.timer?.pausedAt != null }
         page.onNode(hasSetTextAction() and hasText("25")).performScrollTo().assertIsDisplayed()
         page.onNodeWithText("Saving ends the timer. Change the time if you stepped away.").assertExists()
@@ -124,9 +125,9 @@ class TimerBarTest {
         show()
         isThere("Stop and log")
         named("Stop and log").performClick()
-        appears("Log progress")
+        isThere("Cancel")
         named("Cancel").performClick()
-        until { page.onAllNodes(hasText("Log progress")).fetchSemanticsNodes().isEmpty() }
+        isGone("Cancel")
         isThere("Reading timer paused, Piranesi")
         assertEquals(0, service.logged.size)
     }
@@ -136,9 +137,9 @@ class TimerBarTest {
         show()
         isThere("Stop and log")
         named("Stop and log").performClick()
-        appears("Log progress")
+        isThere("Cancel")
         turns.emulateSavedInstanceStateRestore()
-        appears("Log progress")
+        isThere("Cancel")
         page.onNode(hasSetTextAction() and hasText("25")).assertExists()
     }
 
@@ -162,7 +163,7 @@ class TimerBarTest {
         named("Stop and log").performClick()
         appears("You're offline. Check your connection and try again.")
         named("Cancel").performClick()
-        until { page.onAllNodes(hasText("Log progress")).fetchSemanticsNodes().isEmpty() }
+        isGone("Cancel")
     }
 
     @Test fun `throwing it away asks first`() {
@@ -216,7 +217,6 @@ class TimerBarTest {
     }
 
     private fun appears(words: String, first: () -> Unit) {
-        appears("Log progress")
         isThere("Status: Reading")
         first()
         appears(words)
