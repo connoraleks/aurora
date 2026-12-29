@@ -17,6 +17,16 @@ async function pick(page: Page, button: string | RegExp, role: "menuitem" | "men
   }).toPass({ timeout: 20_000 });
 }
 
+/**
+ * Does something the page shows at once and saves behind it (a switch, a choice, a new order),
+ * and waits for the server's answer: the next step may be somebody else opening the shelf.
+ */
+async function saved(page: Page, act: () => Promise<unknown>) {
+  const answer = page.waitForResponse((r) => r.request().method() === "POST" && "next-action" in r.request().headers());
+  await act();
+  await answer;
+}
+
 test("share a shelf: a friend cheers it, answers, adds its books and suggests one; a visitor opens its link", async ({ reader, visitor }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester", noStamps), reader("Sage Tester", noStamps)]);
   await befriend(robin, sage);
@@ -46,7 +56,7 @@ test("share a shelf: a friend cheers it, answers, adds its books and suggests on
 
   // Numbers, a note on the first book, and out to friends.
   const books = sage.locator("#books");
-  await sage.getByRole("switch", { name: /Number the books/ }).click();
+  await saved(sage, () => sage.getByRole("switch", { name: /Number the books/ }).click());
   await expect(sage.getByRole("switch", { name: /Number the books/ })).toHaveAttribute("aria-checked", "true");
   await books.getByRole("button", { name: "Add a note" }).first().click();
   await books.getByRole("textbox", { name: /^Note on / }).fill("Read it by a window.");
@@ -99,7 +109,7 @@ test("share a shelf: a friend cheers it, answers, adds its books and suggests on
   await expect(sage.getByText("The second one made me miss my stop.")).toBeVisible();
 
   // The third book moves to the top from its grip, and the order stays.
-  await pick(sage, "Move The Time Machine", "menuitem", "Move to the top");
+  await saved(sage, () => pick(sage, "Move The Time Machine", "menuitem", "Move to the top"));
   await expect(sage.locator("#books").getByRole("listitem").first()).toContainText("The Time Machine");
   await sage.reload();
   await expect(sage.locator("#books").getByRole("listitem").first()).toContainText("The Time Machine");
@@ -118,7 +128,7 @@ test("share a shelf: a friend cheers it, answers, adds its books and suggests on
   const address = new URL(shelf, sage.url()).toString();
   await visitor.goto(address);
   await expect(visitor.getByRole("heading", { level: 1, name: "This shelf isn't open to everyone" })).toBeVisible();
-  await pick(sage, /^Who can see it/, "menuitemradio", /^Anyone with the link/);
+  await saved(sage, () => pick(sage, /^Who can see it/, "menuitemradio", /^Anyone with the link/));
   await expect(sage.getByRole("button", { name: /^Who can see it: Anyone with the link/ })).toBeVisible();
   await visitor.goto(address);
   expect(visitor.url()).toBe(address);
