@@ -119,6 +119,17 @@ describe("reader portrait", () => {
     expect(formatShares(portrait({ formats: { physical: 1, ebook: 1, audiobook: 0 } }))).toEqual([]);
   });
 
+  it("counts what was followed with the audiobook as audiobook", () => {
+    // Three ebooks, one of them read with the audiobook all the way through, one for half of it.
+    const p = parsePortrait({ ...RAW, formats: { physical: 0, ebook: 3, audiobook: 0 }, format_parts: { physical: 0, ebook: 1500, audiobook: 1500 } })!;
+    expect(formatShares(p).map((s) => [s.label, s.percent])).toEqual([
+      ["Ebook", 50],
+      ["Audiobook", 50],
+    ]);
+    // Still three whole books' worth before it says anything.
+    expect(formatShares({ ...p, formatParts: { physical: 0, ebook: 1500, audiobook: 1499 } })).toEqual([]);
+  });
+
   it("describes pace, length and series from what's known", () => {
     expect(fact(portrait({ pace: { medianDays: 1, datedBooks: 5, lastYear: 1 } }), "pace")).toBe("A book in a day · 1 book in the last year");
     expect(fact(portrait({ pace: { medianDays: 12, datedBooks: 2, lastYear: 0 } }), "pace")).toBeNull();

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Everything you can change about your copy of a book, in one sheet with one Save: its cover
-/// art, series, genre and kind of comic. Matches the website's Edit details page
+/// art, series, genre, format and kind of comic. Matches the website's Edit details page
 /// (src/app/(app)/books/[bookId]/details).
 struct BookDetailsSheet<CoverPicker: View>: View {
     let api: AuroraAPI
@@ -18,6 +18,8 @@ struct BookDetailsSheet<CoverPicker: View>: View {
     @State private var number = ""
     /// A slug of Genres, or nil for the book's own genre.
     @State private var genre: String?
+    /// Nil: not set.
+    @State private var format: ReadingFormat?
     /// Nil: not a comic.
     @State private var kind: ComicKind?
     @State private var loaded = false
@@ -27,6 +29,7 @@ struct BookDetailsSheet<CoverPicker: View>: View {
 
     private var series: SeriesPlacement? { SeriesShelf.placement(entry.bookcaseSeries) }
     private var bookSeries: SeriesPlacement? { SeriesShelf.bookPlacement(entry.bookcaseSeries) }
+    private var savedFormat: ReadingFormat? { entry.format.flatMap(ReadingFormat.init) }
     private var savedGenre: String? { entry.genre.flatMap { Genres.known($0) ? $0 : nil } }
 
     var body: some View {
@@ -35,6 +38,7 @@ struct BookDetailsSheet<CoverPicker: View>: View {
                 coverSection
                 seriesSection
                 genreSection
+                formatSection
                 if canSetComicKind { kindSection }
                 FormErrorSection(error)
             }
@@ -111,6 +115,17 @@ struct BookDetailsSheet<CoverPicker: View>: View {
         }
     }
 
+    private var formatSection: some View {
+        Section {
+            Picker("Format", selection: $format) {
+                Text("Not set").tag(ReadingFormat?.none)
+                ForEach(ReadingFormat.allCases) { Text($0.label).tag(ReadingFormat?.some($0)) }
+            }
+        } footer: {
+            Text("How you read it. Your reader portrait counts it.")
+        }
+    }
+
     private var kindSection: some View {
         Section {
             Picker("Kind of comic", selection: $kind) {
@@ -137,6 +152,7 @@ struct BookDetailsSheet<CoverPicker: View>: View {
         loaded = true
         fill(series)
         genre = savedGenre
+        format = savedFormat
         kind = comic?.kind
     }
 
@@ -154,6 +170,7 @@ struct BookDetailsSheet<CoverPicker: View>: View {
                     try await api.setSeries(shelfEntryId: entry.id, name: name, position: position)
                 }
                 if genre != savedGenre { try await api.setGenre(shelfEntryId: entry.id, genre: genre) }
+                if format != savedFormat { try await api.setFormat(format, for: [entry.id]) }
                 dismiss()
                 await onSaved(newKind != nil)
             } catch {

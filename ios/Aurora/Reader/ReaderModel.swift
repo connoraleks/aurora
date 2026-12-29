@@ -377,6 +377,7 @@ final class ReaderModel {
     private func setUpReadAlong(_ session: BookSession) {
         let document = session.document
         readAlong.isBookClosed = { [weak self] in self?.isBookClosed ?? false }
+        syncer?.isReadAlong = { [weak self] in self?.readAlong.isWithAudiobook ?? false }
         readAlong.isAudioPlaying = { AVAudioSession.sharedInstance().isOtherAudioPlaying }
         readAlong.onActiveChange = { [weak self] isActive in
             guard let self else { return }

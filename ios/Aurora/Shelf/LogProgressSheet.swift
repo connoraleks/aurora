@@ -14,18 +14,6 @@ struct LogProgressSheet: View {
     var onSaved: () async -> Void
     @Environment(\.dismiss) private var dismiss
 
-    enum Format: String, CaseIterable, Identifiable {
-        case physical, ebook, audiobook
-        var id: String { rawValue }
-        var label: String {
-            switch self {
-            case .physical: "Paper"
-            case .ebook: "Ebook"
-            case .audiobook: "Audiobook"
-            }
-        }
-    }
-
     enum Mode: String, Identifiable {
         case percent, page, timeLeft, timeListened, chapter
         var id: String { rawValue }
@@ -51,7 +39,8 @@ struct LogProgressSheet: View {
         }
     }
 
-    @State private var format: Format
+    /// Nil until the reader says how they read it: Save asks, rather than guessing.
+    @State private var format: ReadingFormat?
     @State private var mode: Mode
     @State private var percent: Double
     @State private var pageText = ""
@@ -87,7 +76,7 @@ struct LogProgressSheet: View {
         let timed = ReadingTimer.logFill(timedMinutes: timedMinutes)
         _minutesText = State(initialValue: timed.minutes.map(String.init) ?? "")
         timerNote = timed.note
-        let format = Format(rawValue: entry.format ?? "") ?? .physical
+        let format = entry.format.flatMap(ReadingFormat.init)
         _format = State(initialValue: format)
         _mode = State(initialValue: Self.defaultMode(format))
         _percent = State(initialValue: entry.progressPercent)
@@ -95,10 +84,10 @@ struct LogProgressSheet: View {
         _totalTimeText = State(initialValue: entry.totalSeconds.map(Self.hm) ?? "")
     }
 
-    private static func defaultMode(_ format: Format) -> Mode {
+    private static func defaultMode(_ format: ReadingFormat?) -> Mode {
         switch format {
         case .audiobook: .timeLeft
-        case .ebook: .percent
+        case .ebook, nil: .percent
         case .physical: .page
         }
     }
@@ -108,7 +97,7 @@ struct LogProgressSheet: View {
     private var modes: [Mode] {
         var list: [Mode] = switch format {
         case .physical: [.page, .percent]
-        case .ebook: [.percent, .page]
+        case .ebook, nil: [.percent, .page]
         case .audiobook: [.timeLeft, .timeListened, .percent]
         }
         // Always offered, like on the website: a book with no chapter list yet finds one
@@ -126,15 +115,21 @@ struct LogProgressSheet: View {
                 Group {
                 Section {
                     Picker("Format", selection: $format) {
-                        ForEach(Format.allCases) { Text($0.label).tag($0) }
+                        ForEach(ReadingFormat.allCases) { Text($0.label).tag(ReadingFormat?.some($0)) }
                     }
                     .pickerStyle(.segmented)
-                    .onChange(of: format) { _, new in mode = Self.defaultMode(new) }
+                    .onChange(of: format) { _, new in
+                        mode = Self.defaultMode(new)
+                        error = nil
+                    }
                     Picker("Log by", selection: $mode) {
                         ForEach(modes) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 }
+
+                // Up here, so that when Save asks for a format the choice is still on screen.
+                FormErrorSection(error)
 
                 if format == .audiobook { screenshotSection }
 
@@ -175,7 +170,6 @@ struct LogProgressSheet: View {
                 } footer: {
                     Text("Your clubs see discussion up to this point.")
                 }
-                FormErrorSection(error)
                 if entry.status != "finished" {
                     Section {
                         AccentButton("I finished the book", systemImage: "checkmark.circle", action: finish)
@@ -474,6 +468,10 @@ struct LogProgressSheet: View {
     }
 
     private func save() {
+        guard let format else {
+            error = FormError("Pick Paper, Ebook or Audiobook first.")
+            return
+        }
         let (minutes, minutesError) = minutesRead()
         if let minutesError {
             error = FormError(minutesError)
@@ -517,7 +515,13 @@ struct LogProgressSheet: View {
         error = nil
         Task {
             do {
-                try await api.finishToday(entry, via: via, note: noteText, minutes: minutes)
+                var finished = entry
+                // Picked here on the way: that's how they read it. Left alone, finishing says nothing about it.
+                if let format, format.rawValue != entry.format {
+                    try await api.setFormat(format, for: [entry.id])
+                    finished.format = format.rawValue
+                }
+                try await api.finishToday(finished, via: via, note: noteText, minutes: minutes)
                 Haptics.success()
                 dismiss()
                 await onSaved()

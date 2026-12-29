@@ -4,7 +4,7 @@ import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audioFromPercent, chapterAt, percentFromAudio, percentFromChapterTime, sameAudioEdition } from "@/domain/chapters";
-import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode, percentText } from "@/domain/progress";
+import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode, percentText, type ReadingFormat } from "@/domain/progress";
 import { parseMinutes } from "@/domain/reading-timer";
 import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
 import type { BookCandidate } from "@/domain/book-search";
@@ -21,6 +21,7 @@ import { BOOK_CARD_COLUMNS } from "@/lib/reads";
 import { safeNextPath } from "@/lib/safe-next";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import type { Saved } from "@/components/ui/save-form";
+import { FORMATS } from "@/domain/settings";
 import { DIDNT_REMOVE, DIDNT_SAVE, movedNotice, type ShelfUndo } from "@/domain/shelve";
 import { BOOK_VIA, PROGRESS_FORMATS, fromList } from "@/domain/usage-stats";
 import { trackUsage } from "@/lib/usage-stats";
@@ -369,6 +370,8 @@ export async function logProgressAction(_prev: LogState, formData: FormData): Pr
     minutes: formData.get("minutes") || undefined,
     stopTimer: formData.get("stopTimer") || undefined,
   });
+  // Never filled in for the reader: it becomes how they read the book.
+  if (!formData.get("format")) return { error: "Pick Paper, Ebook or Audiobook first." };
   if (!parsed.success) return { error: "Check what you entered." };
   const { shelfId, bookId, format, mode, position, total, note, chapterIndex, chapterTimeKind, stopTimer } = parsed.data;
   // Time read: typed, or filled in by the reading timer. Empty is fine.
@@ -498,7 +501,8 @@ export async function updateShelfAction(formData: FormData): Promise<Saved<Shelf
     const { error } = await supabase.rpc("finish_book_earlier", { p_user_book: shelfId, p_finished_on: parsed.finishedOn || null });
     saved = !error;
   } else if (status === "finished") {
-    // Log it, so the history and spoiler position agree with the status.
+    // Log it, so the history and spoiler position agree with the status. An entry needs a format,
+    // but the book keeps its own, or none: finishing it says nothing about how it was read.
     const { data: shelf } = await supabase.from("user_books").select("format").eq("id", shelfId).maybeSingle();
     const format = fromList(PROGRESS_FORMATS, shelf?.format, "physical");
     const { error } = await supabase.from("progress_events").insert({ user_book_id: shelfId, format, percent: 100 });
@@ -550,14 +554,14 @@ export async function saveBookDetailsAction(_prev: FormState, formData: FormData
   const { data: copy } = await supabase
     .from("user_books")
     .select(
-      "id, status, updated_at, own_genre, series_name:own_series_name, series_position:own_series_position, book:books!inner(title, subtitle, series_name, series_position, series_count, comic_kind)",
+      "id, status, updated_at, format, own_genre, series_name:own_series_name, series_position:own_series_position, book:books!inner(title, subtitle, series_name, series_position, series_count, comic_kind)",
     )
     .eq("user_id", viewer.id)
     .eq("book_id", bookId)
-    .maybeSingle<SeriesSource & { id: string; own_genre: string | null; book: { comic_kind: string | null } }>();
+    .maybeSingle<SeriesSource & { id: string; format: ReadingFormat | null; own_genre: string | null; book: { comic_kind: string | null } }>();
   if (!copy) return { error: "This book isn't in your library anymore." };
 
-  const update: { own_genre?: string | null; own_series_name?: string | null; own_series_position?: number | null } = {};
+  const update: { format?: ReadingFormat | null; own_genre?: string | null; own_series_name?: string | null; own_series_position?: number | null } = {};
   const series = seriesEdit(copy, {
     name: String(formData.get("seriesName") ?? ""),
     position: String(formData.get("seriesPosition") ?? ""),
@@ -570,6 +574,8 @@ export async function saveBookDetailsAction(_prev: FormState, formData: FormData
   const picked = String(formData.get("genre") ?? "");
   if (picked !== "" && !genre(picked)) return { error: "Pick a genre from the list." };
   if (picked !== (copy.own_genre ?? "")) update.own_genre = picked || null;
+  const format = FORMATS.find((f) => f === formData.get("format")) ?? null;
+  if (format !== copy.format) update.format = format;
 
   const kind = z.enum(COMIC_KINDS).safeParse(formData.get("kind"));
   if (kind.success && kind.data !== copy.book.comic_kind) {
