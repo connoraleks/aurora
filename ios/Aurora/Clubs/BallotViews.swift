@@ -167,7 +167,7 @@ struct VotePodium: View {
     var body: some View {
         let top = Array(order.prefix(3).enumerated())
         VStack(spacing: 14) {
-            HStack(alignment: .bottom, spacing: 16) {
+            PodiumRow {
                 // Second, first, third, once there are three of them.
                 ForEach(top.count == 3 ? [top[1], top[0], top[2]] : top, id: \.element.id) { i, n in
                     VStack(spacing: 6) {
@@ -176,17 +176,20 @@ struct VotePodium: View {
                         }
                         .bookMenu(bookId: n.bookId, title: n.book.title, author: n.book.authors.first, coverURL: n.book.coverURL)
                         .accessibilityLabel("\(i + 1). \(n.book.title)")
-                        Text("\(i + 1)")
-                            .font(Theme.display(i == 0 ? 26 : 20))
-                            .foregroundStyle(i == 0 ? Theme.accent : Theme.inkFaint)
+                        // Every number is as tall as the first, so the covers stand on one line.
+                        Text("1").font(Theme.display(26)).hidden()
+                            .overlay {
+                                Text("\(i + 1)")
+                                    .font(Theme.display(i == 0 ? 26 : 20))
+                                    .foregroundStyle(i == 0 ? Theme.accent : Theme.inkFaint)
+                                    .fixedSize()
+                            }
                             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                             .accessibilityHidden(true)
                     }
-                    .frame(maxWidth: i == 0 ? 128 : 88)
-                    // On a narrow screen the first keeps its size and the other two give way.
-                    .layoutPriority(i == 0 ? 1 : 0)
                     // VoiceOver reads them first to third.
                     .accessibilitySortPriority(Double(3 - i))
+                    .layoutValue(key: PodiumRow.Width.self, value: i == 0 ? 128 : 88)
                 }
             }
             .accessibilityElement(children: .contain)
@@ -200,6 +203,38 @@ struct VotePodium: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Covers of set widths side by side. Where they don't fit, all of them get smaller by the same share.
+private struct PodiumRow: Layout {
+    struct Width: LayoutValueKey { static let defaultValue: CGFloat = 88 }
+
+    private let gap: CGFloat = 16
+
+    private func sizes(_ subviews: Subviews, in room: CGFloat?) -> [CGSize] {
+        let wanted = subviews.map { $0[Width.self] }
+        let left = max(0, (room ?? .infinity) - gap * CGFloat(max(0, wanted.count - 1)))
+        let share = min(1, left / max(1, wanted.reduce(0, +)))
+        return zip(subviews, wanted).map { view, width in
+            CGSize(width: width * share, height: view.sizeThatFits(ProposedViewSize(width: width * share, height: nil)).height)
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = self.sizes(subviews, in: proposal.width)
+        return CGSize(
+            width: sizes.map(\.width).reduce(0, +) + gap * CGFloat(max(0, sizes.count - 1)),
+            height: sizes.map(\.height).max() ?? 0
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (view, size) in zip(subviews, sizes(subviews, in: bounds.width)) {
+            view.place(at: CGPoint(x: x, y: bounds.maxY), anchor: .bottomLeading, proposal: ProposedViewSize(size))
+            x += size.width + gap
+        }
     }
 }
 

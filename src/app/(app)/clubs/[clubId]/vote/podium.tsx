@@ -30,7 +30,8 @@ export function Podium({ order }: { order: NominationRow[] }) {
                 <VoteCover nomination={n} />
               </Link>
             </BookMenu>
-            <span data-enter className={cn("font-display leading-none font-semibold", i === 0 ? "text-2xl text-accent" : "text-lg text-ink-faint")}>
+            {/* As tall for each, so the covers stand on one line. */}
+            <span data-enter className={cn("flex h-6 items-center font-display leading-none font-semibold", i === 0 ? "text-2xl text-accent" : "text-lg text-ink-faint")}>
               {i + 1}
             </span>
           </li>
