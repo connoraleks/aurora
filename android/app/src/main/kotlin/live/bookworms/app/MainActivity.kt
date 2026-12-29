@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { AuthModel(app.backend, createSavedStateHandle()) } }
     }
     private val model: AppModel by viewModels {
-        viewModelFactory { initializer { AppModel(app.backend, app.themes, app.copies, createSavedStateHandle()) } }
+        viewModelFactory { initializer { AppModel(app.backend, app.themes, app.copies, createSavedStateHandle(), app::forgetPictures) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

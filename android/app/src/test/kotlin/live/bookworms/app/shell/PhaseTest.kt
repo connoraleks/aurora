@@ -46,7 +46,8 @@ class PhaseTest {
     private val root by lazy { File(folder.root, "copies") }
     private val copies by lazy { SavedCopies(root) }
     private val themes by lazy { AppThemeStore(service, copies) }
-    private val app by lazy { AppModel(service, themes, copies) }
+    private val picturesGoneIn = mutableListOf<Phase>()
+    private val app: AppModel by lazy { AppModel(service, themes, copies, forgetPictures = { picturesGoneIn += app.phase.value }) }
 
     @Before fun start() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun stop() = Dispatchers.resetMain()
@@ -158,6 +159,8 @@ class PhaseTest {
         assertEquals(Shown(), themes.shown.value)
         assertEquals(Tab.Home, app.places.tab)
         assertTrue(held.cleared)
+        // Covers say what you read. They go too, while nothing is drawn that could load them again.
+        assertEquals(listOf<Phase>(Phase.Loading), picturesGoneIn)
         assertEquals(listOf<File>(), root.walk().filter { it.isFile }.toList())
     }
 

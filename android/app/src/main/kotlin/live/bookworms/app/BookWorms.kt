@@ -6,7 +6,10 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
+import coil3.SingletonImageLoader
 import java.lang.ref.WeakReference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import live.bookworms.app.auth.PhoneKeys
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
@@ -23,6 +26,15 @@ open class BookWorms : Application() {
     /** What was last loaded, and the look the app wears. Both are the signed-in account's. */
     val copies by lazy { SavedCopies(noBackupFilesDir.resolve("copies")) }
     val themes by lazy { AppThemeStore(backend, copies) }
+
+    /** Covers and faces the app has shown, in memory and on the phone. */
+    suspend fun forgetPictures() = withContext(Dispatchers.IO) {
+        SingletonImageLoader.get(this@BookWorms).run {
+            memoryCache?.clear()
+            diskCache?.clear()
+        }
+        Unit
+    }
 
     protected open fun connect(): Backend = SupabaseBackend(
         url = BuildConfig.SUPABASE_URL, key = BuildConfig.SUPABASE_KEY,

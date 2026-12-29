@@ -48,6 +48,8 @@ class AppModel(
     private val themes: AppThemeStore,
     private val copies: SavedCopies,
     kept: SavedStateHandle = SavedStateHandle(),
+    /** Every picture kept on the phone: covers say what somebody reads. */
+    private val forgetPictures: suspend () -> Unit = {},
 ) : ViewModel() {
     val places = Places.of(kept.get<Bundle>(PLACES))
 
@@ -81,6 +83,7 @@ class AppModel(
         places.forget()
         themes.clear()
         copies.clear()
+        forgetPictures()
         now.value = Phase.SignedOut
     }
 
