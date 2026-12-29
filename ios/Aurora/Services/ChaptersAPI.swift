@@ -196,7 +196,7 @@ extension AuroraAPI {
                 note: note.flatMap(Self.logNote),
                 source: "manual",
                 minutes: minutes.map { min(ReadingTimer.maxMinutes, max(1, $0)) },
-                measured: .shown(speed: shownSpeed)
+                measured: ReadingMeasure.shown(speed: shownSpeed)
             ))
             .execute()
         UsageStats.progressLogged(format: format, mode: mode, via: via, finished: percent >= 100)

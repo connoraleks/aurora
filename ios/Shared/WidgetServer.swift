@@ -67,7 +67,7 @@ enum WidgetServer {
             page: log.page, position_seconds: log.positionSeconds, chapter_label: log.chapterLabel.map { String($0.prefix(200)) },
             source: "manual",
             created_at: timestamp.string(from: log.createdAt),
-            measured: .shown(speed: log.speed)
+            measured: ReadingMeasure.shown(speed: log.speed)
         ))
         try await send(request)
     }
