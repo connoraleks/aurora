@@ -278,10 +278,12 @@ private struct NeededUpdateView: View {
                     VStack(spacing: 8) {
                         Button(update.buttonTitle) { OpenUpdate(openURL: openURL)(update) }
                             .buttonStyle(.pillWide)
+                            .accessibilityIdentifier("needed-update")
                         Button("Not now") { AppUpdateCheck.shared.isNeeded = false }
                             .font(.body.weight(.medium))
                             .foregroundStyle(Theme.inkMuted)
                             .frame(minHeight: 44)
+                            .accessibilityIdentifier("needed-update-later")
                     }
                 }
                 .frame(maxWidth: 420)

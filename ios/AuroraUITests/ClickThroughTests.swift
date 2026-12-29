@@ -892,13 +892,9 @@ final class ClickThroughTests: XCTestCase {
         open("home", ["-showcaseUpdate", "needed"])
         let title = text("Time to update Book Worms")
         XCTAssertTrue(title.waitForExistence(timeout: 40))
-        // Home's own card has buttons with the same names, under this page.
-        func onTop(_ name: String) -> XCUIElement? {
-            app.buttons.matching(identifier: name).allElementsBoundByIndex.first { $0.isHittable }
-        }
-        XCTAssertNotNil(onTop("Update"))
-        guard let notNow = onTop("Not now") else { return XCTFail("no way past the page") }
-        notNow.tap()
+        // By identifier: Home's own card, under this page, has buttons with the same names.
+        XCTAssertTrue(app.buttons["needed-update"].isHittable)
+        app.buttons["needed-update-later"].tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 20), "it didn't close")
         XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 20))
     }
