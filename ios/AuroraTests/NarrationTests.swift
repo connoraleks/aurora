@@ -12,7 +12,7 @@ final class NarrationTests: XCTestCase {
         XCTAssertEqual(words.map(\.key), ["dont", "said", "zoe", "the", "well", "known", "cafes", "twenty", "one", "cats", "ran"])
         // Offsets are UTF-16 in the original, like every position in the reader.
         let ran = (text as NSString).range(of: "ran")
-        XCTAssertEqual(words.last, SpokenWord(key: "ran", offset: ran.location, length: 3))
+        XCTAssertEqual(words.last, SpokenWord(key: "ran", offset: ran.location, length: 3, endsSentence: true))
         XCTAssertEqual(words[7].offset, words[8].offset)
     }
 
@@ -30,6 +30,31 @@ final class NarrationTests: XCTestCase {
         XCTAssertEqual(words.map(\.key), ["chapter", "one", "it", "was", "late", "but"])
         XCTAssertEqual(words.last?.offset, 34)
         XCTAssertEqual(SpokenText.words(in: "abc", paragraphs: [NSRange(location: 1, length: 99)]).map(\.key), ["bc"])
+    }
+
+    /// "He said" and the like, however it's printed; nothing else.
+    func testWhoIsTalking() {
+        func tags(_ text: String) -> [String] {
+            let words = SpokenText.words(in: text)
+            return SpokenText.tags(in: words).map { words[$0].map(\.key).joined(separator: " ") }
+        }
+        XCTAssertEqual(tags("“Come,” he said, “or stay.”"), ["he said"])
+        XCTAssertEqual(tags("\"Come,\" said Mrs. Hudson sharply. \"Or stay.\""), ["said mrs hudson sharply"])
+        XCTAssertEqual(tags("‘Don’t come,’ she asked. ‘The boys’ room is full.’ ‘Oh?’ he said. ‘Is it?’"), ["she asked", "he said"])
+        XCTAssertEqual(tags("'Don't come,' she asked. 'It's full.'"), ["she asked"])
+        XCTAssertEqual(tags("« Come », said Anne. « Or stay. »"), ["said anne"])
+        XCTAssertEqual(tags("“Come,” said Anne. She went to the door. “Or stay.”"), ["said anne"])
+        XCTAssertEqual(tags("It was late. She turned and said, “Come.” He rose."), ["she turned and said"])
+        XCTAssertEqual(tags("“Come,” said Anne, who had been standing by the window since early that morning. “Or stay.”"), ["said anne"])
+        XCTAssertEqual(tags("“He told me ‘no’ and ‘never,’ which is all he said.” “Come.”"), [])
+        XCTAssertEqual(tags("“Come.” He nodded. “Or stay.”"), [])
+        XCTAssertEqual(tags("He said it was late. She asked why."), [])
+        XCTAssertEqual(tags("“Come,” he said"), [])
+        XCTAssertEqual(tags(""), [])
+        // In a paragraph of its own, somebody else's words don't count.
+        let text = "“Come.”\n\nHe said it was late."
+        let parts = ["“Come.”", "He said it was late."].map { (text as NSString).range(of: $0) }
+        XCTAssertEqual(SpokenText.tags(in: SpokenText.words(in: text, paragraphs: parts)), [])
     }
 
     func testTheWordAtAPlace() {
@@ -59,6 +84,8 @@ final class NarrationTests: XCTestCase {
         var samples: [Float] = []
         /// When each word starts and ends, in seconds of sound.
         var times: [ClosedRange<Double>] = []
+        /// Which words those are.
+        var said: [Int] = []
         private var random = Steady(state: 11)
 
         init(book: BookWords) { self.book = book }
@@ -89,6 +116,7 @@ final class NarrationTests: XCTestCase {
                     }
                 }
                 times.append(start ... Double(samples.count) / Self.rate)
+                said.append(word)
                 if book.isBeforePause(word) { pause(Double.random(in: 0.2 ... 0.9, using: &random)) }
             }
         }
@@ -96,16 +124,19 @@ final class NarrationTests: XCTestCase {
         /// Plays it to a follower the way it arrives on a phone: speech-to-text sends the last
         /// second's words together, dated by their end and leaving out the newest. Says which
         /// word was shown at each hundredth of a second.
-        func play(to follower: inout NarrationFollower, from first: Int = 0, speechToText: Bool = true) -> [Int?] {
+        func play(to follower: inout NarrationFollower, speechToText: Bool = true) -> [Int?] {
             var meter = VoiceMeter(sampleRate: Self.rate)
-            var said = 0
+            var next = 0
             return meter.add(samples).enumerated().map { i, frame in
                 follower.hear(frame)
                 let now = Double(i + 1) / 100
                 if speechToText, (i + 1) % 96 == 0 {
-                    while said < times.count, times[said].upperBound < now - 0.25 {
-                        follower.hear(word: first + said, at: now)
-                        said += 1
+                    while next < times.count, times[next].upperBound < now - 0.25 {
+                        // What the matcher says about each "he said" gone by.
+                        if next > 0, let tag = book.tag(after: said[next - 1]), tag.upperBound == said[next] { follower.hear(tag: tag, wasSaid: false) }
+                        if let tag = book.tag(endingWith: said[next]) { follower.hear(tag: tag, wasSaid: true) }
+                        follower.hear(word: said[next], at: now)
+                        next += 1
                     }
                 }
                 return follower.word()
@@ -113,9 +144,9 @@ final class NarrationTests: XCTestCase {
         }
 
         /// How far off the glow was when it got to each word after the first few seconds.
-        func errors(_ shown: [Int?], from first: Int = 0) -> [Double] {
+        func errors(_ shown: [Int?]) -> [Double] {
             times.indices.filter { times[$0].lowerBound > 5 }.map { n in
-                let reached = shown.firstIndex { ($0 ?? -1) >= first + n } ?? shown.count
+                let reached = shown.firstIndex { ($0 ?? -1) >= said[n] } ?? shown.count
                 return abs(Double(reached + 1) / 100 - times[n].lowerBound)
             }.sorted()
         }
@@ -150,6 +181,69 @@ final class NarrationTests: XCTestCase {
                 last = word
             }
         }
+    }
+
+    private static let dialogue = """
+        “It is a rule with me,” said Bingley, “that a person who can write a long letter with ease cannot write ill.” \
+        “My style of writing is very different from yours,” he answered. “Charles writes in the most careless way \
+        imaginable,” cried his sister. “He leaves out half his words, and blots the rest.” She laughed. “My ideas flow \
+        so rapidly that I have not time to express them,” he said. “Your humility must disarm reproof.”
+
+        """
+
+    private func dialogue(_ times: Int) -> BookWords {
+        BookWords(chapters: [(index: 0, words: SpokenText.words(in: String(repeating: Self.dialogue, count: times)))])
+    }
+
+    /// A cast reads what's said and leaves out who says it: the glow goes with them.
+    func testTheGlowStepsOverWhatNobodySays() throws {
+        let book = dialogue(6)
+        let tags = (0 ..< book.count).compactMap(book.tag(after:))
+        XCTAssertEqual(tags.count, 24)
+        for pace in [1, 1.5] {
+            var narrator = Narrator(book: book)
+            var from = 0
+            for tag in tags {
+                narrator.read(from ..< tag.lowerBound, pace: pace)
+                from = tag.upperBound
+            }
+            var follower = NarrationFollower(book: book)
+            let shown = narrator.play(to: &follower)
+            var late: [Double] = []
+            for tag in tags where tag.upperBound < from {
+                let start = narrator.times[try XCTUnwrap(narrator.said.firstIndex(of: tag.upperBound))].lowerBound
+                late.append(Double(try XCTUnwrap(shown.firstIndex { ($0 ?? -1) >= tag.upperBound })) / 100 - start)
+            }
+            late.sort()
+            XCTAssertLessThan(late[late.count / 2], 0.3, "half of them, pace \(pace)")
+            XCTAssertLessThan(late[late.count * 9 / 10], 1, "nine in ten, pace \(pace)")
+        }
+    }
+
+    /// Read out in full, as most books are, the same text is followed word by word.
+    func testTheGlowStaysForWhatIsSaid() {
+        var narrator = Narrator(book: dialogue(6))
+        narrator.read(0 ..< narrator.book.count - 10, pace: 1)
+        var follower = NarrationFollower(book: narrator.book)
+        let errors = narrator.errors(narrator.play(to: &follower))
+        XCTAssertLessThan(errors[errors.count / 2], 0.05)
+        XCTAssertLessThan(errors[errors.count * 95 / 100], 0.3)
+    }
+
+    /// It learns what this narrator does, and never takes it for certain.
+    func testHowOftenANarratorLeavesThemOut() {
+        var follower = NarrationFollower(book: dialogue(40))
+        let atFirst = follower.leavesOut
+        for i in 0 ..< 30 { follower.hear(tag: i * 10 ..< i * 10 + 2, wasSaid: false) }
+        XCTAssertGreaterThan(follower.leavesOut, 0.7)
+        XCTAssertLessThan(follower.leavesOut, 0.9)
+        // The same one again says nothing new.
+        let before = follower.leavesOut
+        follower.hear(tag: 290 ..< 292, wasSaid: true)
+        XCTAssertEqual(follower.leavesOut, before)
+        for i in 30 ..< 60 { follower.hear(tag: i * 10 ..< i * 10 + 2, wasSaid: true) }
+        XCTAssertLessThan(follower.leavesOut, atFirst)
+        XCTAssertGreaterThan(follower.leavesOut, 0)
     }
 
     /// It holds in a pause however long, and sets off when the voice does.
@@ -191,7 +285,7 @@ final class NarrationTests: XCTestCase {
         var narrator = Narrator(book: novel(1400))
         narrator.read(300 ..< 1300, pace: 2)
         var follower = NarrationFollower(book: narrator.book)
-        let errors = narrator.errors(narrator.play(to: &follower, from: 300), from: 300)
+        let errors = narrator.errors(narrator.play(to: &follower))
         XCTAssertLessThan(errors[errors.count / 2], 0.05)
         XCTAssertLessThan(try XCTUnwrap(errors.last), 1.5)
     }
@@ -430,6 +524,40 @@ final class NarrationTests: XCTestCase {
             for i in 2000 ..< 2020 { voice.say(words[i], to: &matcher) }
             XCTAssertEqual(matcher.place, expected, "hint \(String(describing: hint))")
         }
+    }
+
+    /// One word past a "he said" nobody read is enough to know, and so is the "he said" itself.
+    func testKnowsWhichWordsWereLeftOut() throws {
+        let book = dialogue(2)
+        let first = try XCTUnwrap(book.tag(after: 5))
+        XCTAssertEqual(first, 6 ..< 8)
+        var matcher = NarrationMatcher(book: book, hint: 0)
+        var heard = HeardWords()
+        heard.guess("It is a rule with me that a person")
+        XCTAssertTrue(matcher.hear(heard))
+        heard.guess("It is a rule with me that a person who can write")
+        _ = matcher.hear(heard)
+        XCTAssertEqual(matcher.lastTag?.words, first)
+        XCTAssertEqual(matcher.lastTag?.wasSaid, false)
+        // At the next: said, this time.
+        heard.settle("It is a rule with me that a person who can write a long letter with ease cannot write ill")
+        _ = matcher.hear(heard)
+        heard.guess("My style of writing is very different from yours")
+        _ = matcher.hear(heard)
+        let second = try XCTUnwrap(book.tag(after: try XCTUnwrap(matcher.place)))
+        heard.guess("My style of writing is very different from yours he answered Charles")
+        _ = matcher.hear(heard)
+        XCTAssertEqual(matcher.place, second.upperBound)
+        XCTAssertEqual(matcher.lastTag?.words, second)
+        XCTAssertEqual(matcher.lastTag?.wasSaid, true)
+        // And left out: "He" is what comes next.
+        heard.settle("My style of writing is very different from yours he answered Charles writes in the most careless way imaginable")
+        _ = matcher.hear(heard)
+        let third = try XCTUnwrap(book.tag(after: try XCTUnwrap(matcher.place)))
+        heard.guess("He")
+        _ = matcher.hear(heard)
+        XCTAssertEqual(matcher.place, third.upperBound)
+        XCTAssertEqual(matcher.lastTag?.wasSaid, false)
     }
 
     func testAFewWordsAreNotEnough() {

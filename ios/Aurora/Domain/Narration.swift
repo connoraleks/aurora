@@ -16,6 +16,11 @@ struct SpokenWord: Equatable {
     var length: Int
     /// The last of its paragraph.
     var endsParagraph = false
+    /// A full stop, or something like it, comes before the next word.
+    var endsSentence = false
+    /// The first or the last word of what somebody says out loud.
+    var opensQuote = false
+    var closesQuote = false
 }
 
 enum SpokenText {
@@ -43,6 +48,9 @@ enum SpokenText {
         var words: [SpokenWord] = []
         words.reserveCapacity(units.count / 5)
         var start: Int?
+        // Which marks this paragraph quotes with: a quote inside a quote uses the other kind.
+        var marks: QuoteMark?
+        var opens = false
 
         func close(at end: Int) {
             guard let from = start else { return }
@@ -50,7 +58,19 @@ enum SpokenText {
             let key = fold(units[from ..< end])
             guard !key.isEmpty else { return }
             for part in spelledOut(key) {
-                words.append(SpokenWord(key: part, offset: from, length: end - from))
+                words.append(SpokenWord(key: part, offset: from, length: end - from, opensQuote: opens))
+                opens = false
+            }
+        }
+
+        /// Notes what's printed between two words.
+        func note(_ i: Int) {
+            if isStop(units[i]) {
+                if let last = words.last, last.key.count > 1, !titles.contains(last.key) { words[words.count - 1].endsSentence = true }
+            } else if let (mark, isOpening) = quoteMark(units, at: i), marks == nil && isOpening || marks == mark {
+                marks = mark
+                opens = isOpening
+                if !isOpening, !words.isEmpty { words[words.count - 1].closesQuote = true }
             }
         }
 
@@ -61,11 +81,95 @@ enum SpokenText {
                 // Inside a word: "don't". It's dropped when the word is folded.
             } else {
                 close(at: i)
+                note(i)
             }
         }
         close(at: units.endIndex)
         return words
     }
+
+    private enum QuoteMark { case double, single, angled }
+
+    /// Words with a full stop that ends no sentence, besides initials.
+    private static let titles: Set<String> = ["mr", "mrs", "ms", "dr", "st", "prof", "capt", "col", "rev"]
+
+    private static func isStop(_ unit: UInt16) -> Bool {
+        unit == 0x2E || unit == 0x21 || unit == 0x3F || unit == 0x2026
+    }
+
+    /// The quotation mark here, and whether it opens a quote. A straight one, or one that
+    /// is an apostrophe too, goes by what's next to it.
+    private static func quoteMark(_ units: ArraySlice<UInt16>, at i: Int) -> (QuoteMark, isOpening: Bool)? {
+        let before = i > units.startIndex ? units[i - 1] : 0x20
+        let isAfterText = before != 0x20 && before != 0xA0 && before != 0x0A && before != 0x09 && !isDash(before)
+        let isBeforeText = i + 1 < units.endIndex && units[i + 1] != 0x20 && units[i + 1] != 0xA0 && units[i + 1] != 0x0A
+        switch units[i] {
+        case 0x201C: return (.double, true)
+        case 0x201D: return (.double, false)
+        case 0xAB: return (.angled, true)
+        case 0xBB: return (.angled, false)
+        case 0x22: return (.double, isBeforeText && !isAfterText)
+        case 0x2018: return (.single, true)
+        case 0x2019, 0x27:
+            // "the boys’ room", "’tis": no quote.
+            if isAfterText, !isWordUnit(before) { return (.single, false) }
+            return units[i] == 0x27 && isBeforeText && !isAfterText ? (.single, true) : nil
+        default: return nil
+        }
+    }
+
+    private static func isDash(_ unit: UInt16) -> Bool { unit == 0x2D || unit == 0x2013 || unit == 0x2014 }
+
+    /// Words that tell who is talking: "he said". Not what people do as well ("She laughed.").
+    private static let sayings: Set<String> = [
+        "said", "says", "say", "asked", "asks", "ask", "replied", "replies", "answered", "answers", "cried", "cries", "whispered", "whispers",
+        "muttered", "mutters", "shouted", "shouts", "called", "calls", "exclaimed", "murmured", "murmurs", "yelled", "yells", "told", "tells",
+        "added", "adds", "continued", "continues", "repeated", "repeats", "began", "begins", "explained", "explains", "demanded", "demands",
+        "observed", "remarked", "remarks", "returned", "responded", "responds", "agreed", "agrees", "insisted", "insists", "snapped", "snaps",
+        "growled", "growls", "hissed", "wondered", "suggested", "suggests", "admitted",
+        "admits", "announced", "announces", "declared", "warned", "warns", "protested", "pleaded", "begged", "screamed", "screams", "roared",
+        "groaned", "moaned", "mumbled", "grumbled", "stammered", "interrupted", "thought", "thinks", "inquired", "enquired",
+        "barked", "croaked", "drawled", "teased", "joked", "corrected", "confirmed", "offered", "promised", "ordered",
+    ]
+
+    /// The stretches that only say who is talking ("he said", "asked Marilla sharply", "Then
+    /// she said:"), which an audiobook with a voice for each part often leaves out.
+    static func tags(in words: [SpokenWord]) -> [Range<Int>] {
+        var tags: [Range<Int>] = []
+        var isQuoted = false
+        var sentence = 0
+        for i in words.indices {
+            if words[i].opensQuote {
+                // "She turned to him and said, “": all of it, when it's short.
+                if !isQuoted, i > sentence, sentence > 0, i - sentence <= longestLead, tags.last.map({ $0.upperBound <= sentence }) ?? true,
+                   words[max(sentence, i - 3) ..< i].contains(where: { sayings.contains($0.key) }) { tags.append(sentence ..< i) }
+                isQuoted = true
+            }
+            if words[i].closesQuote {
+                isQuoted = false
+                var end = i + 1
+                var pause: Int?
+                while end < words.count, !words[i].endsParagraph, !words[end].opensQuote {
+                    end += 1
+                    if words[end - 1].endsParagraph || words[end - 1].endsSentence { break }
+                    if pause == nil, end < words.count, words[end].offset - words[end - 1].offset - words[end - 1].length > 1,
+                       !titles.contains(words[end - 1].key) { pause = end }
+                }
+                // "said Harry, who had …": who he is may be left out by itself.
+                if end - i - 1 > longestTag { end = pause ?? end }
+                if end > i + 1, end - i - 1 <= longestTag, end < words.count,
+                   words[i + 1 ..< min(end, i + 5)].contains(where: { sayings.contains($0.key) }) { tags.append(i + 1 ..< end) }
+            }
+            if words[i].endsSentence || words[i].endsParagraph || words[i].closesQuote {
+                sentence = i + 1
+                if words[i].endsParagraph { isQuoted = false }
+            }
+        }
+        return tags
+    }
+
+    private static let longestTag = 10
+    private static let longestLead = 6
 
     /// The word holding a place in a text, or the next one when the place is between words
     /// (within reason: a row of asterisks isn't a word).
@@ -154,6 +258,9 @@ struct BookWords {
     private var chapters: [Int] = []
     /// The last word of each paragraph and chapter.
     private var paragraphEnds: Set<Int32> = []
+    /// The stretches a narrator may leave out ("he said"), by the word before and by the last word.
+    private var tagsAfter: [Int: Range<Int>] = [:]
+    private var tagsEnding: [Int: Range<Int>] = [:]
     private var vocabulary: [String: Int32] = [:]
     /// The same the other way round, by id.
     private var keys: [String] = []
@@ -175,6 +282,11 @@ struct BookWords {
         for chapter in chapters where !chapter.words.isEmpty {
             starts.append(ids.count)
             self.chapters.append(chapter.index)
+            for tag in SpokenText.tags(in: chapter.words) {
+                let tag = tag.lowerBound + ids.count ..< tag.upperBound + ids.count
+                tagsAfter[tag.lowerBound - 1] = tag
+                tagsEnding[tag.upperBound - 1] = tag
+            }
             for word in chapter.words {
                 let id = vocabulary[word.key] ?? Int32(vocabulary.count)
                 if Int(id) == vocabulary.count {
@@ -233,6 +345,12 @@ struct BookWords {
     func isBeforePause(_ word: Int) -> Bool {
         isBeforePunctuation(word) || paragraphEnds.contains(Int32(word))
     }
+
+    /// The "he said" that comes right after this word, when there is one.
+    func tag(after word: Int) -> Range<Int>? { tagsAfter[word] }
+
+    /// The "he said" this word is the last of.
+    func tag(endingWith word: Int) -> Range<Int>? { tagsEnding[word] }
 
     /// The word at (or the next one after) an offset in a chapter.
     func word(chapter: Int, offset: Int) -> Int? {
@@ -302,6 +420,8 @@ struct NarrationMatcher {
     var hint: Int?
 
     private var totalAtMatch = 0
+    /// The last "he said" passed, once it's known whether it was read out.
+    private(set) var lastTag: (words: Range<Int>, wasSaid: Bool)?
 
     init(book: BookWords, hint: Int? = nil) {
         self.book = book
@@ -317,6 +437,12 @@ struct NarrationMatcher {
     /// Takes the last words heard; true when the place moved.
     mutating func hear(_ heard: HeardWords) -> Bool {
         let keys = heard.words.map(book.id(of:))
+        let moved = follow(keys, heard)
+        if moved { judgeTag(Array(keys.suffix(Self.wholeTail))) }
+        return moved
+    }
+
+    private mutating func follow(_ keys: [Int32], _ heard: HeardWords) -> Bool {
         guard keys.count >= 3 else { return false }
         if let place {
             let tail = Array(keys.suffix(Self.nearTail))
@@ -354,6 +480,19 @@ struct NarrationMatcher {
         return true
     }
 
+    /// Whether the "he said" the narration has just gone past was read out, from the words heard.
+    private mutating func judgeTag(_ heard: [Int32]) {
+        guard let place else { return }
+        for word in stride(from: place - 1, to: max(0, place - 8), by: -1) {
+            guard let tag = book.tag(endingWith: word) else { continue }
+            guard lastTag?.words != tag else { return }
+            let stretch = tag.lowerBound - 8 ..< place + 1
+            guard let said = align(heard, in: stretch, skippingTags: false), let either = align(heard, in: stretch) else { return }
+            lastTag = (tag, either.score - said.score < 0.4)
+            return
+        }
+    }
+
     // MARK: Matching
 
     struct Match: Equatable {
@@ -367,13 +506,22 @@ struct NarrationMatcher {
 
     /// The best fit of the words heard (-1 for words the book doesn't use) in a stretch of
     /// the book, allowing wrong, missing and extra words. It has to reach the last few words
-    /// heard, or it says nothing about now.
-    func align(_ heard: [Int32], in stretch: Range<Int>) -> Match? {
+    /// heard, or it says nothing about now. A "he said" can be left out at next to no cost.
+    func align(_ heard: [Int32], in stretch: Range<Int>, skippingTags: Bool = true) -> Match? {
         let window = stretch.clamped(to: 0 ..< book.count)
         guard !window.isEmpty, !heard.isEmpty else { return nil }
         let wrong: Float = -0.7
         let skipped: Float = -0.6
+        let unsaid: Float = -0.1
         let width = window.count
+        // By column: the one before the "he said" that ends there.
+        var shortcuts = [Int](repeating: -1, count: width + 1)
+        if skippingTags {
+            for j in 1 ... width {
+                guard let tag = book.tag(endingWith: window.lowerBound + j - 1), tag.lowerBound >= window.lowerBound else { continue }
+                shortcuts[j] = tag.lowerBound - window.lowerBound
+            }
+        }
         var scores = [Float](repeating: 0, count: width + 1)
         var matches = [Int32](repeating: 0, count: width + 1)
         var best: Match?
@@ -389,6 +537,7 @@ struct NarrationMatcher {
                 var count = diagonalMatches + (isMatch ? 1 : 0)
                 if aboveScore + skipped > score { score = aboveScore + skipped; count = aboveMatches }
                 if scores[j - 1] + skipped > score { score = scores[j - 1] + skipped; count = matches[j - 1] }
+                if shortcuts[j] >= 0, scores[shortcuts[j]] + unsaid > score { score = scores[shortcuts[j]] + unsaid; count = matches[shortcuts[j]] }
                 if score <= 0 { score = 0; count = 0 }
                 diagonalScore = aboveScore
                 diagonalMatches = aboveMatches
