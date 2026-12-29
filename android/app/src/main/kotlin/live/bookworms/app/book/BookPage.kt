@@ -87,7 +87,7 @@ import live.bookworms.rules.FoundBook
 private enum class Over { Log, FinishDate, Review, Details, Remove }
 
 /** Runs a change, and says when it didn't happen. */
-private class Doing(private val scope: CoroutineScope, private val say: (String) -> Unit) {
+private class Doing(private val scope: CoroutineScope, val say: (String) -> Unit) {
     var finishing by mutableStateOf(false)
         private set
 
@@ -261,9 +261,17 @@ private fun Cards(
         } ?: add()
         if (state.failed) Unloaded(state.loading, again)
     }
-    val about = @Composable { modifier: Modifier -> AboutBook(state, folds, award, modifier, Modifier.onGloballyPositioned { readersAt = it.positionInRoot().y }) }
+    // Once you've begun it, that's a row of "More".
+    val copies = state.copies.takeIf { state.copy == null || state.copy.status == "want_to_read" }
+    val about = @Composable { modifier: Modifier ->
+        val it = @Composable { within: Modifier -> AboutBook(state, folds, award, within, Modifier.onGloballyPositioned { at -> readersAt = at.positionInRoot().y }) }
+        if (copies == null) it(modifier) else Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            it(Modifier)
+            GetACopyCard(copies, doing.say)
+        }
+    }
     val more = @Composable { modifier: Modifier ->
-        state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, modifier) } ?: Unit
+        state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, doing.say, modifier) } ?: Unit
     }
     val people: (@Composable () -> Unit)? = if (state.reviews.isEmpty()) null else ({ ReaderReviews(state.reviews, { report(it.user.id) }) })
     val gap = Arrangement.spacedBy(16.dp)

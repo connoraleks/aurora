@@ -69,6 +69,7 @@ import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.GetACopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -148,6 +149,36 @@ class BookPageTest {
     private fun shut() {
         page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
         page.waitForIdle()
+    }
+
+    // Where to have it
+
+    private val library = GetACopy(groups = listOf(GetACopy.Group("library", "Borrow from your library", purchase = false, links = listOf(GetACopy.Link("libby", "Libby", "Li", "Searches OverDrive's site", "https://share.libbyapp.com/", "Library card")))))
+
+    @Test fun `a book you want has a card for where to get it`() {
+        have(copy("want_to_read", 0.0))
+        service.copies = library
+        show()
+        appears("Get a copy")
+        says("Libby")
+        assertEquals(1, page.onAllNodes(hasText("Get a copy")).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `once you read it, that's a row of More`() {
+        service.copies = library
+        show()
+        appears("Libraries")
+        isGone("Libby")
+        page.onNode(hasClickAction() and hasText("Get a copy")).inView().performClick()
+        says("Libby")
+    }
+
+    @Test fun `not knowing where to get it isn't a failure`() {
+        service.before = { if (it.startsWith("copies ")) throw BackendError(500, "", "") }
+        show()
+        appears("2020 ·\u00a0272\u00a0pages")
+        isGone("Get a copy")
+        isGone("Couldn't load the rest of this book.")
     }
 
     // The heading

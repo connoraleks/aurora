@@ -13,7 +13,7 @@ import live.bookworms.app.design.TitledCard
 
 /** Everything else about your copy, a row each. */
 @Composable
-internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
+internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
     Column {
         RowDivider()
         ActionRow(R.drawable.list, "Chapters", "Pages and audio", openChapters)
@@ -34,6 +34,12 @@ internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) ->
             copy.spoilerShield, setShield, icon = R.drawable.shield,
         )
         RowDivider()
+        if (copy.status != "want_to_read") {
+            state.copies?.let {
+                GetACopyRow(it, say)
+                RowDivider()
+            }
+        }
         ReadingLog(state.log, copy.startedOn, state.today, deleteLog)
     }
 }

@@ -40,6 +40,7 @@ import live.bookworms.app.shell.Tab
 import live.bookworms.rules.AudioChapter
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.GetACopy
 import live.bookworms.rules.TextChapter
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,6 +117,19 @@ class BookPagePictures {
         have("reading", 41.8)
         service.before = { if (it != "library") throw BackendError(null, "", "") }
         draw("book-offline", "Couldn't load the rest of this book.")
+    }
+
+    @Test fun `where to get one you want`() {
+        have("want_to_read", 0.0)
+        val link = { id: String, name: String, mark: String, detail: String, tag: String, tone: String -> GetACopy.Link(id, name, mark, detail, "https://$id.example/", tag, tone) }
+        service.copies = GetACopy(
+            GetACopy.Note("good", "Free to read.", "This book is in the public domain in the US.", purchase = false),
+            listOf(
+                GetACopy.Group("free", "Free", purchase = false, links = listOf(link("a", "Standard Ebooks", "SE", "Ebook · nicer edition", "Free", "good"), link("b", "LibriVox", "LV", "Audiobook · read by volunteers", "Free", "good"))),
+                GetACopy.Group("library", "Borrow from your library", purchase = false, GetACopy.Note("plain", null, "Read or listen in the library's app and log your progress here.", purchase = false), listOf(link("c", "Libby", "Li", "Searches OverDrive's site", "Library card", "plain"), link("d", "hoopla", "h", "If your library offers hoopla", "Library card", "plain"))),
+            ),
+        )
+        draw("book-copies", "Get a copy") { onNode(hasText("hoopla") or hasContentDescription("hoopla", substring = true)).performScrollTo() }
     }
 
     // What you make of it
