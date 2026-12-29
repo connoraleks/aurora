@@ -283,14 +283,16 @@ struct NumbersRankedCard<Row: View, Footer: View>: View {
         let list = order == .most ? most : best
         let shown = opened.contains(order) ? list : Array(list.prefix(first))
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeaderRow {
+            // The picker keeps its own width and the row its smallest gap, so "Authors" has the room
+            // on the folded Duo that "Genres" has: a few points decided which sat beside its picker.
+            SectionHeaderRow(spacing: 0) {
                 Text(title).font(Theme.display(20)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
             } trailing: {
                 Picker("\(title) by", selection: $order) {
                     ForEach(Order.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 240)
+                .fixedSize()
             }
             if list.isEmpty {
                 if let empty = order == .most ? mostEmpty : bestEmpty {
