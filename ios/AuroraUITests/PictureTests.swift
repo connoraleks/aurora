@@ -17,7 +17,7 @@ final class PictureTests: XCTestCase {
             // "library:hold=Lantern_Keeper" holds the book with those words, for its menu, and
             // "library:hold=Hollow_Pines>Lend_this_copy" then taps that in it.
             // "library:tap=Shelf>Cozy_winter>Add_books" taps each in turn, rows of a menu too.
-            // "chat-friend:type=Message_Ana" taps the box with that hint, for the keyboard.
+            // "chat-friend:type=Message" taps the box with that hint, for the keyboard.
             // An underscore is a space inside one: "reader:reader-search:-readerSearch harbor_master".
             let parts = item.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
             let hold = parts.count > 1 && parts[1].hasPrefix("hold=") ? parts[1].dropFirst("hold=".count).replacingOccurrences(of: "_", with: " ").split(separator: ">").map(String.init) : []

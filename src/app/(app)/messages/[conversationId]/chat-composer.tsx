@@ -65,33 +65,37 @@ export function ChatComposer({
         {books.length > 0 && (
           <BookButton books={books} picked={book} onPick={setPicked} />
         )}
-        <Textarea
-          ref={box}
-          name="message"
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          // Return sends where there's a keyboard; on a phone it starts a new line, as in the iPhone app.
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || !window.matchMedia("(pointer: fine)").matches) return;
-            e.preventDefault();
-            e.currentTarget.form?.requestSubmit();
-          }}
-          rows={1}
-          maxLength={MESSAGE_LIMIT}
-          placeholder={`Message ${name}`}
-          aria-label={`Message ${name}`}
-          className="field-sizing-content max-h-40 min-h-11! flex-1 resize-none rounded-[22px]! py-2.5!"
-        />
-        <button
-          type="submit"
-          disabled={!ready}
-          aria-label="Send"
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-ink transition-[opacity,scale] active:scale-95 disabled:opacity-(--faded)"
-        >
-          <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
-          </svg>
-        </button>
+        <div className="relative flex min-w-0 flex-1">
+          <Textarea
+            ref={box}
+            name="message"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            // Return sends where there's a keyboard; on a phone it starts a new line, as in the iPhone app.
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || !window.matchMedia("(pointer: fine)").matches) return;
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }}
+            rows={1}
+            maxLength={MESSAGE_LIMIT}
+            placeholder="Message"
+            aria-label={`Message ${name}`}
+            className={cn("field-sizing-content max-h-40 min-h-11! flex-1 resize-none rounded-[22px]! py-2.5!", ready && "pr-12!")}
+          />
+          {/* Comes with the first letter, so an empty box is all box. */}
+          {ready && (
+            <button
+              type="submit"
+              aria-label="Send"
+              className="tap-target absolute! right-1 bottom-1 grid size-9 animate-pop-in place-items-center rounded-full bg-primary text-primary-ink transition-[scale] active:scale-95"
+            >
+              <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+              </svg>
+            </button>
+          )}
+        </div>
       </div>
     </form>
   );

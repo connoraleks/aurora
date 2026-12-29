@@ -17,6 +17,8 @@ struct ChatView: View {
     @State private var deleting: ChatMessage?
     @State private var blocking = false
     @State private var showsSettings = false
+    /// The page's, beside the Duo's side column.
+    @State private var width: CGFloat = 0
 
     init(api: AuroraAPI, route: ChatRoute) {
         self.api = api
@@ -79,17 +81,27 @@ struct ChatView: View {
 
     private var chat: some View {
         MessageList(model: model, perform: perform)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
             .topBar { askForAlerts }
             .bottomActionBar { foot }
             .coverBackdrop(model.conversation?.club?.book?.coverURL)
             .scrollContentBackground(.hidden)
-            .chatNavigationBar()
+            // Messages fade out under the name, as under the buttons beside it.
+            .floatingNavigationBar()
+            // The name goes nowhere: a chat is always scrolled down, and a bar that shrinks or grows
+            // moves the newest message.
+            .keepsBarOnScroll()
+            // For the page after this one, to come back to; what shows here is ChatTitle.
             .navigationTitle(model.name)
-            .chatSubtitle(model.conversation.map(Chat.subtitle) ?? "")
             .navigationBarTitleDisplayMode(.inline)
             // The writing box takes the tab bar's place, as in Messages.
             .withoutTabBar()
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { more } }
+            .toolbar {
+                if let conversation = model.conversation {
+                    ToolbarItem(placement: .principal) { ChatTitle(conversation: conversation, room: ChatTitle.room(in: width)) }
+                }
+                ToolbarItem(placement: .topBarTrailing) { more }
+            }
             .sheet(item: $editing) { message in EditMessageSheet(model: model, message: message).followsAppTheme() }
             .sheet(item: $reporting) { message in
                 ReportSheet(api: api, subject: .message, subjectId: message.id, title: "Report message", note: Chat.reportNote(inClub: model.isClub))
@@ -178,11 +190,6 @@ struct ChatView: View {
 enum MessageAction { case reply, edit, delete, report }
 
 private extension View {
-    /// Who is in it and what the club is reading, under the chat's name where the system has a line for it.
-    @ViewBuilder func chatSubtitle(_ text: String) -> some View {
-        if #available(iOS 26.0, *) { navigationSubtitle(text) } else { self }
-    }
-
     /// A line under the navigation bar that the messages start below, on the bar's own ground.
     @ViewBuilder func topBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
         if #available(iOS 26.0, *) {
@@ -191,12 +198,120 @@ private extension View {
             safeAreaInset(edge: .top, spacing: 0) { bar().readableColumn(720).background(Theme.frost).onCard() }
         }
     }
+}
 
-    /// Messages stop at the bar: the soft edge other pages have let them show through the line
-    /// under the chat's name.
-    @ViewBuilder func chatNavigationBar() -> some View {
-        if #available(iOS 26.0, *) { scrollEdgeEffectStyle(.hard, for: .top) } else { floatingNavigationBar() }
+/// Who the chat is with, floating over it: the friend's photo or the book the club is reading, and
+/// the name. A tap opens the friend's page, or the club's.
+private struct ChatTitle: View {
+    let conversation: Conversation
+    /// How wide it may be, all of it.
+    let room: CGFloat
+
+    /// What Back and More leave between them on an iPhone where they stand in the bar.
+    static func room(in page: CGFloat) -> CGFloat { min(420, max(180, page - 144)) }
+
+    var body: some View {
+        Group {
+            if let club = conversation.club {
+                NavigationLink(value: ClubRoute.club(club.id)) { label }.accessibilityHint("Opens the club")
+            } else if let friend = conversation.friend {
+                NavigationLink(value: PersonRoute(username: friend.username)) { label }.accessibilityHint("Opens their page")
+            } else {
+                label
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        // It stands in the bar, which doesn't grow with the text.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
+
+    private var label: some View {
+        NoWiderThan(width: room) { pieces }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+    }
+
+    private var pieces: some View {
+        HStack(spacing: 6) {
+            if let book = conversation.club?.book {
+                BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 28).accessibilityHidden(true)
+            } else {
+                AvatarImage(url: conversation.friend?.avatarUrl, name: conversation.name)
+                    .frame(width: 40, height: 40)
+                    // Its tint is see-through, and messages pass behind it.
+                    .background(Theme.bg, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(conversation.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    .minimumScaleFactor(0.85)
+                if let detail = Chat.subtitle(conversation) {
+                    // Where the whole line doesn't fit, the book alone says more than half of both.
+                    ViewThatFits(in: .horizontal) {
+                        Text(detail)
+                        Text(Chat.subtitle(conversation, short: true) ?? detail)
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted)
+                }
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 40)
+            .modifier(FloatingPane())
+        }
+    }
+}
+
+/// As wide as what's in it, up to `width`, also when nothing says how much room there is: a
+/// navigation bar asks its title that way, and a frame would answer with the title's full length.
+private struct NoWiderThan: Layout {
+    let width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let room = ProposedViewSize(width: min(proposal.width ?? width, width), height: proposal.height)
+        return subviews.first?.sizeThatFits(room) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+/// The glass under words that messages pass behind.
+private struct FloatingPane: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.themedGlass(in: Capsule(), interactive: true)
+        } else {
+            content.background(Theme.frost, in: Capsule()).overlay(Capsule().strokeBorder(Theme.line)).onCard()
+        }
+    }
+}
+
+/// How far the chat is pulled left, to show when each message was sent: 0, or 1 for all the way.
+/// Read only by the two modifiers below, so a finger moving draws nothing else again.
+@MainActor @Observable private final class SentTimes {
+    static let reach: CGFloat = 56
+    private(set) var pull: CGFloat = 0
+
+    func drag(_ dx: CGFloat) { pull = min(1, max(0, -dx / Self.reach)) }
+
+    func letGo() { Motion.run { pull = 0 } }
+}
+
+private struct PulledForTimes: ViewModifier {
+    let times: SentTimes
+
+    func body(content: Content) -> some View { content.offset(x: -times.pull * SentTimes.reach) }
+}
+
+private struct ShowsWithPull: ViewModifier {
+    let times: SentTimes
+
+    func body(content: Content) -> some View { content.opacity(times.pull) }
 }
 
 /// The messages themselves, oldest at the top.
@@ -211,6 +326,11 @@ private struct MessageList: View {
     @State private var height: CGFloat = 0
     /// Not in the first moment: until the chat has moved to its foot, its top is on screen.
     @State private var settled = false
+    @State private var times = SentTimes()
+    /// The newest message is to stay in sight while the room for the list changes: as the chat opens
+    /// and the box takes its place, and as the keyboard comes up. Left to itself a long list keeps
+    /// its top in place instead, and the box or the keyboard hides the foot.
+    @State private var keepsFoot = true
 
     /// Rows between the one at the foot of the screen and the newest.
     private func behind(_ row: String?) -> Int {
@@ -230,6 +350,7 @@ private struct MessageList: View {
                             // In the middle: at the foot, "Latest messages" would cover it.
                             Motion.run { list.scrollTo(row, anchor: .center) }
                         }
+                        .overlay(alignment: .trailing) { sentTime(item) }
                         .onGeometryChange(for: CGRect?.self) { row in
                             holdsPlace ? row.frame(in: .scrollView) : nil
                         } action: { frame in
@@ -238,11 +359,14 @@ private struct MessageList: View {
                     }
                 }
                 .scrollTargetLayout()
+                .modifier(PulledForTimes(times: times))
                 .padding(.horizontal, ChatView.margin)
                 .padding(.vertical, 12)
                 .readableColumn(720)
                 // A short chat sits at the foot, by the box you write in.
                 .frame(minHeight: height, alignment: .bottom)
+                .contentShape(Rectangle())
+                .modifier(SidewaysSwipe(leftOnly: true, changed: { times.drag($0) }, ended: { _, _ in times.letGo() }))
             }
             .scrollPosition(id: $place, anchor: .bottom)
             .defaultScrollAnchor(.bottom)
@@ -266,10 +390,39 @@ private struct MessageList: View {
                 if mine || place == nil || place == old || behind(place) <= 2 { toNewest() }
             }
             .onChange(of: model.items.first?.id) { stay(in: list) }
+            // Before the list gets shorter: after it, the row at its foot can already be another one.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                keepsFoot = behind(place) == 0
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                showFoot(in: list)
+                keepsFoot = false
+            }
+            .onChange(of: height) { showFoot(in: list) }
             .task {
-                try? await Task.sleep(for: .milliseconds(600))
+                try? await Task.sleep(for: .milliseconds(100))
+                showFoot(in: list)
+                try? await Task.sleep(for: .milliseconds(500))
+                // Whoever has scrolled up by now stays where they went.
+                if behind(place) == 0 { showFoot(in: list) }
+                keepsFoot = false
                 settled = true
             }
+        }
+    }
+
+    /// When a message was sent: just past the right edge, until you swipe the chat left.
+    @ViewBuilder private func sentTime(_ item: ChatModel.Item) -> some View {
+        if case .row(.message(let message, _)) = item {
+            Text(Chat.time(message))
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .fixedSize()
+                .alignmentGuide(.trailing) { $0[.leading] - 8 }
+                .modifier(ShowsWithPull(times: times))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
@@ -278,6 +431,15 @@ private struct MessageList: View {
         guard let place, let held, held.height < height else { return }
         list.scrollTo(place, anchor: UnitPoint(x: 0, y: held.minY / (height - held.height)))
         self.held = nil
+    }
+
+    private func showFoot(in list: ScrollViewProxy) {
+        guard keepsFoot, let last = model.items.last?.id else { return }
+        if settled {
+            Motion.run { list.scrollTo(last, anchor: .bottom) }
+        } else {
+            list.scrollTo(last, anchor: .bottom)
+        }
     }
 
     private func toNewest() {

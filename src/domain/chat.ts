@@ -230,6 +230,32 @@ export function linkParts(text: string): { text: string; href?: string }[] {
   return parts;
 }
 
+const BOOK_PAGE = /^\/books\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i;
+
+/** The book whose page an address opens here (`sites` are ours), or null for any other address. */
+export function linkedBook(href: string, sites: readonly string[]): string | null {
+  if (!URL.canParse(href)) return null;
+  const url = new URL(href);
+  if (!sites.some((site) => URL.canParse(site) && new URL(site).host === url.host)) return null;
+  return BOOK_PAGE.exec(url.pathname)?.[1].toLowerCase() ?? null;
+}
+
+/**
+ * The book a message shares, by the first link to one, and the words left beside its card: a
+ * link that starts or ends the message goes, one in the middle of a sentence stays.
+ */
+export function sharedBook(text: string, sites: readonly string[]): { id: string; words: string } | null {
+  const parts = linkParts(text);
+  for (const [i, part] of parts.entries()) {
+    const id = part.href && linkedBook(part.href, sites);
+    if (!id) continue;
+    const rest = (some: typeof parts) => some.map((p) => p.text).join("").trim();
+    const [before, after] = [rest(parts.slice(0, i)), rest(parts.slice(i + 1))];
+    return { id, words: before && after ? text : before || after };
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Rows
 // ---------------------------------------------------------------------------
@@ -249,27 +275,43 @@ export function dayLabel(iso: string, timeZone: string, now: number = Date.now()
     : format({ month: "short", day: "numeric", year: "numeric" });
 }
 
+/** "7:05 PM" */
+export function chatTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(iso));
+}
+
+/** Above a stretch of talk: "Today 9:34 AM", and only "12:45 PM" for a later one the same day. */
+export function stretchLabel(iso: string, sameDay: boolean, timeZone: string, now: number = Date.now()): string {
+  const time = chatTime(iso, timeZone);
+  if (sameDay) return time;
+  const day = dayLabel(iso, timeZone, now);
+  return /\d$/.test(day) ? `${day}, ${time}` : `${day} ${time}`;
+}
+
 /** What one person says within this long of their last message joins it. */
 const RUN_MS = 10 * 60_000;
+/** A quiet this long ends a stretch of talk: the next message gets a time above it. */
+const QUIET_MS = 60 * 60_000;
 
 export type ChatRow =
-  | { type: "day"; key: string; label: string }
-  /** `first` shows who is talking; `last` ends the run. */
-  | { type: "message"; key: string; message: ChatMessage; first: boolean; last: boolean };
+  | { type: "time"; key: string; label: string }
+  /** `first` shows who is talking: the ones after it are the same person's. */
+  | { type: "message"; key: string; message: ChatMessage; first: boolean };
 
-/** Messages, oldest first, with a heading on each day and one person's run joined up. */
+/** Messages, oldest first, with the time above each stretch of talk and one person's run joined up. */
 export function chatRows(messages: readonly ChatMessage[], { timeZone, now = Date.now() }: { timeZone: string; now?: number }): ChatRow[] {
   const rows: ChatRow[] = [];
-  const day = (m: ChatMessage) => dayKey(new Date(m.created_at).getTime(), timeZone);
-  const joins = (a: ChatMessage | undefined, b: ChatMessage | undefined) =>
-    !!a && !!b && a.kind === "text" && b.kind === "text" && a.author?.id === b.author?.id && day(a) === day(b) &&
-    new Date(b.created_at).getTime() - new Date(a.created_at).getTime() < RUN_MS;
+  const at = (m: ChatMessage) => new Date(m.created_at).getTime();
+  const day = (m: ChatMessage) => dayKey(at(m), timeZone);
+  const joins = (a: ChatMessage | undefined, b: ChatMessage) =>
+    !!a && a.kind === "text" && b.kind === "text" && a.author?.id === b.author?.id && day(a) === day(b) && at(b) - at(a) < RUN_MS;
   messages.forEach((message, i) => {
     const before = messages[i - 1];
-    if (!before || day(before) !== day(message)) {
-      rows.push({ type: "day", key: `day-${day(message)}`, label: dayLabel(message.created_at, timeZone, now) });
+    const sameDay = !!before && day(before) === day(message);
+    if (!sameDay || at(message) - at(before) >= QUIET_MS) {
+      rows.push({ type: "time", key: `time-${message.id}`, label: stretchLabel(message.created_at, sameDay, timeZone, now) });
     }
-    rows.push({ type: "message", key: message.id, message, first: !joins(before, message), last: !joins(message, messages[i + 1]) });
+    rows.push({ type: "message", key: message.id, message, first: !joins(before, message) });
   });
   return rows;
 }

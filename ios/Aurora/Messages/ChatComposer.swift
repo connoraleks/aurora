@@ -26,7 +26,6 @@ struct ChatComposer: View {
             HStack(alignment: .bottom, spacing: 8) {
                 if !books.isEmpty { bookButton }
                 field
-                sendButton
             }
         }
         .padding(.horizontal, ChatView.margin)
@@ -36,14 +35,10 @@ struct ChatComposer: View {
     }
 
     private var field: some View {
-        WritingField("Message \(name)", text: $text, focused: $focused, onReturn: sendIt)
+        WritingField("Message", spoken: "Message \(name)", text: $text, focused: $focused, send: sendIt)
             .onChange(of: text) { _, now in
                 if now.count > Chat.messageLimit { text = String(now.prefix(Chat.messageLimit)) }
             }
-    }
-
-    private var sendButton: some View {
-        SendArrow(enabled: !words.isEmpty, action: sendIt)
     }
 
     private var bookButton: some View {
@@ -116,46 +111,64 @@ struct WritingStrip: View {
     }
 }
 
-/// The round box to write a message or a reply in, over a page that scrolls behind it.
+/// The round box to write a message or a reply in, over a page that scrolls behind it. The arrow
+/// that sends it comes with the first letter, inside the box, so an empty one is all box.
 struct WritingField: View {
     let hint: String
+    /// What VoiceOver calls the box, when the hint alone doesn't say who it goes to.
+    var spoken: String?
+    /// One is on its way already.
+    var sending = false
     @Binding var text: String
     let focused: FocusState<Bool>.Binding
-    let onReturn: () -> Void
+    let send: () -> Void
 
-    init(_ hint: String, text: Binding<String>, focused: FocusState<Bool>.Binding, onReturn: @escaping () -> Void) {
+    init(_ hint: String, spoken: String? = nil, text: Binding<String>, sending: Bool = false, focused: FocusState<Bool>.Binding, send: @escaping () -> Void) {
         self.hint = hint
+        self.spoken = spoken
+        self.sending = sending
         _text = text
         self.focused = focused
-        self.onReturn = onReturn
+        self.send = send
     }
 
+    private var hasWords: Bool { text.contains { !$0.isWhitespace } }
+
     var body: some View {
-        TextField(hint, text: $text, axis: .vertical)
-            .lineLimit(1 ... 6)
-            .focused(focused)
-            .font(.callout)
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
-            .frame(minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.surface))
-            // Messages pass behind the box and its buttons.
-            .background(Theme.frost, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.fieldEdge))
-            .onCard()
-            // Return sends from a keyboard you can touch-type on, as on the website; the one on
-            // screen starts a new line.
-            .onKeyPress(keys: [.return], phases: .down) { press in
-                guard !press.modifiers.contains(.shift) else { return .ignored }
-                onReturn()
-                return .handled
+        HStack(alignment: .bottom, spacing: 0) {
+            TextField(hint, text: $text, axis: .vertical)
+                .lineLimit(1 ... 6)
+                .focused(focused)
+                .font(.callout)
+                .foregroundStyle(Theme.ink)
+                .accessibilityLabel(spoken ?? hint)
+                // Return sends from a keyboard you can touch-type on, as on the website; the one on
+                // screen starts a new line.
+                .onKeyPress(keys: [.return], phases: .down) { press in
+                    guard !press.modifiers.contains(.shift) else { return .ignored }
+                    send()
+                    return .handled
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, hasWords ? 4 : 16)
+                .padding(.vertical, 11)
+            if hasWords {
+                SendArrow(enabled: !sending, action: send)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
+        }
+        .frame(minHeight: 44)
+        .settles(on: hasWords)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.surface))
+        // Messages pass behind the box and its buttons.
+        .background(Theme.frost, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.fieldEdge))
+        .onCard()
     }
 }
 
 /// The round arrow that sends what's in a `WritingField`. The keyboard stays up for the next one.
-struct SendArrow: View {
+private struct SendArrow: View {
     let enabled: Bool
     let action: () -> Void
 
@@ -168,13 +181,15 @@ struct SendArrow: View {
                 .font(.body.weight(.bold))
                 .staysInCircle()
                 .foregroundStyle(.pagePrimaryInk)
-                .frame(width: 44, height: 44)
+                .frame(width: 36, height: 36)
                 .background(Circle().fill(.pagePrimary))
+                // The whole end of the box answers, not only the circle.
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
-        .background(Theme.frost, in: Circle())
         .accessibilityLabel("Send")
     }
 }

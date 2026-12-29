@@ -515,6 +515,16 @@ extension AuroraAPI {
             .value
         return rows.first
     }
+
+    /// The ones of these you can open; a book that's private to someone else isn't among them.
+    func books(_ ids: [UUID]) async throws -> [BookSummary] {
+        try await client
+            .from("books")
+            .select(Reads.bookCardColumns)
+            .in("id", values: ids.map(\.uuidString))
+            .execute()
+            .value
+    }
 }
 
 /// Private books: a copy only its owner sees. Friends, clubs, feeds and share pictures leave
