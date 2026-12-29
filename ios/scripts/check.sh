@@ -1,13 +1,15 @@
 #!/bin/bash
 # The iPhone check: builds the app with a phone's stack (Config/PhoneStack.xcconfig) and runs its
 # tests on an iPhone Duo simulator. GitHub runs it on every pull request that touches ios/
-# (.github/workflows/ios.yml) and the click-through on main (iphone-click.yml); it needs no keys and no signing, so it runs the same on any Mac.
+# (.github/workflows/ios.yml) and the click-through on main (iphone-click.yml); it needs no keys and
+# no signing, so it runs the same on any Mac.
 #
 #   ios/scripts/check.sh build        build the app and its tests
 #   ios/scripts/check.sh test [...]   run them (extra arguments go to xcodebuild, e.g.
 #                                     -only-testing:AuroraTests/StackUseTests)
 #   ios/scripts/check.sh click [...]  use the app by tapping and typing (AuroraUITests); PART=2/5
-#                                     does the second of five parts
+#                                     does the second of five parts, SINCE=<commit> only the tests
+#                                     whose own lines changed since that commit
 #   ios/scripts/check.sh pictures     pictures of chosen screens on sample data, in $OUT/pictures
 #   ios/scripts/check.sh reader       the reading engine's own tests, on the Mac itself
 #   ios/scripts/check.sh prepare      only in a GitHub job, first: picks Xcode, and on Connor's Mac
@@ -185,6 +187,18 @@ part_of() {
     }' AuroraUITests/*.swift
 }
 
+# The click-through tests with a changed line since commit $1, as arguments for xcodebuild. A change to
+# something they share isn't one test's, so that's left to the whole click-through.
+changed_since() {
+  local file=AuroraUITests/ClickThroughTests.swift
+  { git diff -U0 "$1" -- $file | sed -nE 's/^@@ .* \+([0-9]+)(,([0-9]+))? @@.*/changed \1 \3/p'; cat $file; } | awk '
+    !file && /^changed / { for (i = 0; i < ($3 == "" || $3 == 0 ? 1 : $3); i++) changed[$2 + i] = 1; next }
+    { file = 1; line++ }
+    /^ *func test[A-Za-z0-9_]+\(/ { match($0, /test[A-Za-z0-9_]+/); test = substr($0, RSTART, RLENGTH) }
+    line in changed && test != "" && !(test in said) { said[test] = 1; print "-only-testing:AuroraUITests/ClickThroughTests/" test }
+    /^    }$/ { test = "" }'
+}
+
 # Takes a picture of display $1 whenever PictureTests asks for one.
 camera() {
   while sleep 0.2; do
@@ -219,9 +233,15 @@ case "${1:-}" in
     ;;
   test) shift; run Aurora Tests "${LIMIT[@]}" "$@" ;;
   click)
-    shift; status=0
-    # shellcheck disable=SC2046 # one argument for each test
-    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "${LIMIT[@]}" $([ -z "${PART:-}" ] || part_of "${PART%/*}" "${PART#*/}") "$@" || status=$?
+    shift; status=0 only=""
+    if [ -n "${PART:-}" ]; then only="$(part_of "${PART%/*}" "${PART#*/}")"; fi
+    if [ -n "${SINCE:-}" ]; then
+      only="$(changed_since "$SINCE")"
+      [ -n "$only" ] || { echo "None of these tests changed."; exit 0; }
+      echo "$only"
+    fi
+    # shellcheck disable=SC2086 # one argument for each test
+    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "${LIMIT[@]}" $only "$@" || status=$?
     # How long each one took: this is the slowest part of the check.
     grep -ohE "ClickThroughTests [a-zA-Z]+\]' (passed|failed) \([0-9.]+ seconds\)" "$OUT"/Clicks*.log | sed "s/ClickThroughTests //; s/\]'//" || true
     grep -h "^Launched again for" "$OUT"/Clicks*.log || true

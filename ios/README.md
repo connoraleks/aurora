@@ -87,11 +87,12 @@ cd ios/Packages/ReaderKit && swift test
 ```
 
 `ios/scripts/check.sh` is what GitHub runs. On every pull request that touches `ios/`: `build`, `test`
-(the tests above) and `reader`, about 5 minutes, and nothing merges before they pass. On `main` after
-each merge, because it takes half an hour: `click` (AuroraUITests: uses the app by tapping and typing,
-and opens every screen). To run that on a branch before it merges, start the "iPhone click-through"
-workflow there; a pull request that changes those tests runs it by itself. The script gives the app a phone's amount of stack, so a page that would only crash
-on a real phone fails there. Connor's own Mac runs it when it's awake (`ios/scripts/mac-runner`), and
+(the tests above), `reader`, and of the click-through the tests whose own lines the pull request changes
+(`SINCE`). That is about 5 minutes, and nothing merges before it passes. On `main` after a merge,
+because it takes half an hour: all of `click` (AuroraUITests: uses the app by tapping and typing, and
+opens every screen). To run it all on a branch before that merges, start the "iPhone click-through"
+workflow there. The script gives the app a phone's amount of stack, so a page that would only crash on a
+real phone fails there. Connor's own Mac runs it when it's awake (`ios/scripts/mac-runner`), and
 GitHub's Macs when it isn't or has a long line. When no Mac takes a check, `iphone-retry.yml` starts it
 again by itself. A failed run prints each failed test's last steps
 and any crash report. A test is started once more only when the Mac couldn't start or close the app

@@ -2,7 +2,7 @@ name: iPhone
 
 # Builds the iPhone app and runs its tests on every pull request that touches it, with an
 # iPhone's stack size (ios/Config/PhoneStack.xcconfig). A pull request can't merge before it passes,
-# so only what takes a few minutes belongs here; the long click-through is iphone-click.yml.
+# so only what takes a few minutes belongs here; the whole click-through is iphone-click.yml.
 # Connor's own Mac runs it when it's awake, one at a time, and GitHub's when it isn't or its line is
 # long (.github/scripts/iphone-line.mjs). The repository is public: this uses no secrets, and a
 # fork's code never gets to Connor's Mac (ios/scripts/mac-runner).
@@ -59,6 +59,9 @@ jobs:
       OUT: ${{ github.workspace }}/ios/build/check
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The commit before too, to see which tests this one changes.
+          fetch-depth: 2
       - uses: ./.github/actions/iphone-ready
       # Each has its own time limit, about three times the usual, so one that hangs still leaves a log.
       - name: Tests
@@ -68,6 +71,14 @@ jobs:
         if: success() || failure()
         timeout-minutes: 20
         run: ios/scripts/check.sh reader
+      # The rest of the click-through is iphone-click.yml's, on main. A test that is new or changed
+      # has to work before it gets there.
+      - name: Tapping tests this changes
+        if: (success() || failure()) && github.event_name == 'pull_request'
+        timeout-minutes: 30
+        env:
+          SINCE: HEAD^1
+        run: ios/scripts/check.sh click
       - name: Totals
         if: always()
         # Without totals it was stopped halfway: what it was doing.
@@ -80,4 +91,5 @@ jobs:
           path: |
             ios/build/check/*.log
             ios/build/check/Tests.xcresult
+            ios/build/check/Clicks.xcresult
           retention-days: 7
