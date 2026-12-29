@@ -8,6 +8,9 @@ import { authenticateRequest } from "@/lib/supabase/request";
 // Covers nobody picked yet are looked up after the answer is sent (src/lib/suggested-covers.ts).
 export const maxDuration = 60;
 
+/** Series only group the books, so the page doesn't wait long for them: a late answer is there next time. */
+const SERIES_WAIT_MS = 1000;
+
 /**
  * GET /api/v1/authors/books?name=Ursula+K.+Le+Guin&key=OL31353A — what an author's page needs
  * beyond your own shelf: who they are and their bio, their books in your language, most read
@@ -40,7 +43,9 @@ export async function GET(request: Request) {
       found.then((a) => bioOf(a?.openLibraryKey ?? key)),
       quietly(found.then((a) => friendsOfAuthor(supabase, userId, name, a ? [a.name] : [])), null),
       quietly(isFavoriteAuthor(supabase, userId, name), false),
-      worksByAuthor(name, key, { limit: params.get("all") === "1" ? 80 : 40, lang }).then((works) => withWhatWeKnow(supabase, userId, name, works, lang)),
+      worksByAuthor(name, key, { limit: params.get("all") === "1" ? 80 : 40, lang }).then((works) =>
+        withWhatWeKnow(supabase, userId, name, works, lang, { seriesWaitMs: SERIES_WAIT_MS }),
+      ),
     ]);
     // Friends and favorites change from one visit to the next; the catalog half is cached where it's fetched.
     return NextResponse.json({ author, bio, books, friends, favorite }, { headers: { "Cache-Control": "no-store" } });

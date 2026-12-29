@@ -2,8 +2,9 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
+import { after } from "next/server";
 import { booksOut, pickSeries, titleSpellings, type HardcoverSeries, type HardcoverSeriesLink } from "@/domain/hardcover";
-import { pause } from "@/domain/wait";
+import { inTime, pause } from "@/domain/wait";
 import { audibleProductOrThrow } from "@/lib/audible";
 import { call } from "@/lib/hardcover";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -27,7 +28,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const RECHECK_MS = 30 * 86_400_000;
 const TIMEOUT_MS = 2500;
 const MAX_BOOKS = 20;
-/** The job has nobody waiting, so it gives the catalogs longer. */
+/** With nobody waiting (the job, or an answer kept for next time) the catalogs get longer. */
 const JOB_TIMEOUT_MS = 8000;
 const AT_ONCE = 5;
 
@@ -190,16 +191,20 @@ const BY_TITLES = BY_TITLE.replace("SeriesByTitle", "SeriesByTitles").replace("l
 /**
  * Where these books by one author sit in their series, by title as asked, from Hardcover: for
  * the author's page, where most of the books are nobody's yet. One question for the lot, kept
- * for a week. Empty without a key or an answer: the page then shows the series it knows.
+ * for a week. A reader waits `waitMs` for it. A slower answer (an author of comics has many
+ * titles that others share, like "Avengers") is still waited for once the page is sent, and
+ * kept for the next visit. Empty without a key or an answer: the page then shows the series it knows.
  */
-export async function seriesOfTitles(author: string, titles: readonly string[]): Promise<Record<string, { name: string; position: number | null }>> {
+export async function seriesOfTitles(author: string, titles: readonly string[], waitMs = TIMEOUT_MS): Promise<Record<string, { name: string; position: number | null }>> {
   if (!titles.length || !process.env.HARDCOVER_API_TOKEN?.trim()) return {};
-  try {
-    return await askSeriesOfTitles(author, [...titles].sort());
-  } catch (error) {
+  const asked = askSeriesOfTitles(author, [...titles].sort()).catch((error) => {
     console.warn("Series lookup failed", error instanceof Error ? error.message : error);
     return {};
-  }
+  });
+  const found = await inTime(asked, waitMs, null);
+  if (found) return found;
+  after(() => asked);
+  return {};
 }
 
 const askSeriesOfTitles = unstable_cache(
@@ -209,7 +214,7 @@ const askSeriesOfTitles = unstable_cache(
       process.env.HARDCOVER_API_TOKEN!.trim(),
       BY_TITLES,
       { titles: [...spellings.keys()] },
-      { timeoutMs: TIMEOUT_MS },
+      { timeoutMs: JOB_TIMEOUT_MS },
     );
     const out: Record<string, { name: string; position: number | null }> = {};
     for (const book of data.books ?? []) {
