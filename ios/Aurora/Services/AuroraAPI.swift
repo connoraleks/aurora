@@ -469,7 +469,7 @@ struct AuroraAPI {
 
     /// Appends a progress event. The database moves the shelf position (and so the
     /// reader's spoiler gate) to match.
-    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, page: Int? = nil, positionSeconds: Int? = nil, format: String = "ebook", source: String = "in_app", note: String? = nil, minutes: Int? = nil, readAlong: Bool = false) async throws {
+    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, page: Int? = nil, positionSeconds: Int? = nil, format: String = "ebook", source: String = "in_app", note: String? = nil, minutes: Int? = nil, readAlong: Bool = false, measured: ReadingMeasure.Sent? = nil) async throws {
         struct Event: Encodable {
             let user_book_id: UUID
             let format: String
@@ -483,11 +483,13 @@ struct AuroraAPI {
             let minutes: Int?
             /// The audiobook was playing along; left out when it wasn't, for the same reason.
             let read_along: Bool?
+            /// Time and speed for the reader's own pages an hour; left out when there's none.
+            let measured: ReadingMeasure.Sent?
         }
         let label = chapter.map { String($0.prefix(200)) }
         try await client
             .from("progress_events")
-            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, position_seconds: positionSeconds, chapter_label: label, source: source, note: note.flatMap(Self.logNote), minutes: minutes, read_along: readAlong ? true : nil))
+            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, position_seconds: positionSeconds, chapter_label: label, source: source, note: note.flatMap(Self.logNote), minutes: minutes, read_along: readAlong ? true : nil, measured: measured))
             .execute()
         // No usage signal here: the reader saves its place on its own, and only what the
         // reader logged by hand counts (finishToday, logManualProgress).

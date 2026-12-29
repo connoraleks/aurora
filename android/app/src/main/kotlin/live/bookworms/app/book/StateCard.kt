@@ -143,11 +143,11 @@ private fun OnYourList(copy: ShelfRow, status: @Composable () -> Unit) {
 @Composable
 private fun Done(state: BookState, copy: ShelfRow, status: @Composable () -> Unit) {
     val finished = copy.status == "finished"
-    val read = if (state.isIssue) "Read" else "Finished"
-    val title = if (!finished) "Didn't finish" else copy.finishedOn?.let { "$read ${BookWords.shortDay(it, state.today)}" } ?: read
+    val lines = if (finished) BookWords.finished(copy.startedOn, copy.finishedOn, state.log.orEmpty().map { Days.dayKey(it.createdAt, ZoneId.systemDefault().id) }, state.today) else null
+    val title = lines?.title?.let { if (state.isIssue) it.replace("Finished", "Read") else it } ?: "Didn't finish"
     val percent = Percent.whole(copy.percent)
     val detail = when {
-        finished -> BookWords.readingSpan(copy.startedOn, copy.finishedOn, state.log.orEmpty().map { Days.dayKey(it.createdAt, ZoneId.systemDefault().id) }) ?: if (state.isIssue) "In your read comics" else "In your read books"
+        lines != null -> lines.detail ?: if (state.isIssue) "In your read comics" else "In your read books"
         percent > 0 -> "Stopped at $percent%"
         else -> "Set aside"
     }

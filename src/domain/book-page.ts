@@ -1,4 +1,3 @@
-import { daysBetween } from "./days";
 import { percentText } from "./progress";
 import { counted, firstName, listed, listedShort } from "./words";
 
@@ -189,21 +188,6 @@ export function peopleFoldLine(people: readonly Pick<BookPerson, "display_name" 
   if (all("finished")) return `${who} ${one ? "has" : "have"} read it`;
   if (all("want_to_read")) return `${who} ${one ? "wants" : "want"} to read it`;
   return `${who} ${one ? "has" : "have"} it`;
-}
-
-/**
- * "Read in 11 days · 6 sittings" for a finished book. Days come from the start and finish
- * dates (both needed); sittings are the distinct days with a log entry.
- */
-export function readingSpan(startedOn: string | null, finishedOn: string | null, eventDays: readonly string[]): string | null {
-  const parts: string[] = [];
-  if (startedOn && finishedOn) {
-    const days = daysBetween(startedOn, finishedOn) + 1;
-    if (Number.isFinite(days) && days >= 1 && days < 3650) parts.push(days === 1 ? "Read in a day" : `Read in ${days} days`);
-  }
-  const sittings = new Set(eventDays).size;
-  if (sittings > 1) parts.push(`${sittings} sittings`);
-  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /** "+22 pages" between a log entry and the one before it; null when they aren't both pages. */

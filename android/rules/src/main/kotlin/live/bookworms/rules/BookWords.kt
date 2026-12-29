@@ -44,14 +44,19 @@ object BookWords {
         ratings.openLibrary?.takeIf { it.count > 0 }?.let { stars(it.average) to OPEN_LIBRARY },
     ).ifEmpty { listOfNotNull(ratings.google?.let { stars(it.average) to GOOGLE }) }
 
-    /** "Read in 11 days · 6 sittings". Sittings are the days with a log entry. */
-    fun readingSpan(startedOn: String?, finishedOn: String?, logDays: List<String>): String? {
-        val days = if (startedOn != null && finishedOn != null) Days.daysBetween(startedOn, finishedOn) + 1 else 0
-        val sittings = logDays.toSet().size
-        return listOfNotNull(
-            if (days in 1..<3650) (if (days == 1) "Read in a day" else "Read in $days days") else null,
-            if (sittings > 1) "$sittings sittings" else null,
-        ).joinToString(" · ").ifEmpty { null }
+    /** A finished book's heading, and the line under it when there's something to say. */
+    data class FinishedLines(val title: String, val detail: String?)
+
+    /** "Read in 9 days" over "Dec 20 to Dec 28 · 7 sittings" (finish-times.ts). Sittings are the days with a log entry. */
+    fun finished(startedOn: String?, finishedOn: String?, logDays: List<String>, today: String): FinishedLines {
+        val sittings = logDays.toSet().size.takeIf { it > 1 }?.let { "$it sittings" }
+        if (finishedOn == null) return FinishedLines("Finished", sittings)
+        val end = shortDay(finishedOn, today)
+        val days = startedOn?.let { Days.daysBetween(it, finishedOn) + 1 } ?: 0
+        if (startedOn == null || days !in 1..<3650) return FinishedLines("Finished $end", sittings)
+        // Both in another year: once is enough.
+        val start = if (startedOn.take(4) == finishedOn.take(4)) Days.text(startedOn, "MMM d") else shortDay(startedOn, today)
+        return FinishedLines(if (days == 1) "Read in a day" else "Read in $days days", listOfNotNull(if (days == 1) end else "$start to $end", sittings).joinToString(" · "))
     }
 
     /** Where you were in a log entry: "Page 50", "2h 14m in" or "42%". */

@@ -27,7 +27,7 @@ class BookPageTest {
         when (q.ask) {
             "compact" -> BookWords.compactCount(q.n)
             "pages" -> BookWords.pagesDelta(q.page, q.before)
-            "span" -> BookWords.readingSpan(q.started, q.finished, q.days)
+            "finished" -> BookWords.finished(q.started, q.finished, q.days, q.day).let { "${it.title} / ${it.detail}" }
             "minutes" -> ReadingTimer.minutesText(q.n)
             "clock" -> ReadingTimer.clock(q.n)
             "words" -> Durations.words(q.n)

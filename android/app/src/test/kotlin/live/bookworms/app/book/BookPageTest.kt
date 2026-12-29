@@ -206,8 +206,8 @@ class BookPageTest {
 
     @Test fun `a finished book`() {
         have(copy("finished", 100.0, finished = "2026-12-13"))
-        show(waitFor = "Finished Dec 13")
-        appears("Read in 11 days · 2 sittings")
+        show(waitFor = "Read in 11 days")
+        appears("Dec 3 to Dec 13 · 2 sittings")
         isGone("Log progress")
         assertEquals(listOf("Reading it again", "Want to read", "Change finish date…", "Didn't finish"), menu(named("Status: Finished")))
     }
@@ -248,7 +248,7 @@ class BookPageTest {
     @Test fun `finishing it turns the card, and offers to take it back`() {
         show()
         button("I finished it").performClick()
-        appears("Finished Dec 29")
+        appears("Read in 27 days")
         assertEquals("Finished. Nice one!", notes.now.value?.text)
         page.runOnIdle { notes.undo() }
         appears("41%")

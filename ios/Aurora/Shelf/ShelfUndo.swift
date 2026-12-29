@@ -19,7 +19,15 @@ struct MovedBook: Codable, Sendable {
 @MainActor
 @Observable
 final class ShelfUndo {
-    static let shared = ShelfUndo()
+    static let shared: ShelfUndo = {
+        #if DEBUG
+        // DEBUG `-undoSeconds 30`: the click-through tests, which on a slow Mac can take longer
+        // than the 7 seconds to get to Undo.
+        let seconds = UserDefaults.standard.double(forKey: "undoSeconds")
+        if seconds > 0 { return ShelfUndo(tick: .seconds(seconds / Double(ticks(canUndo: true)))) }
+        #endif
+        return ShelfUndo()
+    }()
 
     typealias Undo = @MainActor () async throws -> Void
 

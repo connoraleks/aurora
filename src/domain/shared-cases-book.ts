@@ -1,5 +1,5 @@
 import { byRecentActivity } from "./bookcase";
-import { compactCount, headlineRating, pagesDelta, readingSpan } from "./book-page";
+import { compactCount, headlineRating, pagesDelta } from "./book-page";
 import {
   audioFromPercent,
   chapterAt,
@@ -13,6 +13,7 @@ import {
 } from "./chapters";
 import { COMIC_KIND_LABEL, COMIC_KINDS, collectsReadLine } from "./comics";
 import { confettiPieces, FINISH_MOMENT_HINTS, FINISH_MOMENT_LABELS, FINISH_MOMENT_MS, FINISH_MOMENTS, parseFinishMoment, playsFinishMoment, stampDate } from "./finish-moment";
+import { finishedLines } from "./finish-times";
 import { GENRES, genreOf } from "./genres";
 import { describeSeries } from "./hardcover";
 import { ALSO_NAMES, BLOCKLIST, displayText } from "./moderation";
@@ -171,7 +172,7 @@ const ratings = (bookWorms: [number | null, number] | null, openLibrary: [number
 type NumbersQuestion =
   | { ask: "compact"; n: number }
   | { ask: "pages"; page: number | null; before: number | null }
-  | { ask: "span"; started: string | null; finished: string | null; days: string[] }
+  | { ask: "finished"; started: string | null; finished: string | null; days: string[]; day: string }
   | { ask: "minutes" | "clock" | "words" | "hourMinute"; n: number }
   | { ask: "stamp"; day: string }
   | { ask: "moved"; status: string }
@@ -183,8 +184,10 @@ function numbers(q: NumbersQuestion): string | null {
       return compactCount(q.n);
     case "pages":
       return pagesDelta(q.page, q.before);
-    case "span":
-      return readingSpan(q.started, q.finished, q.days);
+    case "finished": {
+      const { title, detail } = finishedLines(q.started, q.finished, q.days, q.day);
+      return `${title} / ${detail}`;
+    }
     case "minutes":
       return minutesText(q.n);
     case "clock":
@@ -294,11 +297,14 @@ export const BOOK_CASES: Record<string, SharedCases> = {
       { ask: "pages", page: 34, before: 12 },
       { ask: "pages", page: 12, before: 12 },
       { ask: "pages", page: 10, before: 12 },
-      { ask: "span", started: "2026-12-01", finished: "2026-12-11", days: ["2026-12-01", "2026-12-01", "2026-12-04"] },
-      { ask: "span", started: "2026-12-01", finished: "2026-12-01", days: ["2026-12-01"] },
-      { ask: "span", started: "2026-12-05", finished: "2026-12-01", days: [] },
-      { ask: "span", started: null, finished: "2026-12-01", days: ["2026-11-01", "2026-12-01"] },
-      { ask: "span", started: "2001-01-01", finished: "2026-12-01", days: [] },
+      { ask: "finished", started: "2026-12-01", finished: "2026-12-11", days: ["2026-12-01", "2026-12-01", "2026-12-04"], day: "2026-12-29" },
+      { ask: "finished", started: "2026-12-01", finished: "2026-12-01", days: ["2026-12-01"], day: "2026-12-29" },
+      { ask: "finished", started: "2026-12-05", finished: "2026-12-01", days: [], day: "2026-12-29" },
+      { ask: "finished", started: null, finished: "2026-12-01", days: ["2026-11-01", "2026-12-01"], day: "2026-12-29" },
+      { ask: "finished", started: "2001-01-01", finished: "2026-12-01", days: [], day: "2026-12-29" },
+      { ask: "finished", started: "2025-12-20", finished: "2025-12-28", days: [], day: "2026-12-29" },
+      { ask: "finished", started: "2025-12-20", finished: "2026-01-02", days: [], day: "2026-12-29" },
+      { ask: "finished", started: "2026-12-01", finished: null, days: ["2026-12-01", "2026-12-02"], day: "2026-12-29" },
       ...[0, 25, 59, 60, 65, 1440].map((n) => ({ ask: "minutes", n }) as const),
       ...[0, 7, 247, 750, 3723, 36000].map((n) => ({ ask: "clock", n }) as const),
       ...[0, 59, 2700, 12000, 36300].map((n) => ({ ask: "words", n }) as const),

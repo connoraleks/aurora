@@ -130,6 +130,7 @@ extension AuroraAPI {
     }
 
     /// Logs progress read or listened to outside the app, remembering the copy's size.
+    /// `shownSpeed`: how fast an Audible screenshot said it was playing.
     func logManualProgress(
         entry: ShelfEntry,
         format: String,
@@ -142,7 +143,8 @@ extension AuroraAPI {
         note: String? = nil,
         minutes: Int? = nil,
         mode: UsageStats.ProgressMode,
-        via: UsageStats.ProgressVia
+        via: UsageStats.ProgressVia,
+        shownSpeed: Double? = nil
     ) async throws {
         struct ShelfUpdate: Encodable {
             let format: String
@@ -169,6 +171,8 @@ extension AuroraAPI {
             let source: String
             /// Time read (the reading timer, or typed); left out when nil.
             let minutes: Int?
+            /// The speed an Audible screenshot showed; left out when there's none.
+            let measured: ReadingMeasure.Sent?
         }
         // Only when the format or the copy's size changed: usually nothing did, and the
         // save is then one request (the insert below moves the shelf row along itself).
@@ -192,7 +196,8 @@ extension AuroraAPI {
                 position_seconds: positionSeconds, chapter_label: chapter.map { String($0.prefix(200)) },
                 note: note.flatMap(Self.logNote),
                 source: "manual",
-                minutes: minutes.map { min(ReadingTimer.maxMinutes, max(1, $0)) }
+                minutes: minutes.map { min(ReadingTimer.maxMinutes, max(1, $0)) },
+                measured: ReadingMeasure.shown(speed: shownSpeed)
             ))
             .execute()
         UsageStats.progressLogged(format: format, mode: mode, via: via, finished: percent >= 100)
