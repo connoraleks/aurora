@@ -61,7 +61,7 @@ function statement(text: string, from: number): string {
 }
 
 /** The text between a call's parentheses, given the index just after the opening one. */
-function callArguments(text: string, open: number): string {
+export function callArguments(text: string, open: number): string {
   let depth = 1;
   let quote: string | null = null;
   let i = open;
@@ -79,7 +79,7 @@ function callArguments(text: string, open: number): string {
 }
 
 /** Splits at commas that sit outside brackets and quotes. */
-function topLevel(list: string): string[] {
+export function topLevel(list: string): string[] {
   const out: string[] = [];
   let depth = 0;
   let quote: string | null = null;

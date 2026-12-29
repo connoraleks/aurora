@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { APP_FEATURES, IOS_APP_STORE_URL, IOS_TESTFLIGHT_URL, versionInfoFrom, webUpdateReady } from "./app-update";
+import { APP_FEATURES, IOS_APP_STORE_URL, IOS_TESTFLIGHT_URL, OLDEST_IOS_VERSION, versionInfoFrom, webUpdateReady } from "./app-update";
 
 describe("versionInfoFrom", () => {
   it("reads the announced App Store version and TestFlight build", () => {
     expect(versionInfoFrom({ release: "1.1.0", testflight: 15, review: { "1.1.0": "IN_REVIEW" } }, "abc123")).toEqual({
-      ios: { version: "1.1.0", testflightBuild: 15, appStoreUrl: IOS_APP_STORE_URL, testflightUrl: IOS_TESTFLIGHT_URL },
+      ios: { version: "1.1.0", oldest: OLDEST_IOS_VERSION, testflightBuild: 15, appStoreUrl: IOS_APP_STORE_URL, testflightUrl: IOS_TESTFLIGHT_URL },
       web: "abc123",
       features: APP_FEATURES,
     });
