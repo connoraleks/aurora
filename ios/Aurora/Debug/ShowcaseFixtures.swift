@@ -679,6 +679,12 @@ enum ShowcaseFixtures {
         case "sync_achievements" where ProcessInfo.processInfo.arguments.contains("-showcaseUnlock"):
             // One new achievement, for the card that says so.
             return [["key": "on_a_roll", "level": 1, "backfilled": false]] as [[String: Any]]
+        case "achievement_feed" where Showcase.homeState.contains("trophy"):
+            // `-showcaseHome trophy`: a friend's trophy in Activity.
+            return [[
+                "id": 9_101, "user_id": s(leo), "key": "night_owl", "level": 1, "level_count": 1, "yearly": false,
+                "earned_at": ago(minutes: 6), "cheers": [Any](),
+            ] as [String: Any]]
         case "sync_achievements", "achievement_feed", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
         case "create_poll": return s(id(572))
         case "start_buddy_read": return s(id(951))

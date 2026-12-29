@@ -110,12 +110,20 @@ describe("bannerBooks", () => {
 describe("headerNumbers", () => {
   it("leaves out zeros, and everything for someone who can't see the reading", () => {
     const shelf = [{ status: "reading" }, { status: "reading" }, { status: "finished" }];
-    expect(headerNumbers({ books_all_time: 57, books_this_year: 22 }, shelf)).toEqual([
-      { value: 57, label: "books read" },
-      { value: 22, label: "this year" },
-      { value: 2, label: "reading now" },
+    expect(headerNumbers({ books_all_time: 57, books_this_year: 22 }, shelf, 15)).toEqual([
+      { value: 57, label: "books read", opens: "books" },
+      { value: 22, label: "this year", opens: "year" },
+      { value: 2, label: "reading now", opens: "reading" },
+      { value: 15, label: "trophies", opens: "trophies" },
     ]);
-    expect(headerNumbers({ books_all_time: 1, books_this_year: 0 }, [])).toEqual([{ value: 1, label: "book read" }]);
-    expect(headerNumbers(null, shelf)).toEqual([]);
+    expect(headerNumbers({ books_all_time: 1, books_this_year: 0 }, [], 1)).toEqual([
+      { value: 1, label: "book read", opens: "books" },
+      { value: 1, label: "trophy", opens: "trophies" },
+    ]);
+    expect(headerNumbers(null, shelf, 15)).toEqual([]);
+  });
+
+  it("has no list of this year's books for a reader who hides when they read", () => {
+    expect(headerNumbers({ books_all_time: 3, books_this_year: 2 }, [], 0, false).map((n) => n.opens)).toEqual(["books", null]);
   });
 });

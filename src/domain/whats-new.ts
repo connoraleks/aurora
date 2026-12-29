@@ -48,6 +48,20 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-29g",
+    // Friends' trophies: about when its pull request merges.
+    liveAt: "2026-12-29T20:00:00Z",
+    items: [
+      {
+        title: "See your friends' trophies",
+        how: "Tap a trophy in Activity to see what it took. The numbers at the top of a profile open too: books read, this year, reading now and trophies.",
+        icon: "star",
+        action: { label: "Open Friends", to: "friends" },
+        feature: "friend-trophies",
+      },
+    ],
+  },
+  {
     id: "2026-12-29f",
     // A smoother book vote: about when its pull request merges.
     liveAt: "2026-12-29T16:00:00Z",

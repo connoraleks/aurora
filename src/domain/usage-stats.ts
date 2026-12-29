@@ -104,6 +104,7 @@ export const SCREENS = [
   "Chat",
   "People",
   "Profile",
+  "Trophies",
   "Customize page",
   "Make it yours",
   "Widgets",
@@ -380,6 +381,7 @@ export function screenName(pathname: string): ScreenName {
     case "people":
       // A reader's books in numbers, and the books behind one of them.
       if (third === "numbers") return "Books in numbers";
+      if (third === "trophies") return "Trophies";
       return second ? "Profile" : "People";
     case "profile":
       return "Customize page";
