@@ -4,7 +4,7 @@ import Foundation
 /// src/domain/search.ts has the shared ones, with the same titles and keywords).
 enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
     // Shared with the website.
-    case importBooks, settings, theme, makeItYours, discover, awards, messages, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
+    case importBooks, settings, theme, makeItYours, discover, awards, messages, notifications, whatsNew, startClub, stats, numbers, readingGoal, clubGoal
     // Only on iPhone and iPad.
     case importFile, places, audible, widgets
 
@@ -23,6 +23,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .whatsNew: "What's new"
         case .startClub: "Start a club"
         case .stats: "Reading stats"
+        case .numbers: "Your books in numbers"
         case .readingGoal: "Goals"
         case .clubGoal: "Club goal"
         case .importFile: "Import a book, comic or audiobook"
@@ -46,6 +47,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .whatsNew: "updates changes"
         case .startClub: "new create club"
         case .stats: "stats streak pages time"
+        case .numbers: "numbers genres decades ratings"
         case .readingGoal: "reading goal yearly daily challenge target"
         case .clubGoal: "goal club challenge"
         case .importFile: "file epub cbz cbr pdf audiobook m4b mp3"
@@ -68,6 +70,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .whatsNew: "gift"
         case .startClub: "person.2"
         case .stats: "chart.bar"
+        case .numbers: "chart.bar.xaxis"
         case .readingGoal: "target"
         case .clubGoal: "flag"
         case .importFile: "doc.badge.plus"

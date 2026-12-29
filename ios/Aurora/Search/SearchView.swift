@@ -562,6 +562,7 @@ struct SearchView: View {
         switch place {
         case .whatsNew, .audible, .widgets: path.append(place)
         case .stats: path.append(ReadingRoute.stats)
+        case .numbers: path.append(NumbersRoute())
         case .readingGoal: path.append(ReadingRoute.goals)
         // Here and not under Social, so its way back leads to what you searched for.
         case .clubGoal: path.append(ClubRoute.goals)

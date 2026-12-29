@@ -484,6 +484,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         /// Book awards, a page under the Library's Discover, and one award on it.
         case awards
         case award(String)
+        /// Your books in numbers, the page behind Stats (the website's /stats/numbers).
+        case numbers
         /// Your own Lending shelf in the Library.
         case myLending
         /// Social's Clubs half itself (a club invite waits there).
@@ -520,6 +522,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
             if parts.count > 2, parts[1] == "discover", parts[2] == "awards" { return parts.count > 3 ? .award(parts[3]) : .awards }
             return pieces[0].contains("shelf=lending") ? .myLending : nil
         case "audible": return .audibleSetup
+        // A friend's (/people/<name>/numbers) opens their profile, which leads to it.
+        case "stats": return parts.count > 1 && parts[1] == "numbers" ? .numbers : nil
         case "goal": return .club(.goals)
         case "reports": return .web("reports")
         case "people": return parts.count > 1 ? .person(parts[1]) : .friends
