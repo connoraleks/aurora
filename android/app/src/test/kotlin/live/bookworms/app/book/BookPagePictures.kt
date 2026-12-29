@@ -185,7 +185,8 @@ class BookPagePictures {
     private fun chapters(lists: ChapterLists, name: String, shown: String, then: ComposeUiTest.() -> Unit = {}) {
         have("reading", 41.8) { it.copy(totalPages = 272) }
         service.chapters = lists
-        picture(name, until = hasText(shown), then = then) {
+        // The book's name and its lists come one after the other, in either order.
+        picture(name, until = hasText(shown), then = { waitUntilAtLeastOneExists(hasText("The Lantern Keeper"), 5_000); then() }) {
             val copies = remember { SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")) }
             val places = remember {
                 Places().apply {
