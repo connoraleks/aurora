@@ -63,6 +63,7 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
+import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.timer.TimerModel
@@ -154,7 +155,7 @@ class BookPageTest {
     @Test fun `the heading says what the book is`() {
         show()
         appears("2020 ·\u00a0272\u00a0pages")
-        says("Susanna Clarke")
+        named("Susanna Clarke").assertIsDisplayed()
         for (genre in listOf("Fantasy", "Mystery", "Literary fiction")) says(genre)
         isGone("Classics")
         page.onNodeWithContentDescription("4.1 stars from 12,431 ratings on Open Library").assertIsDisplayed()
@@ -673,6 +674,12 @@ class BookPageTest {
     }
 
     // Its details
+
+    @Test fun `each author's name opens their page`() {
+        show()
+        named("Susanna Clarke").performClick()
+        assertEquals(listOf(AuthorKey("Susanna Clarke")), opened)
+    }
 
     @Test fun `edit details is in the menu`() {
         show()

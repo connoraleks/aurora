@@ -12,6 +12,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import live.bookworms.rules.Author
 
 enum class Tab { Home, Library, Social, You, Search }
 
@@ -33,6 +34,13 @@ data class BookKey(override val bookId: String) : OpenedPage
 @Serializable
 @SerialName("chapters")
 data class ChaptersKey(override val bookId: String) : OpenedPage
+
+/** An author, with what's known of them where their name was tapped. */
+@Serializable
+@SerialName("author")
+data class AuthorKey(val name: String, val openLibraryKey: String? = null, val years: String? = null, val photoUrl: String? = null) : OpenedPage {
+    constructor(author: Author) : this(author.name, author.openLibraryKey, author.years, author.photoUrl)
+}
 
 /**
  * Where you are in the app: the open tab, and the pages opened on each. They come back after the

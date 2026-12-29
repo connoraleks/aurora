@@ -49,6 +49,8 @@ import androidx.navigation3.ui.NavDisplay
 import java.io.Serializable
 import java.time.LocalDateTime
 import kotlinx.coroutines.launch
+import live.bookworms.app.author.AuthorModel
+import live.bookworms.app.author.AuthorScreen
 import live.bookworms.app.book.BookModel
 import live.bookworms.app.book.BookPage
 import live.bookworms.app.book.ChaptersModel
@@ -121,7 +123,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
-                        SearchDoors(book = { places.open(BookKey(it)) }, author = {}, series = {}, issue = {}, place = {}),
+                        SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = {}, issue = {}, place = {}),
                         places.toTop, places.finding, places::found,
                     )
                     Tab.You -> YouPage(you, account.email, signOut)
@@ -130,6 +132,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                 when (opened) {
                     is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, adding, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) })
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
+                    is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
                 }
             }
         }

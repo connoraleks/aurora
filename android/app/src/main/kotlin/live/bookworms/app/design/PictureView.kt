@@ -73,7 +73,7 @@ fun PictureView(picture: ReadyPicture, modifier: Modifier = Modifier) {
 /** Somebody's picture, or the first letter of their name. Whatever stands beside it says who it is. */
 @Composable
 fun Avatar(url: String?, name: String, modifier: Modifier = Modifier) {
-    Box(modifier.aspectRatio(1f).pictureCircle().background(Theme.colors.accentSoft), contentAlignment = Alignment.Center) {
+    Box(modifier.aspectRatio(1f).pictureCircle().background(Theme.card.surfaceRaised).background(Theme.colors.accentSoft), contentAlignment = Alignment.Center) {
         BoxWithConstraints(Modifier.fillMaxSize().clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
             // A share of the circle, so it doesn't grow with the phone's text.
             val size = with(LocalDensity.current) { (maxWidth * 0.55f).toSp() }

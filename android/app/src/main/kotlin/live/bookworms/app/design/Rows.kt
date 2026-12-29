@@ -149,15 +149,18 @@ fun RoundButton(@DrawableRes icon: Int, name: String, onClick: () -> Unit, modif
     ) { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
 }
 
-/** A small pill in a card. It takes a finger above and below what shows of it. [says] is for TalkBack when the words alone don't tell. */
+/** A small pill in a card. It takes a finger above and below what shows of it. [says] is for TalkBack when the words alone don't tell, and one that stays pressed is [on] or not. */
 @Composable
-fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, @DrawableRes after: Int? = null, says: String? = null, enabled: Boolean = true) {
+fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, @DrawableRes after: Int? = null, says: String? = null, enabled: Boolean = true, on: Boolean? = null) {
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
     Box(
         modifier.reaching()
             .clickable(touches, null, enabled, role = Role.Button, onClick = onClick)
-            .then(if (says != null) Modifier.semantics { contentDescription = says } else Modifier)
+            .semantics {
+                if (says != null) contentDescription = says
+                if (on != null) stateDescription = if (on) "On" else "Off"
+            }
             .defaultMinSize(48.dp, 48.dp),
         contentAlignment = Alignment.Center,
     ) {

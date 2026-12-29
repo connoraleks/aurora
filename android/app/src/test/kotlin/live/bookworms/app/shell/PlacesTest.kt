@@ -103,8 +103,10 @@ class PlacesTest {
         places.select(Library)
         places.open(BookKey("b2"))
         places.open(ChaptersKey("b2"))
+        val author = AuthorKey("Ursula K. Le Guin", "OL1A", years = "1929–2018")
+        places.open(author)
         val back = reopened().apply { restore("ana") }
-        assertEquals(Library to first(Library) + BookKey("b2") + ChaptersKey("b2"), back.tab to back.stack(Library).toList())
+        assertEquals(Library to first(Library) + BookKey("b2") + ChaptersKey("b2") + author, back.tab to back.stack(Library).toList())
         assertEquals(first(Home) + BookKey("b1"), back.stack(Home).toList())
     }
 

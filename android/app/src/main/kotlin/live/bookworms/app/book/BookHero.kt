@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -26,7 +28,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import live.bookworms.app.R
@@ -43,25 +49,25 @@ import live.bookworms.rules.Words
 
 /** The cover, and beside it what the book is: its genres, title, authors, year and length, and what readers give it. */
 @Composable
-internal fun BookHero(state: BookState, wide: Boolean, onRating: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BookHero(state: BookState, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, modifier: Modifier = Modifier) {
     // Large text gets the width of the page, with the cover over it.
     val stacked = Theme.largeText
     val cover = @Composable { BookCover(state.title, state.authors.firstOrNull(), state.coverUrl, Modifier.width(if (wide || stacked) 140.dp else 112.dp)) }
     if (stacked) {
         Column(modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             cover()
-            About(state, wide, onRating)
+            About(state, wide, onRating, author)
         }
     } else {
         Row(modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             cover()
-            About(state, wide, onRating, Modifier.weight(1f))
+            About(state, wide, onRating, author, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun About(state: BookState, wide: Boolean, onRating: () -> Unit, modifier: Modifier = Modifier) {
+private fun About(state: BookState, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, modifier: Modifier = Modifier) {
     val colors = Theme.colors
     val details = state.details
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -70,7 +76,7 @@ private fun About(state: BookState, wide: Boolean, onRating: () -> Unit, modifie
             FlowRow(Modifier.padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (chip in chips) Tag(chip) }
         }
         Text(state.title, Modifier.semantics { heading() }, style = Theme.display(if (wide) 30 else 24))
-        if (state.authors.isNotEmpty()) Text(state.authors.joinToString(), color = colors.inkMuted, style = Theme.callout)
+        if (state.authors.isNotEmpty()) AuthorNames(state.authors, author)
         BookWords.meta(details?.publishedYear, details?.pageCount, details?.chapterCount, details?.audioSeconds)?.let { Text(it, color = colors.inkMuted, style = Theme.footnote) }
         if (state.private == true) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -79,6 +85,25 @@ private fun About(state: BookState, wide: Boolean, onRating: () -> Unit, modifie
             }
         }
         state.ratings?.rated()?.let(BookWords::headlineRating)?.let { Headline(it, onRating) }
+    }
+}
+
+/** Each name opens that author's page. */
+@Composable
+private fun AuthorNames(authors: List<String>, open: (name: String) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    authors.forEachIndexed { i, name ->
+        Box(
+            Modifier.reaching().clickable(onClickLabel = "Open this author's books", onClick = { open(name) }).semantics { contentDescription = name; role = Role.Button }.defaultMinSize(48.dp, 48.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(name) }
+                    if (i < authors.lastIndex) append(",")
+                },
+                Modifier.seen().clearAndSetSemantics {}, color = Theme.colors.inkMuted, style = Theme.callout,
+            )
+        }
     }
 }
 
