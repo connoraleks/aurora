@@ -1,6 +1,5 @@
 package live.bookworms.app.library
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlin.coroutines.CoroutineContext
@@ -13,18 +12,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.GroupBy
+import live.bookworms.rules.InsideOrder
 import live.bookworms.rules.LibraryArrangement
 
 /**
  * What the Library shows of your books, and how. How it's grouped, sorted, shown and folded stays
  * on the phone. What you searched for, narrowed it to and picked only comes back when Android
- * closed the app under you.
+ * closed the app under you: the screen keeps what [left] says and brings it [back].
  *
  * The books are [shelf]'s, which also knows when there are none. They're laid out away from the
  * main thread, because there can be thousands.
@@ -35,27 +36,22 @@ class LibraryModel(
     private val tags: TagStore,
     private val copies: SavedCopies,
     private val userId: String,
-    private val state: SavedStateHandle,
     private val aside: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
     /** How you left it. */
     @Serializable
     private data class Kept(val arrangement: String? = null, val layout: String? = null, val folded: List<String> = emptyList())
 
-    private val typed = MutableStateFlow<String?>(state[WORDS])
+    /** What's open. */
+    @Serializable
+    private data class Left(val words: String? = null, val status: String? = null, val kind: String? = null, val tag: String? = null, val picked: Set<String>? = null)
+
+    private val typed = MutableStateFlow<String?>(null)
 
     /** What's in the search box. Null when it's closed. */
     val words: StateFlow<String?> = typed.asStateFlow()
 
-    private val asked = MutableStateFlow(
-        Asked(
-            query = typed.value.orEmpty(),
-            status = state[STATUS],
-            kind = BookKind.entries.find { it.key == state.get<String>(KIND) },
-            tag = state[TAG],
-            picked = state.get<ArrayList<String>>(PICKED)?.toSet(),
-        ),
-    )
+    private val asked = MutableStateFlow(Asked())
 
     private val now = MutableStateFlow<LibraryView?>(null)
 
@@ -84,6 +80,14 @@ class LibraryModel(
         }
     }
 
+    fun left(): String = asked.value.run { Json.encodeToString(Left(typed.value, status, kind?.key, tag, picked)) }
+
+    fun back(left: String) {
+        val was = Json.decodeFromString<Left>(left)
+        type(was.words)
+        asked.update { it.copy(status = was.status, kind = BookKind.entries.find { kind -> kind.key == was.kind }, tag = was.tag, picked = was.picked) }
+    }
+
     // Searching and narrowing
 
     /** Opens the search box too. */
@@ -91,25 +95,13 @@ class LibraryModel(
     fun closeSearch() = type(null)
 
     private fun type(words: String?) {
-        state[WORDS] = words
         typed.value = words
         asked.update { it.copy(query = words.orEmpty()) }
     }
 
-    fun status(status: String?) {
-        state[STATUS] = status
-        asked.update { it.copy(status = status) }
-    }
-
-    fun kind(kind: BookKind?) {
-        state[KIND] = kind?.key
-        asked.update { it.copy(kind = kind) }
-    }
-
-    fun tag(tag: String?) {
-        state[TAG] = tag
-        asked.update { it.copy(tag = tag) }
-    }
+    fun status(status: String?) = asked.update { it.copy(status = status) }
+    fun kind(kind: BookKind?) = asked.update { it.copy(kind = kind) }
+    fun tag(tag: String?) = asked.update { it.copy(tag = tag) }
 
     /** Your whole library again. */
     fun clear() {
@@ -129,6 +121,8 @@ class LibraryModel(
     // How it's laid out
 
     fun arrange(arrangement: LibraryArrangement) = keep { it.copy(arrangement = arrangement.normalized) }
+    fun group(by: GroupBy) = keep { it.copy(arrangement = it.arrangement.copy(by = by).normalized) }
+    fun sort(order: InsideOrder) = keep { it.copy(arrangement = it.arrangement.copy(order = order).normalized) }
     fun show(layout: Layout) = keep { it.copy(layout = layout) }
 
     /** Folds a shelf, or opens it again. */
@@ -155,11 +149,7 @@ class LibraryModel(
 
     fun done() = picked { null }
 
-    private fun picked(change: (Set<String>?) -> Set<String>?) {
-        val picked = change(asked.value.picked)
-        state[PICKED] = picked?.let { ArrayList(it) }
-        asked.update { it.copy(picked = picked) }
-    }
+    private fun picked(change: (Set<String>?) -> Set<String>?) = asked.update { it.copy(picked = change(it.picked)) }
 
     // What the shelves need from the catalog
 
@@ -209,11 +199,6 @@ class LibraryModel(
 
     private companion object {
         const val COPY = "library view"
-        const val WORDS = "library words"
-        const val STATUS = "library status"
-        const val KIND = "library kind"
-        const val TAG = "library tag"
-        const val PICKED = "library picked"
         const val MOST_SERIES = 200
         const val MOST_TURNS = 60
     }

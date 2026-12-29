@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -88,7 +89,7 @@ class SearchScreenTest {
     private lateinit var actions: BookActions
     private val opened = mutableListOf<Any>()
     private val toTop = mutableIntStateOf(0)
-    private val ready = mutableStateOf(false)
+    private val ready = mutableStateOf<String?>(null)
 
     private fun show(put: (@Composable () -> Unit) -> Unit = page::setContent) {
         val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
@@ -99,7 +100,7 @@ class SearchScreenTest {
         put {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp())) {
-                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add), toTop.intValue, ready.value) { ready.value = false }
+                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add), toTop.intValue, ready.value) { ready.value = null }
                 }
             }
         }
@@ -439,12 +440,19 @@ class SearchScreenTest {
         show()
         type("saga", waitFor = "Saga Land")
         scope("Authors")
-        ready.value = true
-        page.waitUntil(5_000) { page.waitForIdle(); !ready.value }
+        ready.value = ""
+        page.waitUntil(5_000) { page.waitForIdle(); ready.value == null }
         page.waitForIdle()
         button("Top Results").assertIsSelected()
         box.assertIsFocused()
         heading("Add another way").assertIsDisplayed()
-        assertTrue(!ready.value)
+        assertEquals(null, ready.value)
+    }
+
+    @Test fun `asked for words that none of your books have, it looks everywhere`() {
+        show()
+        ready.value = "saga"
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("Saga Land")).fetchSemanticsNodes().isNotEmpty() }
+        box.assert(hasText("saga")).assertIsNotFocused()
     }
 }

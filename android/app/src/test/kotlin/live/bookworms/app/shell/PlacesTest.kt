@@ -8,6 +8,7 @@ import live.bookworms.app.shell.Tab.Social
 import live.bookworms.app.shell.Tab.You
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -150,9 +151,16 @@ class PlacesTest {
         places.select(Library)
         places.find()
         assertEquals(Search to first(Search), places.tab to places.stack(Search).toList())
-        assertTrue(places.finding)
+        assertEquals("", places.finding)
         places.found()
-        assertFalse(places.finding)
+        assertNull(places.finding)
+        places.find("dune")
+        assertEquals("dune", places.finding)
+        places.found()
+        assertEquals(Search, places.tab)
+        places.select(Library)
+        places.find()
+        places.found()
         assertEquals("What lies under Search is where you came from", Library, places.under)
         val back = reopened().apply { restore("ana") }
         assertEquals(Library, back.under)

@@ -22,13 +22,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
-import live.bookworms.rules.Arrangement
 import live.bookworms.rules.Bookcase
-import live.bookworms.rules.LibraryArrangement
-import live.bookworms.rules.ShelfBook
-
-/** One shelf of the Library, with its books in order. */
-data class Shelf(val key: String, val title: String, val books: List<ShelfRow>)
 
 /** Why the books on the page are from last time. */
 enum class Old { Offline, Failed }
@@ -36,8 +30,8 @@ enum class Old { Offline, Failed }
 sealed interface ShelfState {
     data object Loading : ShelfState
 
-    /** [count] is all of your books, [read] the ones you finished. */
-    data class Books(val shelves: List<Shelf>, val count: Int, val read: Int, val old: Old? = null) : ShelfState
+    /** There are some, in [ShelfModel.books]. */
+    data class Books(val old: Old? = null) : ShelfState
 
     /** The service said so. */
     data object Empty : ShelfState
@@ -260,7 +254,7 @@ class ShelfModel(
         now.value = when {
             books == null -> failed ?: ShelfState.Loading
             books.isEmpty() -> ShelfState.Empty
-            else -> shelved(books)
+            else -> ShelfState.Books(old)
         }
     }
 
@@ -268,13 +262,6 @@ class ShelfModel(
         writing?.cancel()
         val saved = rows
         return viewModelScope.launch { if (saved != null) copies.write(userId, COPY, all, saved) }.also { writing = it }
-    }
-
-    private fun shelved(books: List<ShelfRow>): ShelfState.Books {
-        val byId = books.associateBy { it.id }
-        val shelves = Arrangement.sections(books.map { ShelfBook(it.id, it.status, it.updatedAt, it.finishedOn) }, LibraryArrangement())
-            .map { Shelf(it.key, it.title, it.ids.map(byId::getValue)) }
-        return ShelfState.Books(shelves, count = books.size, read = books.count { it.status == "finished" }, old = old)
     }
 
     private companion object {

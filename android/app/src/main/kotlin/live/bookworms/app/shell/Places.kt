@@ -103,8 +103,8 @@ class Places {
     var toTop by mutableIntStateOf(0)
         private set
 
-    /** Search was opened to find a book to add, and hasn't begun yet. */
-    var finding by mutableStateOf(false)
+    /** Search was opened to look for this, or for any book when it's empty, and hasn't begun yet. */
+    var finding by mutableStateOf<String?>(null)
         private set
 
     /** The Library is open at Discover, not at your own books. */
@@ -140,17 +140,17 @@ class Places {
         pages += page
     }
 
-    /** To Search, ready to look for a book, with the way back to this tab. */
-    fun find() {
+    /** To Search, for [words] or ready to look for any book, with the way back to this tab. */
+    fun find(words: String = "") {
         val here = tab
         tab = Tab.Search
         toFirstPage(tab)
         from = here
-        finding = true
+        finding = words
     }
 
     fun found() {
-        finding = false
+        finding = null
     }
 
     /** The Library's other half. */
@@ -193,7 +193,7 @@ class Places {
         owner = null
         tab = Tab.Home
         from = null
-        finding = false
+        finding = null
         discovering = false
         Tab.entries.forEach(::toFirstPage)
     }

@@ -44,13 +44,15 @@ class TagStore(private val backend: Backend, private val copies: SavedCopies, pr
     private var asking: Job? = null
     private var writing: Job? = null
 
+    private val reading = viewModelScope.launch {
+        copies.read(userId, COPY, all)?.let { copy -> if (saved == null) put(BookTags.index(copy)) }
+    }
+
     /** What can't be asked stays as it was. */
     suspend fun load() {
         asking?.cancel()
         viewModelScope.launch {
-            if (saved == null) {
-                copies.read(userId, COPY, all)?.let { copy -> if (saved == null) put(BookTags.index(copy)) }
-            }
+            reading.join()
             ask()
         }.also { asking = it }.join()
     }

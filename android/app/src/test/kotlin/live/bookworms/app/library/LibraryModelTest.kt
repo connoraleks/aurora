@@ -1,6 +1,5 @@
 package live.bookworms.app.library
 
-import androidx.lifecycle.SavedStateHandle
 import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
@@ -28,10 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
 class LibraryModelTest {
     @get:Rule val main = MainNow()
     @get:Rule val folder = TemporaryFolder()
@@ -44,7 +40,7 @@ class LibraryModelTest {
         tags = mapOf("Circe" to listOf("beach"), "Dune" to listOf("Beach", "Mom's"))
     }
     private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
-    private val shelf by lazy { main.kept(ShelfModel(service, copies, ME)) }
+    private val shelf by lazy { main.kept(ShelfModel(service, copies, ME) { 0 }) }
     private val tags by lazy { main.kept(TagStore(service, copies, ME)) }
 
     private fun ShelfRow.book(change: ShelfRow.Book.() -> ShelfRow.Book) = copy(book = book.change())
@@ -53,10 +49,11 @@ class LibraryModelTest {
 
     private suspend fun until(what: () -> Boolean) = withTimeout(5_000) { while (!what()) delay(5) }
 
-    private suspend fun model(saved: SavedStateHandle = SavedStateHandle()): LibraryModel {
+    private suspend fun model(left: String? = null): LibraryModel {
         shelf.load()
         tags.load()
-        val model = main.kept(LibraryModel(service, shelf, tags, copies, ME, saved, EmptyCoroutineContext))
+        val model = main.kept(LibraryModel(service, shelf, tags, copies, ME, EmptyCoroutineContext))
+        left?.let(model::back)
         until { model.view.value != null }
         return model
     }
@@ -134,6 +131,17 @@ class LibraryModelTest {
         assertTrue(next.now.sections.none { it.folded })
     }
 
+    @Test fun `what you pick while the shelves are still being laid out isn't lost`() = runBlocking {
+        val model = model()
+        model.group(GroupBy.Series)
+        model.group(GroupBy.Year)
+        model.sort(InsideOrder.Title)
+        assertEquals(LibraryArrangement(GroupBy.Year, InsideOrder.Title), model.now.arrangement)
+        model.group(GroupBy.Series)
+        model.sort(InsideOrder.Title)
+        assertEquals("a series is always in reading order", LibraryArrangement(GroupBy.Series, InsideOrder.Title).normalized, model.now.arrangement)
+    }
+
     @Test fun `nothing is folded away from a search, and nothing is offered there`() = runBlocking {
         val model = model()
         model.fold("finished")
@@ -149,13 +157,12 @@ class LibraryModelTest {
     }
 
     @Test fun `what was open comes back after Android closed the app, and only then`() = runBlocking {
-        val saved = SavedStateHandle()
-        val model = model(saved)
+        val model = model()
         model.search("e")
         model.status("finished")
         model.select()
         model.pick("Circe")
-        val back = model(saved)
+        val back = model(model.left())
         assertEquals(listOf("e", "“e”, Read: 2 of 5 books", setOf("Circe")), listOf(back.words.value, back.now.note, back.now.picked))
         assertEquals(listOf(null, null), model().let { listOf(it.words.value, it.now.picked) })
     }
@@ -289,7 +296,7 @@ class LibraryModelTest {
     @Test fun `an empty library has nothing to show`() = runBlocking {
         service.books = emptyList()
         shelf.load()
-        val model = main.kept(LibraryModel(service, shelf, tags, copies, ME, SavedStateHandle(), EmptyCoroutineContext))
+        val model = main.kept(LibraryModel(service, shelf, tags, copies, ME, EmptyCoroutineContext))
         until { model.view.value != null }
         assertEquals(0 to emptyList<SectionView>(), model.now.total to model.now.sections)
     }

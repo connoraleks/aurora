@@ -146,18 +146,21 @@ internal fun Modifier.floating(shape: Shape) =
         .background(Theme.card.surfaceRaised, shape)
         .border(1.dp, Theme.card.line, shape)
 
-/** A round button that floats over the page. [name] is what TalkBack says. */
+/** A round button that floats over the page. [name] is what TalkBack says, and [value] what it stands at. It's [filled] while it has something on. */
 @Composable
-fun RoundButton(@DrawableRes icon: Int, name: String, onClick: () -> Unit, modifier: Modifier = Modifier) = OnCard {
+fun RoundButton(@DrawableRes icon: Int, name: String, onClick: () -> Unit, modifier: Modifier = Modifier, value: String? = null, filled: Boolean = false) = OnCard {
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
     Box(
-        modifier.size(48.dp).floating(CircleShape).clip(CircleShape)
+        modifier.size(48.dp).then(if (filled) Modifier.background(Theme.colors.primary, CircleShape) else Modifier.floating(CircleShape)).clip(CircleShape)
             .then(if (focused) Modifier.border(3.dp, Theme.colors.focus, CircleShape) else Modifier)
             .clickable(touches, ripple(), role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = name },
+            .semantics {
+                contentDescription = name
+                if (value != null) stateDescription = value
+            },
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
+    ) { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = if (filled) Theme.colors.primaryInk else Theme.colors.ink) }
 }
 
 /** A small pill in a card. It takes a finger above and below what shows of it. [says] is for TalkBack when the words alone don't tell, and one that stays pressed is [on] or not. A [strong] one is filled: what most will want, or what's picked. */
@@ -339,13 +342,13 @@ fun Hint(words: String, modifier: Modifier = Modifier) = Text(words, modifier, c
 
 /** A list with nothing in it: why, what would help, and the way there. */
 @Composable
-fun EmptyNote(title: String, detail: String, actions: @Composable () -> Unit = {}) = GlassPanel(Modifier.fillMaxWidth()) {
+fun EmptyNote(title: String, detail: String? = null, actions: (@Composable () -> Unit)? = null) = GlassPanel(Modifier.fillMaxWidth()) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = Theme.display(20))
-            Hint(detail)
+            if (detail != null) Hint(detail)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { actions() }
+        if (actions != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { actions() }
     }
 }
 

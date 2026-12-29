@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,9 +83,11 @@ import live.bookworms.app.importing.ImportModel
 import live.bookworms.app.importing.ImportPage
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.LibraryModel
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.TagStore
 import live.bookworms.app.pick.PickVoteModel
 import live.bookworms.app.pick.PickVotePage
 import live.bookworms.app.search.ComicSheet
@@ -118,6 +121,12 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val you = viewModel(account) { YouModel(backend, copies, account.userId) }
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
+    val tags = viewModel(account) { TagStore(backend, copies, account.userId, actions.notes) }
+    val library = viewModel(account) { LibraryModel(backend, shelf, tags, copies, account.userId) }
+    // What was searched for and picked there comes back after Android closed the app.
+    rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
+    // Your tags come with your books.
+    LaunchedEffect(shelf, tags) { shelf.loads.collect { if (it > 0) tags.load() } }
     val adding = viewModel(account) { Adding(backend, shelf, actions) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val tastes = viewModel(account) { Tastes(backend, actions.notes) }
@@ -164,7 +173,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     Tab.Library -> {
                         LaunchedEffect(importing) { importing.look() }
                         LibraryScreen(
-                            shelf, places.discovering, places::turn, places::find, { places.open(ImportKey) }, importing.state.collectAsStateWithLifecycle().value.overview.checks.size, places.toTop,
+                            shelf, library, places.discovering, places::turn, places::find, { places.open(ImportKey) }, importing.state.collectAsStateWithLifecycle().value.overview.checks.size, places.toTop,
                             discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
                         ) { places.open(BookKey(it)) }
                     }

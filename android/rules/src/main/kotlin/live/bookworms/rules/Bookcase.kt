@@ -45,7 +45,10 @@ object Bookcase {
     /** What a status is called, everywhere it's named. */
     fun title(status: String): String = shelves.firstOrNull { it.first == status }?.second ?: status
 
-    fun knows(status: String): Boolean = shelves.any { it.first == status }
+    /** In the order you pick from them. */
+    val statuses: List<String> = listOf("reading", "want_to_read", "finished", "did_not_finish")
+
+    fun knows(status: String): Boolean = status in statuses
 
     private val ACCENTS = Regex("[\\u0300-\\u036f]")
     private val NOT_A_LETTER = Regex("""[^\p{L}\p{N}]+""")

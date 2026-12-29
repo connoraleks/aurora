@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -40,6 +41,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -47,13 +50,20 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import live.bookworms.app.R
 import live.bookworms.rules.Mode
 import live.bookworms.rules.Tokens
+import live.bookworms.rules.Words
 
 /** The app's round mark and name. */
 @Composable
@@ -120,9 +130,9 @@ fun TextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     ) { Text(label, Modifier.seen(), color = color, style = style) }
 }
 
-/** One of a few choices, filled once it's picked. */
+/** One of a few choices, filled once it's picked. [count] is how many there are of it. */
 @Composable
-fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, count: Int? = null) {
     // A pill on one line, and round corners clear of the words when large text wraps.
     val shape = RoundedCornerShape(24.dp)
     val touches = remember { MutableInteractionSource() }
@@ -139,7 +149,12 @@ fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modi
             .defaultMinSize(48.dp, 48.dp)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = ink, style = Theme.callout) }
+    ) {
+        Text(buildAnnotatedString {
+            append(label)
+            if (count != null) withStyle(SpanStyle(fontSize = 13.sp)) { append(" ${Words.formatCount(count)}") }
+        }, color = ink, style = Theme.callout)
+    }
 }
 
 /**
@@ -209,6 +224,16 @@ fun GlassField(
         )
     }
 }
+
+@Composable
+fun ClearButton(clear: () -> Unit) = Box(
+    // It reaches over the well's edge, so the well stays as high as any other.
+    Modifier.layout { part, _ ->
+        val placed = part.measure(Constraints.fixed(48.dp.roundToPx(), 48.dp.roundToPx()))
+        layout(28.dp.roundToPx(), 24.dp.roundToPx()) { placed.place(-10.dp.roundToPx(), -12.dp.roundToPx()) }
+    }.clip(CircleShape).clickable(role = Role.Button, onClick = clear).semantics { contentDescription = "Clear the search" },
+    contentAlignment = Alignment.Center,
+) { Icon(painterResource(R.drawable.close), null, Modifier.size(20.dp), tint = Theme.colors.inkMuted) }
 
 /** The see-through card everything stands on. */
 @Composable

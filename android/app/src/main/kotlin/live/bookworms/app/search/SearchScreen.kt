@@ -1,9 +1,7 @@
 package live.bookworms.app.search
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -18,13 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,21 +36,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -66,6 +57,7 @@ import live.bookworms.app.R
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.ActionRow
 import live.bookworms.app.design.CardAction
+import live.bookworms.app.design.ClearButton
 import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
@@ -118,10 +110,10 @@ private const val MOST = 12
  * One box for everything (SearchView on the iPhone). Top Results has the best of every kind in one
  * list, and a pill has one kind. Yours show as you type; what the catalogs have comes after. A tap on the open tab brings the
  * page [toTop], and from there the box is ready to type. [ready] when the Library asked for a book
- * to add, and [began] once that's taken.
+ * to add, or for these words, and [began] once that's taken.
  */
 @Composable
-fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: Notes, doors: SearchDoors, toTop: Int = 0, ready: Boolean = false, began: () -> Unit = {}) {
+fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: Notes, doors: SearchDoors, toTop: Int = 0, ready: String? = null, began: () -> Unit = {}) {
     val text = rememberTextFieldState()
     var scope by rememberSaveable { mutableStateOf(SearchScope.Top) }
     var byHand by rememberSaveable { mutableStateOf<String?>(null) }
@@ -158,10 +150,11 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
         if (page.value == 0) focus.requestFocus() else page.animateScrollTo(0)
     }
     LaunchedEffect(ready) {
-        if (!ready) return@LaunchedEffect
-        text.clearText()
+        if (ready == null) return@LaunchedEffect
+        text.setTextAndPlaceCursorAtEnd(ready)
         scope = SearchScope.Top
-        focus.requestFocus()
+        // With words there are results to look at first.
+        if (ready.isEmpty()) focus.requestFocus()
         began()
     }
 
@@ -242,16 +235,6 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
 
 /** How wide the results get. */
 private val COLUMN = 720.dp
-
-@Composable
-private fun ClearButton(clear: () -> Unit) = Box(
-    // It reaches over the well's edge, so the well stays as high as any other.
-    Modifier.layout { part, _ ->
-        val placed = part.measure(Constraints.fixed(48.dp.roundToPx(), 48.dp.roundToPx()))
-        layout(28.dp.roundToPx(), 24.dp.roundToPx()) { placed.place(-10.dp.roundToPx(), -12.dp.roundToPx()) }
-    }.clip(CircleShape).clickable(role = Role.Button, onClick = clear).semantics { contentDescription = "Clear the search" },
-    contentAlignment = Alignment.Center,
-) { Icon(painterResource(R.drawable.close), null, Modifier.size(20.dp), tint = Theme.colors.inkMuted) }
 
 @Composable
 private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () -> Unit, pick: (String) -> Unit, import: () -> Unit, byHand: () -> Unit) = when (scope) {

@@ -48,7 +48,7 @@ class FindPathTest : PhoneTest() {
         phone.device.pressBack()
 
         phone.tap("Library")
-        phone.reaches(By.text("3 books, 1 read"))
+        phone.reaches(By.text("3 books"))
         for (book in listOf("The Salt Road by Idris Okonjo, 0%", "The Winter Ferry by Lena Aalto, 4 stars", "Letters to Nobody by Tomas Reyes")) phone.reaches(By.desc(book))
         assertEquals("2026-03-14", copy(reader, "The Winter Ferry").getString("finished_on"))
 
