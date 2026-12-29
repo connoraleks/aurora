@@ -1,6 +1,7 @@
 package live.bookworms.app.search
 
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.library.idOf
 import live.bookworms.app.library.key
 import live.bookworms.rules.Author
 import live.bookworms.rules.AuthorSearch
@@ -54,9 +55,11 @@ private const val MOST_SERIES = 8
 internal fun yours(query: String, shelf: List<ShelfRow>, kept: Set<String>): List<ShelfRow> =
     SearchMatch.library(query, shelf, MOST_MINE) { SearchMatch.Item(it.book.title, it.book.authors, it.ownSeriesName ?: it.book.seriesName) }.filterNot { it.bookId in kept }
 
-/** What the catalogs found, without your own listed beside them. */
-internal fun fresh(found: List<FoundBook>, mine: List<ShelfRow>): List<FoundBook> =
-    SearchMatch.withoutShown(found, mine.map { SearchMatch.bookKey(it.book.title, it.book.authors.firstOrNull()) }.toSet())
+/** What the catalogs found, without your own listed beside them. They answered before you added some, which are [known] by now. */
+internal fun fresh(found: List<FoundBook>, mine: List<ShelfRow>, known: Map<String, String>): List<FoundBook> {
+    val ids = mine.map { it.bookId }.toSet()
+    return SearchMatch.withoutShown(found, mine.map { SearchMatch.bookKey(it.book.title, it.book.authors.firstOrNull()) }.toSet()).filterNot { known.idOf(it) in ids }
+}
 
 /** The series among your own books, then the catalog's. */
 internal fun series(query: String, shelf: List<ShelfRow>, found: List<BookSeries>, limit: Int): List<BookSeries> =
@@ -70,11 +73,11 @@ internal fun authors(query: String, shelf: List<ShelfRow>, found: List<Author>, 
  * The best of every kind for [query], in the order [TopResults] gives them (topRows in the iPhone's
  * SearchView). Yours fit as you type, and what a catalog found joins when it comes.
  */
-internal fun topRows(query: String, shelf: List<ShelfRow>, found: FoundNow, kept: Set<String> = emptySet()): List<TopRow> {
+internal fun topRows(query: String, shelf: List<ShelfRow>, found: FoundNow, kept: Set<String> = emptySet(), known: Map<String, String> = emptyMap()): List<TopRow> {
     fun score(title: String, others: List<String?> = emptyList()) = TopResults.foundScore(query, title, others)
     val yours = yours(query, shelf, kept)
     val mine = yours.map { TopEntry(it, score(it.book.title, it.book.authors + (it.ownSeriesName ?: it.book.seriesName)), own = true) }
-    val books = fresh(found.books, yours).map { TopEntry(it, score(it.title, it.authors)) }
+    val books = fresh(found.books, yours, known).map { TopEntry(it, score(it.title, it.authors)) }
     val series = series(query, shelf, found.bookSeries, MOST_SERIES).map { TopEntry(it, score(it.name, listOf(it.author)), own = it.libraryCount > 0) }
     val authors = authors(query, shelf, found.authors, MOST_AUTHORS).map { TopEntry(it, TopResults.authorScore(query, it), own = it.libraryCount > 0) }
     // Whoever wrote the book you typed comes along.

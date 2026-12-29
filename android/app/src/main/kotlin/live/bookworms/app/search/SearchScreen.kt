@@ -83,6 +83,8 @@ import live.bookworms.app.library.Adding
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.counting
+import live.bookworms.app.library.idOf
 import live.bookworms.app.library.key
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.PageTitle
@@ -171,18 +173,15 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
     }
 
     val moves = CatalogMoves(
-        added.toSet(), busy, copy = { book -> (book.bookId ?: known[book.key])?.let { id -> books?.find { it.bookId == id } } },
+        added.toSet(), busy, copy = { book -> known.idOf(book)?.let { id -> books?.find { it.bookId == id } } },
         open = { book ->
             work.launch { adding.open(book) { problem = it }?.let { id -> leave { doors.book(id) } } }
         },
         add = { book, status ->
             work.launch {
-                when (val outcome = adding.add(book, status)) {
+                when (val outcome = added.counting(book) { adding.add(book, status) }) {
                     is Outcome.Failed -> problem = outcome.words
-                    Outcome.Saved -> if (book.key !in added) {
-                        added += book.key
-                        model.remember(typed)
-                    }
+                    Outcome.Saved -> model.remember(typed)
                     Outcome.Busy -> {}
                 }
             }
@@ -231,8 +230,8 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
                 } else {
                     // The words just typed may not have reached the catalogs' side yet.
                     val now = if (found.query == typed) found else found.on(typed).copy(booksAre = Looking.Loading, bookSeriesAre = Looking.Loading, authorsAre = Looking.Loading, comicsAre = Looking.Loading)
-                    val kept = now.books.filter { it.key in added }.mapNotNull { it.bookId ?: known[it.key] }.toSet()
-                    Results(typed, scope, now, books.orEmpty(), kept, moves, doors, ::leave, hand)
+                    val kept = now.books.filter { it.key in added }.mapNotNull(known::idOf).toSet()
+                    Results(typed, scope, now, books.orEmpty(), kept, known, moves, doors, ::leave, hand)
                 }
             }
         }
@@ -287,10 +286,10 @@ private fun ByHand(open: () -> Unit) = CardAction("Can't find it? Add it by hand
 /** Books added right here, [kept] by their ids, stay where they were. */
 @Composable
 private fun Results(
-    typed: String, scope: SearchScope, found: FoundNow, shelf: List<ShelfRow>, kept: Set<String>,
+    typed: String, scope: SearchScope, found: FoundNow, shelf: List<ShelfRow>, kept: Set<String>, known: Map<String, String>,
     moves: CatalogMoves, doors: SearchDoors, leave: (() -> Unit) -> Unit, byHand: () -> Unit,
 ) = when (scope) {
-    SearchScope.Top -> TopResults(typed, found, shelf, kept, moves, doors, leave, byHand)
+    SearchScope.Top -> TopResults(typed, found, shelf, kept, known, moves, doors, leave, byHand)
     SearchScope.Books -> {
         val mine = remember(typed, shelf, kept) { yours(typed, shelf, kept) }
         if (mine.isNotEmpty()) {
@@ -298,7 +297,7 @@ private fun Results(
                 Lines(mine, { it.id }) { row -> LibraryLine(row.book.title, row.book.authors, row.coverUrl, listOfNotNull(row.book.authors.joinToString(), SearchMatch.statusLabel(row.status))) { leave { doors.book(row.bookId) } } }
             }
         }
-        Books(found, remember(found.books, mine) { fresh(found.books, mine) }, moves, byHand)
+        Books(found, remember(found.books, mine, known) { fresh(found.books, mine, known) }, moves, byHand)
     }
     SearchScope.Series -> {
         val all = remember(typed, shelf, found.bookSeries) { series(typed, shelf, found.bookSeries, MOST) }
@@ -314,10 +313,10 @@ private fun Results(
 /** One list of everything, so nobody says first what they're looking for. Each catalog's own slot in as it answers. */
 @Composable
 private fun TopResults(
-    typed: String, found: FoundNow, shelf: List<ShelfRow>, kept: Set<String>,
+    typed: String, found: FoundNow, shelf: List<ShelfRow>, kept: Set<String>, known: Map<String, String>,
     moves: CatalogMoves, doors: SearchDoors, leave: (() -> Unit) -> Unit, byHand: () -> Unit,
 ) {
-    val rows = remember(typed, found, shelf, kept) { topRows(typed, shelf, found, kept) }
+    val rows = remember(typed, found, shelf, kept, known) { topRows(typed, shelf, found, kept, known) }
     val booksFailed = found.booksAre == Looking.Failed
     val booksCame = booksFailed || found.booksAre == Looking.Done
     val slow = listOf(found.authorsAre to "authors", found.bookSeriesAre to "series", found.comicsAre to "comics")

@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.lifecycleScope
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
@@ -206,6 +207,43 @@ class SearchScreenTest {
         button("Reading it now?").inView().performClick()
         goes("Reading it now?")
         assertEquals("reading", service.books.first().status)
+    }
+
+    private fun shown(words: String) = page.onAllNodes(hasText(words, substring = true)).fetchSemanticsNodes().size
+
+    @Test fun `one that's added keeps its place while the slower answers are on their way`() {
+        show()
+        type("saga", waitFor = "Saga Land")
+        assertEquals(1, shown("In your library"))
+        val stats = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("stats")) stats.await() }
+        named("Want to read Saga Land").inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); shelf.books.value?.size == 3 }
+        page.waitForIdle()
+        assertEquals(1, shown("In your library"))
+        says("Added to Want to read")
+        stats.complete(Unit)
+        page.waitForIdle()
+        assertEquals(1, shown("In your library"))
+    }
+
+    @Test fun `one added somewhere else is listed once, as yours`() {
+        service.before = { if (it.startsWith("shelve")) throw BackendError(503, "down", "") }
+        show()
+        type("saga", waitFor = "Saga Land")
+        named("Want to read Saga Land").inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); shown("Couldn't add Saga Land.") > 0 }
+        button("OK").performClick()
+        service.before = {}
+        page.activity.lifecycleScope.launch {
+            service.shelve("cat-Saga Land", "want_to_read", null)
+            shelf.refresh()
+        }
+        appears("Book · Richard Fidler, Kári Gíslason · In your library")
+        isGone("Book · Richard Fidler, Kári Gíslason · 2017")
+        isGone("Added to Want to read")
+        scope("Books")
+        assertEquals(1, page.onAllNodes(hasText("Saga Land") and hasClickAction()).fetchSemanticsNodes().size)
     }
 
     @Test fun `one you take out of your library again can be added again`() {

@@ -37,7 +37,7 @@ class Adding(
 ) : ViewModel() {
     private val ids = MutableStateFlow<Map<String, String>>(emptyMap())
 
-    /** The catalog's id for each book that got one here, by its [key]. */
+    /** The catalog's id for each book that got one here, by all it's known by. [idOf] looks one up. */
     val known: StateFlow<Map<String, String>> = ids.asStateFlow()
 
     private val working = MutableStateFlow<Set<String>>(emptySet())
@@ -46,7 +46,7 @@ class Adding(
     val busy: StateFlow<Set<String>> = working.asStateFlow()
 
     /** Your copy of a book found somewhere, once it's known to be yours. */
-    fun copy(book: FoundBook): ShelfRow? = (book.bookId ?: ids.value[book.key])?.let(shelf::byBook)
+    fun copy(book: FoundBook): ShelfRow? = ids.value.idOf(book)?.let(shelf::byBook)
 
     /** With [tell] it's said where a new book went, for where nothing shows it. */
     suspend fun add(book: FoundBook, status: String, tell: Boolean = false): Outcome = once(book.key) {
@@ -155,7 +155,7 @@ class Adding(
     }
 
     private suspend fun inCatalog(book: FoundBook): String =
-        book.bookId ?: ids.value[book.key] ?: backend.addToCatalog(book).also { id -> ids.update { it + (book.key to id) } }
+        ids.value.idOf(book) ?: backend.addToCatalog(book).also { id -> ids.update { it + book.names.associateWith { id } } }
 
     /** Your copy of a book, and whether it's new. */
     private class Put(val copyId: String, val isNew: Boolean)
@@ -219,6 +219,22 @@ class Adding(
 
 /** What tells two results of a search apart (BookCandidate.id on the iPhone). */
 val FoundBook.key: String get() = bookId ?: isbn13 ?: openLibraryId ?: googleBooksId ?: (title + "|" + authors.joinToString())
+
+/** Its numbers in the catalogs. Two answers for one book can have different ones, and share one. */
+private val FoundBook.names: Set<String> get() = setOfNotNull(key, isbn13, openLibraryId, googleBooksId)
+
+/** Book Worms' id for a book, once it's known. */
+fun Map<String, String>.idOf(book: FoundBook): String? = book.bookId ?: book.names.firstNotNullOfOrNull(::get)
+
+/**
+ * Counts a book as added right here from the moment it's asked for. It would leave its place when it
+ * comes to your library before the last answer does.
+ */
+suspend fun MutableList<String>.counting(book: FoundBook, add: suspend () -> Outcome): Outcome {
+    val isNew = book.key !in this
+    if (isNew) this += book.key
+    return add().also { if (isNew && it != Outcome.Saved) this -= book.key }
+}
 
 private val ComicIssue.key: String get() = "comic $metronId"
 

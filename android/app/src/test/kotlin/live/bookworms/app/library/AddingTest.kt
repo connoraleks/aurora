@@ -55,6 +55,14 @@ class AddingTest {
         assertNull("Nothing is said about a new one: it shows where it was added", notes.now.value)
     }
 
+    @Test fun `another catalog's answer for the same book knows it's yours too`() = opened {
+        adding.add(piranesi.copy(isbn13 = "9781635575637"), "want_to_read")
+        assertEquals("want_to_read", adding.copy(piranesi)?.status)
+        assertNull(adding.copy(piranesi.copy(openLibraryId = "OL2W")))
+        assertEquals("cat-Piranesi", adding.open(piranesi) { })
+        assertEquals(1, asked("addToCatalog").size)
+    }
+
     @Test fun `where nothing shows the new book, it's said where it went`() = opened {
         adding.add(piranesi, "finished", tell = true)
         assertEquals("Added to Read", notes.now.value?.text)

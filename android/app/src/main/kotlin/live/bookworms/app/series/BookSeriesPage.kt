@@ -41,6 +41,8 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.Outcome
+import live.bookworms.app.library.counting
+import live.bookworms.app.library.idOf
 import live.bookworms.app.library.key
 import live.bookworms.app.search.CatalogLine
 import live.bookworms.app.search.CatalogMoves
@@ -72,10 +74,9 @@ fun BookSeriesPage(model: BookSeriesModel, adding: Adding, openBook: (bookId: St
         open = { book -> scope.launch { adding.open(book) { problem = it }?.let(openBook) } },
         add = { book, status ->
             scope.launch {
-                when (val outcome = adding.add(book, status)) {
+                when (val outcome = added.counting(book) { adding.add(book, status) }) {
                     is Outcome.Failed -> problem = outcome.words
-                    Outcome.Saved -> if (book.key !in added) added += book.key
-                    Outcome.Busy -> {}
+                    Outcome.Saved, Outcome.Busy -> {}
                 }
             }
         },
@@ -100,7 +101,7 @@ fun BookSeriesPage(model: BookSeriesModel, adding: Adding, openBook: (bookId: St
             }
         }
         state.note?.let { Hint(it, Modifier.padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
-        if (state.failed) Box(Modifier.padding(horizontal = 20.dp)) { CardAction("Try again") { scope.launch { model.load() } } }
+        if (state.failed || state.noLibrary) Box(Modifier.padding(horizontal = 20.dp)) { CardAction("Try again") { scope.launch { model.load() } } }
         state.answer?.let { Box(Modifier.padding(horizontal = 20.dp)) { GoogleCredit(it.books) } }
     }
     if (asks) {
@@ -138,7 +139,7 @@ private fun Header(name: String, state: BookSeriesState, openAuthor: (String) ->
 @Composable
 private fun Line(tile: AuthorTile, answer: SeriesAnswer?, moves: CatalogMoves, known: Map<String, String>, open: (bookId: String) -> Unit) {
     // One added right here keeps its "Reading it now?" once it's yours.
-    val found = tile.candidate ?: answer?.books?.find { it.key in moves.added && (it.bookId ?: known[it.key]) == tile.bookId }
+    val found = tile.candidate ?: answer?.books?.find { it.key in moves.added && known.idOf(it) == tile.bookId }
     val year = tile.year?.toString()
     val name = SeriesSearch.numbered(tile)
     if (found != null) {

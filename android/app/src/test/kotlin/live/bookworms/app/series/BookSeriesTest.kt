@@ -149,6 +149,29 @@ class BookSeriesTest {
         appears("Add the other book")
     }
 
+    @Test fun `nothing is counted or offered before your library is there`() {
+        val library = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("library")) library.await() }
+        show()
+        page.onNode(hasText("in your library", substring = true)).assertDoesNotExist()
+        page.onNode(hasText("Add", substring = true) and hasClickAction()).assertDoesNotExist()
+        library.complete(Unit)
+        appears("Add the other 2 books")
+        says("3 books · 1 in your library")
+    }
+
+    @Test fun `without your library it says so, and trying again asks for that too`() {
+        service.before = { if (it.startsWith("library")) throw BackendError(null, "offline", "") }
+        show()
+        says("Couldn't load your library. Try again in a moment.")
+        page.onNode(hasText("in your library", substring = true)).assertDoesNotExist()
+        service.before = {}
+        button("Try again").performScrollTo().performClick()
+        appears("Add the other 2 books")
+        page.onNode(hasText("Couldn't load your library.", substring = true)).assertDoesNotExist()
+        button("Try again").assertDoesNotExist()
+    }
+
     @Test fun `a series nobody knows`() {
         service.seriesOf = { SeriesAnswer() }
         service.books = emptyList()

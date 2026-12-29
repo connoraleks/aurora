@@ -40,6 +40,14 @@ class TopListTest {
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
     }
 
+    @Test fun `one added since the catalog answered stands there once too`() {
+        val late = found.copy(books = listOf(dune, FoundBook("Dune Messiah", authors = listOf("Frank Herbert"), openLibraryId = "OL3W")))
+        fun messiahs(known: Map<String, String>) = named(topRows("dune", listOf(messiah), late, known = known)).filter { "Messiah" in it }
+        assertEquals(listOf("yours Dune Messiah"), messiahs(mapOf("OL3W" to "book-c1")))
+        // By its name alone it could be another volume.
+        assertEquals(2, messiahs(emptyMap()).size)
+    }
+
     @Test fun `a book added from the list stays where it was`() {
         val before = named(topRows("dune", emptyList(), found))
         val added = row("Dune", "want_to_read", author = "Frank Herbert", id = "c2")

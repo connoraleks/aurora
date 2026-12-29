@@ -14,6 +14,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SeriesAnswer
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.ShelfState
 import live.bookworms.app.shell.BookSeriesKey
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SeriesSearch
@@ -24,6 +25,8 @@ data class BookSeriesState(
     val answer: SeriesAnswer? = null,
     /** The catalogs didn't answer, and never have for this page. */
     val failed: Boolean = false,
+    /** Your library didn't come, and there's nothing of it from last time either. */
+    val noLibrary: Boolean = false,
     val space: SeriesSpace = SeriesSpace(),
     val author: String? = null,
     /** "Add the other 4 books". Null while your library or the catalogs' half isn't known: it would count wrong. */
@@ -39,24 +42,24 @@ class BookSeriesModel(private val backend: Backend, private val shelf: ShelfMode
     private data class Catalog(val answer: SeriesAnswer? = null, val failed: Boolean = false)
 
     private val catalog = MutableStateFlow(Catalog())
-    val state: StateFlow<BookSeriesState> = combine(shelf.books, catalog, ::now).stateIn(viewModelScope, SharingStarted.Eagerly, now(shelf.books.value, catalog.value))
+    val state: StateFlow<BookSeriesState> = combine(shelf.books, shelf.state, catalog, ::now).stateIn(viewModelScope, SharingStarted.Eagerly, now(shelf.books.value, shelf.state.value, catalog.value))
 
     init {
-        viewModelScope.launch { shelf.load() }
         viewModelScope.launch { load() }
     }
 
-    private fun now(books: List<ShelfRow>?, catalog: Catalog): BookSeriesState {
+    private fun now(books: List<ShelfRow>?, library: ShelfState, catalog: Catalog): BookSeriesState {
         val (answer, failed) = catalog
         val author = series.author ?: answer?.author
         val space = SeriesSearch.space(series.name, author, books.orEmpty().sortedByDescending { it.updatedAt }.map { it.authorCopy() }, answer?.books.orEmpty())
         val empty = space.tiles.isEmpty()
+        val noLibrary = books == null && library is ShelfState.Failed
         return BookSeriesState(
-            answer, failed, space, author ?: space.tiles.firstOrNull { it.status != null }?.authors?.firstOrNull(),
+            answer, failed, noLibrary, space, author ?: space.tiles.firstOrNull { it.status != null }?.authors?.firstOrNull(),
             addRest = if (answer == null || books == null) null else SeriesSearch.addRestLabel(space.mine, space.missing.size),
             rest = space.missing.take(SeriesSearch.ADD_MOST).mapNotNull { it.candidate },
             note = when {
-                answer != null -> "No books found.".takeIf { empty }
+                answer != null -> if (empty) "No books found." else "Couldn't load your library. Try again in a moment.".takeIf { noLibrary }
                 failed -> "Couldn't load the whole series. Try again in a moment."
                 empty -> "Loading the series…"
                 else -> "Loading the rest of the series…"
@@ -64,7 +67,9 @@ class BookSeriesModel(private val backend: Backend, private val shelf: ShelfMode
         )
     }
 
+    /** Asks for both halves. It waits for the catalogs' alone: with your library come slower answers this page doesn't show. */
     suspend fun load() {
+        viewModelScope.launch { shelf.load() }
         catalog.update { it.copy(failed = false) }
         try {
             val answer = backend.seriesBooks(series.name, series.author)
