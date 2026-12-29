@@ -166,6 +166,11 @@ struct AchievementBoardEntry: Decodable, Identifiable, Hashable {
         }
     }
 
+    /// Everybody sees what a reader earned; what is still to earn shows only on your own.
+    static func shown(_ entries: [AchievementBoardEntry], isMe: Bool) -> [AchievementBoardEntry] {
+        isMe ? entries : entries.filter(\.earned)
+    }
+
     /// The front of the trophy case: pinned first, then newest, then highest tier.
     static func showcase(_ entries: [AchievementBoardEntry], count: Int = 3) -> [AchievementBoardEntry] {
         Array(
@@ -177,6 +182,10 @@ struct AchievementBoardEntry: Decodable, Identifiable, Hashable {
             }.prefix(count)
         )
     }
+}
+
+extension [AchievementBoardEntry] {
+    var pinnedKeys: [String] { filter(\.pinned).map(\.key) }
 }
 
 /// A newly earned achievement from sync_achievements().

@@ -31,10 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -42,12 +39,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import live.bookworms.app.R
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.floating
 
 /** How high the bar along the foot is, and how wide the rail at the side. */
 internal val BarHeight = 66.dp
@@ -87,12 +84,6 @@ internal fun TabRail(open: Tab, select: (Tab) -> Unit, modifier: Modifier = Modi
         TabButton(Tab.Search, open == Tab.Search, select, Modifier.size(RailWidth).floating(CircleShape).padding(4.dp))
     }
 }
-
-@Composable
-private fun Modifier.floating(shape: Shape) =
-    dropShadow(shape, Shadow(radius = 22.dp, color = Color.Black, offset = DpOffset(0.dp, 6.dp), alpha = 0.28f))
-        .background(Theme.card.surfaceRaised, shape)
-        .border(1.dp, Theme.card.line, shape)
 
 @Composable
 private fun TabButton(tab: Tab, open: Boolean, select: (Tab) -> Unit, modifier: Modifier) {

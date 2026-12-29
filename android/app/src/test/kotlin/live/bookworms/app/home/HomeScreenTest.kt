@@ -1,0 +1,248 @@
+package live.bookworms.app.home
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import java.io.File
+import java.time.LocalDateTime
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.Me
+import live.bookworms.app.data.ReadingStats
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.Notes
+import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.ShelfModelTest
+import live.bookworms.app.library.row
+import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.rules.FinishEstimate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-xhdpi")
+class HomeScreenTest {
+    @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
+
+    private val service = FakeBackend().apply {
+        stats = ReadingStats("2026-12-29", mapOf("Piranesi" to FinishEstimate("160 pages left", 4.0, 1, "2026-12-30"), "Emma" to FinishEstimate("9h left")))
+    }
+    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val opened = mutableListOf<String>()
+    private val toTop = mutableIntStateOf(0)
+    private var me by mutableStateOf<Me?>(Me("Ana Maria Lopez", "ana"))
+
+    private fun show() {
+        val shelf = ShelfModel(service, copies, ME)
+        val actions = BookActions(service, shelf, Notes()) { "2026-12-29" }
+        page.setContent {
+            BookWormsTheme {
+                CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
+                    HomeScreen(shelf, me, actions, service::chapters, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) }, opened::add)
+                }
+            }
+        }
+    }
+
+    private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    private fun heading(name: String) = page.onNode(isHeading() and hasText(name))
+    private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
+    private fun opens(words: String) = page.onNode(hasClickAction() and hasText(words))
+    private fun cover(says: String) = page.onNode(hasClickAction() and hasContentDescription(says))
+    private fun isGone(words: String) = page.onNodeWithText(words).assertDoesNotExist()
+    private fun SemanticsNodeInteraction.place() = getUnclippedBoundsInRoot()
+
+    private val shelf = listOf(
+        row("Emma", percent = 63.0, author = "Jane Austen", updated = "2026-12-28T10:00:00Z").copy(lastActiveAt = "2026-12-20T10:00:00Z"),
+        row("Piranesi", percent = 41.8, author = "Susanna Clarke", updated = "2026-12-01T10:00:00Z").copy(lastActiveAt = "2026-12-28T10:00:00Z"),
+        row("Circe", "want_to_read"), row("Ulysses", "finished", 100.0),
+    )
+
+    @Test fun `it greets you by your first name`() {
+        show()
+        appears("Good morning, Ana.")
+        heading("Good morning, Ana.").assertIsDisplayed()
+        page.onNodeWithText("TUESDAY MORNING").assertIsDisplayed()
+    }
+
+    @Test fun `it greets you without a name until that's known`() {
+        me = null
+        show()
+        heading("Good morning.").assertIsDisplayed()
+    }
+
+    @Test fun `the book you were last in leads, then what else you're reading, then what's next`() {
+        service.books = shelf
+        show()
+        appears("160 pages left · Could finish tomorrow")
+        val lead = opens("Piranesi").assert(hasText("CONTINUE READING") and hasText("Susanna Clarke") and hasText("41%")).place()
+        val also = heading("Also reading").performScrollTo().place()
+        val emma = opens("Emma").assert(hasText("Jane Austen") and hasText("63%") and hasText("9h left")).place()
+        val next = heading("Up next").place()
+        assertTrue(lead.bottom <= also.top && also.bottom <= emma.top && emma.bottom <= next.top)
+        assertTrue(next.bottom <= cover("Circe by Ana Writer").place().top)
+        page.onNode(hasText("Ulysses", substring = true) or hasContentDescription("Ulysses", substring = true)).assertDoesNotExist()
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `a tap on any of them opens its page`() {
+        service.books = shelf
+        show()
+        appears("Up next")
+        opens("Piranesi").performClick()
+        opens("Emma").performScrollTo().performClick()
+        cover("Circe by Ana Writer").performScrollTo().performClick()
+        assertEquals(listOf("book-Piranesi", "book-Emma", "book-Circe"), opened)
+    }
+
+    @Test fun `Log progress logs right there, and Home shows it`() {
+        service.books = shelf.map { if (it.id == "Piranesi") it.copy(format = "physical", totalPages = 272) else it }
+        show()
+        appears("Log progress")
+        button("Log progress").performClick()
+        appears("Save")
+        assertEquals(emptyList<String>(), opened)
+        page.onNode(hasSetTextAction() and hasText("Page you're on")).performTextInput("136")
+        button("Save").performClick()
+        appears("50%")
+    }
+
+    @Test fun `one book has nothing beside it`() {
+        service.books = listOf(row("Piranesi", percent = 41.8))
+        show()
+        appears("Piranesi")
+        isGone("Also reading")
+        isGone("Up next")
+    }
+
+    @Test fun `what's next stops at ten`() {
+        service.books = List(12) { row("Book $it", "want_to_read", author = null) }
+        show()
+        appears("Up next")
+        assertEquals(10, page.onAllNodes(hasClickAction() and hasContentDescription("Book", substring = true)).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `only a cover with art has its title under it`() {
+        service.books = listOf(row("Circe", "want_to_read", cover = "https://covers.example/circe.jpg"), row("Dune", "want_to_read"))
+        show()
+        appears("Up next")
+        assertTrue(cover("Circe by Ana Writer").place().height > cover("Dune by Ana Writer").place().height + 10.dp)
+    }
+
+    @Test fun `nothing on the go says so, and where books come from`() {
+        service.books = listOf(row("Circe", "want_to_read"))
+        show()
+        appears("NOTHING ON THE GO")
+        appears("Books you add on the website or iPhone app show up here.")
+        heading("Up next").assertIsDisplayed()
+        page.onNodeWithText("Add a book").assertDoesNotExist()
+    }
+
+    @Test fun `with no books at all it says the same`() {
+        show()
+        appears("NOTHING ON THE GO")
+        isGone("Up next")
+    }
+
+    @Test fun `without a connection the last copy stays, with a line that says so`() {
+        runBlocking { ShelfModelTest.keep(copies, shelf) }
+        service.before = { throw BackendError(null, "", "") }
+        show()
+        appears("These may be out of date. You're not connected.")
+        opens("Piranesi").assertIsDisplayed()
+    }
+
+    @Test fun `a load that failed isn't an empty Home`() {
+        service.before = { throw BackendError(500, "", "") }
+        show()
+        appears("Couldn't load your library.")
+        isGone("NOTHING ON THE GO")
+        service.before = {}
+        service.books = shelf
+        button("Try again").performClick()
+        appears("CONTINUE READING")
+    }
+
+    @Test fun `while a first load takes long, a place for your book shows`() {
+        service.before = { CompletableDeferred<Unit>().await() }
+        show()
+        page.waitUntil(5_000) { page.onAllNodes(hasContentDescription("Loading your books")).fetchSemanticsNodes().isNotEmpty() }
+        isGone("NOTHING ON THE GO")
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `from 600 wide your other books stand beside the one you're in`() {
+        service.books = shelf
+        show()
+        appears("Also reading")
+        val lead = opens("Piranesi").place()
+        val also = heading("Also reading").place()
+        assertTrue(also.left >= lead.right && also.top < lead.bottom)
+        assertTrue(heading("Up next").performScrollTo().place().left < lead.right)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `with only one other shelf, that one stands beside it`() {
+        service.books = shelf.filter { it.id != "Emma" }
+        show()
+        appears("Up next")
+        assertTrue(heading("Up next").place().left >= opens("Piranesi").place().right)
+    }
+
+    @Test fun `with large text everything still fits its card`() {
+        RuntimeEnvironment.setFontScale(2f)
+        service.books = shelf
+        show()
+        appears("Piranesi")
+        val lead = opens("Piranesi").place()
+        val log = button("Log progress").place()
+        assertTrue(log.left >= lead.left && log.right <= lead.right && log.right - log.left > 300.dp)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `a tap on the open tab goes back to the top`() {
+        service.books = List(12) { row("Book $it", percent = 10.0, updated = "2026-12-01T10:00:${10 + it}Z") }
+        show()
+        appears("Also reading")
+        opens("Book 0").performScrollTo()
+        heading("Good morning, Ana.").assertIsNotDisplayed()
+        toTop.intValue++
+        page.waitForIdle()
+        heading("Good morning, Ana.").assertIsDisplayed()
+    }
+}

@@ -1,0 +1,321 @@
+package live.bookworms.app.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDateTime
+import java.util.Locale
+import live.bookworms.app.data.ChapterLists
+import live.bookworms.app.data.Me
+import live.bookworms.app.data.ReadingStats
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.design.Beside
+import live.bookworms.app.design.BookCover
+import live.bookworms.app.design.Chevron
+import live.bookworms.app.design.CoverShape
+import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.PillButton
+import live.bookworms.app.design.ProgressLine
+import live.bookworms.app.design.RowDivider
+import live.bookworms.app.design.Theme
+import live.bookworms.app.design.Wordmark
+import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.BooksPage
+import live.bookworms.app.library.CoverButton
+import live.bookworms.app.library.ELSEWHERE
+import live.bookworms.app.library.NoBooks
+import live.bookworms.app.library.OutOfDate
+import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.ShelfState
+import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.library.named
+import live.bookworms.app.library.reading
+import live.bookworms.app.library.upNext
+import live.bookworms.app.log.LogSheet
+import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.rules.Estimates
+import live.bookworms.rules.Greeting
+import live.bookworms.rules.Percent
+import live.bookworms.rules.Words
+
+/**
+ * Home (HomeView on the iPhone): the book you're in, what else you're reading and what's next. A
+ * tap on one [open]s its page. [toTop] goes up with each tap on the open tab, which brings the page
+ * back to its top.
+ */
+@Composable
+fun HomeScreen(shelf: ShelfModel, me: Me?, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, open: (bookId: String) -> Unit) {
+    var logging by rememberSaveable { mutableStateOf<String?>(null) }
+    val books by shelf.books.collectAsStateWithLifecycle()
+    val stats by shelf.stats.collectAsStateWithLifecycle()
+    val scroll = rememberScrollState()
+    val seen = remember { toTop }
+    LaunchedEffect(toTop) { if (toTop != seen) scroll.animateScrollTo(0) }
+
+    BooksPage(shelf) { state, trying, again ->
+        BoxWithConstraints {
+            val room = LocalPageRoom.current
+            val direction = LocalLayoutDirection.current
+            val sides = PaddingValues(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction))
+            // The page's width with its margins, as the iPhone measures it.
+            val width = maxWidth - sides.calculateStartPadding(direction) - sides.calculateEndPadding(direction) + 40.dp
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(top = room.calculateTopPadding() + 16.dp, bottom = room.calculateBottomPadding() + 24.dp),
+                verticalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                Column(Modifier.padding(sides), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Wordmark(mark = 18.dp, size = 20, modifier = Modifier.padding(bottom = 12.dp))
+                    Hello(me, now)
+                    (state as? ShelfState.Books)?.old?.let { OutOfDate(it) }
+                }
+                when (state) {
+                    ShelfState.Loading -> WhenSlow { Waiting(Modifier.padding(sides)) }
+                    is ShelfState.Failed -> NoBooks(state.offline, trying, Modifier.padding(sides), again)
+                    is ShelfState.Books, ShelfState.Empty -> Books(books.orEmpty(), stats, twoColumns(width, Theme.largeText), sides, { logging = it.id }) { open(it.bookId) }
+                }
+            }
+        }
+    }
+    logging?.let { id ->
+        // It may have left the library since, on another phone.
+        val row = books?.find { it.id == id }
+        if (row != null) LogSheet(row, { chapters(row.bookId) }, actions, { logging = null })
+    }
+}
+
+/** At large text a column would hold a word or two a line. */
+private fun twoColumns(width: Dp, largeText: Boolean): Boolean = width >= if (largeText) 1150.dp else 600.dp
+
+/** "Good morning, Ana.", or without a name until that's known. */
+@Composable
+private fun Hello(me: Me?, now: () -> LocalDateTime) {
+    var words by remember { mutableStateOf(Greeting.at(now())) }
+    LifecycleResumeEffect(Unit) {
+        words = Greeting.at(now())
+        onPauseOrDispose {}
+    }
+    Overline(words.overline)
+    val name = me?.displayName?.takeIf { it.isNotBlank() }?.let(Words::firstName)
+    Text(
+        buildAnnotatedString {
+            append(words.greeting)
+            if (name == null) return@buildAnnotatedString append(".")
+            append(", ")
+            withStyle(SpanStyle(fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal)) { append("$name.") }
+        },
+        Modifier.semantics { heading() }, style = Theme.display(36, most = 1.35f),
+    )
+}
+
+/** Small capitals over what they name. */
+@Composable
+private fun Overline(words: String, color: Color = Theme.colors.inkMuted) =
+    Text(words.uppercase(Locale.US), color = color, style = Theme.footnote.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp))
+
+/**
+ * What's on Home of your [books]. With [twoColumns] the first list stands beside the book you're
+ * in, and what's next runs the width of the page.
+ */
+@Composable
+private fun Books(books: List<ShelfRow>, stats: ReadingStats?, twoColumns: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, open: (ShelfRow) -> Unit) {
+    val reading = remember(books) { books.reading() }
+    val next = remember(books) { books.upNext().take(NEXT) }
+    val also = reading.drop(1)
+    val lead = @Composable { modifier: Modifier -> reading.firstOrNull()?.let { Current(it, stats, { log(it) }, { open(it) }, modifier) } ?: NothingOnTheGo(modifier) }
+    val inner = Modifier.padding(sides)
+    if (!twoColumns) {
+        lead(inner)
+        if (also.isNotEmpty()) AlsoReading(also, stats, open, inner)
+        if (next.isNotEmpty()) UpNext(next, sides, open)
+        return
+    }
+    if (also.isEmpty() && next.isEmpty()) return lead(inner.widthIn(max = 640.dp))
+    Row(inner, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        lead(Modifier.weight(1f))
+        Box(Modifier.weight(1f)) { if (also.isNotEmpty()) AlsoReading(also, stats, open) else UpNext(next, PaddingValues(), open) }
+    }
+    if (also.isNotEmpty() && next.isNotEmpty()) UpNext(next, sides, open)
+}
+
+/** How many of what's next stand on Home. The Library has them all. */
+private const val NEXT = 10
+
+/** The book you're in, how far you are, and a button to log more. A tap anywhere else opens its page. */
+@Composable
+private fun Current(row: ShelfRow, stats: ReadingStats?, log: () -> Unit, open: () -> Unit, modifier: Modifier = Modifier) {
+    val large = Theme.largeText
+    val cover = @Composable { Cover(row, 96.dp) }
+    val words = @Composable { room: Modifier ->
+        Column(room, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Overline("Continue reading", Theme.colors.accent)
+            Text(row.book.title, maxLines = if (large) 6 else 3, overflow = TextOverflow.Ellipsis, style = Theme.display(24))
+            Authors(row, Theme.callout)
+        }
+    }
+    GlassPanel(modifier.fillMaxWidth().clip(PanelShape).clickable(onClickLabel = "Open book page", onClick = open)) {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            if (large) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    cover()
+                    words(Modifier)
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    cover()
+                    words(Modifier.weight(1f))
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Beside(Modifier.fillMaxWidth(), under = 4.dp) {
+                    Text(Percent.text(row.percent), color = Theme.colors.inkMuted, style = Theme.body)
+                    stats?.estimates?.get(row.id)?.let {
+                        Text(listOfNotNull(it.remaining, Estimates.finishText(it, stats.today)).joinToString(" · "), color = Theme.colors.inkMuted, style = Theme.footnote)
+                    }
+                }
+                ProgressLine(row.percent)
+            }
+            if (large) {
+                PillButton("Log progress", log, Modifier.fillMaxWidth())
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    PillButton("Log progress", log)
+                    Chevron()
+                }
+            }
+        }
+    }
+}
+
+private val PanelShape = RoundedCornerShape(24.dp)
+
+/** What's said beside a cover says its title and author, so TalkBack needn't hear them twice. */
+@Composable
+private fun Cover(row: ShelfRow, width: Dp, small: Boolean = false) =
+    Box(Modifier.clearAndSetSemantics {}) { BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl, Modifier.width(width), small) }
+
+@Composable
+private fun Authors(row: ShelfRow, style: TextStyle) {
+    if (row.book.authors.isNotEmpty()) Text(row.book.authors.joinToString(), color = Theme.colors.inkMuted, maxLines = if (Theme.largeText) 3 else 1, overflow = TextOverflow.Ellipsis, style = style)
+}
+
+@Composable
+private fun NothingOnTheGo(modifier: Modifier) = GlassPanel(modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Overline("Nothing on the go")
+        Text("Add what you're reading now. Paper, Kindle and audiobooks all count; you log progress as you go.", color = Theme.colors.inkMuted)
+        Text(ELSEWHERE, color = Theme.colors.inkMuted)
+    }
+}
+
+@Composable
+private fun Named(name: String, modifier: Modifier = Modifier) = Text(name, modifier.semantics { heading() }, style = Theme.display(22))
+
+@Composable
+private fun AlsoReading(rows: List<ShelfRow>, stats: ReadingStats?, open: (ShelfRow) -> Unit, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Named("Also reading")
+    GlassPanel(Modifier.fillMaxWidth(), padding = 0.dp) {
+        Column(Modifier.padding(vertical = 10.dp)) {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) RowDivider(Modifier.padding(horizontal = 20.dp))
+                Line(row, stats) { open(row) }
+            }
+        }
+    }
+}
+
+/** A book on a line of its own. */
+@Composable
+private fun Line(row: ShelfRow, stats: ReadingStats?, open: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Open book page", onClick = open).padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(row, 44.dp, small = true)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(row.book.title, maxLines = if (Theme.largeText) 4 else 2, overflow = TextOverflow.Ellipsis, style = Theme.display(17))
+            Authors(row, Theme.footnote)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ProgressLine(row.percent, Modifier.weight(1f))
+                Text(Percent.text(row.percent), color = Theme.colors.inkMuted, style = Theme.footnote)
+            }
+            stats?.estimates?.get(row.id)?.let { Text(Estimates.finishText(it, stats.today) ?: it.remaining, color = Theme.colors.inkMuted, style = Theme.footnote) }
+        }
+        Chevron()
+    }
+}
+
+/** What you want to read, in a row that runs off the page's [sides]. */
+@Composable
+private fun UpNext(rows: List<ShelfRow>, sides: PaddingValues, open: (ShelfRow) -> Unit) = Column {
+    Named("Up next", Modifier.padding(sides))
+    val width = if (Theme.largeText) 150.dp else 110.dp
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(sides).padding(top = 14.dp, bottom = 26.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        for (row in rows) {
+            CoverButton(row, row.named, { open(row) }, Modifier.width(width)) {
+                // Without art the cover itself says the title.
+                if (row.coverUrl != null) Text(row.book.title, Modifier.padding(top = 8.dp), color = Theme.colors.inkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
+            }
+        }
+    }
+}
+
+/** Where the book you're in will be. */
+@Composable
+private fun Waiting(modifier: Modifier) = GlassPanel(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Loading your books" }) {
+    val bar = @Composable { room: Modifier -> Box(room.background(Theme.card.surface, RoundedCornerShape(6.dp))) }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.size(88.dp, 132.dp).background(Theme.card.surface, CoverShape))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            bar(Modifier.size(130.dp, 12.dp))
+            bar(Modifier.fillMaxWidth().height(24.dp))
+            bar(Modifier.size(100.dp, 14.dp))
+        }
+    }
+}

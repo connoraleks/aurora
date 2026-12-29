@@ -1,6 +1,8 @@
 package live.bookworms.app.shell
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,17 +15,23 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import java.io.File
+import java.time.LocalDateTime
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
@@ -51,7 +59,7 @@ class MainScreenTest {
     private val places = Places()
     private var signedOut = 0
 
-    private fun show() = page.setContent { BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places) { signedOut++ } } }
+    private fun show() = page.setContent { BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places, { LocalDateTime.of(2026, 12, 29, 19, 0) }) { signedOut++ } } }
 
     private val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
     private fun tab(name: String) = page.onNode(isTab and (hasText(name) or hasContentDescription(name)))
@@ -59,10 +67,11 @@ class MainScreenTest {
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name) and !isTab)
     private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun `every tab has its heading and says what will be there`() {
+    @Test fun `every tab has its heading, and says what will be there`() {
         show()
+        appears("Good evening, Sam.")
+        appears("NOTHING ON THE GO")
         for ((name, line) in listOf(
-            "Home" to "What you're reading, your streak and your friends' news will be here.",
             "Social" to "Your friends, clubs and messages will be here.",
             "Search" to "Finding books, people and clubs will be here.",
             "You" to "Your page will be here.",
@@ -100,7 +109,7 @@ class MainScreenTest {
         val places = listOf("Home", "Library", "Social", "You", "Search").map { tab(it).getUnclippedBoundsInRoot() }
         assertTrue(places.all { it.right < 100.dp })
         assertEquals(places.map { it.top }.sorted(), places.map { it.top })
-        assertTrue(heading("Home").getUnclippedBoundsInRoot().left > places.maxOf { it.right })
+        assertTrue(heading("Good evening, Sam.").getUnclippedBoundsInRoot().left > places.maxOf { it.right })
     }
 
     @Test @Config(qualifiers = "w740dp-h360dp-land-xhdpi")
@@ -120,7 +129,7 @@ class MainScreenTest {
         page.waitForIdle()
         page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
         tab("Home").assertIsSelected()
-        heading("Home").assertIsDisplayed()
+        heading("Good evening, Sam.").assertIsDisplayed()
         page.runOnUiThread { assertTrue(!page.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
     }
 
@@ -140,7 +149,84 @@ class MainScreenTest {
         heading("Library").assertIsDisplayed()
     }
 
+    // A book's page
+
+    private fun back() = page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
+
+    private fun openPiranesi() {
+        service.books = listOf(row("Piranesi", percent = 41.0, id = "c1"), row("Circe", "want_to_read", id = "c2"))
+        service.book = BookRow("book-c1", "Piranesi")
+        show()
+        tab("Library").performClick()
+        appears("2 books")
+        page.onNodeWithContentDescription("Piranesi by Ana Writer, 41%").performClick()
+        appears("More")
+    }
+
+    @Test fun `a cover opens the book's page over its tab, and Back goes back to the covers`() {
+        openPiranesi()
+        assertEquals(BookKey("book-c1"), places.stack(Tab.Library).last())
+        tab("Library").assertIsSelected()
+        page.onNode(hasClickAction() and hasContentDescription("Back")).performClick()
+        appears("2 books")
+        page.onNodeWithContentDescription("Piranesi by Ana Writer, 41%").performClick()
+        appears("More")
+        back()
+        appears("2 books")
+        tab("Library").assertIsSelected()
+    }
+
+    @Test fun `a page left open is there again when you come back to its tab`() {
+        openPiranesi()
+        tab("Home").performClick()
+        heading("Good evening, Sam.").assertIsDisplayed()
+        tab("Library").performClick()
+        appears("I finished it")
+        assertEquals("It was asked for once", 1, service.asked.count { it == "details book-c1" })
+    }
+
+    @Test fun `finishing a book can be undone from the note above the tabs`() {
+        openPiranesi()
+        button("I finished it").performClick()
+        appears("Finished. Nice one!")
+        val note = page.onNodeWithText("Finished. Nice one!").getUnclippedBoundsInRoot()
+        assertTrue(note.bottom < tab("Home").getUnclippedBoundsInRoot().top)
+        page.everyTargetIsBigEnough()
+        button("Undo").performClick()
+        appears("41%")
+        page.onNodeWithText("Finished. Nice one!").assertDoesNotExist()
+        assertEquals("reading", service.books.first().status)
+    }
+
+    @Test fun `a book taken out of your library closes its page`() {
+        openPiranesi()
+        page.onNode(hasClickAction() and hasContentDescription("More")).performClick()
+        button("Remove from library").performClick()
+        button("Remove").performClick()
+        appears("1 book")
+        assertEquals(1, places.stack(Tab.Library).size)
+    }
+
     // You
+
+    /** Android closed it, and it starts over with what it kept. Nothing in it is the same but what's saved. */
+    @Test fun `what you were typing is there after Android closed the app`() {
+        service.books = listOf(row("Circe", percent = 41.0).copy(format = "physical", totalPages = 272))
+        service.book = BookRow(service.books[0].bookId, "Circe")
+        val phone = StateRestorationTester(page)
+        phone.setContent {
+            val account = remember { Account(ME, "sam@example.com") }
+            key(account) { BookWormsTheme { MainScreen(service, copies, account, places) {} } }
+        }
+        page.runOnUiThread { places.open(BookKey(service.books[0].bookId)) }
+        appears("Log progress")
+        button("Log progress").performClick()
+        val note = page.onNode(hasSetTextAction() and hasText("Add a note (optional)", substring = true))
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        note.performScrollTo().performTextInput("What a witch")
+        phone.emulateSavedInstanceStateRestore()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasSetTextAction() and hasText("What a witch")).fetchSemanticsNodes().isNotEmpty() }
+    }
 
     @Test fun `You shows your name, and asks before signing out`() {
         show()

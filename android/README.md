@@ -6,7 +6,7 @@ and which of it is here. How it is put together: "Android app" in [docs/architec
 | Folder | What's in it |
 | --- | --- |
 | `rules` | Plain Kotlin without Android: rules, words, and the generated `Tokens.kt` and `Reads.kt` |
-| `app` | The app: `auth`, `shell` (tabs and pages), `library`, `design`, `data` (the service and what the phone keeps) |
+| `app` | The app: `auth`, `shell` (tabs and pages), `home`, `library`, `book` (a book's page), `log`, `timer`, `finish`, `design`, `data` (the service and what the phone keeps) |
 | `phone` | Tests that use the app from the outside, on a simulated phone |
 
 ## Building
@@ -42,9 +42,12 @@ They run on the computer (Robolectric), with no phone and no network.
 
 ## On a simulated phone
 
-`phone-test.sh` starts a local Supabase (needs Docker), makes a reader with books and a theme, and does what everybody
+`phone-test.sh` starts a local Supabase (needs Docker), makes two readers with books, and does what everybody
 does: signs up with an emailed code, comes back with a password, looks at the Library, closes the app and opens it
-again, loses the connection, signs out, and checks that nothing of theirs is left on the phone.
+again, loses the connection, signs out, and checks that nothing of theirs is left on the phone. It also logs a place,
+times some reading, finishes a book and takes that back, and fills in a log from screenshots of a player. Those are
+made up: `node android/phone/player-pictures.mjs` draws them and holds the website's reader to the same words. Run it
+after changing `src/lib/ocr.ts` or `clearPicture`.
 
 ```bash
 "$ANDROID_HOME/emulator/emulator" -avd <name> &     # Android 16, any size; needs a computer that can run one fast (KVM)

@@ -1,16 +1,9 @@
 name: iPhone click-through
 
 # Uses the iPhone app by tapping and typing, and opens every screen (ios/AuroraUITests): about half
-# an hour. It runs on main after each merge that touches the app, and on a pull request only when
-# that changes these tests. "Run workflow" runs it on any branch.
+# an hour. It runs on main after a merge that touches the app. A pull request runs only the tests it
+# changes, in its iPhone check (ios.yml). "Run workflow" runs it all on any branch.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, closed]
-    paths:
-      - "ios/AuroraUITests/**"
-      - "ios/scripts/check.sh"
-      - ".github/workflows/iphone-click.yml"
-      - ".github/actions/iphone-ready/**"
   push:
     branches: [main]
     paths:
@@ -25,12 +18,11 @@ permissions:
 
 # On main the one going finishes, and only the newest waits.
 concurrency:
-  group: iphone-click-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: iphone-click-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   where:
-    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

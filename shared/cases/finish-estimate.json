@@ -1,0 +1,9 @@
+{"from": "src/domain/stats.ts", "cases": [
+  {"in":{"remaining":"223 pages left","percentPerDay":2,"daysLeft":null,"finishDate":null},"out":null},
+  {"in":{"remaining":"223 pages left","percentPerDay":2,"daysLeft":0,"finishDate":"2026-12-28"},"out":"Could finish today"},
+  {"in":{"remaining":"223 pages left","percentPerDay":2,"daysLeft":1,"finishDate":"2026-12-29"},"out":"Could finish tomorrow"},
+  {"in":{"remaining":"223 pages left","percentPerDay":2,"daysLeft":4,"finishDate":"2027-01-01"},"out":"Done by Friday at your pace"},
+  {"in":{"remaining":"223 pages left","percentPerDay":2,"daysLeft":6,"finishDate":"2027-01-03"},"out":"Done by Sunday at your pace"},
+  {"in":{"remaining":"223 pages left","percentPerDay":2,"daysLeft":7,"finishDate":"2027-01-04"},"out":"Done by Mon, Jan 4 at your pace"},
+  {"in":{"remaining":"223 pages left","percentPerDay":2,"daysLeft":90,"finishDate":"2027-03-28"},"out":"Done by Sun, Mar 28 at your pace"}
+]}

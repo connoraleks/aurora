@@ -1,6 +1,6 @@
-// Makes one reader on the local Supabase for the phone tests (android/phone-test.sh): signed up, with
-// a password, a picture, the Rainy window theme and a book on each shelf. Prints what the tests are
-// told, as Gradle properties.
+// Makes two readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// to a picture, the Rainy window theme and a book on each shelf, the other reads on in a book with
+// pages and chapters and an audiobook. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -20,40 +20,55 @@ async function ask(path, method, body, headers = {}) {
 }
 const add = (table, rows) => ask(`/rest/v1/${table}`, "POST", rows, { Prefer: "return=representation" });
 
-const username = `t_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
-const email = `${username}@example.com`;
-const password = randomUUID();
-const now = new Date().toISOString();
+/** Somebody with a password who is all set up. `picture` is a file for their profile. */
+async function signUp(name, picture) {
+  const username = `t_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+  const email = `${username}@example.com`;
+  const password = randomUUID();
+  const now = new Date().toISOString();
+  const { id } = await ask("/auth/v1/admin/users", "POST", {
+    email, password, email_confirm: true, user_metadata: { full_name: name, has_password: true },
+  });
+  if (picture) await ask(`/storage/v1/object/avatars/${id}/phone.png`, "POST", picture);
+  await ask(`/rest/v1/profiles?id=eq.${id}`, "PATCH", {
+    username, display_name: name, onboarded_at: now, ...(picture && { avatar_url: `${api}/storage/v1/object/public/avatars/${id}/phone.png` }),
+  });
+  await add("signup_answers", { user_id: id, make_it_yours_seen_at: now });
+  return { id, email, password };
+}
+const addBooks = (by, books) => add("books", books.map((book) => ({ ...book, created_by: by })));
+const addCopies = (of, books, copies) => add("user_books", Object.entries(copies).map(([title, copy]) => ({
+  user_id: of, book_id: books.find((book) => book.title === title).id, format: null, total_pages: null, total_seconds: null,
+  progress_percent: 0, rating: null, started_on: null, finished_on: null, ...copy,
+})));
 
-const { id } = await ask("/auth/v1/admin/users", "POST", {
-  email, password, email_confirm: true, user_metadata: { full_name: "Phone Reader", has_password: true },
-});
-await ask(`/storage/v1/object/avatars/${id}/phone.png`, "POST", readFileSync(new URL("../../public/icons/icon-192.png", import.meta.url)));
-await ask(`/rest/v1/profiles?id=eq.${id}`, "PATCH", {
-  username, display_name: "Phone Reader", onboarded_at: now, avatar_url: `${api}/storage/v1/object/public/avatars/${id}/phone.png`,
-});
-await add("signup_answers", { user_id: id, make_it_yours_seen_at: now });
-await add("profile_pages", { user_id: id, backdrop: "rain", accent: "sky", heading_font: "sans" });
-
-const books = await add("books", [
+const back = await signUp("Phone Reader", readFileSync(new URL("../../public/icons/icon-192.png", import.meta.url)));
+await add("profile_pages", { user_id: back.id, backdrop: "rain", accent: "sky", heading_font: "sans" });
+await addCopies(back.id, await addBooks(back.id, [
   { title: "Piranesi", authors: ["Susanna Clarke"], page_count: 272 },
   { title: "Emma", authors: ["Jane Austen"], page_count: 474 },
   { title: "Middlemarch", authors: ["George Eliot"], page_count: 880 },
   { title: "Dracula", authors: ["Bram Stoker"], page_count: 418 },
   { title: "Ulysses", authors: ["James Joyce"], page_count: 730 },
-].map((book) => ({ ...book, created_by: id })));
-const own = (title, copy) => ({
-  user_id: id, book_id: books.find((book) => book.title === title).id,
-  progress_percent: 0, rating: null, started_on: null, finished_on: null, ...copy,
-});
-await add("user_books", [
+]), {
   // Percents are never rounded up: 41, not 42.
-  own("Piranesi", { status: "reading", progress_percent: 41.86, started_on: "2026-12-01" }),
-  own("Emma", { status: "reading", progress_percent: 0.4, started_on: "2026-12-02" }),
-  own("Middlemarch", { status: "finished", progress_percent: 100, rating: 9, started_on: "2026-10-01", finished_on: "2026-11-20" }),
-  own("Dracula", { status: "want_to_read" }),
-  own("Ulysses", { status: "did_not_finish", progress_percent: 12 }),
-]);
+  Piranesi: { status: "reading", progress_percent: 41.86, started_on: "2026-12-01" },
+  Emma: { status: "reading", progress_percent: 0.4, started_on: "2026-12-02" },
+  Middlemarch: { status: "finished", progress_percent: 100, rating: 9, started_on: "2026-10-01", finished_on: "2026-11-20" },
+  Dracula: { status: "want_to_read" },
+  Ulysses: { status: "did_not_finish", progress_percent: 12 },
+});
 
-const args = { email, password, userId: id, key: publishable };
+const booked = await signUp("Booked Reader");
+const theirs = await addBooks(booked.id, [{ title: "The Lantern Keeper", authors: ["Mara Ellison"], page_count: 310 }, { title: "Salt Road", authors: ["Ines Duarte"], page_count: null }]);
+await add("book_chapters", ["The Empty Boat", "What the Gulls Knew", "Winter Tide"].map((title, i) => ({ book_id: theirs.find((book) => book.page_count === 310).id, kind: "text", idx: i, title, start_percent: i * 30 })));
+await addCopies(booked.id, theirs, {
+  "The Lantern Keeper": { status: "reading", format: "physical", total_pages: 310, progress_percent: 20, started_on: "2026-12-01" },
+  "Salt Road": { status: "reading", format: "audiobook", total_seconds: 45_000, started_on: "2026-12-02" },
+});
+
+const args = {
+  key: publishable, email: back.email, password: back.password, userId: back.id,
+  bookedEmail: booked.email, bookedPassword: booked.password, bookedUserId: booked.id,
+};
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

@@ -4,7 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -49,12 +52,13 @@ class LibraryScreenTest {
 
     private val service = FakeBackend()
     private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val opened = mutableListOf<String>()
     private val toTop = mutableIntStateOf(0)
 
     private fun show() {
         val model = ShelfModel(service, copies, ME)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, toTop.intValue) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, toTop.intValue, opened::add) } }
         }
     }
 
@@ -88,7 +92,7 @@ class LibraryScreenTest {
         appears("1 book")
     }
 
-    @Test fun `TalkBack hears the book, and how far you are or your stars, and offers no tap`() {
+    @Test fun `TalkBack hears the book, and how far you are or your stars, and a tap opens it`() {
         service.books = listOf(
             row("Piranesi", percent = 41.8, author = "Susanna Clarke"), row("Circe", "finished", 100.0, "Madeline Miller", rating = 9),
             row("Emma", "finished", 100.0, "Jane Austen"), row("Beowulf", "want_to_read", author = null),
@@ -97,9 +101,10 @@ class LibraryScreenTest {
         appears("4 books, 2 read")
         for (says in listOf("Piranesi by Susanna Clarke, 41%", "Circe by Madeline Miller, 4.5 stars", "Emma by Jane Austen", "Beowulf")) {
             scrollTo(says)
-            cover(says).assertIsDisplayed().assertHasNoClickAction()
+            cover(says).assertIsDisplayed().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
         }
-        assertEquals(0, page.onAllNodes(hasClickAction()).fetchSemanticsNodes().size)
+        assertEquals(listOf("Piranesi", "Circe", "Emma", "Beowulf").map { "book-$it" }, opened)
+        page.everyTargetIsBigEnough()
     }
 
     @Test fun `odd books keep the grid in line`() {
@@ -200,7 +205,7 @@ class LibraryScreenTest {
         service.books = listOf(row("Emma", author = null), row("Circe", author = null))
         page.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown(startY = top + 50, endY = bottom - 50, durationMillis = 600) }
         appears("2 books")
-        assertEquals(2, service.asked.size)
+        assertEquals(2, service.asked.count { it == "library" })
     }
 
     @Test fun `a thousand books scroll to the last shelf and back`() {

@@ -5,15 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.builtins.serializer
+import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.Look
@@ -22,14 +18,12 @@ import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
 import live.bookworms.app.design.AppThemeStore
 import live.bookworms.app.design.Shown
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -37,9 +31,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /** What the app shows, from the moment it starts to the moment somebody signs out. */
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class PhaseTest {
+    @get:Rule val main = MainNow()
     @get:Rule val folder = TemporaryFolder()
 
     private val service = FakeBackend(Session.Loading)
@@ -47,10 +41,7 @@ class PhaseTest {
     private val copies by lazy { SavedCopies(root) }
     private val themes by lazy { AppThemeStore(service, copies) }
     private val picturesGoneIn = mutableListOf<Phase>()
-    private val app: AppModel by lazy { AppModel(service, themes, copies, forgetPictures = { picturesGoneIn += app.phase.value }) }
-
-    @Before fun start() = Dispatchers.setMain(UnconfinedTestDispatcher())
-    @After fun stop() = Dispatchers.resetMain()
+    private val app: AppModel by lazy { main.kept(AppModel(service, themes, copies, forgetPictures = { picturesGoneIn += app.phase.value })) }
 
     private inline fun <reified P : Phase> comesTo(model: AppModel = app): P = runBlocking { withTimeout(5_000) { model.phase.first { it is P } as P } }
     private fun open(model: AppModel = app) = comesTo<Phase.SignedIn>(model).also { assertFalse(it.needsSetup) }
@@ -90,7 +81,7 @@ class PhaseTest {
 
         val slow = FakeBackend(Session.SignedIn(ME, null, true)).apply { before = { if (it == "look") CompletableDeferred<Unit>().await() } }
         val again = AppThemeStore(slow, copies)
-        open(AppModel(slow, again, copies))
+        open(main.kept(AppModel(slow, again, copies)))
         assertEquals("paper", again.shown.value.look.theme)
     }
 
@@ -114,7 +105,7 @@ class PhaseTest {
         open()
         val next = FakeBackend(Session.SignedIn(ME, null, true)).apply { onboarded = false }
         until { root.walk().any { it.name == "onboarded.json" } }
-        open(AppModel(next, AppThemeStore(next, copies), copies))
+        open(main.kept(AppModel(next, AppThemeStore(next, copies), copies)))
         assertFalse("isOnboarded" in next.asked)
     }
 
@@ -124,7 +115,7 @@ class PhaseTest {
         service.signedInAs()
         open()
         val next = FakeBackend(Session.SignedIn(ME, null, true)).apply { onboarded = false }
-        assertTrue(comesTo<Phase.SignedIn>(AppModel(next, AppThemeStore(next, copies), copies)).needsSetup)
+        assertTrue(comesTo<Phase.SignedIn>(main.kept(AppModel(next, AppThemeStore(next, copies), copies))).needsSetup)
     }
 
     @Test fun `adding a password doesn't start it over`() {
@@ -186,12 +177,12 @@ class PhaseTest {
 
     @Test fun `the tab comes back after the phone closed the app`() {
         val kept = SavedStateHandle()
-        val first = AppModel(service, themes, copies, kept)
+        val first = main.kept(AppModel(service, themes, copies, kept))
         service.signedInAs()
         open(first)
         first.places.select(Tab.Social)
         val saved = SavedStateHandle.createHandle(kept.savedStateProvider().saveState(), null)
-        val second = AppModel(service, themes, copies, saved)
+        val second = main.kept(AppModel(service, themes, copies, saved))
         open(second)
         assertEquals(Tab.Social, second.places.tab)
     }

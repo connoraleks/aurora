@@ -1,0 +1,7 @@
+{"from": "src/domain/genres.ts", "cases": [
+  {"in":{"genre":null,"book":{"subjects":null,"comic_kind":null}},"out":null},
+  {"in":{"genre":"horror","book":{"subjects":["fantasy"],"comic_kind":null}},"out":"horror"},
+  {"in":{"genre":"gone","book":{"subjects":["gone","fantasy"],"comic_kind":null}},"out":"fantasy"},
+  {"in":{"genre":null,"book":{"subjects":[],"comic_kind":"manga"}},"out":"graphic-novels"},
+  {"in":{"genre":null,"book":{"subjects":["horror"],"comic_kind":"manga"}},"out":"horror"}
+]}
