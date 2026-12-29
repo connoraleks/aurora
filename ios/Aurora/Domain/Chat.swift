@@ -298,14 +298,15 @@ enum Chat {
         return start + " Pick a book with the book button to keep a message covered until the other\(c.isClub ? "s get" : " gets") there."
     }
 
-    /// The line under a chat's name.
-    static func subtitle(_ c: Conversation) -> String {
-        let about = if let club = c.club {
-            "\(club.members) \(club.members == 1 ? "member" : "members")" + (club.book.map { " · Reading \($0.title)" } ?? "")
-        } else {
-            "@\(c.friend?.username ?? "")"
-        }
-        return about + (c.muted ? " · Muted" : "")
+    /// The line under a chat's name: only what the name doesn't say, so none for most friends (their
+    /// @name is on their page).
+    static func subtitle(_ c: Conversation) -> String? {
+        let parts: [String?] = [
+            c.club.map { "\($0.members) \($0.members == 1 ? "member" : "members")" },
+            c.club?.book.map { "Reading \($0.title)" },
+            c.muted ? "Muted" : nil,
+        ]
+        return line(parts)
     }
 
     /// Reactions after your tap on one, before the database has answered.
@@ -355,40 +356,73 @@ enum Chat {
         return parts
     }
 
+    /// The book whose page on our website an address opens, or nil for any other address.
+    static func linkedBook(_ url: URL) -> UUID? {
+        guard url.host?.lowercased() == AppConfig.webURL.host else { return nil }
+        let parts = url.path.split(separator: "/").map(String.init)
+        guard parts.count == 2, parts[0] == "books", parts[1].count == 36 else { return nil }
+        return UUID(uuidString: parts[1])
+    }
+
+    struct SharedBook: Hashable {
+        let id: UUID
+        /// What's left to say beside the book's card.
+        let words: String
+    }
+
+    /// The book a message shares, by the first link to one, and the words left beside its card: a
+    /// link that starts or ends the message goes, one in the middle of a sentence stays.
+    static func sharedBook(_ text: String) -> SharedBook? {
+        let parts = Chat.parts(text)
+        for (i, part) in parts.enumerated() {
+            guard let id = part.url.flatMap(linkedBook) else { continue }
+            func rest(_ some: ArraySlice<Part>) -> String { some.map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines) }
+            let before = rest(parts[..<i]), after = rest(parts[(i + 1)...])
+            return SharedBook(id: id, words: before.isEmpty ? after : after.isEmpty ? before : text)
+        }
+        return nil
+    }
+
     // MARK: Rows
 
     enum Row: Identifiable, Hashable {
-        case day(String, label: String)
-        /// `first` shows who is talking; `last` ends the run.
-        case message(ChatMessage, first: Bool, last: Bool)
+        /// Above a stretch of talk.
+        case time(String, label: String)
+        /// `first` shows who is talking: the ones after it are the same person's.
+        case message(ChatMessage, first: Bool)
 
         var id: String {
             switch self {
-            case .day(let day, _): "day-\(day)"
+            case .time(let first, _): "time-\(first)"
             // Your own message keeps the id it was sent under, so the copy that said "Sending…"
             // becomes the real one in place.
-            case .message(let m, _, _): (m.clientId ?? m.id).uuidString
+            case .message(let m, _): (m.clientId ?? m.id).uuidString
             }
         }
     }
 
     /// What one person says within this long of their last message joins it.
     private static let run: TimeInterval = 10 * 60
+    /// A quiet this long ends a stretch of talk: the next message gets a time above it.
+    private static let quiet: TimeInterval = 60 * 60
 
-    /// Messages, oldest first, with a heading on each day and one person's run joined up.
+    /// Messages, oldest first, with the time above each stretch of talk and one person's run joined up.
     static func rows(_ messages: [ChatMessage], zone: TimeZone = .current, now: Date = .now) -> [Row] {
         let times = messages.map { Timestamp.date($0.createdAt) ?? now }
         let days = times.map { DateFormatting.text($0, "yyyy-MM-dd", zone: zone) }
         func joins(_ i: Int, _ j: Int) -> Bool {
-            guard i >= 0, j < messages.count else { return false }
+            guard i >= 0 else { return false }
             let (a, b) = (messages[i], messages[j])
             return !a.isEvent && !b.isEvent && a.author?.id == b.author?.id && days[i] == days[j]
                 && times[j].timeIntervalSince(times[i]) < run
         }
         var rows: [Row] = []
         for (i, message) in messages.enumerated() {
-            if i == 0 || days[i - 1] != days[i] { rows.append(.day(days[i], label: dayLabel(times[i], zone: zone, now: now))) }
-            rows.append(.message(message, first: !joins(i - 1, i), last: !joins(i, i + 1)))
+            let sameDay = i > 0 && days[i - 1] == days[i]
+            if !sameDay || times[i].timeIntervalSince(times[i - 1]) >= quiet {
+                rows.append(.time((message.clientId ?? message.id).uuidString, label: stretchLabel(times[i], sameDay: sameDay, zone: zone, now: now)))
+            }
+            rows.append(.message(message, first: !joins(i - 1, i)))
         }
         return rows
     }
@@ -404,9 +438,32 @@ enum Chat {
         return DateFormatting.text(date, calendar.component(.year, from: date) == calendar.component(.year, from: now) ? "EEE, MMM d" : "MMM d, yyyy", zone: zone)
     }
 
-    /// "7:05 PM", under a message.
+    /// Above a stretch of talk: "Today 9:34 AM", and only "12:45 PM" for a later one the same day.
+    static func stretchLabel(_ date: Date, sameDay: Bool, zone: TimeZone = .current, now: Date = .now) -> String {
+        let time = DateFormatting.text(date, "h:mm a", zone: zone)
+        if sameDay { return time }
+        let day = dayLabel(date, zone: zone, now: now)
+        return day.last?.isNumber == true ? "\(day), \(time)" : "\(day) \(time)"
+    }
+
+    /// "7:05 PM": when a message was sent, in its menu and beside it as you swipe the chat left.
     static func time(_ message: ChatMessage, zone: TimeZone = .current) -> String {
         Timestamp.date(message.createdAt).map { DateFormatting.text($0, "h:mm a", zone: zone) } ?? ""
+    }
+
+    /// Under a message, when there's something to add to it.
+    static func foot(_ message: ChatMessage) -> String? {
+        let notes: [String?] = [
+            message.editedAt != nil ? "Edited" : nil,
+            message.hidden && message.state == .open ? "Hidden from the club" : nil,
+        ]
+        return line(notes)
+    }
+
+    /// The parts there are, on one line; nil when there are none.
+    private static func line(_ parts: [String?]) -> String? {
+        let said = parts.compactMap { $0 }
+        return said.isEmpty ? nil : said.joined(separator: " · ")
     }
 
     // MARK: Loading

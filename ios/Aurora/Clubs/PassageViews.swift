@@ -583,10 +583,7 @@ struct PassageSheet: View {
                              detail: answered.authorId == me ? answered.body : DiscussionCopy.display(answered.body, filter: filterProfanity),
                              clear: "Stop replying") { replyingTo = nil }
             }
-            HStack(alignment: .bottom, spacing: 8) {
-                WritingField(shown.isEmpty ? "Comment" : "Reply", text: $text, focused: $focused, onReturn: send)
-                SendArrow(enabled: !words.isEmpty && !sending, action: send)
-            }
+            WritingField(shown.isEmpty ? "Comment" : "Reply", text: $text, sending: sending, focused: $focused, send: send)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)

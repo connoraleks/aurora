@@ -1038,6 +1038,19 @@ html .washed.true-color.on-card[class*="page-accent-"]:not(.page-accent-cream) {
 }
 /* An open chat (messages/[conversationId]) has its own bar at the foot, the box to write in. */
 body:has([data-chat]) [data-tab-bar] { display: none; }
+/* What floats over a chat (the way back, who it's with, its menu): nearly solid, since messages pass
+   behind it, and they fade out as they do. */
+.floating-pane { --surface: color-mix(in srgb, var(--surface-raised) 90%, transparent); }
+.chat-scroller {
+  touch-action: pan-y pinch-zoom;
+  -webkit-mask-image: linear-gradient(transparent 0.5rem, rgb(0 0 0 / 0.3) 2.75rem, #000 4.5rem);
+  mask-image: linear-gradient(transparent 0.5rem, rgb(0 0 0 / 0.3) 2.75rem, #000 4.5rem);
+}
+/* Swiped left, the whole chat moves over and every line's time comes in at the right (swipe-times.ts).
+   --pull goes from 0 to 1; let go of, it settles back. */
+.chat-pulled { translate: calc(var(--pull, 0) * -3.5rem); transition: translate 240ms var(--ease-arrive); }
+.chat-sent { translate: 0 -50%; opacity: var(--pull, 0); transition: opacity 240ms var(--ease-arrive); }
+[data-pulling] :is(.chat-pulled, .chat-sent) { transition: none; }
 /* The tab bar floats over the page's text, so its pane is nearly solid. */
 .true-color [data-tab-bar] .glass { --surface: color-mix(in srgb, var(--surface-raised) 88%, transparent); }
 /* Text that names no color of its own; a class that does still wins (it's in a later layer). */

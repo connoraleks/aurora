@@ -19,7 +19,7 @@ import { useInboxNews } from "./inbox";
 const SEARCH_PAUSE_MS = 250;
 
 /** What a conversation is drawn with: the friend's photo, or the book the club is reading. */
-export function ConversationPicture({ conversation }: { conversation: Conversation }) {
+function ConversationPicture({ conversation }: { conversation: Conversation }) {
   const book = conversation.club?.book;
   return (
     <span className="grid w-10 shrink-0 place-items-center">

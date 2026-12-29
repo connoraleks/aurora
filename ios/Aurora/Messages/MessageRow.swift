@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One row of a chat: a day's heading, a line of the club's news, a message, or one on its way out.
+/// One row of a chat: the time above a stretch of talk, a line of the club's news, a message, or one on its way out.
 struct ChatItemView: View {
     let item: ChatModel.Item
     let model: ChatModel
@@ -10,18 +10,19 @@ struct ChatItemView: View {
 
     var body: some View {
         switch item {
-        case .row(.day(_, let label)):
+        case .row(.time(_, let label)):
             Text(label)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(Theme.inkFaint)
-                .padding(.vertical, 12)
+                .padding(.top, 16)
+                .padding(.bottom, 4)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
-        case .row(.message(let message, let first, let last)):
+        case .row(.message(let message, let first)):
             if message.isEvent {
                 EventLine(message: message, model: model)
             } else {
-                MessageRow(message: message, first: first, last: last, model: model, perform: perform, jump: jump)
+                MessageRow(message: message, first: first, model: model, perform: perform, jump: jump)
             }
         case .outgoing(let message):
             OutgoingRow(message: message, model: model)
@@ -59,12 +60,22 @@ private struct EventLine: View {
 private struct MessageRow: View {
     let message: ChatMessage
     let first: Bool
-    let last: Bool
     let model: ChatModel
     let perform: (MessageAction, ChatMessage) -> Void
     let jump: (UUID) -> Void
 
+    @Environment(ShelfModel.self) private var library: ShelfModel?
+
     private var mine: Bool { model.isMine(message) }
+    /// What you wrote is on your theme's color, in the ink that goes on it.
+    private var ink: Color { mine ? Theme.accentInk : Theme.ink }
+
+    /// What an open message says, with its book's card in the link's place once that's here.
+    private var said: (words: String, book: BookSummary?) {
+        let words = Chat.shown(message, mine: mine, filter: model.filter)
+        guard message.state == .open, let link = Chat.sharedBook(words), let book = model.shared[link.id] else { return (words, nil) }
+        return (link.words, book)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -77,9 +88,18 @@ private struct MessageRow: View {
                     }
                     .padding(.horizontal, 4)
                 }
-                bubble.heldMenu(when: message.state == .open, corner: MessageBubble<EmptyView>.corner, margin: 0) { menu }
+                let said = self.said
+                if said.book == nil || !said.words.isEmpty || message.reply != nil || message.book != nil {
+                    bubble(said.words).heldMenu(when: message.state == .open, corner: MessageBubble<EmptyView>.corner, margin: 0) { menu }
+                }
+                if let book = said.book {
+                    BookLinkCard(book: book, copy: library?.entry(bookId: book.id))
+                        .accessibilityCustomContent("Sent", Chat.time(message), importance: .high)
+                        .opacity(message.hidden ? 0.6 : 1)
+                        .heldMenu(corner: MessageBubble<EmptyView>.corner, margin: 0) { menu }
+                }
                 if !message.reactions.isEmpty { reactions }
-                if last || message.editedAt != nil || message.hidden {
+                if let foot = Chat.foot(message) {
                     Text(foot).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.horizontal, 4)
                 }
             }
@@ -103,15 +123,9 @@ private struct MessageRow: View {
         }
     }
 
-    private var foot: String {
-        Chat.time(message)
-            + (message.editedAt != nil ? " · Edited" : "")
-            + (message.hidden && message.state == .open ? " · Hidden from the club" : "")
-    }
-
     // MARK: What it says
 
-    @ViewBuilder private var bubble: some View {
+    @ViewBuilder private func bubble(_ words: String) -> some View {
         switch message.state {
         case .deleted, .hidden:
             MessageBubble(look: .empty) {
@@ -139,15 +153,19 @@ private struct MessageRow: View {
                     NavigationLink(value: BookRoute(bookId: book.id)) {
                         Text(book.title + (message.percent.map { " · \(Percent.text($0))" } ?? ""))
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.pageAccent)
+                            .foregroundStyle(mine ? AnyShapeStyle(Theme.accentInk) : AnyShapeStyle(.pageAccent))
                             .multilineTextAlignment(.leading)
                             .contentShape(Rectangle().inset(by: -8))
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Opens the book's page")
                 }
-                Text(words).font(.callout).foregroundStyle(Theme.ink).tint(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !words.isEmpty {
+                    Text(linked(words)).font(.callout).foregroundStyle(ink).tint(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        // On screen it comes with a swipe or the menu.
+                        .accessibilityCustomContent("Sent", Chat.time(message), importance: .high)
+                }
             }
             .opacity(message.hidden ? 0.6 : 1)
         }
@@ -156,7 +174,7 @@ private struct MessageRow: View {
     private func quote(_ reply: ChatMessage.Reply) -> some View {
         Button { jump(reply.id) } label: {
             HStack(spacing: 8) {
-                Capsule().fill(Theme.lineStrong).frame(width: 2)
+                Capsule().fill(mine ? Theme.accentInk : Theme.lineStrong).frame(width: 2)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(reply.authorName ?? Chat.formerMember).fontWeight(.semibold)
                     Text(reply.body.map { DiscussionCopy.display($0, filter: model.filter) } ?? Chat.gone(reply.state)).lineLimit(2)
@@ -164,7 +182,7 @@ private struct MessageRow: View {
                 .multilineTextAlignment(.leading)
             }
             .font(.caption)
-            .foregroundStyle(Theme.inkMuted)
+            .foregroundStyle(mine ? Theme.accentInk : Theme.inkMuted)
             .fixedSize(horizontal: false, vertical: true)
             .contentShape(Rectangle())
         }
@@ -173,8 +191,8 @@ private struct MessageRow: View {
     }
 
     /// The words, with web addresses as links.
-    private var words: AttributedString {
-        Chat.parts(Chat.shown(message, mine: mine, filter: model.filter)).reduce(into: AttributedString()) { all, part in
+    private func linked(_ words: String) -> AttributedString {
+        Chat.parts(words).reduce(into: AttributedString()) { all, part in
             var text = AttributedString(part.text)
             if let url = part.url {
                 text.link = url
@@ -208,6 +226,10 @@ private struct MessageRow: View {
     // MARK: Its menu
 
     @ViewBuilder private var menu: some View {
+        Section("Sent \(Chat.time(message))") { actions }
+    }
+
+    @ViewBuilder private var actions: some View {
         if model.canWrite {
             ControlGroup {
                 ForEach(DiscussionCopy.reactions, id: \.self) { kind in
@@ -258,6 +280,39 @@ private struct MessageRow: View {
     }
 }
 
+/// A book someone shared by its link: its cover, who wrote it and where it stands in your own
+/// library. Opens its page.
+private struct BookLinkCard: View {
+    let book: BookSummary
+    let copy: ShelfEntry?
+
+    var body: some View {
+        NavigationLink(value: BookRoute(bookId: book.id)) {
+            MessageBubble(look: .theirs) {
+                HStack(spacing: 12) {
+                    BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 48)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(book.title).font(.callout.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(3)
+                        if !book.authors.isEmpty {
+                            Text(book.authors.joined(separator: ", ")).font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(2)
+                        }
+                        if let copy { ShelfMark(mine: .init(status: copy.status, percent: copy.progressPercent)) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 3)
+                .frame(maxWidth: 260)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens the book's page")
+    }
+}
+
 /// The shape a message sits in.
 struct MessageBubble<Content: View>: View {
     enum Look { case mine, theirs, covered, empty }
@@ -274,7 +329,7 @@ struct MessageBubble<Content: View>: View {
             .padding(.vertical, 9)
             .background {
                 switch look {
-                case .mine: shape.fill(Theme.bg).overlay(shape.fill(Theme.surface)).overlay(shape.fill(Theme.accentSoft))
+                case .mine: shape.fill(Theme.accent)
                 // Solid, or the messages under it show through while it's lifted with its menu.
                 case .theirs: shape.fill(Theme.bg).overlay(shape.fill(Theme.surface))
                 case .covered, .empty: Color.clear
@@ -299,7 +354,7 @@ private struct OutgoingRow: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             MessageBubble(look: .mine) {
-                Text(message.body).font(.callout).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                Text(message.body).font(.callout).foregroundStyle(Theme.accentInk).fixedSize(horizontal: false, vertical: true)
             }
             .opacity(0.7)
             if let problem = message.problem {

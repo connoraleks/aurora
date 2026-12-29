@@ -955,7 +955,7 @@ final class ClickThroughTests: XCTestCase {
     /// and they come back once it's put away.
     func testTheKeyboardTakesTheTabsPlaceInAChat() {
         open("chat-friend")
-        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "Message Ana")).firstMatch
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Message")).firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 40), "the chat didn't open")
         let library = app.buttons["Library"].firstMatch
         XCTAssertTrue(library.waitForExistence(timeout: 20), "no tabs beside the chat")

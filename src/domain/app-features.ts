@@ -230,6 +230,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "message-friend", name: "Message a friend", screens: ["Messages", "Chat"] },
     { id: "club-chat", name: "Chat with your whole club, and mute it" },
     { id: "message-about-book", name: "Say which book a message is about, so nobody is spoiled" },
+    { id: "chat-book-card", name: "Share a book's link in a chat and see it with its cover" },
     { id: "message-actions", name: "Reply to, react to, edit, delete or report a message" },
   ]),
 

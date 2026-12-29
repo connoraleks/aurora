@@ -14,6 +14,8 @@ import {
   mergeLatest,
   mergeOlder,
   sendProblem,
+  sharedBook,
+  stretchLabel,
   writingNote,
 } from "./chat";
 
@@ -115,6 +117,29 @@ describe("linkParts", () => {
   });
 });
 
+describe("sharedBook", () => {
+  const id = "3f1c2a54-9d0b-4c1e-8a77-0b6f0f1d2e3a";
+  const sites = ["https://bookworms.live", "http://localhost:3000"];
+  const link = `https://bookworms.live/books/${id}`;
+
+  it("finds the book a link opens, and drops a link that starts or ends the message", () => {
+    expect(sharedBook(link, sites)).toEqual({ id, words: "" });
+    expect(sharedBook(`This one next?\n${link}`, sites)).toEqual({ id, words: "This one next?" });
+    expect(sharedBook(`${link} for January`, sites)).toEqual({ id, words: "for January" });
+    expect(sharedBook(`http://localhost:3000/books/${id.toUpperCase()}/?from=share`, sites)).toEqual({ id, words: "" });
+  });
+
+  it("keeps a link in the middle of a sentence", () => {
+    expect(sharedBook(`Is ${link} the one?`, sites)).toEqual({ id, words: `Is ${link} the one?` });
+  });
+
+  it("leaves every other address alone", () => {
+    for (const other of [`https://example.com/books/${id}`, "https://bookworms.live/books/new", `${link}/share`, `https://bookworms.live/clubs/${id}`, "no links"]) {
+      expect(sharedBook(other, sites)).toBeNull();
+    }
+  });
+});
+
 describe("dayLabel", () => {
   const now = new Date("2026-12-24T20:00:00Z").getTime();
   it("names the day in the reader's own zone", () => {
@@ -127,9 +152,25 @@ describe("dayLabel", () => {
   });
 });
 
+describe("stretchLabel", () => {
+  const now = new Date("2026-12-24T20:00:00Z").getTime();
+  it("names the day once, then only the time", () => {
+    expect(stretchLabel("2026-12-24T14:34:00Z", false, "America/New_York", now)).toBe("Today 9:34 AM");
+    expect(stretchLabel("2026-12-24T17:45:00Z", true, "America/New_York", now)).toBe("12:45 PM");
+    expect(stretchLabel("2026-12-17T12:00:00Z", false, "UTC", now)).toBe("Thu, Dec 17, 12:00 PM");
+  });
+});
+
 describe("chatRows", () => {
   const now = new Date("2026-12-24T20:00:00Z").getTime();
-  it("puts a heading on each day and joins what one person says in a row", () => {
+  it("starts a new stretch after an hour of quiet, not before", () => {
+    const labels = (second: string) =>
+      chatRows([message("1", "2026-12-24T10:00:00+00:00"), message("2", second)], { timeZone: "UTC", now }).flatMap((r) => (r.type === "time" ? [r.label] : []));
+    expect(labels("2026-12-24T10:59:59+00:00")).toEqual(["Today 10:00 AM"]);
+    expect(labels("2026-12-24T11:00:00+00:00")).toEqual(["Today 10:00 AM", "11:00 AM"]);
+  });
+
+  it("puts the time above each stretch of talk and joins what one person says in a row", () => {
     const rows = chatRows(
       [
         message("1", "2026-12-23T10:00:00+00:00"),
@@ -140,8 +181,8 @@ describe("chatRows", () => {
       ],
       { timeZone: "UTC", now },
     );
-    expect(rows.map((r) => (r.type === "day" ? r.label : `${r.message.id}${r.first ? "+" : ""}${r.last ? "-" : ""}`))).toEqual([
-      "Yesterday", "1+-", "Today", "2+", "3-", "4+-", "5+-",
+    expect(rows.map((r) => (r.type === "time" ? r.label : `${r.message.id}${r.first ? "+" : ""}`))).toEqual([
+      "Yesterday 10:00 AM", "1+", "Today 10:00 AM", "2+", "3", "4+", "11:30 AM", "5+",
     ]);
   });
 
@@ -154,7 +195,7 @@ describe("chatRows", () => {
       ],
       { timeZone: "UTC", now },
     );
-    expect(rows.filter((r) => r.type === "message").map((r) => r.type === "message" && [r.first, r.last])).toEqual([[true, true], [true, true], [true, true]]);
+    expect(rows.filter((r) => r.type === "message").map((r) => r.type === "message" && r.first)).toEqual([true, true, true]);
   });
 });
 
