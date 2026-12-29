@@ -957,12 +957,12 @@ final class ClickThroughTests: XCTestCase {
         open("chat-friend")
         let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Message")).firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 40), "the chat didn't open")
-        let library = app.buttons["Library"].firstMatch
+        let library = app.buttons["tab-Library"].firstMatch
         XCTAssertTrue(library.waitForExistence(timeout: 20), "no tabs beside the chat")
         box.tap()
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 20), "the keyboard didn't come up")
-        // The tabs stay for the slim bar of a hardware keyboard, which check.sh keeps away.
+        // The tabs stay for the slim bar of a hardware keyboard.
         XCTAssertGreaterThan(keyboard.frame.height, 200, "only a hardware keyboard's bar came up")
         XCTAssertTrue(library.waitForNonExistence(timeout: 20), "the tabs are still there under the keyboard")
         box.typeText("Tomorrow?")
