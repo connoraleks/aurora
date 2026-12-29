@@ -65,7 +65,52 @@ export function nominatingHelp(perMember: number, members: readonly VoteMember[]
   return `Suggest up to ${counted(perMember, "book")}. ${next}`;
 }
 
-export const VOTING_HELP = "Put your favorite first. You can change your vote until voting closes.";
+/**
+ * What to do on the ballot, which goes in two steps: tap the books in the order you want them,
+ * then, with every one in it, drag to arrange. `ranked` and `left` are how many books are in the
+ * order and out of it; `changing` is a vote that was sent and is open again.
+ */
+export function votingHelp({ ranked, left, changing }: { ranked: number; left: number; changing: boolean }): string {
+  if (changing) return "Change what you like. Your old vote counts until you save.";
+  if (ranked === 0) return "Tap the books in the order you want them, your favorite first.";
+  if (left > 0) return "Tap the rest in order. A book you leave out gets no points.";
+  return ranked > 1 ? "That's all of them. Drag to change the order." : "That's the only book this time.";
+}
+
+/** Over the books on the Nominate step, looked back at once nominations are over. */
+export function onTheBallot(status: VoteStatus, books: number): string {
+  if (status === "voting") return books === 1 ? "This is the book to vote on." : `These are the ${books} books to vote on.`;
+  return books === 1 ? "This was the only book." : `The vote was between these ${books} books.`;
+}
+
+/** Over your own order on the Vote step, looked back at once there's a winner. */
+export const howYouVoted = (first: string | undefined): string => (first ? `${first} was your first pick.` : "You didn't vote in this round.");
+
+/** The empty place a tapped book goes to. */
+export const nextPlace = (ranked: number): string => (ranked === 0 ? "Your favorite" : "Your next one");
+
+/** Over the books that aren't in the order. */
+export const trayTitle = (ranked: number): string => (ranked === 0 ? "On the ballot" : "Left out for now");
+
+/** Under the button of a first vote, after how many have voted. */
+export const CAN_CHANGE = "You can change your vote until voting closes.";
+
+/** After voting: "The Salt Road is your first pick." */
+export const VOTE_IN = "Your vote is in";
+export const firstPick = (title: string): string => `${title} is your first pick.`;
+
+/** After voting: what everyone is waiting for. */
+export function winnerWait({ everyone, isAdmin }: { everyone: boolean; isAdmin: boolean }): string {
+  if (!everyone) return "The winner shows here once voting closes.";
+  return isAdmin ? "Close voting to see the winner." : "The winner shows here once an admin closes voting.";
+}
+
+/** The order with one book moved to another place (0 is first), the rest closing up around it. */
+export function movedTo(order: readonly string[], id: string, place: number): string[] {
+  const rest = order.filter((x) => x !== id);
+  rest.splice(Math.max(0, Math.min(rest.length, place)), 0, id);
+  return rest;
+}
 
 /** Before voting opens: what's in it, who hasn't had a turn, and that it can be undone. */
 export function openVotingQuestion(members: readonly VoteMember[], nominations: readonly VoteNomination[], me: string | undefined): { question: string; detail: string } {
@@ -109,9 +154,9 @@ export function justClosed(closedAt: string | null, now: number = Date.now()): b
 }
 
 /**
- * The ballot as it shows: the order this device kept, or else the one sent (or the list as it
- * stands), without books that have left the round. A kept order whose books are all gone is no
- * order at all. Books in neither are the page's "Not ranked".
+ * The ballot as it shows: the order this device kept, or else the one sent (none before a first
+ * vote), without books that have left the round. A kept order whose books are all gone is no
+ * order at all. Books in neither are the ones left out.
  */
 export function ballotOrder(kept: readonly string[] | null, sent: readonly string[], books: readonly string[]): string[] {
   const here = (ids: readonly string[]) => ids.filter((id) => books.includes(id));
@@ -121,5 +166,5 @@ export function ballotOrder(kept: readonly string[] | null, sent: readonly strin
 
 /** Under a ballot whose order was changed and not sent: it isn't lost, and it doesn't count yet. */
 export function unsentLine(voted: boolean): string {
-  return `Not sent yet. This device keeps your order until you ${voted ? "update" : "cast"} your vote.`;
+  return `Not ${voted ? "saved" : "sent"} yet. This device keeps your order.`;
 }

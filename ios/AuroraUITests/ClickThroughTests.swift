@@ -1086,30 +1086,52 @@ final class ClickThroughTests: XCTestCase {
         reach(vote)
         XCTAssertTrue(vote.label.contains("Your turn"), "the tile doesn't ask for a vote: \(vote.label)")
         vote.tap()
-        let up = app.buttons["Move Salt and Starlight up"].firstMatch
-        reach(up)
-        up.tap()
-        // The order isn't lost by leaving before it's sent, and a book can stay unranked.
+        // Your favorites, tapped in order. Each says the place it would go to.
+        let first = app.buttons["Put Ember Season in place 1"].firstMatch
+        reach(first)
+        first.tap()
+        let second = app.buttons["Put Salt and Starlight in place 2"].firstMatch
+        reach(second)
+        second.tap()
+        // Then dragged by its handle over the first one.
+        let handle = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Move Salt and Starlight")).firstMatch
+        reach(handle)
+        XCTAssertEqual(handle.value as? String, "Place 2 of 2")
+        let grip = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grip.press(forDuration: 0.3, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -110)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Place 1 of 2"), object: handle)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 20), .completed, "dragging didn't move it")
+        // The step before shows who suggested what, and the order waits.
+        let nominate = app.buttons["Step 1, Nominate"].firstMatch
+        reach(nominate)
+        nominate.tap()
+        XCTAssertTrue(text("These are the 3 books to vote on.").waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Step 3, Winner"].exists, "there's no winner to look at yet")
+        app.buttons["Step 2, Vote"].firstMatch.tap()
+        // The order isn't lost by leaving before it's sent, and a book can be left out.
         let unsent = text("Not sent yet.")
-        XCTAssertTrue(unsent.waitForExistence(timeout: 20), "a changed order looks sent")
-        let leave = app.buttons["Don't rank Salt and Starlight"].firstMatch
-        reach(leave)
-        leave.tap()
-        XCTAssertTrue(app.buttons["Rank Salt and Starlight"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(unsent.waitForExistence(timeout: 20), "a new order looks sent")
+        reach(app.buttons["Put The Glass Orchard in place 3"].firstMatch)
         keepPicture("vote-unsent")
         goBack()
         XCTAssertTrue(unsent.waitForNonExistence(timeout: 20), "the vote page stayed open")
         reach(vote)
         vote.tap()
         XCTAssertTrue(unsent.waitForExistence(timeout: 20), "the order was lost on leaving")
-        let rank = app.buttons["Rank Salt and Starlight"].firstMatch
-        reach(rank)
-        rank.tap()
         let cast = app.buttons["Cast my vote"].firstMatch
         reach(cast)
         cast.tap()
-        XCTAssertTrue(text("Vote saved.").waitForExistence(timeout: 20))
-        XCTAssertTrue(app.buttons["Update my vote"].waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Your vote is in").waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Salt and Starlight is your first pick.").exists)
+        keepPicture("vote-in")
+        // Changing it opens the ballot again, and it can be left as it was.
+        let change = app.buttons["Change my vote"].firstMatch
+        reach(change)
+        change.tap()
+        let keep = app.buttons["Keep my vote as it was"].firstMatch
+        reach(keep)
+        keep.tap()
+        XCTAssertTrue(change.waitForExistence(timeout: 20))
         // The club has your vote, so its page stops asking.
         goBack()
         let voted = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT label CONTAINS %@", "Vote, ", "Your turn")).firstMatch

@@ -25,7 +25,13 @@ struct VoteView: View {
     /// The order isn't the one that was sent: this device keeps it.
     @State private var unsent = false
     private let kept = BookVote.KeptOrders()
-    @State private var ballotMessage: String?
+    /// The vote that was sent is open again, to change.
+    @State private var changing = false
+    @State private var saving = false
+    /// Goes up when your vote turns from the ballot to what was sent, or back.
+    @State private var turns = 0
+    /// The step before this one, tapped to look back at.
+    @State private var looking: Int?
     /// Until voting opens: what the club wants to read, and who brought a list.
     @State private var wanted: [WishlistOverlap] = []
     @State private var lists: [ClubWishlistShare] = []
@@ -71,24 +77,34 @@ struct VoteView: View {
     }
 
     private var page: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("Nominate, rank, and let the count decide.").font(.subheadline).foregroundStyle(Theme.inkMuted)
-                if let last, winnerLeads { LastRound(detail: last, club: club, isNew: true) }
-                if let open {
-                    openRound(open)
-                    PushAskCard(place: .vote)
-                    if open.round.status == "nominating" { choose(for: open) }
-                } else if loaded {
-                    noRound
-                } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Nominate, rank, and let the count decide.").font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    if let last, winnerLeads { LastRound(detail: last, club: club, isNew: true) }
+                    if let open {
+                        openRound(open).id(open.round.id)
+                        PushAskCard(place: .vote)
+                        if open.round.status == "nominating" { choose(for: open) }
+                    } else if loaded {
+                        noRound
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                    }
+                    if let last, !winnerLeads { LastRound(detail: last, club: club, isNew: false) }
                 }
-                if let last, !winnerLeads { LastRound(detail: last, club: club, isNew: false) }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 32)
+                .readableColumn(WideLayout.underTitleWidth)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 32)
-            .readableColumn(WideLayout.underTitleWidth)
+            // The other view of your vote starts from its top.
+            .onChange(of: turns) {
+                if let open { Motion.run { proxy.scrollTo(open.round.id, anchor: .top) } }
+            }
+        }
+        .onChange(of: open?.round.status) {
+            looking = nil
+            changing = false
         }
         .ambientBackground()
         .scrollContentBackground(.hidden)
@@ -221,114 +237,113 @@ struct VoteView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private func openRound(_ d: RoundDetail) -> some View {
-        let mine = myNominations(d)
-        return SectionCard(
-            title: d.round.title,
-            subtitle: d.round.status == "nominating"
-                ? BookVote.nominatingHelp(perMember: d.round.nominationsPerMember, voters, me: me)
-                : BookVote.votingHelp,
-            above: AnyView(VoteSteps(status: d.round.status))
-        ) {
-            if let showing, showing.shares(on: .vote) { ClubShareButton(busy: sharing) { share(showing) } }
-        } content: {
-            VStack(alignment: .leading, spacing: 16) {
-                if d.round.status == "nominating" {
-                    if d.nominations.isEmpty {
-                        EmptyNote("No nominations yet", detail: "Be the first to suggest something.")
-                    }
-                    ForEach(d.nominations) { n in
-                        HStack(spacing: 12) {
-                            NominationLabel(nomination: n)
-                            if n.nominatedBy == me && n.fromOverlap != true {
-                                Button("Withdraw") { act { try await api.withdrawNomination(n.id) } }
-                                    .buttonStyle(.smallPill)
-                            } else if isAdmin {
-                                Button("Remove") { removing = n }
-                                    .buttonStyle(.smallPill)
-                                    .accessibilityLabel("Remove \(n.book.title)")
-                            }
-                        }
-                        if n.id != d.nominations.last?.id { RowDivider() }
-                    }
-                    VoteTurns(members: club?.members ?? [], nominations: d.nominations, me: me)
-                    HStack {
-                        if mine < d.round.nominationsPerMember {
-                            Button("Nominate a book") { nominating = true }.buttonStyle(.smallPill(selected: true))
-                        } else {
-                            Text("You've used your nominations. Withdraw one to choose another.").font(.footnote).foregroundStyle(Theme.inkMuted)
-                        }
-                        Spacer()
-                        Text("\(mine) of \(d.round.nominationsPerMember) used").font(.caption).foregroundStyle(Theme.inkFaint)
-                    }
-                } else {
-                    ballot(d)
-                    Text(votedLine).font(.footnote).foregroundStyle(Theme.inkMuted)
-                }
-                if isAdmin {
-                    RowDivider()
-                    FlowLayout(spacing: 10) {
-                        // Every one asks first: they sit where the last step's buttons were.
-                        if d.round.status == "nominating" {
-                            Button("Open voting") { confirmOpen = true }.buttonStyle(.smallPill(selected: true)).disabled(advancing)
-                        } else {
-                            Button("Close voting") { confirmClose = true }.buttonStyle(.smallPill(selected: true)).disabled(advancing)
-                            Button("Back to nominations") { confirmBack = true }.buttonStyle(.smallPill).disabled(advancing)
-                        }
-                        Button("Cancel round") { confirmCancel = true }.buttonStyle(.smallPill(destructive: true))
+    /// The step the round is at, or the one before it, tapped to look back at.
+    @ViewBuilder private func openRound(_ d: RoundDetail) -> some View {
+        let steps = AnyView(VoteSteps(status: d.round.status, looking: $looking))
+        if looking == nil {
+            SectionCard(title: d.round.title, subtitle: whatToDo(d), above: steps) {
+                if let showing, showing.shares(on: .vote) { ClubShareButton(busy: sharing) { share(showing) } }
+            } content: {
+                VStack(alignment: .leading, spacing: 16) {
+                    if d.round.status == "nominating" { nominations(d) } else { ballot(d) }
+                    if isAdmin {
+                        RowDivider()
+                        admin(d)
                     }
                 }
             }
+        } else {
+            NominatedBefore(detail: d, steps: steps)
         }
     }
 
+    /// What to do now. Once your vote is in, it says so itself.
+    private func whatToDo(_ d: RoundDetail) -> String? {
+        if d.round.status == "nominating" { return BookVote.nominatingHelp(perMember: d.round.nominationsPerMember, voters, me: me) }
+        return voteIsIn ? nil : BookVote.votingHelp(ranked: ranking.count, left: d.nominations.count - ranking.count, changing: !d.sentOrder.isEmpty)
+    }
+
+    @ViewBuilder private func nominations(_ d: RoundDetail) -> some View {
+        let mine = myNominations(d)
+        if d.nominations.isEmpty {
+            EmptyNote("No nominations yet", detail: "Be the first to suggest something.")
+        }
+        ForEach(d.nominations) { n in
+            HStack(spacing: 12) {
+                NominationLabel(nomination: n)
+                if n.nominatedBy == me && n.fromOverlap != true {
+                    Button("Withdraw") { act { try await api.withdrawNomination(n.id) } }
+                        .buttonStyle(.smallPill)
+                } else if isAdmin {
+                    Button("Remove") { removing = n }
+                        .buttonStyle(.smallPill)
+                        .accessibilityLabel("Remove \(n.book.title)")
+                }
+            }
+            if n.id != d.nominations.last?.id { RowDivider() }
+        }
+        VoteTurns(members: club?.members ?? [], nominations: d.nominations, me: me)
+        HStack {
+            if mine < d.round.nominationsPerMember {
+                Button("Nominate a book") { nominating = true }.buttonStyle(.smallPill(selected: true))
+            } else {
+                Text("You've used your nominations. Withdraw one to choose another.").font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+            Spacer()
+            Text("\(mine) of \(d.round.nominationsPerMember) used").font(.caption).foregroundStyle(Theme.inkFaint)
+        }
+    }
+
+    /// Every one asks first: it sits where the last step's button was.
+    private func admin(_ d: RoundDetail) -> some View {
+        d.round.status == "nominating"
+            ? RoundAdminRow(next: "Open voting", ready: BookVote.nominators(voters, d.nominations).waiting.isEmpty, busy: advancing,
+                            onNext: { confirmOpen = true }, onCancel: { confirmCancel = true })
+            : RoundAdminRow(next: "Close voting", ready: d.voted >= voters.count, busy: advancing,
+                            onNext: { confirmClose = true }, onBack: { confirmBack = true }, onCancel: { confirmCancel = true })
+    }
+
+    // MARK: Your vote
+
+    /// Your vote was sent and stands. One that's being changed, or was and isn't saved, is the ballot.
+    private var voteIsIn: Bool { open?.sentOrder.isEmpty == false && !changing && !unsent }
+
     private func ballot(_ d: RoundDetail) -> some View {
-        let byId = Dictionary(d.nominations.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(ranking.enumerated()), id: \.element) { index, id in
-                if let n = byId[id] {
-                    HStack(spacing: 10) {
-                        Text("\(index + 1)").font(.headline.monospacedDigit()).foregroundStyle(index == 0 ? Theme.accent : Theme.inkFaint).frame(width: 22)
-                        NominationLabel(nomination: n, compact: true).padding(.vertical, 8)
-                        // The arrows one over the other: three in a row left a folded screen no room for the names.
-                        HStack(spacing: 0) {
-                            VStack(spacing: 0) {
-                                ballotButton("chevron.up", "Move \(n.book.title) up") { move(index, by: -1) }
-                                    .disabled(index == 0)
-                                ballotButton("chevron.down", "Move \(n.book.title) down") { move(index, by: 1) }
-                                    .disabled(index == ranking.count - 1)
-                            }
-                            ballotButton("xmark", "Don't rank \(n.book.title)") { rank(ranking.filter { $0 != id }, d) }
-                        }
-                    }
-                    .padding(.vertical, 2)
-                    .padding(.leading, 10)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surfaceSunken))
+        BallotView(
+            detail: d, ranking: ranking, unsent: unsent, isIn: voteIsIn, members: voters.count, isAdmin: isAdmin, saving: saving,
+            onRank: { rank($0, d) },
+            onCast: { cast(d) },
+            onChange: {
+                Motion.run { changing = true }
+                turns += 1
+            },
+            onKeep: {
+                kept.keep(nil, round: d.round.id, reader: me)
+                Motion.run {
+                    changing = false
+                    showBallot(d)
                 }
+                turns += 1
             }
-            let unranked = d.nominations.filter { !ranking.contains($0.id) }
-            if !unranked.isEmpty {
-                Text("Not ranked").font(.footnote).foregroundStyle(Theme.inkMuted)
-                FlowLayout(spacing: 8) {
-                    ForEach(unranked) { n in
-                        Button("+ \(n.book.title)") { rank(ranking + [n.id], d) }
-                            .buttonStyle(.smallPill)
-                            .accessibilityLabel("Rank \(n.book.title)")
-                    }
-                }
+        )
+    }
+
+    private func cast(_ d: RoundDetail) {
+        guard !saving else { return }
+        saving = true
+        let order = ranking
+        Task {
+            await perform($error) {
+                try await api.castBallot(roundId: d.round.id, ranking: order)
+                kept.keep(nil, round: d.round.id, reader: me)
+                changing = false
             }
-            if unsent { Text(BookVote.unsentLine(voted: d.myBallot != nil)).font(.footnote).foregroundStyle(Theme.inkMuted) }
-            if let ballotMessage { Text(ballotMessage).font(.footnote).foregroundStyle(Theme.success) }
-            Button(d.myBallot == nil ? "Cast my vote" : "Update my vote") {
-                let order = ranking
-                act {
-                    try await api.castBallot(roundId: d.round.id, ranking: order)
-                    kept.keep(nil, round: d.round.id, reader: me)
-                    ballotMessage = "Vote saved. You can change it until voting closes."
-                }
-            }
-            .buttonStyle(.pill)
-            .disabled(ranking.isEmpty)
+            await load()
+            saving = false
+            guard voteIsIn else { return }
+            turns += 1
+            Haptics.success()
+            UIAccessibility.post(notification: .announcement, argument: BookVote.voteIn)
         }
     }
 
@@ -341,40 +356,19 @@ struct VoteView: View {
         }
     }
 
-    private func move(_ index: Int, by delta: Int) {
-        let target = index + delta
-        guard let open, ranking.indices.contains(target) else { return }
-        var order = ranking
-        order.swapAt(index, target)
-        rank(order, open)
-    }
-
     /// A new order, kept on this device until it's sent.
     private func rank(_ order: [UUID], _ d: RoundDetail) {
         kept.keep(order, round: d.round.id, reader: me)
         Motion.run { showBallot(d) }
-        ballotMessage = nil
     }
 
-    /// The order kept here, or the one sent. A first ballot starts with every book on it.
+    /// The order kept here, or the one sent. A first ballot starts empty.
     private func showBallot(_ d: RoundDetail) {
-        let books = d.nominations.map(\.id)
-        let sent = BookVote.ballotOrder(kept: nil, sent: d.myBallot ?? books, books: books)
-        ranking = BookVote.ballotOrder(kept: kept.order(round: d.round.id, reader: me), sent: sent, books: books)
+        let sent = d.sentOrder
+        ranking = BookVote.ballotOrder(kept: kept.order(round: d.round.id, reader: me), sent: sent, books: d.nominations.map(\.id))
         unsent = ranking != sent
         // Back to what was sent: nothing left to keep.
         if !unsent { kept.keep(nil, round: d.round.id, reader: me) }
-    }
-
-    private func ballotButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.footnote.weight(.semibold))
-                .frame(width: 40, height: 44)
-                .contentShape(Rectangle())
-        }
-        .foregroundStyle(Theme.ink)
-        .accessibilityLabel(label)
     }
 
     private func load() async {
@@ -391,9 +385,13 @@ struct VoteView: View {
             // Until voting opens there are books to choose, loaded beside the last result.
             if running?.status != "voting" { await loadWishlists() }
             let (current, previous) = try await (currentTask, previousTask)
-            open = current
-            last = previous
-            if let open, open.round.status == "voting" { showBallot(open) }
+            let show = {
+                open = current
+                last = previous
+                if let current, current.round.status == "voting" { showBallot(current) }
+            }
+            // The page opens as it is; what changes on it after that moves there.
+            if loaded { Motion.run(show) } else { show() }
         } catch {
             if !loaded { self.error = "Couldn't load the vote. Pull to try again." }
         }
@@ -435,11 +433,10 @@ struct VoteView: View {
 /// A suggested book: tap it to read about it before you vote.
 private struct NominationLabel: View {
     let nomination: Nomination
-    var compact = false
 
     var body: some View {
         HStack(spacing: 12) {
-            BookCoverLink(bookId: nomination.bookId, book: nomination.book, width: compact ? 32 : 40)
+            BookCoverLink(bookId: nomination.bookId, book: nomination.book, width: 40)
             VStack(alignment: .leading, spacing: 2) {
                 BookPageLink(bookId: nomination.bookId) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -463,7 +460,7 @@ private struct NominationLabel: View {
                             .padding(.bottom, 4)
                     }
                 }
-                if !compact, nomination.fromOverlap != true, let pitch = nomination.pitch, !pitch.isEmpty {
+                if nomination.fromOverlap != true, let pitch = nomination.pitch, !pitch.isEmpty {
                     Text("“\(pitch)”").font(.caption).italic().foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
                 }
             }
@@ -472,31 +469,72 @@ private struct NominationLabel: View {
     }
 }
 
-/// The round that ended last: what won, how, and where it went. Lit as the last step while it's news.
+/// The Nominate step once nominations are over: the books, who suggested them and why.
+private struct NominatedBefore: View {
+    let detail: RoundDetail
+    let steps: AnyView
+
+    var body: some View {
+        SectionCard(title: detail.round.title, subtitle: BookVote.onTheBallot(detail.round.status, books: detail.nominations.count), above: steps) {
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(detail.nominations) { n in
+                    NominationLabel(nomination: n)
+                    if n.id != detail.nominations.last?.id { RowDivider() }
+                }
+            }
+        }
+    }
+}
+
+/// The Vote step once there's a winner: your own order, which only you see.
+private struct VotedBefore: View {
+    let detail: RoundDetail
+    let steps: AnyView
+    @Namespace private var covers
+
+    var body: some View {
+        let byId = Dictionary(detail.nominations.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let order = detail.sentOrder.compactMap { byId[$0] }
+        SectionCard(title: detail.round.title, subtitle: BookVote.howYouVoted(order.first?.book.title), above: steps) {
+            if !order.isEmpty { VotePodium(order: order, covers: covers) }
+        }
+    }
+}
+
+/// The round that ended last: what won, how, and where it went. While it's news it's the last of
+/// the three steps, and the other two can be looked back at.
 private struct LastRound: View {
     let detail: RoundDetail
     let club: AuroraAPI.ClubDetail?
     let isNew: Bool
+    @State private var looking: Int?
 
     var body: some View {
         let round = detail.round
         let ballots = detail.results.first?.ballots ?? 0
+        let steps = AnyView(VoteSteps(status: "closed", looking: $looking))
         if let chosen = detail.nominations.first(where: { $0.bookId == round.winnerBookId }) {
-            let line = BookVote.winnerLine(ballots: ballots, nominations: detail.nominations.count, place: club?.books.first { $0.bookId == chosen.bookId }?.status)
-            SectionCard(
-                title: !isNew ? "Last round: \(round.title)" : ballots > 0 ? "\(chosen.book.title) won" : "\(chosen.book.title) is next",
-                subtitle: isNew ? "\(round.title). \(line)" : line,
-                above: isNew ? AnyView(VoteSteps(status: "closed")) : nil
-            ) {
-                if ballots > 0 {
-                    RoundResults(detail: detail)
-                } else {
-                    HStack(spacing: 12) {
-                        BookCoverLink(bookId: chosen.bookId, book: chosen.book, width: 40)
-                        BookPageLink(bookId: chosen.bookId) {
-                            Text(chosen.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                                .lineLimit(2).multilineTextAlignment(.leading)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+            if isNew, looking == 0 {
+                NominatedBefore(detail: detail, steps: steps)
+            } else if isNew, looking == 1 {
+                VotedBefore(detail: detail, steps: steps)
+            } else {
+                let line = BookVote.winnerLine(ballots: ballots, nominations: detail.nominations.count, place: club?.books.first { $0.bookId == chosen.bookId }?.status)
+                SectionCard(
+                    title: !isNew ? "Last round: \(round.title)" : ballots > 0 ? "\(chosen.book.title) won" : "\(chosen.book.title) is next",
+                    subtitle: isNew ? "\(round.title). \(line)" : line,
+                    above: isNew ? steps : nil
+                ) {
+                    if ballots > 0 {
+                        RoundResults(detail: detail)
+                    } else {
+                        HStack(spacing: 12) {
+                            BookCoverLink(bookId: chosen.bookId, book: chosen.book, width: 40)
+                            BookPageLink(bookId: chosen.bookId) {
+                                Text(chosen.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                    .lineLimit(2).multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
                     }
                 }
