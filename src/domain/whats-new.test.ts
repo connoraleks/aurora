@@ -126,6 +126,10 @@ describe("WHATS_NEW", () => {
       }
     }
   });
+  it("only entries from before each had its own file give their id (leave `id` out of a new one)", () => {
+    const given = WHATS_NEW.filter((r) => !r.id.startsWith(r.liveAt.toLowerCase())).map((r) => r.id);
+    expect(given.filter((id) => id > "2026-12-29g")).toEqual([]);
+  });
   it("no entry is dated after a newer one (a placeholder time left in would hide it from a build)", () => {
     const times = WHATS_NEW.map((r) => Date.parse(r.liveAt));
     for (let i = 1; i < times.length; i++) expect(times[i], WHATS_NEW[i].id).toBeLessThanOrEqual(times[i - 1]);

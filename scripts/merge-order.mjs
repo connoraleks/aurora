@@ -18,10 +18,10 @@ const numberOf = (file) => file.slice(MIGRATIONS.length).split("_")[0];
 /**
  * @param main   files on main now
  * @param here   files with this change merged in
- * @param liveAt a What's new file's `liveAt`
+ * @param read   gives a file's text
  * @returns what to put right, a line each
  */
-export function problems({ main, here, liveAt, now }) {
+export function problems({ main, here, read, now }) {
   const onMain = new Set(main);
   const added = here.filter((file) => !onMain.has(file));
   const newest =
@@ -36,7 +36,13 @@ export function problems({ main, here, liveAt, now }) {
       .map((file) => `${file}: main already has ${newest}. Give this one a higher number.`),
     ...added
       .filter((file) => file.startsWith(NEWS))
-      .filter((file) => !(Math.abs(now - Date.parse(liveAt(file))) <= 12 * HOUR))
+      .filter((file) => {
+        const text = read(file);
+        // With an id of its own it's from before the files were split up: moved here, not new.
+        if (/^ *id: "/m.test(text)) return false;
+        const liveAt = Date.parse(/^ *liveAt: "(.+)"/m.exec(text)?.[1]);
+        return !(Math.abs(now - liveAt) <= 12 * HOUR);
+      })
       .map(
         (file) =>
           `${file}: set liveAt to about when this merges, such as "${new Date(now).toISOString().slice(0, 16)}:00Z".`,
@@ -54,7 +60,7 @@ function check() {
   const found = problems({
     main: files("FETCH_HEAD"),
     here: files("HEAD"),
-    liveAt: (file) => /^ *liveAt: "(.+)"/m.exec(readFileSync(file, "utf8"))?.[1],
+    read: (file) => readFileSync(file, "utf8"),
     now: Date.now(),
   });
   for (const problem of found) console.log(`::error::${problem}`);

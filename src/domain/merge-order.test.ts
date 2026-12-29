@@ -3,7 +3,7 @@ import { problems } from "../../scripts/merge-order.mjs";
 
 const now = Date.parse("2026-12-30T18:00:00Z");
 const main = ["supabase/migrations/20270408000200_shelves.sql", "supabase/migrations/20270409000100_times.sql", "src/domain/whats-new/2026-12-20.ts"];
-const found = (added: string[], liveAt?: string) => problems({ main, here: [...main, ...added], liveAt: () => liveAt, now });
+const found = (added: string[], liveAt?: string) => problems({ main, here: [...main, ...added], read: () => `export default {\n  ${liveAt ? `liveAt: "${liveAt}",` : ""}\n};`, now });
 
 describe("what a pull request needs of main as it is now", () => {
   it("lets through a change with nothing that has an order", () => {
@@ -22,7 +22,11 @@ describe("what a pull request needs of main as it is now", () => {
     expect(found(entry, "2027-01-02T00:00:00Z")).toHaveLength(1);
     expect(found(entry, undefined)).toHaveLength(1);
   });
+  it("leaves an entry from before the files were split up alone, wherever it came from", () => {
+    const moved = '  id: "2026-12-24u",\n  liveAt: "2026-12-24T19:00:00Z",';
+    expect(problems({ main, here: [...main, "src/domain/whats-new/2026-12-24u.ts"], read: () => moved, now })).toEqual([]);
+  });
   it("leaves what is on main already alone, however old", () => {
-    expect(problems({ main, here: main, liveAt: () => "2026-12-01T00:00:00Z", now })).toEqual([]);
+    expect(problems({ main, here: main, read: () => '  liveAt: "2026-12-01T00:00:00Z",', now })).toEqual([]);
   });
 });
