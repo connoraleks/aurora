@@ -254,7 +254,9 @@ final class ReadAlong {
     /// it, they're reading by eye. A page ahead or behind is only somebody turning it themselves.
     var isWithAudiobook: Bool {
         guard version != .pace, phase == .running else { return false }
-        if version == .listen, now().timeIntervalSince(lastFollowed) > Self.carryOver { return false }
+        if version == .listen {
+            guard let lastFollowed, now().timeIntervalSince(lastFollowed) <= Self.carryOver else { return false }
+        }
         guard !isPageClosed, let pages else { return true }
         guard let narrated else { return false }
         switch pages.narrationDistance(to: narrated.position) {
