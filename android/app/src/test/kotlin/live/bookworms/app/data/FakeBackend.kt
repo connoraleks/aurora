@@ -34,7 +34,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** Runs before a question is answered. Throw here to fail it, or wait here to hold it up. */
     var before: suspend (question: String) -> Unit = {}
 
-    /** Runs once a change is made. Throw here to lose its answer. */
+    /** Runs once a change is made, or once your tags are read. Throw here to lose the answer, or wait here to have it come late. */
     var after: suspend (question: String) -> Unit = {}
 
     /** Another library than [books], such as an old one that arrives late. */
@@ -582,7 +582,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun tags(): Map<String, List<String>> {
         ask("tags")
-        return tags
+        return tags.also { after("tags") }
     }
 
     override suspend fun addTag(shelfId: String, tag: String) {
