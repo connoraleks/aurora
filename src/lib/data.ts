@@ -339,7 +339,7 @@ export interface ShelfEntry {
   last_active_at?: string | null;
 }
 
-/** A club's finished books, newest first, so their discussions stay reachable from the club page. */
+/** A club's finished books, the last one read first, so their discussions stay reachable from the club page. */
 export async function getFinishedClubBooks(clubId: string, limit = 20): Promise<ClubDetail["currentBooks"]> {
   const supabase = await createClient();
   const { data } = await supabase
@@ -347,6 +347,8 @@ export async function getFinishedClubBooks(clubId: string, limit = 20): Promise<
     .select(CLUB_BOOK_COLUMNS)
     .eq("club_id", clubId)
     .eq("status", "finished")
+    // The last one read, not the last one added: a book can wait in Up next for months.
+    .order("started_at", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false })
     .limit(limit);
   return (data ?? []) as unknown as ClubDetail["currentBooks"];
@@ -943,6 +945,8 @@ export interface RoundResult {
   points: number;
   first_place: number;
   ballots: number;
+  /** The worst place a ballot gave it; left off a ballot is last on it. */
+  lowest_place: number;
 }
 
 export interface RoundDetail {
@@ -1025,6 +1029,7 @@ export async function getRoundDetail(round: RoundRow): Promise<RoundDetail | nul
       points: Number(r.points),
       first_place: Number(r.first_place),
       ballots: Number(r.ballots),
+      lowest_place: Number(r.lowest_place),
     })),
   };
 }

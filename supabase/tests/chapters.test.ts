@@ -141,6 +141,15 @@ describe("audio chapters looked up by the website", () => {
     expect(book).toEqual({ audio_chapters_source: "audnexus", audio_seconds: 53013, audible_asin: "B0D18CT2VY" });
   });
 
+  it("lets the server save a length alone, for a recording without chapters", async () => {
+    const [egg] = await db.as(reader, (q) => q<{ id: string }>("select public.upsert_book('The Egg') as id"));
+    expect(await save(egg.id, [], null, null)).toBe(0);
+    const set = (seconds: number) =>
+      db.asServer((q) => q("update public.books set audio_seconds = $2 where id = $1 and audio_seconds is null returning id", [egg.id, seconds]));
+    expect(await set(480)).toHaveLength(1);
+    expect(await set(900)).toHaveLength(0);
+  });
+
   it("never replaces a list someone saved", async () => {
     // Dune has a hand-typed audio list from the tests above.
     const before = await db.asServer((q) =>

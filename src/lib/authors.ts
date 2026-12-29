@@ -90,6 +90,35 @@ export async function bioOf(openLibraryKey: string | null | undefined): Promise<
   }
 }
 
+/** Open Library is asked for an author's books in this many parts at once, each of `PART` books. */
+const PARTS = 4;
+const PART = 25;
+
+/**
+ * An author's most-read works, as Open Library's search sends them. Its answer takes about a
+ * twentieth of a second for each work (it looks up the edition in the reader's language), so a
+ * hundred in one question took six seconds, or ran out of time. In parts the wait is one part's.
+ * Throws when the first part has no answer; a later one that has none is left out, and asked
+ * for again on the next visit because only answers are kept.
+ */
+async function authorWorks(params: Record<string, string>): Promise<{ docs: unknown[] }> {
+  const parts = await Promise.allSettled(
+    Array.from({ length: PARTS }, (_, i) =>
+      openLibraryJson(`https://openlibrary.org/search.json?${new URLSearchParams({ ...params, limit: String(PART), offset: String(i * PART) })}`),
+    ),
+  );
+  if (parts[0].status === "rejected") throw parts[0].reason;
+  const docs = parts.flatMap((part) => {
+    if (part.status === "rejected") {
+      console.warn("Some of an author's books didn't arrive", part.reason);
+      return [];
+    }
+    const found = (part.value as { docs?: unknown } | null)?.docs;
+    return Array.isArray(found) ? (found as unknown[]) : [];
+  });
+  return { docs };
+}
+
 /**
  * An author's books for their page, most read first, in the reader's language. With the
  * catalog's id for the author the list is exactly theirs; by name alone, books where they are a
@@ -97,14 +126,13 @@ export async function bioOf(openLibraryKey: string | null | undefined): Promise<
  */
 export async function worksByAuthor(name: string, openLibraryKey: string | null, { limit = 40, lang = "eng" } = {}): Promise<AuthorBook[]> {
   const byKey = isOpenLibraryAuthorKey(openLibraryKey);
-  const params = new URLSearchParams({
+  const found = await authorWorks({
     q: byKey ? `author_key:${openLibraryKey}` : `author:"${name.replace(/"/g, "")}"`,
     fields: AUTHOR_WORK_FIELDS,
     sort: "readinglog",
-    limit: "100",
     lang: isoLanguage(lang),
   });
-  const works = parseAuthorWorks(await openLibraryJson(`https://openlibrary.org/search.json?${params}`), lang);
+  const works = parseAuthorWorks(found, lang);
   const who = authorKey(name);
   const theirs = works.filter((c) => c.authors.length <= 3 && (byKey || c.authors.slice(0, 2).some((a) => authorKey(a) === who)));
   return [...theirs.filter((c) => c.coverUrl), ...theirs.filter((c) => !c.coverUrl)].slice(0, limit);
@@ -114,16 +142,23 @@ export async function worksByAuthor(name: string, openLibraryKey: string | null,
  * The books with what Book Worms knows about each: whether it's in your library (and which
  * book your copy is), who you know has it, and its series. A series comes from our own catalog
  * first, so it has the name your Library shows, then Open Library, then Hardcover. Each wears
- * the cover it would have in your library.
+ * the cover it would have in your library. `seriesWaitMs` is how long to wait for Hardcover.
  */
-export async function withWhatWeKnow(supabase: SupabaseClient, userId: string, author: string, books: AuthorBook[], lang = "eng"): Promise<AuthorBook[]> {
+export async function withWhatWeKnow(
+  supabase: SupabaseClient,
+  userId: string,
+  author: string,
+  books: AuthorBook[],
+  lang = "eng",
+  { seriesWaitMs }: { seriesWaitMs?: number } = {},
+): Promise<AuthorBook[]> {
   const ids = books.map((b) => b.openLibraryId).filter((id): id is string => !!id);
   const [first, rest, ours, asked] = await Promise.all([
     // A lookup takes 50 books.
     knownBooks(supabase, userId, books.slice(0, 50)),
     knownBooks(supabase, userId, books.slice(50, 100)),
     supabase.from("books").select("open_library_id, series_name, series_position").in("open_library_id", ids).not("series_name", "is", null),
-    seriesOfTitles(author, books.filter((b) => !b.seriesName).map((b) => b.title)),
+    seriesOfTitles(author, books.filter((b) => !b.seriesName).map((b) => b.title), seriesWaitMs),
     // In place: the cover each one has, or would have, in a library.
     wearLibraryCovers(supabase, books, lang),
   ]);

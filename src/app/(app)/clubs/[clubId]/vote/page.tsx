@@ -26,6 +26,7 @@ import {
   openVotingQuestion,
   votedLine,
   pointsLine,
+  tieLine,
   winnerIsNews,
   winnerLine,
   type VoteMember,
@@ -65,6 +66,9 @@ type VotePerson = VoteMember & { src?: string | null };
 function Results({ detail, named = false }: { detail: RoundDetail; named?: boolean }) {
   const byId = new Map(detail.nominations.map((n) => [n.id, n]));
   const max = Math.max(1, ...detail.results.map((r) => r.points));
+  const tie = tieLine(
+    detail.results.map((r) => ({ title: byId.get(r.nomination_id)?.book.title ?? "", points: r.points, lowest: r.lowest_place, firsts: r.first_place })),
+  );
   return (
     <ol className="flex flex-col gap-3">
       {detail.results.map((r, i) => {
@@ -89,6 +93,7 @@ function Results({ detail, named = false }: { detail: RoundDetail; named?: boole
           </li>
         );
       })}
+      {tie && <p className="text-sm text-ink-muted">{tie}</p>}
       {detail.results[0] && (
         <p className="text-xs text-ink-faint">
           {detail.results[0].ballots} {detail.results[0].ballots === 1 ? "ballot" : "ballots"}. Ranked choice: with N

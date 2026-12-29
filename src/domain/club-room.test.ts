@@ -128,13 +128,22 @@ describe("what the club has read", () => {
 
   it("stands this week's book between two others", () => {
     const [now, a, b, c] = [book("now"), book("a"), book("b"), book("c")];
-    expect(roomShelf(now, { shared: [now, a], upNext: [b], finished: [c] })).toEqual({ before: a, current: now, after: b, middle: null });
+    expect(roomShelf(now, { shared: [now, a], upNext: [b], finished: [c] })).toEqual({ before: c, current: now, after: a, middle: null });
+    expect(roomShelf(now, { shared: [now, a], upNext: [b], finished: [] })).toEqual({ before: a, current: now, after: b, middle: null });
     // The same title in another edition is the same book to look at.
     expect(roomShelf(book("now", "Dune"), { shared: [book("x", "Dune")], upNext: [], finished: [c] })).toMatchObject({ before: c, after: null });
   });
 
+  it("keeps the book the club finished last beside this week's, however few have read it", () => {
+    const [now, top, second, last, older] = [book("now"), book("top"), book("second"), book("last"), book("older")];
+    expect(roomShelf(now, { shared: [top, second, last], upNext: [], finished: [last, older] })).toMatchObject({ before: last, after: top });
+    // A book read again isn't on both places: the one finished before it stands there.
+    expect(roomShelf(book("now", "Dune"), { shared: [top], upNext: [], finished: [book("x", "Dune"), older] })).toMatchObject({ before: older, after: top });
+  });
+
   it("fills the shelf without a book for this week, middle first", () => {
-    const [a, b, c] = [book("a"), book("b"), book("c")];
+    const [a, b, c, last] = [book("a"), book("b"), book("c"), book("last")];
+    expect(roomShelf(null, { shared: [a, b, c], upNext: [], finished: [last] })).toEqual({ before: a, current: null, after: b, middle: last });
     expect(roomShelf(null, { shared: [a, b, c], upNext: [], finished: [] })).toEqual({ before: b, current: null, after: c, middle: a });
     expect(roomShelf(null, { shared: [], upNext: [], finished: [] })).toEqual({ before: null, current: null, after: null, middle: null });
   });

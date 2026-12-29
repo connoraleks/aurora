@@ -181,6 +181,21 @@ final class BookVoteTests: XCTestCase {
                        ["13 points, 3 first places", "1 point, 1 first place", "7 points"])
     }
 
+    func testSaysWhatDecidedATie() {
+        func book(_ title: String, _ points: Int, _ lowest: Int, _ firsts: Int) -> BookVote.TiedBook { .init(title: title, points: points, lowest: lowest, firsts: firsts) }
+        XCTAssertEqual(BookVote.tieLine([book("Dune", 6, 2, 0), book("Stoner", 6, 3, 1), book("Emma", 5, 2, 1)]),
+                       "Dune and Stoner tied on points. Dune won because nobody ranked it lower than 2nd.")
+        XCTAssertEqual(BookVote.tieLine([book("Dune", 6, 3, 2), book("Stoner", 6, 3, 1)]), "Dune and Stoner tied on points. Dune won with more 1st places.")
+        // A vote from before the lowest ranking counted.
+        XCTAssertEqual(BookVote.tieLine([book("Stoner", 6, 3, 1), book("Dune", 6, 2, 0)]), "Stoner and Dune tied on points. Stoner won with more 1st places.")
+        XCTAssertEqual(BookVote.tieLine([book("Dune", 3, 2, 1), book("Stoner", 3, 2, 1)]),
+                       "Dune and Stoner tied on points. Dune won because it was nominated first.")
+        XCTAssertNil(BookVote.tieLine([book("Dune", 7, 2, 1), book("Stoner", 6, 2, 1), book("Emma", 6, 2, 0)]))
+        XCTAssertNil(BookVote.tieLine([book("Dune", 0, 0, 0), book("Stoner", 0, 0, 0)]))
+        XCTAssertNil(BookVote.tieLine([book("Dune", 1, 1, 1)]))
+        XCTAssertNil(BookVote.tieLine([]))
+    }
+
     func testSaysTheDayWhenTheClubsBookStarts() throws {
         func notice(_ data: String) throws -> AppNotification.Text {
             let json = #"{"id":"\#(UUID().uuidString)","kind":"club_read","data":\#(data),"read_at":null,"created_at":"2026-12-29T17:00:00Z","updated_at":"2026-12-29T17:00:00Z"}"#
