@@ -1,4 +1,4 @@
-import { addToLibrary, befriend, expect, logPage, test, yourPage } from "./readers";
+import { addToLibrary, befriend, expect, logPage, saved, test, yourPage } from "./readers";
 
 test("friends see each other's reading only once the request is accepted", async ({ reader }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
@@ -90,9 +90,8 @@ test("a suggestion you're not interested in can be brought back", async ({ reade
   await sage.getByRole("button", { name: "I finished it" }).click();
   await expect(sage.getByRole("button", { name: "Status: Finished. Change" })).toBeVisible();
   const five = sage.getByRole("radio", { name: "5 stars", exact: true });
-  await five.click();
+  await saved(sage, () => five.click());
   await expect(five).toBeChecked();
-  await sage.waitForLoadState("networkidle");
 
   await robin.goto("/shelf/discover");
   const options = robin.getByRole("button", { name: "More options for The Lantern Keeper" });
