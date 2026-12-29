@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the iPhone app from origin/main, upload it to App Store Connect and hand it to testers.
+# Build the iPhone app from main, upload it to App Store Connect and hand it to testers.
 #
 #   ios/scripts/release-testflight.sh                 # build, upload, internal + external testers
 #   ios/scripts/release-testflight.sh --internal-only # skip external groups and Beta App Review
@@ -8,6 +8,8 @@
 #   ios/scripts/release-testflight.sh --since <ref>   # notes from merged PRs since <ref>
 #   ios/scripts/release-testflight.sh --distribute-only <build> # build already uploaded (e.g. by
 #                                                     # Organizer): just do the TestFlight steps
+#   ios/scripts/release-testflight.sh --commit <sha>  # build this commit of main, the one that was
+#                                                     # tested, although main has moved on
 #   ios/scripts/release-testflight.sh --whats-new     # just draft an in-app "What's new" entry
 #   ios/scripts/release-testflight.sh --symbols <archive> # just send Sentry an archive's symbols
 #
@@ -32,7 +34,7 @@
 # Not signed in, the release goes on and says how to send them later.
 set -euo pipefail
 
-DRY_RUN=0; INTERNAL_ONLY=0; NOTES=""; SINCE=""; DISTRIBUTE_ONLY=""; WHATS_NEW_ONLY=0; SYMBOLS_ONLY=""
+DRY_RUN=0; INTERNAL_ONLY=0; NOTES=""; SINCE=""; ONLY_COMMIT=""; DISTRIBUTE_ONLY=""; WHATS_NEW_ONLY=0; SYMBOLS_ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
@@ -40,9 +42,10 @@ while [ $# -gt 0 ]; do
     --internal-only) INTERNAL_ONLY=1 ;;
     --notes) NOTES="$2"; shift ;;
     --since) SINCE="$2"; shift ;;
+    --commit) ONLY_COMMIT="$2"; shift ;;
     --distribute-only) DISTRIBUTE_ONLY="$2"; shift ;;
     --symbols) SYMBOLS_ONLY="$2"; shift ;;
-    -h|--help) sed -n '2,35p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,34p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
   shift
@@ -74,11 +77,13 @@ if [ "$WHATS_NEW_ONLY" = 0 ]; then
   asc info
 fi
 
-# Source: always a clean checkout of origin/main, so local edits never ship by accident.
+# Source: always a clean checkout of a commit on main, so local edits never ship by accident.
 git -C "$REPO" fetch --quiet origin main --tags
-COMMIT="$(git -C "$REPO" rev-parse origin/main)"  # pinned: main can move while we build
+# Pinned: main can move while we build.
+COMMIT="$(git -C "$REPO" rev-parse --verify "${ONLY_COMMIT:-origin/main}^{commit}")"
+git -C "$REPO" merge-base --is-ancestor "$COMMIT" origin/main || { echo "$ONLY_COMMIT isn't on main" >&2; exit 1; }
 SHA="${COMMIT:0:7}"
-VERSION="$(git -C "$REPO" show origin/main:ios/Aurora.xcodeproj/project.pbxproj \
+VERSION="$(git -C "$REPO" show "$COMMIT:ios/Aurora.xcodeproj/project.pbxproj" \
   | sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' | head -1)"
 
 # What to Test
@@ -157,15 +162,15 @@ if [ -n "$DISTRIBUTE_ONLY" ]; then
 fi
 
 BUILD="$(asc next-build-number)"
-echo "==> Version $VERSION, build $BUILD, from origin/main $SHA"
+echo "==> Version $VERSION, build $BUILD, from main $SHA"
 if [ "$DRY_RUN" = 1 ]; then
   echo "(dry run: stopping before archive, upload and distribution)"
   exit 0
 fi
 
-# Clean worktree of origin/main with the Mac's secrets (Supabase key, entitlements, team).
+# Clean worktree of that commit with the Mac's secrets (Supabase key, entitlements, team).
 WORK="$(mktemp -d /tmp/aurora-release.XXXXXX)"
-git -C "$REPO" worktree add --quiet --detach "$WORK/src" origin/main
+git -C "$REPO" worktree add --quiet --detach "$WORK/src" "$COMMIT"
 trap 'git -C "$REPO" worktree remove --force "$WORK/src" >/dev/null 2>&1 || true' EXIT
 cp "$REPO/ios/Config/Secrets.xcconfig" "$WORK/src/ios/Config/Secrets.xcconfig"
 
