@@ -184,11 +184,11 @@ enum ShowcaseFixtures {
         ]
     }
 
-    static func entry(_ e: UUID, user: UUID = me, book b: UUID, status: String, format: String, percent: Double,
+    static func entry(_ e: UUID, user: UUID = me, book b: UUID, status: String, format: String?, percent: Double,
                       pages: Int? = nil, seconds: Int? = nil, rating: Int? = nil, finished: String? = nil,
                       started: String? = nil, review: String? = nil, moods: [String] = [], updated: Double) -> [String: Any] {
         [
-            "id": s(e), "user_id": s(user), "book_id": s(b), "status": status, "format": format,
+            "id": s(e), "user_id": s(user), "book_id": s(b), "status": status, "format": format ?? NSNull(),
             "progress_percent": percent, "total_pages": pages ?? NSNull(), "total_seconds": seconds ?? NSNull(),
             "rating": rating ?? NSNull(), "review": review ?? NSNull(), "review_has_spoilers": false, "moods": moods,
             "pace": NSNull(), "finished_on": finished ?? NSNull(), "spoiler_shield": true,
@@ -303,8 +303,10 @@ enum ShowcaseFixtures {
 
     static func tables() -> [String: [[String: Any]]] {
         var t: [String: [[String: Any]]] = [:]
+        // `-showcaseHome noformat`: nobody has said how the book they're reading is read.
+        let lanternFormat: String? = Showcase.homeState.contains("noformat") ? nil : "ebook"
         t["user_books"] = [
-            entry(eLantern, book: lantern, status: "reading", format: "ebook", percent: 42, pages: 384, updated: 40),
+            entry(eLantern, book: lantern, status: "reading", format: lanternFormat, percent: 42, pages: 384, updated: 40),
             entry(eOrchard, book: orchard, status: "reading", format: "audiobook", percent: 63, seconds: 11 * 3600 + 20 * 60, updated: 60 * 20),
             entry(eRivers, book: rivers, status: "want_to_read", format: "physical", percent: 0, updated: 60 * 48),
             entry(eEmber, book: ember, status: "want_to_read", format: "ebook", percent: 0, updated: 60 * 72),
@@ -417,7 +419,8 @@ enum ShowcaseFixtures {
             [
                 "club_id": s(club), "book_id": s(b.id), "added_by": s([ana, me, priya, leo, ana][i]), "created_at": ago(minutes: 60 * 24 * Double(6 + i * 4)),
                 "book": book(b.id).merging([
-                    "published_year": b.year, "standard_ebooks_id": b.ebook ?? NSNull(), "librivox_id": b.audiobook ?? NSNull(),
+                    "published_year": b.year, "standard_ebooks_id": b.ebook ?? NSNull(),
+                    "gutenberg_id": b.ebook.map { _ in "84" } ?? NSNull(), "librivox_id": b.audiobook ?? NSNull(),
                 ] as [String: Any]) { _, new in new },
             ]
         }
@@ -1011,16 +1014,16 @@ enum ShowcaseFixtures {
             let free: [String: Any] = [
                 "key": "free", "title": "Also free", "purchase": false, "note": NSNull(),
                 "links": [
-                    link("gutenberg", "Project Gutenberg", "PG", "Ebook · plainer edition", "free", "Free"),
+                    link("standard_ebooks", "Standard Ebooks", "SE", "Ebook · nicer edition", "free", "Free"),
                     link("librivox", "LibriVox", "LV", "Audiobook · read by volunteers", "free", "Free"),
                 ],
             ]
             return [
                 "note": ["tone": "good", "lead": "Free to read.", "text": "This book is in the public domain in the US.", "purchase": false],
                 "freeEbook": [
-                    "source": "standard_ebooks", "name": "Standard Ebooks",
-                    "pageUrl": "https://standardebooks.org/ebooks/example/book",
-                    "downloadUrl": "https://standardebooks.org/ebooks/example/book/downloads/example_book.epub",
+                    "source": "gutenberg", "name": "Project Gutenberg",
+                    "pageUrl": "https://www.gutenberg.org/ebooks/84",
+                    "catalogUrl": "https://www.gutenberg.org/ebooks/84.opds",
                 ],
                 "groups": [free, library, ebooks, audiobooks, apps], "foldPurchases": true, "purchaseFootnote": footnote,
             ]

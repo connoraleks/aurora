@@ -168,6 +168,7 @@ final class ReadAlongTests: XCTestCase {
         isPlaying = false
         pass(60, along)
         XCTAssertEqual(along.phase, .paused)
+        XCTAssertFalse(along.isWithAudiobook)
         XCTAssertEqual(pages.page, 0)
         isPlaying = true
         pass(4, along)
@@ -268,15 +269,62 @@ final class ReadAlongTests: XCTestCase {
         ear.onEvent?(.started)
         XCTAssertEqual(along.phase, .finding)
         XCTAssertFalse(along.hasHeardWords)
+        XCTAssertFalse(along.isWithAudiobook, "nothing heard yet")
         // Word 200 is at character 1,200: page 12.
         say(200 ..< 212)
         XCTAssertEqual(along.phase, .running)
+        XCTAssertTrue(along.isWithAudiobook)
         XCTAssertEqual(pages.page, 12)
         XCTAssertEqual(pages.jumps, 1)
         say(212 ..< 220)
         XCTAssertEqual(pages.page, 13)
         XCTAssertEqual(pages.turns, 1)
         XCTAssertEqual(pages.mark?.index, 1)
+    }
+
+    /// What counts as listened to in the reading log: the page following the narrator, not
+    /// Listening being switched on.
+    func testOnlyAPageThatFollowsTheNarratorCountsAsListening() async {
+        let along = make(.listen)
+        along.start()
+        await settle()
+        ear.onEvent?(.started)
+        say(200 ..< 212)
+        XCTAssertTrue(along.isWithAudiobook)
+        // The audiobook goes quiet, and Listening stays on.
+        pass(40, along)
+        XCTAssertEqual(along.phase, .running)
+        XCTAssertFalse(along.isWithAudiobook, "nothing was heard for a while")
+        say(212 ..< 220)
+        XCTAssertTrue(along.isWithAudiobook)
+        // Turned a moment early, and then read on alone.
+        pages.readerGoes(to: pages.page + 1)
+        XCTAssertTrue(along.isWithAudiobook)
+        pages.readerGoes(to: 30)
+        XCTAssertFalse(along.isWithAudiobook, "reading elsewhere by eye")
+        along.backToNarration()
+        XCTAssertTrue(along.isWithAudiobook)
+    }
+
+    func testAStretchIsWhatMostOfItWas() {
+        var stretch = ReadStretch()
+        // Opening the book isn't reading.
+        stretch.moved(to: 20, from: 20, isFollowing: true)
+        XCTAssertFalse(stretch.isListened)
+        stretch.moved(to: 20.7, from: 20, isFollowing: true)
+        stretch.moved(to: 21, from: 20, isFollowing: false)
+        let sent = stretch.taken()
+        XCTAssertTrue(sent.isListened)
+        // The next one starts afresh, and a failed send goes with it.
+        stretch.moved(to: 21.2, from: 21, isFollowing: false)
+        XCTAssertFalse(stretch.isListened)
+        stretch.add(sent)
+        XCTAssertTrue(stretch.isListened)
+        // Going over old ground adds nothing.
+        var again = ReadStretch()
+        again.moved(to: 5, from: 50, isFollowing: true)
+        again.moved(to: 9, from: 50, isFollowing: true)
+        XCTAssertFalse(again.isListened)
     }
 
     /// Once Listening follows the narrator the page is only the page: the headphones among the
@@ -515,8 +563,88 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertTrue(along.isActive, "heard again in between")
         pass(120, along)
         XCTAssertFalse(ear.isOn)
-        guard case .stopped = along.phase else { return XCTFail("\(along.phase)") }
+        XCTAssertEqual(along.phase, .stopped("Listening ended after 10 minutes without your audiobook."))
         XCTAssertEqual(active, [true, false])
+    }
+
+    private func startListening() async -> ReadAlong {
+        let along = make(.listen)
+        along.start()
+        await settle()
+        ear.onEvent?(.started)
+        say(200 ..< 212)
+        XCTAssertEqual(along.phase, .running)
+        return along
+    }
+
+    /// Connor, 2026-12-28: the same wait in another app, or with the phone locked on the page.
+    func testListeningEndsWhenTheAppIsLeftWithThePageOpen() async {
+        let along = await startListening()
+        pass(ReadAlong.quietLimit - 60, along)
+        along.appIsAway(true)
+        pass(ReadAlong.quietLimit - 60, along)
+        XCTAssertTrue(along.isActive, "the wait starts when they leave")
+        along.appIsAway(false)
+        pass(ReadAlong.quietLimit + 60, along)
+        XCTAssertTrue(along.isActive, "they're looking at the page")
+        along.appIsAway(true)
+        // Closed on the way out: still the same wait.
+        pass(ReadAlong.quietLimit - 60, along)
+        XCTAssertTrue(along.pageClosed())
+        pass(120, along)
+        XCTAssertEqual(along.phase, .stopped("Listening ended after 10 minutes without your audiobook."))
+        XCTAssertFalse(ear.isOn)
+    }
+
+    /// A foreword the file leaves out is still the audiobook, but another book isn't.
+    func testTalkThatIsNotInTheBookWaitsLonger() async {
+        let along = await startListening()
+        along.appIsAway(true)
+        func talk(minutes: Int) {
+            for _ in 0 ..< minutes {
+                ear.onEvent?(.heard("nobody printed any of this", isFinal: true))
+                pass(60, along)
+            }
+        }
+        talk(minutes: 25)
+        XCTAssertTrue(along.isActive)
+        say(212 ..< 224)
+        XCTAssertEqual(along.phase, .running)
+        talk(minutes: 25)
+        XCTAssertTrue(along.isActive, "the book was heard again in between")
+        talk(minutes: 6)
+        XCTAssertEqual(along.phase, .stopped("Listening ended after 30 minutes without hearing this book."))
+    }
+
+    /// Connor, 2026-12-28: a paused audiobook isn't reading.
+    func testPausesAreMeasured() async {
+        let along = await startListening()
+        let start = time
+        pass(20, along)
+        say(212 ..< 216)
+        XCTAssertEqual(along.paused(since: start, until: time, withCurrent: true), 0, "a breath between chapters")
+        pass(300, along)
+        XCTAssertEqual(along.paused(since: start, until: time), 0, "not over yet")
+        XCTAssertEqual(along.paused(since: start, until: time, withCurrent: true), 300)
+        say(216 ..< 220)
+        pass(10, along)
+        XCTAssertEqual(along.paused(since: start, until: time), 300)
+        XCTAssertEqual(along.paused(since: start.addingTimeInterval(120), until: time), 200, "only the part after that")
+        XCTAssertEqual(along.paused(since: time, until: time), 0)
+        // Stopped while paused: the pause isn't forgotten with it.
+        let before = time
+        pass(120, along)
+        along.stop()
+        XCTAssertEqual(along.paused(since: before, until: time), 120)
+    }
+
+    func testTheWaitThatEndsListeningIsAPause() async {
+        let along = await startListening()
+        let start = time
+        along.appIsAway(true)
+        pass(ReadAlong.quietLimit + 1, along)
+        XCTAssertFalse(along.isActive)
+        XCTAssertEqual(along.paused(since: start, until: time), ReadAlong.quietLimit, accuracy: 1.5)
     }
 
     // MARK: My pace
@@ -540,6 +668,7 @@ final class ReadAlongTests: XCTestCase {
         pass(1, along)
         XCTAssertEqual(pages.mark?.offset ?? 0, 300, accuracy: 6, "a moment to find the highlight")
         pass(3, along)
+        XCTAssertFalse(along.isWithAudiobook, "My pace has no audiobook")
         XCTAssertEqual(pages.page, 3)
         pass(2, along)
         XCTAssertEqual(pages.page, 4)

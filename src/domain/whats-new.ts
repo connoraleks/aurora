@@ -34,6 +34,8 @@ export type WhatsNewItem = {
   platforms?: WhatsNewPlatform[];
   /** Listed first when the pop-up has more highlights than it shows at once (`popupOrder`). */
   headline?: boolean;
+  /** Which feature it is about: its id in app-features.ts, or several. Every entry on iPhone needs it. */
+  feature?: string | readonly string[];
 };
 
 export type WhatsNewRelease = {
@@ -45,6 +47,30 @@ export type WhatsNewRelease = {
 };
 
 export const WHATS_NEW: WhatsNewRelease[] = [
+  {
+    id: "2026-12-28e",
+    // How you read your books: about when its pull request merges.
+    liveAt: "2026-12-28T21:00:00Z",
+    items: [
+      {
+        title: "Say how you read your books",
+        how: "In your Library, choose Select books, pick as many as you like and set their Format: Paper, Ebook or Audiobook. Your reader portrait counts it.",
+        icon: "book",
+        action: { label: "Open Library", to: "library" },
+      },
+      {
+        title: "No more guessing Paper",
+        how: "A book you import or finish keeps its format open until you say. For one book, it's under Edit details.",
+        icon: "check",
+      },
+      {
+        title: "Listening counts as audiobook",
+        how: "When the page follows your audiobook, your reader portrait counts that part of the book as audiobook.",
+        icon: "chart",
+        platforms: ["ios"],
+      },
+    ],
+  },
   {
     id: "2026-12-28d",
     // Book awards: about when its pull request merges.

@@ -184,6 +184,29 @@ final class ReadingSessionSummaryTests: XCTestCase {
         ReadingSession(id: UUID(), bookId: UUID(), startedAt: start, endedAt: start.addingTimeInterval(minutes * 60), startPercent: from, endPercent: to)
     }
 
+    /// A paused audiobook isn't reading time.
+    func testPausesDoNotCount() {
+        let start = Date(timeIntervalSince1970: 1_765_000_000)
+        func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+        var sitting = session(start: start, minutes: 0, from: 10, to: 10)
+        sitting.goesOn(to: at(5), percent: 11, paused: 0)
+        XCTAssertNil(sitting.paused)
+        sitting.goesOn(to: at(14), percent: 12, paused: 8 * 60)
+        XCTAssertEqual(sitting.seconds, 6 * 60)
+        var other = sitting
+        sitting.ends(at: at(24), lastActivity: at(14), percent: 12, paused: 9 * 60)
+        XCTAssertEqual(sitting.seconds, 7 * 60, "the minute they listened, not the wait")
+        other.ends(at: at(44), lastActivity: at(14), percent: 12, paused: 0)
+        XCTAssertEqual(other.seconds, 11 * 60, "at most five minutes on a page")
+    }
+
+    /// Sittings saved by earlier versions have no pauses in them.
+    func testReadsSittingsWithoutPauses() throws {
+        let json = #"{"id":"6B29FC40-CA47-1067-B31D-00DD010662DA","bookId":"6B29FC40-CA47-1067-B31D-00DD010662DB","startedAt":0,"endedAt":600,"startPercent":1,"endPercent":2}"#
+        let sitting = try JSONDecoder().decode(ReadingSession.self, from: Data(json.utf8))
+        XCTAssertEqual(sitting.seconds, 600)
+    }
+
     func testTotalsAndDaily() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

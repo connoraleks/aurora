@@ -128,6 +128,18 @@ describe("the three copies of the palette agree", () => {
     }
   });
 
+  it("tokens.ts has Paper's glow and the tones of a page filled with a theme's color", () => {
+    const glows = [THEMES.Paper, THEMES.Night].map((vars) => [1, 2, 3].map((n) => vars[`glow-${n}`]));
+    expect([tokens.color.light.glow, tokens.color.dark.glow]).toEqual(glows);
+    // In globals.css Night's come first, then Paper's.
+    for (const [at, mode] of (["dark", "light"] as const).entries()) {
+      for (const name of ["surface-sunken", "field-edge", "ink-muted", "ink-faint", "success", "warning", "danger", "focus"]) {
+        const web = [...css.matchAll(new RegExp(`--washed-${name}: ([^;]+);`, "g"))][at][1];
+        expect(parseColor((tokens.color.washed[mode] as Record<string, string>)[camel(name)]), `${name} ${mode}`).toEqual(parseColor(web));
+      }
+    }
+  });
+
   it("the system theme's light half matches Paper", () => {
     const system = block('[data-theme="system"]');
     for (const name of [...NAMES, "ring-streak", "aurora", "aurora-start"]) expect(system[name], name).toBe(THEMES.Paper[name]);
@@ -146,6 +158,8 @@ describe("the three copies of the palette agree", () => {
         const m = swift.match(new RegExp(`static let (?:${camel(name)}|base${camel(`-${name}`)}) = .*highContrast${mode}: \\.hex\\(0x([0-9A-Fa-f]{6})(?:,\\s*([\\d.]+))?\\)`));
         expect(m, `Theme.${camel(name)} highContrast${mode}`).not.toBeNull();
         expect([...parseColor(`#${m![1]}`).slice(0, 3), m![2] ? Number(m![2]) : 1], `${name} ${mode}`).toEqual(parseColor(web[mode][name]));
+        const copy = tokens.color.highContrast[mode === "Light" ? "light" : "dark"] as Record<string, string>;
+        expect(parseColor(copy[camel(name)]), `tokens.ts ${name} ${mode}`).toEqual(parseColor(web[mode][name]));
       }
     }
     // The system theme's light half repeats Paper's values.

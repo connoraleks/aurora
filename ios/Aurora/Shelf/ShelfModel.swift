@@ -305,6 +305,13 @@ final class ShelfModel {
         leaveStacks(changed)
     }
 
+    /// Shows how books were read at once (the caller saves it, then refreshes).
+    func setFormat(_ format: ReadingFormat?, for ids: [UUID]) {
+        loadGeneration += 1
+        let changing = Set(ids)
+        for i in entries.indices where changing.contains(entries[i].id) { entries[i].format = format?.rawValue }
+    }
+
     /// Shows books in a stack at once: the stack `stackBooks` just returned, named `name` when new.
     func setStack(_ stack: UUID, name: String?, for ids: [UUID]) {
         loadGeneration += 1

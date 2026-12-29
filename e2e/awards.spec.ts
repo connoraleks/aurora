@@ -12,14 +12,15 @@ test("a winner you've read stays among the award winners, marked as read", async
   const before = await cards.count();
 
   const read = page.getByRole("menuitem", { name: "I've read it" });
-  // The menu closes when the page scrolls, and getting to the button scrolls it.
+  // The menu closes when the page scrolls, and getting to the button scrolls it. That can come after
+  // the menu is up, so the press belongs to the same try.
   await expect(async () => {
     if (!(await read.isVisible())) await winner.getByRole("button", { name: `More options for ${title}` }).click();
     await expect(read).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  // Nothing to turn down on a list of who won.
-  await expect(page.getByRole("menuitem", { name: /^Not interested/ })).toHaveCount(0);
-  await read.click();
+    // Nothing to turn down on a list of who won.
+    await expect(page.getByRole("menuitem", { name: /^Not interested/ })).toHaveCount(0);
+    await read.click({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   // Its page, for the stars and a review.
   await page.waitForURL("**/books/*");
   await page.goto("/shelf/discover");

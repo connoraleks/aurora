@@ -1,0 +1,30 @@
+package live.bookworms.rules
+
+import java.text.NumberFormat
+import java.util.Locale
+
+/** The small wording that turns up all over the app (src/domain/words.ts, ios/Shared/Words.swift). */
+object Words {
+    /** "1,234". The app is in US English, whatever the phone is set to. */
+    fun formatCount(n: Int): String = NumberFormat.getIntegerInstance(Locale.US).format(n)
+
+    /** "1 book", "1,234 books", "2 finishes". */
+    fun counted(n: Int, one: String, many: String = one + "s"): String = "${formatCount(n)} ${if (n == 1) one else many}"
+
+    /** "Ana" for "Ana de la Cruz". */
+    fun firstName(name: String): String = name.trim().split(Regex("\\s+")).first().ifEmpty { name }
+
+    /** "Ana's", and "The Night Owls'" for a name that ends in s. */
+    fun possessive(name: String): String = name + if (name.endsWith("s")) "'" else "'s"
+
+    /** "Piranesi", "Piranesi and Circe", "Piranesi, Circe and Emma": all of them. */
+    fun listed(items: List<String>, word: String = "and"): String =
+        if (items.size < 2) items.firstOrNull().orEmpty() else "${items.dropLast(1).joinToString(", ")} $word ${items.last()}"
+
+    /** "Ana, Leo and 3 more": up to three are all named, a longer list only by its first two. */
+    fun listedShort(items: List<String>, rest: String = "more"): String {
+        if (items.size <= 3) return listed(items)
+        val left = items.size - 2
+        return "${items[0]}, ${items[1]} and $left ${if (rest == "others" && left == 1) "other" else rest}"
+    }
+}

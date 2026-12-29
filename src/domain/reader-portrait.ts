@@ -8,6 +8,7 @@
  */
 
 import { genre } from "./genres";
+import { LABELS } from "./settings";
 import { formatCount } from "./stats";
 
 /** Finished books it takes before a portrait says anything. */
@@ -23,7 +24,13 @@ export interface ReaderPortrait {
   genres: { slug: string; books: number }[];
   /** Finished books whose genre is known. */
   genreBooks: number;
+  /** Finished books by the format they're marked with. */
   formats: Record<PortraitFormat, number>;
+  /**
+   * The same in thousandths of a book, where the part of a book followed with its audiobook
+   * (Listening) is audiobook. Null from a database that doesn't send it yet.
+   */
+  formatParts: Record<PortraitFormat, number> | null;
   length: { medianPages: number; books: number } | null;
   series: { started: number; continued: number; completed: number; books: number };
   /** Null when the reader keeps their reading dates to themselves. */
@@ -37,11 +44,17 @@ export interface ReaderPortrait {
 const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const object = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
+const byFormat = (v: Record<string, unknown>): Record<PortraitFormat, number> => ({
+  physical: count(v.physical),
+  ebook: count(v.ebook),
+  audiobook: count(v.audiobook),
+});
+
 /** What reader_portrait() sent, read carefully. Null when there's none (their reading isn't shared with you). */
 export function parsePortrait(raw: unknown): ReaderPortrait | null {
   const p = object(raw);
   if (!p) return null;
-  const formats = object(p.formats) ?? {};
+  const parts = object(p.format_parts);
   const length = object(p.length);
   const series = object(p.series) ?? {};
   const pace = object(p.pace);
@@ -54,7 +67,8 @@ export function parsePortrait(raw: unknown): ReaderPortrait | null {
       .map((g) => ({ slug: g.slug as string, books: count(g.books) }))
       .slice(0, 3),
     genreBooks: count(p.genre_books),
-    formats: { physical: count(formats.physical), ebook: count(formats.ebook), audiobook: count(formats.audiobook) },
+    formats: byFormat(object(p.formats) ?? {}),
+    formatParts: parts && byFormat(parts),
     length: length && count(length.median_pages) > 0 ? { medianPages: count(length.median_pages), books: count(length.books) } : null,
     series: { started: count(series.started), continued: count(series.continued), completed: count(series.completed), books: count(series.books) },
     pace: pace ? { medianDays: count(pace.median_days) || null, datedBooks: count(pace.dated_books), lastYear: count(pace.last_year) } : null,
@@ -101,7 +115,6 @@ export function leadingDayPart(p: ReaderPortrait): DayPart | null {
 }
 
 const FORMAT_ORDER: readonly PortraitFormat[] = ["physical", "ebook", "audiobook"];
-const FORMAT_LABELS: Record<PortraitFormat, string> = { physical: "Paper", ebook: "Ebook", audiobook: "Audiobook" };
 
 export interface FormatShare {
   format: PortraitFormat;
@@ -112,11 +125,13 @@ export interface FormatShare {
 
 /** How they read, biggest share first; formats they never used are left out. Empty under three books. */
 export function formatShares(p: ReaderPortrait): FormatShare[] {
-  const total = FORMAT_ORDER.reduce((sum, f) => sum + p.formats[f], 0);
-  if (total < PORTRAIT_MIN_BOOKS) return [];
-  return FORMAT_ORDER.filter((f) => p.formats[f] > 0)
-    .map((f) => ({ format: f, label: FORMAT_LABELS[f], percent: Math.floor((p.formats[f] * 100) / total) }))
-    .sort((a, b) => p.formats[b.format] - p.formats[a.format]);
+  const read = p.formatParts ?? p.formats;
+  const oneBook = p.formatParts ? 1000 : 1;
+  const total = FORMAT_ORDER.reduce((sum, f) => sum + read[f], 0);
+  if (total < PORTRAIT_MIN_BOOKS * oneBook) return [];
+  return FORMAT_ORDER.filter((f) => read[f] > 0)
+    .map((f) => ({ format: f, label: LABELS.format[f], percent: Math.floor((read[f] * 100) / total) }))
+    .sort((a, b) => read[b.format] - read[a.format]);
 }
 
 const HEADLINE_PART: Record<DayPart, string> = { morning: "Early-bird", afternoon: "Afternoon", evening: "Evening", night: "Night-owl" };

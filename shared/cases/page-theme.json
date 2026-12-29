@@ -1,0 +1,9 @@
+{"from": "src/domain/profile-space.ts", "cases": [
+  {"in":{},"out":{"backdrop":"glow","accent":"cream","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},
+  {"in":{"backdrop":"rain","accent":"sky","font":"sans","cards":"plain"},"out":{"backdrop":"rain","accent":"sky","font":"sans","accentColor":null,"backdropColor":null,"cards":"plain","cardColor":null}},
+  {"in":{"backdrop":"custom","backdropColor":"#2F6F73","accent":"custom","accentColor":"5b8def","cards":"custom","cardColor":" #6b4a7a "},"out":{"backdrop":"custom","accent":"custom","font":"serif","accentColor":"#5b8def","backdropColor":"#2f6f73","cards":"custom","cardColor":"#6b4a7a"}},
+  {"in":{"backdrop":"volcano","accent":"neon","font":"comic","cards":"glass"},"out":{"backdrop":"glow","accent":"cream","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},
+  {"in":{"backdrop":"custom","accent":"custom","cards":"custom"},"out":{"backdrop":"glow","accent":"cream","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},
+  {"in":{"backdrop":"custom","backdropColor":"#12345","accent":"custom","accentColor":"red","cards":"custom","cardColor":"#1234567"},"out":{"backdrop":"glow","accent":"cream","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},
+  {"in":{"backdrop":"night","backdropColor":"#2f6f73","accent":"lilac","accentColor":"#5b8def","cards":"match","cardColor":"#6b4a7a"},"out":{"backdrop":"night","accent":"lilac","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}}
+]}

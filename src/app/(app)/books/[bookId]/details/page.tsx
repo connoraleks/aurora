@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: "Edit details" };
 
 type Copy = SeriesSource & {
   own_genre: string | null;
+  format: string | null;
   book: { authors: string[]; cover_url: string | null; comic_kind: ComicKind | null; metron_series_id: string | null };
 };
 
@@ -22,7 +23,7 @@ const fields = (series: SeriesPlacement | null): SeriesFields => ({
   position: series?.position != null ? String(series.position) : "",
 });
 
-/** Everything you can change about your copy of a book: its cover art, series, genre and kind of comic. */
+/** Everything you can change about your copy of a book: its cover art, series, genre, format and kind of comic. */
 export default async function BookDetailsPage({ params }: PageProps<"/books/[bookId]/details">) {
   const { bookId } = await params;
   const supabase = await createClient();
@@ -31,7 +32,7 @@ export default async function BookDetailsPage({ params }: PageProps<"/books/[boo
     supabase
       .from("user_books")
       .select(
-        "status, updated_at, own_genre, series_name:own_series_name, series_position:own_series_position, book:shown_book!inner(title, subtitle, authors, cover_url, series_name, series_position, series_count, comic_kind, metron_series_id)",
+        "status, updated_at, format, own_genre, series_name:own_series_name, series_position:own_series_position, book:shown_book!inner(title, subtitle, authors, cover_url, series_name, series_position, series_count, comic_kind, metron_series_id)",
       )
       .eq("user_id", viewer?.id ?? "")
       .eq("book_id", bookId)
@@ -67,6 +68,7 @@ export default async function BookDetailsPage({ params }: PageProps<"/books/[boo
               guessed={!!series && !series.confirmed}
               bookSeries={fields(bookSeries(copy))}
               genre={(copy.own_genre && genre(copy.own_genre)?.slug) || ""}
+              format={copy.format ?? ""}
               kind={canSetKind ? { now: book.comic_kind } : null}
             />
           </CardBody>

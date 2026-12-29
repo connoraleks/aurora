@@ -6,7 +6,8 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
     let id: UUID
     let bookId: UUID
     var status: String
-    let format: String?
+    /// How the reader reads it (a `ReadingFormat`); nil when they haven't said.
+    var format: String?
     let progressPercent: Double
     /// Size of the reader's own copy, remembered from earlier logs.
     let totalPages: Int?
@@ -315,6 +316,8 @@ struct AuroraAPI {
     /// (a book never logged before counts no reading time; see `dailyActivity` on the web).
     /// Says so with an Undo, wherever it was tapped.
     func finishToday(_ entry: ShelfEntry, via: UsageStats.ProgressVia, note: String? = nil, minutes: Int? = nil) async throws {
+        // An entry needs a format, but the book keeps its own, or none: "physical" on an entry
+        // never labels the book (progress_events_apply).
         let format = entry.format ?? "physical"
         let point = await shelfUndoPoint(entry.id)
         try await logProgress(shelfEntryId: entry.id, percent: 100, chapter: nil, format: format, source: "manual", note: note, minutes: minutes)
@@ -437,7 +440,7 @@ struct AuroraAPI {
 
     /// Appends a progress event. The database moves the shelf position (and so the
     /// reader's spoiler gate) to match.
-    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, page: Int? = nil, positionSeconds: Int? = nil, format: String = "ebook", source: String = "in_app", note: String? = nil, minutes: Int? = nil) async throws {
+    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, page: Int? = nil, positionSeconds: Int? = nil, format: String = "ebook", source: String = "in_app", note: String? = nil, minutes: Int? = nil, readAlong: Bool = false) async throws {
         struct Event: Encodable {
             let user_book_id: UUID
             let format: String
@@ -449,11 +452,13 @@ struct AuroraAPI {
             let note: String?
             /// Time read (the reading timer); left out when nil, so it saves before that column exists.
             let minutes: Int?
+            /// The audiobook was playing along; left out when it wasn't, for the same reason.
+            let read_along: Bool?
         }
         let label = chapter.map { String($0.prefix(200)) }
         try await client
             .from("progress_events")
-            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, position_seconds: positionSeconds, chapter_label: label, source: source, note: note.flatMap(Self.logNote), minutes: minutes))
+            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, position_seconds: positionSeconds, chapter_label: label, source: source, note: note.flatMap(Self.logNote), minutes: minutes, read_along: readAlong ? true : nil))
             .execute()
         // No usage signal here: the reader saves its place on its own, and only what the
         // reader logged by hand counts (finishToday, logManualProgress).

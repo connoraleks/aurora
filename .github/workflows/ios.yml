@@ -79,7 +79,8 @@ jobs:
         run: ios/scripts/check.sh test
       - name: Click through the app
         if: success() || failure()
-        timeout-minutes: 35
+        # 24 minutes on both kinds of Mac, and more on a slow one of GitHub's (2026-12-28).
+        timeout-minutes: 60
         run: ios/scripts/check.sh click
       - name: Reading engine tests
         if: success() || failure()

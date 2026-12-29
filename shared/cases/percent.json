@@ -1,0 +1,12 @@
+{"from": "src/domain/progress.ts", "cases": [
+  {"in":0,"out":{"whole":0,"text":"0%","reach":0,"amount":0}},
+  {"in":0.4,"out":{"whole":0,"text":"0%","reach":1,"amount":0}},
+  {"in":0.5,"out":{"whole":0,"text":"0%","reach":1,"amount":1}},
+  {"in":41.2,"out":{"whole":41,"text":"41%","reach":42,"amount":41}},
+  {"in":44.6,"out":{"whole":44,"text":"44%","reach":45,"amount":45}},
+  {"in":99.6,"out":{"whole":99,"text":"99%","reach":100,"amount":100}},
+  {"in":99.999,"out":{"whole":99,"text":"99%","reach":100,"amount":100}},
+  {"in":100,"out":{"whole":100,"text":"100%","reach":100,"amount":100}},
+  {"in":120,"out":{"whole":100,"text":"100%","reach":100,"amount":120}},
+  {"in":-3,"out":{"whole":0,"text":"0%","reach":0,"amount":0}}
+]}

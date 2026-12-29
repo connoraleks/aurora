@@ -10,12 +10,14 @@ import {
   reorderShelfBooksAction,
   reorderStackAction,
   restackAction,
+  setFormatAction,
   stackBooksAction,
   toggleShelfBookAction,
   unstackBooksAction,
 } from "@/app/(app)/shelf/actions";
 import { dropIntent, sectionDrop, type BookcaseStatus, type DropIntent, type SectionDrop } from "@/domain/bookcase";
 import { localToday } from "@/domain/days";
+import { FORMATS, LABELS } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import { sectionOutline, useKeepsakeDrop } from "./keepsake-dnd";
 import { useOrderChoice, type OrderChoice } from "./my-order";
@@ -534,8 +536,21 @@ export function StackDropTarget({
   );
 }
 
+/** Undo for a format set on several books: each goes back to the one it had. */
+function undoFormat(was: Record<string, string[]>): Note["act"] {
+  return {
+    label: "Undo",
+    run: async () => {
+      const done = await Promise.all(Object.entries(was).map(([format, ids]) => setFormatAction(form({ entryIds: JSON.stringify(ids), format }))));
+      if (done.some(({ ok }) => !ok)) showNote({ text: "Couldn't undo that. Try again.", problem: true });
+    },
+  };
+}
+
 /** The choice in "Add to shelf…" that makes one. */
 const NEW_SHELF = "new";
+/** The choice in "Format…" that leaves it open. */
+const NO_FORMAT = "none";
 
 /** While picking books (options › View › Select books): what to do with them, and Done. */
 function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) {
@@ -596,6 +611,32 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
           </option>
         ))}
         <option value={NEW_SHELF}>New shelf…</option>
+      </select>
+      <select
+        aria-label="Format"
+        className={select}
+        disabled={!count || pending}
+        value=""
+        onChange={(e) => {
+          const picked = FORMATS.find((f) => f === e.target.value);
+          start(async () => {
+            const { ok, was } = await setFormatAction(form({ entryIds: JSON.stringify(ids), format: picked ?? "" }));
+            showNote(
+              ok
+                ? { text: picked ? `Set ${n} to ${LABELS.format[picked]}` : `Took the format off ${n}`, act: undoFormat(was) }
+                : { text: "Something went wrong. Try again.", problem: true },
+            );
+            if (ok) lib.setSelecting(false);
+          });
+        }}
+      >
+        <option value="">Format…</option>
+        {FORMATS.map((f) => (
+          <option key={f} value={f}>
+            {LABELS.format[f]}
+          </option>
+        ))}
+        <option value={NO_FORMAT}>Not set</option>
       </select>
       {naming && (
         <ShelfDialog title="New shelf" onClose={() => setNaming(false)}>
