@@ -60,7 +60,7 @@ await addCopies(back.id, await addBooks(back.id, [
 });
 
 const booked = await signUp("Booked Reader");
-const theirs = await addBooks(booked.id, [{ title: "The Lantern Keeper", authors: ["Mara Ellison"], page_count: 310 }, { title: "Salt Road", authors: ["Ines Duarte"] }]);
+const theirs = await addBooks(booked.id, [{ title: "The Lantern Keeper", authors: ["Mara Ellison"], page_count: 310 }, { title: "Salt Road", authors: ["Ines Duarte"], page_count: null }]);
 await add("book_chapters", ["The Empty Boat", "What the Gulls Knew", "Winter Tide"].map((title, i) => ({ book_id: theirs.find((book) => book.page_count === 310).id, kind: "text", idx: i, title, start_percent: i * 30 })));
 await addCopies(booked.id, theirs, {
   "The Lantern Keeper": { status: "reading", format: "physical", total_pages: 310, progress_percent: 20, started_on: "2026-12-01" },
