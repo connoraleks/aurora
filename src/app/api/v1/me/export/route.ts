@@ -128,6 +128,19 @@ export async function GET(request: Request) {
     events.push(...data);
     if (data.length < 1000) break;
   }
+  // Time the app measured while you read or listened, and speeds your Audible screenshots showed.
+  const measures: unknown[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("reading_measures")
+      .select("event_id, listening, percent, seconds, speed")
+      .eq("user_id", userId)
+      .order("event_id")
+      .range(from, from + 999);
+    if (error || !data?.length) break;
+    measures.push(...data);
+    if (data.length < 1000) break;
+  }
   // Highlights, notes, bookmarks and saved words from the iPhone reader, paged the same way.
   // Ones you removed are left out: only an empty marker of them is kept, for your other devices.
   const marks: unknown[] = [];
@@ -183,6 +196,7 @@ export async function GET(request: Request) {
     shelf: shelf.data ?? [],
     shelves: collections.data ?? [],
     progress_events: events,
+    reading_measures: measures,
     reading_goals: [
       ...(goals.data ?? []),
       ...((measureGoals.data ?? []) as { year: number; unit: string; target: number }[]).map((g) => ({ year: g.year, [g.unit]: g.target })),

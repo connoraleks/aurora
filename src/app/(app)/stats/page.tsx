@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ActivityHeatmap, MonthBars, StatTile, WeekBars, streakText } from "@/components/stats";
 import { DailyRings } from "@/components/daily-rings";
+import { QuickestReads, YourSpeed } from "@/components/finish-times";
 import { SharePictureButton } from "@/components/share-picture";
 import { MonthWrapPicker } from "@/components/month-wrap-picker";
 import { StreakFixer } from "@/components/streak-fixer";
@@ -14,6 +15,7 @@ import { READING_PICTURES, readingPicturesFor } from "@/domain/reading-pictures"
 import { shareCardFileName } from "@/domain/share-card";
 import { describeAmount, formatCount, formatHours } from "@/domain/stats";
 import { YEAR_COLOR, yearColorTitle, yearColorYears } from "@/domain/year-color";
+import { getMyQuickestReads, getMyReadingSpeeds } from "@/lib/finish-times";
 import { loadMonthWraps } from "@/lib/share-cards";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -28,9 +30,11 @@ export default async function StatsPage() {
   if (!viewer) return null;
   const [supabase, timeZone] = await Promise.all([createClient(), getViewerTimeZone()]);
   // The months for the monthly wrap load beside the stats; without them the page still shows.
-  const [stats, wraps] = await Promise.all([
+  const [stats, wraps, speeds, quickest] = await Promise.all([
     loadReadingStats(supabase, viewer.id, timeZone),
     loadMonthWraps(supabase, viewer.id, timeZone).catch(() => []),
+    getMyReadingSpeeds(),
+    getMyQuickestReads(),
   ]);
   const { year, streaks } = stats;
 
@@ -215,6 +219,11 @@ export default async function StatsPage() {
               <MonthBars counts={year.finishedByMonth} currentMonth={Number(stats.today.slice(5, 7)) - 1} />
             </CardBody>
           </Card>
+        </div>
+
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <YourSpeed speeds={speeds} />
+          <QuickestReads reads={quickest} />
         </div>
 
         <Card>

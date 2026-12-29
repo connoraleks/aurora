@@ -354,6 +354,8 @@ const logSchema = z.object({
   note: z.string().trim().max(1000).optional(),
   minutes: z.string().trim().max(20).optional(),
   stopTimer: z.literal("1").optional(),
+  // How fast an Audible screenshot said it was playing.
+  speed: z.coerce.number().min(0.5).max(3.5).optional().catch(undefined),
 });
 
 export async function logProgressAction(_prev: LogState, formData: FormData): Promise<LogState> {
@@ -369,11 +371,12 @@ export async function logProgressAction(_prev: LogState, formData: FormData): Pr
     note: formData.get("note") || undefined,
     minutes: formData.get("minutes") || undefined,
     stopTimer: formData.get("stopTimer") || undefined,
+    speed: formData.get("speed") || undefined,
   });
   // Never filled in for the reader: it becomes how they read the book.
   if (!formData.get("format")) return { error: "Pick Paper, Ebook or Audiobook first." };
   if (!parsed.success) return { error: "Check what you entered." };
-  const { shelfId, bookId, format, mode, position, total, note, chapterIndex, chapterTimeKind, stopTimer } = parsed.data;
+  const { shelfId, bookId, format, mode, position, total, note, chapterIndex, chapterTimeKind, stopTimer, speed } = parsed.data;
   // Time read: typed, or filled in by the reading timer. Empty is fine.
   const minutes = parsed.data.minutes ? parseMinutes(parsed.data.minutes) : null;
   if (parsed.data.minutes && minutes == null) return { error: "Enter the time read in minutes, like 25 or 1:05." };
@@ -430,6 +433,8 @@ export async function logProgressAction(_prev: LogState, formData: FormData): Pr
     note: note ?? null,
     // Only sent with a time, so a log without one saves before the timer migration is deployed.
     ...(minutes != null ? { minutes } : {}),
+    // Moved by the database to reading_measures, which only this reader can see.
+    ...(speed != null && format === "audiobook" ? { measured: { speed, listening: true } } : {}),
   });
   if (error) return { error: "Couldn't save your progress. Try again." };
   // The timer has done its job once its time is in the log.

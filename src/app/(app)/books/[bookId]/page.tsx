@@ -11,6 +11,7 @@ import { after } from "next/server";
 import { Suspense, type ComponentProps } from "react";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { FinishByForm } from "@/components/finish-by";
+import { BookSpeedLines, FlagIcon } from "@/components/finish-times";
 import { FinishWatcher } from "@/components/finish-moment";
 import type { RacePerson } from "@/components/race-line";
 import { MoreLikeBook } from "@/components/more-like-book";
@@ -19,6 +20,7 @@ import { SharePictureButton } from "@/components/share-picture";
 import { shareCardFileName } from "@/domain/share-card";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { Alert } from "@/components/ui/alert";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { AuthorLinks } from "@/components/author-links";
 import { BookCover } from "@/components/ui/book-cover";
@@ -28,12 +30,12 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
 import { PendingButton } from "@/components/ui/pending-button";
 import { ProgressBar } from "@/components/ui/progress";
-import { readingSpan } from "@/domain/book-page";
 import { chapterCount } from "@/domain/chapters";
 import { tagsLine } from "@/domain/book-tags";
 import { coverIdFromUrl } from "@/domain/covers";
 import { COMIC_KIND_LABEL, collectsReadLine, comicLabel, type CollectsProgress } from "@/domain/comics";
 import { finishPlan, planDate } from "@/domain/finish-by";
+import { courseLine, finishedLines, paceNote } from "@/domain/finish-times";
 import { gcdIssueUrl } from "@/domain/gcd";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { describeProgress, formatDuration, wholePercent } from "@/domain/progress";
@@ -61,6 +63,7 @@ import { loadMyTags } from "@/lib/book-tags";
 import { loadPrivateBookIds } from "@/lib/private-books";
 import { getMyDailyAverage, getMyFinishGoal } from "@/lib/finish-by";
 import { loadMyFinishMoment } from "@/lib/finish-moment";
+import { getFinishTimes, getMyReadingSpeeds } from "@/lib/finish-times";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { toggleShelfBookAction } from "../../shelf/actions";
@@ -140,6 +143,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     // on (by book id alone), so those run beside the page's own instead of a round later.
     preloadBookSections(bookId),
     preload(getBookFriendNotes(bookId)),
+    preload(getFinishTimes(bookId)),
     preload(Promise.all([getMyLending(), getMyBorrowing(), getFriendsLending(bookId)])),
   ]);
   if (!page) notFound();
@@ -187,13 +191,15 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     chapters && `${chapters} ${chapters === 1 ? "chapter" : "chapters"}`,
     audioSeconds && `${formatDuration(audioSeconds)} audio`,
   ].filter(Boolean);
-  const span = shelf
-    ? readingSpan(
-        shelf.started_on,
-        shelf.finished_on,
-        events.map((e) => dayKey(e.created_at, timeZone)),
-      )
-    : null;
+  const finished =
+    shelf?.status === "finished"
+      ? finishedLines(
+          shelf.started_on,
+          shelf.finished_on,
+          events.map((e) => dayKey(e.created_at, timeZone)),
+          today,
+        )
+      : null;
   const viewer: RacePerson | null = me ? { id: me.id, username: me.username, display_name: me.display_name, avatar_url: me.avatar_url } : null;
 
   // Where to get the book: a short card right under what it's about until the reader has
@@ -282,7 +288,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               comic={comic}
               estimate={estimate}
               finish={plan && finishGoal ? `${plan.perDayText} to finish by ${planDate(finishGoal.finishBy, today)}` : estimate ? describeFinish(estimate, today) : null}
-              span={span}
+              finished={finished}
+              viewerId={me?.id ?? null}
               today={today}
               lastEvent={events[0] ?? null}
               audioSeconds={audioSeconds}
@@ -608,7 +615,8 @@ function StateCard({
   comic,
   estimate,
   finish,
-  span,
+  finished,
+  viewerId,
   today,
   lastEvent,
   audioSeconds,
@@ -627,7 +635,9 @@ function StateCard({
   comic: BookComic | null;
   estimate: ReturnType<typeof estimateFinish> | null;
   finish: string | null;
-  span: string | null;
+  /** A finished book's heading and dates. */
+  finished: ReturnType<typeof finishedLines> | null;
+  viewerId: string | null;
   today: string;
   lastEvent: BookPageData["events"][number] | null;
   audioSeconds: number | null;
@@ -657,6 +667,7 @@ function StateCard({
     </>
   );
   const statusMenu = <StatusMenu shelf={shelf} bookId={book.id} issue={comic?.kind === "issue"} />;
+  const course = status === "reading" && comic?.kind !== "issue" ? courseLine(shelf.started_on, estimate?.finishDate ?? null, today) : null;
   const showReview = done || shelf.rating != null || !!shelf.review || reviewOpen;
 
   return (
@@ -671,12 +682,23 @@ function StateCard({
             {statusMenu}
           </div>
           <ProgressBar value={shelf.progress_percent} label={`${book.title} progress`} className="h-2" />
-          {estimate && (
-            <p className="text-sm text-ink-muted">
-              {estimate.remaining}
-              {finish ? ` · ${finish}` : estimate.percentPerDay == null ? " · log a couple of times to see when you'll finish" : ""}
-            </p>
+          {(course || estimate) && (
+            <div className={cn(course && "flex items-start gap-2.5 pt-1")}>
+              {course && <FlagIcon />}
+              <div className="min-w-0">
+                {course && <p className="text-[15px] leading-tight font-semibold text-ink">{course}</p>}
+                {estimate && (
+                  <p className="text-sm text-ink-muted">
+                    {estimate.remaining}
+                    {finish ? ` · ${finish}` : estimate.percentPerDay == null ? " · log a couple of times to see when you'll finish" : ""}
+                  </p>
+                )}
+              </div>
+            </div>
           )}
+          <Suspense fallback={null}>
+            <PaceNote bookId={book.id} viewerId={viewerId} />
+          </Suspense>
         </div>
       )}
 
@@ -703,15 +725,21 @@ function StateCard({
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
               <p className="font-display text-xl leading-tight font-semibold tracking-tight text-ink">
-                {status === "finished" ? (shelf.finished_on ? `Finished ${day(shelf.finished_on, today)}` : "Finished") : "Didn't finish"}
+                {finished ? finished.title : "Didn't finish"}
               </p>
               <p className="text-sm text-ink-muted">
-                {status === "finished" ? (span ?? (comic?.kind === "issue" ? "Read" : "In your read books")) : percent > 0 ? `Stopped at ${percent}%` : "Set aside"}
+                {finished ? (finished.detail ?? (comic?.kind === "issue" ? "Read" : "In your read books")) : percent > 0 ? `Stopped at ${percent}%` : "Set aside"}
               </p>
             </div>
           </div>
           {statusMenu}
         </div>
+      )}
+
+      {status === "finished" && !comic && (
+        <Suspense fallback={null}>
+          <MySpeed bookId={book.id} />
+        </Suspense>
       )}
 
       {status === "finished" && !isPrivate && (
@@ -766,6 +794,23 @@ function StateCard({
       </LogPanel>
     </Card>
   );
+}
+
+/** While you read: how quickly the others got through it. */
+async function PaceNote({ bookId, viewerId }: { bookId: string; viewerId: string | null }) {
+  const note = paceNote(await getFinishTimes(bookId), viewerId);
+  if (!note) return null;
+  return (
+    <a href="#finish-times" className="flex items-center gap-2.5 rounded-xl bg-accent-soft px-3 py-2 text-sm text-ink hover:text-accent">
+      <Avatar name={note.who.display_name} src={note.who.avatar_url} size="sm" />
+      {note.text}
+    </a>
+  );
+}
+
+/** Your pages an hour on a book you finished. Only ever your own. */
+async function MySpeed({ bookId }: { bookId: string }) {
+  return <BookSpeedLines speeds={await getMyReadingSpeeds(bookId)} />;
 }
 
 /** The status chip: move the book between Reading, Want to read, Finished and Did not finish. */
@@ -898,8 +943,9 @@ async function PeopleSection({
   filterProfanity: boolean;
 }) {
   const current = clubReads.filter((cr) => cr.status === "current");
-  const [people, cards, races, buddies] = await Promise.all([
+  const [people, times, cards, races, buddies] = await Promise.all([
     getBookPeople(bookId),
+    getFinishTimes(bookId),
     // New comments and the meeting come with the club cards; without them the card still works.
     current.length > 0 ? getClubCards().catch(() => new Map() as Awaited<ReturnType<typeof getClubCards>>) : null,
     Promise.all(current.map((cr) => getClubRace(cr.id).catch(() => []))),
@@ -929,7 +975,7 @@ async function PeopleSection({
     })
     .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const shown = buddies.size > 0 ? reviews.filter((r) => !buddies.has(r.user_id)) : reviews;
-  return <PeopleCard bookId={bookId} title={title} clubs={clubs} people={people} reviews={shown} viewer={viewer} filterProfanity={filterProfanity} />;
+  return <PeopleCard bookId={bookId} title={title} clubs={clubs} people={people} times={times} finished={finished} reviews={shown} viewer={viewer} filterProfanity={filterProfanity} />;
 }
 
 /**
