@@ -51,8 +51,9 @@ export function TopResults({ q, mine }: { q: string; mine: TopMine }) {
   const booksAnswered = books.settled === q;
   // Until these words are answered, what's left of the last answer shows only where it still fits.
   const found = (books.found?.results ?? []).filter((b) => booksAnswered || matchScore(q, b.title, b.authors) > 0);
-  // A book added here stays where it was: the page that comes back lists it as yours too.
-  const kept = new Set(found.flatMap((b) => (!b.shelf && candidates.added.get(candidateKey(b))?.bookId) || []));
+  // A book added here stays where it was: the page that comes back lists it as yours too, and so
+  // does a catalog that answers after it.
+  const kept = new Set(found.flatMap((b) => candidates.added.get(candidateKey(b))?.bookId ?? []));
   const library = mine.library.filter((b) => !kept.has(b.bookId));
   const fresh = withoutShown(
     found,

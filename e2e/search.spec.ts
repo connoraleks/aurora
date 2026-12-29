@@ -15,11 +15,22 @@ test("one search finds every kind, and a book is added where it stands", async (
   await expect(results.getByRole("link", { name: /Ada Whitcombe\s*Author/ })).toBeVisible();
 
   // Fewer words, and the comics that go by them are in the same list.
+  // The full book search answers late: after the book was added, so it says the book is yours.
+  let answer = () => {};
+  const added = new Promise<void>((done) => (answer = done));
+  await page.route(/\/books\/search\?q=lantern$/, async (route) => {
+    await added;
+    await route.continue();
+  });
   await box(page).fill("lantern");
   await expect(results.getByRole("link", { name: /Lantern Watch.*Comic · Test Comics/ })).toBeVisible();
 
   await results.getByRole("button", { name: "Want to read The Lantern Keeper" }).click();
   await expect(row).toContainText("Added to Want to read");
+  const late = page.waitForResponse(/\/books\/search\?q=lantern$/);
+  answer();
+  await late;
+  // The row stays where it is, with what it offers.
   await results.getByRole("button", { name: /Reading it now\?/ }).click();
   await expect(row).toContainText("Reading now");
   // Once: the page that came back knows it as yours too.

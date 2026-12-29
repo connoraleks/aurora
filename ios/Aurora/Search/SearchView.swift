@@ -318,7 +318,7 @@ struct SearchView: View {
 
     /// Your own books. One you added from this list stays where it was in it, so it isn't here too.
     private var libraryMatches: [ShelfEntry] {
-        let kept = Set(books.compactMap { $0.shelf == nil ? added[$0]?.bookId : nil })
+        let kept = Set(books.compactMap { added[$0]?.bookId })
         return SearchMatch.library(trimmed, in: shelf.entries, limit: 100).filter { !kept.contains($0.bookId) }
     }
 
