@@ -91,6 +91,75 @@ describe("book rounds", () => {
   });
 });
 
+describe("a tied vote", () => {
+  /** A closed round: the books' titles in the order nominated, then each ballot, best first. */
+  const count = async (titles: string[], ballots: string[][], before?: (round: string) => Promise<unknown>) => {
+    const [round] = await db.as(owner, (q) =>
+      q<{ id: string }>("insert into public.book_rounds (club_id, title, nominations_per_member) values ($1, 'Tie', 3) returning id", [clubId]),
+    );
+    const ids: Record<string, string> = {};
+    for (const t of titles) {
+      const [n] = await db.as(owner, (q) =>
+        q<{ id: string }>("insert into public.round_nominations (round_id, book_id) values ($1, $2) returning id", [round.id, books[t]]),
+      );
+      ids[t] = n.id;
+    }
+    await db.as(owner, (q) => q("select public.advance_round($1)", [round.id]));
+    for (const [i, ballot] of ballots.entries()) {
+      await db.as([owner, alice, bob][i], (q) =>
+        q("insert into public.round_ballots (round_id, ranking) values ($1, $2)", [round.id, ballot.map((t) => ids[t])]),
+      );
+    }
+    await db.as(owner, (q) => q("select public.advance_round($1)", [round.id]));
+    await before?.(round.id);
+    const rows = await db.as(alice, (q) =>
+      q<{ book_id: string; points: string; first_place: string; lowest_place: string }>("select * from public.round_results($1)", [round.id]),
+    );
+    const [{ winner_book_id }] = await db.admin("select winner_book_id from public.book_rounds where id = $1", [round.id]);
+    await db.admin("delete from public.book_rounds where id = $1", [round.id]);
+    await db.admin("delete from public.club_books where club_id = $1 and status = 'upcoming'", [clubId]);
+    const title = (id: string) => Object.keys(books).find((t) => books[t] === id);
+    return {
+      winner: title(winner_book_id as string),
+      rows: rows.map((r) => [title(r.book_id), Number(r.points), Number(r.first_place), Number(r.lowest_place)]),
+    };
+  };
+
+  it("goes to the book whose lowest ranking is better, over one with more 1st places", async () => {
+    // Alpha a 1st and a 3rd, Beta two 2nds: the vote this rule comes from.
+    expect(await count(["Alpha", "Beta", "Gamma"], [["Alpha", "Beta", "Gamma"], ["Gamma", "Beta", "Alpha"]])).toEqual({
+      winner: "Beta",
+      rows: [["Beta", 4, 0, 2], ["Alpha", 4, 1, 3], ["Gamma", 4, 1, 3]],
+    });
+  });
+
+  it("counts a book left off a ballot as last on it", async () => {
+    // Alpha two 1sts and left off once, Beta 2nd for everyone.
+    expect(await count(["Alpha", "Beta", "Gamma"], [["Alpha", "Beta", "Gamma"], ["Alpha", "Beta", "Gamma"], ["Gamma", "Beta"]])).toEqual({
+      winner: "Beta",
+      rows: [["Beta", 6, 0, 2], ["Alpha", 6, 2, 3], ["Gamma", 5, 1, 3]],
+    });
+  });
+
+  it("then goes by 1st places, then by who was nominated first", async () => {
+    // Beta was nominated first, but Alpha has a 1st place.
+    const { rows } = await count(["Beta", "Alpha", "Gamma"], [["Alpha", "Beta", "Gamma"], ["Gamma", "Beta", "Alpha"], ["Gamma"]]);
+    expect(rows).toEqual([["Gamma", 7, 2, 3], ["Alpha", 4, 1, 3], ["Beta", 4, 0, 3]]);
+    expect(await count(["Gamma", "Alpha"], [["Alpha", "Gamma"], ["Gamma", "Alpha"]])).toEqual({
+      winner: "Gamma",
+      rows: [["Gamma", 3, 1, 2], ["Alpha", 3, 1, 2]],
+    });
+  });
+
+  it("leaves the winner of a round that has closed on top", async () => {
+    const old = (round: string) => db.admin("update public.book_rounds set winner_book_id = $2 where id = $1", [round, books.Alpha]);
+    expect(await count(["Alpha", "Beta", "Gamma"], [["Alpha", "Beta", "Gamma"], ["Gamma", "Beta", "Alpha"]], old)).toEqual({
+      winner: "Alpha",
+      rows: [["Alpha", 4, 1, 3], ["Beta", 4, 0, 2], ["Gamma", 4, 1, 3]],
+    });
+  });
+});
+
 describe("moving a round on", () => {
   const start = async (titles: string[]) => {
     const [round] = await db.as(owner, (q) =>

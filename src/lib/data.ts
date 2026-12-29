@@ -943,6 +943,8 @@ export interface RoundResult {
   points: number;
   first_place: number;
   ballots: number;
+  /** The worst place a ballot gave it; left off a ballot is last on it. */
+  lowest_place: number;
 }
 
 export interface RoundDetail {
@@ -1025,6 +1027,7 @@ export async function getRoundDetail(round: RoundRow): Promise<RoundDetail | nul
       points: Number(r.points),
       first_place: Number(r.first_place),
       ballots: Number(r.ballots),
+      lowest_place: Number(r.lowest_place),
     })),
   };
 }

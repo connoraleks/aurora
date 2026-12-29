@@ -755,11 +755,15 @@ enum ShowcaseFixtures {
             return 2
         case "round_results":
             if Showcase.homeState.contains("winner") {
-                return [(561, ember, 10, 2), (562, salt, 8, 1), (563, orchard, 6, 1)].map { n, b, points, first in
-                    ["nomination_id": s(id(n)), "book_id": s(b), "points": points, "first_place": first, "ballots": 4] as [String: Any]
+                // `tied`: two books with as many points, for the line that says what decided it.
+                let counts = Showcase.homeState.contains("tied")
+                    ? [(561, ember, 9, 1, 2), (562, salt, 9, 2, 3), (563, orchard, 6, 1, 3)]
+                    : [(561, ember, 10, 2, 2), (562, salt, 8, 1, 3), (563, orchard, 6, 1, 3)]
+                return counts.map { n, b, points, first, lowest in
+                    ["nomination_id": s(id(n)), "book_id": s(b), "points": points, "first_place": first, "ballots": 4, "lowest_place": lowest] as [String: Any]
                 }
             }
-            return [["nomination_id": s(id(568)), "book_id": s(rivers), "points": 0, "first_place": 0, "ballots": 0]]
+            return [["nomination_id": s(id(568)), "book_id": s(rivers), "points": 0, "first_place": 0, "ballots": 0, "lowest_place": 0]]
         case "club_showing":
             // What the club would show: the round's books, or Up next with `novote`. Only an admin
             // (`clubadmin`) may share it.

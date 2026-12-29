@@ -1,3 +1,4 @@
+import { ordinal } from "./competition";
 import { counted, firstName, listed } from "./words";
 
 /**
@@ -160,6 +161,31 @@ export function winnerTitle(title: string, { ballots, place }: { ballots: number
 
 /** "13 points, 3 first places" */
 export const pointsLine = (points: number, firsts: number): string => counted(points, "point") + (firsts > 0 ? `, ${counted(firsts, "first place")}` : "");
+
+/** What a tie is decided by (`round_results()` in the database puts the books in this order). */
+export interface TiedBook {
+  title: string;
+  points: number;
+  /** The worst place a ballot gave it. */
+  lowest: number;
+  firsts: number;
+}
+
+/**
+ * Why the winner is over a book with as many points; nothing when there is none. It names what
+ * decided it, so a vote from before the lowest ranking counted still says what it went by.
+ */
+export function tieLine(results: readonly TiedBook[]): string | null {
+  const [won, next] = results;
+  if (!won || !next || won.points === 0 || won.points !== next.points) return null;
+  const why =
+    won.lowest < next.lowest
+      ? `because nobody ranked it lower than ${ordinal(won.lowest)}`
+      : won.firsts > next.firsts
+        ? "with more 1st places"
+        : "because it was nominated first";
+  return `${won.title} and ${next.title} tied on points. ${won.title} won ${why}.`;
+}
 
 /**
  * The ballot as it shows: the order this device kept, or else the one sent (none before a first

@@ -198,6 +198,26 @@ enum BookVote {
         Words.counted(points, "point") + (firsts > 0 ? ", \(Words.counted(firsts, "first place"))" : "")
     }
 
+    /// What a tie is decided by (`round_results()` in the database puts the books in this order).
+    struct TiedBook {
+        let title: String
+        let points: Int
+        /// The worst place a ballot gave it.
+        let lowest: Int
+        let firsts: Int
+    }
+
+    /// Why the winner is over a book with as many points; nil when there is none. It names what
+    /// decided it, so a vote from before the lowest ranking counted still says what it went by.
+    static func tieLine(_ results: [TiedBook]) -> String? {
+        guard results.count > 1 else { return nil }
+        let won = results[0], next = results[1]
+        guard won.points > 0, won.points == next.points else { return nil }
+        let why = won.lowest < next.lowest ? "because nobody ranked it lower than \(Competition.ordinal(won.lowest))"
+            : won.firsts > next.firsts ? "with more 1st places" : "because it was nominated first"
+        return "\(won.title) and \(next.title) tied on points. \(won.title) won \(why)."
+    }
+
     private static func called(_ member: Member, me: UUID?) -> String { member.id == me ? "you" : Words.firstName(member.name) }
     private static func sentenceStart(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 }
