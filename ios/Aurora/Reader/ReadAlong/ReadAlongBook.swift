@@ -26,7 +26,7 @@ enum ReadAlongBook {
     }
 
     /// The language to listen for, told from the book's own text. What the file says about itself
-    /// can be missing, misspelled or simply wrong: Connor's copy of Stoner, in English, stopped
+    /// can be missing or simply wrong: a copy of Stoner in English, labeled Russian, stopped
     /// Listening before a word was played (2026-12-29).
     static func language(of document: EPUBDocument) async -> String? {
         await Task.detached(priority: .userInitiated) {
