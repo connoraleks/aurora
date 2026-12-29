@@ -67,6 +67,16 @@ class SealedSessionTest {
         assertFalse(first.contentEquals(file.readBytes()))
     }
 
+    @Test fun `on a phone with no room left you stay signed in until the app is closed`() = runTest {
+        sessions().saveSession(session.copy(refreshToken = "used up"))
+        file.resolveSibling("session.new").mkdir() // so nothing new can be written there
+        val now = sessions()
+        now.saveSession(session)
+        assertEquals(Stored.Session(session), now.stored.value)
+        // The older one no longer works, so it doesn't wait there to fail.
+        assertSignedOut(sessions())
+    }
+
     @Test fun `a file changed by one byte is signed out, and deleted`() = runTest {
         sessions().saveSession(session)
         file.writeBytes(file.readBytes().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() })

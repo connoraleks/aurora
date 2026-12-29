@@ -1,7 +1,11 @@
 package live.bookworms.app.design
 
 import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
@@ -27,6 +31,7 @@ private val ways = listOf(
  * [covers] are the ones a theme glows with. Those are drawn without the page's glow, which makes a picture ten times as heavy; [glow] keeps it
  * for the few that are about it. With `PICTURES_TO=<folder>` they go there instead, twice as sharp and all with it, for looking at.
  */
+@OptIn(ExperimentalTestApi::class)
 fun picture(name: String, look: Look = Look(), theme: PageTheme? = null, glow: Boolean = false, covers: List<Bitmap> = emptyList(), content: @Composable () -> Unit) {
     val elsewhere = System.getenv("PICTURES_TO")
     val worn = if (glow || elsewhere != null) look else look.copy(backdropStyle = "plain")
@@ -36,11 +41,14 @@ fun picture(name: String, look: Look = Look(), theme: PageTheme? = null, glow: B
         RuntimeEnvironment.setQualifiers("w${w}dp-h${h}dp-$turned-${if (elsewhere == null) "mdpi" else "xhdpi"}")
         RuntimeEnvironment.setFontScale(way.text)
         val file = "$name-${way.size}-${way.theme}${if (way.text == 1f) "" else "-large"}.png"
-        captureRoboImage(
-            File(elsewhere ?: "src/test/pictures", file).path,
-            roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.001f)),
-        ) {
-            BookWormsTheme(worn.copy(theme = way.theme), theme, covers.takeIf { it.isNotEmpty() }?.let { GlowArt.of(it, w.toInt(), h.toInt()) }, content)
+        runAndroidComposeUiTest<ComponentActivity> {
+            setContent { BookWormsTheme(worn.copy(theme = way.theme), theme, covers.takeIf { it.isNotEmpty() }?.let { GlowArt.of(it, w.toInt(), h.toInt()) }, content) }
+            // A box that takes the cursor has it by now. Without the wait that was a matter of luck.
+            waitForIdle()
+            onRoot().captureRoboImage(
+                File(elsewhere ?: "src/test/pictures", file).path,
+                roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.001f)),
+            )
         }
     }
     RuntimeEnvironment.setFontScale(1f)

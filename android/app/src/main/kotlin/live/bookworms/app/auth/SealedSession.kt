@@ -56,13 +56,21 @@ class PhoneKeys(private val name: String = "sign-in") : Keys {
 class SealedFile(private val file: File, private val keys: Keys) {
     private val lock = Mutex()
 
-    suspend fun write(text: String) = locked {
-        val cipher = Cipher.getInstance(AES)
-        cipher.init(Cipher.ENCRYPT_MODE, keys.find() ?: keys.make())
-        file.parentFile?.mkdirs()
-        val fresh = File(file.path + ".new")
-        fresh.writeBytes(cipher.iv + cipher.doFinal(text.encodeToByteArray()))
-        check(fresh.renameTo(file)) { "The sign-in couldn't be saved" }
+    /**
+     * False when it can't be kept (a full phone, a key store in trouble), and then nothing older is
+     * left in its place. Never throws: Supabase's library calls this where nobody would catch it.
+     */
+    suspend fun write(text: String): Boolean = locked {
+        val saved = runCatching {
+            val cipher = Cipher.getInstance(AES)
+            cipher.init(Cipher.ENCRYPT_MODE, keys.find() ?: keys.make())
+            file.parentFile?.mkdirs()
+            val fresh = File(file.path + ".new")
+            fresh.writeBytes(cipher.iv + cipher.doFinal(text.encodeToByteArray()))
+            fresh.renameTo(file)
+        }.getOrDefault(false)
+        if (!saved) file.delete()
+        saved
     }
 
     suspend fun read(): String? = locked {
@@ -105,6 +113,7 @@ class SealedSession(private val file: SealedFile) : SessionManager {
     private val known = MutableStateFlow<Stored>(Stored.Unread)
     val stored: StateFlow<Stored> = known.asStateFlow()
 
+    /** Not kept only means signing in again after the app is closed. */
     override suspend fun saveSession(session: UserSession) {
         file.write(json.encodeToString(session))
         known.value = Stored.Session(session)
@@ -140,8 +149,7 @@ class SealedVerifier(private val file: SealedFile) : CodeVerifierCache {
     }
 
     override suspend fun saveCodeVerifier(codeVerifier: String) {
-        file.write(codeVerifier)
-        onDisk.value = true
+        onDisk.value = file.write(codeVerifier)
     }
 
     override suspend fun loadCodeVerifier(): String? = file.read()
