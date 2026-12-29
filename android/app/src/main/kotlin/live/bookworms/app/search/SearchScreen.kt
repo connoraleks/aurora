@@ -259,7 +259,7 @@ private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () ->
     SearchScope.All -> if (recent.isEmpty()) {
         Hint("Find books, authors and comics, and your own books.")
     } else {
-        TitledCard("Recent", end = { CardAction("Clear", forget) }) {
+        TitledCard("Recent", end = { CardAction("Clear", onClick = forget) }) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (words in recent) SmallPill(words, { pick(words) }, says = "Search for $words again")
             }
@@ -268,7 +268,7 @@ private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () ->
 }
 
 @Composable
-private fun ByHand(open: () -> Unit) = CardAction("Can't find it? Add it by hand", open)
+private fun ByHand(open: () -> Unit) = CardAction("Can't find it? Add it by hand", onClick = open)
 
 @Composable
 private fun Results(

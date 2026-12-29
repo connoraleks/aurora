@@ -71,24 +71,6 @@ object Discovery {
         Length("medium", "Medium", "250 to 450 pages"),
         Length("long", "Long", "450+ pages"),
     )
-
-    /** [item] back where it stood in [before], in the rows as they are [now]: others may have gone, or come, since. */
-    fun puttingBack(item: Suggestion, now: List<SuggestionRow>, before: List<SuggestionRow>): List<SuggestionRow> {
-        val rows = now.toMutableList()
-        before.forEachIndexed { place, row ->
-            val spot = row.items.indexOfFirst { it.key == item.key }
-            if (spot < 0) return@forEachIndexed
-            val at = rows.indexOfFirst { it.key == row.key }
-            if (at < 0) {
-                // It was the last one in its row.
-                rows.add(minOf(place, rows.size), row.copy(items = listOf(item)))
-            } else if (rows[at].items.none { it.key == item.key }) {
-                val items = rows[at].items
-                rows[at] = rows[at].copy(items = items.take(spot) + item + items.drop(spot))
-            }
-        }
-        return rows
-    }
 }
 
 /** src/domain/awards.ts */

@@ -54,6 +54,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import live.bookworms.app.R
 import live.bookworms.app.data.GlowBook
+import live.bookworms.app.data.MoreLike
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.Choice
@@ -74,6 +75,7 @@ import live.bookworms.app.log.LogSheet
 import live.bookworms.app.log.Timed
 import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.ChaptersKey
+import live.bookworms.app.shell.DiscoverKey
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.timer.TimerModel
@@ -103,11 +105,12 @@ private class Doing(private val scope: CoroutineScope, private val say: (String)
 
 /**
  * A book: what it is, where you are with it, what it's about, and your copy's switches. [leave]
- * closes the page because the book left your library, and [back] because you want to.
+ * closes the page because the book left your library, and [back] because you want to. Books [alike]
+ * stand at its foot.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: TimerModel, open: (OpenedPage) -> Unit, back: () -> Unit, leave: () -> Unit) {
+fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: TimerModel, open: (OpenedPage) -> Unit, back: () -> Unit, leave: () -> Unit, alike: @Composable (MoreLike) -> Unit = {}) {
     val now by model.state.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.shown() } }
@@ -173,7 +176,11 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                             BookState.Page.Loading -> CircularProgressIndicator(Modifier.padding(top = 60.dp).size(32.dp).semantics { contentDescription = "Looking for it in your library" }, color = Theme.colors.inkMuted)
                             BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
                             BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
-                            BookState.Page.Shown -> Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, timer, doing, add, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }) { scope.launch { model.reload() } }
+                            BookState.Page.Shown -> Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
+                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, timer, doing, add, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }) { scope.launch { model.reload() } }
+                                // Comics have their series.
+                                if (state.title.isNotEmpty() && state.comicKind == null) alike(MoreLike(state.title, state.authors, model.bookId))
+                            }
                         }
                     }
                 }
@@ -212,7 +219,7 @@ private val BAR = 56.dp
 @Composable
 private fun Cards(
     state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
-    actions: BookActions, timer: TimerModel, doing: Doing, add: @Composable () -> Unit, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, again: () -> Unit,
+    actions: BookActions, timer: TimerModel, doing: Doing, add: @Composable () -> Unit, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, again: () -> Unit,
 ) {
     var summary by rememberSaveable { mutableStateOf(false) }
     var readers by rememberSaveable { mutableStateOf(false) }
@@ -233,7 +240,7 @@ private fun Cards(
         }
     }
 
-    val hero = @Composable { BookHero(state, wide = layout == BookPageLayout.TwoCards, onRating = ::showReaders, author) }
+    val hero = @Composable { BookHero(state, wide = layout == BookPageLayout.TwoCards, onRating = ::showReaders, author, genre) }
     val standing = @Composable {
         state.copy?.let { copy ->
             StateCard(

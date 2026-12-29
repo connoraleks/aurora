@@ -58,6 +58,15 @@ import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.page
+import live.bookworms.app.discover.DiscoverModel
+import live.bookworms.app.discover.DiscoverPage
+import live.bookworms.app.discover.Dismissals
+import live.bookworms.app.discover.MoreLikeModel
+import live.bookworms.app.discover.MoreLikePage
+import live.bookworms.app.discover.MoreLikeThis
+import live.bookworms.app.discover.SeenSuggestions
+import live.bookworms.app.discover.SuggestionDoors
+import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.home.HomeScreen
@@ -72,6 +81,7 @@ import live.bookworms.app.search.SearchScreen
 import live.bookworms.app.timer.StoppedLog
 import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
+import live.bookworms.rules.SearchPlace
 
 /** From this wide the tabs stand at the side: an open foldable, a tablet, a phone on its side. */
 private val Wide = 600.dp
@@ -91,6 +101,10 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
     val adding = viewModel(account) { Adding(backend, shelf, actions) }
+    val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
+    val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, SeenSuggestions(copies, account.userId), actions.notes) }
+    val discover = viewModel(account) { DiscoverModel(backend, parts) }
+    val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find)
     val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
     val life = LocalLifecycleOwner.current
@@ -118,20 +132,27 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         CompositionLocalProvider(LocalPageRoom provides room) {
             Pages(account, places, first = { tab ->
                 when (tab) {
-                    Tab.Home -> HomeScreen(shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, places.toTop, now) { places.open(BookKey(it)) }
-                    Tab.Library -> LibraryScreen(shelf, places.toTop) { places.open(BookKey(it)) }
+                    Tab.Home -> HomeScreen(shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, places::find, places.toTop, now) { places.open(BookKey(it)) }
+                    Tab.Library -> LibraryScreen(
+                        shelf, places.discovering, places::turn, places::find, places.toTop,
+                        discover = { list, head -> DiscoverPage(discover, suggested, null, list, head) },
+                    ) { places.open(BookKey(it)) }
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
-                        SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = {}, issue = {}, place = {}),
+                        SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = {}, issue = {}, place = { if (it == SearchPlace.Discover) places.discover() }),
                         places.toTop, places.finding, places::found,
                     )
                     Tab.You -> YouPage(you, account.email, signOut)
                 }
             }) { opened ->
                 when (opened) {
-                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, adding, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) })
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, adding, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) }) { like ->
+                        MoreLikeThis(viewModel(key = "alike") { MoreLikeModel(backend, parts, like) }, suggested)
+                    }
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
+                    is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() })
+                    is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
                 }
             }

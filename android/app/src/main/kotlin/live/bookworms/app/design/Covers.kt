@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -74,29 +75,33 @@ fun CoverMark(@DrawableRes icon: Int, modifier: Modifier = Modifier) =
         Icon(painterResource(icon), null, Modifier.size(16.dp), tint = Theme.colors.accentInk)
     }
 
-/** A plus on a cover's corner that adds the book. It takes a finger all around it. */
+/** A plus on a cover's corner that adds the book. */
 @Composable
-fun CoverPlus(says: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
+fun CoverPlus(says: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = CoverRound(R.drawable.plus, says, onClick, modifier, busy, enabled)
+
+/** A small round button on a cover's corner. It takes a finger all around it. */
+@Composable
+fun CoverRound(@DrawableRes icon: Int, says: String, onClick: () -> Unit, modifier: Modifier = Modifier, busy: Boolean = false, enabled: Boolean = true) = Box(
     modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick).semantics { contentDescription = says },
     contentAlignment = Alignment.Center,
 ) {
     OnCard {
         Box(Modifier.size(32.dp).background(Theme.card.surfaceRaised, CircleShape).border(1.dp, Theme.card.lineStrong, CircleShape), contentAlignment = Alignment.Center) {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Theme.colors.ink, strokeWidth = 2.dp)
-            else Icon(painterResource(R.drawable.plus), null, Modifier.size(20.dp), tint = Theme.colors.ink)
+            else Icon(painterResource(icon), null, Modifier.size(20.dp), tint = Theme.colors.ink)
         }
     }
 }
 
-/** A cover to tap, and what belongs to it. TalkBack [says] it all at once. */
+/** A cover to tap, and what belongs to it. TalkBack [says] it all at once. [hold]ing it does something else, which a button of its own does too. */
 @Composable
-fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, hold: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val touches = remember { MutableInteractionSource() }
     val pressed by touches.collectIsPressedAsState()
     val focused by touches.collectIsFocusedAsState()
     Column(
         modifier.alpha(if (pressed) 0.7f else 1f).then(if (focused) Modifier.border(3.dp, Theme.colors.focus, CoverShape) else Modifier)
-            .clickable(touches, null, enabled, onClick = open)
+            .combinedClickable(touches, null, enabled, onLongClick = hold, onClick = open)
             .clearAndSetSemantics {
                 contentDescription = says
                 role = Role.Button

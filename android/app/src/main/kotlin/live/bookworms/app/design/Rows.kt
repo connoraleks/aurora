@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,9 +55,11 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -66,6 +69,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Locale
 import kotlinx.coroutines.flow.map
 import live.bookworms.app.R
 
@@ -73,6 +78,11 @@ import live.bookworms.app.R
 @Composable
 fun TextIcon(@DrawableRes icon: Int, size: Dp, tint: Color, modifier: Modifier = Modifier) =
     Icon(painterResource(icon), null, modifier.size(size * LocalDensity.current.fontScale.coerceIn(1f, 2f)), tint = tint)
+
+/** Small capitals over what they name. */
+@Composable
+fun Overline(words: String, color: Color = Theme.colors.inkMuted) =
+    Text(words.uppercase(Locale.US), color = color, style = Theme.footnote.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp))
 
 @Composable
 fun RowDivider(modifier: Modifier = Modifier) = HorizontalDivider(modifier, 1.dp, Theme.colors.line)
@@ -149,9 +159,9 @@ fun RoundButton(@DrawableRes icon: Int, name: String, onClick: () -> Unit, modif
     ) { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
 }
 
-/** A small pill in a card. It takes a finger above and below what shows of it. [says] is for TalkBack when the words alone don't tell, and one that stays pressed is [on] or not. */
+/** A small pill in a card. It takes a finger above and below what shows of it. [says] is for TalkBack when the words alone don't tell, and one that stays pressed is [on] or not. A [strong] one is filled: what most will want, or what's picked. */
 @Composable
-fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, @DrawableRes after: Int? = null, says: String? = null, enabled: Boolean = true, on: Boolean? = null) {
+fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, @DrawableRes after: Int? = null, says: String? = null, enabled: Boolean = true, on: Boolean? = null, strong: Boolean = false) {
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
     Box(
@@ -165,14 +175,15 @@ fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         contentAlignment = Alignment.Center,
     ) {
         OnCard {
+            val ink = if (strong) Theme.colors.primaryInk else Theme.colors.ink
             Row(
-                Modifier.seen().clip(CircleShape).background(Theme.card.surface).border(if (focused) 3.dp else 1.dp, if (focused) Theme.colors.focus else Theme.card.line, CircleShape)
+                Modifier.seen().clip(CircleShape).background(if (strong) Theme.colors.primary else Theme.card.surface).border(if (focused) 3.dp else 1.dp, if (focused) Theme.colors.focus else Theme.card.line, CircleShape)
                     .indication(touches, ripple()).alpha(if (enabled) 1f else 0.7f).padding(horizontal = 14.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (icon != null) TextIcon(icon, 16.dp, Theme.colors.ink)
-                Text(label, Modifier.weight(1f, fill = false), color = Theme.colors.ink, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
-                if (after != null) TextIcon(after, 16.dp, Theme.colors.ink)
+                if (icon != null) TextIcon(icon, 16.dp, ink)
+                Text(label, Modifier.weight(1f, fill = false), color = ink, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
+                if (after != null) TextIcon(after, 16.dp, ink)
             }
         }
     }
@@ -247,8 +258,8 @@ fun SwitchRow(label: String, note: String?, on: Boolean, change: (Boolean) -> Un
     }
 }
 
-/** One thing a menu offers. [apart] draws a line over it. */
-class Choice(val label: String, @param:DrawableRes val icon: Int? = null, val danger: Boolean = false, val apart: Boolean = false, val pick: () -> Unit)
+/** One thing a menu offers. [apart] draws a line over it, and [under] is what it and those after it are about. */
+class Choice(val label: String, @param:DrawableRes val icon: Int? = null, val danger: Boolean = false, val apart: Boolean = false, val under: String? = null, val pick: () -> Unit)
 
 /** The menu that opens from what it stands in a Box with. It closes before the pick is carried out. */
 @Composable
@@ -257,6 +268,7 @@ fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard
         for (choice in choices) {
             val ink = if (choice.danger) Theme.colors.danger else Theme.colors.ink
             if (choice.apart) RowDivider(Modifier.padding(vertical = 4.dp))
+            if (choice.under != null) Text(choice.under, Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 4.dp).semantics { heading() }, color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
             DropdownMenuItem(
                 { Text(choice.label, color = ink, style = Theme.body) },
                 {
@@ -312,11 +324,23 @@ fun OpenRow(title: String, facts: List<String>, open: () -> Unit, modifier: Modi
 
 /** Leads to the rest of a card's list. */
 @Composable
-fun CardAction(label: String, onClick: () -> Unit) = TextButton(label, onClick, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+fun CardAction(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = TextButton(label, onClick, modifier, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
 
 /** What a page or a card says when it has nothing else to show, or has yet to be asked. */
 @Composable
 fun Hint(words: String, modifier: Modifier = Modifier) = Text(words, modifier, color = Theme.colors.inkMuted, style = Theme.callout)
+
+/** A list with nothing in it: why, what would help, and the way there. */
+@Composable
+fun EmptyNote(title: String, detail: String, actions: @Composable () -> Unit = {}) = GlassPanel(Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = Theme.display(20))
+            Hint(detail)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { actions() }
+    }
+}
 
 /** Something is on its way. */
 @Composable

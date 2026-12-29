@@ -12,6 +12,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import live.bookworms.app.data.MoreLike
 import live.bookworms.rules.Author
 
 enum class Tab { Home, Library, Social, You, Search }
@@ -42,6 +43,20 @@ data class AuthorKey(val name: String, val openLibraryKey: String? = null, val y
     constructor(author: Author) : this(author.name, author.openLibraryKey, author.years, author.photoUrl)
 }
 
+/** Discover narrowed to a [genre], from a book that has it. */
+@Serializable
+@SerialName("discover")
+data class DiscoverKey(val genre: String) : OpenedPage
+
+/** Books like one. It isn't gone with your copy of it. */
+@Serializable
+@SerialName("more like")
+data class MoreLikeKey(val title: String, val authors: List<String>, val likeId: String? = null, val openLibraryId: String? = null) : OpenedPage {
+    constructor(like: MoreLike) : this(like.title, like.authors, like.bookId, like.openLibraryId)
+
+    val like get() = MoreLike(title, authors, likeId, openLibraryId)
+}
+
 /**
  * Where you are in the app: the open tab, and the pages opened on each. They come back after the
  * phone closed the app, for the account that was on them and nobody else.
@@ -56,6 +71,10 @@ class Places {
 
     /** Search was opened to find a book to add, and hasn't begun yet. */
     var finding by mutableStateOf(false)
+        private set
+
+    /** The Library is open at Discover, not at your own books. */
+    var discovering by mutableStateOf(false)
         private set
 
     /** The tab that sent you to Search. */
@@ -100,6 +119,19 @@ class Places {
         finding = false
     }
 
+    /** The Library's other half. */
+    fun turn(discovering: Boolean) {
+        this.discovering = discovering
+    }
+
+    /** To the Library, at Discover. */
+    fun discover() {
+        tab = Tab.Library
+        from = null
+        toFirstPage(tab)
+        discovering = true
+    }
+
     /** A book left your library, and its pages go wherever they're open. */
     fun leave(bookId: String) = Tab.entries.forEach { tab -> stack(tab).removeAll { it is OpenedPage && it.bookId == bookId } }
 
@@ -128,6 +160,7 @@ class Places {
         tab = Tab.Home
         from = null
         finding = false
+        discovering = false
         Tab.entries.forEach(::toFirstPage)
     }
 
@@ -137,6 +170,7 @@ class Places {
         putString(OWNER, owner)
         putString(TAB, tab.name)
         putString(FROM, from?.name)
+        putBoolean(DISCOVERING, discovering)
         for (tab in Tab.entries) {
             putStringArrayList(PAGES + tab.name, ArrayList(stack(tab).filterIsInstance<OpenedPage>().map { Json.encodeToString(it) }))
         }
@@ -146,12 +180,14 @@ class Places {
         private const val OWNER = "owner"
         private const val TAB = "tab"
         private const val FROM = "from"
+        private const val DISCOVERING = "discovering"
         private const val PAGES = "pages "
 
         fun of(saved: Bundle?) = Places().apply {
             owner = saved?.getString(OWNER)
             tab = Tab.entries.find { it.name == saved?.getString(TAB) } ?: Tab.Home
             from = Tab.entries.find { it.name == saved?.getString(FROM) }
+            discovering = saved?.getBoolean(DISCOVERING) == true
             for (tab in Tab.entries) stack(tab) += saved?.getStringArrayList(PAGES + tab.name).orEmpty().mapNotNull(::page)
         }
 

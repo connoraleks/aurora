@@ -1,14 +1,19 @@
 package live.bookworms.app.library
 
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -36,6 +41,7 @@ import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.app.shell.LongPage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -55,10 +61,13 @@ class LibraryScreenTest {
     private val opened = mutableListOf<String>()
     private val toTop = mutableIntStateOf(0)
 
+    private var discovering by mutableStateOf(false)
+    private var finds = 0
+
     private fun show() {
         val model = ShelfModel(service, copies, ME)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, toTop.intValue, opened::add) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, discovering, { discovering = it }, { finds++ }, toTop.intValue, { list, head -> LongPage(null, list = list) { item("head") { head() }; item("rows") { Text("Books for you") } } }, opened::add) } }
         }
     }
 
@@ -192,10 +201,24 @@ class LibraryScreenTest {
         page.onNodeWithText("Your library is empty.").assertDoesNotExist()
     }
 
-    @Test fun `an empty library says where books come from`() {
+    @Test fun `an empty library says so, and leads to Search`() {
         show()
         appears("Your library is empty.")
-        page.onNodeWithText("Books you add on the website or iPhone app show up here.").assertIsDisplayed()
+        page.onNodeWithText("Add a book").performClick()
+        page.onNodeWithContentDescription("Add a book").performClick()
+        assertEquals(2, finds)
+    }
+
+    @Test fun `Discover is its other half, under the same head`() {
+        service.books = listOf(row("Emma", author = null))
+        show()
+        appears("1 book")
+        page.onNodeWithText("Discover").performClick()
+        appears("Books for you")
+        heading("Library").assertIsDisplayed()
+        page.onNodeWithText("Discover").assertIsSelected()
+        page.onNodeWithText("My books").performClick()
+        appears("1 book")
     }
 
     @Test fun `pulling down asks again`() {

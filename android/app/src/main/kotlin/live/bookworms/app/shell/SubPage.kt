@@ -3,8 +3,10 @@ package live.bookworms.app.shell
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +15,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,38 +47,17 @@ import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.page
 
-/**
- * A page that lies on a tab's first one: a round way back, its [title] between that and what stands
- * at the [end], and its [content] in a column down the middle. With [again] it can be pulled down.
- */
+/** How a page of its own is held up: its [page], pulled down to ask [again], and the buttons that stay while it moves. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SubPage(
-    back: () -> Unit, title: String? = null, width: Dp = 640.dp, scroll: ScrollState = rememberScrollState(),
-    again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
-) {
+private fun Frame(back: (() -> Unit)?, again: (suspend () -> Unit)?, end: (@Composable () -> Unit)?, page: @Composable () -> Unit) {
     val room = LocalPageRoom.current
     val direction = LocalLayoutDirection.current
-    val left = room.calculateStartPadding(direction)
-    val right = room.calculateEndPadding(direction)
     val top = room.calculateTopPadding()
     val scope = rememberCoroutineScope()
     var asked by remember { mutableStateOf(false) }
-    val page = @Composable {
-        Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier.padding(start = left, end = right, top = top + 4.dp, bottom = room.calculateBottomPadding() + 40.dp).widthIn(max = width).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                // The title moves with the page, and the buttons stay.
-                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 60.dp), contentAlignment = Alignment.Center) {
-                    if (title != null) Text(title, Modifier.semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(18, most = 1.3f))
-                }
-                content()
-            }
-        }
-    }
-    Box(Modifier.page()) {
+    // A tab's own first page lies on what's drawn there already.
+    Box(if (back == null) Modifier.fillMaxSize() else Modifier.page()) {
         if (again == null) {
             page()
         } else {
@@ -95,7 +80,62 @@ internal fun SubPage(
                 },
             ) { page() }
         }
-        RoundButton(R.drawable.back, "Back", back, Modifier.align(Alignment.TopStart).padding(start = left, top = top + 4.dp))
-        if (end != null) Box(Modifier.align(Alignment.TopEnd).padding(end = right, top = top + 4.dp)) { end() }
+        if (back != null) RoundButton(R.drawable.back, "Back", back, Modifier.align(Alignment.TopStart).padding(start = room.calculateStartPadding(direction), top = top + 4.dp))
+        if (end != null) Box(Modifier.align(Alignment.TopEnd).padding(end = room.calculateEndPadding(direction), top = top + 4.dp)) { end() }
+    }
+}
+
+/** The title moves with the page, and the buttons beside it stay. */
+@Composable
+private fun PageName(title: String?) = Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 60.dp), contentAlignment = Alignment.Center) {
+    if (title != null) Text(title, Modifier.semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(18, most = 1.3f))
+}
+
+/**
+ * A page that lies on a tab's first one: a round way back, its [title] between that and what stands
+ * at the [end], and its [content] in a column down the middle. With [again] it can be pulled down.
+ */
+@Composable
+internal fun SubPage(
+    back: () -> Unit, title: String? = null, width: Dp = 640.dp, scroll: ScrollState = rememberScrollState(),
+    again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+) = Frame(back, again, end) {
+    val room = LocalPageRoom.current
+    val direction = LocalLayoutDirection.current
+    Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.padding(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction), top = room.calculateTopPadding() + 4.dp, bottom = room.calculateBottomPadding() + 40.dp).widthIn(max = width).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            PageName(title)
+            content()
+        }
+    }
+}
+
+/**
+ * The same for a long page, whose parts come as they're scrolled to. They're told how wide it is.
+ * Without a way [back] it's a tab's own first page, and brings its title itself.
+ */
+@Composable
+internal fun LongPage(
+    back: (() -> Unit)?, title: String? = null, width: Dp = 900.dp, list: LazyListState = rememberLazyListState(),
+    again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, content: LazyListScope.(width: Dp) -> Unit,
+) = Frame(back, again, end) {
+    val room = LocalPageRoom.current
+    val direction = LocalLayoutDirection.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val start = room.calculateStartPadding(direction)
+        val end = room.calculateEndPadding(direction)
+        val across = minOf(maxWidth - start - end, width)
+        val side = (maxWidth - start - end - across) / 2
+        LazyColumn(
+            Modifier.fillMaxSize(), list,
+            PaddingValues(start = start + side, end = end + side, top = room.calculateTopPadding() + if (back == null) 20.dp else 4.dp, bottom = room.calculateBottomPadding() + 40.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            if (back != null) item("title") { PageName(title) }
+            content(across)
+        }
     }
 }

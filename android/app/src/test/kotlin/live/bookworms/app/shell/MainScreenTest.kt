@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 import java.time.LocalDateTime
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -41,6 +42,8 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Suggestion
+import live.bookworms.rules.SuggestionRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -198,6 +201,53 @@ class MainScreenTest {
         assertEquals(BookKey("cat-Emma"), places.stack(Tab.Search).last())
         back()
         page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasSetTextAction() and hasText("emma")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun suggested(title: String, id: String? = null) = Suggestion(title, id, FoundBook(title, authors = listOf("Ana Writer"), openLibraryId = title), "Because")
+
+    @Test fun `Discover in the Library, more like one of its books, and Undo above the tabs`() {
+        service.rows = listOf(SuggestionRow("x", "New for you", items = listOf(suggested("Salt"))))
+        service.alike = listOf(SuggestionRow("y", "More about the sea", items = listOf(suggested("Drift"))))
+        show()
+        tab("Library").performClick()
+        button("Discover").performClick()
+        appears("New for you")
+        page.onNodeWithContentDescription("More options for Salt").performClick()
+        button("More like this").performClick()
+        appears("More about the sea")
+        back()
+        appears("New for you")
+        page.onNodeWithContentDescription("More options for Salt").performClick()
+        button("Not now").performClick()
+        appears("Undo")
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("New for you")).fetchSemanticsNodes().isEmpty() }
+        button("Undo").performClick()
+        appears("New for you")
+    }
+
+    @Test fun `a book's genres lead to Discover, and more like it stand at its foot`() {
+        service.alike = listOf(SuggestionRow("y", "More about the sea", items = listOf(suggested("Drift"))))
+        service.details = BookDetails(genres = listOf(BookDetails.Genre("fantasy", "Fantasy")))
+        openPiranesi()
+        appears("More like this")
+        assertTrue("moreLike Piranesi" in service.asked)
+        button("Fantasy").performScrollTo().performClick()
+        appears("Tune your picks")
+        page.onNodeWithContentDescription("Remove filter: Fantasy").assertIsDisplayed()
+        assertEquals(DiscoverKey("fantasy"), places.stack(Tab.Library).last())
+        back()
+        appears("I finished it")
+    }
+
+    @Test fun `Search's way to Discover`() {
+        service.rows = listOf(SuggestionRow("x", "New for you", items = listOf(suggested("Salt"))))
+        show()
+        tab("Search").performClick()
+        page.onNode(hasSetTextAction()).performTextInput("discover")
+        page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasClickAction() and hasText("Discover", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        page.onAllNodes(hasClickAction() and hasText("Discover", substring = true))[0].performClick()
+        appears("New for you")
+        tab("Library").assertIsSelected()
     }
 
     @Test fun `finishing a book can be undone from the note above the tabs`() {

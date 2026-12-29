@@ -66,13 +66,15 @@ class HomeScreenTest {
     private val toTop = mutableIntStateOf(0)
     private var me by mutableStateOf<Me?>(Me("Ana Maria Lopez", "ana"))
 
+    private var finds = 0
+
     private fun show() {
         val shelf = ShelfModel(service, copies, ME)
         val actions = BookActions(service, shelf, Notes()) { "2026-12-29" }
         page.setContent {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
-                    HomeScreen(shelf, me, actions, service::chapters, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) }, opened::add)
+                    HomeScreen(shelf, me, actions, service::chapters, { finds++ }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) }, opened::add)
                 }
             }
         }
@@ -163,13 +165,13 @@ class HomeScreenTest {
         assertTrue(cover("Circe by Ana Writer").place().height > cover("Dune by Ana Writer").place().height + 10.dp)
     }
 
-    @Test fun `nothing on the go says so, and where books come from`() {
+    @Test fun `nothing on the go says so, and leads to Search`() {
         service.books = listOf(row("Circe", "want_to_read"))
         show()
         appears("NOTHING ON THE GO")
-        appears("Books you add on the website or iPhone app show up here.")
         heading("Up next").assertIsDisplayed()
-        page.onNodeWithText("Add a book").assertDoesNotExist()
+        page.onNodeWithText("Add a book").performClick()
+        assertEquals(1, finds)
     }
 
     @Test fun `with no books at all it says the same`() {

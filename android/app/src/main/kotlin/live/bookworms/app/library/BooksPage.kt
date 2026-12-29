@@ -37,9 +37,6 @@ import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.shell.LocalPageRoom
 
-/** Until books can be added here. */
-internal const val ELSEWHERE = "Books you add on the website or iPhone app show up here."
-
 /**
  * A page of your books. It asks for them each time it comes up, and again when it's pulled down or
  * its [content] says so. `trying` while it asks again.

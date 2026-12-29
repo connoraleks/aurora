@@ -172,6 +172,20 @@ class PlacesTest {
         assertEquals(Home, places.tab)
     }
 
+    @Test fun `Discover is the Library's other half, and stays open`() {
+        assertFalse(places.discovering)
+        places.select(Library)
+        places.open(BookKey("b1"))
+        places.select(Home)
+        places.discover()
+        assertEquals(Library to first(Library), places.tab to places.stack(Library).toList())
+        assertTrue(places.discovering)
+        assertTrue(reopened().apply { restore("ana") }.discovering)
+        assertFalse(reopened().apply { restore("ben") }.discovering)
+        places.turn(discovering = false)
+        assertFalse(places.discovering)
+    }
+
     @Test fun `a removed book's pages go from every tab`() {
         places.open(BookKey("b1"))
         places.open(ChaptersKey("b1"))

@@ -49,31 +49,37 @@ import live.bookworms.rules.Words
 
 /** The cover, and beside it what the book is: its genres, title, authors, year and length, and what readers give it. */
 @Composable
-internal fun BookHero(state: BookState, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, modifier: Modifier = Modifier) {
+internal fun BookHero(state: BookState, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, modifier: Modifier = Modifier) {
     // Large text gets the width of the page, with the cover over it.
     val stacked = Theme.largeText
     val cover = @Composable { BookCover(state.title, state.authors.firstOrNull(), state.coverUrl, Modifier.width(if (wide || stacked) 140.dp else 112.dp)) }
     if (stacked) {
         Column(modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             cover()
-            About(state, wide, onRating, author)
+            About(state, wide, onRating, author, genre)
         }
     } else {
         Row(modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             cover()
-            About(state, wide, onRating, author, Modifier.weight(1f))
+            About(state, wide, onRating, author, genre, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun About(state: BookState, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, modifier: Modifier = Modifier) {
+private fun About(state: BookState, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, modifier: Modifier = Modifier) {
     val colors = Theme.colors
     val details = state.details
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val chips = listOfNotNull(Comics.kindLabel(state.comicKind)) + details?.genres.orEmpty().take(3).map { it.label }
-        if (chips.isNotEmpty()) {
-            FlowRow(Modifier.padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (chip in chips) Tag(chip) }
+        val kind = Comics.kindLabel(state.comicKind)
+        val genres = details?.genres.orEmpty().take(3)
+        if (kind != null || genres.isNotEmpty()) {
+            FlowRow(Modifier.padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (kind != null) Tag(kind)
+                for (one in genres) {
+                    Box(Modifier.reaching().clickable(onClickLabel = "Find more of it", role = Role.Button) { genre(one.slug) }.defaultMinSize(48.dp, 48.dp), contentAlignment = Alignment.Center) { Tag(one.label, Modifier.seen()) }
+                }
+            }
         }
         Text(state.title, Modifier.semantics { heading() }, style = Theme.display(if (wide) 30 else 24))
         if (state.authors.isNotEmpty()) AuthorNames(state.authors, author)
@@ -109,9 +115,9 @@ private fun AuthorNames(authors: List<String>, open: (name: String) -> Unit) = F
 
 /** A genre, or what kind of comic it is. */
 @Composable
-private fun Tag(label: String) = OnCard {
+private fun Tag(label: String, modifier: Modifier = Modifier) = OnCard {
     Text(
-        label, Modifier.background(Theme.card.surface, CircleShape).border(1.dp, Theme.card.line, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+        label, modifier.background(Theme.card.surface, CircleShape).border(1.dp, Theme.card.line, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
         color = Theme.colors.ink, style = Theme.footnote.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
     )
 }
