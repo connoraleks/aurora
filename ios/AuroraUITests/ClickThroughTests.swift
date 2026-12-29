@@ -57,9 +57,16 @@ final class ClickThroughTests: XCTestCase {
         let top = app.buttons["Top Results"].firstMatch
         XCTAssertTrue(top.waitForExistence(timeout: 20), "Back from the series didn't go to the search")
         for _ in 0 ..< 4 where !top.isHittable { app.swipeDown() }
+        // Past the edge a pill lies under the Duo's side column, where it still counts as hittable: go by its place.
         let authors = app.buttons["Authors"].firstMatch
-        for _ in 0 ..< 3 where !authors.isHittable { app.buttons["Series"].firstMatch.swipeLeft() }
-        authors.tap()
+        let edge = series.frame.maxX
+        for _ in 0 ..< 3 where authors.frame.maxX > edge { app.buttons["Series"].firstMatch.swipeLeft() }
+        // A tap on a line that is still gliding only stops it.
+        for _ in 0 ..< 3 where !authors.isSelected {
+            authors.tap()
+            _ = authors.wait(for: \.isSelected, toEqual: true, timeout: 3)
+        }
+        XCTAssertTrue(authors.isSelected, "the Authors pill at \(authors.frame) wasn't picked; the list ends at \(edge)")
         XCTAssertTrue(series.waitForNonExistence(timeout: 20), "the Authors pill still shows a series")
         reach(app.button("Ines Calder"))
     }
