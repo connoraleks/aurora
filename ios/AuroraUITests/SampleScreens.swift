@@ -9,7 +9,7 @@ enum SampleScreens {
         ("home", "Log"), ("library", "All books"), ("social", "Join with a code"), ("friends", "Dana Whitfield"), ("you", "Sam Lee"),
         ("author", "Born 1971"),
         ("book", "Log progress"), ("book-finished", "Write a review"), ("review", "Replies"), ("shelf", "Save a copy"), ("shelf-own", "Who can see it"), ("book-new", "The Tidewater Almanac"), ("book-want", "On your list"),
-        ("search", "The Mapmaker's Daughter"), ("log", "Log progress"), ("reader", "Themes and settings"),
+        ("search", "The Mapmaker's Daughter"), ("log", "Log progress"), ("series", "The Quiet Meridian"), ("reader", "Themes and settings"),
         ("stats", "Stats"), ("history", "Reading history"), ("goals", "Goals"), ("numbers", "Five stars"),
         ("club", "Books in common"), ("discussion", "What did you think?"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),
         ("club-polls", "Snack theme for Thursday?"), ("club-vote", "Pick the next book"), ("club-wishlists", "Club wishlists"), ("club-library", "Free for everyone"),

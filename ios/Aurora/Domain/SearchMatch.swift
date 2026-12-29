@@ -23,19 +23,38 @@ enum SearchMatch {
             .filter { !$0.isEmpty }
     }
 
+    /// `list` with neighbors joined where together they make one of `whole`: "spider", "man" become
+    /// "spiderman" next to someone who typed that. Whole words only, so "theme" doesn't find "The Mexican".
+    private static func joined(_ list: [String], to whole: [String]) -> [String] {
+        var out: [String] = []
+        var at = 0
+        while at < list.count {
+            let run = [3, 2].first { at + $0 <= list.count && whole.contains(list[at ..< at + $0].joined()) } ?? 1
+            out.append(list[at ..< at + run].joined())
+            at += run
+        }
+        return out
+    }
+
     /// 4 = exactly the title, 3 = the title starts with it, 2 = every word starts a word of
     /// the title, 1 = every word starts a word somewhere (title, author, series), 0 = no match.
+    /// Two words count as one when the other side writes them together: "spiderman" is
+    /// "Spider-Man", and the other way around. A title's leading "The" or "A" needn't be typed:
+    /// "hobbit" is The Hobbit.
     static func score(_ query: String, title: String, others: [String?] = []) -> Int {
-        let q = words(query)
-        guard !q.isEmpty else { return 0 }
-        let t = words(title)
+        let typed = words(query)
+        guard !typed.isEmpty else { return 0 }
+        let t = joined(words(title), to: typed)
+        let rest = joined(others.compactMap { $0 }.flatMap(words), to: typed)
+        let q = joined(typed, to: t + rest)
         let joinedQ = q.joined(separator: " ")
-        let joinedT = t.joined(separator: " ")
-        if joinedT == joinedQ { return 4 }
-        if joinedT.hasPrefix(joinedQ) { return 3 }
+        var names = [t.joined(separator: " ")]
+        if t.count > 1, ["the", "a", "an"].contains(t[0]) { names.append(t.dropFirst().joined(separator: " ")) }
+        if names.contains(joinedQ) { return 4 }
+        if names.contains(where: { $0.hasPrefix(joinedQ) }) { return 3 }
         func fits(_ list: [String]) -> Bool { q.allSatisfy { part in list.contains { $0.hasPrefix(part) } } }
         if fits(t) { return 2 }
-        return fits(t + others.compactMap { $0 }.flatMap(words)) ? 1 : 0
+        return fits(t + rest) ? 1 : 0
     }
 
     /// The best `limit` matches, best first; ties keep the order they came in.
@@ -192,16 +211,18 @@ struct AuthorMatch: Identifiable, Equatable {
     }
 }
 
-/// What the Search tab can narrow to (SEARCH_SCOPES on the website). All shows a few of each.
+/// What Search can narrow to (SEARCH_SCOPES on the website). `all` is Top Results: the best of
+/// every kind in one list.
 enum SearchScope: String, CaseIterable, Identifiable {
-    case all, books, authors, comics, people, clubs
+    case all, books, series, comics, authors, people, clubs
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .all: "All"
+        case .all: "Top Results"
         case .books: "Books"
-        case .authors: "Authors"
+        case .series: "Series"
         case .comics: "Comics"
+        case .authors: "Authors"
         case .people: "People"
         case .clubs: "Clubs"
         }

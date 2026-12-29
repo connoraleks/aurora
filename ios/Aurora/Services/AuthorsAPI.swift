@@ -9,6 +9,9 @@ struct AuthorSummary: Codable, Hashable {
     /// The book most people know them for.
     let topWork: String?
     let photoUrl: String?
+    /// How many of the catalog's readers shelved their books, when Search asked: tells a known
+    /// author from a namesake.
+    var reads: Int? = nil
 }
 
 /// Opens an author's page. A name is enough (from a book's page); Search also passes what it

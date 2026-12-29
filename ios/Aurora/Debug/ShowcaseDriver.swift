@@ -267,8 +267,8 @@ enum ShowcaseDriver {
         // A cheer that earns Cheerleader (`-showcaseUnlockAfterCheer`): its card comes up by itself.
         case "cheer-unlock":
             return [.wait(3), .scroll(760, 0.6), .wait(1), .mark("cheer"), .tapFirst(["Applause", "Celebrate", "On fire"]), .waitFor("ACHIEVEMENT UNLOCKED", 5), .wait(4)]
-        // Search (`-showcaseSearch th`), Books only: a book put on Want to read, which then asks
-        // "Reading it now?", and one moved on to Reading now.
+        // Search (`-showcaseSearch th`), in its Books category: a book put on Want to read, which
+        // then asks "Reading it now?", and one moved on to Reading now.
         case "search-want":
             return [.wait(3), .tap("Books"), .wait(1), .scroll(360, 0.5), .wait(0.8), .tap("Want to read The Mapmaker's Daughter"), .wait(1.5),
                     .tap("Want to read The Tidewater Almanac"), .wait(1.5), .tap("Reading it now?"), .wait(1.5)]
