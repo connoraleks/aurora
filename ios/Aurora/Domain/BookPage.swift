@@ -11,6 +11,18 @@ struct BookDetails: Decodable, Equatable {
         var id: String { slug }
     }
 
+    /// An award it won or was up for (src/lib/award-lists.ts).
+    struct Award: Decodable, Equatable, Identifiable {
+        /// "Won the Pulitzer Prize for Fiction, 2025"
+        let text: String
+        let won: Bool
+        let award: String
+        let name: String
+        let category: String
+        let year: Int
+        var id: String { text }
+    }
+
     let description: String?
     /// "open_library" or "google_books": who the description is from.
     let descriptionSource: String?
@@ -23,6 +35,8 @@ struct BookDetails: Decodable, Equatable {
     /// "41 chapters": credits and part headings left out (chapterCount in src/domain/chapters.ts).
     /// Missing from older website versions.
     var chapterCount: Int?
+    /// Missing from older website versions.
+    var awards: [Award]?
 
     var sourceLabel: String? {
         switch descriptionSource {

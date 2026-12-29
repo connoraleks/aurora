@@ -42,6 +42,27 @@ test("pick books and a whole stack, and make the first shelf from there", async 
   await expect(page.getByRole("menuitemradio", { name: "Lanterns 2" })).toBeVisible();
 });
 
+test("say how several books were read, and Undo", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  await addToLibrary(page, "The Lantern Keeper");
+  const book = new URL(page.url()).pathname;
+  await addToLibrary(page, "The Salt Road");
+  await page.goto("/shelf");
+  await selectBooks(page);
+  await tiles(page).nth(0).getByRole("link").first().click();
+  await tiles(page).nth(1).getByRole("link").first().click();
+  await page.getByLabel("Format").selectOption("Ebook");
+  await expect(page.getByText("Set 2 books to Ebook")).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto(`${book}/details`);
+  await expect(other.getByLabel("Format")).toHaveValue("ebook");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(async () => {
+    await other.reload();
+    await expect(other.getByLabel("Format")).toHaveValue("", { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+});
+
 test("make a shelf from a book's menu, with the book on it", async ({ reader }) => {
   const { page } = await reader("Robin Tester");
   await addToLibrary(page, "The Lantern Keeper");

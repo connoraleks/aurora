@@ -551,7 +551,8 @@ struct HomeView: View {
     private func news(showsUpdate: Bool) -> AnyView {
         Group {
             if showsUpdate { UpdateAvailableCard() }
-            PushPromptCard()
+            // Not on a first day with nobody to hear from yet.
+            if let clubs, !clubs.isEmpty || (friendCount ?? 0) > 0 { PushAskCard(place: .home, friendsOnly: clubs.isEmpty) }
             NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
         }
         .boxed()
@@ -944,6 +945,8 @@ struct HomeView: View {
         case .league: path.append(LeagueRoute())
         case .lending: path.append(LendingRoute())
         case .borrow(let copyId): path.append(BorrowRoute(copyId: copyId))
+        case .awards: path.append(AwardsRoute())
+        case .award(let slug): path.append(AwardRoute(slug: slug))
         case .myLending: links.go(.lendingShelf)
         case .clubs: links.go(.clubs)
         case .chat(let id): path.append(ChatRoute.conversation(id))

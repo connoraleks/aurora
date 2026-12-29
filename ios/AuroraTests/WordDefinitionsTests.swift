@@ -47,11 +47,12 @@ final class WordDefinitionsTests: XCTestCase {
         XCTAssertFalse(try words("March").contains("MArch|n"))
     }
 
-    /// A simulator made a moment ago can't read English yet: iOS calls every word "other" for up to a
-    /// minute or so. Waits until it knows "The", so the test below is about the app and not about that.
+    /// A simulator made a moment ago can't read English yet: iOS calls every word "other" for a
+    /// minute or so, and for more than two on a slow Mac of GitHub's. Waits until it knows "The", so
+    /// the test below is about the app and not about that.
     private func waitForIOSToReadEnglish() async throws {
         let sentence = "The soldiers wear blue coats."
-        let giveUp = Date.now.addingTimeInterval(120)
+        let giveUp = Date.now.addingTimeInterval(300)
         while Date.now < giveUp {
             _ = NLTagger.availableTagSchemes(for: .word, language: .english)
             let tagger = NLTagger(tagSchemes: [.nameTypeOrLexicalClass])
@@ -60,7 +61,7 @@ final class WordDefinitionsTests: XCTestCase {
             if tagger.tag(at: sentence.startIndex, unit: .word, scheme: .nameTypeOrLexicalClass).0 == .determiner { return }
             try await Task.sleep(for: .seconds(1))
         }
-        XCTFail("iOS still can't read English after two minutes")
+        XCTFail("iOS still can't read English after five minutes")
     }
 
     func testTheKindOfWordInTheSentenceComesFirst() async throws {

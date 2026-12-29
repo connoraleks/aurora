@@ -182,7 +182,7 @@ final class ClickThroughTests: XCTestCase {
         let pines = cover("Hollow Pines"), salt = cover("Salt and Starlight")
         // By title Hollow Pines comes first; it is let go after Salt and Starlight.
         drag(pines, onto: salt, across: 0.9)
-        XCTAssertTrue(text("so it went back").waitForExistence(timeout: 20), "it went back without a word")
+        XCTAssertTrue(text("so it went back").waitForExistence(timeout: 20), "it went back without a word\(insteadOfADrag)")
         XCTAssertLessThan(pines.frame.minX, salt.frame.minX)
         keepPicture("library-went-back")
         pressToast("so it went back")
@@ -197,7 +197,7 @@ final class ClickThroughTests: XCTestCase {
         openWithDrags(["-library.arrange", "status.mine.0"])
         let pines = cover("Hollow Pines"), salt = cover("Salt and Starlight")
         drag(pines, onto: salt, across: 0.5)
-        XCTAssertTrue(text("Stacked 2 books").waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Stacked 2 books").waitForExistence(timeout: 20), "no note about the stack\(insteadOfADrag)")
         keepPicture("library-stacked")
         pressToast("Stacked 2 books")
         XCTAssertTrue(pines.waitForExistence(timeout: 20), "Undo left them stacked")
@@ -247,6 +247,11 @@ final class ClickThroughTests: XCTestCase {
         book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.5, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: across, dy: 0.5)),
                    withVelocity: .slow, thenHoldForDuration: 1.5)
+    }
+
+    /// For a failed drag's message: held too long on a slow Mac, a book opens its menu and stays put.
+    private var insteadOfADrag: String {
+        app.button("Recommend to a friend").exists ? ": the hold menu opened instead" : ", and no hold menu is open"
     }
 
     /// The button at the end of the note along the bottom; VoiceOver reads the two as one.
@@ -373,6 +378,45 @@ final class ClickThroughTests: XCTestCase {
         name.typeText("Far future")
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(text("Added 2 books to Far future").waitForExistence(timeout: 20), "the picked books didn't go on the new shelf")
+    }
+
+    func testSetHowSeveralBooksWereRead() {
+        open("library", ["-showcaseSpines"])
+        let options = app.buttons["Filter and view"].firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 40))
+        options.tap()
+        let select = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Select books")).firstMatch
+        reach(select)
+        select.tap()
+        let stack = app.button("Stack Hyperion Cantos")
+        reach(stack)
+        stack.tap()
+        XCTAssertTrue(app.navigationBars["2 selected"].waitForExistence(timeout: 20))
+        app.buttons["More"].firstMatch.tap()
+        let format = app.button("Format")
+        XCTAssertTrue(format.waitForExistence(timeout: 20), "there's no way to say how they were read")
+        keepPicture("select-more")
+        format.tap()
+        let audiobook = app.button("Audiobook")
+        XCTAssertTrue(audiobook.waitForExistence(timeout: 20))
+        keepPicture("select-format")
+        audiobook.tap()
+        XCTAssertTrue(text("Set 2 books to Audiobook").waitForExistence(timeout: 20), "the books weren't set")
+    }
+
+    func testLoggingAsksHowItIsReadInsteadOfGuessing() {
+        open("log", ["-showcaseHome", "noformat"])
+        let paper = app.buttons["Paper"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 40))
+        for format in ["Paper", "Ebook", "Audiobook"] {
+            XCTAssertFalse(app.buttons[format].firstMatch.isSelected, "\(format) was picked for the reader")
+        }
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(text("Pick Paper, Ebook or Audiobook first.").waitForExistence(timeout: 20), "Save didn't ask")
+        keepPicture("log-asks")
+        app.buttons["Ebook"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Ebook"].firstMatch.isSelected)
+        XCTAssertFalse(text("Pick Paper, Ebook or Audiobook first.").exists, "it still asks after a pick")
     }
 
     func testAddAMissingBookOfASeries() {

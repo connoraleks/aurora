@@ -184,11 +184,11 @@ enum ShowcaseFixtures {
         ]
     }
 
-    static func entry(_ e: UUID, user: UUID = me, book b: UUID, status: String, format: String, percent: Double,
+    static func entry(_ e: UUID, user: UUID = me, book b: UUID, status: String, format: String?, percent: Double,
                       pages: Int? = nil, seconds: Int? = nil, rating: Int? = nil, finished: String? = nil,
                       started: String? = nil, review: String? = nil, moods: [String] = [], updated: Double) -> [String: Any] {
         [
-            "id": s(e), "user_id": s(user), "book_id": s(b), "status": status, "format": format,
+            "id": s(e), "user_id": s(user), "book_id": s(b), "status": status, "format": format ?? NSNull(),
             "progress_percent": percent, "total_pages": pages ?? NSNull(), "total_seconds": seconds ?? NSNull(),
             "rating": rating ?? NSNull(), "review": review ?? NSNull(), "review_has_spoilers": false, "moods": moods,
             "pace": NSNull(), "finished_on": finished ?? NSNull(), "spoiler_shield": true,
@@ -303,8 +303,10 @@ enum ShowcaseFixtures {
 
     static func tables() -> [String: [[String: Any]]] {
         var t: [String: [[String: Any]]] = [:]
+        // `-showcaseHome noformat`: nobody has said how the book they're reading is read.
+        let lanternFormat: String? = Showcase.homeState.contains("noformat") ? nil : "ebook"
         t["user_books"] = [
-            entry(eLantern, book: lantern, status: "reading", format: "ebook", percent: 42, pages: 384, updated: 40),
+            entry(eLantern, book: lantern, status: "reading", format: lanternFormat, percent: 42, pages: 384, updated: 40),
             entry(eOrchard, book: orchard, status: "reading", format: "audiobook", percent: 63, seconds: 11 * 3600 + 20 * 60, updated: 60 * 20),
             entry(eRivers, book: rivers, status: "want_to_read", format: "physical", percent: 0, updated: 60 * 48),
             entry(eEmber, book: ember, status: "want_to_read", format: "ebook", percent: 0, updated: 60 * 72),
@@ -417,7 +419,8 @@ enum ShowcaseFixtures {
             [
                 "club_id": s(club), "book_id": s(b.id), "added_by": s([ana, me, priya, leo, ana][i]), "created_at": ago(minutes: 60 * 24 * Double(6 + i * 4)),
                 "book": book(b.id).merging([
-                    "published_year": b.year, "standard_ebooks_id": b.ebook ?? NSNull(), "librivox_id": b.audiobook ?? NSNull(),
+                    "published_year": b.year, "standard_ebooks_id": b.ebook ?? NSNull(),
+                    "gutenberg_id": b.ebook.map { _ in "84" } ?? NSNull(), "librivox_id": b.audiobook ?? NSNull(),
                 ] as [String: Any]) { _, new in new },
             ]
         }
@@ -918,6 +921,10 @@ enum ShowcaseFixtures {
             "description": row.1, "descriptionSource": "open_library",
             "genres": row.2.map { ["slug": $0.0, "label": $0.1] },
             "publishedYear": row.3, "pageCount": row.4, "audioSeconds": row.5 ?? NSNull(),
+            "awards": row.0 != pines ? [Any]() : [
+                ["text": "Won the Pulitzer Prize for Fiction, 2020", "won": true, "award": "pulitzer", "name": "Pulitzer Prize", "category": "fiction", "year": 2020],
+                ["text": "Shortlisted for the Booker Prize, 2019", "won": false, "award": "booker", "name": "Booker Prize", "category": "fiction", "year": 2019],
+            ],
         ]
     }
 
@@ -1007,16 +1014,16 @@ enum ShowcaseFixtures {
             let free: [String: Any] = [
                 "key": "free", "title": "Also free", "purchase": false, "note": NSNull(),
                 "links": [
-                    link("gutenberg", "Project Gutenberg", "PG", "Ebook · plainer edition", "free", "Free"),
+                    link("standard_ebooks", "Standard Ebooks", "SE", "Ebook · nicer edition", "free", "Free"),
                     link("librivox", "LibriVox", "LV", "Audiobook · read by volunteers", "free", "Free"),
                 ],
             ]
             return [
                 "note": ["tone": "good", "lead": "Free to read.", "text": "This book is in the public domain in the US.", "purchase": false],
                 "freeEbook": [
-                    "source": "standard_ebooks", "name": "Standard Ebooks",
-                    "pageUrl": "https://standardebooks.org/ebooks/example/book",
-                    "downloadUrl": "https://standardebooks.org/ebooks/example/book/downloads/example_book.epub",
+                    "source": "gutenberg", "name": "Project Gutenberg",
+                    "pageUrl": "https://www.gutenberg.org/ebooks/84",
+                    "catalogUrl": "https://www.gutenberg.org/ebooks/84.opds",
                 ],
                 "groups": [free, library, ebooks, audiobooks, apps], "foldPurchases": true, "purchaseFootnote": footnote,
             ]
@@ -1076,6 +1083,8 @@ enum ShowcaseFixtures {
         case "/api/v1/discover":
             if items.contains(where: { $0.name == "quick" }) { return nil }
             return ["rows": Showcase.homeState.contains("suggestions") ? suggestionRows() : [Any]()]
+        case "/api/v1/awards": return ["awards": awardSummaries()]
+        case "/api/v1/awards/pulitzer": return awardPage(winners: items.first { $0.name == "view" }?.value == "winners")
         case "/api/v1/authors/search":
             let q = items.first { $0.name == "q" }?.value ?? ""
             return ["results": SearchMatch.best(authors, limit: 8) { SearchMatch.score(q, title: $0.name) }.map(authorJSON)]
@@ -1188,15 +1197,68 @@ enum ShowcaseFixtures {
 
     /// Discover's rows: the big cards, then a row of small ones. Books Sam doesn't have.
     private static func suggestionRows() -> [[String: Any]] {
-        let new = catalog.filter { $0.shelf == nil }.map { b -> [String: Any] in
+        let unread: [CatalogBook] = catalog.filter { $0.shelf == nil }
+        let new = unread.dropLast().map { b -> [String: Any] in
             [
                 "key": "tx:\(b.title)", "candidate": candidate(b), "reason": "Because you loved The Lantern Keeper",
                 "pages": 412, "moods": ["dark", "tense"], "genres": ["mystery"], "social": "Priya wants to read it",
             ]
         }
+        // Sam's own books among them: an award's list leaves nobody out. None is in the rows above
+        // as well, since turning one down there leaves it on the award's list.
+        var honored: [CatalogBook] = catalog.filter { $0.shelf == "finished" }
+        honored += catalog.filter { $0.shelf == "reading" }
+        honored += unread.suffix(1)
         return [
             ["id": "picked", "title": "Picked for you", "items": Array(new.prefix(3))],
             ["id": "loved", "title": "Because you loved The Lantern Keeper", "items": Array(new.dropFirst(3))],
+            [
+                "id": "awards", "title": "Award winners", "note": "The latest winners and nominees",
+                "items": honored.enumerated().map { awardBook($1, "\($0 == 0 ? "Won" : "Finalist for") the Pulitzer, 2026") },
+            ],
+        ]
+    }
+
+    /// Made-up winners: the sample library's books are made up too.
+    private static func awardBook(_ b: CatalogBook, _ reason: String) -> [String: Any] {
+        [
+            "key": "tx:\(b.title)", "candidate": candidate(b), "reason": reason, "pages": 320, "genres": ["literary-fiction"],
+            "onShelf": b.shelf == "want_to_read", "shelf": b.shelf ?? NSNull(), "whole": true,
+            "runnerUp": reason.hasPrefix("Finalist"),
+        ]
+    }
+
+    private static func awardSummaries() -> [[String: Any]] {
+        func award(_ slug: String, _ name: String, _ about: String, _ group: String, _ at: Int, _ read: Int, _ total: Int) -> [String: Any] {
+            ["slug": slug, "name": name, "about": about, "group": group, "latest": ["year": 2026, "item": awardBook(catalog[at % catalog.count], "")] as [String: Any], "read": read, "total": total]
+        }
+        let books = "Fiction and nonfiction", fantasy = "Science fiction, fantasy and horror"
+        return [
+            award("pulitzer", "Pulitzer Prize", "American writing at its best, chosen every spring since 1917.", books, 4, 3, 98),
+            award("national-book-award", "National Book Award", "The best American books of the year, picked by writers since 1950.", books, 7, 0, 160),
+            award("booker", "Booker Prize", "The best novel in English published in the UK or Ireland, since 1969.", books, 8, 1, 59),
+            award("hugo", "Hugo Award", "The best science fiction or fantasy novel, voted by fans since 1953.", fantasy, 9, 5, 73),
+            award("nebula", "Nebula Award", "The best science fiction or fantasy novel, voted by fellow writers since 1965.", fantasy, 10, 0, 60),
+        ]
+    }
+
+    private static func awardPage(winners: Bool) -> [String: Any] {
+        let years = Array(stride(from: 2026, through: 2020, by: -1))
+        func year(_ y: Int) -> [String: Any] {
+            let books = (0 ..< 4).map { catalog[(2026 - y + $0 * 3) % catalog.count] }
+            let gone = y == 2023
+            return [
+                "id": "award", "title": String(y), "note": gone ? "No prize was given this year" as Any : NSNull(),
+                "items": books.enumerated().map { awardBook($1, $0 == 0 && !gone ? "Winner" : "Finalist") },
+            ]
+        }
+        let decade: [String: Any] = ["id": "award", "title": "2020s", "note": NSNull(), "items": years.map { awardBook(catalog[2026 - $0], String($0)) }]
+        return [
+            "name": "Pulitzer Prize", "about": "American writing at its best, chosen every spring since 1917.", "site": "https://www.pulitzer.org",
+            "category": "fiction", "view": winners ? "winners" : "years", "decade": 2020,
+            "categories": [["slug": "fiction", "name": "Fiction"], ["slug": "history", "name": "History"], ["slug": "poetry", "name": "Poetry"]],
+            "decades": Array(stride(from: 2020, through: 1910, by: -10)), "read": 3, "total": 98,
+            "rows": winners ? [decade] : years.map(year),
         ]
     }
 
@@ -1453,6 +1515,8 @@ enum ShowcaseFixtures {
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")
+        case "awards": return .notification("shelf/discover/awards")
+        case "award": return .notification("shelf/discover/awards/pulitzer")
         // `-showcaseHome suggestions` for something in it.
         case "discover": return .discover
         case "lending": return .notification("friends/lending")

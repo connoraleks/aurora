@@ -188,8 +188,10 @@ edition of it), limited to readers `app.visible_readers()` lets the viewer see.
 asks Open Library once per book for its free public-domain editions (Standard Ebooks, Project
 Gutenberg, LibriVox) and its publishers, and saves them with `set_book_sources()`
 (`books.gutenberg_id`, `standard_ebooks_id`, `librivox_id`, `publishers`,
-`sources_checked_at`). An audiobook Open Library doesn't list comes from LibriVox's own list. Project Gutenberg
-asks to be linked by a book's page, never its file, so only Standard Ebooks' ebooks download in one tap. `getACopy()` in `src/domain/get-a-copy.ts` turns that into the card:
+`sources_checked_at`). An audiobook Open Library doesn't list comes from LibriVox's own list. Both ebook
+libraries are links to a book's page: Project Gutenberg asks for that, and Standard Ebooks answers a direct link to a file with its donation page. The iPhone app also
+downloads a Gutenberg ebook in one tap, through Gutenberg's catalog for reading apps (`/ebooks/<id>.opds`, `FreeEbookDownloader`), which allows it for an app that names itself with a
+contact address and asks no more than a person browsing would; it asks for that with `?downloads=gutenberg`, so 1.3 and older get the link. `getACopy()` in `src/domain/get-a-copy.ts` turns that into the card:
 free copies, Libby and hoopla for borrowing with a library card (plain links to their search, marked as not a purchase, so the iPhone app shows
 them on every App Store; OverDrive forbids showing Libby in a web view or using its logo without written permission), store links (title-and-author searches, with a referral code where `src/domain/referrals.ts` has one) and an honest
 DRM label. While Audible's link earns, its row also has a small "New to Audible?" sign-up line
@@ -203,7 +205,7 @@ book's id and saves it with `set_book_apple_books()` (`books.apple_books_id`,
 The server sends the whole card so stores and wording change without an app release.
 The iPhone app shows groups marked `purchase` only on the US App Store (guideline 3.1.1(a));
 free copies, and links marked `allowedEverywhere` (Apple's own store), show everywhere. Aurora stores ids and names only: a free ebook is downloaded by
-the reader's own phone straight from the publisher's site into their own library.
+the reader's own phone straight from Project Gutenberg into their own library.
 
 "Give to Priya", in the menu on a friend's bookcase, is for a book on their want-to-read list
 (never a comic). `loadGift()` in `src/lib/give-a-book.ts` checks that they are your friend and

@@ -129,7 +129,7 @@ export const CLUB_BOOK_COLUMNS = `id, status, book_id, started_at, finish_by, ${
 
 /** A free book in a club's library, wearing the club's cover when it reads the book too, with where its free editions are. */
 export const CLUB_LIBRARY_COLUMNS =
-  "book_id, added_by, created_at, book:shown_book(id, title, authors, cover_url, published_year, standard_ebooks_id, librivox_id)";
+  "book_id, added_by, created_at, book:shown_book(id, title, authors, cover_url, published_year, standard_ebooks_id, gutenberg_id, librivox_id)";
 
 /** The latest book in a club's library, for the line on the club page. */
 export const CLUB_LIBRARY_LATEST_COLUMNS = "added_by, book:shown_book(title)";

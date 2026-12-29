@@ -1,0 +1,4 @@
+{"from": "src/domain/profile-picture.ts", "cases": [
+  {"in":"pictures","out":["worm","cat","owl","fox","dragon","ghost","tea","lamp","moon","phones","mushroom","stack"]},
+  {"in":"colors","out":["brick","amber","moss","teal","blue","plum","rose","ink"]}
+]}

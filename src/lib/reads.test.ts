@@ -3,11 +3,11 @@ import * as reads from "./reads";
 import { sameOrder } from "./shared-reads";
 
 /**
- * src/lib/reads.ts is the one place a column list both apps read is written. The iPhone's
- * copy, ios/Shared/Reads.swift, is made from it here.
+ * src/lib/reads.ts is the one place a column list the apps share is written. The iPhone's
+ * copy, ios/Shared/Reads.swift, and Android's, Reads.kt, are made from it here.
  *
- * When this fails after you changed reads.ts: run `npm run reads` and commit the Swift file
- * with your change. Never edit Reads.swift by hand.
+ * When this fails after you changed reads.ts: run `npm run reads` and commit the Swift and
+ * Kotlin files with your change. Never edit either by hand.
  */
 
 const lists = (Object.entries(reads) as [string, string][]).sort(([a], [b]) => a.localeCompare(b));
@@ -32,12 +32,35 @@ function swiftFile(): string {
   ].join("\n");
 }
 
-describe("the column lists both apps share", () => {
+function kotlinFile(): string {
+  const lines = lists.map(([name, list]) => `    const val ${name} = "${list}"`);
+  return [
+    "// Made from src/lib/reads.ts by `npm run reads`. Don't edit this file by hand: change that",
+    "// one and run the command. The website's tests fail when the two differ.",
+    "",
+    "package live.bookworms.rules",
+    "",
+    "/**",
+    " * What the Android app, the iPhone app and the website all ask the database for, written",
+    " * once. What each list is for is said beside it in src/lib/reads.ts.",
+    " */",
+    "object Reads {",
+    ...lines,
+    "}",
+    "",
+  ].join("\n");
+}
+
+describe("the column lists the apps share", () => {
   it("the iPhone's copy says what reads.ts says", async () => {
     await expect(swiftFile()).toMatchFileSnapshot("../../ios/Shared/Reads.swift");
   });
 
-  it("each list can be written as a Swift string and is a well-formed column list", () => {
+  it("Android's copy says what reads.ts says", async () => {
+    await expect(kotlinFile()).toMatchFileSnapshot("../../android/rules/src/main/kotlin/live/bookworms/rules/Reads.kt");
+  });
+
+  it("each list can be written as a Swift or Kotlin string and is a well-formed column list", () => {
     for (const [name, list] of lists) {
       expect(name, name).toMatch(/^[A-Z][A-Z0-9_]*$/);
       expect(list, name).toMatch(/^[a-z0-9_:!(), ]+$/);

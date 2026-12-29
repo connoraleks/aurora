@@ -1,6 +1,10 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ANDROID_PUBLIC } from "@/domain/app-features";
 import * as reads from "./reads";
-import { differences, oneSidedFunctions, readsOf, sameOrder } from "./shared-reads";
+import { androidReport, differences, notYetOnAndroid, oneSidedFunctions, type Reads, readsOf, sameOrder } from "./shared-reads";
 
 /**
  * The website and the iPhone app each write their own database queries, so the same screen is
@@ -38,7 +42,6 @@ const KNOWN_COLUMNS: Known[] = [
       "books.details_checked_at",
       "books.goodreads_id",
       "books.google_books_id",
-      "books.gutenberg_id",
       "books.hardcover_id",
       "books.merged_into",
       "books.publishers",
@@ -237,5 +240,80 @@ describe("the website and the iPhone ask the database for the same things", () =
       expect(all.filter((name, i) => all.indexOf(name) !== i)).toEqual([]);
       for (const k of known) expect(k.why.length).toBeGreaterThan(20);
     }
+  });
+});
+
+/** What a few lines of Kotlin ask for, as if they were the Android app. */
+function readsOfKotlin(source: string): Reads {
+  const folder = mkdtempSync(join(tmpdir(), "kotlin-reads-"));
+  try {
+    writeFileSync(join(folder, "Sample.kt"), source);
+    return readsOf(folder, [".kt"]);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+
+/** Reads made up for a test: the columns of each table, and the functions called. */
+function madeUp(tables: Record<string, string[]>, functions: string[] = []): Reads {
+  return {
+    tables: new Map(Object.entries(tables).map(([table, columns]) => [table, new Map(columns.map((c) => [c, "here"]))])),
+    functions: new Map(functions.map((name) => [name, "here"])),
+    unread: [],
+    sites: [],
+    text: functions.map((name) => `"${name}"`).join(" "),
+  };
+}
+
+describe("what Android asks the database for", () => {
+  it("follows Kotlin's way of asking", () => {
+    const found = readsOfKotlin(`
+      object Reads { const val MY_SHELF_COLUMNS = "id, status" }
+      private const val WITH_BOOK = "\${Reads.MY_SHELF_COLUMNS}, book:books(title)"
+      suspend fun shelf() = client.from("user_books").select(Columns.raw(Reads.MY_SHELF_COLUMNS))
+      suspend fun books() = client.from("user_books").select(Columns.raw("$WITH_BOOK, rating")) { limit(1) }
+      suspend fun way(email: String) = client.postgrest.rpc("sign_in_method", mapOf("p_email" to email))
+    `);
+    expect(found.unread).toEqual([]);
+    expect([...found.tables.get("user_books")!.keys()].sort()).toEqual(["id", "rating", "status"]);
+    expect([...found.tables.get("books")!.keys()]).toEqual(["title"]);
+    expect([...found.functions.keys()]).toEqual(["sign_in_method"]);
+  });
+
+  it("says when it can't follow a Kotlin list", () => {
+    expect(readsOfKotlin('client.from("user_books").select(Columns.raw(somewhereElse))').unread).toHaveLength(1);
+  });
+
+  it("counts asking without a column list as asking for everything", () => {
+    const found = readsOfKotlin('client.from("profiles").select()\nclient.from("books").select { limit(1) }');
+    expect([...found.tables].map(([table, columns]) => [table, [...columns.keys()]])).toEqual([["profiles", ["*"]], ["books", ["*"]]]);
+  });
+
+  it("finds what the iPhone reads and Android doesn't", () => {
+    const iphone = madeUp({ books: ["id", "title"], clubs: ["name"], profiles: ["bio"] }, ["cheer", "sign_in_method"]);
+    const android = madeUp({ books: ["id"], profiles: ["*"] }, ["sign_in_method", "android_only"]);
+    expect(notYetOnAndroid(iphone, android)).toEqual({ columns: ["books.title", "clubs.name"], functions: ["cheer"], unread: [] });
+  });
+
+  it("only counts what is missing until Android is public, then names it and fails", () => {
+    const missing = { columns: ["books.title", "clubs.name"], functions: ["cheer"], unread: [] };
+    expect(androidReport(missing, false)).toEqual({
+      line: "Android doesn't yet read 2 columns or call 1 function that the iPhone does.",
+      failures: [],
+    });
+    expect(androidReport(missing, true).failures).toEqual(["books.title", "clubs.name", "cheer()"]);
+    // A list renamed on the website is still asked for by its old name in Kotlin: not the website's to fix, until Android is public.
+    const lost = { columns: [], functions: [], unread: ["Shelf.kt:3 Columns.raw(Reads.OLD)"] };
+    expect(androidReport(lost, false)).toEqual({ line: "Android has 1 column list this can't follow: Shelf.kt:3 Columns.raw(Reads.OLD).", failures: [] });
+    expect(androidReport(lost, true).failures).toEqual(["Shelf.kt:3 Columns.raw(Reads.OLD)"]);
+    expect(androidReport({ columns: [], functions: [], unread: [] }, true)).toEqual({ line: null, failures: [] });
+  });
+
+  it("what the iPhone reads and Android doesn't yet", () => {
+    const android = readsOf("android", [".kt"], [/\/src\/(test|androidTest)\//]);
+    expect(android.text).toContain("object Reads");
+    const report = androidReport(notYetOnAndroid(iphone, android), ANDROID_PUBLIC);
+    if (report.line) console.info(report.line);
+    expect(report.failures, "Android has to read these too: see src/domain/app-features.ts").toEqual([]);
   });
 });

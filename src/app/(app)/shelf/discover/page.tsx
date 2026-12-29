@@ -147,6 +147,9 @@ async function Toolbar({ filters }: { filters: DiscoverFilters }) {
       <Link href="/shelf/discover/tune" className={pillClass}>
         Tune your picks
       </Link>
+      <Link href="/shelf/discover/awards" className={pillClass}>
+        Awards
+      </Link>
       {/* A Popover, not a <details>: it closes on Escape or a tap anywhere else, like every other menu. */}
       <div className="ml-auto">
         <Popover
