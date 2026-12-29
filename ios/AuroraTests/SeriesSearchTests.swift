@@ -95,9 +95,8 @@ final class SeriesSearchTests: XCTestCase {
     }
 
     func testNumbersTheTitlesAndLeavesAloneOneWithoutANumber() {
-        let tiles = [book("Dune Messiah", 2), book("The Road to Dune", 2.5), book("The Road to Dune", nil)].map {
-            SeriesSpace(name: "Dune", author: nil, shelf: [], found: [$0]).tiles.first?.numberedTitle
-        }
-        XCTAssertEqual(tiles, ["2. Dune Messiah", "2.5. The Road to Dune", "The Road to Dune"])
+        let found = [book("Dune Messiah", 2), book("The Road to Dune", 2.5), book("Tales of Dune", nil)]
+        XCTAssertEqual(SeriesSpace(name: "Dune", author: nil, shelf: [], found: found).tiles.map(\.numberedTitle),
+                       ["2. Dune Messiah", "2.5. The Road to Dune", "Tales of Dune"])
     }
 }
