@@ -1,0 +1,13 @@
+{"from": "src/domain/top-results.ts", "cases": [
+  {"in":{"query":"tolkien","author":{"name":"J.R.R. Tolkien","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"reads":90000,"libraryCount":0}},"out":3},
+  {"in":{"query":"le guin","author":{"name":"Ursula K. Le Guin","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"reads":20000,"libraryCount":0}},"out":3},
+  {"in":{"query":"stephen king","author":{"name":"Stephen King","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"reads":90000,"libraryCount":0}},"out":4},
+  {"in":{"query":"step","author":{"name":"Stephen King","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"reads":90000,"libraryCount":0}},"out":3},
+  {"in":{"query":"king","author":{"name":"Stephen King","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"libraryCount":0}},"out":1},
+  {"in":{"query":"king","author":{"name":"Stephen King","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"libraryCount":2}},"out":3},
+  {"in":{"query":"dune","author":{"name":"J. Dune","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"reads":12,"libraryCount":0}},"out":1},
+  {"in":{"query":"dune","author":{"name":"J. Dune","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"reads":499,"libraryCount":1}},"out":3},
+  {"in":{"query":"dune","author":{"name":"J. Dune","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"reads":500,"libraryCount":0}},"out":3},
+  {"in":{"query":"jane dune","author":{"name":"Jane Dune","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"reads":12,"libraryCount":0}},"out":4},
+  {"in":{"query":"zz","author":{"name":"Jane Dune","openLibraryKey":null,"years":null,"topWork":null,"photoUrl":null,"reads":9000,"libraryCount":0}},"out":1}
+]}

@@ -3,10 +3,14 @@ package live.bookworms.app.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CopyChange
@@ -17,6 +21,7 @@ import live.bookworms.rules.Comics
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.Shelving
+import live.bookworms.rules.Words
 
 /**
  * Puts books in your library, wherever they were found. One that's there already moves instead, which
@@ -46,6 +51,51 @@ class Adding(
     /** With [tell] it's said where a new book went, for where nothing shows it. */
     suspend fun add(book: FoundBook, status: String, tell: Boolean = false): Outcome = once(book.key) {
         tried(book.title) { place(inCatalog(book), status, book.pageCount) { SearchMatch.statusLabel(status)?.takeIf { tell }?.let { "Added to $it" } } }
+    }
+
+    /**
+     * Several at once, on Want to read. What's in your library already stays as it is. What went in
+     * counts when some didn't, and asking again does the rest.
+     */
+    suspend fun addAll(books: List<FoundBook>): Outcome = once(books.map { it.key }.toSet()) {
+        var added = 0
+        var there = 0
+        val unsure = mutableListOf<FoundBook>()
+        var problem: BackendError? = null
+        val room = Semaphore(AT_ONCE)
+        coroutineScope {
+            for (book in books) launch {
+                room.withPermit {
+                    // Without a connection the rest won't go in either.
+                    if (problem?.isOffline == true) return@withPermit
+                    try {
+                        val id = inCatalog(book)
+                        if (shelf.byBook(id) == null && backend.shelve(id, "want_to_read", book.pageCount) != null) added++ else there++
+                    } catch (e: BackendError) {
+                        problem = e
+                        if (e.isUnsure) unsure += book
+                    }
+                }
+            }
+        }
+        if (added > 0 || problem == null || unsure.isNotEmpty()) shelf.refresh()
+        added += unsure.count { copy(it) != null }
+        val failed = books.size - added - there
+        val error = problem
+        when {
+            failed > 0 && added == 0 && error != null -> Outcome.Failed(error.forReader ?: "Couldn't add those books. ${BookActions.reason(error)}")
+            else -> {
+                val some = Words.counted(books.size - there, "book")
+                actions.notes.show(
+                    when {
+                        failed > 0 -> "Added ${Words.formatCount(added)} of $some to Want to read. Try again for the rest."
+                        added == 0 -> "They're all in your library already."
+                        else -> "Added $some to Want to read"
+                    },
+                )
+                Outcome.Saved
+            }
+        }
     }
 
     /** One issue or volume of a comic, which gets its details on the way. */
@@ -147,16 +197,23 @@ class Adding(
     }
 
     /** Without [told] nobody hears that it failed once the page that asked is gone. */
-    private suspend fun once(key: String, told: Boolean = true, work: suspend () -> Outcome): Outcome {
-        if (key in working.value) return Outcome.Busy
-        working.update { it + key }
+    private suspend fun once(key: String, told: Boolean = true, work: suspend () -> Outcome): Outcome = once(setOf(key), told, work)
+
+    private suspend fun once(keys: Set<String>, told: Boolean = true, work: suspend () -> Outcome): Outcome {
+        if (keys.any { it in working.value }) return Outcome.Busy
+        working.update { it + keys }
         return viewModelScope.outlasting(actions.notes.takeIf { told }) {
             try {
                 work()
             } finally {
-                working.update { it - key }
+                working.update { it - keys }
             }
         }
+    }
+
+    private companion object {
+        /** How many books go in side by side. */
+        const val AT_ONCE = 4
     }
 }
 

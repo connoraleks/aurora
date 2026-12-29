@@ -16,6 +16,15 @@ import live.bookworms.rules.SuggestionRow
 
 data class FoundComics(val series: List<ComicSeries> = emptyList(), val issues: List<ComicIssue> = emptyList())
 
+/** A series' page, as far as the catalogs go. */
+@Serializable
+data class SeriesAnswer(
+    /** Who wrote it, when the catalogs know. */
+    val author: String? = null,
+    /** In reading order, each as a search finds it. */
+    val books: List<FoundBook> = emptyList(),
+)
+
 /** An author's page as the website puts it together. */
 @Serializable
 data class AuthorAnswer(

@@ -1,0 +1,14 @@
+{"from": "src/domain/series-search.ts", "cases": [
+  {"in":{"mine":0,"missing":0},"out":null},
+  {"in":{"mine":0,"missing":1},"out":"Add the book"},
+  {"in":{"mine":0,"missing":2},"out":"Add all 2 books"},
+  {"in":{"mine":0,"missing":60},"out":"Add all 60 books"},
+  {"in":{"mine":1,"missing":0},"out":null},
+  {"in":{"mine":1,"missing":1},"out":"Add the other book"},
+  {"in":{"mine":1,"missing":2},"out":"Add the other 2 books"},
+  {"in":{"mine":1,"missing":60},"out":"Add the other 60 books"},
+  {"in":{"mine":2,"missing":0},"out":null},
+  {"in":{"mine":2,"missing":1},"out":"Add the other book"},
+  {"in":{"mine":2,"missing":2},"out":"Add the other 2 books"},
+  {"in":{"mine":2,"missing":60},"out":"Add the other 60 books"}
+]}

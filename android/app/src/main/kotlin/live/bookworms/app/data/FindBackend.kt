@@ -2,6 +2,7 @@ package live.bookworms.app.data
 
 import kotlinx.serialization.json.JsonObject
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
@@ -22,6 +23,10 @@ interface FindBackend {
     suspend fun searchBooks(query: String, quick: Boolean = false): List<FoundBook>
     suspend fun searchAuthors(query: String): List<Author>
     suspend fun searchComics(query: String): FoundComics
+
+    /** Series of books that fit. A catalog that isn't answering makes it shorter. */
+    suspend fun searchSeries(query: String): List<BookSeries>
+    suspend fun seriesBooks(name: String, author: String?): SeriesAnswer
 
     suspend fun authorPage(name: String, key: String?): AuthorAnswer
     suspend fun setFavoriteAuthor(name: String, favorite: Boolean)

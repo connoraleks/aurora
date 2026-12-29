@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.auth.TestKeys
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
@@ -130,6 +131,39 @@ class SupabaseFindingTest {
         val backend = signedIn()
         service.answer("/api/v1/comics/search", """{"error":"Comic search is busy. Try again in a minute."}""", 503)
         assertEquals("Comic search is busy. Try again in a minute.", failure { backend.searchComics("saga") }.forReader)
+    }
+
+    @Test fun `series of books for some words`() = runBlocking {
+        val backend = signedIn()
+        service.answer(
+            "/api/v1/series/search",
+            """{"results":[{"key":"dune","name":"Dune","author":"Frank Herbert","count":6,"books":[{"title":"Dune","authors":["Frank Herbert"],"coverUrl":"https://c/1.jpg"}],"new":1},
+                {"key":"emma","name":"Emma","author":null,"count":2,"books":[]}]}""",
+        )
+        assertEquals(
+            listOf(BookSeries("dune", "Dune", "Frank Herbert", 6, listOf(BookSeries.Cover("Dune", listOf("Frank Herbert"), "https://c/1.jpg"))), BookSeries("emma", "Emma", count = 2)),
+            backend.searchSeries(" dune "),
+        )
+        assertEquals("dune", one("/api/v1/series/search").param("q"))
+        service.answer("/api/v1/series/search", """{"error":"rate_limited"}""", 429)
+        assertEquals(429, failure { backend.searchSeries("dune") }.status)
+    }
+
+    @Test fun `a series' books, by its name and author`() = runBlocking {
+        val backend = signedIn()
+        service.answer(
+            "/api/v1/series/books",
+            """{"name":"Dune","author":"Frank Herbert","books":[{"title":"Dune","authors":["Frank Herbert"],"seriesName":"Dune","seriesPosition":1,"bookId":"b1","shelf":"finished"}]}""",
+        )
+        assertEquals(
+            SeriesAnswer("Frank Herbert", listOf(FoundBook("Dune", authors = listOf("Frank Herbert"), seriesName = "Dune", seriesPosition = 1.0, bookId = "b1", shelf = "finished"))),
+            backend.seriesBooks("Dune", "Frank Herbert"),
+        )
+        assertEquals(listOf("Dune", "Frank Herbert"), one("/api/v1/series/books").let { listOf(it.param("name"), it.param("author")) })
+        backend.seriesBooks("Dune", null)
+        assertNull(service.asked("/api/v1/series/books").last().param("author"))
+        service.answer("/api/v1/series/books", """{"error":"search_unavailable"}""", 503)
+        assertEquals(503, failure { backend.seriesBooks("Dune", null) }.status)
     }
 
     // Authors
