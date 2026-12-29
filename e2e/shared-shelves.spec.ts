@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { addToLibrary, befriend, expect, test } from "./readers";
+import { addToLibrary, befriend, expect, saved, test } from "./readers";
 
 /** A new stamp's card would come up over an open menu or the search, and closing it closes them. */
 const noStamps = { before: (page: Page) => page.route("**/rest/v1/rpc/sync_achievements*", (route) => route.abort()) };
@@ -15,16 +15,6 @@ async function pick(page: Page, button: string | RegExp, role: "menuitem" | "men
     if (!(await row.isVisible())) await page.getByRole("button", { name: button }).click({ timeout: 3000 });
     await row.click({ timeout: 1500 });
   }).toPass({ timeout: 20_000 });
-}
-
-/**
- * Does something the page shows at once and saves behind it (a switch, a choice, a new order),
- * and waits for the server's answer: the next step may be somebody else opening the shelf.
- */
-async function saved(page: Page, act: () => Promise<unknown>) {
-  const answer = page.waitForResponse((r) => r.request().method() === "POST" && "next-action" in r.request().headers());
-  await act();
-  await answer;
 }
 
 test("share a shelf: a friend cheers it, answers, adds its books and suggests one; a visitor opens its link", async ({ reader, visitor }) => {
