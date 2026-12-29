@@ -9,6 +9,9 @@ struct StatsView: View {
     /// Your pages an hour and your quickest books; nil until they've loaded.
     @State private var speeds: [BookSpeed]?
     @State private var quickest: [QuickRead] = []
+    /// The few lines of Your books in numbers, once the website has answered. The card is a way
+    /// in, so without them the page shows without it.
+    @State private var numbers: NumbersTeaser?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A card's title with its link at the far end, or the link under the title at the largest text sizes,
@@ -41,10 +44,13 @@ struct StatsView: View {
         .floatingNavigationBar()
         .refreshable { await shelf.refreshEverything() }
         .task { await shelf.load() }
+        // Again when a book is finished or rated, and each time the page comes back.
         .task(id: shelf.version) {
+            async let card = api.numbersCard(reader: nil)
             async let quickest = api.myQuickestReads()
             if let fresh = try? await api.myReadingSpeeds() { speeds = fresh }
             if let fresh = try? await quickest { self.quickest = fresh }
+            if let fresh = try? await card { numbers = fresh.teaser }
         }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $showsMonthWrap) { MonthWrapSheet(api: api) }
@@ -99,10 +105,33 @@ struct StatsView: View {
 
         sharePanel(stats)
 
+        if let numbers { numbersPanel(numbers) }
+
         VStack(alignment: .leading, spacing: 14) {
             Text("Last 7 days").font(Theme.display(20)).foregroundStyle(Theme.ink)
             WeekBars(days: stats.lastSevenDays, today: stats.today, opensDays: true)
         }
+        .glassPanel()
+    }
+
+    /// What you read most, your most read author and your average rating, leading to Your
+    /// books in numbers.
+    private func numbersPanel(_ teaser: NumbersTeaser) -> some View {
+        let words = NumbersWords(name: nil)
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                SectionHeaderRow {
+                    Text(words.title).font(Theme.display(20)).foregroundStyle(Theme.ink)
+                } trailing: {
+                    // A few lines here; the charts, and the books behind each number, behind the link.
+                    NavigationLink(value: NumbersRoute()) { MoreLabel("See all") }
+                        .accessibilityHint("Opens your books in numbers")
+                }
+                Text("By rating, genre, author, decade and length").font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+            NumbersTeaserRows(teaser: teaser, words: words)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
     }
 

@@ -1026,6 +1026,43 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("shelf-shared")
     }
 
+    // MARK: Books in numbers
+
+    /// Your books in numbers: all time counts every year, a number opens the books behind it,
+    /// and those go in another order when asked.
+    func testCountEveryYearAndOpenTheBooksBehindANumber() {
+        open("numbers")
+        XCTAssertTrue(text("Five stars").waitForExistence(timeout: 40), "your books in numbers didn't open")
+        // The newest year to begin with.
+        XCTAssertTrue(app.button("Books finished: 27").exists, "the year's books aren't counted")
+        keepPicture("numbers")
+
+        app.buttons["All time"].firstMatch.tap()
+        let all = app.button("Books finished: 34")
+        XCTAssertTrue(all.waitForExistence(timeout: 20), "all time doesn't count every year")
+        all.tap()
+        XCTAssertTrue(text("34 books · average 4.0 stars").waitForExistence(timeout: 20), "the books behind the number didn't open")
+        // Best rated first, and all time says which year each was finished.
+        XCTAssertTrue(text("Salt and Starlight").exists)
+        XCTAssertTrue(text(", 2026").exists, "all time doesn't say the year a book was finished")
+        keepPicture("numbers-books")
+
+        let order = app.button("Order: Highest rated")
+        XCTAssertTrue(order.exists, "the books have no order to choose")
+        order.tap()
+        let byTitle = app.buttons["Title"].firstMatch
+        XCTAssertTrue(byTitle.waitForExistence(timeout: 10))
+        byTitle.tap()
+        XCTAssertTrue(app.button("Order: Title").waitForExistence(timeout: 10), "the order didn't change")
+
+        // Back on the page, a genre's row opens that genre's books.
+        goBack()
+        let fantasy = app.button("Fantasy")
+        reach(fantasy)
+        fantasy.tap()
+        XCTAssertTrue(text("7 books · average 4.4 stars").waitForExistence(timeout: 20), "the genre's books didn't open")
+    }
+
     // MARK: Clubs
 
     func testCommentInAClubDiscussion() {

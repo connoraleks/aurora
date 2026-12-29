@@ -949,6 +949,7 @@ struct HomeView: View {
         case .borrow(let copyId): path.append(BorrowRoute(copyId: copyId))
         case .awards: path.append(AwardsRoute())
         case .award(let slug): path.append(AwardRoute(slug: slug))
+        case .numbers: path.append(NumbersRoute())
         case .myLending: links.go(.lendingShelf)
         case .clubs: links.go(.clubs)
         case .chat(let id): path.append(ChatRoute.conversation(id))
