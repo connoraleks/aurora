@@ -19,6 +19,25 @@ export interface PlayerReading {
   speed: number | null;
 }
 
+/**
+ * Makes a picture easier to read, in place: gray, dark on light, and stretched for contrast.
+ * Player screens are usually light text on a dark cover-colored background, which OCR reads poorly.
+ * `px` is what a canvas gives: four numbers a dot, red, green, blue and one that stays.
+ */
+export function clearPicture(px: Uint8ClampedArray): void {
+  let sum = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const gray = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    px[i] = gray;
+    sum += gray;
+  }
+  const invert = sum / (px.length / 4) < 128;
+  for (let i = 0; i < px.length; i += 4) {
+    const v = invert ? 255 - px[i] : px[i];
+    px[i] = px[i + 1] = px[i + 2] = Math.max(0, Math.min(255, (v - 128) * 1.6 + 128));
+  }
+}
+
 const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
 
 function clockSeconds(text: string): number | null {

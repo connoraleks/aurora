@@ -16,7 +16,7 @@ import { confettiPieces, FINISH_MOMENT_HINTS, FINISH_MOMENT_LABELS, FINISH_MOMEN
 import { GENRES, genreOf } from "./genres";
 import { describeSeries } from "./hardcover";
 import { ALSO_NAMES, BLOCKLIST, displayText } from "./moderation";
-import { readPlayerText, rowText } from "./player-screenshot";
+import { clearPicture, readPlayerText, rowText } from "./player-screenshot";
 import { formatDuration, parseDuration, parseProgressEntry, toClock, type ProgressMode } from "./progress";
 import { minutesText, timerClock, timerElapsedSeconds, timerLogFill, timerMinutes, TIMER_WORDS } from "./reading-timer";
 import { MAX_MOODS, MOODS, MOODS_FULL, PACES, reviewShieldText, reviewWaitsText } from "./reviews";
@@ -349,6 +349,24 @@ export const BOOK_CASES: Record<string, SharedCases> = {
   ),
   confetti: ask("src/domain/finish-moment.ts", [36, 3], (count) => confettiPieces(count)),
 
+  // Dots as "#rrggbb", and the gray each becomes.
+  "player-picture": ask(
+    "src/domain/player-screenshot.ts",
+    [
+      ["#101418", "#1a2a3a", "#ffffff", "#8a94a0", "#205080"],
+      ["#ffffff", "#f4f1ea", "#101010", "#777777", "#cc3300"],
+      // On either side of the middle, and halves.
+      ["#7f7f7f"],
+      ["#808080"],
+      ["#808080", "#7f7f7f", "#7d7e85", "#858585", "#010101", "#fefefe"],
+      ["#333333", "#424242", "#4d4d4d", "#5c5c5c", "#666666"],
+    ],
+    (dots) => {
+      const px = new Uint8ClampedArray(dots.flatMap((dot) => [1, 3, 5].map((i) => parseInt(dot.slice(i, i + 2), 16)).concat(255)));
+      clearPicture(px);
+      return dots.map((_, i) => px[i * 4]);
+    },
+  ),
   "player-rows": ask(
     "src/domain/player-screenshot.ts",
     [

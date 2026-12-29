@@ -22,6 +22,8 @@ import live.bookworms.rules.LogResult
 import live.bookworms.rules.LoggedPlace
 import live.bookworms.rules.MinutesRead
 import live.bookworms.rules.Percent
+import live.bookworms.rules.PlayerFill
+import live.bookworms.rules.PlayerText
 import live.bookworms.rules.ReadingTimer
 
 /** Where on the sheet something is wrong. */
@@ -95,6 +97,29 @@ class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: 
         val seconds = lists.audioSeconds
         if (format == Format.Audiobook && length.text.isBlank() && seconds != null) length.setTextAndPlaceCursorAtEnd(Durations.hourMinute(seconds))
         if (chapterIndex?.let { it in chapters.indices } != true) chapterIndex = Chapters.at(chapters, row.percent)?.index
+    }
+
+    /** What came of the last screenshot of the player. */
+    var pictureNote by mutableStateOf<String?>(null)
+        private set
+
+    /** What a screenshot of the player says goes in the fields, for you to check. */
+    fun fill(picture: PictureText) {
+        val fill = when (picture) {
+            PictureText.Unopened -> PlayerFill("Couldn't open that picture.")
+            PictureText.Unread -> PlayerFill("Couldn't read that picture. Try another screenshot, or type the time.")
+            is PictureText.Words -> PlayerFill.of(PlayerText.read(picture.text, chapters), length.text.toString(), lists.audioSeconds)
+        }
+        pictureNote = fill.note
+        fill.mode?.let(::pick)
+        fill.time?.let(time::setTextAndPlaceCursorAtEnd)
+        fill.length?.let(length::setTextAndPlaceCursorAtEnd)
+        fill.chapterIndex?.let { chapterIndex = it }
+        fill.chapterTime?.let {
+            chapterTime.setTextAndPlaceCursorAtEnd(it)
+            chapterTimeIsLeft = fill.chapterTimeIsLeft
+        }
+        fill.chapterLength?.let(chapterLength::setTextAndPlaceCursorAtEnd)
     }
 
     /** The page you were on, in pages of your copy. */
@@ -196,6 +221,7 @@ class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: 
                     add(form.mode.name)
                     add(form.chapterIndex?.toString())
                     add(form.chapterTimeIsLeft.toString())
+                    add(form.pictureNote)
                     form.fields.mapTo(this) { it.text.toString() }
                 }
             },
@@ -205,7 +231,8 @@ class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: 
                     mode = LogMode.valueOf(saved[1]!!)
                     chapterIndex = saved[2]?.toInt()
                     chapterTimeIsLeft = saved[3].toBoolean()
-                    fields.forEachIndexed { i, field -> field.setTextAndPlaceCursorAtEnd(saved[4 + i].orEmpty()) }
+                    pictureNote = saved[4]
+                    fields.forEachIndexed { i, field -> field.setTextAndPlaceCursorAtEnd(saved[5 + i].orEmpty()) }
                 }
             },
         )

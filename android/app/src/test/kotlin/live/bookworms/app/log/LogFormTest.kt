@@ -60,6 +60,44 @@ class LogFormTest {
         assertEquals("The albatross!", form.note.typed)
     }
 
+    // From a screenshot of the player
+
+    @Test fun `a player's picture fills in the time left`() {
+        val form = LogForm(copy("audiobook", seconds = 36_300))
+        form.pick(LogMode.Percent)
+        form.fill(PictureText.Words("Chapter 12\n14:03\t4h 20m left\t-22:09\n1.5x"))
+        assertEquals(LogMode.TimeLeft, form.mode)
+        assertEquals(listOf("6:30", "10:05"), listOf(form.time.typed, form.length.typed))
+        assertEquals("Read Chapter 12 · 14:03 in · 4h 20m left at 1.5×. Check it, then save.", form.pictureNote)
+        assertEquals(12_900, form.log()!!.positionSeconds)
+    }
+
+    @Test fun `or the chapter and the time in it`() {
+        val form = LogForm(copy("audiobook", seconds = null))
+        form.knows(lists.copy(audio = emptyList(), audioSeconds = null))
+        form.fill(PictureText.Words("Two\n14:03\n-22:09"))
+        assertEquals(LogMode.Chapter to 1, form.mode to form.chapterIndex)
+        assertEquals(listOf("14:03", "36:12"), listOf(form.chapterTime.typed, form.chapterLength.typed))
+        form.fill(PictureText.Words("Three\n-22:09"))
+        assertEquals(2 to true, form.chapterIndex to form.chapterTimeIsLeft)
+        assertEquals("22:09", form.chapterTime.typed)
+    }
+
+    @Test fun `a picture of something else changes nothing but the words`() {
+        val form = LogForm(copy("audiobook", seconds = 36_300))
+        form.pick(LogMode.Percent)
+        form.time.type("4:00")
+        for ((said, words) in listOf(
+            PictureText.Words("Milk, eggs") to "Couldn't find the chapter or time left. Screenshot the full player screen.",
+            PictureText.Unopened to "Couldn't open that picture.",
+            PictureText.Unread to "Couldn't read that picture. Try another screenshot, or type the time.",
+        )) {
+            form.fill(said)
+            assertEquals(words, form.pictureNote)
+            assertEquals(LogMode.Percent to "4:00", form.mode to form.time.typed)
+        }
+    }
+
     // Saving
 
     @Test fun `a page`() {

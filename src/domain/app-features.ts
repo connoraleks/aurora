@@ -118,7 +118,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "book-page", name: "Open a book's page: where you are, what it's about, your people and more", screens: ["Book"] },
     { id: "log-progress", name: "Log where you are by page, percent, chapter, time or time left, in any format" },
     { id: "log-note", name: "Add a note to an update" },
-    { id: "audible-screenshot", name: "Fill in your place from a screenshot of Audible", instead: "The same, with text read from the picture by Google's on-phone library." },
+    { id: "audible-screenshot", name: "Fill in your place from a screenshot of Audible", instead: "The same, with the words read from the picture by the website's reader, on the phone." },
     { id: "book-status", name: "Set a book to want to read, reading, read or didn't finish" },
     { id: "finish-date", name: "Set or change the day you finished, or leave it unknown" },
     { id: "already-read", name: "Add a book you read before Book Worms, with no progress needed" },

@@ -76,6 +76,7 @@ data class Timed(val minutes: Int?) : Serializable
 fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookActions, close: () -> Unit, timed: Timed? = null) {
     val form = rememberSaveable(saver = LogForm.saver(row, timed?.minutes, timed != null)) { LogForm(row, timed?.minutes, timed != null) }
     val saving = viewModel(key = "log ${row.id}") { Saving() }
+    val picture = viewModel(key = "picture ${row.id}") { PictureModel() }
     var lists by remember { mutableStateOf(Lists.Asked) }
     var tries by remember { mutableIntStateOf(0) }
     var way by rememberSaveable { mutableStateOf<ChapterWay?>(null) }
@@ -97,6 +98,7 @@ fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookA
     AppSheet(
         "Log progress",
         close = {
+            picture.stop()
             saving.left { actions.notes.show(it) }
             close()
         },
@@ -109,6 +111,7 @@ fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookA
             Segments("Format", Format.entries, form.format, Format::label) { form.pick(it) }
             Segments("Log by", form.modes, form.mode, LogMode::label) { form.pick(it) }
         }
+        if (form.format == Format.Audiobook) PicturePart(form, picture)
         when (form.mode) {
             LogMode.Percent -> PercentPart(form, wrong(LogField.Percent))
             LogMode.Page -> PagePart(form, wrong(LogField.Page, LogField.Pages))

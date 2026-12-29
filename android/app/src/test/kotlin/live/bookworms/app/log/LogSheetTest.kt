@@ -1,6 +1,14 @@
 package live.bookworms.app.log
 
+import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,7 +17,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -26,7 +37,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityOptionsCompat
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.BackendError
@@ -66,9 +79,36 @@ class LogSheetTest {
     private val turns by lazy { StateRestorationTester(page) }
 
     private fun show(timed: Timed? = null) {
-        turns.setContent { BookWormsTheme { if (open) LogSheet(service.books[0], { service.chapters("book-c1") }, actions, { open = false }, timed) } }
+        turns.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides photos, LocalPictureReader provides reader) {
+                BookWormsTheme { if (open) LogSheet(service.books[0], { service.chapters("book-c1") }, actions, { open = false }, timed) }
+            }
+        }
         page.waitUntil(5_000) { page.onAllNodes(hasText("Log progress")).fetchSemanticsNodes().isNotEmpty() }
         page.waitForIdle()
+    }
+
+    /** The phone's own photo picker: [picked] is what's tapped there, or null to leave it. */
+    private var picked: Uri? = Uri.parse("content://photos/1")
+    private val photos = object : ActivityResultRegistryOwner {
+        override val activityResultRegistry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+                assertEquals(ActivityResultContracts.PickVisualMedia.ImageOnly, (input as PickVisualMediaRequest).mediaType)
+                dispatchResult(requestCode, picked)
+            }
+        }
+    }
+    private val asked = mutableListOf<Uri>()
+    private var words = CompletableDeferred<PictureText>()
+    private var stopped = false
+    private val reader = PictureReader { picture ->
+        asked += picture
+        try {
+            words.await()
+        } catch (e: CancellationException) {
+            stopped = true
+            throw e
+        }
     }
 
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
@@ -92,6 +132,70 @@ class LogSheetTest {
         assertEquals(listOf(NewLog("physical", 50.0, page = 136)), service.logged)
         assertEquals("Nothing was timed", emptyList<String>(), ended)
         assertNull("A log says nothing, as on the iPhone", notes.now.value)
+    }
+
+    // A screenshot of the player
+
+    private fun listening() {
+        service.books = listOf(service.books[0].copy(format = "audiobook", totalSeconds = 36_300))
+        show()
+    }
+
+    @Test fun `a screenshot fills in the time, and you save it`() {
+        listening()
+        page.onNodeWithText("A screenshot of the Audible player. It's read on your phone, not uploaded.").assertIsDisplayed()
+        button("Fill in from a screenshot").performClick()
+        appears("Reading screenshot…")
+        page.onNodeWithText("Reading screenshot…").assertIsNotEnabled().performClick()
+        assertEquals("Once", listOf(picked), asked)
+        words.complete(PictureText.Words("Chapter 12\n14:03\t4h 20m left\t-22:09\n1.5x"))
+        appears("Read Chapter 12 · 14:03 in · 4h 20m left at 1.5×. Check it, then save.")
+        field("Time left").assertTextContains("6:30")
+        button("Fill in from a screenshot").assertIsEnabled()
+        button("Save").performClick()
+        closes()
+        assertEquals(12_900, service.logged.single().positionSeconds)
+    }
+
+    @Test fun `only for listening`() {
+        show()
+        page.onNodeWithText("Fill in from a screenshot").assertDoesNotExist()
+        choice("Audiobook").performClick()
+        page.onNodeWithText("Fill in from a screenshot").assertExists()
+    }
+
+    @Test fun `leaving the photos changes nothing`() {
+        picked = null
+        listening()
+        button("Fill in from a screenshot").performClick()
+        page.waitForIdle()
+        button("Fill in from a screenshot").assertIsEnabled()
+        assertEquals(emptyList<Uri>(), asked)
+    }
+
+    @Test fun `it goes on reading while the phone turns`() {
+        listening()
+        button("Fill in from a screenshot").performClick()
+        appears("Reading screenshot…")
+        turns.emulateSavedInstanceStateRestore()
+        appears("Reading screenshot…")
+        words.complete(PictureText.Unopened)
+        appears("Couldn't open that picture.")
+        turns.emulateSavedInstanceStateRestore()
+        appears("Couldn't open that picture.")
+        assertEquals(1, asked.size)
+    }
+
+    @Test fun `closing the sheet stops the reading`() {
+        listening()
+        button("Fill in from a screenshot").performClick()
+        appears("Reading screenshot…")
+        named("Cancel").performClick()
+        closes()
+        page.waitUntil(5_000) { stopped }
+        words = CompletableDeferred()
+        open = true
+        appears("Fill in from a screenshot")
     }
 
     @Test fun `ten pages on, for TalkBack too`() {

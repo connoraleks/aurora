@@ -1,3 +1,7 @@
+import java.security.MessageDigest
+import java.util.Base64
+import javax.inject.Inject
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -79,4 +83,53 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
+}
+
+// The website's picture reader (tesseract.js, src/lib/ocr.ts), for assets/reader: its page, one
+// engine and what it knows of English. What comes has to be what it was when it was added.
+val readerPackages = configurations.create("readerPackages")
+
+abstract class ReaderFiles : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val packages: ConfigurableFileCollection
+    @get:Input abstract val sums: SetProperty<String>
+    @get:Input abstract val wanted: SetProperty<String>
+    @get:OutputDirectory abstract val into: DirectoryProperty
+    @get:Inject abstract val archives: ArchiveOperations
+
+    @TaskAction fun unpack() {
+        val to = into.get().dir("reader").asFile
+        to.deleteRecursively()
+        to.mkdirs()
+        for (pack in packages) {
+            val sum = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-512").digest(pack.readBytes()))
+            check(sum in sums.get()) { "${pack.name} isn't what it was: sha512-$sum" }
+            archives.tarTree(archives.gzip(pack)).matching { include(wanted.get()) }.files.forEach { file ->
+                // Unzipped here, because Android takes the .gz off what it packs.
+                val from = if (file.extension == "gz") archives.gzip(file).read() else file.inputStream()
+                from.use { to.resolve(file.name.removeSuffix(".gz")).outputStream().use(it::copyTo) }
+            }
+        }
+        check(to.list().size == wanted.get().size) { "Only ${to.list().toList()} was found." }
+    }
+}
+
+val readerFiles = tasks.register<ReaderFiles>("readerFiles") {
+    packages.from(readerPackages)
+    sums = setOf(
+        "exPBkd+z+wM1BuMkx/Bjv43OeLBxhL5kKWsz/9JY+DXcXdiBjiAch0V49QR3oAJqCaL5qURE0vx9Eo+G5YE7mA==",
+        "WnNH518NzmbSq9zgTPeoF8c+xmilS8rFIl1YKbk/ptuuc7p6cLNELNuPAzcmsYw450ca6bLa8j3t0VAtq435Vw==",
+        "mbTumm6KQPUHyzTPQaF3ObXYnx0SqqfV2nabqFVQBwD6Kl7PhGSLSzOlfFTWy0P3BjghaSKA2W9GB19Jk+ZcTg==",
+    )
+    wanted = setOf(
+        "package/dist/tesseract.min.js", "package/dist/worker.min.js",
+        "package/tesseract-core-simd-lstm.js", "package/tesseract-core-simd-lstm.wasm",
+        "package/4.0.0_best_int/eng.traineddata.gz",
+    )
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(readerFiles, ReaderFiles::into) }
+
+dependencies {
+    readerPackages("npm:tesseract.js:7.0.0@tgz")
+    readerPackages("npm:tesseract.js-core:7.0.0@tgz")
+    readerPackages("npm.tesseract.js-data:eng:1.0.0@tgz")
 }
