@@ -10,17 +10,16 @@ import { ClubQuestBars } from "@/components/league";
 import { PersonLink } from "@/components/person-link";
 import { RaceLine, type RacePerson } from "@/components/race-line";
 import { SharePictureButton } from "@/components/share-picture";
-import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
+import { StartClubBook } from "@/components/start-club-book";
+import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Popover } from "@/components/ui/popover";
 import { ProgressBar } from "@/components/ui/progress";
-import { SaveForm } from "@/components/ui/save-form";
 import { menuItem } from "@/components/ui/menu";
 import { describeInMyFormat } from "@/domain/chapters";
 import { sharesOn } from "@/domain/club-showing";
-import { startBookQuestion } from "@/domain/club-books";
 import { readingSince } from "@/domain/club-hub";
 import { describeProgress } from "@/domain/progress";
 import { shareCardFileName } from "@/domain/share-card";
@@ -268,25 +267,15 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                       {isAdmin && (
                         // "Start …?" and "Remove …?" take the line under the book while they ask.
                         <span className="flex flex-wrap gap-1 has-[[role=alertdialog]]:basis-full">
-                          {current ? (
-                            <AskFirstButton
-                              label="Start"
-                              ariaLabel={`Start ${cb.book.title}`}
-                              {...startBookQuestion(cb.book.title, current.book.title)}
-                              confirmLabel="Start"
-                              action={setClubBookStatusAction}
-                              fields={{ clubId: club.id, clubBookId: cb.id, status: "current" }}
-                            />
-                          ) : (
-                            <SaveForm action={setClubBookStatusAction}>
-                              <input type="hidden" name="clubId" value={club.id} />
-                              <input type="hidden" name="clubBookId" value={cb.id} />
-                              <input type="hidden" name="status" value="current" />
-                              <Button type="submit" size="sm" variant="ghost" aria-label={`Start ${cb.book.title}`}>
-                                Start
-                              </Button>
-                            </SaveForm>
-                          )}
+                          <StartClubBook
+                            look="quiet"
+                            clubId={club.id}
+                            clubBookId={cb.id}
+                            title={cb.book.title}
+                            finishBy={cb.finish_by}
+                            current={current?.book.title ?? null}
+                            today={today}
+                          />
                           <AskFirstButton
                             label="Remove"
                             edge="end"

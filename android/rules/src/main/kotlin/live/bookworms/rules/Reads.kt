@@ -46,6 +46,7 @@ object Reads {
     const val REPORT_COLUMNS = "id, subject_type, subject_id, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(display_name)"
     const val REPORTED_COMMENT_COLUMNS = "id, club_book_id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)"
     const val ROUND_COLUMNS = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at"
+    const val ROUND_PICK_COLUMNS = "winner_book_id, nominations:round_nominations(id)"
     const val ROUND_TURN_COLUMNS = "status, ballots:round_ballots(user_id), nominations:round_nominations(from_overlap)"
     const val SERIES_BOOK_COLUMNS = "id, title, cover_url, series_name, series_position"
     const val SETTINGS_COLUMNS = "theme, backdrop_style, backdrop_intensity, icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, messages_from, show_reading_now, share_usage_stats, weekly_picks"

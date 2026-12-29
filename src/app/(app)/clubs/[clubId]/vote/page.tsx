@@ -19,18 +19,20 @@ import {
   backDetail,
   ballotOrder,
   howYouVoted,
-  justClosed,
   nominatedLine,
   nominatingHelp,
   nominators,
   onTheBallot,
   openVotingQuestion,
   votedLine,
+  pointsLine,
+  winnerIsNews,
   winnerLine,
   type VoteMember,
 } from "@/domain/book-vote";
 import {
   getClub,
+  getMembersProgress,
   getRoundDetail,
   getRounds,
   getVoteWishes,
@@ -42,6 +44,7 @@ import {
 import { cn } from "@/lib/cn";
 import { getClubShowing } from "@/lib/club-showing";
 import { getViewer } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { advanceRoundAction, cancelRoundAction, reopenNominationsAction, withdrawNominationAction } from "./actions";
 import { Ballot } from "./ballot";
 import { ChooseFromWishlists, WishedBooks, WishlistsLink } from "./from-wishlists";
@@ -49,6 +52,7 @@ import { Podium } from "./podium";
 import { RoundAdmin } from "./round-admin";
 import { StartRoundForm } from "./round-controls";
 import { VoteSteps } from "./steps";
+import { Winner, type ClubReading } from "./winner";
 import { z } from "zod";
 
 export const metadata: Metadata = { title: "Vote" };
@@ -57,7 +61,8 @@ const CANCEL_ROUND = { question: "Cancel this round?", detail: "Its nominations 
 
 type VotePerson = VoteMember & { src?: string | null };
 
-function Results({ detail }: { detail: RoundDetail }) {
+/** How the count went. `named` when the winner is already over it, so its row needn't say so. */
+function Results({ detail, named = false }: { detail: RoundDetail; named?: boolean }) {
   const byId = new Map(detail.nominations.map((n) => [n.id, n]));
   const max = Math.max(1, ...detail.results.map((r) => r.points));
   return (
@@ -77,8 +82,8 @@ function Results({ detail }: { detail: RoundDetail }) {
                 <span className="bg-aurora block h-full rounded-full" style={{ width: `${(r.points / max) * 100}%` }} />
               </span>
               <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted tabular-nums">
-                {i === 0 && <Badge tone="success">Winner</Badge>}
-                {r.points} pts · {r.first_place} first
+                {i === 0 && !named && <Badge tone="success">Winner</Badge>}
+                {pointsLine(r.points, r.first_place)}
               </span>
             </span>
           </li>
@@ -168,8 +173,8 @@ function VotedBefore({ detail: { round, nominations, myBallot } }: { detail: Rou
   );
 }
 
-/** The round that ended last: what won, how, and where it went. Lit as the last step while it's news. */
-function LastRound({ detail, club, isNew }: { detail: RoundDetail; club: ClubDetail; isNew: boolean }) {
+/** The round that ended last. While it's news it's the last step lit, with what the club does next (winner.tsx). */
+function LastRound({ detail, club, reading }: { detail: RoundDetail; club: ClubDetail; reading: ClubReading | null }) {
   const { round, nominations, results } = detail;
   const chosen = nominations.find((n) => n.book_id === round.winner_book_id);
   const ballots = results[0]?.ballots ?? 0;
@@ -186,15 +191,31 @@ function LastRound({ detail, club, isNew }: { detail: RoundDetail; club: ClubDet
     );
   }
   const place = club.currentBooks.find((b) => b.book.id === chosen.book_id)?.status;
-  const winner = (
-    <>
+  if (reading) {
+    const winner = (
+      <Winner
+        club={club}
+        book={chosen.book}
+        // Where it is has a place of its own there.
+        picked={`${round.title}. ${winnerLine({ ballots, nominations: nominations.length, place: undefined })}`}
+        ballots={ballots}
+        reading={reading}
+      >
+        {ballots > 0 && <Results detail={detail} named />}
+      </Winner>
+    );
+    return (
+      <Card>
+        <VoteSteps status="closed" views={[<NominatedBefore key="nominate" detail={detail} />, <VotedBefore key="vote" detail={detail} />, winner]} />
+      </Card>
+    );
+  }
+  return (
+    <Card>
       <CardHeader>
         <div className="flex flex-col gap-1">
-          <CardTitle>{isNew ? (ballots > 0 ? `${chosen.book.title} won` : `${chosen.book.title} is next`) : `Last round: ${round.title}`}</CardTitle>
-          <p className="text-sm text-ink-muted">
-            {isNew && `${round.title}. `}
-            {winnerLine({ ballots, nominations: nominations.length, place })}
-          </p>
+          <CardTitle>Last round: {round.title}</CardTitle>
+          <p className="text-sm text-ink-muted">{winnerLine({ ballots, nominations: nominations.length, place })}</p>
         </div>
       </CardHeader>
       <CardBody>
@@ -209,10 +230,7 @@ function LastRound({ detail, club, isNew }: { detail: RoundDetail; club: ClubDet
           </div>
         )}
       </CardBody>
-    </>
-  );
-  return (
-    <Card>{isNew ? <VoteSteps status="closed" views={[<NominatedBefore key="nominate" detail={detail} />, <VotedBefore key="vote" detail={detail} />, winner]} /> : winner}</Card>
+    </Card>
   );
 }
 
@@ -335,7 +353,16 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
   const perMember = openDetail?.round.nominations_per_member ?? 0;
   const canNominate = myNominations < perMember;
   const people = club.members.map((m) => ({ id: m.user_id, name: m.profile?.display_name ?? "Member", src: m.profile?.avatar_url, isAdmin: m.role !== "member" }));
-  const winnerLeads = !openDetail && !!lastDetail?.round.winner_book_id && justClosed(lastDetail.round.closed_at);
+  const winner = !openDetail && lastDetail?.round.winner_book_id;
+  const winnerLeads = winner && winnerIsNews(lastDetail.round.closed_at, club.currentBooks.find((b) => b.book_id === winner)?.status);
+  const current = club.currentBooks.find((b) => b.status === "current");
+  const reading: ClubReading | null = winnerLeads
+    ? {
+        viewerId: viewer?.id ?? null,
+        progress: current ? await getMembersProgress(current.book_id, club.members.map((m) => m.user_id)) : [],
+        timeZone: await getViewerTimeZone(),
+      }
+    : null;
 
   // The step the round is at.
   const now = openDetail && (
@@ -452,7 +479,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
         description="Nominate, rank, and let the count decide."
       />
       <div className="flex flex-col gap-6">
-        {lastDetail && winnerLeads && <LastRound detail={lastDetail} club={club} isNew />}
+        {lastDetail && reading && <LastRound detail={lastDetail} club={club} reading={reading} />}
         {!openDetail ? (
           <NoRound club={club} isAdmin={isAdmin} books={books} lists={lists.length} mine={mine} />
         ) : (
@@ -477,7 +504,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
           />
         )}
 
-        {lastDetail && !winnerLeads && <LastRound detail={lastDetail} club={club} isNew={false} />}
+        {lastDetail && !reading && <LastRound detail={lastDetail} club={club} reading={null} />}
       </div>
     </>
   );

@@ -52,6 +52,7 @@ import {
   REPORTED_COMMENT_COLUMNS,
   REPORT_COLUMNS,
   ROUND_COLUMNS,
+  ROUND_PICK_COLUMNS,
   ROUND_TURN_COLUMNS,
   SERIES_BOOK_COLUMNS,
   SHELF_BOOK_COLUMNS,
@@ -981,6 +982,21 @@ export async function getOpenRound(clubId: string): Promise<OpenRound | null> {
     .maybeSingle();
   if (error) throw error;
   return data as OpenRound | null;
+}
+
+/** The book the club's last vote picked, and how many it was picked from. */
+export async function getLastPick(clubId: string): Promise<{ bookId: string; nominations: number } | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("book_rounds")
+    .select(ROUND_PICK_COLUMNS)
+    .eq("club_id", clubId)
+    .eq("status", "closed")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.winner_book_id ? { bookId: data.winner_book_id, nominations: data.nominations.length } : null;
 }
 
 /** What's in a round (one of getRounds): its books, your ballot, and the count once it's closed. */

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./harness";
 
 let db: TestDb;
@@ -277,5 +277,76 @@ describe("blocks", () => {
     expect(await db.as(alice, (q) => q("select id from public.profiles where id = $1", [bob]))).toHaveLength(0);
     expect(await db.as(bob, (q) => q("select * from public.my_blocks()"))).toHaveLength(0);
     await expect(db.as(null, (q) => q("select * from public.my_blocks()"))).rejects.toThrow();
+  });
+});
+
+describe("starting the club's next book", () => {
+  type Note = { user_id: string; data: Record<string, unknown> };
+  let club: string;
+  const add = async (title: string, status: string) =>
+    (await db.as(owner, (q) => q<{ id: string }>("insert into public.club_books (club_id, book_id, status) values ($1, $2, $3) returning id", [club, books[title], status])))[0].id;
+  const start = (user: string | null, id: string, day: string | null = null) => db.as(user, (q) => q("select public.start_club_book($1, $2)", [id, day]));
+  const shelf = async () =>
+    Object.fromEntries((await db.admin<{ title: string; status: string }>("select b.title, cb.status from public.club_books cb join public.books b on b.id = cb.book_id where cb.club_id = $1", [club])).map((r) => [r.title, r.status]));
+  const notes = (id: string) => db.admin<Note>("select user_id, data from public.notifications where subject_id = $1 and kind = 'club_read' order by created_at", [id]);
+  const chat = () => db.admin<{ event: { type: string; title: string; status: string } }>("select m.event from public.messages m join public.conversations c on c.id = m.conversation_id where c.club_id = $1 and m.event ->> 'type' = 'book' order by m.created_at", [club]);
+
+  beforeEach(async () => {
+    club = await db.as(owner, async (q) => (await q<{ id: string }>("select public.create_club('Starters', null) as id"))[0].id);
+    await db.admin("insert into public.club_memberships (club_id, user_id, role) values ($1, $2, 'member')", [club, alice]);
+  });
+
+  it("ends the one being read, sets the day and tells everyone else once", async () => {
+    await add("Alpha", "current");
+    const beta = await add("Beta", "upcoming");
+    expect((await notes(beta)).map((n) => n.data.status)).toEqual(["upcoming"]);
+
+    await start(owner, beta, "2027-01-31");
+    await start(owner, beta, "2027-02-28");
+    expect(await shelf()).toEqual({ Alpha: "finished", Beta: "current" });
+    const [row] = await db.admin("select finish_by::text, started_at is not null as started from public.club_books where id = $1", [beta]);
+    expect(row).toEqual({ finish_by: "2027-01-31", started: true });
+    // The unread "added to the reading list" gives way to it, and whoever started it isn't told.
+    const told = await notes(beta);
+    expect(told.map((n) => n.user_id)).toEqual([alice]);
+    expect(told[0].data).toMatchObject({ status: "current", book_title: "Beta", finish_by: "2027-01-31", from_vote: false });
+    expect((await chat()).map((m) => [m.event.title, m.event.status])).toEqual([["Alpha", "current"], ["Beta", "upcoming"], ["Beta", "current"]]);
+  });
+
+  it("is told the same way when an app from before this starts it in two steps", async () => {
+    const alpha = await add("Alpha", "current");
+    const beta = await add("Beta", "upcoming");
+    await db.as(owner, (q) => q("update public.club_books set status = 'finished' where id = $1", [alpha]));
+    await db.as(owner, (q) => q("update public.club_books set status = 'current' where id = $1", [beta]));
+    expect((await notes(beta)).map((n) => n.data.status)).toEqual(["current"]);
+    // Finishing a book is no news of its own.
+    expect((await notes(alpha)).map((n) => n.data.status)).toEqual(["current"]);
+  });
+
+  it("is only for the club's admins", async () => {
+    await add("Alpha", "current");
+    const beta = await add("Beta", "upcoming");
+    for (const user of [alice, outsider, null]) await expect(start(user, beta)).rejects.toThrow();
+    expect(await shelf()).toEqual({ Alpha: "current", Beta: "upcoming" });
+  });
+
+  it("brings back a book the club has read when it wins, and says it won", async () => {
+    const vote = async (title: string) => {
+      const [round] = await db.as(owner, (q) => q<{ id: string }>("insert into public.book_rounds (club_id, title, nominations_per_member) values ($1, 'Again', 3) returning id", [club]));
+      await db.as(owner, (q) => q("insert into public.round_nominations (round_id, book_id) values ($1, $2)", [round.id, books[title]]));
+      await db.as(owner, (q) => q("select public.advance_round($1)", [round.id]));
+      await db.as(owner, (q) => q("select public.advance_round($1)", [round.id]));
+    };
+    const alpha = await add("Alpha", "finished");
+    await add("Beta", "current");
+    await vote("Alpha");
+    expect(await shelf()).toEqual({ Alpha: "upcoming", Beta: "current" });
+    expect((await notes(alpha)).at(-1)!.data).toMatchObject({ status: "upcoming", from_vote: true });
+    // Started right after the vote closed, it's news of its own.
+    await start(owner, alpha);
+    expect((await notes(alpha)).map((n) => [n.data.status, n.data.from_vote])).toEqual([["current", false]]);
+    // The book being read stays as it is when it wins.
+    await vote("Alpha");
+    expect(await shelf()).toEqual({ Alpha: "current", Beta: "finished" });
   });
 });
