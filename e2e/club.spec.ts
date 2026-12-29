@@ -16,6 +16,22 @@ async function openVoting(admin: Page) {
   await expect(admin.getByRole("button", { name: "Cast my vote" })).toBeVisible();
 }
 
+/** On the ballot: tapped one after the other, the books are first, second and so on. */
+async function tapInOrder(page: Page, ...titles: string[]) {
+  for (const [i, title] of titles.entries()) await page.getByRole("button", { name: `Put ${title} in place ${i + 1}` }).click();
+}
+
+/** Takes a book on the ballot by its handle and drops it one place higher. */
+async function dragUp(page: Page, title: string) {
+  const handle = page.getByRole("button", { name: new RegExp(`^Move ${title}\\.`) });
+  await handle.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = (await handle.boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2, y - height / 2 - 8, { steps: 8 });
+  await page.mouse.up();
+}
+
 test("a club comment stays hidden until you reach its place", async ({ reader }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
   const club = await startClub(robin, "Early Birds");
@@ -126,7 +142,12 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await openVoting(robin);
   await sage.goto(`${club}/vote`);
   await expect(sage.getByRole("button", { name: "Cast my vote" })).toBeVisible();
-  await robin.getByRole("button", { name: "Back to nominations" }).click();
+  // A menu closes when the page scrolls, and scrolling to its button can still be going on: opened again.
+  await expect(async () => {
+    const back = robin.getByRole("menuitem", { name: "Back to nominations" });
+    if (!(await back.isVisible())) await robin.getByRole("button", { name: "More for this round" }).click({ timeout: 2_000 });
+    await back.click({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await robin.getByRole("button", { name: "Go back" }).click();
   await expect(robin.getByRole("button", { name: "Open voting" })).toBeVisible();
   await expect(robin.getByRole("link", { name: "The Salt Road", exact: true })).toBeVisible();
@@ -137,9 +158,11 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await pickBook(robin, "The Lantern Keeper", "Nominate");
   await robin.waitForURL(`**${club}/vote**`);
   await openVoting(robin);
+  await expect(sage.getByRole("button", { name: "Cast my vote" })).toBeDisabled();
+  await tapInOrder(sage, "The Lantern Keeper", "The Salt Road");
   await sage.getByRole("button", { name: "Cast my vote" }).click();
   await expect(sage.getByText("The books changed. Check the list, then vote again.")).toBeVisible();
-  await expect(sage.getByRole("button", { name: "+ The Lantern Keeper" })).toBeVisible();
+  await expect(sage.getByRole("button", { name: "Put The Lantern Keeper in place 2" })).toBeVisible();
 
   // Two books and no votes: nothing to pick a winner from.
   const closeVoting = async () => {
@@ -151,31 +174,65 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
 
   // An order that isn't sent yet is still there after leaving the page, and says so.
   await robin.goto(`${club}/vote`);
-  const places = () => robin.getByRole("list", { name: "Your ranking" }).getByRole("listitem");
-  const last = (await places().last().getByRole("link").innerText()).split("\n")[0];
-  await robin.getByRole("button", { name: `Move ${last} up` }).click();
-  await expect(places().first()).toContainText(last);
+  const first = (page: Page) => page.getByRole("list", { name: "Your order" }).getByRole("listitem").first();
+  await tapInOrder(robin, "The Lantern Keeper", "The Salt Road");
+  await expect(robin.getByText("That's all of them. Drag to change the order.")).toBeVisible();
+  await dragUp(robin, "The Salt Road");
+  await expect(first(robin)).toContainText("The Salt Road");
   await expect(robin.getByText("Not sent yet.")).toBeVisible();
+  // The step before can be tapped for who suggested what, and the order waits meanwhile. The next can't.
+  const step = (page: Page, name: string) => page.getByRole("list", { name: "Steps of the vote" }).getByRole("button", { name });
+  await expect(step(robin, "3 Winner")).toHaveCount(0);
+  await step(robin, "1 Nominate").click();
+  await expect(robin.getByText("These are the 2 books to vote on.")).toBeVisible();
+  await expect(robin.getByRole("listitem").filter({ hasText: "The Salt Road" })).toContainText("Nominated by Sage Tester");
+  await expect(robin.getByRole("button", { name: "Cast my vote" })).toHaveCount(0);
+  await step(robin, "2 Vote").click();
+  await expect(first(robin)).toContainText("The Salt Road");
   await robin.goto(club);
   await robin.goto(`${club}/vote`);
-  await expect(places().first()).toContainText(last);
+  await expect(first(robin)).toContainText("The Salt Road");
   await expect(robin.getByText("Not sent yet.")).toBeVisible();
 
-  // Both put The Salt Road first, by leaving the other one out.
-  for (const [page, count] of [[robin, "1 of 2 has voted."], [sage, "Everyone has voted."]] as const) {
-    await voteTile(page, club, "Voting is open", true);
-    await page.goto(`${club}/vote`);
-    await page.getByRole("button", { name: "Don't rank The Lantern Keeper" }).click();
-    await page.getByRole("button", { name: "Cast my vote" }).click();
-    await expect(page.getByText("Vote saved.")).toBeVisible();
-    await expect(page.getByText(count)).toBeVisible();
-  }
+  // Robin sends that order. Sage's own is still The Salt Road alone, which leaves the new entry out.
+  await voteTile(robin, club, "Voting is open", true);
+  await robin.goto(`${club}/vote`);
+  await robin.getByRole("button", { name: "Cast my vote" }).click();
+  await expect(robin.getByRole("heading", { name: "Your vote is in" })).toBeVisible();
+  await expect(robin.getByText("The Salt Road is your first pick.")).toBeVisible();
+  await expect(robin.getByText("1 of 2 has voted.")).toBeVisible();
+  await voteTile(sage, club, "Voting is open", true);
+  await sage.goto(`${club}/vote`);
+  await expect(sage.getByRole("button", { name: "Put The Lantern Keeper in place 2" })).toBeVisible();
+  await sage.getByRole("button", { name: "Cast my vote" }).click();
+  await expect(sage.getByRole("heading", { name: "Your vote is in" })).toBeVisible();
+  await expect(sage.getByText("Everyone has voted.")).toBeVisible();
+
+  // Changing it opens the ballot again, with the arrow keys this time; the old vote stands until it's saved.
+  await robin.getByRole("button", { name: "Change my vote" }).click();
+  await expect(robin.getByRole("button", { name: "Save my new order" })).toBeDisabled();
+  await robin.getByRole("button", { name: /^Move The Lantern Keeper\./ }).press("ArrowUp");
+  await expect(first(robin)).toContainText("The Lantern Keeper");
+  await expect(robin.getByRole("button", { name: /^Move The Lantern Keeper\. Place 1 of 2/ })).toBeFocused();
+  await robin.reload();
+  await expect(first(robin)).toContainText("The Lantern Keeper");
+  await expect(robin.getByText("Not saved yet.")).toBeVisible();
+  await robin.getByRole("button", { name: "Keep my vote as it was" }).click();
+  await expect(robin.getByText("The Salt Road is your first pick.")).toBeVisible();
+  await robin.getByRole("button", { name: "Change my vote" }).click();
+  await robin.getByRole("button", { name: "Leave out The Lantern Keeper" }).click();
+  await robin.getByRole("button", { name: "Save my new order" }).click();
+  await expect(robin.getByRole("heading", { name: "Your vote is in" })).toBeVisible();
+  await expect(robin.getByRole("list", { name: "Your first picks" }).getByRole("listitem")).toHaveCount(1);
   await voteTile(sage, club, "Voting is open", false);
   await robin.goto(`${club}/vote`);
   await closeVoting();
   await expect(robin.getByRole("heading", { name: "The Salt Road won" })).toBeVisible();
   await expect(robin.getByText("2 people voted. The club is reading it now.")).toBeVisible();
   await expect(robin.getByRole("listitem").filter({ hasText: "The Salt Road" }).getByText("Winner")).toBeVisible();
+  // How you voted is still a tap away.
+  await step(robin, "2 Vote").click();
+  await expect(robin.getByText("The Salt Road was your first pick.")).toBeVisible();
   // The winner is what the club reads next.
   await robin.goto(`${club}/books`);
   await expect(robin.getByRole("main").getByRole("link", { name: /The Salt Road/ }).first()).toBeVisible();
