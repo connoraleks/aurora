@@ -2,7 +2,7 @@ import type { WhatsNewEntry } from "../whats-new";
 
 export default {
   // The club page opens on the book, and its color is picked apart from the emblem: about when its pull request merges.
-  liveAt: "2026-12-30T02:00:00Z",
+  liveAt: "2026-12-29T23:45:00Z",
   items: [
     {
       title: "Your club's page opens on the book",
