@@ -110,10 +110,13 @@ crash_reports() {
 
 # What each failed test did last, with the screen it was on, and why the app closed if it crashed.
 # The saved log has it all, but not everyone who looks into a failure can download that.
+# A wait asks the same three things every second: said once, so the steps before it still fit.
 last_steps() {
   awk '
-    /^Test Case .* started/ { n = 0 }
-    { line[n++ % 25] = $0 }
+    /^Test Case .* started/ { n = 0; said[0] = said[1] = said[2] = "" }
+    { words = $0; sub(/^ *t = *[0-9.]+s */, "", words) }
+    words != $0 && (words == said[0] || words == said[1] || words == said[2]) { next }
+    { said[n % 3] = words; line[n++ % 25] = $0 }
     /error: -\[/ { print "Before it failed:"; for (i = (n > 25 ? n - 25 : 0); i < n; i++) print substr(line[i % 25], 1, 200) }
   ' "$OUT/$1.log"
   crash_reports | head -3 | while read -r report; do
