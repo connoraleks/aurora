@@ -19,6 +19,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** Runs before a question is answered. Throw here to fail it, or wait here to hold it up. */
     var before: suspend (question: String) -> Unit = {}
 
+    /** Runs once a change is made. Throw here to lose its answer. */
+    var after: suspend (question: String) -> Unit = {}
+
+    /** Another library than [books], such as an old one that arrives late. */
+    var instead: () -> List<ShelfRow>? = { null }
+
     var method = SignInMethod.Code
     var switchedOn = Providers()
     var hasPassword = false
@@ -108,7 +114,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun library(): List<ShelfRow> {
         ask("library")
-        return books
+        return instead() ?: books
     }
 
     override suspend fun look(): Look {
@@ -211,7 +217,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
             )
         }
         val id = (this.log.maxOfOrNull { it.id } ?: 0) + 1
-        this.log = listOf(LogEvent(id, log.format, log.percent, log.page, log.positionSeconds, log.chapter, log.note, now, log.minutes)) + this.log
+        this.log = listOf(LogEvent(id, log.format, log.percent, log.page, log.positionSeconds, log.chapter, log.note?.trim(), now, log.minutes)) + this.log
+        after("saveLog $shelfId")
     }
 
     override suspend fun deleteLog(id: Long) {
@@ -235,6 +242,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         change(shelfId) {
             it.copy(status = status, finishedOn = if (status == "want_to_read") null else if (status == "finished") it.finishedOn ?: today else it.finishedOn)
         }
+        after("setStatus $shelfId")
     }
 
     override suspend fun finishEarlier(shelfId: String, day: String?) {

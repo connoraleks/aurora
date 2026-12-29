@@ -16,8 +16,10 @@ import kotlinx.serialization.builtins.ListSerializer
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.FinishEstimate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +46,9 @@ class ShelfModelTest {
     private fun fails(status: Int?) {
         service.before = { throw BackendError(status, "", "") }
     }
+
+    /** How often your books were asked for. */
+    private fun loads() = service.asked.count { it == "library" }
 
     private suspend fun until(what: () -> Boolean) = withTimeout(2_000) { while (!what()) delay(5) }
     private fun ShelfModel.titles() = (state.value as? ShelfState.Books)?.shelves?.flatMap { it.books }?.map { it.book.title }
@@ -120,7 +125,7 @@ class ShelfModelTest {
         service.before = { old.await() }
         val model = model()
         val first = launch { model.load() }
-        until { service.asked.size == 1 }
+        until { loads() == 1 }
         service.before = {}
         service.books = listOf(row("Emma"))
         model.load(force = true)
@@ -139,7 +144,7 @@ class ShelfModelTest {
         }
         val model = model()
         val first = launch { model.load() }
-        until { service.asked.size == 1 }
+        until { loads() == 1 }
         service.before = {}
         model.load(force = true)
         old.complete(Unit)
@@ -153,7 +158,7 @@ class ShelfModelTest {
         val model = model()
         val account = ViewModelStore().apply { put("shelf", model) }
         val loading = launch { model.load() }
-        until { service.asked.size == 1 }
+        until { loads() == 1 }
         account.clear()
         copies.clear()
         answer.complete(Unit)
@@ -167,10 +172,10 @@ class ShelfModelTest {
         service.before = { answer.await() }
         val model = model()
         val both = List(2) { launch { model.load() } }
-        until { service.asked.size == 1 }
+        until { loads() == 1 }
         answer.complete(Unit)
         both.forEach { it.join() }
-        assertEquals(listOf("library"), service.asked)
+        assertEquals(1, loads())
         assertEquals(listOf("Piranesi", "Circe"), model.titles())
     }
 
@@ -179,7 +184,7 @@ class ShelfModelTest {
         service.before = { answer.await() }
         val model = model()
         val page = launch { model.load() }
-        until { service.asked.size == 1 }
+        until { loads() == 1 }
         page.cancel()
         answer.complete(Unit)
         until { model.titles() != null }
@@ -189,12 +194,12 @@ class ShelfModelTest {
         val model = model().apply { load() }
         clock = 59_000
         model.load()
-        assertEquals(1, service.asked.size)
+        assertEquals(1, loads())
         model.load(force = true)
-        assertEquals(2, service.asked.size)
+        assertEquals(2, loads())
         clock += 60_000
         model.load()
-        assertEquals(3, service.asked.size)
+        assertEquals(3, loads())
     }
 
     @Test fun `after a load that failed it asks again at once, however new the books are`() = runBlocking {
@@ -213,7 +218,44 @@ class ShelfModelTest {
         service.before = {}
         model.load()
         assertEquals(listOf("Piranesi", "Circe"), model.titles())
-        assertTrue(service.asked.size == 2)
+        assertTrue(loads() == 2)
+    }
+
+    @Test fun `what you're reading has the book you were last in first, and up next keeps the shelf's order`() {
+        val books = listOf(row("A", updated = "2026-12-05T10:00:00Z"), row("B").copy(lastActiveAt = "2026-12-20T10:00:00Z"), row("C", "want_to_read"), row("D", "want_to_read"), row("E", "finished"))
+        assertEquals(listOf("B", "A"), books.reading().map { it.id })
+        assertEquals(listOf("C", "D"), books.upNext().map { it.id })
+    }
+
+    @Test fun `when you'll finish comes along, and stays when it can't be asked`() = runBlocking {
+        service.stats = ReadingStats("2026-12-29", mapOf("Piranesi" to FinishEstimate("60% left", 5.0, 3, "2027-01-01")))
+        val model = model().apply { load() }
+        until { model.stats.value != null }
+        service.before = { if (it.startsWith("stats")) throw BackendError(500, "", "") }
+        model.load(force = true)
+        assertEquals("60% left", model.stats.value?.estimates?.get("Piranesi")?.remaining)
+        // And without a connection the app still knows it from last time.
+        until { runBlocking { copies.read(ME, "stats", ReadingStats.serializer()) } != null }
+        fails(null)
+        val next = model()
+        next.load()
+        assertEquals("60% left", next.stats.value?.estimates?.get("Piranesi")?.remaining)
+    }
+
+    @Test fun `which books are private isn't known until it's asked`() = runBlocking {
+        service.private = setOf("Circe")
+        service.before = { if (it == "privateIds") throw BackendError(500, "", "") }
+        val model = model().apply { load() }
+        assertEquals(null, model.private.value)
+        service.before = {}
+        model.load(force = true)
+        until { model.private.value == setOf("Circe") }
+    }
+
+    @Test fun `finds a copy by its book`() = runBlocking {
+        val model = model().apply { load() }
+        assertEquals("Circe", model.byBook("book-Circe")?.id)
+        assertEquals(null, model.byBook("book-Emma"))
     }
 
     companion object {

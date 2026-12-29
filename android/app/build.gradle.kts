@@ -41,7 +41,7 @@ android {
             it.systemProperty("robolectric.dependency.repo.id", "central")
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             it.maxHeapSize = "3g"
-            it.maxParallelForks = 2
+            it.maxParallelForks = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
         }
     }
 }

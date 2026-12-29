@@ -1,0 +1,349 @@
+package live.bookworms.app.library
+
+import androidx.lifecycle.ViewModelStore
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.builtins.ListSerializer
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.CopyChange
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.LogEvent
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.NewLog
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.FinishMoment
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BookActionsTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val service = FakeBackend().apply { books = listOf(row("Piranesi", percent = 41.0, id = "c1"), row("Circe", "want_to_read", id = "c2")) }
+    private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
+    private val shelf by lazy { ShelfModel(service, copies, ME) { 0L } }
+    private val notes = Notes()
+    private val actions by lazy { BookActions(service, shelf, notes, today = { "2026-12-29" }) }
+
+    @Before fun start() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @After fun stop() = Dispatchers.resetMain()
+
+    private fun opened(work: suspend CoroutineScope.() -> Unit) = runBlocking {
+        shelf.load()
+        service.asked.clear()
+        work()
+    }
+
+    private suspend fun until(what: suspend () -> Boolean) = withTimeout(2_000) { while (!what()) delay(5) }
+    private fun shown(id: String = "c1") = shelf.row(id)!!
+    private suspend fun kept() = copies.read(ME, "library", ListSerializer(ShelfRow.serializer()))?.associate { it.id to it.status }
+    private fun asked(part: String) = service.asked.filter { it.startsWith(part) }
+
+    /** Answers a question that starts with [part] with [error], and lets the rest through. */
+    private fun fails(part: String, error: BackendError) {
+        service.before = { if (it.startsWith(part)) throw error }
+    }
+
+    private val lost = BackendError(null, "offline", "")
+    private val broken = BackendError(500, "", "")
+
+    @Test fun `a status shows at once, is saved, and can be taken back`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("setStatus")) answer.await() }
+        val saving = async { actions.setStatus(shown(), "want_to_read") }
+        until { asked("setStatus").isNotEmpty() }
+        assertEquals("want_to_read", shown().status)
+        assertEquals("The point comes before the move", listOf("undoPoint c1", "setStatus c1 want_to_read"), service.asked)
+        assertNull("Nothing is said before it's saved", notes.now.value)
+        answer.complete(Unit)
+        assertEquals(Outcome.Saved, saving.await())
+        assertEquals("Moved to Want to read", notes.now.value?.text)
+        until { kept()?.get("c1") == "want_to_read" }
+        until { asked("library").size == 1 }
+
+        service.before = {}
+        notes.undo()
+        assertNull(notes.now.value)
+        until { shown().status == "reading" }
+        assertEquals(41.0, shown().percent, 0.0)
+        until { shelf.undone.value == 1 }
+    }
+
+    @Test fun `a status that didn't save goes back, and says so`() = opened {
+        fails("setStatus", broken)
+        assertEquals(Outcome.Failed("That didn't save. Try again."), actions.setStatus(shown(), "finished"))
+        assertEquals("reading", shown().status)
+        assertNull(notes.now.value)
+        fails("setStatus", lost)
+        assertEquals(Outcome.Failed("You're offline. Check your connection and try again."), actions.setStatus(shown(), "finished"))
+        assertEquals("reading", shown().status)
+    }
+
+    @Test fun `without a way back it's saved all the same, and offers no Undo`() = opened {
+        fails("undoPoint", broken)
+        assertEquals(Outcome.Saved, actions.setStatus(shown(), "want_to_read"))
+        assertEquals("Moved to Want to read", notes.now.value?.text)
+        assertNull(notes.now.value?.undo)
+    }
+
+    @Test fun `an Undo that fails says so, and the book shows as the database has it`() = opened {
+        actions.setStatus(shown(), "want_to_read")
+        fails("undo c1", broken)
+        notes.undo()
+        until { notes.now.value?.text == "That didn't save. Try again." }
+        assertEquals("want_to_read", shown().status)
+    }
+
+    /** Both are picked before the first has an answer. */
+    private fun twoPicks(first: Boolean, second: Boolean) = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("setStatus")) {
+                answer.await()
+                if (if (it.endsWith("want_to_read")) !first else !second) throw broken
+            }
+        }
+        val one = launch { actions.setStatus(shown(), "want_to_read") }
+        val two = launch { actions.setStatus(shown(), "did_not_finish") }
+        until { shown().status == "did_not_finish" }
+        answer.complete(Unit)
+        one.join()
+        two.join()
+        val last = if (second) "did_not_finish" else if (first) "want_to_read" else "reading"
+        assertEquals(last, shown().status)
+        assertEquals(last, service.books.first { it.id == "c1" }.status)
+        assertEquals("One at a time, in the order they were picked", listOf("setStatus c1 want_to_read", "setStatus c1 did_not_finish"), asked("setStatus"))
+    }
+
+    @Test fun `two quick picks, both saved`() = twoPicks(first = true, second = true)
+    @Test fun `two quick picks, the first not saved`() = twoPicks(first = false, second = true)
+    @Test fun `two quick picks, the second not saved`() = twoPicks(first = true, second = false)
+    @Test fun `two quick picks, neither saved`() = twoPicks(first = false, second = false)
+
+    @Test fun `the same tap again while it's being saved does nothing`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("saveLog")) answer.await() }
+        val saving = async { actions.log(shown(), NewLog("ebook", 50.0)) }
+        until { asked("saveLog").isNotEmpty() }
+        assertEquals(Outcome.Busy, actions.log(shown(), NewLog("ebook", 50.0)))
+        assertEquals("Not for another number either: it's one form", Outcome.Busy, actions.log(shown(), NewLog("ebook", 51.0)))
+        assertEquals("Another book has its own", Outcome.Saved, actions.setStatus(shown("c2"), "reading"))
+        answer.complete(Unit)
+        assertEquals(Outcome.Saved, saving.await())
+        assertEquals(1, asked("saveLog").size)
+    }
+
+    @Test fun `a log moves the book, and its numbers are asked for again`() = opened {
+        assertEquals(Outcome.Saved, actions.log(shown(), NewLog("ebook", 50.0, copy = NewLog.Copy(totalPages = 300))))
+        assertEquals(50.0, shown().percent, 0.0)
+        until { asked("stats").isNotEmpty() && asked("library").isNotEmpty() }
+        assertEquals("ebook" to 300, shown().format to shown().totalPages)
+        assertNull("A plain log says nothing", notes.now.value)
+        assertNull(notes.moment.value)
+    }
+
+    @Test fun `logging something on your list starts it`() = opened {
+        actions.log(shown("c2"), NewLog("ebook", 5.0))
+        assertEquals("reading", shown("c2").status)
+    }
+
+    @Test fun `a log to the end finishes the book, with the moment and an Undo`() = opened {
+        assertEquals(Outcome.Saved, actions.log(shown(), NewLog("ebook", 100.0)))
+        assertEquals("finished", shown().status)
+        assertEquals("Finished. Nice one!", notes.now.value?.text)
+        assertTrue(notes.now.value?.undo != null)
+        assertEquals(FinishMoment.Stamp to "DEC 29, 2026", notes.moment.value?.let { it.style to it.date })
+        notes.played()
+        // Logged once more, it was finished already.
+        notes.clear()
+        actions.log(shown(), NewLog("ebook", 100.0))
+        assertNull(notes.now.value)
+        assertNull(notes.moment.value)
+    }
+
+    @Test fun `finishing today doesn't say how you read it`() = opened {
+        assertEquals(Outcome.Saved, actions.finishToday(shown(), note = "Lovely", minutes = 20))
+        assertEquals(listOf(NewLog("physical", 100.0, note = "Lovely", minutes = 20)), service.logged)
+        assertNull(shown().format)
+        assertEquals("finished" to "2026-12-29", shown().status to shown().finishedOn)
+        assertEquals("Finished. Nice one!", notes.now.value?.text)
+    }
+
+    @Test fun `finished before has a day or none, and the moment only for today`() = opened {
+        assertEquals(Outcome.Saved, actions.finishEarlier(shown(), "2026-05-01"))
+        assertEquals("finished" to "2026-05-01", shown().status to shown().finishedOn)
+        assertNull(notes.moment.value)
+        assertTrue(notes.now.value?.undo != null)
+        // Changing the date of a finished book isn't a move.
+        service.asked.clear()
+        notes.clear()
+        actions.finishEarlier(shown(), null)
+        assertEquals(emptyList<String>(), asked("undoPoint"))
+        assertNull(shown().finishedOn)
+        actions.finishEarlier(shown("c2"), "2026-12-29")
+        assertEquals(FinishMoment.Stamp, notes.moment.value?.style)
+    }
+
+    // An answer that got lost
+
+    @Test fun `a log whose answer got lost is looked for, and isn't written twice`() = opened {
+        service.after = { if (it.startsWith("saveLog")) throw lost }
+        assertEquals(Outcome.Saved, actions.log(shown(), NewLog("ebook", 50.0, note = " Hm ")))
+        assertEquals(1, service.logged.size)
+        assertEquals(50.0, shown().percent, 0.0)
+    }
+
+    @Test fun `a log that never arrived is told, and can be tried again`() = opened {
+        service.log = listOf(LogEvent(1, "ebook", 50.0, createdAt = "2026-11-01T10:00:00Z"))
+        fails("saveLog", lost)
+        assertEquals("The older entry isn't this one", Outcome.Failed("Couldn't save. You're offline. Check your connection and try again."), actions.log(shown(), NewLog("ebook", 50.0)))
+        service.before = {}
+        assertEquals(Outcome.Saved, actions.log(shown(), NewLog("ebook", 50.0)))
+        assertEquals(1, service.logged.size)
+    }
+
+    @Test fun `with no way to look, the next try looks first`() = opened {
+        service.after = { if (it.startsWith("saveLog")) throw lost }
+        fails("log c1", lost)
+        assertTrue(actions.log(shown(), NewLog("ebook", 50.0)) is Outcome.Failed)
+        assertTrue("Still no way to look", actions.log(shown(), NewLog("ebook", 50.0)) is Outcome.Failed)
+        assertEquals(1, asked("saveLog").size)
+        service.before = {}
+        service.after = {}
+        assertEquals("It was there all along", Outcome.Saved, actions.log(shown(), NewLog("ebook", 50.0)))
+        assertEquals(1, asked("saveLog").size)
+        // The next one is a new one.
+        assertEquals(Outcome.Saved, actions.log(shown(), NewLog("ebook", 50.0)))
+        assertEquals(2, asked("saveLog").size)
+    }
+
+    @Test fun `a change whose answer got lost is what the database says`() = opened {
+        service.after = { if (it.startsWith("setStatus")) throw lost }
+        assertEquals(Outcome.Saved, actions.setStatus(shown(), "want_to_read"))
+        assertEquals("want_to_read", shown().status)
+    }
+
+    // The rest of a copy
+
+    @Test fun `stars show at once and go back`() = opened {
+        assertEquals(Outcome.Saved, actions.rate(shown(), 9))
+        assertEquals(9, shown().rating)
+        fails("saveCopy", broken)
+        assertEquals(Outcome.Failed("Couldn't save your rating. Try again."), actions.rate(shown(), null))
+        assertEquals(9, shown().rating)
+    }
+
+    @Test fun `a review, and taking it off`() = opened {
+        actions.saveReview(shown(), CopyChange.Review(8, "Good", true, listOf("dark"), "fast"))
+        assertEquals("Good", shown().review)
+        fails("saveCopy", broken)
+        assertEquals(Outcome.Failed("Couldn't remove your review. Something went wrong on our end. Try again in a moment."), actions.removeReview(shown()))
+        assertEquals("Good", shown().review)
+        service.before = {}
+        actions.removeReview(shown())
+        assertEquals(null to null, shown().review to shown().rating)
+    }
+
+    @Test fun `private shows at once, and what it says when it fails`() = opened {
+        assertEquals(emptySet<String>(), shelf.private.value)
+        assertEquals(Outcome.Saved, actions.setPrivate(shown(), true))
+        assertEquals(setOf("c1"), shelf.private.value)
+        fails("setPrivate", broken)
+        assertEquals(Outcome.Failed("Couldn't share this book again. It's still private. Try again."), actions.setPrivate(shown(), false))
+        assertEquals(setOf("c1"), shelf.private.value)
+        assertEquals(Outcome.Failed("Couldn't make this book private. It's still shared. Try again."), actions.setPrivate(shown("c2"), true))
+        assertEquals(setOf("c1"), shelf.private.value)
+    }
+
+    @Test fun `spoiler shield and details`() = opened {
+        actions.setSpoilerShield(shown(), true)
+        assertTrue(shown().spoilerShield)
+        assertEquals(Outcome.Saved, actions.saveDetails(shown(), listOf(CopyChange.Format("ebook"), CopyChange.Genre("fantasy")), kind = "manga"))
+        assertEquals("ebook" to "fantasy", shown().format to shown().ownGenre)
+        assertEquals(listOf("setComicKind book-c1 manga"), asked("setComicKind"))
+        fails("setComicKind", BackendError(400, "P0001", ""))
+        assertEquals(Outcome.Failed("Someone already set what kind of book this is."), actions.saveDetails(shown(), emptyList(), kind = "issue"))
+        assertEquals("Nothing changed, nothing asked", 1, asked("saveCopy c1 Format").size)
+    }
+
+    @Test fun `a book you remove goes when the database said yes`() = opened {
+        fails("removeCopy", broken)
+        assertEquals(Outcome.Failed("The book wasn't removed. Try again."), actions.remove(shown()))
+        assertTrue(shelf.row("c1") != null)
+        service.before = {}
+        assertEquals(Outcome.Saved, actions.remove(shown()))
+        assertNull(shelf.row("c1"))
+    }
+
+    @Test fun `a book that's gone elsewhere leaves here too`() = opened {
+        service.books = service.books.drop(1)
+        val row = shown()
+        assertEquals(Outcome.Failed("This book isn't in your library anymore."), actions.setStatus(row, "finished"))
+        until { shelf.row("c1") == null }
+    }
+
+    @Test fun `taking off an entry asks the book again`() = opened {
+        service.log = listOf(LogEvent(7, "ebook", 50.0, createdAt = "2026-12-01T10:00:00Z"))
+        assertEquals(Outcome.Saved, actions.deleteLog(shown(), 7))
+        assertEquals(emptyList<LogEvent>(), service.log)
+        until { asked("library").isNotEmpty() }
+    }
+
+    // Loads and leaving
+
+    @Test fun `a load that began before a change doesn't bring the old value back`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        val old = service.books
+        service.before = { if (it == "library" && asked("library").size == 1) answer.await() }
+        service.instead = { if (asked("library").size == 1) old else null }
+        val loading = launch { shelf.load(force = true) }
+        until { asked("library").isNotEmpty() }
+        actions.rate(shown(), 9)
+        answer.complete(Unit)
+        loading.join()
+        until { asked("library").size == 2 }
+        assertEquals(9, shown().rating)
+    }
+
+    @Test fun `the page that asked may go away, and signing out ends it all`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("setStatus")) answer.await() }
+        val page = launch { actions.setStatus(shown(), "want_to_read") }
+        until { asked("setStatus").isNotEmpty() }
+        page.cancel()
+        answer.complete(Unit)
+        until { notes.now.value != null }
+
+        val account = ViewModelStore().apply { put("shelf", shelf); put("actions", actions) }
+        val late = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("setStatus")) late.await() }
+        launch { actions.setStatus(shown("c2"), "reading") }
+        until { asked("setStatus").size == 2 }
+        account.clear()
+        copies.clear()
+        notes.clear()
+        late.complete(Unit)
+        delay(50)
+        assertFalse(File(folder.root, "copies").exists())
+        assertNull(notes.now.value)
+    }
+}

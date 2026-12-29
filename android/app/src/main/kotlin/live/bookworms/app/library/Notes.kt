@@ -1,0 +1,67 @@
+package live.bookworms.app.library
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import live.bookworms.rules.FinishMoment
+
+/** "Finished. Nice one! · Undo". Without [undo] it only says so. */
+class Note(val text: String, val undo: (() -> Unit)? = null)
+
+/** The stamp, with or without confetti, that lands when you finish a book. [date] is on it: "DEC 29, 2026". */
+class FinishPlay(val style: FinishMoment, val date: String)
+
+/**
+ * The one note above the tabs, and the finish moment over everything. There is one for the whole
+ * app, because the sheet or page that changed the book is usually gone by then.
+ */
+class Notes {
+    private val note = MutableStateFlow<Note?>(null)
+    val now: StateFlow<Note?> = note.asStateFlow()
+
+    private val play = MutableStateFlow<FinishPlay?>(null)
+    val moment: StateFlow<FinishPlay?> = play.asStateFlow()
+
+    /** Takes the place of the note that was there. */
+    fun show(text: String, undo: (() -> Unit)? = null) {
+        note.value = Note(text, undo)
+    }
+
+    /** Takes back what the note told, once, and the note goes. */
+    fun undo() {
+        val told = note.value ?: return
+        note.value = null
+        told.undo?.invoke()
+    }
+
+    fun clear() {
+        note.value = null
+    }
+
+    fun play(style: FinishMoment, day: String) {
+        if (style != FinishMoment.None) play.value = FinishPlay(style, FinishMoment.stampDate(day))
+    }
+
+    /** The moment is off the screen. */
+    fun played() {
+        play.value = null
+    }
+
+    /**
+     * Lets each note go in time. The screen that shows them runs this. [last] is how long the phone
+     * wants a note that would stay for so many milliseconds to stay: longer for some readers.
+     */
+    suspend fun run(last: (Long) -> Long = { it }) = combine(note, play) { told, moment -> told.takeIf { moment == null } }.collectLatest { told ->
+        if (told == null) return@collectLatest
+        delay(last(if (told.undo != null) WITH_UNDO else PLAIN))
+        note.compareAndSet(told, null)
+    }
+
+    private companion object {
+        const val WITH_UNDO = 7_000L
+        const val PLAIN = 4_000L
+    }
+}

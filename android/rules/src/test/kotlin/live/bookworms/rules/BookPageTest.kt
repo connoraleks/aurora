@@ -3,9 +3,7 @@ package live.bookworms.rules
 import java.time.LocalDateTime
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BookPageTest {
@@ -179,55 +177,4 @@ class BookPageTest {
     @Test
     fun `shelves a copy under the website's genre`() =
         replay<GenreCopy, String?>("genre-of") { Genres.of(it.genre, it.book.subjects, it.book.comic_kind) }
-
-    // StatusPicksTests on the iPhone.
-    @Test
-    fun `a pick that saves stays`() {
-        val picks = StatusPicks()
-        picks.picked("a", showing = "want_to_read")
-        assertTrue(picks.isWaiting("a"))
-        assertEquals("reading", picks.answered("a", "reading", saved = true))
-        assertFalse(picks.isWaiting("a"))
-    }
-
-    @Test
-    fun `a pick that fails goes back`() {
-        val picks = StatusPicks()
-        picks.picked("a", showing = "want_to_read")
-        assertEquals("want_to_read", picks.answered("a", "reading", saved = false))
-    }
-
-    @Test
-    fun `two quick picks that both fail end on the saved status`() {
-        val picks = StatusPicks()
-        picks.picked("a", showing = "want_to_read")
-        picks.picked("a", showing = "reading")
-        assertNull(picks.answered("a", "reading", saved = false))
-        assertEquals("want_to_read", picks.answered("a", "did_not_finish", saved = false))
-        assertFalse(picks.isWaiting("a"))
-    }
-
-    @Test
-    fun `a failed pick and one that saves end on the saved one, in either order`() {
-        val picks = StatusPicks()
-        picks.picked("a", showing = "want_to_read")
-        picks.picked("a", showing = "reading")
-        assertNull(picks.answered("a", "reading", saved = false))
-        assertEquals("did_not_finish", picks.answered("a", "did_not_finish", saved = true))
-
-        picks.picked("a", showing = "want_to_read")
-        picks.picked("a", showing = "reading")
-        assertNull(picks.answered("a", "did_not_finish", saved = true))
-        assertEquals("did_not_finish", picks.answered("a", "reading", saved = false))
-    }
-
-    @Test
-    fun `books are kept apart`() {
-        val picks = StatusPicks()
-        picks.picked("a", showing = "want_to_read")
-        picks.picked("b", showing = "finished")
-        assertEquals("finished", picks.answered("b", "reading", saved = false))
-        assertTrue(picks.isWaiting("a"))
-        assertNull(picks.answered("c", "reading", saved = true))
-    }
 }

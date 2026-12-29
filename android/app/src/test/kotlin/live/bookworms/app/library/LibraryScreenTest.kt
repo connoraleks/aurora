@@ -200,7 +200,7 @@ class LibraryScreenTest {
         service.books = listOf(row("Emma", author = null), row("Circe", author = null))
         page.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown(startY = top + 50, endY = bottom - 50, durationMillis = 600) }
         appears("2 books")
-        assertEquals(2, service.asked.size)
+        assertEquals(2, service.asked.count { it == "library" })
     }
 
     @Test fun `a thousand books scroll to the last shelf and back`() {
