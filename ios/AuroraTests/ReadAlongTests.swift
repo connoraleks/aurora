@@ -481,6 +481,27 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertFalse(ear.isOn)
     }
 
+    // MARK: The book's language
+
+    private static let english = String(repeating: "He had come to the university to study the soil, and he stayed to read and to teach. ", count: 5)
+    private static let spanish = String(repeating: "En un lugar de la Mancha vivía un hidalgo que pasaba las noches leyendo libros. ", count: 5)
+
+    /// Connor, 2026-12-29: an English book wouldn't listen, for what its file said about itself.
+    func testTheTextSaysWhichLanguageToListenFor() {
+        for tag in [nil, "", "und", "English", "x-default", "mul", "la"] {
+            XCTAssertEqual(ReadAlongBook.language(saying: tag, text: Self.english), "en", tag ?? "nil")
+        }
+        XCTAssertEqual(ReadAlongBook.language(saying: "en", text: Self.spanish), "es")
+    }
+
+    func testTheFileSaysWhichEnglish() {
+        for tag in ["en-GB", "en_US", "eng"] {
+            XCTAssertEqual(ReadAlongBook.language(saying: tag, text: Self.english), tag)
+        }
+        // Too little text to tell.
+        XCTAssertEqual(ReadAlongBook.language(saying: "fr", text: "Stoner"), "fr")
+    }
+
     // MARK: Listening with the book closed
 
     /// Connor, 2026-12-26: going to see what a friend is up to ended Listening, and coming back
