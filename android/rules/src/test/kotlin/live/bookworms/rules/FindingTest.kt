@@ -55,6 +55,12 @@ class FindingTest {
     @Test
     fun `says where a found book sits, like the website`() = replay<String, String?>("search-status", SearchMatch::statusLabel)
 
+    @Serializable
+    data class Known(val shelf: String?, val knownReaders: Int)
+
+    @Test
+    fun `says who has a found book already, like the website`() = replay<Known, String?>("search-known") { FoundBook("Emma", shelf = it.shelf, knownReaders = it.knownReaders).knownLabel }
+
     @Test
     fun `reads an author's name like the website`() = replay<String, String>("author-key", AuthorSearch::key)
 

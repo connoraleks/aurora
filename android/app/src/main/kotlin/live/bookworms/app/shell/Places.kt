@@ -21,8 +21,8 @@ data class FirstPage(val tab: Tab) : NavKey
 /** A page that lies on a tab's first one. They are kept, so each has a name that never changes. */
 @Serializable
 sealed interface OpenedPage : NavKey {
-    /** The book it's about. */
-    val bookId: String
+    /** The book it's about, if it's about one of yours. */
+    val bookId: String? get() = null
 }
 
 @Serializable
@@ -46,6 +46,16 @@ class Places {
     var toTop by mutableIntStateOf(0)
         private set
 
+    /** Search was opened to find a book to add, and hasn't begun yet. */
+    var finding by mutableStateOf(false)
+        private set
+
+    /** The tab that sent you to Search. */
+    private var from by mutableStateOf<Tab?>(null)
+
+    /** Where Back leads from the open tab's first page. */
+    val under: Tab get() = from?.takeIf { tab == Tab.Search } ?: Tab.Home
+
     private val stacks = Tab.entries.associateWith { mutableStateListOf<NavKey>(FirstPage(it)) }
     private var owner: String? = null
 
@@ -53,6 +63,7 @@ class Places {
 
     /** A tap on a tab. On the open one it goes back to its first page, and from there to that one's top. */
     fun select(tab: Tab) {
+        from = null
         when {
             tab != this.tab -> this.tab = tab
             stack(tab).size > 1 -> toFirstPage(tab)
@@ -60,10 +71,25 @@ class Places {
         }
     }
 
-    /** Puts a page on the open tab. A second tap on the same cover does nothing. */
+    /** Puts a page on the open tab. A second tap on the same cover does nothing, and one that's open further down comes up. */
     fun open(page: OpenedPage) {
         val pages = stack(tab)
-        if (pages.last() != page) pages += page
+        if (pages.last() == page) return
+        pages -= page
+        pages += page
+    }
+
+    /** To Search, ready to look for a book, with the way back to this tab. */
+    fun find() {
+        val here = tab
+        tab = Tab.Search
+        toFirstPage(tab)
+        from = here
+        finding = true
+    }
+
+    fun found() {
+        finding = false
     }
 
     /** A book left your library, and its pages go wherever they're open. */
@@ -74,7 +100,10 @@ class Places {
         val pages = stack(tab)
         when {
             pages.size > 1 -> pages.removeAt(pages.lastIndex)
-            tab != Tab.Home -> tab = Tab.Home
+            tab != Tab.Home -> {
+                tab = under
+                from = null
+            }
             else -> return false
         }
         return true
@@ -89,6 +118,8 @@ class Places {
     fun forget() {
         owner = null
         tab = Tab.Home
+        from = null
+        finding = false
         Tab.entries.forEach(::toFirstPage)
     }
 
@@ -97,6 +128,7 @@ class Places {
     fun save() = Bundle().apply {
         putString(OWNER, owner)
         putString(TAB, tab.name)
+        putString(FROM, from?.name)
         for (tab in Tab.entries) {
             putStringArrayList(PAGES + tab.name, ArrayList(stack(tab).filterIsInstance<OpenedPage>().map { Json.encodeToString(it) }))
         }
@@ -105,11 +137,13 @@ class Places {
     companion object {
         private const val OWNER = "owner"
         private const val TAB = "tab"
+        private const val FROM = "from"
         private const val PAGES = "pages "
 
         fun of(saved: Bundle?) = Places().apply {
             owner = saved?.getString(OWNER)
             tab = Tab.entries.find { it.name == saved?.getString(TAB) } ?: Tab.Home
+            from = Tab.entries.find { it.name == saved?.getString(FROM) }
             for (tab in Tab.entries) stack(tab) += saved?.getStringArrayList(PAGES + tab.name).orEmpty().mapNotNull(::page)
         }
 

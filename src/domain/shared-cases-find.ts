@@ -1,3 +1,4 @@
+import { knownLabel } from "./book-search";
 import { authorLife, authorSpace, AUTHOR_SORTS, placeInSeries, readInSeries, seriesTileLabel, sortTiles, tileSpoken, upNextLine, type AuthorShelfEntry } from "./author-page";
 import type { AuthorBook } from "./author-catalog";
 import { authorKey, authorLine, authorMatch, booksByAuthor, isOpenLibraryAuthorKey, libraryAuthors, mergeAuthors, type Author } from "./author-search";
@@ -221,6 +222,12 @@ export const FIND_CASES: Record<string, SharedCases> = {
     ({ recent, query }) => rememberSearch(recent, query),
   ),
   "search-status": ask("src/domain/search.ts", [...STATUSES, "borrowed"], (status) => LIBRARY_STATUS_LABELS[status] ?? null),
+
+  "search-known": ask(
+    "src/domain/book-search.ts",
+    [{ shelf: "reading", knownReaders: 3 }, { shelf: null, knownReaders: 0 }, { shelf: null, knownReaders: 1 }, { shelf: null, knownReaders: 4 }],
+    knownLabel,
+  ),
 
   "author-key": ask("src/domain/author-search.ts", ["J.R.R. Tolkien", "j r r tolkien", "Gabriel García Márquez", "Flann O'Brien", "…"], authorKey),
   "author-match": ask(

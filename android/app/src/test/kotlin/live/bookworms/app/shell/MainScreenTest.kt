@@ -40,6 +40,7 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
+import live.bookworms.rules.FoundBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -73,7 +74,7 @@ class MainScreenTest {
         appears("NOTHING ON THE GO")
         for ((name, line) in listOf(
             "Social" to "Your friends, clubs and messages will be here.",
-            "Search" to "Finding books, people and clubs will be here.",
+            "Search" to "Find books, authors and comics, and your own books.",
             "You" to "Your page will be here.",
         )) {
             tab(name).performClick().assertIsSelected()
@@ -183,6 +184,20 @@ class MainScreenTest {
         tab("Library").performClick()
         appears("I finished it")
         assertEquals("It was asked for once", 1, service.asked.count { it == "details book-c1" })
+    }
+
+    @Test fun `a book found in Search opens there, and its page can be left`() {
+        service.found = { listOf(FoundBook("Emma", authors = listOf("Jane Austen"), openLibraryId = "OL1W")) }
+        service.book = BookRow("cat-Emma", "Emma")
+        show()
+        tab("Search").performClick()
+        page.onNode(hasSetTextAction()).performTextInput("emma")
+        page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText("Jane Austen")).fetchSemanticsNodes().isNotEmpty() }
+        page.onNode(hasClickAction() and hasText("Jane Austen")).performClick()
+        appears("Already read")
+        assertEquals(BookKey("cat-Emma"), places.stack(Tab.Search).last())
+        back()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasSetTextAction() and hasText("emma")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun `finishing a book can be undone from the note above the tabs`() {

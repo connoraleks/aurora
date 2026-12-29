@@ -32,6 +32,7 @@ import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Stars
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.reaching
 import live.bookworms.rules.Percent
 import live.bookworms.rules.Reviews
@@ -42,7 +43,7 @@ private const val SHOWN = 3
 
 /** What friends and clubmates made of the book, the latest first. */
 @Composable
-internal fun ReaderReviews(reviews: List<ReaderReview>, report: (ReaderReview) -> Unit, modifier: Modifier = Modifier) = BookCard("With your people", modifier) {
+internal fun ReaderReviews(reviews: List<ReaderReview>, report: (ReaderReview) -> Unit, modifier: Modifier = Modifier) = TitledCard("With your people", modifier) {
     var all by rememberSaveable { mutableStateOf(false) }
     Column {
         (if (all) reviews else reviews.take(SHOWN)).forEachIndexed { i, review ->

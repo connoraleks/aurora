@@ -22,4 +22,13 @@ data class FoundBook(
     val bookId: String? = null,
     val seriesName: String? = null,
     val seriesPosition: Double? = null,
-)
+) {
+    /** What a search says about a book somebody has already: you, or people you know. */
+    val knownLabel: String?
+        get() = when {
+            shelf != null -> "In your Library"
+            knownReaders == 1 -> "1 person you know has this"
+            knownReaders > 1 -> "$knownReaders people you know have this"
+            else -> null
+        }
+}

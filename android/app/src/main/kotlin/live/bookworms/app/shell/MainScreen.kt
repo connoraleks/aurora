@@ -64,6 +64,9 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.search.SearchDoors
+import live.bookworms.app.search.SearchModel
+import live.bookworms.app.search.SearchScreen
 import live.bookworms.app.timer.StoppedLog
 import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
@@ -86,6 +89,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
     val adding = viewModel(account) { Adding(backend, shelf, actions) }
+    val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
     val life = LocalLifecycleOwner.current
     LaunchedEffect(timer, life) {
@@ -115,7 +119,11 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     Tab.Home -> HomeScreen(shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, places.toTop, now) { places.open(BookKey(it)) }
                     Tab.Library -> LibraryScreen(shelf, places.toTop) { places.open(BookKey(it)) }
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
-                    Tab.Search -> ComingPage("Search", "Finding books, people and clubs will be here.")
+                    Tab.Search -> SearchScreen(
+                        search, shelf, adding, actions.notes,
+                        SearchDoors(book = { places.open(BookKey(it)) }, author = {}, series = {}, issue = {}, place = {}),
+                        places.toTop, places.finding, places::found,
+                    )
                     Tab.You -> YouPage(you, account.email, signOut)
                 }
             }) { opened ->
@@ -145,9 +153,9 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
 private data class Stopped(val shelfId: String, val minutes: Int?) : Serializable
 
 /**
- * The open tab's pages lie on Home's, because that's where Back leads. So a swipe back shows Home
- * under the page before it's let go. What a page knows stays with it until it's closed, also while
- * another tab is open.
+ * The open tab's pages lie on the first one of the tab Back leads to: Home's, or the Library's from
+ * a search it asked for. So a swipe back shows that one under the page before it's let go. What a
+ * page knows stays with it until it's closed, also while another tab is open.
  */
 @Composable
 private fun Pages(account: Account, places: Places, first: @Composable (Tab) -> Unit, opened: @Composable (OpenedPage) -> Unit) {
@@ -162,8 +170,8 @@ private fun Pages(account: Account, places: Places, first: @Composable (Tab) -> 
             }
         }
     }
-    val home = pages.getValue(Tab.Home)
-    NavDisplay<NavKey>(if (places.tab == Tab.Home) home else home.take(1) + pages.getValue(places.tab), onBack = { places.back() })
+    val open = pages.getValue(places.tab)
+    NavDisplay<NavKey>(if (places.tab == Tab.Home) open else pages.getValue(places.under).take(1) + open, onBack = { places.back() })
 }
 
 /** What a page is known by. */

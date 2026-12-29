@@ -1,0 +1,297 @@
+package live.bookworms.app.search
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import java.io.File
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.FoundComics
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.Adding
+import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.Notes
+import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.row
+import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.rules.Author
+import live.bookworms.rules.ComicIssue
+import live.bookworms.rules.ComicSeries
+import live.bookworms.rules.FoundBook
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-xhdpi")
+class SearchScreenTest {
+    @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
+
+    private val service = FakeBackend().apply {
+        books = listOf(row("Saga of the Volsungs", "finished", author = "Anon", id = "c1"), row("Emma", "want_to_read", author = "Jane Austen", id = "c2"))
+        found = { q ->
+            if (!"saga".startsWith(q)) emptyList() else listOf(
+                FoundBook("Saga Land", authors = listOf("Richard Fidler", "Kári Gíslason"), publishedYear = 2017, openLibraryId = "OL2W"),
+                FoundBook("The Sagas of Icelanders", authors = listOf("Jane Smiley"), googleBooksId = "g1", knownReaders = 2),
+            )
+        }
+        foundAuthors = { q -> if (q.startsWith("sag")) listOf(Author("Françoise Sagan", "OL1A", years = "1935–2004", topWork = "Bonjour tristesse")) else emptyList() }
+        foundComics = { q ->
+            if (!q.startsWith("saga")) FoundComics(emptyList(), emptyList())
+            else FoundComics(listOf(saga), if (q == "saga 12") listOf(issue) else emptyList())
+        }
+    }
+    private val saga = ComicSeries("33", "Saga (2012)", "Image Comics", 2012, null, 72, "issue")
+    private val issue = ComicIssue("7", "33", "Saga (2012)", "12", 12.0, "Saga (2012) #12", storeDate = "2013-04-10", kind = "issue")
+    private val notes = Notes()
+    private val opened = mutableListOf<Any>()
+    private val toTop = mutableIntStateOf(0)
+    private val ready = mutableStateOf(false)
+
+    private fun show() {
+        val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+        val shelf = ShelfModel(service, copies, ME)
+        val adding = Adding(service, shelf, BookActions(service, shelf, notes) { "2026-12-29" }) { "2026-12-29" }
+        val model = SearchModel(service, copies, ME)
+        page.setContent {
+            BookWormsTheme {
+                CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp())) {
+                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add), toTop.intValue, ready.value) { ready.value = false }
+                }
+            }
+        }
+        page.waitForIdle()
+    }
+
+    private fun Int.dp() = androidx.compose.ui.unit.Dp(toFloat())
+    private val box get() = page.onNode(hasSetTextAction() and !hasText("Title") and !hasText("Author"))
+    private fun type(words: String, waitFor: String) {
+        box.performTextInput(words)
+        appears(waitFor)
+    }
+
+    private fun appears(words: String) = page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
+    private fun goes(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isEmpty() }
+    private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
+    private fun named(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))
+    private fun says(words: String) = page.onNodeWithText(words).inView().assertIsDisplayed()
+    private fun isGone(words: String) = page.onNodeWithText(words).assertDoesNotExist()
+    private fun heading(name: String) = page.onNode(isHeading() and hasText(name))
+    private fun SemanticsNodeInteraction.inView(): SemanticsNodeInteraction {
+        page.waitForIdle()
+        var over = fetchSemanticsNode().parent
+        while (over != null && SemanticsActions.ScrollBy !in over.config) over = over.parent
+        return if (over == null) this else performScrollTo()
+    }
+
+    private fun scope(name: String) {
+        button(name).inView().performClick()
+        page.waitForIdle()
+    }
+
+    // Before you type
+
+    @Test fun `each scope says what it looks through`() {
+        show()
+        heading("Search").assertIsDisplayed()
+        button("All").assertIsSelected()
+        says("Find books, authors and comics, and your own books.")
+        scope("Books")
+        says("Search by title, author or ISBN. Tap a book to see its page before you add it.")
+        button("Can't find it? Add it by hand").assertIsDisplayed()
+        scope("Authors")
+        says("Search authors by name. Tap one to see their books, yours first.")
+        scope("Comics")
+        says("Search comics by series, or series and issue: Saga, Saga 12, Batman 2016.")
+        page.everyTargetIsBigEnough()
+    }
+
+    // What's found
+
+    @Test fun `everything that fits, yours first`() {
+        show()
+        type("saga", waitFor = "Saga (2012)")
+        for (section in listOf("In your library", "Authors", "Books", "Comics")) heading(section).inView().assertIsDisplayed()
+        says("Saga of the Volsungs")
+        says("Anon · Read")
+        says("Françoise Sagan")
+        says("1935–2004 · Wrote Bonjour tristesse")
+        says("Richard Fidler, Kári Gíslason · 2017")
+        says("2 people you know have this")
+        says("Some results powered by Google.")
+        says("Image Comics · 2012– · 72 issues")
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `a tap opens what it's on`() {
+        show()
+        type("saga", waitFor = "Saga (2012)")
+        button("Saga of the Volsungs").inView().performClick()
+        button("Françoise Sagan").inView().performClick()
+        button("Saga (2012)").inView().performClick()
+        button("Saga Land").inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); opened.size == 4 }
+        assertEquals(listOf("book-c1", "Françoise Sagan", saga, "cat-Saga Land"), opened.map { (it as? Author)?.name ?: it })
+        box.performTextClearance()
+        appears("Recent")
+        button("saga").performClick()
+        appears("Saga Land")
+    }
+
+    @Test fun `a book is added from its row, and then may be what you're reading`() {
+        show()
+        type("saga", waitFor = "Saga Land")
+        named("Want to read Saga Land").inView().performClick()
+        appears("Added to Want to read")
+        assertEquals("want_to_read", service.books.first().status)
+        button("Reading it now?").inView().performClick()
+        goes("Reading it now?")
+        assertEquals("reading", service.books.first().status)
+    }
+
+    @Test fun `a book that couldn't be added says why, and its button stays`() {
+        service.before = { if (it.startsWith("shelve")) throw BackendError(503, "down", "") }
+        show()
+        type("saga", waitFor = "Saga Land")
+        named("Want to read Saga Land").inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("Couldn't add Saga Land.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        button("OK").performClick()
+        named("Want to read Saga Land").inView().assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "w700dp-h891dp-xhdpi")
+    fun `where there's room the button has its words`() {
+        show()
+        type("saga", waitFor = "Saga Land")
+        assertEquals(2, page.onAllNodes(hasText("Want to read") and hasClickAction()).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `more of one kind is a tap away`() {
+        service.books = List(6) { row("Saga $it", "finished", id = "s$it") }
+        show()
+        type("saga", waitFor = "See all 6")
+        isGone("Saga 5")
+        button("See all 6").inView().performClick()
+        page.waitForIdle()
+        button("Books").assertIsSelected()
+        says("Saga 5")
+        heading("Authors").assertDoesNotExist()
+    }
+
+    @Test fun `an issue you name comes first among comics`() {
+        show()
+        scope("Comics")
+        type("saga 12", waitFor = "Saga (2012) #12")
+        says("Saga (2012) · 2013-04-10")
+        says("Comic details from Metron, the open comic database.")
+        button("Saga (2012) #12").inView().performClick()
+        assertEquals(issue, opened.single())
+    }
+
+    @Test fun `nothing matches only once everybody has answered`() {
+        show()
+        type("zzzz", waitFor = "Nothing matches “zzzz”. Try fewer words, or add a book by hand.")
+        button("Can't find it? Add it by hand").inView().performClick()
+        appears("Add to my library")
+        page.onNode(hasSetTextAction() and hasText("zzzz") and hasText("Title")).assertExists()
+    }
+
+    @Test fun `each scope says when it finds nothing`() {
+        show()
+        box.performTextInput("zz")
+        scope("Books")
+        appears("No books match. Try fewer words.")
+        scope("Authors")
+        appears("Type one more letter to look for authors.")
+        box.performTextInput("zz")
+        appears("No authors match. Try their last name.")
+        scope("Comics")
+        appears("No series found. Try the series name alone, or look for collected editions under Books.")
+    }
+
+    @Test fun `a catalog that doesn't answer is named, and the rest shows`() {
+        service.before = { if (it == "searchBooks saga" || it.startsWith("searchComics") || it.startsWith("searchAuthors")) throw BackendError(503, "website", "") }
+        show()
+        type("saga", waitFor = "Search comics for “saga”")
+        says("Saga of the Volsungs")
+        says("Book search isn't responding. Try again in a moment.")
+        button("Search authors for “saga”").inView().performClick()
+        appears("Author search isn't responding. Try again in a moment.")
+        scope("Comics")
+        appears("Comic search isn't responding.")
+        scope("All")
+        service.before = {}
+        button("Search comics for “saga”").inView().performClick()
+        appears("Saga (2012)")
+        button("Comics").assertIsSelected()
+    }
+
+    @Test fun `the app's own pages are there too`() {
+        show()
+        type("goodreads", waitFor = "Go to")
+        button("Import from Goodreads and more").inView().performClick()
+        assertEquals("Import", opened.single().toString())
+    }
+
+    // The box
+
+    @Test fun `a search is kept when it's meant, and Clear forgets it`() {
+        show()
+        type("saga", waitFor = "Saga Land")
+        box.performImeAction()
+        named("Clear the search").performClick()
+        appears("Recent")
+        button("saga").assertIsDisplayed()
+        button("Clear").performClick()
+        goes("Recent")
+        says("Find books, authors and comics, and your own books.")
+    }
+
+    @Test fun `a tap on the tab that's open is ready to type`() {
+        show()
+        box.assertIsNotFocused()
+        toTop.intValue++
+        page.waitForIdle()
+        box.assertIsFocused()
+    }
+
+    @Test fun `asked for from the Library it looks for books, with nothing in the box`() {
+        show()
+        type("saga", waitFor = "Saga Land")
+        ready.value = true
+        page.waitUntil(5_000) { page.waitForIdle(); !ready.value }
+        page.waitForIdle()
+        button("Books").assertIsSelected()
+        box.assertIsFocused()
+        says("Search by title, author or ISBN. Tap a book to see its page before you add it.")
+        assertTrue(!ready.value)
+    }
+}

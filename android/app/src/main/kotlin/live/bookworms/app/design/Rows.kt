@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -32,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,14 +56,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.map
 import live.bookworms.app.R
 
 /** An icon as large as the text it stands with, however large that is. */
@@ -258,4 +264,59 @@ fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard
             )
         }
     }
+}
+
+/** A card with its [title], and what stands at the end of that line. */
+@Composable
+fun TitledCard(title: String, modifier: Modifier = Modifier, end: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) = GlassPanel(modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val name = @Composable { Text(title, Modifier.semantics { heading() }, style = Theme.display(20)) }
+        if (end == null) name() else Beside(Modifier.fillMaxWidth()) {
+            name()
+            end()
+        }
+        content()
+    }
+}
+
+/** What a list in a card holds, with a line between each two. */
+@Composable
+fun <T> Lines(all: List<T>, name: (T) -> Any, line: @Composable (T) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    all.forEachIndexed { i, one ->
+        key(name(one)) {
+            if (i > 0) RowDivider()
+            line(one)
+        }
+    }
+}
+
+/** A line of a list that opens something: what [start]s it, its [title], and [facts] under that. */
+@Composable
+fun OpenRow(title: String, facts: List<String>, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, strong: String? = null, chevron: Boolean = true, start: @Composable () -> Unit = {}) = Row(
+    modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = open).heightIn(min = 48.dp).padding(vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    start()
+    val large = Theme.largeText
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, color = Theme.colors.ink, maxLines = if (large) 5 else 2, overflow = TextOverflow.Ellipsis, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+        val line = facts.filter { it.isNotEmpty() }.joinToString(" · ")
+        if (line.isNotEmpty()) Text(line, color = Theme.colors.inkMuted, maxLines = if (large) 5 else 2, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
+        if (strong != null) Text(strong, color = Theme.colors.ink, style = Theme.footnote.copy(fontWeight = FontWeight.Medium))
+    }
+    if (chevron) Chevron()
+}
+
+/** Leads to the rest of a card's list. */
+@Composable
+fun CardAction(label: String, onClick: () -> Unit) = TextButton(label, onClick, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+
+/** What a page or a card says when it has nothing else to show, or has yet to be asked. */
+@Composable
+fun Hint(words: String, modifier: Modifier = Modifier) = Text(words, modifier, color = Theme.colors.inkMuted, style = Theme.callout)
+
+/** Something is on its way. */
+@Composable
+fun Waiting(says: String, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+    CircularProgressIndicator(Modifier.size(28.dp).semantics { contentDescription = says }, color = Theme.colors.inkMuted, strokeWidth = 3.dp)
 }

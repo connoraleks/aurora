@@ -135,6 +135,41 @@ class PlacesTest {
         assertEquals(3, places.stack(Home).size)
     }
 
+    @Test fun `a page that's open further down comes to the top, and isn't there twice`() {
+        for (page in listOf(BookKey("b1"), ChaptersKey("b1"), BookKey("b2"), BookKey("b1"))) places.open(page)
+        assertEquals(first(Home) + ChaptersKey("b1") + BookKey("b2") + BookKey("b1"), places.stack(Home).toList())
+    }
+
+    // Finding a book to add
+
+    @Test fun `asked for from the Library, Search is ready, and Back leads to the Library`() {
+        places.select(Search)
+        places.open(BookKey("b1"))
+        places.select(Library)
+        places.find()
+        assertEquals(Search to first(Search), places.tab to places.stack(Search).toList())
+        assertTrue(places.finding)
+        places.found()
+        assertFalse(places.finding)
+        assertEquals("What lies under Search is where you came from", Library, places.under)
+        val back = reopened().apply { restore("ana") }
+        assertEquals(Library, back.under)
+        assertTrue(places.back())
+        assertEquals(Library, places.tab)
+        assertEquals(Home, places.under)
+        assertTrue(places.back())
+        assertEquals(Home, places.tab)
+    }
+
+    @Test fun `from Search's own tab, Back leads Home as ever`() {
+        places.select(Library)
+        places.find()
+        places.select(Social)
+        places.select(Search)
+        places.back()
+        assertEquals(Home, places.tab)
+    }
+
     @Test fun `a removed book's pages go from every tab`() {
         places.open(BookKey("b1"))
         places.open(ChaptersKey("b1"))

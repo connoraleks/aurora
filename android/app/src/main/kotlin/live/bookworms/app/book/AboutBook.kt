@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -35,24 +34,15 @@ import live.bookworms.app.data.Collects
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.Chevron
 import live.bookworms.app.design.Fold
-import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.reaching
 import live.bookworms.rules.BookWords
 import live.bookworms.rules.Comics
 import live.bookworms.rules.Series
 import live.bookworms.rules.Words
-
-/** A card of a book's page, with its [title]. */
-@Composable
-internal fun BookCard(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) = GlassPanel(modifier.fillMaxWidth()) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(title, Modifier.semantics { heading() }, style = Theme.display(20))
-        content()
-    }
-}
 
 /** Which parts of a book's page are open. The page keeps them, so they stay as they are when it's turned or folded. */
 internal class Folds(val summary: Boolean, val readers: Boolean, val turnSummary: () -> Unit, val turnReaders: () -> Unit)
@@ -69,7 +59,7 @@ internal fun AboutBook(state: BookState, folds: Folds, modifier: Modifier = Modi
         if (lines) Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { Belongs(state) }
         return
     }
-    BookCard("About this book", modifier) {
+    TitledCard("About this book", modifier) {
         val summary = state.details?.description.orEmpty()
         if (summary.isEmpty()) Text("No description for this one yet.", color = Theme.colors.inkMuted, style = Theme.footnote) else Summary(summary, state.details!!, folds)
         Belongs(state)
