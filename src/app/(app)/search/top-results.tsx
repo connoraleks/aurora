@@ -7,7 +7,7 @@ import { candidateKey, candidateLine, CandidateRow, LibraryRow, useCandidates } 
 import { ResultLink, ResultList, ResultText, SeriesStack, resultOpens } from "@/components/result-row";
 import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
-import { SectionCard } from "@/components/ui/section-card";
+import { Card } from "@/components/ui/card";
 import { answeredFor, useCatalogSearch } from "@/components/use-catalog-search";
 import { authorHref, authorKey, authorLine, mergeAuthors, type AuthorResult } from "@/domain/author-search";
 import { comicSeriesLine } from "@/domain/comics";
@@ -193,11 +193,13 @@ export function TopResults({ q, mine }: { q: string; mine: TopMine }) {
     );
   }
   return (
-    <SectionCard title="Top Results">
+    // The pill above says what the list is; its name is here for who can't see that.
+    <Card className="flex flex-col gap-4 p-card">
+      <h2 className="sr-only">Top Results</h2>
       <ResultList>{rows}</ResultList>
       {booksFailed && <p className="text-sm text-ink-muted">Book search isn&apos;t responding. Try again in a moment.</p>}
       {booksAnswered && <BelowBooks q={q} google={fresh.some((b) => b.googleBooksId)} />}
-    </SectionCard>
+    </Card>
   );
 }
 

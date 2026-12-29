@@ -37,7 +37,8 @@ function joinedTo(words: string[], whole: readonly string[]): string[] {
  * How well `query` fits a thing, 0 when it doesn't: 4 = the title (or name) is exactly what
  * you typed, 3 = the title starts with it, 2 = every word starts a word of the title, 1 =
  * every word starts a word somewhere (title, author, series). Two words count as one when the
- * other side writes them together: "spiderman" is "Spider-Man", and the other way around.
+ * other side writes them together: "spiderman" is "Spider-Man", and the other way around. A
+ * title's leading "The" or "A" needn't be typed: "hobbit" is The Hobbit.
  */
 export function matchScore(query: string, title: string, others: (string | null | undefined)[] = []): number {
   const typed = searchWords(query);
@@ -49,9 +50,10 @@ export function matchScore(query: string, title: string, others: (string | null 
   );
   const q = joinedTo(typed, [...t, ...rest]);
   const joinedQ = q.join(" ");
-  const joinedT = t.join(" ");
-  if (joinedT === joinedQ) return 4;
-  if (joinedT.startsWith(joinedQ)) return 3;
+  const names = [t.join(" ")];
+  if (t.length > 1 && ["the", "a", "an"].includes(t[0])) names.push(t.slice(1).join(" "));
+  if (names.includes(joinedQ)) return 4;
+  if (names.some((name) => name.startsWith(joinedQ))) return 3;
   const fits = (words: string[]) => q.every((part) => words.some((w) => w.startsWith(part)));
   if (fits(t)) return 2;
   return fits([...t, ...rest]) ? 1 : 0;

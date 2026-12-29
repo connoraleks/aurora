@@ -15,7 +15,7 @@ describe("your own books in Add books", () => {
   });
 
   it("finds the ones already on it too", () => {
-    expect(ids(libraryPicks("lantern", library, { opened: new Set(["a"]), fromCatalog: none }))).toEqual(["d", "a"]);
+    expect(ids(libraryPicks("lantern", library, { opened: new Set(["a"]), fromCatalog: none }))).toEqual(["a", "d"]);
   });
 
   it("leaves a book just added from the catalog in its row there", () => {

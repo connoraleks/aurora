@@ -29,7 +29,7 @@ final class AddToShelfTests: XCTestCase {
     }
 
     func testTypingFindsBooksAlreadyOnTheShelfToo() {
-        XCTAssertEqual(picks("lantern"), [id(4), id(1)])
+        XCTAssertEqual(picks("lantern"), [id(1), id(4)])
     }
 
     func testABookJustAddedFromTheResultsKeepsItsRowThere() {

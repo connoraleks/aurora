@@ -39,6 +39,14 @@ describe("matchScore", () => {
     expect(matchScore("spiderman", "Origins", ["Spider-Man"])).toBe(1);
     expect(matchScore("theme", "The Mexican")).toBe(0);
   });
+
+  it("doesn't need the title's leading The or A", () => {
+    expect(matchScore("hobbit", "The Hobbit")).toBe(4);
+    expect(matchScore("game of th", "A Game of Thrones")).toBe(3);
+    expect(matchScore("the hob", "The Hobbit")).toBe(3);
+    expect(matchScore("the", "The")).toBe(4);
+    expect(matchScore("hobbit", "In the Hobbit")).toBe(2);
+  });
 });
 
 describe("matchLibrary", () => {
