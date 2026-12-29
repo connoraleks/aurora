@@ -12,6 +12,7 @@ import live.bookworms.app.auth.TestKeys
 import live.bookworms.rules.AudioChapter
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.Reads
+import live.bookworms.rules.ReportReason
 import live.bookworms.rules.TextChapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -427,21 +428,36 @@ class SupabaseBooksTest {
 
     // Other readers, and the kind of comic
 
-    @Test fun `reviews from people who let you see them, the latest first`() = runBlocking {
+    @Test fun `what others made of a book`() = runBlocking {
         val backend = signedIn()
+        fun user(id: String, name: String) = """"user":{"id":"$id","username":"${name.lowercase()}","display_name":"$name","avatar_url":null}"""
         service.answer(
-            "/user_books",
-            """[{"user_id":"u2","status":"finished","rating":8,"review":"Yes","review_has_spoilers":false,"moods":["dark"],"pace":null,"reviewed_at":"2026-12-01","profile":{"username":"ana","display_name":"Ana","avatar_url":null}},
-                {"user_id":"u3","status":"finished","reviewed_at":"2026-12-01","profile":null}]""",
+            "rpc/book_reviews",
+            """[{"id":"c2",${user("u2", "Ana")},"book":{"id":"b1"},"status":"finished","rating":8,"review":"Yes","review_has_spoilers":true,"moods":["dark"],"pace":null,"waits":false,"my_percent":41.8,"cheers":[],"reply_count":0},
+                {"id":"c3",${user("u3", "Leo")},"status":"finished","rating":null,"review":null,"moods":[],"pace":null,"waits":true,"my_percent":null},
+                {"id":"c4",${user("u4", "Only read it")},"status":"finished","rating":null,"review":null,"moods":[],"pace":null,"waits":false,"my_percent":null},
+                {"id":"c5",${user(ME, "Sam")},"status":"finished","rating":10,"review":"Mine","moods":[],"pace":null,"waits":false,"my_percent":null},
+                {"id":"c6","user":null,"status":"finished","rating":10}]""",
         )
-        assertEquals(listOf(ReaderReview("u2", "finished", 8, "Yes", false, listOf("dark"), null, "2026-12-01", ReaderReview.Person("ana", "Ana"))), backend.readerReviews("b1"))
-        val asked = one("/user_books")
-        assertEquals(Reads.BOOK_REVIEW_COLUMNS.squeezed(), asked.select())
-        assertEquals("eq.b1", asked.param("book_id"))
-        assertEquals("neq.$ME", asked.param("user_id"))
-        assertEquals("not.is.null", asked.param("reviewed_at"))
-        assertTrue(asked.param("order").orEmpty().startsWith("reviewed_at.desc"))
-        assertEquals("30", asked.param("limit"))
+        assertEquals(
+            listOf(
+                ReaderReview(ReaderReview.Person("u2", "ana", "Ana"), "finished", 8, "Yes", true, listOf("dark"), myPercent = 41.8),
+                ReaderReview(ReaderReview.Person("u3", "leo", "Leo"), "finished", waits = true),
+            ),
+            backend.readerReviews("b1"),
+        )
+        assertEquals("""{"p_book":"b1"}""", one("rpc/book_reviews").body)
+    }
+
+    @Test fun `reports somebody, once`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/reports", "", 201)
+        backend.report("u2", ReportReason.Spam, " An ad ")
+        assertEquals(json("""{"subject_type":"user","subject_id":"u2","reason":"spam","details":"An ad"}"""), one("/reports").json())
+        service.answer("/reports", """{"code":"23505","message":"duplicate key value violates unique constraint","details":null,"hint":null}""", 409)
+        backend.report("u2", ReportReason.Other, " ")
+        service.answer("/reports", """{"code":"42501","message":"no","details":null,"hint":null}""", 403)
+        assertEquals("42501", failure { backend.report("u2", ReportReason.Other, null) }.code)
     }
 
     @Test fun `who added a book, and what kind of comic it is`() = runBlocking {

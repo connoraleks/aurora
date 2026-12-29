@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -89,7 +90,7 @@ fun AppSheet(
         Column(Modifier.fillMaxWidth().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(::leave, Modifier.size(48.dp).semantics { contentDescription = "Cancel" }) { Icon(painterResource(R.drawable.close), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
-                Text(title, Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center, style = Theme.display(20, most = 1.3f))
+                Text(title, Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(20, most = 1.3f))
                 if (action == null) Box(Modifier.size(48.dp)) else Action(action)
             }
             Column(

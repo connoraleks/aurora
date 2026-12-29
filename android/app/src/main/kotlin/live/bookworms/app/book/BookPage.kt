@@ -114,6 +114,8 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
 
     var over by rememberSaveable { mutableStateOf<Over?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Whose review you're reporting. */
+    var reporting by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val doing = remember { Doing(scope) { problem = it } }
 
@@ -156,7 +158,7 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
                             BookState.Page.Loading -> CircularProgressIndicator(Modifier.padding(top = 60.dp).size(32.dp).semantics { contentDescription = "Looking for it in your library" }, color = Theme.colors.inkMuted)
                             BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
                             BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
-                            BookState.Page.Shown -> Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, timer, doing, { over = it }) { scope.launch { model.reload() } }
+                            BookState.Page.Shown -> Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, timer, doing, { over = it }, { reporting = it }) { scope.launch { model.reload() } }
                         }
                     }
                 }
@@ -174,13 +176,16 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
                 LogSheet(copy, { model.chapters() }, actions, { over = null }, timed)
             }
             Over.FinishDate -> FinishDateSheet(copy, actions) { over = null }
+            Over.Review -> ReviewSheet(copy, actions, { if (over == Over.Review) over = null }, removeBook = if (copy.status == "finished") ({ over = Over.Remove }) else null)
+            Over.Details -> EditDetailsSheet(copy, remember { model.titleSeries(copy.id) }, state.canSetKind, actions) { over = null }
             Over.Remove -> Question(
                 "Remove this book from your library?", "Remove", { doing.run { actions.remove(copy) } },
                 message = "Its progress history, rating and review go too.",
             ) { over = null }
-            else -> {}
+            null -> {}
         }
     }
+    reporting?.let { whose -> ReportSheet("Report review", { reason, details -> model.report(whose, reason, details) }) { reporting = null } }
     problem?.let { Problem(it) { problem = null } }
 }
 
@@ -191,7 +196,7 @@ private val BAR = 56.dp
 @Composable
 private fun Cards(
     state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
-    actions: BookActions, timer: TimerModel, doing: Doing, open: (Over) -> Unit, again: () -> Unit,
+    actions: BookActions, timer: TimerModel, doing: Doing, open: (Over) -> Unit, report: (userId: String) -> Unit, again: () -> Unit,
 ) {
     var summary by rememberSaveable { mutableStateOf(false) }
     var readers by rememberSaveable { mutableStateOf(false) }
@@ -223,6 +228,8 @@ private fun Cards(
                     log = { open(Over.Log) },
                     finishEarlier = { open(Over.FinishDate) },
                     startTimer = if (timed?.shelfId == copy.id) null else ({ scope.launch { timer.start(copy) } }),
+                    rate = { doing.run { actions.rate(copy, it) } },
+                    review = { open(Over.Review) },
                 ),
                 doing.finishing,
             )
@@ -231,23 +238,22 @@ private fun Cards(
     }
     val about = @Composable { modifier: Modifier -> AboutBook(state, folds, modifier, Modifier.onGloballyPositioned { readersAt = it.positionInRoot().y }) }
     val more = @Composable { modifier: Modifier ->
-        state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, modifier) } ?: Unit
+        state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, modifier) } ?: Unit
     }
+    val people: (@Composable () -> Unit)? = if (state.reviews.isEmpty()) null else ({ ReaderReviews(state.reviews, { report(it.user.id) }) })
     val gap = Arrangement.spacedBy(16.dp)
     when (layout) {
         BookPageLayout.Single -> Column(verticalArrangement = gap) {
             hero()
             standing()
             about(Modifier)
+            people?.invoke()
             more(Modifier)
         }
         BookPageLayout.TwoCards -> Column(verticalArrangement = gap) {
             hero()
             standing()
-            Row(horizontalArrangement = gap) {
-                about(Modifier.weight(1f))
-                more(Modifier.weight(1f))
-            }
+            TwoCards(Modifier, about, people, more)
         }
         BookPageLayout.SideBySide -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(Modifier.width(LEADING), verticalArrangement = gap) {
@@ -255,20 +261,36 @@ private fun Cards(
                 standing()
                 more(Modifier)
             }
-            about(Modifier.weight(1f))
+            Column(Modifier.weight(1f), verticalArrangement = gap) {
+                about(Modifier)
+                people?.invoke()
+            }
         }
         BookPageLayout.SideBySideTwoCards -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(Modifier.width(LEADING), verticalArrangement = gap) {
                 hero()
                 standing()
             }
-            Row(Modifier.weight(1f), horizontalArrangement = gap) {
-                about(Modifier.weight(1f))
-                more(Modifier.weight(1f))
-            }
+            TwoCards(Modifier.weight(1f), about, people, more)
         }
     }
 }
+
+/** The cards in two columns. What others say stands beside what it's about, with yours under it. */
+@Composable
+private fun TwoCards(modifier: Modifier, about: @Composable (Modifier) -> Unit, people: (@Composable () -> Unit)?, more: @Composable (Modifier) -> Unit) =
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (people == null) {
+            about(Modifier.weight(1f))
+            more(Modifier.weight(1f))
+        } else {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                about(Modifier)
+                more(Modifier)
+            }
+            Column(Modifier.weight(1f)) { people() }
+        }
+    }
 
 /** How wide the heading's column is, with the cards beside it (PageColumns on the iPhone). */
 private val LEADING = 360.dp

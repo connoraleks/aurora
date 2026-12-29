@@ -2,6 +2,8 @@ package live.bookworms.app.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import live.bookworms.rules.SeriesSource
+import live.bookworms.rules.TitleSeries
 
 /** A copy in your library, as the database sends it (Reads.MY_SHELF_COLUMNS). */
 @Serializable
@@ -53,14 +55,19 @@ data class ShelfRow(
 
     /** Your own pick, else the book's. */
     val coverUrl: String? get() = ownCoverUrl ?: book.coverUrl
+
+    /** What it knows about its series. [named] is the one it's named after, by [live.bookworms.rules.Series.byTitle]. */
+    fun seriesSource(named: TitleSeries? = null) =
+        SeriesSource(book.title, book.subtitle, book.authors, book.seriesName, book.seriesPosition, book.seriesCount, ownSeriesName, ownSeriesPosition, named)
 }
 
-/** Your name and picture. */
+/** Your name and picture. [filterProfanity] covers swear words in what others write. */
 @Serializable
 data class Me(
     @SerialName("display_name") val displayName: String,
     val username: String,
     @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("filter_profanity") val filterProfanity: Boolean = true,
 )
 
 /** Night, Paper or the phone's own, and the glow behind every page. Somebody who never chose has these. */

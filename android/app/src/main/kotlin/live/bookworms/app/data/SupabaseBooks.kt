@@ -1,10 +1,10 @@
 package live.bookworms.app.data
 
+import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
-import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import java.time.ZoneId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -20,8 +20,9 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 import live.bookworms.rules.AudioChapter
 import live.bookworms.rules.Percent
-import live.bookworms.rules.Reads
 import live.bookworms.rules.ReadingTimer
+import live.bookworms.rules.Reads
+import live.bookworms.rules.ReportReason
 import live.bookworms.rules.TextChapter
 
 /** Books, at the database and at the website: the same questions and changes as the iPhone app's. */
@@ -97,16 +98,22 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
     }
 
     override suspend fun readerReviews(bookId: String): List<ReaderReview> = door.signedIn { me ->
-        val answer = client.from("user_books").select(Columns.raw(Reads.BOOK_REVIEW_COLUMNS)) {
-            filter {
-                eq("book_id", bookId)
-                neq("user_id", me)
-                filterNot("reviewed_at", FilterOperator.IS, "null")
-            }
-            order("reviewed_at", Order.DESCENDING)
-            limit(30)
+        door.rows(call("book_reviews", "p_book" to JsonPrimitive(bookId))).mapNotNull { door.orNothing<ReaderReview>(it) }.filter { it.user.id != me && it.saysSomething }
+    }
+
+    override suspend fun report(userId: String, reason: ReportReason, details: String?) = door.signedIn {
+        try {
+            client.from("reports").insert(buildJsonObject {
+                put("subject_type", "user")
+                put("subject_id", userId)
+                put("reason", reason.key)
+                put("details", details?.trim()?.take(2000)?.ifEmpty { null })
+            })
+        } catch (e: PostgrestRestException) {
+            // The same is waiting to be looked at already.
+            if (e.code != "23505") throw e
         }
-        door.rows(answer.data).mapNotNull { door.orNothing<ReaderReview>(it) }
+        Unit
     }
 
     // Your reading log

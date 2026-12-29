@@ -7,8 +7,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilExactlyOneExists
 import java.io.File
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
@@ -17,6 +20,7 @@ import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.ReaderReview
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.RunningTimer
 import live.bookworms.app.data.SavedCopies
@@ -106,5 +110,67 @@ class BookPagePictures {
         have("reading", 41.8)
         service.before = { if (it != "library") throw BackendError(null, "", "") }
         draw("book-offline", "Couldn't load the rest of this book.")
+    }
+
+    // What you make of it
+
+    private fun rated() = have("finished", 100.0) {
+        it.copy(startedOn = "2026-12-03", finishedOn = "2026-12-13", rating = 9, moods = listOf("dark", "hopeful", "tense"), pace = "slow", review = "I read the last fifty pages standing up in the kitchen. The lighthouse is the best character in it, and the ending trusts you.")
+    }
+
+    private fun reader(id: String, name: String, rating: Int?, words: String?, change: (ReaderReview) -> ReaderReview = { it }) =
+        change(ReaderReview(ReaderReview.Person(id, name.substringBefore(' ').lowercase(), name), "finished", rating, words))
+
+    @Test fun `rated, with what your people said and your log open`() {
+        rated()
+        service.log = listOf(
+            LogEvent(4, "physical", 100.0, page = 272, minutes = 45, createdAt = "2026-12-13T18:00:00Z"),
+            LogEvent(3, "physical", 72.0, page = 196, createdAt = "2026-12-11T18:00:00Z", note = "Who lit the lamps?"),
+            LogEvent(2, "audiobook", 41.8, positionSeconds = 12_840, chapter = "Winter tide", createdAt = "2026-12-08T18:00:00Z"),
+            LogEvent(1, "physical", 30.0, page = 82, createdAt = "2026-12-05T18:00:00Z"),
+        )
+        service.reviews = listOf(
+            reader("u2", "Ana Lopez", 9, "Slow in the middle, then I couldn't put it down.") { it.copy(moods = listOf("hopeful"), pace = "slow") },
+            reader("u3", "Leo Park", 6, "Can't believe who lit them.") { it.copy(hasSpoilers = true) },
+            reader("u4", "Mei Tanaka", 8, null),
+            reader("u5", "Jonah Adeyemi-Castellanos", 10, "Yes."),
+        )
+        draw("book-reviews", "With your people") { onNode(hasText("Reading log")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick) }
+    }
+
+    @Test fun `others' words covered while you read`() {
+        have("reading", 41.8) { it.copy(startedOn = "2026-12-20", rating = 7) }
+        service.reviews = listOf(reader("u2", "Ana Lopez", 9, "Slow, then not.") { it.copy(myPercent = 41.8) }, reader("u3", "Leo Park", null, null) { it.copy(waits = true) })
+        draw("book-covered", "With your people") { onNode(hasText("Show anyway")).performScrollTo() }
+    }
+
+    @Test fun `the review sheet`() {
+        rated()
+        draw("review", "Edit review") {
+            onNode(hasText("Edit review")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitUntilExactlyOneExists(hasText("Moods"), 5_000)
+        }
+    }
+
+    private fun details(change: (ShelfRow) -> ShelfRow) {
+        have("reading", 41.8, change = change)
+        draw("details", "About this book") {
+            onNode(hasContentDescription("More")).performClick()
+            waitForIdle()
+            onNode(hasText("Edit details")).performClick()
+            waitUntilAtLeastOneExists(hasText("Use the book's series"), 5_000)
+        }
+    }
+
+    @Test fun `the details sheet, with everything in it`() = details { it.copy(ownSeriesName = "The Coast", ownSeriesPosition = 2.0, format = "ebook", book = it.book.copy(seriesName = "Lights of the Coast", seriesPosition = 2.0)) }
+
+    @Test fun `reporting a review`() {
+        rated()
+        service.reviews = listOf(reader("u2", "Ana Lopez", 9, "Slow, then not."))
+        draw("report", "With your people") {
+            onNode(hasText("Report review")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitUntilExactlyOneExists(hasText("What's wrong?"), 5_000)
+            onNode(hasText("Spam", substring = true)).performClick()
+        }
     }
 }

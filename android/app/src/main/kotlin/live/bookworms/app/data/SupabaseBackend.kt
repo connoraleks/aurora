@@ -207,7 +207,7 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
     }
 
     override suspend fun me(): Me? = door.signedIn { me ->
-        door.rows(client.from("profiles").select(Columns.raw("display_name, username, avatar_url")) { filter { eq("id", me) } }.data).firstOrNull()?.let { json.decodeFromJsonElement<Me>(it) }
+        door.rows(client.from("profiles").select(Columns.raw("display_name, username, avatar_url, filter_profanity")) { filter { eq("id", me) } }.data).firstOrNull()?.let { json.decodeFromJsonElement<Me>(it) }
     }
 
     override suspend fun completeProfile(username: String, displayName: String) = door.signedIn { me ->

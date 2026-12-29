@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.ZoneId
 import live.bookworms.app.R
@@ -44,7 +45,9 @@ import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.ProgressLine
+import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.SmallPill
+import live.bookworms.app.design.StarPicker
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.reaching
@@ -55,6 +58,8 @@ import live.bookworms.rules.Estimates
 import live.bookworms.rules.Format
 import live.bookworms.rules.Percent
 import live.bookworms.rules.ReadingTimer
+import live.bookworms.rules.Reviews
+import live.bookworms.rules.Words
 
 /** What a book's page can do with your copy. */
 internal class BookMoves(
@@ -65,6 +70,9 @@ internal class BookMoves(
     val finishEarlier: () -> Unit,
     /** Null while the timer is on this book: it's over the tabs then. */
     val startTimer: (() -> Unit)?,
+    /** Half stars, 1 to 10. */
+    val rate: (Int?) -> Unit,
+    val review: () -> Unit,
 )
 
 /** Where you are with the book, and what comes next. [finishing] while that's being saved. */
@@ -76,6 +84,10 @@ internal fun StateCard(state: BookState, copy: ShelfRow, moves: BookMoves, finis
             "reading" -> Reading(state, copy, status)
             "want_to_read" -> OnYourList(copy, status)
             else -> Done(state, copy, status)
+        }
+        if (copy.showsReview) {
+            RowDivider()
+            YourReview(copy, moves)
         }
         Buttons(state, copy, moves, finishing)
     }
@@ -215,6 +227,20 @@ private fun statusChoices(status: String, issue: Boolean, moves: BookMoves): Lis
         }
         if (status != "did_not_finish") add(Choice("Didn't finish") { moves.setStatus("did_not_finish") })
     }
+}
+
+/** Your stars, which save on a tap, and what else you said about it. */
+@Composable
+private fun YourReview(copy: ShelfRow, moves: BookMoves) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Beside(Modifier.fillMaxWidth(), under = 2.dp) {
+        Text(if (copy.status == "finished") "Your rating" else "Rate it so far", style = Theme.callout.copy(fontWeight = FontWeight.Medium))
+        StarPicker(copy.rating, "Your rating", rate = moves.rate)
+    }
+    val tags = Reviews.tags(copy.moods, copy.pace)
+    val words = copy.review.orEmpty()
+    if (tags != null) Text(tags, color = Theme.colors.inkMuted, style = Theme.footnote)
+    if (words.isNotEmpty()) Text(words, color = Theme.colors.inkMuted, style = Theme.callout, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    SmallPill(if (words.isNotEmpty() || tags != null) "Edit review" else "Write a review", moves.review)
 }
 
 /** The two next steps. A book you're done with has none: its status leads back to reading it. */

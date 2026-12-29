@@ -15,10 +15,11 @@ import { COMIC_KIND_LABEL, COMIC_KINDS, collectsReadLine } from "./comics";
 import { confettiPieces, FINISH_MOMENT_HINTS, FINISH_MOMENT_LABELS, FINISH_MOMENT_MS, FINISH_MOMENTS, parseFinishMoment, playsFinishMoment, stampDate } from "./finish-moment";
 import { GENRES, genreOf } from "./genres";
 import { describeSeries } from "./hardcover";
+import { ALSO_NAMES, BLOCKLIST, displayText } from "./moderation";
 import { readPlayerText, rowText } from "./player-screenshot";
 import { formatDuration, parseDuration, parseProgressEntry, toClock, type ProgressMode } from "./progress";
 import { minutesText, timerClock, timerElapsedSeconds, timerLogFill, timerMinutes, TIMER_WORDS } from "./reading-timer";
-import { MAX_MOODS, MOODS, MOODS_FULL, PACES } from "./reviews";
+import { MAX_MOODS, MOODS, MOODS_FULL, PACES, reviewShieldText, reviewWaitsText } from "./reviews";
 import { bookSeries, seriesEdit, seriesOf, titleSeries, type SeriesSource } from "./series-shelf";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { movedNotice } from "./shelve";
@@ -413,6 +414,26 @@ export const BOOK_CASES: Record<string, SharedCases> = {
       typed(copy({}, { title: "Mistborn #2" }), "Mistborn", "2"),
     ],
     ({ copy: source, name, position }) => seriesEdit(source, { name, position }),
+  ),
+
+  "word-filter": ask(
+    "src/domain/moderation.ts",
+    [
+      ...BLOCKLIST.map((word) => ({ text: `you ${word}`, on: true })),
+      ...[...ALSO_NAMES].map((word) => ({ text: `${word[0].toUpperCase()}${word.slice(1)} or ${word}`, on: true })),
+      ...["Bullshit, all of it", "Scunthorpe, Hitchcock and a cockatoo", "Moby-Dick by Melville, then Philip K. Dick", "", "shit_shit shit2 éshit", "a shit.\nSHIT!"].map((text) => ({ text, on: true })),
+      { text: "oh shit", on: false },
+    ],
+    ({ text, on }) => displayText(text, on),
+  ),
+  "review-waits": ask(
+    "src/domain/reviews.ts",
+    [
+      { percent: "42%", name: "Mara", words: true, buddy: false },
+      { percent: "42%", name: "Mara", words: false, buddy: false },
+      { percent: "42%", name: "Mara", words: false, buddy: true },
+    ],
+    ({ percent, name, words, buddy }) => (buddy ? reviewWaitsText(name) : reviewShieldText(percent, name, words)),
   ),
 
   "series-line": ask(

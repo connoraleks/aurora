@@ -3,28 +3,36 @@ package live.bookworms.app.book
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -37,6 +45,7 @@ import live.bookworms.app.data.Collects
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.ReaderReview
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
@@ -412,6 +421,132 @@ class BookPageTest {
     }
 
     // How it stands
+
+    // Your rating and review
+
+    /** Taps the stars at a share of their width. */
+    private fun star(at: Float) {
+        page.onNodeWithContentDescription("Your rating").performScrollTo().performTouchInput { click(Offset(width * at, centerY)) }
+        page.waitForIdle()
+    }
+
+    private fun stars(words: String) = page.onNodeWithContentDescription("Your rating").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, words))
+
+    @Test fun `stars save on a tap`() {
+        have(copy("finished", 100.0))
+        show()
+        says("Your rating")
+        star(0.85f)
+        page.waitUntil(5_000) { service.books[0].rating == 9 }
+        stars("4.5 stars")
+        button("Write a review").assertExists()
+    }
+
+    @Test fun `stars that didn't save go back`() {
+        have(copy("reading", 41.8).copy(rating = 6))
+        service.before = { if (it.startsWith("saveCopy")) throw BackendError(500, "", "") }
+        show()
+        says("Rate it so far")
+        star(0.85f)
+        appears("Couldn't save your rating.")
+        stars("3 stars")
+    }
+
+    @Test fun `what you said shows, and opens to change`() {
+        have(copy("finished", 100.0).copy(rating = 9, moods = listOf("dark", "hopeful"), pace = "fast", review = "The tides!"))
+        show()
+        says("Dark · hopeful · fast pace")
+        says("The tides!")
+        button("Edit review").performScrollTo().performClick()
+        appears("Moods")
+        page.onNodeWithContentDescription("Cancel").performClick()
+        goes("Moods")
+    }
+
+    @Test fun `a book you haven't begun has nothing to rate`() {
+        have(copy("want_to_read", 0.0))
+        show()
+        page.onNodeWithContentDescription("Your rating").assertDoesNotExist()
+    }
+
+    @Test fun `rate or review is in the menu`() {
+        show()
+        menu(named("More"))
+        page.onNode(hasClickAction() and hasText("Rate or review") and hasAnyAncestor(isPopup())).performClick()
+        appears("Moods")
+    }
+
+    @Test fun `never read it, from the review, asks to remove the book`() {
+        have(copy("finished", 100.0).copy(rating = 9))
+        show()
+        button("Write a review").performScrollTo().performClick()
+        appears("Moods")
+        button("Remove rating and review").performScrollTo().performClick()
+        button("Never read it? Remove the book").performClick()
+        appears("Remove this book from your library?")
+        assertEquals(1, service.books.size)
+    }
+
+    // Your reading log
+
+    @Test fun `an entry comes off your log`() {
+        show()
+        button("Reading log").performScrollTo().performClick()
+        says("The albatross!")
+        page.onAllNodesWithContentDescription("Delete this entry").onFirst().performScrollTo().performClick()
+        page.onNode(hasClickAction() and hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
+        goes("The albatross!")
+        assertEquals(listOf(1L), service.log.map { it.id })
+    }
+
+    // What others made of it
+
+    private fun ana(change: (ReaderReview) -> ReaderReview = { it }) {
+        service.reviews = listOf(change(ReaderReview(ReaderReview.Person("u2", "ana", "Ana Lopez"), "finished", 8, "Shit hot.")))
+    }
+
+    @Test fun `what your people said is on the page, in the words you asked for`() {
+        ana()
+        show()
+        says("With your people")
+        says("S••• hot.")
+    }
+
+    @Test fun `and as they wrote it when you'd rather`() {
+        service.me = service.me!!.copy(filterProfanity = false)
+        ana()
+        show()
+        says("Shit hot.")
+    }
+
+    @Test fun `it's asked for again once you've finished`() {
+        ana { it.copy(review = null, rating = null, waits = true) }
+        show()
+        appears("With your people")
+        ana()
+        button("I finished it").performScrollTo().performClick()
+        appears("S••• hot.")
+    }
+
+    @Test fun `a review can be reported`() {
+        ana()
+        show()
+        button("Report review").performScrollTo().performClick()
+        appears("What's wrong?")
+        page.onNode(isSelectable() and hasText("Spam", substring = true)).performClick()
+        button("Send report").performScrollTo().performClick()
+        appears("Reported. Thanks.")
+        assertTrue(service.asked.any { it.startsWith("report u2 spam") })
+    }
+
+    // Its details
+
+    @Test fun `edit details is in the menu`() {
+        show()
+        menu(named("More"))
+        page.onNode(hasClickAction() and hasText("Edit details") and hasAnyAncestor(isPopup())).performClick()
+        appears("Genre")
+    }
 
     private fun left(words: String) = page.onNodeWithText(words).getUnclippedBoundsInRoot().left
     private fun top(words: String) = page.onNodeWithText(words).getUnclippedBoundsInRoot().top

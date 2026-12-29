@@ -50,7 +50,7 @@ class BookActions(
     private val timed: (shelfId: String) -> Unit = {},
     private val today: () -> String = { LocalDate.now().toString() },
 ) : ViewModel() {
-    private val saving = mutableSetOf<String>()
+    private val saving = mutableListOf<String>()
     private val turns = HashMap<String, Mutex>()
 
     /** A log whose answer got lost, and when its book had last changed before it. */
@@ -214,7 +214,10 @@ class BookActions(
     /** One change to a book, when its turn comes. [shown] shows meanwhile, and [told] is for after it's saved. */
     private suspend fun change(row: ShelfRow, name: String, shown: ((ShelfRow) -> ShelfRow)? = null, told: () -> Unit = {}, work: suspend () -> Outcome): Outcome {
         val key = "${row.id} $name"
-        if (!saving.add(key)) return Outcome.Busy
+        // Stars you changed your mind about may come back to what's still being saved.
+        val again = shown == null || shelf.row(row.id)?.let { it == shown(it) } == true
+        if (key in saving && again) return Outcome.Busy
+        saving += key
         return viewModelScope.async {
             val pending = shown?.let { shelf.show(row.id, it) }
             try {

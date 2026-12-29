@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,8 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldDecorator
@@ -121,7 +122,7 @@ fun TextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
 
 /** One of a few choices, filled once it's picked. */
 @Composable
-fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     // A pill on one line, and round corners clear of the words when large text wraps.
     val shape = RoundedCornerShape(24.dp)
     val touches = remember { MutableInteractionSource() }
@@ -132,8 +133,9 @@ fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modi
         modifier.clip(shape)
             .then(if (picked) Modifier.background(colors.primary) else Modifier.border(1.dp, colors.fieldEdge, shape))
             .then(if (focused) Modifier.border(3.dp, colors.focus, shape) else Modifier)
-            .clickable(touches, ripple(color = ink), role = Role.Button, onClick = onClick)
+            .clickable(touches, ripple(color = ink), enabled, role = Role.Button, onClick = onClick)
             .semantics { selected = picked }
+            .alpha(if (enabled) 1f else 0.6f)
             .defaultMinSize(minHeight = 48.dp)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -207,18 +209,31 @@ fun GlassPanel(modifier: Modifier = Modifier, corner: Dp = 24.dp, padding: Dp = 
     Box(modifier.clip(shape).background(Theme.card.surface).border(1.dp, Theme.card.line, shape).padding(padding)) { OnCard(content) }
 }
 
-/** Asks before something is done. [action] does it, and is the only way it happens. [message] says what comes with it. */
+/**
+ * Asks before something is done. [action] does it, and is the only way it happens, but for
+ * [other]: something else that may be meant. [message] says what comes with it.
+ */
 @Composable
-fun Question(words: String, action: String, onYes: () -> Unit, message: String? = null, keep: String = "Cancel", close: () -> Unit) = OnCard {
+fun Question(words: String, action: String, onYes: () -> Unit, message: String? = null, keep: String = "Cancel", other: Pair<String, () -> Unit>? = null, close: () -> Unit) = OnCard {
+    val danger = @Composable { label: String, does: () -> Unit ->
+        TextButton(label, {
+            close()
+            does()
+        }, Modifier.padding(start = 8.dp), color = Theme.colors.danger, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
+    }
     AlertDialog(
         onDismissRequest = close,
         title = { Text(words, style = Theme.display(20)) },
         text = message?.let { { Text(it, color = Theme.colors.inkMuted, style = Theme.body) } },
         confirmButton = {
-            TextButton(action, {
-                close()
-                onYes()
-            }, Modifier.padding(start = 8.dp), color = Theme.colors.danger, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
+            if (other == null) {
+                danger(action, onYes)
+            } else {
+                Column(horizontalAlignment = Alignment.End) {
+                    danger(action, onYes)
+                    danger(other.first, other.second)
+                }
+            }
         },
         dismissButton = { TextButton(keep, close, Modifier.padding(horizontal = 8.dp), color = Theme.colors.ink) },
         containerColor = Theme.card.surfaceRaised, titleContentColor = Theme.card.ink,

@@ -54,6 +54,13 @@ object BookWords {
         ).joinToString(" · ").ifEmpty { null }
     }
 
+    /** Where you were in a log entry: "Page 50", "2h 14m in" or "42%". */
+    fun logged(page: Int?, seconds: Int?, percent: Double): String = when {
+        page != null -> "Page $page"
+        seconds != null -> "${Durations.words(seconds)} in"
+        else -> Percent.text(percent)
+    }
+
     /** "+22 pages" since the entry before. */
     fun pagesDelta(page: Int?, previousPage: Int?): String? {
         val more = (page ?: return null) - (previousPage ?: 0)

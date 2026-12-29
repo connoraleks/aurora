@@ -4,13 +4,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import live.bookworms.app.R
+import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.SwitchRow
 
 /** Everything else about your copy, a row each. */
 @Composable
-internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, modifier: Modifier = Modifier) = BookCard("More", modifier) {
+internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, modifier: Modifier = Modifier) = BookCard("More", modifier) {
     Column {
         RowDivider()
         SwitchRow(
@@ -28,5 +29,7 @@ internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) ->
             if (copy.spoilerShield) "On. Club discussion past your place stays hidden." else "Off. You see all club discussion, even what's ahead.",
             copy.spoilerShield, setShield, icon = R.drawable.shield,
         )
+        RowDivider()
+        ReadingLog(state.log, copy.startedOn, state.today, deleteLog)
     }
 }

@@ -144,6 +144,17 @@ class BookActionsTest {
         assertEquals(1, asked("saveLog").size)
     }
 
+    @Test fun `stars changed your mind about, and back, end as you left them`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("saveCopy")) answer.await() }
+        val taps = listOf(6, 8, 6).map { stars -> async { actions.rate(shown(), stars) }.also { until { shown().rating == stars } } }
+        assertEquals("What's shown is being saved already", Outcome.Busy, actions.rate(shown(), 6))
+        answer.complete(Unit)
+        assertEquals(List(3) { Outcome.Saved }, taps.map { it.await() })
+        assertEquals(6, shown().rating)
+        assertEquals(6, service.books.first().rating)
+    }
+
     @Test fun `a log moves the book, and its numbers are asked for again`() = opened {
         assertEquals(Outcome.Saved, actions.log(shown(), NewLog("ebook", 50.0, copy = NewLog.Copy(totalPages = 300))))
         assertEquals(50.0, shown().percent, 0.0)

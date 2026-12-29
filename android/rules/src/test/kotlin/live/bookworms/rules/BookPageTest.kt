@@ -178,6 +178,39 @@ class BookPageTest {
     }
 
     @Serializable
+    data class Waiting(val percent: String, val name: String, val words: Boolean, val buddy: Boolean)
+
+    @Test
+    fun `holds a review back in the website's words`() = replay<Waiting, String>("review-waits") {
+        if (it.buddy) Reviews.waits(it.name) else Reviews.shield(it.percent, it.name, it.words)
+    }
+
+    @Serializable
+    data class Said(val text: String, val on: Boolean)
+
+    @Test
+    fun `covers the words the website covers`() = replay<Said, String>("word-filter") { WordFilter.shown(it.text, it.on) }
+
+    @Test
+    fun `sums up a review`() {
+        assertEquals("Dark · hopeful · fast pace", Reviews.tags(listOf("dark", "hopeful"), "fast"))
+        assertEquals("Slow pace", Reviews.tags(emptyList(), "slow"))
+        assertNull(Reviews.tags(emptyList(), null))
+        assertEquals("finished it", Reviews.line("finished", words = true))
+        assertEquals("didn't finish it", Reviews.line("did_not_finish", words = true))
+        assertEquals("reviewed it", Reviews.line("reading", words = true))
+        assertEquals("rated it", Reviews.line("reading", words = false))
+    }
+
+    @Test
+    fun `says where a log entry was`() {
+        assertEquals("Page 50", BookWords.logged(50, 3600, 12.0))
+        assertEquals("1h 0m in", BookWords.logged(null, 3600, 12.0))
+        assertEquals("12m in", BookWords.logged(null, 725, 12.0))
+        assertEquals("12%", BookWords.logged(null, null, 12.9))
+    }
+
+    @Serializable
     data class Choice(val slug: String, val label: String)
 
     @Test

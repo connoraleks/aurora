@@ -32,4 +32,12 @@ class IPhoneWordsTest {
         sentences("ios/Aurora/Shelf/LogProgressSheet.swift", "private func compute()").toSet(),
         with(LogEntry.Words) { setOf(PAGE, PAGES, PAST_THE_END, TIME, LENGTH, TOO_LONG, PICK_CHAPTER, CHAPTER_TIME, MINUTES, PICK_FORMAT) },
     )
+
+    @Test
+    fun `offers the iPhone app's reasons to report`() {
+        val repository = File(checkNotNull(System.getProperty("shared.cases"))).parentFile.parentFile
+        val code = File(repository, "ios/Aurora/Services/SocialAPI.swift").readText().substringAfter("enum ReportReason").substringBefore("\n}")
+        val theirs = Regex("case \\.(\\w+): \"([^\"]+)\"").findAll(code).associate { it.groupValues[1] to it.groupValues[2] }
+        assertEquals(theirs, ReportReason.entries.associate { it.key to it.label })
+    }
 }

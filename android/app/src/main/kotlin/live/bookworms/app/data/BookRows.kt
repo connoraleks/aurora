@@ -179,21 +179,26 @@ sealed interface CopyChange {
     }
 }
 
-/** What a friend or clubmate thinks of a book (Reads.BOOK_REVIEW_COLUMNS). */
+/** What somebody you can see made of a book, as the function book_reviews gives it. */
 @Serializable
 data class ReaderReview(
-    @SerialName("user_id") val userId: String,
+    val user: Person,
     val status: String,
     val rating: Int? = null,
     val review: String? = null,
     @SerialName("review_has_spoilers") val hasSpoilers: Boolean = false,
     val moods: List<String> = emptyList(),
     val pace: String? = null,
-    @SerialName("reviewed_at") val reviewedAt: String? = null,
-    val profile: Person,
+    /** You're reading it together: nothing of what they thought came along until you finish too. */
+    val waits: Boolean = false,
+    /** How far you are in it yourself, while your spoiler shield is on. */
+    @SerialName("my_percent") val myPercent: Double? = null,
 ) {
     @Serializable
-    data class Person(val username: String, @SerialName("display_name") val displayName: String, @SerialName("avatar_url") val avatarUrl: String? = null)
+    data class Person(val id: String, val username: String, @SerialName("display_name") val displayName: String, @SerialName("avatar_url") val avatarUrl: String? = null)
+
+    /** Somebody who only finished it says nothing about it. */
+    val saysSomething: Boolean get() = waits || rating != null || !review.isNullOrEmpty() || moods.isNotEmpty() || pace != null
 }
 
 /** One audiobook at Audible. */

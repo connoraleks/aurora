@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import live.bookworms.rules.HeardFrom
+import live.bookworms.rules.ReportReason
 
 /** The service for tests of screens and models: set what it answers, then look at [asked]. */
 class FakeBackend(start: Session = Session.SignedOut()) : Backend {
@@ -195,6 +196,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("readerReviews $bookId")
         return reviews
     }
+
+    override suspend fun report(userId: String, reason: ReportReason, details: String?) = ask("report $userId ${reason.key} $details")
 
     override suspend fun privateIds(): Set<String> {
         ask("privateIds")

@@ -9,8 +9,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -22,11 +26,17 @@ import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.Collects
 import live.bookworms.app.data.LogEvent
+import live.bookworms.app.data.ReaderReview
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.ShelfState
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.ReportReason
+import live.bookworms.rules.Series
+import live.bookworms.rules.TitleSeries
+import live.bookworms.rules.WordFilter
 
 /** What a book's page knows. Your [copy] is there at once, the rest comes when it comes. */
 data class BookState(
@@ -37,6 +47,10 @@ data class BookState(
     val details: BookDetails? = null,
     val ratings: BookRatings? = null,
     val collects: Collects? = null,
+    /** What others made of it, the latest first. */
+    val reviews: List<ReaderReview> = emptyList(),
+    /** Nobody but the one who added a comic changes what kind it is, and nobody at all when a catalog said so. */
+    val canSetKind: Boolean = false,
     /** Your entries, the latest first. */
     val log: List<LogEvent> = emptyList(),
     val estimate: FinishEstimate? = null,
@@ -70,6 +84,8 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         val details: BookDetails? = null,
         val ratings: BookRatings? = null,
         val collects: Collects? = null,
+        val reviews: List<ReaderReview> = emptyList(),
+        val addedByMe: Boolean = false,
         val log: List<LogEvent> = emptyList(),
         val asked: Boolean = false,
         val unknown: Boolean = false,
@@ -90,6 +106,16 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         viewModelScope.launch {
             combine(shelf.books, shelf.loads) { _, loads -> shelf.byBook(bookId)?.id to loads }.distinctUntilChanged().collect { (id) -> if (id != null) readLog(id) }
         }
+        // What you may see of others' reviews depends on where you are yourself.
+        viewModelScope.launch {
+            shelf.books.mapNotNull { shelf.byBook(bookId)?.run { Triple(status, percent, spoilerShield) } }.distinctUntilChanged().drop(1).collectLatest {
+                try {
+                    readReviews()
+                } catch (_: BackendError) {
+                    // What's covered stays covered.
+                }
+            }
+        }
     }
 
     private fun now(): BookState {
@@ -98,7 +124,9 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         val known = rest.value
         val stats = shelf.stats.value
         return BookState(
-            copy, known.book, known.details, known.ratings, known.collects, known.log,
+            copy, known.book, known.details, known.ratings, known.collects, known.reviews,
+            canSetKind = known.book?.let { it.metronSeriesId == null && (it.comicKind == null || known.addedByMe) } ?: false,
+            log = known.log,
             estimate = copy?.let { stats?.estimates?.get(it.id) },
             today = stats?.today ?: LocalDate.now().toString(),
             private = copy?.let { shelf.private.value?.contains(it.id) },
@@ -137,7 +165,8 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
             coroutineScope {
                 part({ failed = true }) {
                     val book = backend.book(bookId)
-                    rest.update { it.copy(book = book ?: it.book, unknown = book == null) }
+                    val mine = book?.comicKind != null && book.metronSeriesId == null && backend.addedByMe(bookId)
+                    rest.update { it.copy(book = book ?: it.book, unknown = book == null, addedByMe = mine) }
                 }
                 part({ failed = true }) {
                     val details = backend.details(bookId)
@@ -151,6 +180,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
                     val collects = backend.collects(bookId)
                     rest.update { it.copy(collects = collects) }
                 }
+                part({ failed = true }) { readReviews() }
             }
             rest.update { it.copy(asked = true, loading = false, failed = failed) }
         }.also { asking = it }
@@ -164,6 +194,26 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
             onFailure()
         }
     }
+
+    private suspend fun readReviews() {
+        val reviews = backend.readerReviews(bookId)
+        val covers = reviews.any { !it.review.isNullOrEmpty() } && try {
+            backend.me()?.filterProfanity ?: true
+        } catch (_: BackendError) {
+            true
+        }
+        rest.update { now -> now.copy(reviews = reviews.map { it.copy(review = it.review?.let { words -> WordFilter.shown(words, covers) }) }) }
+    }
+
+    suspend fun report(userId: String, reason: ReportReason, details: String): Outcome = try {
+        backend.report(userId, reason, details)
+        Outcome.Saved
+    } catch (_: BackendError) {
+        Outcome.Failed("Couldn't send the report. Try again.")
+    }
+
+    /** The series your copy is named after, which only your whole library tells. */
+    fun titleSeries(copyId: String): TitleSeries? = Series.byTitle(shelf.books.value.orEmpty().associate { it.id to it.seriesSource() })[copyId]
 
     private suspend fun readLog(copyId: String) {
         val log = try {
