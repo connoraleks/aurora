@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Terms of Use" };
 
-const updated = "December 27, 2026";
+const updated = "December 29, 2026";
 
 /** Terms of Use and community rules. People agree to these when they sign in (web and iPhone). */
 export default function TermsPage() {
@@ -25,7 +25,7 @@ export default function TermsPage() {
 
       <Section title="Community rules">
         <p>There is no tolerance for objectionable content or abusive behavior. Don&rsquo;t post, in a profile, club,
-        comment, review, quote, guestbook note, meeting or anywhere else:</p>
+        comment, review, reply, quote, shelf, guestbook note, meeting or anywhere else:</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>Harassment, threats or bullying.</li>
           <li>Hate speech, or attacks on people for who they are.</li>
@@ -38,7 +38,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="Reporting and blocking">
-        You can report any person, club, comment, quote, guestbook note or meeting, and block any person, from
+        You can report any person, club, comment, review, reply, shelf, quote, guestbook note or meeting, and block any person, from
         inside the app. We review
         every report within 24 hours. We remove content that breaks these rules and suspend or remove the accounts
         responsible. You can also turn on the profanity filter in Settings.

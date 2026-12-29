@@ -24,14 +24,14 @@ export async function GET(request: Request) {
 
   const [
     profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, clubLibraries, comments, rsvps, ballots, pollVotes, cheers, quotes,
-    page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
+    page, topBooks, guestbook, reviewReplies, shelfReplies, shelfSuggestions, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
     notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal, chats, messageReactions, passages, passageReactions, lending, loans,
     sharedFiles, filesOpen, fileRequests,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
     supabase.from("user_books").select("*, book:books(title, authors, isbn13)").eq("user_id", userId),
-    supabase.from("collections").select("name, description, position, created_at, books:collection_books(user_book_id, added_at)").eq("user_id", userId),
+    supabase.from("collections").select("id, name, description, position, visibility, numbered, shared_at, copied_from, created_at, books:collection_books(user_book_id, note, suggested_by, added_at)").eq("user_id", userId),
     supabase.from("reading_goals").select("year, books").eq("user_id", userId),
     // A year's goal in pages or hours (one goal a year: a year is in one list or the other).
     supabase.from("reading_measure_goals").select("year, unit, target").eq("user_id", userId),
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
     supabase.from("meeting_rsvps").select("*").eq("user_id", userId),
     supabase.from("round_ballots").select("*").eq("user_id", userId),
     supabase.from("poll_votes").select("*").eq("user_id", userId),
-    supabase.from("cheers").select("progress_event_id, emoji, created_at").eq("from_user", userId),
+    supabase.from("cheers").select("progress_event_id, user_achievement_id, user_book_id, collection_id, emoji, created_at").eq("from_user", userId),
     supabase
       .from("quotes")
       .select("body, note, percent, place_label, visibility, pinned_at, source, created_at, updated_at, book:books(title, authors, isbn13)")
@@ -57,6 +57,27 @@ export async function GET(request: Request) {
       .from("guestbook_entries")
       .select("profile_id, author_id, body, created_at")
       .or(`profile_id.eq.${userId},author_id.eq.${userId}`)
+      .order("created_at")
+      .limit(10_000),
+    // Replies under reviews: the ones you wrote and the ones under your own reviews.
+    supabase
+      .from("review_replies")
+      .select("user_book_id, reviewer_id, author_id, body, created_at")
+      .or(`reviewer_id.eq.${userId},author_id.eq.${userId}`)
+      .order("created_at")
+      .limit(10_000),
+    // Replies under shared shelves: the ones you wrote and the ones under your own shelves.
+    supabase
+      .from("shelf_replies")
+      .select("collection_id, owner_id, author_id, body, created_at")
+      .or(`owner_id.eq.${userId},author_id.eq.${userId}`)
+      .order("created_at")
+      .limit(10_000),
+    // Books suggested for a shelf: the ones you suggested and the ones friends suggested for yours.
+    supabase
+      .from("shelf_suggestions")
+      .select("collection_id, owner_id, from_user, book_id, note, status, created_at, decided_at")
+      .or(`owner_id.eq.${userId},from_user.eq.${userId}`)
       .order("created_at")
       .limit(10_000),
     // Discover: what you told it, what you turned down, and the current "Picked for you" list.
@@ -199,6 +220,9 @@ export async function GET(request: Request) {
     page: page.data,
     top_books: topBooks.data ?? [],
     guestbook: guestbook.data ?? [],
+    review_replies: reviewReplies.data ?? [],
+    shelf_replies: shelfReplies.data ?? [],
+    shelf_suggestions: shelfSuggestions.data ?? [],
     discover: { tastes: tastes.data, turned_down: dismissals.data ?? [], picked_for_you: picks.data },
     blocks: blocks.data ?? [],
     comment_reactions: reactions.data ?? [],

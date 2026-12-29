@@ -84,6 +84,13 @@ describe("cheers you received", () => {
     expect(groups[1].latest.created_at).toBe("2026-12-12T10:00:00Z");
   });
 
+  it("groups cheers on a review by its copy", () => {
+    const onReview = (emoji: string, from: typeof gavin, at: string) => ({ ...cheer(emoji, from, at, null), copy: { id: "copy1" } });
+    const groups = groupCheers([onReview("clap", gavin, "2026-12-10T10:00:00Z"), onReview("fire", ana, "2026-12-11T10:00:00Z"), cheer("party", gavin, "2026-12-09T10:00:00Z", 1)]);
+    expect(groups.map((g) => g.key)).toEqual(["r:copy1", "e:1"]);
+    expect(groups[0].people.map((p) => p.display_name)).toEqual(["Ana", "Gavin"]);
+  });
+
   it("skips cheers from people you can't see and unknown kinds", () => {
     expect(
       groupCheers([cheer("party", null, "2026-12-10T10:00:00Z", 1), cheer("heart", gavin, "2026-12-10T10:00:00Z", 2)]),

@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { REVIEW_REPLY_MAX, replyError, type ReviewThread } from "@/domain/reviews";
+import { shelfPath } from "@/domain/shelves";
 import { CHEERS } from "@/domain/social";
+import { getReviewThread } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { trackUsage } from "@/lib/usage-stats";
 
@@ -77,7 +80,7 @@ export interface ReportState {
 }
 
 const reportSchema = z.object({
-  subjectType: z.enum(["user", "comment", "club", "meeting", "quote", "guestbook", "friend_note", "message"]),
+  subjectType: z.enum(["user", "comment", "club", "meeting", "quote", "guestbook", "friend_note", "message", "review_reply", "shelf", "shelf_reply"]),
   subjectId: z.uuid(),
   reason: z.enum(["spam", "harassment", "hate", "sexual", "spoilers", "piracy", "other"], "Pick a reason."),
   details: z
@@ -142,29 +145,96 @@ const cheerSchema = z
   .object({
     eventId: z.coerce.number().int().positive().optional(),
     achievementId: z.coerce.number().int().positive().optional(),
+    copyId: z.uuid().optional(),
+    shelfId: z.uuid().optional(),
     cheer: z.enum(CHEERS),
     on: z.enum(["true", "false"]),
   })
-  .refine((v) => (v.eventId === undefined) !== (v.achievementId === undefined));
+  .refine((v) => [v.eventId, v.achievementId, v.copyId, v.shelfId].filter((id) => id !== undefined).length === 1);
 
 /**
- * Gives or takes back a cheer on a friend's progress or new achievement. RLS decides whose
- * you can cheer.
+ * Gives or takes back a cheer on a friend's progress, new achievement, a book they finished,
+ * rated or reviewed, or a shelf they shared. The database decides whose you can cheer.
  */
 export async function toggleCheerAction(formData: FormData) {
-  const { eventId, achievementId, cheer, on } = cheerSchema.parse(Object.fromEntries(formData));
-  const column = eventId !== undefined ? "progress_event_id" : "user_achievement_id";
-  const subject = eventId ?? achievementId!;
+  const { eventId, achievementId, copyId, shelfId, cheer, on } = cheerSchema.parse(Object.fromEntries(formData));
+  const subject =
+    copyId !== undefined
+      ? { user_book_id: copyId }
+      : shelfId !== undefined
+        ? { collection_id: shelfId }
+        : eventId !== undefined
+          ? { progress_event_id: eventId }
+          : { user_achievement_id: achievementId! };
   const supabase = await createClient();
   if (on === "true") {
-    const { error } = await supabase.from("cheers").insert({ [column]: subject, emoji: cheer });
+    const { error } = await supabase.from("cheers").insert({ ...subject, emoji: cheer });
     // Already cheered (double tap) is fine.
     if (error && error.code !== "23505") throw new Error("Couldn't send that cheer.");
+  } else if (copyId !== undefined) {
+    // A cheer on a finished book may sit on the finish itself: both go.
+    await supabase.rpc("uncheer_review", { p_user_book: copyId, p_emoji: cheer });
   } else {
     const { data: claims } = await supabase.auth.getClaims();
     const me = claims?.claims?.sub;
     if (!me) return;
-    await supabase.from("cheers").delete().eq(column, subject).eq("emoji", cheer).eq("from_user", me);
+    const [column, id] = Object.entries(subject)[0];
+    await supabase.from("cheers").delete().eq(column, id).eq("emoji", cheer).eq("from_user", me);
   }
   refresh();
+  if (copyId !== undefined) refreshReviews(copyId);
+  if (shelfId !== undefined) revalidatePath(shelfPath(shelfId));
+}
+
+/** A review's cheers and replies show in Activity, on its own page and on the book's. */
+function refreshReviews(copyId: string) {
+  revalidatePath(`/reviews/${copyId}`);
+  revalidatePath("/books/[bookId]", "page");
+}
+
+/** A review with everything under it, for the thread that opens in place under a review. */
+export async function loadReviewThreadAction(copyId: string): Promise<ReviewThread | null> {
+  const id = z.uuid().safeParse(copyId);
+  if (!id.success) return null;
+  return getReviewThread(id.data);
+}
+
+export interface ReviewReplyState {
+  error?: string;
+  /** The thread as it stands once the reply is up. */
+  thread?: ReviewThread;
+}
+
+const replySchema = z.object({
+  copyId: z.uuid(),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Write a reply first.")
+    .max(REVIEW_REPLY_MAX, `Replies can be ${REVIEW_REPLY_MAX} characters at most.`),
+});
+
+/** Answer a friend's review (or your own thread). The database checks you may see the review. */
+export async function postReviewReplyAction(copyId: string, body: string): Promise<ReviewReplyState> {
+  const parsed = replySchema.safeParse({ copyId, body });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Write a reply first." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("review_replies").insert({ user_book_id: parsed.data.copyId, body: parsed.data.body });
+  if (error) return { error: replyError(error.message) };
+  revalidatePath("/friends");
+  refreshReviews(parsed.data.copyId);
+  const thread = await getReviewThread(parsed.data.copyId);
+  return thread ? { thread } : {};
+}
+
+/** Take down a reply: your own, or any reply under your review. The database refuses the rest. */
+export async function deleteReviewReplyAction(replyId: string, copyId: string): Promise<{ error?: string }> {
+  const ids = z.object({ replyId: z.uuid(), copyId: z.uuid() }).safeParse({ replyId, copyId });
+  if (!ids.success) return { error: "Unknown reply." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("review_replies").delete().eq("id", ids.data.replyId).select("id");
+  if (error || !data?.length) return { error: "Couldn't remove that reply. Try again." };
+  revalidatePath("/friends");
+  refreshReviews(ids.data.copyId);
+  return {};
 }

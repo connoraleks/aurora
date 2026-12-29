@@ -27,6 +27,8 @@ struct ShelfView: View {
     @State private var shelfStyleError: String?
     /// The Library's pushed screens, so a second tap on its rail tab can go back to the top.
     @State private var path = NavigationPath()
+    /// A shelf's own page, opened from the shelf menu's "Share this shelf".
+    @State private var shelfPage: ShelfRoute?
     @State private var arrangingShelves = false
     @State private var showsOptions = false
     /// What the options were closed for: it opens once the sheet is away.
@@ -516,7 +518,9 @@ struct ShelfView: View {
                 ShelfNameMenu(total: shelf.entries.count, collections: shelf.collections, present: Set(shelf.entries.map(\.id)),
                               selected: $selected, loans: shelf.loanShelves, openLoan: $openLoan,
                               actions: .init(new: { newShelf = true }, reorder: { arrangingShelves = true },
-                                             rename: { editingShelf = $0 }, delete: { confirmDelete = true }))
+                                             rename: { editingShelf = $0 }, delete: { confirmDelete = true }),
+                              openPage: { shelfPage = ShelfRoute(id: $0.id) })
+                    .opensPage($shelfPage)
                     // On the name, so the question points at the shelf it's about.
                     .confirmationDialog("Delete “\(selectedShelf?.name ?? "")”?", isPresented: $confirmDelete, titleVisibility: .visible) {
                         Button("Delete shelf", role: .destructive) { deleteSelected() }

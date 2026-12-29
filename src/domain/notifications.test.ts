@@ -14,6 +14,104 @@ describe("describeNotification", () => {
     expect(describeNotification({ ...base, club_id: null, kind: "finish_behind", data }).title).toBe("You're a little behind in Kite Season");
     expect(describeNotification({ ...base, club_id: null, kind: "finish_behind", data: { ...data, started: false } }).title).toBe("Time to start Kite Season");
   });
+  it("describes replies and cheers on a review, and a friend's new review", () => {
+    const base = { club_id: null, subject_id: "ub1" };
+    const data = { actor_name: "Sam", actor_ids: ["sam"], user_book_id: "ub1", book_title: "Piranesi", part: "review", reviewer_id: "maya", reviewer_name: "Maya", snippet: "Same here" };
+    expect(describeNotification({ ...base, kind: "review_reply", data: { ...data, yours: true } })).toEqual({
+      title: "Sam replied to your review of Piranesi",
+      body: "Same here",
+      href: "/reviews/ub1",
+    });
+    expect(describeNotification({ ...base, kind: "review_reply", data: { ...data, yours: true, part: "finish", actor_ids: ["sam", "jo", "ana"], count: 3 } })).toEqual({
+      title: "Sam and 2 others replied to your finish of Piranesi",
+      body: null,
+      href: "/reviews/ub1",
+    });
+    // Somebody else who wrote in the thread hears whose review it is.
+    expect(describeNotification({ ...base, kind: "review_reply", data: { ...data, yours: false } }).title).toBe("Sam also replied to Maya's review of Piranesi");
+    expect(describeNotification({ ...base, kind: "review_reply", data: { ...data, yours: false, actor_name: "Maya", actor_ids: ["maya"] } }).title).toBe("Maya replied on their review of Piranesi");
+    expect(describeNotification({ ...base, kind: "cheer", data: { actor_name: "Sam", emoji: "fire", user_book_id: "ub1", book_title: "Piranesi", part: "rating" } })).toEqual({
+      title: "🔥 Sam cheered your rating of Piranesi",
+      body: null,
+      href: "/reviews/ub1",
+    });
+    expect(describeNotification({ ...base, kind: "friend_review", data: { actor_name: "Maya", user_book_id: "ub1", book_title: "Piranesi" } })).toEqual({
+      title: "Maya reviewed Piranesi",
+      body: null,
+      href: "/reviews/ub1",
+    });
+    expect(describeNotification({ ...base, kind: "friend_review", data: { actor_name: "Maya", user_book_id: "ub2", book_title: "Babel", count: 3 } })).toEqual({
+      title: "Maya reviewed 3 books",
+      body: null,
+      href: "/friends#activity",
+    });
+    expect(categoryOf("review_reply")).toBe("replies");
+    expect(categoryOf("friend_review")).toBe("reviews");
+    // Off until somebody asks for it.
+    expect(wants(DEFAULT_NOTIFY_PREFS, "friend_review", "push")).toBe(false);
+    expect(wants(DEFAULT_NOTIFY_PREFS, "review_reply", "push")).toBe(true);
+  });
+
+  it("describes replies, cheers, suggestions and copies of a shelf", () => {
+    const base = { club_id: null, subject_id: "s1" };
+    const data = { actor_name: "Jo", actor_ids: ["jo"], collection_id: "s1", shelf_name: "Cozy fantasy for beginners", owner_id: "priya", owner_name: "Priya", snippet: "Legends & Lattes at number 1, correct." };
+    expect(describeNotification({ ...base, kind: "shelf_reply", data: { ...data, yours: true } })).toEqual({
+      title: "Jo replied on your shelf Cozy fantasy for beginners",
+      body: "Legends & Lattes at number 1, correct.",
+      href: "/shelves/s1#replies",
+    });
+    expect(describeNotification({ ...base, kind: "shelf_reply", data: { ...data, yours: true, actor_ids: ["jo", "sam"], count: 2 } })).toEqual({
+      title: "Jo and 1 other replied on your shelf Cozy fantasy for beginners",
+      body: null,
+      href: "/shelves/s1#replies",
+    });
+    // Somebody else who wrote in the thread hears whose shelf it is.
+    expect(describeNotification({ ...base, kind: "shelf_reply", data: { ...data, yours: false } }).title).toBe("Jo also replied on Priya's shelf Cozy fantasy for beginners");
+    expect(describeNotification({ ...base, kind: "shelf_reply", data: { ...data, yours: false, actor_name: "Priya", actor_ids: ["priya"] } }).title).toBe("Priya replied on their shelf Cozy fantasy for beginners");
+
+    const suggestion = { actor_name: "Sam", actor_ids: ["sam"], collection_id: "s1", shelf_name: "Cozy fantasy for beginners", book_id: "b1", book_title: "The Goblin Emperor" };
+    expect(describeNotification({ ...base, kind: "shelf_suggestion", data: { ...suggestion, snippet: "All kindness and court gossip." } })).toEqual({
+      title: "Sam suggested a book for your shelf Cozy fantasy for beginners",
+      body: "The Goblin Emperor. All kindness and court gossip.",
+      href: "/shelves/s1#suggestions",
+    });
+    expect(describeNotification({ ...base, kind: "shelf_suggestion", data: suggestion }).body).toBe("The Goblin Emperor");
+    expect(describeNotification({ ...base, kind: "shelf_suggestion", data: { ...suggestion, count: 2 } })).toEqual({
+      title: "Sam suggested 2 books for your shelf Cozy fantasy for beginners",
+      body: null,
+      href: "/shelves/s1#suggestions",
+    });
+    expect(describeNotification({ ...base, kind: "shelf_suggestion", data: { ...suggestion, count: 3, actor_ids: ["sam", "jo"] } }).title).toBe("Sam and 1 other suggested books for your shelf Cozy fantasy for beginners");
+
+    const added = { actor_name: "Priya", collection_id: "s1", shelf_name: "Cozy fantasy for beginners", book_id: "b1", book_title: "The Goblin Emperor" };
+    expect(describeNotification({ ...base, kind: "shelf_suggestion_added", data: { ...added, number: 4 } })).toEqual({
+      title: "Priya added your suggestion to Cozy fantasy for beginners",
+      body: "The Goblin Emperor is number 4.",
+      href: "/shelves/s1",
+    });
+    // A shelf without numbers.
+    expect(describeNotification({ ...base, kind: "shelf_suggestion_added", data: { ...added, number: null } }).body).toBe("The Goblin Emperor is on the shelf now.");
+
+    expect(describeNotification({ ...base, kind: "shelf_copied", data: { actor_name: "Maya", collection_id: "s1", shelf_name: "Cozy fantasy for beginners" } })).toEqual({
+      title: "Maya saved a copy of your shelf Cozy fantasy for beginners",
+      body: null,
+      href: "/shelves/s1",
+    });
+    expect(describeNotification({ ...base, kind: "shelf_copied", data: { actor_name: "Maya", actor_ids: ["maya", "jo", "sam"], count: 3, collection_id: "s1", shelf_name: "Cozy" } }).title).toBe("Maya and 2 others saved a copy of your shelf Cozy");
+    expect(describeNotification({ ...base, kind: "cheer", data: { actor_name: "Jo", emoji: "clap", collection_id: "s1", shelf_name: "Cozy fantasy for beginners" } })).toEqual({
+      title: "👏 Jo cheered your shelf Cozy fantasy for beginners",
+      body: null,
+      href: "/shelves/s1",
+    });
+    expect(describeNotification({ club_id: null, subject_id: null, kind: "report", data: { subject_type: "shelf_reply" } }).title).toBe("New report about a reply under a shelf");
+    expect(describeNotification({ club_id: null, subject_id: null, kind: "report", data: { subject_type: "shelf" } }).title).toBe("New report about a shelf");
+
+    expect(categoryOf("shelf_reply")).toBe("replies");
+    expect(categoryOf("shelf_suggestion")).toBe("friends");
+    expect(categoryOf("shelf_suggestion_added")).toBe("friends");
+    expect(categoryOf("shelf_copied")).toBe("friends");
+  });
+
   it("describes what friends send through a book", () => {
     const base = { club_id: null, subject_id: "n1" };
     expect(describeNotification({ ...base, kind: "recommendation", data: { actor_name: "Sam", book_id: "b1", book_title: "Piranesi", snippet: "You'll love it" } })).toEqual({

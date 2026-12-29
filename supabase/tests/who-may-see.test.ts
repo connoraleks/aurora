@@ -29,6 +29,8 @@ let clubChat: string;
 let privName: string; // their usernames: the address of each one's public page
 let hidName: string;
 const voteCode = "canary22"; // the link of Priv's "Help me pick"
+let privShelf: string; // Priv's shared shelf, open to anyone with its link: the open book and all three private ones
+let hidShelf: string; // one of Hid's shelves, which nobody else may open
 let open: string; // Priv's open book: the control that shows the canary can see anything at all
 const hiddenBooks: Record<string, string> = {};
 const hiddenCopies: string[] = [];
@@ -138,6 +140,20 @@ beforeAll(async () => {
      insert into public.shared_file_clubs (file_id, club_id) select id, $2 from files`,
     [priv, club],
   );
+  // Priv put every book on one shelf with a note on each, shared it with friends and made a
+  // link to it that opens without an account: the widest door a shelf can open.
+  privShelf = await db.as(priv, async (q) => {
+    const [shelf] = await q<{ id: string }>("insert into public.collections (name, numbered, visibility) values ('Canary shelf', true, 'link') returning id");
+    await q(
+      `insert into public.collection_books (collection_id, user_book_id, position, note)
+       select $1, ub.id, row_number() over (order by ub.private desc, ub.id), case when ub.private then $2 else 'An open note' end
+       from public.user_books ub where ub.user_id = auth.uid()`,
+      [shelf.id, `${MARK} note`],
+    );
+    await q("update public.collections set shared_at = now() where id = $1", [shelf.id]);
+    return shelf.id;
+  });
+  hidShelf = (await db.admin<{ id: string }>("select id from public.collections where user_id = $1 order by created_at limit 1", [hid]))[0].id;
   const names = await db.admin<{ id: string; username: string }>("select id, username from public.profiles where id in ($1, $2)", [priv, hid]);
   privName = names.find((n) => n.id === priv)!.username;
   hidName = names.find((n) => n.id === hid)!.username;
@@ -248,7 +264,19 @@ describe("every function that reads past the tables' rules", () => {
       "profile_space",
       "reader_portrait_json", // only called by reader_portrait and public_page, after their checks
       "reader_quotes",
+      "reports_fill", // a reply can be reported only under a review its reporter may see
+      "review_replies_fill", // a reply goes under your own review, or one of your people's that isn't private
+      "shelf_feed", // shelves their owners shared, with at least one book that isn't private
+      "shelf_missing_books", // the books of a shelf the caller may open that they don't have; private copies are left out
       "shared_position",
+    ],
+    "news about one copy, told to its own reader and to those who may see that reader; a private copy tells nobody else": [
+      "notify_cheers", // the book's title, to the reader who was cheered
+      "notify_review_reply", // to the reviewer, and to earlier writers only while the copy isn't private
+      "notify_shelf_suggestion", // to the friend whose suggestion went on the shelf: its number among the books that aren't private
+    ],
+    "one shelf, to whoever may open it (app.shelf_role: its owner, their people, or anyone once its owner made a link); private copies are left out for everyone but the owner": [
+      "shelf_json", // only called by shelf_page and shelf_feed, after their checks
     ],
     "a reader's public page, which they switched on (app.has_public_page): anyone may ask, signed in or not, and private copies are left out": [
       "public_page",
@@ -291,6 +319,7 @@ describe("every function that reads past the tables' rules", () => {
       "set_lending",
       "set_my_book_cover",
       "set_reading_now",
+      "shelf_suggestions_fill", // whether the suggested book is already on the shelf, said only about a copy that isn't private
       "share_book_file", // the caller's own book, in their own iCloud; never a private copy
       "start_pick_vote", // refuses a private copy; pick_vote leaves off one made private later
       "start_reading_timer",
@@ -303,6 +332,7 @@ describe("every function that reads past the tables' rules", () => {
       "audio_chapters_batch",
       "better_entry",
       "claim_reader_picks",
+      "collections_sharing", // a trigger: a shelf can be shared once it holds a book that isn't private
       "club_owner_cover",
       "cover_catch_up_batch",
       "find_book",
@@ -392,6 +422,7 @@ describe("no read-only function shows a hidden book", () => {
     p_book_id: Object.values(hiddenBooks),
     p_user_book: hiddenCopies,
     p_club: [club],
+    p_shelf: [privShelf, hidShelf],
     p_club_book: [clubBook],
     p_tz: ["UTC"],
     p_from: ["2000-01-01"],
@@ -437,7 +468,7 @@ describe("no read-only function shows a hidden book", () => {
    * to get the privacy rule right. Kept as a list so the control test below fails when a new
    * one joins them, which is the moment to look at how it decides who may see.
    */
-  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "club_book_files", "club_room", "club_vote_books", "club_wishlist_books", "cover_for", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
+  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "book_reviews", "club_book_files", "club_room", "club_vote_books", "club_wishlist_books", "cover_for", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes", "review_feed", "review_thread", "shelf_feed", "shelf_page"];
 
   const call = async (viewer: string, name: string, args: { name: string; type: string }[], picked: unknown[]) => {
     const list = args.map((a, i) => `${a.name} => $${i + 1}::${a.type}`).join(", ");
@@ -501,6 +532,24 @@ describe("no read-only function shows a hidden book", () => {
       // Hid shares their shelf with nobody, so the switch opens nothing.
       expect(await page(viewer, hidName)).toBeNull();
     }
+  });
+
+  it("on a shelf with a link, to a friend and to someone signed out", async () => {
+    type Shelf = { viewer: string; count: number; books: { book: { title: string }; note: string | null }[] } | null;
+    const shelfPage = (viewer: string | null, id: string) => db.as(viewer, async (q) => (await q<{ p: Shelf }>("select public.shelf_page($1) as p", [id]))[0].p);
+    for (const viewer of [finn, null]) {
+      // Priv's shelf opens and shows the open book alone, numbered 1 of 1: the control.
+      const theirs = await shelfPage(viewer, privShelf);
+      expect(theirs?.viewer).toBe(viewer ? "friend" : "guest");
+      expect(theirs?.books.map((b) => [b.book.title, b.note])).toEqual([["Open Canary", "An open note"]]);
+      expect(theirs?.count).toBe(1);
+      expect(leaks(theirs)).toEqual([]);
+      // Hid made no link, and shares their library with nobody.
+      expect(await shelfPage(viewer, hidShelf)).toBeNull();
+    }
+    const feed = await db.as(finn, (q) => q("select to_jsonb(f) as row from public.shelf_feed($1, 60, 20) f", [[priv, hid]]));
+    expect(feed).toHaveLength(1);
+    expect(leaks(feed)).toEqual([]);
   });
 
   it("names nobody who has a hidden copy, and keeps their rating out", async () => {

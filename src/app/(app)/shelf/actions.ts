@@ -23,6 +23,8 @@ export interface ShelfFormState {
 function refresh(bookId?: string | null) {
   revalidatePath("/shelf");
   revalidatePath("/people/[username]", "page");
+  // A shelf's own page shows its name, books and order too.
+  revalidatePath("/shelves/[id]", "page");
   if (bookId) revalidatePath(`/books/${bookId}`);
 }
 

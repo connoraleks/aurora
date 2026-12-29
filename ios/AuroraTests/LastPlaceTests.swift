@@ -59,6 +59,8 @@ final class LastPlaceTests: XCTestCase {
             AwardsRoute(), AwardRoute(slug: "pulitzer", name: "Pulitzer Prize", category: "history", decade: 1990),
             MoreLikeRef(bookId: bookId, title: "A Wizard of Earthsea", authors: ["Ursula K. Le Guin"]),
             BuddyReadRoute(id: otherId),
+            ReviewRoute(id: otherId), ReviewRoute(id: otherId, shown: true),
+            ShelfRoute(id: otherId), ShelfRoute(id: otherId, replies: true),
             LeagueRoute(),
             LeagueRoute(lastWeek: true),
             StackRoute(id: otherId),

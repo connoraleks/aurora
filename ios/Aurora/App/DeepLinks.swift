@@ -132,6 +132,12 @@ final class DeepLinks {
             return code.isEmpty ? nil : .join(code)
         case "books":
             return UUID(uuidString: parts[1]).map(Route.book)
+        case "shelves":
+            // A shelf's own page, the address a shared shelf goes out with. The fragment
+            // (#replies) rides along, so the page opens where the link pointed.
+            guard parts.count == 2, let shelf = UUID(uuidString: parts[1]) else { return nil }
+            let place = url.fragment.map { "#\($0)" } ?? ""
+            return .notification("/shelves/\(shelf.uuidString.lowercased())\(place)")
         case "people":
             // A username as the website makes them: 3 to 24 of a-z, 0-9 and _.
             let name = parts[1]

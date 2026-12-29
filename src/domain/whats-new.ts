@@ -48,6 +48,62 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-29c",
+    // Shelves worth sharing: about when its pull request merges.
+    liveAt: "2026-12-29T18:00:00Z",
+    items: [
+      {
+        title: "Share a shelf",
+        headline: true,
+        how: "In your Library, open a shelf's menu and choose Share this shelf. Number the books, say why each one is there, then share it with friends or copy its link.",
+        icon: "list",
+        action: { label: "Open your Library", to: "library" },
+        feature: "share-shelves",
+      },
+      {
+        title: "Make a friend's shelf yours",
+        how: "A shelf a friend shares shows in Friends, under Activity, with how many of its books you've read. Add the ones you're missing to Want to read, or save a copy to change.",
+        icon: "people",
+        action: { label: "Open Friends", to: "friends" },
+        feature: "share-shelves",
+      },
+      {
+        title: "Suggest a book for a shelf",
+        how: "On a friend's shelf, tap Suggest a book and say why it belongs. They decide whether it goes on, and you're told when it does.",
+        icon: "book",
+        feature: "share-shelves",
+      },
+    ],
+  },
+  {
+    id: "2026-12-29",
+    // Reviews friends can answer: about when its pull request merges.
+    liveAt: "2026-12-29T04:00:00Z",
+    items: [
+      {
+        title: "Answer what a friend thought of a book",
+        headline: true,
+        how: "When a friend finishes a book, their rating and review show in Friends, under Activity. Cheer it, or tap Reply to tell them what you think.",
+        icon: "people",
+        action: { label: "Open Friends", to: "friends" },
+        feature: "review-replies",
+      },
+      {
+        title: "Hear back about your own reviews",
+        how: "Friends can cheer and answer a review you write. You're told when they reply, and the whole conversation is on the review's page.",
+        icon: "star",
+        feature: "review-replies",
+      },
+      {
+        title: "Know when a friend reviews a book",
+        how: "In Settings, under Notifications, turn on Friends' reviews. Off, their reviews still show in Friends, under Activity.",
+        icon: "bolt",
+        action: { label: "Open Settings", to: "settings" },
+        feature: "review-replies",
+      },
+    ],
+  },
+  {
     id: "2026-12-28e",
     // How you read your books: about when its pull request merges.
     liveAt: "2026-12-28T21:00:00Z",

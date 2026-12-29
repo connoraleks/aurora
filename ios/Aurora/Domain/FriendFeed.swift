@@ -70,4 +70,17 @@ enum FriendFeed {
     static func quoteVerb(_ count: Int) -> String {
         count == 1 ? "saved a quote from" : "saved \(count) quotes from"
     }
+
+    /// Finishing a book shows in Activity once, as the card friends can cheer and answer
+    /// (ReviewCard), so the progress row for the same finish steps aside: the indexes of the
+    /// events to keep. A finish with no card (the copy went back to Reading, say) keeps its row.
+    /// Same as withoutCardFinishes on the website.
+    static func withoutCardFinishes(_ events: [Event], cards: [(userId: UUID, bookId: UUID)]) -> [Int] {
+        let carded = Set(cards.map { "\($0.userId):\($0.bookId)" })
+        return events.indices.filter { i in
+            let e = events[i]
+            guard e.percent >= 100, let user = e.userId, let book = e.bookId else { return true }
+            return !carded.contains("\(user):\(book)")
+        }
+    }
 }

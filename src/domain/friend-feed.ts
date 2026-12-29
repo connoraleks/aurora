@@ -94,3 +94,13 @@ export function collapseQuoteSaves<Q extends QuoteSave>(saves: Q[], limit = 20, 
 export function quoteFeedVerb(count: number): string {
   return count === 1 ? "saved a quote from" : `saved ${count} quotes from`;
 }
+
+/**
+ * Finishing a book shows in Activity once, as the card friends can cheer and answer (see
+ * domain/reviews), so the progress row for the same finish steps aside. A finish with no card
+ * (the copy went back to Reading, say) keeps its row.
+ */
+export function withoutCardFinishes<E extends FeedEvent>(events: E[], cards: readonly { user: { id: string }; book: { id: string } }[]): E[] {
+  const carded = new Set(cards.map((c) => `${c.user.id}:${c.book.id}`));
+  return events.filter((e) => !(e.percent >= 100 && e.user && e.book && carded.has(`${e.user.id}:${e.book.id}`)));
+}

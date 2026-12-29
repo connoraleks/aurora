@@ -13,7 +13,7 @@ object Reads {
     const val BOOK_FIELDS = "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id"
     const val BOOK_PAGE_COLUMNS = "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id, cover_url:shown_cover, series_slug, comic_kind, issue_number, metron_series_id"
     const val BOOK_REVIEW_COLUMNS = "user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)"
-    const val CHEER_RECEIVED_COLUMNS = "id, emoji, created_at, from:profiles!cheers_from_user_fkey(id, username, display_name, avatar_url), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)"
+    const val CHEER_RECEIVED_COLUMNS = "id, emoji, created_at, from:profiles!cheers_from_user_fkey(id, username, display_name, avatar_url), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level), copy:user_books(id, rating, review, book:shown_book(id, title, authors, cover_url)), shelf:collections(id, name)"
     const val CLUB_BOOK_COLUMNS = "id, status, book_id, started_at, finish_by, book:shown_book(id, title, authors, cover_url)"
     const val CLUB_INVITE_COLUMNS = "id, code, role, expires_at, max_uses, use_count, for_share"
     const val CLUB_LIBRARY_COLUMNS = "book_id, added_by, created_at, book:shown_book(id, title, authors, cover_url, published_year, standard_ebooks_id, gutenberg_id, librivox_id)"
