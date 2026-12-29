@@ -68,19 +68,19 @@ const OPEN = "Open: decided in its stage.";
 
 export const APP_FEATURES: readonly AppFeature[] = [
   ...area("Account", "base", [
-    { id: "sign-in-email", name: "Sign in or join with your email, by password or a 6-digit code", screens: ["Sign in"] },
-    { id: "sign-in-google", name: "Sign in with Google" },
-    { id: "sign-in-apple", name: "Sign in with Apple", instead: "Apple's sign-in on a secure web page, for the same account." },
-    { id: "set-password", name: "Set a password after signing in with a code" },
-    { id: "welcome", name: "Set up a new account: your name, username and how you heard about us", screens: ["Welcome"] },
-    { id: "sign-out", name: "Sign out, which takes everything of yours off the phone" },
+    { id: "sign-in-email", name: "Sign in or join with your email, by password or a 6-digit code", screens: ["Sign in"], android: true },
+    { id: "sign-in-google", name: "Sign in with Google", android: true },
+    { id: "sign-in-apple", name: "Sign in with Apple", instead: "Apple's sign-in on a secure web page, for the same account.", android: true },
+    { id: "set-password", name: "Set a password after signing in with a code", android: true },
+    { id: "welcome", name: "Set up a new account: your name, username and how you heard about us", screens: ["Welcome"], android: true },
+    { id: "sign-out", name: "Sign out, which takes everything of yours off the phone", android: true },
     { id: "change-password", name: "Change your password later on", stage: "people" },
     { id: "download-my-data", name: "Download everything Book Worms has about you", stage: "people" },
     { id: "delete-account", name: "Delete your account", stage: "people" },
   ]),
 
   ...area("Home", "books", [
-    { id: "tabs", name: "Move between Home, Library, Social and You, and come back to where you were", stage: "base" },
+    { id: "tabs", name: "Move between Home, Library, Social and You, and come back to where you were", stage: "base", android: true },
     { id: "home-continue", name: "See the book you're in on Home and pick it up again", screens: ["Home"] },
     { id: "home-also-up-next", name: "See the other books you have going and what's next on your list" },
     { id: "home-week", name: "See your week, your streak and your goal on Home" },
@@ -92,7 +92,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
   ]),
 
   ...area("Library", "books", [
-    { id: "library-covers", name: "See your books by status, with their covers and how far you are", stage: "base", screens: ["Library"] },
+    { id: "library-covers", name: "See your books by status, with their covers and how far you are", stage: "base", screens: ["Library"], android: true },
     { id: "library-search", name: "Search your own books by title, author or series" },
     { id: "library-group", name: "Group your Library by status, year, series, author, genre or your shelves" },
     { id: "library-sort", name: "Sort a shelf by your own order, title, rating or what's recent" },
@@ -234,7 +234,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
   ]),
 
   ...area("Your page", "people", [
-    { id: "own-theme-shown", name: "Have your colors, heading font and theme book across the whole app", stage: "base" },
+    { id: "own-theme-shown", name: "Have your colors, heading font and theme book across the whole app", stage: "base", android: true },
     { id: "your-page", name: "See your own page as your friends do" },
     { id: "customize-page", name: "Customize your page: panels, status, theme book and questions you answer", screens: ["Customize page"] },
     { id: "theme-choices", name: "Pick your theme: Night or Paper, background, accent, cards and font" },
@@ -261,7 +261,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "icon-size", name: "Make the icons bigger or smaller" },
     { id: "feedback", name: "Send feedback from inside the app", screens: ["Send feedback"] },
     { id: "whats-new", name: "See what's new after an update", screens: ["What's new"] },
-    { id: "update-notice", name: "Hear when a newer version is ready" },
+    { id: "update-notice", name: "Hear when a newer version is ready, or when yours is too old to work" },
     { id: "usage-choice", name: "Choose whether to share anonymous usage stats and crash reports" },
     { id: "help", name: "Get help, write to us, and read the terms and privacy policy" },
     { id: "credits", name: "See whose data and work the app uses", screens: ["Acknowledgements"] },

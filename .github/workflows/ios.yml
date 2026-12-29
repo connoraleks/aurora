@@ -1,10 +1,11 @@
 name: iPhone
 
 # Builds the iPhone app and runs its tests on every pull request that touches it, with an
-# iPhone's stack size (ios/Config/PhoneStack.xcconfig). Connor's own Mac runs it when it's awake,
-# one at a time, and GitHub's when it isn't or its line is long (.github/scripts/iphone-line.mjs).
-# The repository is public: this uses no secrets, and a fork's code never gets to Connor's Mac
-# (ios/scripts/mac-runner).
+# iPhone's stack size (ios/Config/PhoneStack.xcconfig). A pull request can't merge before it passes,
+# so only what takes a few minutes belongs here; the long click-through is iphone-click.yml.
+# Connor's own Mac runs it when it's awake, one at a time, and GitHub's when it isn't or its line is
+# long (.github/scripts/iphone-line.mjs). The repository is public: this uses no secrets, and a
+# fork's code never gets to Connor's Mac (ios/scripts/mac-runner).
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
@@ -17,13 +18,15 @@ permissions:
   actions: read
 
 # One at a time for each pull request and for main, the newest: there are few free Macs. Closing a
-# pull request starts a run that does nothing but take the place of the one still going.
+# pull request starts a run that does nothing but take the place of the one still going. On main the
+# one going finishes, and only the newest waits.
 concurrency:
   group: iphone-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # A pull request that leaves the app alone skips the Mac, and a skipped job counts as passed.
+  # A pull request that leaves the app alone skips the Mac, and a skipped job counts as passed. So
+  # main requires this one too: when it fails, "iphone" is skipped without anything being checked.
   touched:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
@@ -38,7 +41,7 @@ jobs:
       - id: diff
         run: |
           # The checkout is the merge with main, so its first parent is what the change adds to.
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git diff --quiet HEAD^1 HEAD -- ios .github/workflows/ios.yml .github/scripts; then
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git diff --quiet HEAD^1 HEAD -- ios .github/workflows/ios.yml .github/actions .github/scripts; then
             echo "ios=true" >>"$GITHUB_OUTPUT"
           fi
       - id: pick
@@ -51,48 +54,24 @@ jobs:
     needs: touched
     if: needs.touched.outputs.ios == 'true'
     runs-on: ${{ needs.touched.outputs.mac || 'xcode-27' }}
-    timeout-minutes: 120
+    timeout-minutes: 90
     env:
       OUT: ${{ github.workspace }}/ios/build/check
     steps:
       - uses: actions/checkout@v4
-      - name: Xcode, and a simulator of its own on Connor's Mac
-        run: ios/scripts/check.sh prepare
-      - name: What this Mac has
-        run: |
-          xcodebuild -version
-          sysctl -n hw.ncpu hw.memsize
-          df -h / | tail -1
-          xcrun simctl list devices available | grep -A3 "iOS 27"
-          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-      # The saved packages hold paths of the Mac that saved them. Connor's keeps its own downloads.
-      - uses: actions/cache@v4
-        if: runner.environment == 'github-hosted'
-        with:
-          path: ios/build/check/SourcePackages
-          key: ios-packages-${{ hashFiles('ios/Aurora.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-      - name: Build
-        run: ios/scripts/check.sh build
+      - uses: ./.github/actions/iphone-ready
       # Each has its own time limit, about three times the usual, so one that hangs still leaves a log.
       - name: Tests
         timeout-minutes: 35
         run: ios/scripts/check.sh test
-      - name: Click through the app
-        if: success() || failure()
-        # 24 minutes on both kinds of Mac, and more on a slow one of GitHub's (2026-12-28).
-        timeout-minutes: 60
-        run: ios/scripts/check.sh click
       - name: Reading engine tests
         if: success() || failure()
         timeout-minutes: 20
         run: ios/scripts/check.sh reader
       - name: Totals
         if: always()
-        run: |
-          for part in Tests Clicks; do
-            # Without totals it was stopped halfway: what it was doing.
-            cat "$OUT/$part.json" || tail -40 "$OUT/$part.log" || true
-          done
+        # Without totals it was stopped halfway: what it was doing.
+        run: cat "$OUT/Tests.json" || tail -40 "$OUT/Tests.log" || true
       - name: Keep the logs
         if: failure()
         uses: actions/upload-artifact@v4
@@ -101,5 +80,4 @@ jobs:
           path: |
             ios/build/check/*.log
             ios/build/check/Tests.xcresult
-            ios/build/check/Clicks.xcresult
           retention-days: 7

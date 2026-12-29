@@ -157,13 +157,23 @@ object AppTheme {
             "plain" -> side.raised
             "accent" -> side.wash(listOf(accentTone(theme, mode))).first()
             "custom" -> theme.cardColor?.let { side.wash(listOf(it)).first() }
-            else -> own?.let { color ->
-                mix(side.cardBase, color, most(side.cardTintMax) { share ->
-                    val card = mix(side.cardBase, color, share)
-                    side.faintReads(card) && side.faintReads(mix(card, side.sunken))
-                })
-            }
+            else -> own?.let { mix(side.cardBase, it, side.cardTint(it)) }
         }
+    }
+
+    /** The most of your color a see-through card can let in. */
+    private fun Side.cardTint(own: String): Double = most(cardTintMax) { share ->
+        val card = mix(cardBase, own, share)
+        faintReads(card) && faintReads(mix(card, sunken))
+    }
+
+    /**
+     * See-through cards over a color you picked: a pane of Night or Paper, and how much of it
+     * there is. On that color it comes out as [cardFill]. Null for every other card.
+     */
+    fun cardPane(theme: PageTheme, mode: Mode): Pair<String, Double>? {
+        val own = trueColor(theme)?.takeIf { theme.cards == "match" } ?: return null
+        return side(mode).run { cardBase to 1 - cardTint(own) }
     }
 
     /** True when text needs the firmer tones ([WashedPalette]): the page or its cards are filled with a color. */
@@ -181,8 +191,13 @@ object AppTheme {
     }
 
     /** A soft badge of [color] on [surface]: half of a deep shade under light text, a little of the color under dark. */
-    fun softOn(surface: String, color: String, mode: Mode, share: Double = side(mode).soft): String =
-        mix(surface, if (mode == Mode.Night) mix("#000000", color, 0.3) else color, share)
+    fun softOn(surface: String, color: String, mode: Mode, share: Double = soft(mode)): String = mix(surface, softColor(color, mode), share)
+
+    /** What that badge is drawn in, before any of it shows through. */
+    fun softColor(color: String, mode: Mode): String = if (mode == Mode.Night) mix("#000000", color, 0.3) else color
+
+    /** How much of it shows, where text allows it all. */
+    fun soft(mode: Mode): Double = side(mode).soft
 
     /** Everything text sits on in a place over your color, and how strong its fills can be. */
     private class Fills(val side: Side, val surfaces: List<String>, val sunken: Double, val soft: Double)
@@ -264,6 +279,9 @@ object AppTheme {
         }
         return ResolvedAccent(fit(Place.Night), fit(Place.Paper), fit(Place.Page))
     }
+
+    /** An accent while it's touched, and the end of a progress bar: a little lighter at Night, darker in Paper. */
+    fun hover(accent: String, mode: Mode): String = if (mode == Mode.Night) mix(accent, "#ffffff", 0.18) else mix(accent, "#000000", 0.15)
 
     /** True when anything differs from the app's own look. */
     fun isCustomized(theme: PageTheme): Boolean =

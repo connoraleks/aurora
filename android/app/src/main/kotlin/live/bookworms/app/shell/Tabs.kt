@@ -1,0 +1,129 @@
+package live.bookworms.app.shell
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import live.bookworms.app.R
+import live.bookworms.app.design.OnCard
+import live.bookworms.app.design.Theme
+
+/** How high the bar along the foot is, and how wide the rail at the side. */
+internal val BarHeight = 66.dp
+internal val RailWidth = 70.dp
+
+private class Look(@param:DrawableRes val icon: Int, @param:DrawableRes val open: Int)
+
+private val looks = mapOf(
+    Tab.Home to Look(R.drawable.tab_home, R.drawable.tab_home_filled),
+    // Books and a glass have no filled drawing.
+    Tab.Library to Look(R.drawable.tab_library, R.drawable.tab_library),
+    Tab.Social to Look(R.drawable.tab_social, R.drawable.tab_social_filled),
+    Tab.You to Look(R.drawable.tab_you, R.drawable.tab_you_filled),
+    Tab.Search to Look(R.drawable.tab_search, R.drawable.tab_search),
+)
+
+private val four = Tab.entries - Tab.Search
+
+/** Four tabs along the foot of a phone, and Search on its own at the end. */
+@Composable
+internal fun TabBar(open: Tab, select: (Tab) -> Unit, modifier: Modifier = Modifier) = OnCard {
+    Row(modifier.widthIn(max = 480.dp).fillMaxWidth().height(BarHeight), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.weight(1f).fillMaxHeight().floating(CircleShape).padding(4.dp).selectableGroup()) {
+            for (tab in four) TabButton(tab, open == tab, select, Modifier.weight(1f).fillMaxHeight())
+        }
+        TabButton(Tab.Search, open == Tab.Search, select, Modifier.size(BarHeight).floating(CircleShape).padding(4.dp))
+    }
+}
+
+/** The same down the side of a wide screen. On a low one they stand closer. */
+@Composable
+internal fun TabRail(open: Tab, select: (Tab) -> Unit, modifier: Modifier = Modifier) = OnCard {
+    Column(modifier.width(RailWidth), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+        Column(Modifier.weight(1f, fill = false).heightIn(max = 312.dp).floating(RoundedCornerShape(RailWidth / 2)).padding(4.dp).selectableGroup()) {
+            for (tab in four) TabButton(tab, open == tab, select, Modifier.weight(1f).fillMaxWidth())
+        }
+        TabButton(Tab.Search, open == Tab.Search, select, Modifier.size(RailWidth).floating(CircleShape).padding(4.dp))
+    }
+}
+
+@Composable
+private fun Modifier.floating(shape: Shape) =
+    dropShadow(shape, Shadow(radius = 22.dp, color = Color.Black, offset = DpOffset(0.dp, 6.dp), alpha = 0.28f))
+        .background(Theme.card.surfaceRaised, shape)
+        .border(1.dp, Theme.card.line, shape)
+
+@Composable
+private fun TabButton(tab: Tab, open: Boolean, select: (Tab) -> Unit, modifier: Modifier) {
+    val colors = Theme.colors
+    val ink = if (open) colors.accent else colors.ink
+    val touches = remember { MutableInteractionSource() }
+    val focused by touches.collectIsFocusedAsState()
+    val look = looks.getValue(tab)
+    Column(
+        modifier.clip(CircleShape)
+            .then(if (open) Modifier.background(colors.accentSoft) else Modifier)
+            .then(if (focused) Modifier.border(3.dp, colors.focus, CircleShape) else Modifier)
+            .selectable(open, touches, ripple(color = ink), role = Role.Tab) { select(tab) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(painterResource(if (open) look.open else look.icon), if (tab == Tab.Search) "Search" else null, Modifier.size(26.dp), tint = ink)
+        if (tab != Tab.Search) Label(tab.name, ink, open)
+    }
+}
+
+/** Grows with the phone's text as far as there's room for it beside the others. */
+@Composable
+private fun Label(words: String, ink: Color, open: Boolean) {
+    val most = with(LocalDensity.current) { Density(density, fontScale.coerceAtMost(MOST_GROWTH)).run { 12.sp.toPx() }.toSp() }
+    Box(Modifier.padding(horizontal = 4.dp)) {
+        BasicText(
+            words, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(with(LocalDensity.current) { 9.dp.toSp() }, most, 0.5.sp),
+            style = TextStyle(color = ink, fontWeight = if (open) FontWeight.SemiBold else FontWeight.Medium, textAlign = TextAlign.Center),
+        )
+    }
+}
+
+private const val MOST_GROWTH = 1.3f

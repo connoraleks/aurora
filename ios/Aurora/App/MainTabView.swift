@@ -176,8 +176,10 @@ struct MainTabView: View {
         .achievementUnlocks(api: api, trigger: shelf.version, unread: notifications.badges.unread)
         // Make it yours once, or What's new after an update (its list comes from the website).
         .opensAtStart(api: api) { makeItYours = .byItself }
-        // "A newer version is out" on Home and in Settings (checked again when the app comes back).
+        // "A newer version is out" on Home and in Settings (checked again when the app comes back),
+        // and over everything when this one is too old.
         .task { await AppUpdateCheck.shared.refresh() }
+        .asksForNeededUpdate()
         // Pick up settings changed on the website (theme, background, usage-stats switch).
         .task { await api.syncDeviceSettings() }
         // Progress logged as an audiobook or paper copy moves the in-app book along too.

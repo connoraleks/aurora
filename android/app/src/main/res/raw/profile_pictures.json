@@ -1,4 +1,28 @@
 {
+ "labels": {
+  "worm": "Bookworm",
+  "cat": "Cat",
+  "owl": "Owl",
+  "fox": "Fox",
+  "dragon": "Dragon",
+  "ghost": "Ghost",
+  "tea": "Teacup",
+  "lamp": "Reading lamp",
+  "moon": "Sleepy moon",
+  "phones": "Audiobook",
+  "mushroom": "Mushroom house",
+  "stack": "Book stack"
+ },
+ "colors": {
+  "brick": "Brick",
+  "amber": "Amber",
+  "moss": "Moss",
+  "teal": "Teal",
+  "blue": "Blue",
+  "plum": "Plum",
+  "rose": "Rose",
+  "ink": "Ink"
+ },
  "art": {
   "worm": [
    {

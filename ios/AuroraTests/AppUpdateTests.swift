@@ -29,6 +29,19 @@ final class AppUpdateTests: XCTestCase {
         XCTAssertEqual(AppUpdate.available(latest: latest, installed: lapsed), .appStore(version: "1.2.0"))
     }
 
+    func testAsksOnlyACopyThatIsTooOldAndHasSomethingToGet() {
+        var latest = latest
+        let old = AppUpdate.Installed(version: "1.1.0", build: 15, testFlight: false)
+        XCTAssertFalse(AppUpdate.isNeeded(latest: latest, installed: old), "the website doesn't say")
+        latest.oldest = "1.1.0"
+        XCTAssertFalse(AppUpdate.isNeeded(latest: latest, installed: old))
+        latest.oldest = "1.2.0"
+        XCTAssertTrue(AppUpdate.isNeeded(latest: latest, installed: old))
+        XCTAssertFalse(AppUpdate.isNeeded(latest: latest, installed: .init(version: "1.2.0", build: 18, testFlight: false)))
+        latest.version = "1.1.0"
+        XCTAssertFalse(AppUpdate.isNeeded(latest: latest, installed: old), "nothing newer to get yet")
+    }
+
     func testNothingKnownMeansNoCard() {
         let empty = AppUpdate.Latest(version: nil, testflightBuild: nil, appStoreUrl: latest.appStoreUrl, testflightUrl: latest.testflightUrl)
         XCTAssertNil(AppUpdate.available(latest: empty, installed: .init(version: "1.0.0", build: 1, testFlight: true)))
@@ -41,9 +54,10 @@ final class AppUpdateTests: XCTestCase {
     }
 
     func testDecodesTheWebsitesAnswer() throws {
-        let json = #"{"version":"1.1.0","testflightBuild":15,"appStoreUrl":"https://apps.apple.com/app/id6845326440","testflightUrl":"itms-beta://beta.itunes.apple.com/v1/app/6845326440"}"#
+        let json = #"{"version":"1.1.0","oldest":"1.0.0","testflightBuild":15,"appStoreUrl":"https://apps.apple.com/app/id6845326440","testflightUrl":"itms-beta://beta.itunes.apple.com/v1/app/6845326440"}"#
         let decoded = try JSONDecoder().decode(AppUpdate.Latest.self, from: Data(json.utf8))
         XCTAssertEqual(decoded.version, "1.1.0")
+        XCTAssertEqual(decoded.oldest, "1.0.0")
         XCTAssertEqual(decoded.testflightBuild, 15)
         let empty = #"{"version":null,"testflightBuild":null,"appStoreUrl":"https://apps.apple.com/app/id6845326440","testflightUrl":"itms-beta://beta.itunes.apple.com/v1/app/6845326440"}"#
         XCTAssertNil(try JSONDecoder().decode(AppUpdate.Latest.self, from: Data(empty.utf8)).version)

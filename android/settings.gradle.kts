@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "BookWorms"
-include(":rules", ":app")
+include(":rules", ":app", ":phone")

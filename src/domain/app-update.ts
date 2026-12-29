@@ -15,6 +15,11 @@ export interface AppVersionInfo {
   ios: {
     /** Newest version on the App Store, e.g. "1.2.0". */
     version: string | null;
+    /**
+     * The oldest version that still works. An older app asks its reader to update each time it
+     * opens. Only 1.4 and later know how: the ones before never look at this.
+     */
+    oldest: string;
     /** Newest TestFlight build outside testers can install, e.g. 16. */
     testflightBuild: number | null;
     appStoreUrl: string;
@@ -41,13 +46,19 @@ export const IOS_APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
 /** Opens Book Worms in Apple's TestFlight app. */
 export const IOS_TESTFLIGHT_URL = `itms-beta://beta.itunes.apple.com/v1/app/${APP_STORE_ID}`;
 
+/**
+ * Raise this only when an old version can't be kept working with the database any longer, once a
+ * newer one is on the App Store. supabase/tests/shipped-apps.test.ts checks every release from here on.
+ */
+export const OLDEST_IOS_VERSION = "1.0.0";
+
 /** Builds the public answer from the Discord updates' remembered state. */
 export function versionInfoFrom(state: unknown, webBuild: string | null | undefined): AppVersionInfo {
   const s = state && typeof state === "object" ? (state as Record<string, unknown>) : {};
   const version = typeof s.release === "string" && /^\d+(\.\d+){0,3}$/.test(s.release) ? s.release : null;
   const build = Number.isInteger(s.testflight) && (s.testflight as number) > 0 ? (s.testflight as number) : null;
   return {
-    ios: { version, testflightBuild: build, appStoreUrl: IOS_APP_STORE_URL, testflightUrl: IOS_TESTFLIGHT_URL },
+    ios: { version, oldest: OLDEST_IOS_VERSION, testflightBuild: build, appStoreUrl: IOS_APP_STORE_URL, testflightUrl: IOS_TESTFLIGHT_URL },
     web: webBuild?.trim() || null,
     features: APP_FEATURES,
   };

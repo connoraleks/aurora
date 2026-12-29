@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.roborazzi)
 }
 
 /** From the environment or a Gradle property, never from a file here: the repository is public. */
@@ -32,10 +34,14 @@ android {
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {
+            // Changed or missing pictures, or another place for them, run the tests again.
+            it.inputs.files(layout.projectDirectory.dir("src/test/pictures").asFileTree).withPathSensitivity(PathSensitivity.RELATIVE)
+            it.inputs.property("picturesTo", providers.environmentVariable("PICTURES_TO").orElse(""))
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
             it.systemProperty("robolectric.dependency.repo.id", "central")
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             it.maxHeapSize = "3g"
+            it.maxParallelForks = 2
         }
     }
 }
@@ -50,6 +56,26 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.navigation3.ui)
+    implementation(libs.browser)
+    implementation(libs.coroutines.android)
+    implementation(libs.serialization.json)
+    implementation(libs.supabase.auth)
+    implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.storage)
+    implementation(libs.ktor.okhttp)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.okhttp)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.ktor.mock)
+    testImplementation(libs.coil.test)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test)
+    debugImplementation(libs.compose.ui.test.manifest)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
 }

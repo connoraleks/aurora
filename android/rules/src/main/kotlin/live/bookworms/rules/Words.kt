@@ -11,6 +11,9 @@ object Words {
     /** "1 book", "1,234 books", "2 finishes". */
     fun counted(n: Int, one: String, many: String = one + "s"): String = "${formatCount(n)} ${if (n == 1) one else many}"
 
+    /** "3.5 stars" for a rating of 7: ratings are kept in halves, 1 to 10. */
+    fun formatStars(rating: Int): String = "${rating / 2}${if (rating % 2 == 1) ".5" else ""} ${if (rating == 2) "star" else "stars"}"
+
     /** "Ana" for "Ana de la Cruz". */
     fun firstName(name: String): String = name.trim().split(Regex("\\s+")).first().ifEmpty { name }
 
