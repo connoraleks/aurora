@@ -1,6 +1,7 @@
 # Sign-in
 
-Book Worms accounts work the same on the website and in the iPhone app.
+Book Worms accounts work the same on the website and in the iPhone and Android apps (Android is being
+built and isn't public yet).
 
 The flow is "email first": Apple/Google, or an email and **Continue**. Accounts with a password then
 get a password box (`public.sign_in_method`); new and passwordless accounts are emailed a 6-digit
@@ -11,15 +12,16 @@ Email confirmation is on (`auth.email.enable_confirmations`): an account only ge
 its address is proved with a code. Both code emails (`magic_link` for a known address, `confirmation`
 for a new one) use the same 6-digit template, and both are verified with `type: "email"`.
 
-| Way in | Web | iPhone | Setup |
-|---|---|---|---|
-| Email + password | ✓ | ✓ | None. Offered right after an email-code sign-in, and under Profile → Sign-in (web) or the account menu → Set a password (app). |
-| 6-digit email code | ✓ | ✓ | None (Resend SMTP). Creates new accounts and doubles as "forgot password": sign in with a code, then set a new password. |
-| Google | ✓ | ✓ | Google Cloud + Supabase, below. The app uses a secure web sheet, so one web client covers both. |
-| Apple | opt-in | ✓ | Paid Apple Developer team + Supabase, below. |
+| Way in | Web | iPhone | Android | Setup |
+|---|---|---|---|---|
+| Email + password | ✓ | ✓ | ✓ | None. Offered right after an email-code sign-in, and under Profile → Sign-in (web) or the account menu → Set a password (app). |
+| 6-digit email code | ✓ | ✓ | ✓ | None (Resend SMTP). Creates new accounts and doubles as "forgot password": sign in with a code, then set a new password. |
+| Google | ✓ | ✓ | ✓ | Google Cloud + Supabase, below. The apps use a secure web page, so one web client covers all three. |
+| Apple | opt-in | ✓ | ✓, on a web page | Paid Apple Developer team + Supabase, below. |
 
 Apple and Google buttons appear on their own once the provider is switched on in Supabase; the web
-caches that answer for five minutes, the app asks at launch.
+caches that answer for five minutes, the iPhone app asks at launch, the Android app each time its
+sign-in page comes up.
 
 ## How long you stay signed in
 
@@ -28,6 +30,9 @@ caches that answer for five minutes, the app asks at launch.
   page script to 7 days, which used to sign people out weekly.
 - **iPhone**: supabase-swift keeps the session in the Keychain and refreshes it, so it survives app
   restarts and reinstalls until you sign out.
+- **Android**: the session is a file only the app can read, sealed with a key in the phone's key store
+  and never backed up, so it survives restarts but not a reinstall or a new phone. Signing out deletes
+  it with everything else the app kept (`auth/SealedSession.kt`, `data/SavedCopies.kt`).
 - **Vercel preview links** (`*.vercel.app`) are separate sites with their own cookies, so each new
   preview asks you to sign in. A saved password makes that one tap.
 - The Supabase free plan has no session time limit (`auth.sessions` in config is Pro-only).
@@ -66,7 +71,8 @@ caches that answer for five minutes, the app asks at launch.
      (mirrored in `config.jsonc`), secret pasted in the dashboard only.
    - Vercel: `AUTH_APPLE_ON_WEB=true`.
    - **Every 6 months** generate a new secret from the .p8 and paste it into Supabase, or Apple
-     sign-in on the website stops working. The app isn't affected.
+     sign-in on the website **and in the Android app** stops working: Android has no Apple sign-in of
+     its own, so it opens the same web page. The iPhone app isn't affected.
 
 ### Deleting an Apple account
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in builds for testing: the local copy of the backend, at the address it has on the
+     computer. `adb reverse tcp:54321 tcp:54321` or the phone tests' Tunnel leads there. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

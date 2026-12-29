@@ -1,0 +1,139 @@
+package live.bookworms.app.design
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.rememberConstraintsSizeResolver
+import coil3.request.ImageRequest
+import coil3.toBitmap
+import java.util.Locale
+
+/** A book's cover, everywhere in the app: two by three, or its title on a color when there's no picture. */
+@Composable
+fun BookCover(title: String, author: String?, url: String?, modifier: Modifier = Modifier) {
+    val space = rememberConstraintsSizeResolver()
+    val context = LocalContext.current
+    Box(
+        modifier.aspectRatio(2f / 3)
+            .clearAndSetSemantics { contentDescription = if (author == null) title else "$title by $author" }
+            .dropShadow(CoverShape, Shadow(radius = 16.dp, color = Color.Black, offset = DpOffset(0.dp, 10.dp), alpha = 0.35f))
+            .clip(CoverShape)
+            .border(1.dp, Theme.colors.line, CoverShape)
+            .then(space),
+    ) {
+        val painter = rememberAsyncImagePainter(remember(url) { ImageRequest.Builder(context).data(url?.let(::coverAddress)).size(space).build() })
+        val state by painter.state.collectAsState()
+        when (val now = state) {
+            is AsyncImagePainter.State.Success -> Art(painter, now.result.image.run { width to height }) { now.result.image.toBitmap() }
+            else -> StandIn(title, author)
+        }
+    }
+}
+
+/**
+ * A picture filling the cover. A wide one is usually a scan of the whole jacket, back, spine and
+ * front, so its right side shows: the front. A square one is usually an audiobook's, whose title
+ * runs edge to edge, so all of it shows, on a blurred copy of itself.
+ */
+@Composable
+private fun Art(painter: Painter, size: Pair<Int, Int>, pixels: () -> Bitmap) {
+    val shape = size.first / size.second.toFloat()
+    if (shape in 0.9f..1.12f) {
+        val soft = remember(painter, size) {
+            val small = Bitmap.createScaledBitmap(pixels().copy(Bitmap.Config.ARGB_8888, false), 24, 24, true)
+            soften(small, blur = 2f).asImageBitmap()
+        }
+        Image(soft, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.75f)
+        Image(painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    } else {
+        Image(painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = if (shape > 1) Alignment.CenterEnd else Alignment.Center)
+    }
+}
+
+/** A cover for a book without one: its title on a color of its own. Too small for words, only the color. */
+@Composable
+internal fun StandIn(title: String, author: String?, modifier: Modifier = Modifier) {
+    val (top, bottom) = remember(title) { coverTone(title) }
+    BoxWithConstraints(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, bottom))), contentAlignment = Alignment.BottomStart) {
+        if (maxWidth < 56.dp) return@BoxWithConstraints
+        val narrow = maxWidth < 96.dp
+        // It's a picture of a cover, so its words keep their size when the phone's text grows.
+        val fixed = with(LocalDensity.current) { { size: Float -> size.dp.toSp() } }
+        val most = if (narrow) 11f else 15f
+        Column(Modifier.padding(if (narrow) 6.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            BasicText(
+                title, style = TextStyle(color = Color.White, fontFamily = Theme.serif, fontWeight = FontWeight.SemiBold, lineHeight = fixed(most * 1.2f)),
+                maxLines = if (narrow) 4 else 3, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(fixed(most * 0.7f), fixed(most), 0.5.sp),
+            )
+            if (author != null && !narrow) {
+                BasicText(
+                    author.uppercase(Locale.getDefault()), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.SemiBold, fontSize = fixed(8f), letterSpacing = fixed(1.2f)),
+                )
+            }
+        }
+    }
+}
+
+/** Corners a tenth of the width, up to 10: a small cover in a row is a small book, not a pill. */
+internal object CoverShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rounded(RoundRect(size.toRect(), CornerRadius(minOf(with(density) { 10.dp.toPx() }, size.width / 10))))
+}
+
+/** That color, top then bottom: one hue for each title, the same on every phone (CoverArt.tone on the iPhone). */
+fun coverTone(title: String): Pair<Color, Color> {
+    var sum = 0
+    for (letter in title.codePoints()) sum = (sum * 31 + letter) and 0xFFFF
+    val hue = (sum % 360).toFloat()
+    return Color.hsv(hue, 0.35f, 0.45f) to Color.hsv(hue, 0.45f, 0.14f)
+}
+
+private val openLibrary = Regex("https://covers\\.openlibrary\\.org/b/id/([0-9]{1,12}-[SML]\\.jpg)")
+
+/** Where to load a cover from: Open Library's come from the website's own copies, which are nearer and always up. */
+fun coverAddress(url: String): String = openLibrary.matchEntire(url)?.let { "https://bookworms.live/covers/ol/${it.groupValues[1]}" } ?: url

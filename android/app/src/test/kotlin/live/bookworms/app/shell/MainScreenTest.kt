@@ -1,0 +1,196 @@
+package live.bookworms.app.shell
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
+import java.io.File
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.Me
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.Session
+import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.row
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-xhdpi")
+class MainScreenTest {
+    @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
+
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { me = Me("Sam Reed", "sam") }
+    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val places = Places()
+    private var signedOut = 0
+
+    private fun show() = page.setContent { BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places) { signedOut++ } } }
+
+    private val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+    private fun tab(name: String) = page.onNode(isTab and (hasText(name) or hasContentDescription(name)))
+    private fun heading(name: String) = page.onNode(isHeading() and hasText(name))
+    private fun button(name: String) = page.onNode(hasClickAction() and hasText(name) and !isTab)
+    private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun `every tab has its heading and says what will be there`() {
+        show()
+        for ((name, line) in listOf(
+            "Home" to "What you're reading, your streak and your friends' news will be here.",
+            "Social" to "Your friends, clubs and messages will be here.",
+            "Search" to "Finding books, people and clubs will be here.",
+            "You" to "Your page will be here.",
+        )) {
+            tab(name).performClick().assertIsSelected()
+            heading(name).assertIsDisplayed()
+            page.onNodeWithText(line).assertIsDisplayed()
+        }
+        tab("Library").performClick().assertIsSelected()
+        heading("Library").assertIsDisplayed()
+        tab("Home").assertIsNotSelected()
+    }
+
+    /** What TalkBack makes "Home, tab, 1 of 4, selected" of. */
+    @Test fun `the four are a list of tabs to TalkBack, in order`() {
+        show()
+        val group = page.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).fetchSemanticsNode()
+        val tabs = group.children.filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Tab }
+        assertEquals(listOf("Home", "Library", "Social", "You"), tabs.map { it.config[SemanticsProperties.Text].joinToString { t -> t.text } })
+        assertEquals(listOf(true, false, false, false), tabs.map { it.config[SemanticsProperties.Selected] })
+    }
+
+    @Test fun `a phone has them along the foot, Search round at the end`() {
+        show()
+        val height = page.onRoot().getUnclippedBoundsInRoot().bottom
+        val names = listOf("Home", "Library", "Social", "You", "Search")
+        val places = names.map { tab(it).getUnclippedBoundsInRoot() }
+        assertTrue(places.all { it.top > height - 120.dp && it.bottom <= height })
+        assertEquals(places.map { it.left }.sorted(), places.map { it.left })
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `from 600 wide they stand at the side`() {
+        show()
+        val places = listOf("Home", "Library", "Social", "You", "Search").map { tab(it).getUnclippedBoundsInRoot() }
+        assertTrue(places.all { it.right < 100.dp })
+        assertEquals(places.map { it.top }.sorted(), places.map { it.top })
+        assertTrue(heading("Home").getUnclippedBoundsInRoot().left > places.maxOf { it.right })
+    }
+
+    @Test @Config(qualifiers = "w740dp-h360dp-land-xhdpi")
+    fun `a phone on its side has room for all of them`() {
+        show()
+        val height = page.onRoot().getUnclippedBoundsInRoot().bottom
+        for (name in listOf("Home", "Library", "Social", "You", "Search")) {
+            val place = tab(name).getUnclippedBoundsInRoot()
+            assertTrue("$name at ${place.top}", place.top >= 0.dp && place.bottom <= height)
+        }
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `Back goes to Home, and from there leaves the app`() {
+        show()
+        tab("Social").performClick()
+        page.waitForIdle()
+        page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
+        tab("Home").assertIsSelected()
+        heading("Home").assertIsDisplayed()
+        page.runOnUiThread { assertTrue(!page.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
+    }
+
+    @Test fun `the Library keeps its place, and a tap on its open tab goes to the top`() {
+        service.books = List(90) { row("Book $it", "want_to_read", author = null, updated = "2026-12-01T10:00:00Z") }
+        show()
+        tab("Library").performClick()
+        appears("90 books")
+        page.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Book 80"))
+        tab("Home").performClick()
+        tab("Library").performClick()
+        page.waitForIdle()
+        page.onNodeWithContentDescription("Book 80").assertIsDisplayed()
+        assertEquals(1, service.asked.count { it == "library" })
+        tab("Library").performClick()
+        page.waitForIdle()
+        heading("Library").assertIsDisplayed()
+    }
+
+    // You
+
+    @Test fun `You shows your name, and asks before signing out`() {
+        show()
+        tab("You").performClick()
+        appears("Sam Reed")
+        page.onNodeWithText("@sam").assertIsDisplayed()
+        button("Sign out").performClick()
+        page.onNodeWithText("Sign out of Book Worms?").assertIsDisplayed()
+        button("Cancel").performClick()
+        assertEquals(0, signedOut)
+        page.onNodeWithText("Sign out of Book Worms?").assertDoesNotExist()
+        button("Sign out").performClick()
+        page.onNode(hasClickAction() and hasText("Sign out") and SemanticsMatcher("in the question") { it.root != page.onNodeWithText("Your page will be here.").fetchSemanticsNode().root }).performClick()
+        assertEquals(1, signedOut)
+    }
+
+    @Test fun `without a connection it still knows your name from last time`() {
+        kotlinx.coroutines.runBlocking { copies.write(ME, "me", Me.serializer(), Me("Sam Reed", "sam")) }
+        service.before = { throw BackendError(null, "", "") }
+        show()
+        tab("You").performClick()
+        appears("Sam Reed")
+    }
+
+    @Test fun `never having known it, you can still sign out`() {
+        service.before = { throw BackendError(null, "", "") }
+        show()
+        tab("You").performClick()
+        page.onNodeWithText("sam@example.com").assertIsDisplayed()
+        button("Sign out").assertIsDisplayed()
+    }
+
+    @Test fun `everything to tap is big enough`() {
+        show()
+        for (name in listOf("Home", "Library", "Social", "You", "Search")) {
+            tab(name).performClick()
+            page.everyTargetIsBigEnough()
+        }
+    }
+
+    /** The smallest phones, and the largest text most phones have. */
+    @Test @Config(qualifiers = "w320dp-h568dp-xhdpi")
+    fun `the tabs keep their names on a small phone with large text`() {
+        RuntimeEnvironment.setFontScale(2f)
+        show()
+        page.everyTargetIsBigEnough()
+        for (name in listOf("Home", "Library", "Social", "You")) {
+            val words = page.onNode(hasText(name) and !isTab and !isHeading(), useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val button = tab(name).getUnclippedBoundsInRoot()
+            assertTrue("$name is $words in $button", words.left >= button.left && words.right <= button.right && words.bottom <= button.bottom)
+        }
+    }
+}
