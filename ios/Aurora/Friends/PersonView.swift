@@ -21,6 +21,9 @@ struct PersonView: View {
     /// What the quotes and guestbook sections show; loaded here (see `loadSections`).
     @State private var quotesData: ReaderQuotes?
     @State private var guestbookNotes: [GuestbookNote]?
+    /// The few lines of their books in numbers, for the Reading panel: yours, or those of
+    /// somebody whose library you can see.
+    @State private var numbersTeaser: NumbersTeaser?
     /// Both of them have been asked for once, so nothing above the guestbook is still to come.
     @State private var sectionsLoaded = false
     @State private var sectionsOwner: UUID?
@@ -393,9 +396,11 @@ struct PersonView: View {
             quotesData = nil
             guestbookNotes = nil
             publicPage = nil
+            numbersTeaser = nil
             sectionsOwner = id
         }
         async let quotes = api.readerQuotes(userId: id)
+        async let numbers = Self.numbersCard(api, reader: page.isMe ? nil : id, asks: page.isMe || page.canSeeShelf)
         if !page.canSeeShelf {
             publicPage = try? await api.publicPage(username: page.person.username)
         }
@@ -404,7 +409,16 @@ struct PersonView: View {
             guestbookNotes = (try? await api.guestbook(profileId: id)) ?? guestbookNotes ?? []
         }
         if let fresh = try? await quotes { quotesData = fresh }
+        // A failed reload keeps the lines already showing.
+        if let card = await numbers { numbersTeaser = card.teaser }
         if !Task.isCancelled { sectionsLoaded = true }
+    }
+
+    /// The few lines of their books in numbers: yours, or those of somebody whose library you can see.
+    /// Nothing is asked for a library you can't see.
+    private static func numbersCard(_ api: AuroraAPI, reader: UUID?, asks: Bool) async -> NumbersCard? {
+        guard asks else { return nil }
+        return try? await api.numbersCard(reader: reader)
     }
 
     /// One panel of the page. The owner's order and hidden list (space.panels) decide which
@@ -429,7 +443,7 @@ struct PersonView: View {
         case .prompts:
             PromptsPanelView(prompts: space.prompts, theme: space.theme, filterProfanity: filterProfanity)
         case .reading:
-            if page.summary != nil || page.goal != nil { readingPanel(page) }
+            if page.summary != nil || page.goal != nil || numbersTeaser != nil { readingPanel(page) }
         case .portrait:
             if let portrait = page.portrait {
                 ReaderPortraitView(portrait: portrait, isMe: page.isMe, theme: space.theme) { picture = ShareCard.Request(.portrait) }
@@ -481,7 +495,8 @@ struct PersonView: View {
     /// header). Friends see it when they can see the library; your own adds links to your goals
     /// and the full stats page.
     private func readingPanel(_ page: PersonPage) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let firstName = Words.firstName(page.person.displayName)
+        return VStack(alignment: .leading, spacing: 14) {
             SectionHeaderRow {
                 Text("Reading").pageHeading(22).foregroundStyle(Theme.ink)
             } trailing: {
@@ -509,6 +524,20 @@ struct PersonView: View {
                 HStack(alignment: .top) {
                     fact("\(s.streak)", "day streak")
                     fact("\(s.daysThisWeek)", "days this week")
+                }
+            }
+            if let teaser = numbersTeaser {
+                // What they read most, leading to their books in numbers.
+                let words = NumbersWords(name: page.isMe ? nil : firstName)
+                VStack(alignment: .leading, spacing: 0) {
+                    if page.summary != nil || page.goal != nil { RowDivider() }
+                    NumbersTeaserRows(teaser: teaser, words: words)
+                    NavigationLink(value: NumbersRoute(reader: page.isMe ? nil : NumbersRoute.Reader(id: page.person.id, firstName: firstName))) {
+                        MoreLabel(words.title, color: .pageAccent)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }

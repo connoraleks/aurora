@@ -32,8 +32,11 @@ test("a friend cheers a finished book and answers it, and the reader answers bac
   await expect(sage.getByText("Tell me when you reach the lighthouse.")).toBeVisible();
 
   // Robin sees the answer on the same page, with the reviewer marked, and takes their own reply back.
-  await robin.goto(review);
-  await expect(robin.getByText("Tell me when you reach the lighthouse.")).toBeVisible();
+  // Opened again if the page came before the reply did: the two readers are two browsers.
+  await expect(async () => {
+    await robin.goto(review);
+    await expect(robin.getByText("Tell me when you reach the lighthouse.")).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 20_000 });
   await expect(robin.getByText("Reviewer", { exact: true })).toBeVisible();
   await robin.getByRole("button", { name: "More for your reply" }).click();
   await robin.locator("[role=menuitem]", { hasText: "Delete" }).click();

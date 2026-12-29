@@ -1134,6 +1134,8 @@ enum ShowcaseFixtures {
         case "/api/v1/discover":
             if items.contains(where: { $0.name == "quick" }) { return nil }
             return ["rows": Showcase.homeState.contains("suggestions") ? suggestionRows() : [Any]()]
+        case "/api/v1/numbers":
+            return numbers(scope: items.first { $0.name == "scope" }?.value, teaser: items.contains { $0.name == "part" && $0.value == "teaser" })
         case "/api/v1/awards": return ["awards": awardSummaries()]
         case "/api/v1/awards/pulitzer": return awardPage(winners: items.first { $0.name == "view" }?.value == "winners")
         case "/api/v1/authors/search":
@@ -1380,6 +1382,23 @@ enum ShowcaseFixtures {
         ]]
     }
 
+    /// The books in numbers: the website's own answer for the sample reader (ShowcaseNumbers), for
+    /// the year asked for or the newest, with the made-up covers where a book has one. The short
+    /// card (`part=teaser`) is the same answer's few lines.
+    static func numbers(scope: String?, teaser: Bool) -> Any? {
+        guard let text = ShowcaseNumbers.answers[scope ?? ShowcaseNumbers.year] ?? ShowcaseNumbers.answers[ShowcaseNumbers.year],
+              var answer = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return nil }
+        if teaser { return ["teaser": answer["teaser"] ?? NSNull(), "datesShown": answer["datesShown"] ?? true] }
+        if Showcase.covers, var numbers = answer["numbers"] as? [String: Any], let library = numbers["library"] as? [String: [String: Any]] {
+            numbers["library"] = library.mapValues { book -> [String: Any] in
+                guard let id = book["id"] as? String, coverArt[id] != nil else { return book }
+                return book.merging(["coverUrl": "https://showcase.invalid/showcase-covers/\(id).jpg"]) { _, new in new }
+            }
+            answer["numbers"] = numbers
+        }
+        return answer
+    }
+
     static func stats() -> [String: Any] {
         let pages = [32, 18, 41, 0, 27, 35, 22]
         // 18 weeks ending today, with a steady habit and the odd day off.
@@ -1539,6 +1558,8 @@ enum ShowcaseFixtures {
         switch screen {
         case "stats": return .stats
         case "goals": return .goals
+        // Your books in numbers, on the newest year.
+        case "numbers": return .notification("stats/numbers")
         // The reading history, on today; `-showcaseDay -3` opens it three days back.
         case "history": return .history(Showcase.historyDay.map(day))
         case "reader": return .book(lantern)
