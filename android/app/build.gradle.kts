@@ -1,0 +1,55 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+/** From the environment or a Gradle property, never from a file here: the repository is public. */
+fun setting(name: String): String =
+    providers.environmentVariable(name).orElse(providers.gradleProperty(name)).getOrElse("")
+
+android {
+    namespace = "live.bookworms.app"
+    // Compose 1.13 needs 37.1.
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+
+    defaultConfig {
+        applicationId = "live.bookworms.app"
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1"
+        buildConfigField("String", "SUPABASE_URL", "\"${setting("AURORA_SUPABASE_URL")}\"")
+        buildConfigField("String", "SUPABASE_KEY", "\"${setting("AURORA_SUPABASE_KEY")}\"")
+    }
+
+    buildFeatures { buildConfig = true }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "central")
+            it.systemProperty("robolectric.graphicsMode", "NATIVE")
+            it.maxHeapSize = "3g"
+        }
+    }
+}
+
+kotlin {
+    jvmToolchain(21)
+    compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 }
+}
+
+dependencies {
+    implementation(project(":rules"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+}

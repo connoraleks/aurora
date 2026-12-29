@@ -1,0 +1,66 @@
+name: Android
+
+# Builds the Android app and runs its tests, when it or something it is made from changed.
+# Nothing here runs on a Mac.
+#
+# Until the Android app is public (ANDROID_PUBLIC in src/domain/app-features.ts), a change to the
+# website or iPhone app is never held up by it: the run ends green with a warning that says Android
+# has to catch up. A change to android/ itself has to pass.
+
+on:
+  pull_request:
+    paths: &made_from
+      - "android/**"
+      - "shared/cases/**"
+      - "src/design/tokens.ts"
+      - "src/lib/reads.ts"
+      - "src/domain/app-features.ts"
+      - "ios/Aurora/Auth/SignInErrors.swift"
+      - "ios/Aurora/Auth/WelcomeView.swift"
+      - ".github/workflows/android.yml"
+      - "scripts/android-verdict.mjs"
+  push:
+    branches: [main]
+    paths: *made_from
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commit before too, to see what this one changes.
+          fetch-depth: 2
+          persist-credentials: false
+      # Whatever fails from here on, "Decide" says what it means for this change.
+      - uses: actions/setup-java@v4
+        continue-on-error: true
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        continue-on-error: true
+      - id: checks
+        continue-on-error: true
+        # Less than the job's, so a build that hangs is decided on too.
+        timeout-minutes: 18
+        working-directory: android
+        run: ./gradlew :rules:test :app:testDebugUnitTest :app:assembleDebug --continue
+      - uses: actions/upload-artifact@v4
+        if: steps.checks.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: book-worms-android
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+      - name: Decide
+        if: steps.checks.outcome != 'success'
+        run: node scripts/android-verdict.mjs

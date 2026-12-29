@@ -1,0 +1,21 @@
+{"from": "src/domain/auth.ts", "cases": [
+  {"in":{"status":null,"code":"","text":"Failed to fetch","action":"send-code"},"out":"Couldn't reach Book Worms. Try again in a moment."},
+  {"in":{"status":null,"code":"","text":"Failed to fetch","action":"verify-code"},"out":"Couldn't reach Book Worms. Try again in a moment."},
+  {"in":{"status":null,"code":"","text":"Failed to fetch","action":"password"},"out":"Couldn't reach Book Worms. Try again in a moment."},
+  {"in":{"status":0,"code":"","text":"","action":"send-code"},"out":"Couldn't reach Book Worms. Try again in a moment."},
+  {"in":{"status":0,"code":"","text":"","action":"verify-code"},"out":"Couldn't reach Book Worms. Try again in a moment."},
+  {"in":{"status":0,"code":"","text":"","action":"password"},"out":"Couldn't reach Book Worms. Try again in a moment."},
+  {"in":{"status":429,"code":"over_request_rate_limit","text":"","action":"send-code"},"out":"Too many tries. Wait a minute and try again."},
+  {"in":{"status":429,"code":"over_request_rate_limit","text":"","action":"verify-code"},"out":"Too many tries. Wait a minute and try again."},
+  {"in":{"status":429,"code":"over_request_rate_limit","text":"","action":"password"},"out":"Too many tries. Wait a minute and try again."},
+  {"in":{"status":400,"code":"over_email_send_rate_limit","text":"","action":"send-code"},"out":"Too many tries. Wait a minute and try again."},
+  {"in":{"status":400,"code":"email_address_invalid","text":"","action":"send-code"},"out":"Enter a valid email address."},
+  {"in":{"status":422,"code":"validation_failed","text":"Unable to validate Email address","action":"send-code"},"out":"Enter a valid email address."},
+  {"in":{"status":422,"code":"validation_failed","text":"Something else","action":"send-code"},"out":"Something went wrong on our end. Try again in a moment."},
+  {"in":{"status":500,"code":"unexpected_failure","text":"Error sending magic link email","action":"send-code"},"out":"We couldn't email your code just now. Try again in a few minutes."},
+  {"in":{"status":500,"code":"unexpected_failure","text":"Error sending magic link email","action":"verify-code"},"out":"Something went wrong on our end. Try again in a moment."},
+  {"in":{"status":500,"code":"unexpected_failure","text":"Error sending magic link email","action":"password"},"out":"Something went wrong on our end. Try again in a moment."},
+  {"in":{"status":400,"code":"invalid_credentials","text":"Invalid login credentials","action":"send-code"},"out":"Something went wrong on our end. Try again in a moment."},
+  {"in":{"status":400,"code":"invalid_credentials","text":"Invalid login credentials","action":"verify-code"},"out":"That code didn't work. Check the latest email, or send a new one."},
+  {"in":{"status":400,"code":"invalid_credentials","text":"Invalid login credentials","action":"password"},"out":"That password isn't right. Try again, or email yourself a code."}
+]}

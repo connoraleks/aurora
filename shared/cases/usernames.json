@@ -1,0 +1,13 @@
+{"from": "src/domain/usernames.ts", "cases": [
+  {"in":"ab","out":false},
+  {"in":"ana","out":true},
+  {"in":"aaaaaaaaaaaaaaaaaaaaaaaa","out":true},
+  {"in":"aaaaaaaaaaaaaaaaaaaaaaaaa","out":false},
+  {"in":"Ana_1","out":true},
+  {"in":"ana-1","out":false},
+  {"in":"é_ana","out":false},
+  {"in":" ana ","out":true},
+  {"in":"an a","out":false},
+  {"in":"","out":false},
+  {"in":"ana.b","out":false}
+]}
