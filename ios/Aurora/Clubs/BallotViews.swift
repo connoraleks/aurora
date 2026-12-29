@@ -103,7 +103,7 @@ struct BallotView: View {
         BookPageLink(bookId: n.bookId) {
             HStack(spacing: 12) {
                 VoteCover(nomination: n, covers: covers).frame(width: 48)
-                BookWords(book: n.book)
+                TitleAndAuthor(book: n.book)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -114,7 +114,7 @@ struct BallotView: View {
         Button(action: onAdd) {
             VStack(alignment: .leading, spacing: 8) {
                 VoteCover(nomination: n, covers: covers)
-                BookWords(book: n.book)
+                TitleAndAuthor(book: n.book)
             }
             .contentShape(Rectangle())
         }
@@ -135,7 +135,7 @@ struct BallotView: View {
 }
 
 /// A book's title and author, as they stand beside or under its cover on the ballot.
-private struct BookWords: View {
+private struct TitleAndAuthor: View {
     let book: BookSummary
 
     var body: some View {
