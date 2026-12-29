@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -117,10 +118,31 @@ fun TextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     ) { Text(label, color = color, style = style) }
 }
 
+/** One of a few choices, filled once it's picked. */
+@Composable
+fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // A pill on one line, and round corners clear of the words when large text wraps.
+    val shape = RoundedCornerShape(24.dp)
+    val touches = remember { MutableInteractionSource() }
+    val focused by touches.collectIsFocusedAsState()
+    val colors = Theme.colors
+    val ink = if (picked) colors.primaryInk else colors.inkMuted
+    Box(
+        modifier.clip(shape)
+            .then(if (picked) Modifier.background(colors.primary) else Modifier.border(1.dp, colors.fieldEdge, shape))
+            .then(if (focused) Modifier.border(3.dp, colors.focus, shape) else Modifier)
+            .clickable(touches, ripple(color = ink), role = Role.Button, onClick = onClick)
+            .semantics { selected = picked }
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = ink, style = Theme.callout) }
+}
+
 /**
  * A text field in a glass well. [label] stands in it while it's empty; [name] is what TalkBack
- * calls it, also once something is typed. [onSubmit] is the keyboard's own button, and [secret]
- * hides what's typed.
+ * calls it, also once something is typed. [before] always stands in front of what's typed.
+ * [onSubmit] is the keyboard's own button, and [secret] hides what's typed.
  */
 @Composable
 fun GlassField(
@@ -128,6 +150,7 @@ fun GlassField(
     label: String,
     modifier: Modifier = Modifier,
     name: String = label,
+    before: String? = null,
     enabled: Boolean = true,
     secret: Boolean = false,
     style: TextStyle = Theme.body,
@@ -149,6 +172,7 @@ fun GlassField(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (before != null) Text(before, Modifier.padding(end = 2.dp).clearAndSetSemantics {}, color = colors.inkFaint, style = style)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 Box(Modifier.semantics { this.text = AnnotatedString(name) })
                 if (text.text.isEmpty()) Text(label, color = colors.inkFaint, style = style, modifier = Modifier.clearAndSetSemantics {})

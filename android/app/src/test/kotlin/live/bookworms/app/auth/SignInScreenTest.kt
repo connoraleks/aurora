@@ -22,9 +22,6 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import live.bookworms.app.data.BackendError
@@ -162,7 +159,7 @@ class SignInScreenTest {
         RuntimeEnvironment.setFontScale(2f)
         service.switchedOn = Providers(apple = true, google = true)
         show()
-        keyboard(300)
+        page.keyboard(300)
         reach("Email", "Continue")
         toCode()
         reach("6-digit code", "Continue")
@@ -170,12 +167,6 @@ class SignInScreenTest {
         service.method = SignInMethod.Password
         button("Continue").performScrollTo().performClick()
         reach("Password", "Sign in")
-    }
-
-    private fun keyboard(height: Int) = page.runOnUiThread {
-        val pixels = (height * page.activity.resources.displayMetrics.density).toInt()
-        val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, pixels)).setVisible(WindowInsetsCompat.Type.ime(), true).build()
-        ViewCompat.dispatchApplyWindowInsets(page.activity.window.decorView, insets)
     }
 
     private fun reach(name: String, action: String) {

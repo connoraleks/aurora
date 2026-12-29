@@ -34,6 +34,9 @@ android {
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {
+            // Changed or missing pictures, or another place for them, run the tests again.
+            it.inputs.files(layout.projectDirectory.dir("src/test/pictures").asFileTree).withPathSensitivity(PathSensitivity.RELATIVE)
+            it.inputs.property("picturesTo", providers.environmentVariable("PICTURES_TO").orElse(""))
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
             it.systemProperty("robolectric.dependency.repo.id", "central")
             it.systemProperty("robolectric.graphicsMode", "NATIVE")

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -200,10 +202,13 @@ private fun Address(model: AuthModel, address: String) {
 private fun ChangeButton(model: AuthModel) =
     TextButton("Change", model::changeEmail, color = Theme.colors.ink, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
 
-/** Said out loud as it appears. */
+/** Said out loud as it appears, and brought out from under the keyboard. */
 @Composable
 internal fun Error(words: String?) {
-    if (words != null) Text(words, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.danger, style = Theme.callout)
+    if (words == null) return
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(words) { place.bringIntoView() }
+    Text(words, Modifier.bringIntoViewRequester(place).semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.danger, style = Theme.callout)
 }
 
 /** The box the step is about takes the cursor, and the keyboard with it. */
