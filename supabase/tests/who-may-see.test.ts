@@ -248,6 +248,8 @@ describe("every function that reads past the tables' rules", () => {
       "ask_to_borrow", // only a copy its owner lends to friends
       "book_people",
       "club_room", // the members' finished books in common; its counts name no book
+      "club_finish_times", // the club's members, once it has met; readers who hide their dates are left out
+      "finish_times", // readers who hide their dates are left out
       "friends_lending", // friends only, and who has a copy only as app.lending_shows() allows
       "friends_loved",
       "people_signals",
@@ -299,6 +301,7 @@ describe("every function that reads past the tables' rules", () => {
       "social_achievement_values",
     ],
     "a reader's place in a book, for spoiler rules and notes; never handed to a screen as it is": ["position_of", "reader_position"],
+    "one copy's days to finish, asked only by the functions that decide who may see it": ["finish_days"],
     "the rule's own helpers": ["hidden_books", "hidden_copies", "keeps_private"],
     "only the caller's own copies": [
       "answer_loan_request", // the caller's copy; adds the book to the library of the friend they lend it to
@@ -312,6 +315,8 @@ describe("every function that reads past the tables' rules", () => {
       "my_book_positions",
       "my_known_keys",
       "my_lending", // and who has or waits for them; how far along only as app.lending_shows() allows
+      "my_quickest_reads",
+      "my_reading_speeds",
       "progress_events_fill",
       "reads_book",
       "respond_duel",
@@ -351,10 +356,12 @@ describe("every function that reads past the tables' rules", () => {
       "trade_link_batch",
       "user_books_cover_to_clubs",
       "user_books_defaults",
+      "user_books_finished", // a trigger: the day the copy was finished
       "user_books_join_series_stack", // puts a copy in its own reader's stack
       "user_books_left_read", // a trigger: the place in the copy that left Read
       "user_books_private_presence",
       "user_books_reading_to_front",
+      "user_books_start_clock", // a trigger: the day the copy was started
       "user_books_stop_lending", // a copy made private leaves the lending shelf
       "user_books_stack_cleanup",
     ],
@@ -468,7 +475,7 @@ describe("no read-only function shows a hidden book", () => {
    * to get the privacy rule right. Kept as a list so the control test below fails when a new
    * one joins them, which is the moment to look at how it decides who may see.
    */
-  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "book_reviews", "club_book_files", "club_room", "club_vote_books", "club_wishlist_books", "cover_for", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes", "review_feed", "review_thread", "shelf_feed", "shelf_page"];
+  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "book_reviews", "club_book_files", "club_room", "club_vote_books", "club_wishlist_books", "cover_for", "finish_times", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes", "review_feed", "review_thread", "shelf_feed", "shelf_page"];
 
   const call = async (viewer: string, name: string, args: { name: string; type: string }[], picked: unknown[]) => {
     const list = args.map((a, i) => `${a.name} => $${i + 1}::${a.type}`).join(", ");

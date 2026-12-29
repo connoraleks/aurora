@@ -306,7 +306,7 @@ enum ShowcaseFixtures {
         // `-showcaseHome noformat`: nobody has said how the book they're reading is read.
         let lanternFormat: String? = Showcase.homeState.contains("noformat") ? nil : "ebook"
         t["user_books"] = [
-            entry(eLantern, book: lantern, status: "reading", format: lanternFormat, percent: 42, pages: 384, updated: 40),
+            entry(eLantern, book: lantern, status: "reading", format: lanternFormat, percent: 42, pages: 384, started: day(-8), updated: 40),
             entry(eOrchard, book: orchard, status: "reading", format: "audiobook", percent: 63, seconds: 11 * 3600 + 20 * 60, updated: 60 * 20),
             entry(eRivers, book: rivers, status: "want_to_read", format: "physical", percent: 0, updated: 60 * 48),
             entry(eEmber, book: ember, status: "want_to_read", format: "ebook", percent: 0, updated: 60 * 72),
@@ -885,6 +885,24 @@ enum ShowcaseFixtures {
             ] as [String: Any]
         case "achievement_board": return achievementBoard()
         case "book_people": return bookPeople(params["p_book"] as? String)
+        case "finish_times": return finishTimes(params["p_book"] as? String)
+        case "club_finish_times": return (params["p_club_book"] as? String)?.lowercased() == s(cbPines) ? finishTimes(s(pines)) : []
+        case "my_reading_speeds":
+            // Two books by eye, one of them finished, and an audiobook logged from a screenshot at 2×.
+            let asked = (params["p_book"] as? String)?.lowercased()
+            let rows: [(UUID, Bool, Double, Double, Double?, Bool)] = [
+                (lantern, false, 161, 3.9 * 3600, nil, false), (orchard, true, 412, 412 / 72.7 * 3600, 2, true), (pines, false, 296, 6.9 * 3600, nil, false),
+            ]
+            return rows.filter { asked == nil || asked == s($0.0) }.map { b, listening, pages, seconds, speed, estimated in
+                [
+                    "book_id": s(b), "title": book(b)["title"] ?? "", "cover_url": book(b)["cover_url"] ?? NSNull(), "listening": listening,
+                    "pages": pages, "seconds": seconds, "speed": speed ?? NSNull(), "estimated": estimated,
+                ] as [String: Any]
+            }
+        case "my_quickest_reads":
+            return [(salt, 352, 4), (pines, 296, 12)].map { b, pages, days in
+                ["book_id": s(b), "title": book(b)["title"] ?? "", "cover_url": book(b)["cover_url"] ?? NSNull(), "pages": pages, "days": days] as [String: Any]
+            }
         case "review_feed": return [reviewCards[0], reviewCards[1]]
         case "book_reviews":
             let cards: [[String: Any]] = (params["p_book"] as? String)?.lowercased() == s(pines) ? reviewCards : []
@@ -948,6 +966,25 @@ enum ShowcaseFixtures {
                 "progress_percent": r.2, "format": r.3, "rating": r.4 ?? NSNull(), "is_friend": true, "updated_at": ago(minutes: 90),
             ]
         }
+    }
+
+    /// Who finished a book in how many days, then who is reading it. `-showcaseHome neck`: two
+    /// have finished the book you're reading.
+    static func finishTimes(_ bookId: String?) -> [[String: Any]] {
+        let done: [(UUID, Int, Int, String)], reading: [(UUID, Int, Double, String)]
+        switch (bookId ?? "").lowercased() {
+        case s(lantern) where neck: (done, reading) = ([(priya, 1, 7, "ebook"), (ana, 2, 10, "audiobook")], [(me, 9, 42, "ebook"), (leo, 6, 41, "physical")])
+        case s(lantern): (done, reading) = ([], [(ana, 11, 71, "audiobook"), (priya, 10, 55, "ebook"), (me, 9, 42, "ebook"), (leo, 6, 38, "physical")])
+        case s(pines): (done, reading) = ([(priya, 1, 7, "ebook"), (me, 2, 12, "physical"), (leo, 2, 12, "physical")], [])
+        case s(tide): (done, reading) = ([(priya, 1, 9, "physical")], [(ana, 4, 24, "audiobook")])
+        default: (done, reading) = ([], [])
+        }
+        func row(_ u: UUID, _ format: String, _ rest: [String: Any]) -> [String: Any] {
+            let p = people.first { $0.0 == u }!
+            let none: [String: Any] = ["place": NSNull(), "days": NSNull(), "day": NSNull(), "progress_percent": NSNull()]
+            return ["user_id": s(u), "username": p.1, "display_name": p.2, "avatar_url": NSNull(), "format": format].merging(none) { $1 }.merging(rest) { $1 }
+        }
+        return done.map { row($0.0, $0.3, ["place": $0.1, "days": $0.2]) } + reading.map { row($0.0, $0.3, ["day": $0.1, "progress_percent": $0.2]) }
     }
 
     /// What the website says about a book: description, genres, year, pages.
@@ -1589,6 +1626,8 @@ enum ShowcaseFixtures {
         // A link shared from another club's vote: the join sheet with its books.
         case "join": return .join("NEXTBOOK27")
         case "discussion": return .notification("clubs/\(s(club))/books/\(s(cbLantern))")
+        // A book the club has met about, with its finish times.
+        case "discussion-finished": return .notification("clubs/\(s(club))/books/\(s(cbPines))")
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")

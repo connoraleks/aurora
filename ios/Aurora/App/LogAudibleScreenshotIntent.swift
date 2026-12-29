@@ -138,7 +138,7 @@ enum AudibleScreenshotLogger {
                 try await api.logManualProgress(
                     entry: entry, format: "audiobook", percent: place.percent,
                     positionSeconds: place.positionSeconds, totalSeconds: place.totalSeconds, chapter: place.chapter,
-                    mode: place.byChapter ? .chapter : .left, via: .shortcut
+                    mode: place.byChapter ? .chapter : .left, via: .shortcut, shownSpeed: place.speed
                 )
             } catch {
                 return (await notify(title: "Couldn't save your place", body: ErrorText.reason(error), bookId: entry.bookId), false)

@@ -86,7 +86,9 @@ describe("download my data", () => {
         "select user_book_id, owner_id, borrower_id, status, message, asked_at, answered_at, due_on, asked_back_at, ask_back_note, returned_at from public.book_loans where owner_id = $1 or borrower_id = $1",
         [reader],
       ),
+      measures: await q("select event_id, listening, percent, seconds, speed from public.reading_measures where user_id = $1", [reader]),
     }));
+    expect(mine.measures).toEqual([]);
     expect(mine.tags.map((t) => t.tag)).toEqual(["cozy"]);
     expect([mine.marks, mine.places, mine.timer, mine.buddies, mine.notes, mine.lending, mine.loans].map((rows) => rows.length)).toEqual([0, 0, 0, 0, 0, 0, 0]);
     expect(mine.sent[0].sent).toEqual([]);

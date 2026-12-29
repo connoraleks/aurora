@@ -583,6 +583,8 @@ final class AudiobookPlayer {
             if heardSinceJump >= 60 { jumpBack = nil }
         }
         guard counts else { return }
+        // What was heard, and the real time that took, for the listener's own pages an hour.
+        syncer?.read(percent: place.exactPercent(at: position) - place.exactPercent(at: position - seconds), seconds: seconds / speed, listening: true, speed: speed)
         placeSeconds = position
         placePercent = percent
         savePlace(force: false)
