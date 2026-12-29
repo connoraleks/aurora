@@ -167,17 +167,18 @@ private struct SheetCloseBarButton: ViewModifier {
                     }
                 }
                 .toolbarColorScheme(onCard && pageSide != nil ? card.value : nil, for: .navigationBar)
-                .keepsSheetBarOnScroll()
+                // The only way out of a sheet, so it stays.
+                .keepsBarOnScroll()
         } else {
             content
         }
     }
 }
 
-private extension View {
-    /// iOS 27 minimizes a navigation bar as you scroll down, taking the ✕ with it until you
-    /// scroll back; in a sheet that's the only way out, so it stays.
-    @ViewBuilder func keepsSheetBarOnScroll() -> some View {
+extension View {
+    /// iOS 27 minimizes a navigation bar as you scroll down, taking what's in it (a sheet's ✕, a
+    /// chat's name) with it until you scroll back. Here it stays.
+    @ViewBuilder func keepsBarOnScroll() -> some View {
         if #available(iOS 27.0, *) {
             toolbarMinimizationBehavior(.never, for: .navigationBar)
         } else {

@@ -88,6 +88,9 @@ struct ChatView: View {
             .scrollContentBackground(.hidden)
             // Messages fade out under the name, as under the buttons beside it.
             .floatingNavigationBar()
+            // The name goes nowhere: a chat is always scrolled down, and a bar that shrinks or grows
+            // moves the newest message.
+            .keepsBarOnScroll()
             // For the page after this one, to come back to; what shows here is ChatTitle.
             .navigationTitle(model.name)
             .navigationBarTitleDisplayMode(.inline)
@@ -204,8 +207,7 @@ private struct ChatTitle: View {
     /// How wide it may be, all of it.
     let room: CGFloat
 
-    /// What Back and More leave between them. The bar keeps their places free in the Duo's side
-    /// column too, and it shows no title at all when one asks for more than that.
+    /// What Back and More leave between them on an iPhone where they stand in the bar.
     static func room(in page: CGFloat) -> CGFloat { min(420, max(180, page - 144)) }
 
     var body: some View {

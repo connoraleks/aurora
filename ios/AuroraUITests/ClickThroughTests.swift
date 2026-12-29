@@ -978,7 +978,8 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(library.waitForNonExistence(timeout: 20), "the tabs stayed the second time, with a keyboard \(keyboard.frame.height) tall")
     }
 
-    /// The bar leaves out a title that's too long for it, and a club's name comes with a line under it.
+    /// A chat opens on its newest message, clear of the box, and says whose it is, also once the
+    /// keyboard has moved it. iOS 27 takes a bar's title away as a page scrolls down.
     func testAClubsChatNamesTheClubAndOpensIt() {
         open("chat")
         let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Message")).firstMatch
@@ -987,6 +988,16 @@ final class ClickThroughTests: XCTestCase {
         let name = text("Thursday Night Readers")
         XCTAssertTrue(name.waitForExistence(timeout: 20), "the chat doesn't say whose it is")
         XCTAssertTrue(name.isHittable, "the club's name is out of sight")
+        let newest = text("See you all Thursday.")
+        XCTAssertTrue(newest.waitForExistence(timeout: 20), "it didn't open on the newest message")
+        XCTAssertLessThanOrEqual(newest.frame.maxY, box.frame.minY, "the box covers the newest message")
+        box.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "the keyboard didn't come up")
+        // The list settles above it.
+        Thread.sleep(forTimeInterval: 1)
+        keepPicture("chat-club-keyboard")
+        XCTAssertTrue(name.exists && name.isHittable, "the club's name went away with the keyboard up")
+        XCTAssertLessThanOrEqual(newest.frame.maxY, box.frame.minY, "the box covers the newest message above the keyboard")
         name.tap()
         XCTAssertTrue(text("Books in common").waitForExistence(timeout: 20), "its name didn't open the club")
     }
