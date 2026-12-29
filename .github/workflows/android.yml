@@ -18,7 +18,7 @@ on:
       - "ios/Aurora/Auth/SignInErrors.swift"
       - "ios/Aurora/Auth/WelcomeView.swift"
       - ".github/workflows/android.yml"
-      - ".github/scripts/android-verdict.mjs"
+      - "scripts/android-verdict.mjs"
   push:
     branches: [main]
     paths: *made_from
@@ -63,4 +63,4 @@ jobs:
           retention-days: 14
       - name: Decide
         if: steps.checks.outcome != 'success'
-        run: node .github/scripts/android-verdict.mjs
+        run: node scripts/android-verdict.mjs

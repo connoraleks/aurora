@@ -23,7 +23,7 @@ export function isPublic(features) {
  */
 export function verdict(files, androidPublic) {
   if (androidPublic) return { passes: false, says: "::error::Android is public, so it can't fall behind. See the step above." };
-  const own = files.some((file) => (file.startsWith("android/") && !GENERATED.includes(file)) || file === ".github/workflows/android.yml" || file === ".github/scripts/android-verdict.mjs");
+  const own = files.some((file) => (file.startsWith("android/") && !GENERATED.includes(file)) || file === ".github/workflows/android.yml" || file === "scripts/android-verdict.mjs");
   if (own || files.length === 0) return { passes: false, says: "::error::This change to the Android app doesn't pass. See the step above." };
   return {
     passes: true,

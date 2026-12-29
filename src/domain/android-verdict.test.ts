@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { GENERATED, isPublic, verdict } from "./android-verdict.mjs";
+import { GENERATED, isPublic, verdict } from "../../scripts/android-verdict.mjs";
 
 describe("what a failing Android build does to a change", () => {
   it("only warns about a change to the website or iPhone app, until the Android app is public", () => {
@@ -22,7 +22,7 @@ describe("what a failing Android build does to a change", () => {
   });
 
   it("stops a change to the Android app, or to this check", () => {
-    for (const file of ["android/rules/src/main/kotlin/Percent.kt", ".github/workflows/android.yml", ".github/scripts/android-verdict.mjs"]) {
+    for (const file of ["android/rules/src/main/kotlin/Percent.kt", ".github/workflows/android.yml", "scripts/android-verdict.mjs"]) {
       expect(verdict(["README.md", file], false), file).toMatchObject({ passes: false, says: expect.stringMatching(/^::error::/) });
     }
   });
