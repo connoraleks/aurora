@@ -20,7 +20,7 @@ on:
       - ".github/workflows/android.yml"
       - "scripts/android-verdict.mjs"
   push:
-    branches: [main, claude/project-thread-42uujo] # the branch only while trying
+    branches: [main]
     paths: *made_from
 
 permissions:
@@ -129,7 +129,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: |
-          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >phone-logs/emulator.txt 2>&1 &
+          # Not swiftshader_indirect: drawing this app crashes it, and the phone stops with it.
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect -memory 4096 >phone-logs/emulator.txt 2>&1 &
           emulator=$!
           for _ in $(seq 150); do
             kill -0 $emulator 2>/dev/null || { cat phone-logs/emulator.txt; echo "::error::The simulated phone stopped as it started."; exit 1; }
@@ -143,24 +144,28 @@ jobs:
         id: tests
         if: steps.started.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: android/phone-test.sh
       - name: Say what went wrong
         if: steps.tests.outcome == 'failure'
         continue-on-error: true
         run: |
-          timeout 30 "$ANDROID_HOME/platform-tools/adb" logcat -d >phone-logs/phone.txt || true
+          set +e
+          timeout 30 "$ANDROID_HOME/platform-tools/adb" logcat -d >phone-logs/phone.txt
           results=android/phone/build/outputs
-          find $results -name 'TEST-*.xml' -exec grep -hE -A12 '<testcase|<failure' {} + | cut -c1-300 || true
+          find $results -name 'TEST-*.xml' -exec grep -hE -A12 '<testcase|<failure' {} + | cut -c1-300
           # What was on the screen, only what is read out.
-          for screen in $(find $results -path '*additional_output*' -name '*.xml'); do
+          find $results -path '*additional_output*' -name '*.xml' | while read -r screen; do
             echo "== $screen"
-            grep -oE '(text|content-desc)="[^"]+"' "$screen" || true
+            grep -oE '(text|content-desc)="[^"]+"' "$screen"
           done
           echo "== The simulated phone"
           tail -20 phone-logs/emulator.txt
+          "$ANDROID_HOME/platform-tools/adb" devices
+          echo "== What it did"
+          grep -E ' phone *:|ANR|Killing.*bookworms|bookworms\.app *:|TestRunner: (started|failed|finished)|AndroidRuntime' phone-logs/phone.txt | tail -200 | cut -c1-220
           echo "== Crashes"
-          grep -A25 'FATAL EXCEPTION' phone-logs/phone.txt | cut -c1-300 | tail -80 || true
+          grep -A25 'FATAL EXCEPTION' phone-logs/phone.txt | cut -c1-300 | tail -80
       - name: Keep the pictures
         if: steps.tests.outcome != 'success'
         continue-on-error: true

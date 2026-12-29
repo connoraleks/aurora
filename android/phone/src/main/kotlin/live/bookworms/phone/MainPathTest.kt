@@ -8,7 +8,6 @@ import java.net.URL
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -24,18 +23,16 @@ class MainPathTest {
     private val told = InstrumentationRegistry.getArguments()
     private var tunnel: Tunnel? = null
 
-    @get:Rule val pictures = KeepsPictures(phone)
+    @get:Rule val pictures = KeepsPictures(phone) {
+        tunnel?.close()
+        phone.startOver()
+    }
 
     @Before fun startOver() {
         phone.startOver()
         phone.until("the phone has no network", within = 60_000) { phone.connected() }
         tunnel = Tunnel(Phone.SUPABASE)
         phone.open()
-    }
-
-    @After fun putBack() {
-        tunnel?.close()
-        phone.startOver()
     }
 
     @Test fun aNewReaderSignsUpWithACodeAndSeesTheirPages() {
@@ -84,6 +81,7 @@ class MainPathTest {
         phone.sees("Your friends, clubs and messages will be here.")
         phone.tap("You")
         phone.sees("Phone Reader")
+        phone.until("no picture was kept") { phone.files().any(::isPicture) }
         phone.tap(By.desc("Search"))
         phone.sees("Finding books, people and clubs will be here.")
         phone.device.pressBack()
@@ -110,7 +108,7 @@ class MainPathTest {
 
         val theirs = listOf("Piranesi", "Susanna", checkNotNull(told.getString("userId")))
         for (words in theirs) assertFalse("The app keeps nothing with $words", phone.filesWith(words).isEmpty())
-        assertFalse("No picture was kept", phone.files().none(::isPicture))
+        assertTrue("The picture is gone already", phone.files().any(::isPicture))
         phone.tap("You")
         signOut()
         for (words in theirs + email) assertEquals("Left with $words in it", emptyList<String>(), phone.filesWith(words))
@@ -151,7 +149,7 @@ class MainPathTest {
     private fun signOut() {
         phone.tap("Sign out")
         phone.sees("Sign out of Book Worms?")
-        phone.tap(phone.button("Sign out").hasAncestor(By.hasDescendant(By.text("Cancel"))))
+        phone.tap(By.clickable(true).hasDescendant(By.text("Sign out")).hasAncestor(By.hasDescendant(By.text("Cancel"))))
         phone.sees("Welcome in")
     }
 

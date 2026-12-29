@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
 import android.util.Log
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -68,17 +69,23 @@ class Phone {
 
     /** Finds it further down the page, or up, when it isn't on the screen. */
     fun reaches(what: BySelector): UiObject2 {
-        val end = SystemClock.uptimeMillis() + 30_000
+        val end = SystemClock.uptimeMillis() + 60_000
         var way = Direction.DOWN
+        var swipes = 0
         while (SystemClock.uptimeMillis() < end) {
             device.findObject(what)?.let { return it }
             try {
-                val page = device.findObject(By.pkg(APP).scrollable(true))
-                if (page != null && !page.scroll(way, 0.4f)) way = Direction.reverse(way)
+                device.findObject(By.pkg(APP).scrollable(true))?.let { page ->
+                    // Away from the edges: a finger that starts at the bottom one leaves the app.
+                    page.setGestureMarginPercentage(0.2f)
+                    page.swipe(if (way == Direction.DOWN) Direction.UP else Direction.DOWN, 0.9f)
+                    // Whether the page moved isn't always told, so it turns around after a few.
+                    if (++swipes % 5 == 0) way = Direction.reverse(way)
+                }
             } catch (_: StaleObjectException) {
                 // The page changed under the finger.
             }
-            SystemClock.sleep(200)
+            SystemClock.sleep(300)
         }
         throw AssertionError("never reached $what")
     }
@@ -86,12 +93,34 @@ class Phone {
     /** A button or tab that says this and can be pressed. */
     fun button(words: String): BySelector = By.text(words).hasAncestor(By.clickable(true).enabled(true))
 
-    fun tap(what: BySelector) = trying { reaches(what).click() }
+    /** Once it stands still: the keyboard moves things as it comes and goes. */
+    fun tap(what: BySelector) = trying {
+        var found = reaches(what)
+        until("$what never stood still") {
+            val before = found.visibleBounds
+            SystemClock.sleep(300)
+            found = reaches(what)
+            found.visibleBounds == before
+        }
+        found.click()
+    }
 
     fun tap(words: String) = tap(button(words))
 
-    /** The box with this name. */
-    fun fill(name: String, words: String) = trying { reaches(By.clazz("android.widget.EditText").enabled(true).hasDescendant(By.text(name))).text = words }
+    /** Types into the box with this name. */
+    fun fill(name: String, words: String) {
+        val box = By.clazz("android.widget.EditText").enabled(true).hasDescendant(By.text(name))
+        tap(box)
+        // Everything moves once the keyboard is up. It isn't what's tested, so without one it goes on.
+        val end = SystemClock.uptimeMillis() + 20_000
+        while (!keyboardIsUp() && SystemClock.uptimeMillis() < end) SystemClock.sleep(300)
+        trying { reaches(box).text = words }
+    }
+
+    private fun keyboardIsUp(): Boolean = instrumentation.uiAutomation.run {
+        clearCache() // What it knows of the windows can be old.
+        windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+    }
 
     /** What was found can be drawn anew before it is used. */
     private fun trying(work: () -> Unit) {
@@ -136,8 +165,13 @@ class Phone {
 
 fun isBluish(color: Int) = Color.blue(color) > Color.red(color) + 8
 
-/** A picture of the screen and what was on it, for a test that failed. Gradle brings them to the computer. */
-class KeepsPictures(private val phone: Phone) : TestWatcher() {
+/**
+ * A picture of the screen and what was on it, for a test that failed, before it is all [putBack].
+ * Gradle brings them to the computer.
+ */
+class KeepsPictures(private val phone: Phone, private val putBack: () -> Unit) : TestWatcher() {
+    override fun finished(description: Description) = putBack()
+
     override fun failed(e: Throwable, description: Description) {
         val folder = File(InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return)
         runCatching {
