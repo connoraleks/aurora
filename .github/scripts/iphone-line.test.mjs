@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GITHUBS, OURS, neverRan, pick, tend } from "./iphone-line.mjs";
+import { GITHUBS, OURS, macJob, neverRan, pick, tend } from "./iphone-line.mjs";
 
 const now = Date.parse("2026-12-27T04:00:00Z");
 const ago = (minutes) => new Date(now - minutes * 60_000).toISOString();
@@ -75,6 +75,24 @@ describe("a check that never ran", () => {
     expect(neverRan({ ...ran(OURS), conclusion: "success" })).toBe(false);
     expect(neverRan({ ...ran(OURS), conclusion: "cancelled" })).toBe(false);
     expect(neverRan(ran(GITHUBS, ["Tests", null]))).toBe(false);
+  });
+});
+
+describe("the job that needs a Mac", () => {
+  const linux = job("ubuntu-latest", { status: "completed", conclusion: "success" });
+  const passed = job(OURS, { status: "completed", conclusion: "success", runner_id: 7 });
+  const working = job(OURS, { status: "in_progress", runner_id: 7 });
+  it("is the part of a click-through that is on one, or the next in line", () => {
+    expect(macJob([linux, passed, job(OURS), working])).toBe(working);
+    const next = job(OURS);
+    expect(macJob([linux, passed, next])).toBe(next);
+  });
+  it("is the part no Mac took, once all have ended", () => {
+    expect(macJob([linux, passed, noMac])).toBe(noMac);
+    expect(macJob([linux, passed])).toBe(passed);
+  });
+  it("isn't there when the app wasn't touched", () => {
+    expect(macJob([linux])).toBeUndefined();
   });
 });
 

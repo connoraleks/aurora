@@ -1,12 +1,13 @@
 #!/bin/bash
 # The iPhone check: builds the app with a phone's stack (Config/PhoneStack.xcconfig) and runs its
 # tests on an iPhone Duo simulator. GitHub runs it on every pull request that touches ios/
-# (.github/workflows/ios.yml); it needs no keys and no signing, so it runs the same on any Mac.
+# (.github/workflows/ios.yml) and the click-through on main (iphone-click.yml); it needs no keys and no signing, so it runs the same on any Mac.
 #
 #   ios/scripts/check.sh build        build the app and its tests
 #   ios/scripts/check.sh test [...]   run them (extra arguments go to xcodebuild, e.g.
 #                                     -only-testing:AuroraTests/StackUseTests)
-#   ios/scripts/check.sh click [...]  use the app by tapping and typing (AuroraUITests)
+#   ios/scripts/check.sh click [...]  use the app by tapping and typing (AuroraUITests); PART=2/5
+#                                     does the second of five parts
 #   ios/scripts/check.sh pictures     pictures of chosen screens on sample data, in $OUT/pictures
 #   ios/scripts/check.sh reader       the reading engine's own tests, on the Mac itself
 #   ios/scripts/check.sh prepare      only in a GitHub job, first: picks Xcode, and on Connor's Mac
@@ -172,6 +173,18 @@ tests() {
   quietly "$name" app "$scheme" test-without-building -resultBundlePath "$OUT/$name.xcresult" -parallel-testing-enabled NO "$@"
 }
 
+# Part $1 of $2 of the click-through, as arguments for xcodebuild. The first is testEveryScreenOpens
+# alone, which takes as long as ten others, and the rest are dealt out to the other parts.
+part_of() {
+  awk -v part="$1" -v of="$2" '
+    /class [A-Za-z]+: XCTestCase/ { match($0, /[A-Za-z]+: XCTestCase/); class = substr($0, RSTART, RLENGTH - 12) }
+    /^ *func test[A-Za-z0-9_]+\(/ && class != "PictureTests" {
+      match($0, /test[A-Za-z0-9_]+/); test = substr($0, RSTART, RLENGTH)
+      mine = test == "testEveryScreenOpens" ? 1 : 2 + dealt++ % (of - 1)
+      if (mine == part) print "-only-testing:AuroraUITests/" class "/" test
+    }' AuroraUITests/*.swift
+}
+
 # Takes a picture of display $1 whenever PictureTests asks for one.
 camera() {
   while sleep 0.2; do
@@ -207,7 +220,8 @@ case "${1:-}" in
   test) shift; run Aurora Tests "${LIMIT[@]}" "$@" ;;
   click)
     shift; status=0
-    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "${LIMIT[@]}" "$@" || status=$?
+    # shellcheck disable=SC2046 # one argument for each test
+    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "${LIMIT[@]}" $([ -z "${PART:-}" ] || part_of "${PART%/*}" "${PART#*/}") "$@" || status=$?
     # How long each one took: this is the slowest part of the check.
     grep -ohE "ClickThroughTests [a-zA-Z]+\]' (passed|failed) \([0-9.]+ seconds\)" "$OUT"/Clicks*.log | sed "s/ClickThroughTests //; s/\]'//" || true
     grep -h "^Launched again for" "$OUT"/Clicks*.log || true

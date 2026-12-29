@@ -259,7 +259,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "icon-size", name: "Make the icons bigger or smaller" },
     { id: "feedback", name: "Send feedback from inside the app", screens: ["Send feedback"] },
     { id: "whats-new", name: "See what's new after an update", screens: ["What's new"] },
-    { id: "update-notice", name: "Hear when a newer version is ready" },
+    { id: "update-notice", name: "Hear when a newer version is ready, or when yours is too old to work" },
     { id: "usage-choice", name: "Choose whether to share anonymous usage stats and crash reports" },
     { id: "help", name: "Get help, write to us, and read the terms and privacy policy" },
     { id: "credits", name: "See whose data and work the app uses", screens: ["Acknowledgements"] },

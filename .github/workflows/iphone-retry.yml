@@ -6,7 +6,7 @@ name: iPhone retry
 # failed is left alone. The rules: .github/scripts/iphone-line.mjs.
 on:
   workflow_run:
-    workflows: [iPhone, iPhone pictures]
+    workflows: [iPhone, iPhone click-through, iPhone pictures]
     types: [requested, completed]
   workflow_dispatch:
 

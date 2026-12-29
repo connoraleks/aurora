@@ -887,6 +887,19 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(highlight.waitForExistence(timeout: 10), "the highlight is still there")
     }
 
+    /// A version too old for the database asks for its update over the whole app, and can be left.
+    func testATooOldVersionAsksForItsUpdate() {
+        open("home", ["-showcaseUpdate", "needed"])
+        let title = text("Time to update Book Worms")
+        XCTAssertTrue(title.waitForExistence(timeout: 40))
+        // By identifier: Home's own card, under this page, has buttons with the same names.
+        XCTAssertTrue(app.buttons["needed-update"].isHittable, app.buttons.allElementsBoundByIndex
+            .map { "\($0.identifier) \($0.label) \($0.frame) \($0.isHittable)" }.joined(separator: "; "))
+        app.buttons["needed-update-later"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 20), "it didn't close")
+        XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 20))
+    }
+
     /// Make it yours opens by itself for an account that hasn't had it, says why, and closes.
     func testMakeItYoursOpensByItselfAndCloses() {
         open("home", ["-makeItYoursDue"])

@@ -52,6 +52,9 @@ final class WordDefinitionsTests: XCTestCase {
     /// the test below is about the app and not about that.
     private func waitForIOSToReadEnglish() async throws {
         let sentence = "The soldiers wear blue coats."
+        // Asked for, since a new Mac of GitHub's waited five minutes for it to come by itself. Its
+        // answer isn't waited for: it can stay away for good.
+        NLTagger.requestAssets(for: .english, tagScheme: .nameTypeOrLexicalClass) { _, _ in }
         let giveUp = Date.now.addingTimeInterval(300)
         while Date.now < giveUp {
             _ = NLTagger.availableTagSchemes(for: .word, language: .english)
