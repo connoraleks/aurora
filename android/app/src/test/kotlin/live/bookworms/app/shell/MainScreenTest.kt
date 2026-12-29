@@ -12,12 +12,15 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import java.io.File
 import live.bookworms.app.data.BackendError
@@ -28,6 +31,7 @@ import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.row
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -118,6 +122,22 @@ class MainScreenTest {
         tab("Home").assertIsSelected()
         heading("Home").assertIsDisplayed()
         page.runOnUiThread { assertTrue(!page.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
+    }
+
+    @Test fun `the Library keeps its place, and a tap on its open tab goes to the top`() {
+        service.books = List(90) { row("Book $it", "want_to_read", author = null, updated = "2026-12-01T10:00:00Z") }
+        show()
+        tab("Library").performClick()
+        appears("90 books")
+        page.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Book 80"))
+        tab("Home").performClick()
+        tab("Library").performClick()
+        page.waitForIdle()
+        page.onNodeWithContentDescription("Book 80").assertIsDisplayed()
+        assertEquals(1, service.asked.count { it == "library" })
+        tab("Library").performClick()
+        page.waitForIdle()
+        heading("Library").assertIsDisplayed()
     }
 
     // You

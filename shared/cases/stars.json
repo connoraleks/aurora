@@ -1,0 +1,8 @@
+{"from": "src/domain/reviews.ts", "cases": [
+  {"in":1,"out":"0.5 stars"},
+  {"in":2,"out":"1 star"},
+  {"in":3,"out":"1.5 stars"},
+  {"in":4,"out":"2 stars"},
+  {"in":7,"out":"3.5 stars"},
+  {"in":10,"out":"5 stars"}
+]}

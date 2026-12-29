@@ -6,6 +6,7 @@ import { addDays, dayKey, daysBetween, shortDay, weekday } from "./days";
 import { PICTURE_COLORS, PROFILE_PICTURES, starterPicture } from "./profile-picture";
 import { DEFAULT_THEME, parseTheme, type PageTheme } from "./profile-space";
 import { amountPercent, percentText, reachPercent, wholePercent } from "./progress";
+import { formatStars } from "./reviews";
 import { bookShelfLabel } from "./shelf-label";
 import { HEARD_FROM } from "./signup-answers";
 import { displayNameSchema, usernameSchema } from "./usernames";
@@ -224,6 +225,8 @@ export const SHARED_CASES: Record<string, SharedCases> = {
       };
     },
   ),
+
+  stars: ask("src/domain/reviews.ts", [1, 2, 3, 4, 7, 10], formatStars),
 
   usernames: ask("src/domain/usernames.ts", ["ab", "ana", "a".repeat(24), "a".repeat(25), "Ana_1", "ana-1", "é_ana", " ana ", "an a", "", "ana.b"], allowed(usernameSchema)),
 

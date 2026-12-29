@@ -31,6 +31,8 @@ import androidx.navigation3.ui.NavDisplay
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.page
+import live.bookworms.app.library.LibraryScreen
+import live.bookworms.app.library.ShelfModel
 
 /** From this wide the tabs stand at the side: an open foldable, a tablet, a phone on its side. */
 private val Wide = 600.dp
@@ -54,7 +56,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
             Pages(places) { tab ->
                 when (tab) {
                     Tab.Home -> ComingPage("Home", "What you're reading, your streak and your friends' news will be here.")
-                    Tab.Library -> ComingPage("Library", "")
+                    Tab.Library -> LibraryScreen(viewModel(account) { ShelfModel(backend, copies, account.userId) }, places.toTop)
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
                     Tab.Search -> ComingPage("Search", "Finding books, people and clubs will be here.")
                     Tab.You -> YouPage(viewModel(account) { YouModel(backend, copies, account.userId) }, account.email, signOut)

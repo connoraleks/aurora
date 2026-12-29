@@ -2,6 +2,7 @@ package live.bookworms.app.shell
 
 import android.os.Bundle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,14 +25,22 @@ class Places {
     var tab by mutableStateOf(Tab.Home)
         private set
 
+    /** Goes up with each tap on the open tab when it's on its first page already, which then goes to its top. */
+    var toTop by mutableIntStateOf(0)
+        private set
+
     private val stacks = Tab.entries.associateWith { mutableStateListOf<NavKey>(FirstPage(it)) }
     private var owner: String? = null
 
     fun stack(tab: Tab): SnapshotStateList<NavKey> = stacks.getValue(tab)
 
-    /** A tap on a tab. On the open one it goes back to its first page. */
+    /** A tap on a tab. On the open one it goes back to its first page, and from there to that one's top. */
     fun select(tab: Tab) {
-        if (tab == this.tab) toFirstPage(tab) else this.tab = tab
+        when {
+            tab != this.tab -> this.tab = tab
+            stack(tab).size > 1 -> toFirstPage(tab)
+            else -> toTop++
+        }
     }
 
     /** Closes the top page, else goes to Home. False when there's nothing left but to leave the app. */

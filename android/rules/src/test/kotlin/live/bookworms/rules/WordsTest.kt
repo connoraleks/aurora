@@ -28,4 +28,7 @@ class WordsTest {
             else -> error("${it.ask} isn't asked here")
         }
     }
+
+    @Test
+    fun `says a rating in stars`() = replay<Int, String>("stars", Words::formatStars)
 }

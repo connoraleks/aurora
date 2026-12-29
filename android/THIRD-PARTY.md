@@ -8,5 +8,5 @@
   from the `@fontsource-variable/nunito` 6.0.1 files at weight 600 (Latin, Vietnamese and Cyrillic in one file).
 - **The Apple and Google logos** (`app/src/main/res/drawable/apple.xml`, `google.xml`) belong to Apple and Google and are
   only on their sign-in buttons.
-- **Material Symbols** (`app/src/main/res/drawable/tab_*.xml`): Google's icons (https://github.com/google/material-design-icons),
+- **Material Symbols** (`tab_*.xml` and `star*.xml` in `app/src/main/res/drawable`): Google's icons (https://github.com/google/material-design-icons),
   Apache License 2.0. Made from the rounded ones, weight 400, in `@material-symbols/svg-400` 0.51.0.

@@ -3,6 +3,7 @@ package live.bookworms.app.data
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -43,5 +44,11 @@ class SavedCopies(private val root: File) {
         Unit
     }
 
-    private suspend fun <T> locked(work: () -> T): T = withContext(Dispatchers.IO) { lock.withLock { work() } }
+    /** One at a time. Whoever was stopped while waiting does nothing: signing out stops everything, then clears. */
+    private suspend fun <T> locked(work: () -> T): T = withContext(Dispatchers.IO) {
+        lock.withLock {
+            ensureActive()
+            work()
+        }
+    }
 }

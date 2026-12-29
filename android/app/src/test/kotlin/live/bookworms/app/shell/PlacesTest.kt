@@ -42,6 +42,16 @@ class PlacesTest {
         assertEquals(Library, places.tab)
     }
 
+    @Test fun `and from its first page to the top of it`() {
+        places.select(Library)
+        assertEquals(0, places.toTop)
+        places.select(Library)
+        assertEquals(1, places.toTop)
+        places.stack(Library) += Book("Piranesi")
+        places.select(Library)
+        assertEquals(1, places.toTop)
+    }
+
     @Test fun `Back closes the top page, then goes to Home, then leaves the app`() {
         places.select(Library)
         places.stack(Library) += Book("Piranesi")
