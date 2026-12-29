@@ -84,6 +84,15 @@ enum DuoTabRailLayout {
     static func searchButtonSide(metrics m: IconMetrics) -> CGFloat { m.railWidth }
     static let searchButtonGap: CGFloat = 8
 
+    /// Whether the keyboard has taken the rail's place, from the rail's first tab at `top` to the
+    /// foot of Search at `foot`. It reaches almost to the rail's top on the folded Duo, so a rounded
+    /// edge stuck out above it and the tabs showed through its glass (Connor, 2026-12-29). The slim
+    /// bar iOS shows with a keyboard of your own only reaches Search, and the tabs stay.
+    static func isCovered(top: CGFloat, foot: CGFloat, keyboardTop: CGFloat?) -> Bool {
+        guard let keyboardTop else { return false }
+        return keyboardTop < (top + foot) / 2
+    }
+
     /// DEBUG `-tabRailStyle slim|compact|tall`, for comparing them in screenshots.
     static var style: Style {
         #if DEBUG
