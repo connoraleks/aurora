@@ -133,39 +133,15 @@ struct ReviewBody: View {
 
     /// "Reply" until somebody has, then how many did: opens the review with its replies.
     private var replyButton: some View {
-        NavigationLink(value: route) {
-            Label(ReviewAnswers.replyLabel(card.replyCount), systemImage: "bubble.left")
-                .labelStyle(.titleAndIcon)
-                .font(.caption.weight(.medium))
-                .lineLimit(1)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 28)
-                .foregroundStyle(Theme.inkMuted)
-                .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 1))
-                // Looks the same size, but taps land up to 8 pt above and below (44 pt in all).
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
-                .padding(.vertical, -8)
-        }
-        .buttonStyle(.plain)
+        NavigationLink(value: route) { ReplyCountLabel(count: card.replyCount) }
+            .buttonStyle(.plain)
     }
 
     /// The newest reply as one line, which opens the rest.
     private func preview(_ last: ReviewCard.LastReply) -> some View {
-        NavigationLink(value: route) {
-            (Text(Words.firstName(last.authorName)).fontWeight(.semibold).foregroundColor(Theme.inkMuted)
-                + Text("  " + DiscussionCopy.display(last.body, filter: filterProfanity)).foregroundColor(Theme.inkFaint))
-                .font(.caption)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Into the gap above and below, so the one line is easy to hit.
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
-                .padding(.vertical, -8)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Shows the replies")
+        NavigationLink(value: route) { LastReplyLine(last: last, filterProfanity: filterProfanity) }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the replies")
     }
 }
 
@@ -237,12 +213,7 @@ struct ReviewView: View {
     /// The last load failed (no connection), as against a review that is gone.
     @State private var failed = false
     @State private var shown: Bool
-    @State private var draft = ""
-    @State private var posting = false
     @State private var error: String?
-    @State private var reporting: ReviewReply?
-    @State private var removing: ReviewReply?
-    @FocusState private var writing: Bool
 
     init(api: AuroraAPI, route: ReviewRoute) {
         self.api = api
@@ -280,14 +251,6 @@ struct ReviewView: View {
         .usageScreen("Review")
         .refreshable { await load() }
         .task(id: route.id) { await load() }
-        .sheet(item: $reporting) { reply in
-            ReportSheet(api: api, subject: .reviewReply, subjectId: reply.id, title: "Report reply")
-        }
-        .confirmationDialog("Delete this reply?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { reply in
-            Button("Delete", role: .destructive) { remove(reply) }
-        } message: { _ in
-            Text("It's deleted for good.")
-        }
         .errorAlert($error)
     }
 
@@ -317,24 +280,20 @@ struct ReviewView: View {
 
     // MARK: The replies
 
+    /// The thread itself is the one a shared shelf uses (ReplyThread).
     private func repliesCard(_ thread: ReviewThread) -> some View {
         let card = thread.review
         let mine = card.user.id == me
         let first = Words.firstName(card.user.displayName)
         return BookPageCard(title: "Replies") {
-            if thread.replies.isEmpty {
-                Text(mine ? "No replies yet." : "No replies yet. Be the first.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.inkMuted)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(thread.replies) { reply in
-                        row(reply, reviewer: card.user.id)
-                        if reply.id != thread.replies.last?.id { RowDivider() }
-                    }
-                }
-            }
-            if me != nil { composer(placeholder: mine ? "Answer your friends\u{2026}" : "Reply to \(first)\u{2026}") }
+            ReplyThread(
+                api: api, replies: thread.replies, owner: card.user, ownerBadge: "Reviewer", reportSubject: .reviewReply,
+                me: me, filterProfanity: filterProfanity, limit: ReviewAnswers.replyMax,
+                empty: mine ? "No replies yet." : "No replies yet. Be the first.",
+                post: { words in try await api.postReviewReply(copyId: route.id, body: words) },
+                remove: { id in try await api.deleteReviewReply(id) },
+                reload: { await load() }
+            )
             if !mine {
                 NavigationLink(value: ChatRoute.friend(card.user.username)) {
                     Text("Message \(first) privately instead")
@@ -347,81 +306,6 @@ struct ReviewView: View {
                 .buttonStyle(.plain)
             }
         }
-    }
-
-    private func composer(placeholder: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TextField(placeholder, text: $draft, axis: .vertical)
-                .lineLimit(2 ... 6)
-                .focused($writing)
-                .glassField()
-                .onChange(of: draft) { _, new in
-                    if new.count > ReviewAnswers.replyMax { draft = String(new.prefix(ReviewAnswers.replyMax)) }
-                }
-            HStack {
-                // Only once the end is near, as on the website.
-                if draft.count > ReviewAnswers.replyMax - 200 {
-                    Text("\(draft.count)/\(ReviewAnswers.replyMax)").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
-                }
-                Spacer()
-                Button(posting ? "Posting\u{2026}" : "Reply") { post() }
-                    .buttonStyle(.pill)
-                    .disabled(posting || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }
-        .staysAboveKeyboard(while: writing)
-    }
-
-    /// One reply: Delete for its writer and for the reviewer, Report for everyone but its writer.
-    private func row(_ reply: ReviewReply, reviewer: UUID) -> some View {
-        let name = reply.author.displayName
-        let mine = reply.author.id == me
-        let canRemove = mine || reviewer == me
-        return HStack(alignment: .top, spacing: 10) {
-            PersonLink(username: reply.author.username, reach: 7) {
-                SmallAvatar(url: reply.author.avatarUrl, name: name, size: 30)
-            }
-            .accessibilityLabel("\(name)'s profile")
-            VStack(alignment: .leading, spacing: 3) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) { byline(reply, reviewer: reviewer) }
-                    VStack(alignment: .leading, spacing: 2) { byline(reply, reviewer: reviewer) }
-                }
-                Text(DiscussionCopy.display(reply.body, filter: filterProfanity))
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.inkMuted)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if me == nil {
-                EmptyView()
-            } else if mine {
-                RowAction(title: "Delete") { removing = reply }
-            } else if canRemove {
-                Menu {
-                    Button("Delete", systemImage: "trash", role: .destructive) { removing = reply }
-                    Button("Report", systemImage: "flag") { reporting = reply }
-                } label: {
-                    Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("More for \(name)'s reply")
-            } else {
-                RowAction(title: "Report") { reporting = reply }
-            }
-        }
-        .padding(.vertical, 10)
-        // Where a reply has a ⋯ (someone's reply under your review), holding it opens the same menu.
-        .heldMenu(when: canRemove && !mine) {
-            Button("Delete", systemImage: "trash", role: .destructive) { removing = reply }
-            Button("Report", systemImage: "flag") { reporting = reply }
-        }
-    }
-
-    @ViewBuilder private func byline(_ reply: ReviewReply, reviewer: UUID) -> some View {
-        Text(reply.author.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-        if reply.author.id == reviewer { TagBadge(text: "Reviewer") }
-        Text(ProfileSpaceRules.noteTime(reply.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
     }
 
     // MARK: Loading and saving
@@ -460,28 +344,6 @@ struct ReviewView: View {
                 ReviewNews.shared.note(card)
                 await load()
             }
-        }
-    }
-
-    private func post() {
-        posting = true
-        let words = draft
-        Task {
-            let ok = await performed($error) { try await api.postReviewReply(copyId: route.id, body: words) }
-            if ok {
-                draft = ""
-                writing = false
-                Haptics.success()
-            }
-            posting = false
-            await load()
-        }
-    }
-
-    private func remove(_ reply: ReviewReply) {
-        Task {
-            await perform($error) { try await api.deleteReviewReply(reply.id) }
-            await load()
         }
     }
 }

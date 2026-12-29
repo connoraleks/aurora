@@ -8,7 +8,7 @@ enum SampleScreens {
     static let all: [(screen: String, says: String)] = [
         ("home", "Log"), ("library", "All books"), ("social", "Join with a code"), ("friends", "Dana Whitfield"), ("you", "Sam Lee"),
         ("author", "Born 1971"),
-        ("book", "Log progress"), ("book-finished", "Write a review"), ("review", "Replies"), ("book-new", "The Tidewater Almanac"), ("book-want", "On your list"),
+        ("book", "Log progress"), ("book-finished", "Write a review"), ("review", "Replies"), ("shelf", "Save a copy"), ("shelf-own", "Who can see it"), ("book-new", "The Tidewater Almanac"), ("book-want", "On your list"),
         ("search", "The Mapmaker's Daughter"), ("log", "Log progress"), ("reader", "Themes and settings"),
         ("stats", "Stats"), ("history", "Reading history"), ("goals", "Goals"),
         ("club", "Books in common"), ("discussion", "What did you think?"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),

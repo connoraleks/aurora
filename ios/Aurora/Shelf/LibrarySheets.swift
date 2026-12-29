@@ -112,6 +112,9 @@ struct ShelfNameMenu: View {
     var openLoan: Binding<LoanShelf.Kind?> = .constant(nil)
     /// Your own Library only.
     var actions: Actions? = nil
+    /// Opens the open shelf's own page: who can see it, its link, its order and notes; on a
+    /// friend's, cheers, replies and a copy.
+    var openPage: ((ShelfCollection) -> Void)? = nil
 
     struct Actions {
         let new: () -> Void
@@ -159,6 +162,15 @@ struct ShelfNameMenu: View {
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
+                }
+                if let open, let openPage {
+                    Section {
+                        if actions != nil {
+                            Button("Share this shelf", systemImage: "square.and.arrow.up") { openPage(open) }
+                        } else {
+                            Button("Open this shelf's page", systemImage: "books.vertical") { openPage(open) }
+                        }
+                    }
                 }
                 if let actions {
                     Section {

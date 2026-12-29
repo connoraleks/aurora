@@ -60,6 +60,7 @@ final class LastPlaceTests: XCTestCase {
             MoreLikeRef(bookId: bookId, title: "A Wizard of Earthsea", authors: ["Ursula K. Le Guin"]),
             BuddyReadRoute(id: otherId),
             ReviewRoute(id: otherId), ReviewRoute(id: otherId, shown: true),
+            ShelfRoute(id: otherId), ShelfRoute(id: otherId, replies: true),
             LeagueRoute(),
             LeagueRoute(lastWeek: true),
             StackRoute(id: otherId),

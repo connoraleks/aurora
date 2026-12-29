@@ -100,8 +100,8 @@ extension ReviewCard: Decodable {
     }
 }
 
-/// One answer under a review.
-struct ReviewReply: Decodable, Identifiable, Hashable {
+/// One answer under a review or under a shelf a friend shared.
+struct ThreadReply: Decodable, Identifiable, Hashable {
     let id: UUID
     let author: Person
     let body: String
@@ -112,6 +112,8 @@ struct ReviewReply: Decodable, Identifiable, Hashable {
         case createdAt = "created_at"
     }
 }
+
+typealias ReviewReply = ThreadReply
 
 /// A review with every reply under it, oldest first.
 struct ReviewThread: Hashable {

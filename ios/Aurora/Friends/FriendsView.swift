@@ -21,6 +21,11 @@ import SwiftUI
     /// When `reviews` was last loaded, so a cheer or reply made since on the review's own
     /// page shows here too (ReviewNews).
     var reviewsLoaded: Date?
+    /// Shelves friends shared lately, each with its first covers.
+    var shelves: [SharedShelf] = []
+    /// When `shelves` was last loaded, so a cheer or reply made since on the shelf's own page
+    /// shows here too (ShelfNews).
+    var shelvesLoaded: Date?
     var readingNow: [ReadingNow] = []
     /// When each friend was last active (app open, a cheer...), by id, where they allow it.
     var lastActive: [UUID: String] = [:]
@@ -216,7 +221,8 @@ struct FriendsView: View {
 
     /// What friends are reading right now, then what they read last: the color behind the page.
     private var heroBooks: [BookSummary] {
-        (readingNow.map(\.book) + activity.compactMap(\.book) + data.reviews.map(\.book) + quoteSaves.map(\.book)).distinctBooks()
+        (readingNow.map(\.book) + activity.compactMap(\.book) + data.reviews.map(\.book) + quoteSaves.map(\.book)
+            + data.shelves.compactMap { $0.books.first?.book }).distinctBooks()
     }
 
     private var friendsBar: some View {
@@ -251,7 +257,7 @@ struct FriendsView: View {
     private var activityCardBody: some View {
         BookPageCard(title: "Activity") {
             if feed.isEmpty {
-                EmptyNote(loaded ? "Quiet for now" : "Loading…", detail: loaded ? "When friends log progress, finish or review a book, save a quote or cheer you on, it shows up here." : nil)
+                EmptyNote(loaded ? "Quiet for now" : "Loading…", detail: loaded ? "When friends log progress, finish or review a book, share a shelf, save a quote or cheer you on, it shows up here." : nil)
             } else {
                 let rows = showAllFeed ? feed : Array(feed.prefix(Self.feedShown))
                 VStack(spacing: 0) {
@@ -302,6 +308,10 @@ struct FriendsView: View {
         case .review(let card):
             ReviewActivityRow(card: card, me: me, filterProfanity: data.filterProfanity) { cheer, give in
                 toggleReviewCheer(cheer, on: card, give: give)
+            }
+        case .shelf(let shared):
+            ShelfActivityRow(shelf: shared, me: me, filterProfanity: data.filterProfanity) { cheer, give in
+                toggleShelfCheer(cheer, on: shared, give: give)
             }
         case .achievement(let item):
             AchievementActivityRow(item: item) {
@@ -366,6 +376,7 @@ struct FriendsView: View {
             async let ach = api.achievementFeed(userIds: ids)
             async let saved = api.quoteFeed(friendIds: ids)
             async let reviewsTask = api.reviewFeed(friendIds: ids)
+            async let shelvesTask = api.shelfFeed(friendIds: ids)
             async let leagueTask = api.league()
             async let duelsTask = api.myDuels()
             async let inboxTask: Void = loadInbox()
@@ -381,6 +392,10 @@ struct FriendsView: View {
             if let cards = try? await reviewsTask {
                 data.reviews = cards
                 data.reviewsLoaded = .now
+            }
+            if let shared = try? await shelvesTask {
+                data.shelves = shared
+                data.shelvesLoaded = .now
             }
             if let board = try? await leagueTask { league = board }
             if let mine = try? await duelsTask { duels = mine }
@@ -404,8 +419,8 @@ struct FriendsView: View {
         await loans
     }
 
-    /// Friends' progress, the books they finished, rated or reviewed, new achievements and saved
-    /// quotes, and their cheers on yours, in one timeline, newest first.
+    /// Friends' progress, the books they finished, rated or reviewed, the shelves they shared,
+    /// new achievements and saved quotes, and their cheers on yours, in one timeline, newest first.
     private var feed: [FeedEntry] {
         let news = ReviewNews.shared
         let cards = data.reviews.map { news.current($0, loadedAt: data.reviewsLoaded) }
@@ -413,6 +428,8 @@ struct FriendsView: View {
         let kept = FriendFeed.withoutCardFinishes(activity.map(\.feedEvent), cards: cards.map { (userId: $0.user.id, bookId: $0.book.id) })
         var entries = kept.map { FeedEntry.progress(activity[$0]) }
         entries += cards.map(FeedEntry.review)
+        let shelfNews = ShelfNews.shared
+        entries += data.shelves.map { FeedEntry.shelf(shelfNews.current($0, loadedAt: data.shelvesLoaded)) }
         entries += achievements.map(FeedEntry.achievement)
         entries += quoteSaves.map(FeedEntry.quotes)
         entries += CheerHistory.group(data.cheers).map(FeedEntry.cheers)
@@ -430,6 +447,22 @@ struct FriendsView: View {
             } catch {
                 self.error = "Couldn't send that cheer."
                 ReviewNews.shared.note(card)
+                await load()
+            }
+        }
+    }
+
+    /// The same for a shelf a friend shared.
+    private func toggleShelfCheer(_ cheer: Cheer, on shared: SharedShelf, give: Bool) {
+        guard let me else { return }
+        ShelfNews.shared.note(shared.cheered(cheer, by: me, given: give))
+        Task {
+            do {
+                try await api.setShelfCheer(cheer, on: shared.id, given: give)
+                AchievementCenter.shared.somethingSaved()
+            } catch {
+                self.error = "Couldn't send that cheer."
+                ShelfNews.shared.note(shared)
                 await load()
             }
         }
@@ -491,6 +524,8 @@ enum FeedEntry: Identifiable {
     case progress(FriendActivity)
     /// A book a friend finished, rated or reviewed, which you can cheer and answer.
     case review(ReviewCard)
+    /// A shelf a friend shared, which you can cheer, answer and open.
+    case shelf(SharedShelf)
     case achievement(AchievementFeedItem)
     case quotes(QuoteFeedItem)
     /// Friends' cheers on your progress or a stamp.
@@ -503,6 +538,7 @@ enum FeedEntry: Identifiable {
         switch self {
         case .progress(let a): "p\(a.id)"
         case .review(let card): "r\(card.id.uuidString.lowercased())"
+        case .shelf(let shared): "s\(shared.id.uuidString.lowercased())"
         case .achievement(let item): "a\(item.id)"
         case .quotes(let item): "q\(item.id)"
         case .cheers(let group): "\(Self.cheersPrefix)\(group.id)"
@@ -514,6 +550,7 @@ enum FeedEntry: Identifiable {
         switch self {
         case .progress(let a): a.createdAt
         case .review(let card): card.at
+        case .shelf(let shared): shared.sharedAt ?? ""
         case .achievement(let item): item.earnedAt
         case .quotes(let item): item.createdAt
         case .cheers(let group): group.latest.createdAt
@@ -662,6 +699,9 @@ extension View {
         }
         .navigationDestination(for: ReviewRoute.self) { route in
             ReviewView(api: api, route: route)
+        }
+        .navigationDestination(for: ShelfRoute.self) { route in
+            SharedShelfView(api: api, route: route)
         }
         .navigationDestination(for: LeagueRoute.self) { route in
             LeagueView(api: api, startsOnLastWeek: route.lastWeek)

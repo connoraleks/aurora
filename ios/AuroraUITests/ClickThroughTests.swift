@@ -937,6 +937,63 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("Standing up is the only way to read that ending.").exists, "the other reply went too")
     }
 
+    // MARK: Shelves
+
+    /// On a friend's shared shelf: a reply goes up under it, a suggestion comes back, and a copy
+    /// of the shelf opens as your own.
+    func testAnswerAFriendsShelfAndSaveACopy() {
+        open("shelf")
+        XCTAssertTrue(text("The Tidewater Almanac first, Leo.").waitForExistence(timeout: 40), "the shelf's replies didn't open")
+        // The owner is marked on her own reply, and every book says where it stands with you.
+        XCTAssertTrue(text("Shelf owner").exists)
+        XCTAssertTrue(text("You've read 2 of 5").exists, "it doesn't say how much of the shelf you've read")
+        keepPicture("shelf-friend")
+
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "Reply to Priya")).firstMatch
+        reach(box)
+        box.tap()
+        box.typeText("Starting with the almanac.")
+        let send = app.buttons["Reply"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        send.tap()
+        reach(text("Starting with the almanac."))
+        keepPicture("shelf-replied")
+
+        // The book Sam suggested still waits for Priya, and can be taken back.
+        let takeBack = app.buttons["Take back"].firstMatch
+        reach(takeBack)
+        takeBack.tap()
+        XCTAssertTrue(takeBack.waitForNonExistence(timeout: 20), "the suggestion stayed")
+
+        let save = app.buttons["Save a copy"].firstMatch
+        reach(save)
+        save.tap()
+        // The copy is Sam's own shelf: its Sharing card, and where it came from.
+        XCTAssertTrue(text("Who can see it").waitForExistence(timeout: 30), "the copy didn't open")
+        XCTAssertTrue(text("Saved from Priya's shelf").exists, "the copy doesn't say whose shelf it was")
+        keepPicture("shelf-copy")
+    }
+
+    /// On your own shelf: a friend's suggestion goes on, and the shelf is shared once.
+    func testAddASuggestionAndShareYourShelf() {
+        open("shelf-own")
+        XCTAssertTrue(text("Who can see it").waitForExistence(timeout: 40), "your shelf's page didn't open")
+        keepPicture("shelf-own")
+        let add = app.buttons["Add to shelf"].firstMatch
+        reach(add)
+        add.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 20), "the suggestion stayed")
+        XCTAssertTrue(text("Suggested by Ana").waitForExistence(timeout: 20), "the suggested book isn't on the shelf")
+
+        let share = app.buttons["Share with friends"].firstMatch
+        reach(share)
+        share.tap()
+        XCTAssertTrue(text("Share this shelf with friends?").waitForExistence(timeout: 10), "sharing doesn't ask first")
+        app.buttons["Share"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Shared with friends"].firstMatch.waitForExistence(timeout: 20), "the shelf doesn't say it's shared")
+        keepPicture("shelf-shared")
+    }
+
     // MARK: Clubs
 
     func testCommentInAClubDiscussion() {

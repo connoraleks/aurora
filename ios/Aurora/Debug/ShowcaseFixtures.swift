@@ -1539,6 +1539,9 @@ enum ShowcaseFixtures {
         case "book-finished": return .notification("books/\(s(pines))")
         // A friend's review with the replies under it.
         case "review": return .notification("reviews/\(s(id(214)))")
+        // A friend's shared shelf as a friend sees it, and one of Sam's own with its Sharing card.
+        case "shelf": return .notification("shelves/\(s(rainyShelf))")
+        case "shelf-own": return .notification("shelves/\(s(cozyShelf))")
         case "book-new": return .notification("books/\(s(tide))")
         case "book-want": return .notification("books/\(s(ember))")
         case "library": return .shelf
@@ -1670,6 +1673,9 @@ enum ShowcaseFixtures {
     /// invited`: a club invite waits.
     static func answer(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> Any? {
         switch name {
+        // Shelves worth sharing (ShowcaseShelves).
+        case "shelf_page", "shelf_feed", "add_shelf_to_list", "save_shelf_copy", "decide_shelf_suggestion", "reorder_collection_books":
+            return sharedShelves(name, params: params, store: &store)
         // A review with its replies: the sample's, the ones Sam wrote since, less the ones taken down.
         case "review_thread":
             let copy = (params["p_user_book"] as? String)?.lowercased()
@@ -1771,6 +1777,8 @@ enum ShowcaseFixtures {
     }
 
     static func apply(method: String, table: String, filters: [URLQueryItem], body: Any?, store: inout [String: [[String: Any]]]) -> [[String: Any]] {
+        // Replies, suggestions and notes on a shelf's own page (ShowcaseShelves).
+        if let rows = shelfWrites(method: method, table: table, filters: filters, body: body, store: &store) { return rows }
         if table == "progress_events", method == "POST", let row = (body as? [String: Any]) ?? (body as? [[String: Any]])?.first,
            let entryId = row["user_book_id"] as? String, let percent = row["percent"] as? Double {
             // The database's trigger moves the shelf entry along with each logged event.
@@ -1889,7 +1897,8 @@ enum ShowcaseFixtures {
             }
             if table == "user_books" { dropLoneStacks(&store) }
             // A club's settings ask for the changed row back; no row means "you may not".
-            if table == "clubs" { return (store[table] ?? []).filter { ids.contains(($0["id"] as? String ?? "").lowercased()) } }
+            // So does a shelf's own page, for who can see it, its numbers and "Share with friends".
+            if table == "clubs" || table == "collections" { return (store[table] ?? []).filter { ids.contains(($0["id"] as? String ?? "").lowercased()) } }
         }
         return []
     }

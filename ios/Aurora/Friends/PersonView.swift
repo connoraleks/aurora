@@ -37,6 +37,8 @@ struct PersonView: View {
     /// Follows a username change made in Settings, so the page still loads.
     @State private var currentUsername: String?
     @State private var selectedShelf: UUID?
+    /// The open shelf's own page, from the shelf menu.
+    @State private var shelfPage: ShelfRoute?
     @State private var sort: BookcaseSort = .recent
     @State private var layout: BookcaseLayout = .covers
     /// Only books or only comics (nil = both).
@@ -567,7 +569,9 @@ struct PersonView: View {
                 // The Library's own row: the open shelf's name over the others, and the options.
                 HStack(spacing: 8) {
                     ShelfNameMenu(allLabel: kind == .comics ? "All comics" : "All books", total: shown.count, collections: page.collections,
-                                  present: Set(shown.map(\.id)), selected: $selectedShelf)
+                                  present: Set(shown.map(\.id)), selected: $selectedShelf,
+                                  openPage: { shelfPage = ShelfRoute(id: $0.id) })
+                        .opensPage($shelfPage)
                     Spacer(minLength: 4)
                     OptionsButton(filter: LibraryOptions.filterName(kind: kind), filters: Bookcase.offersKindFilter(page.shelf, kind: kind),
                                   value: layout.label) { showsOptions = true }

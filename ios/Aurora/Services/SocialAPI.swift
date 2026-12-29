@@ -198,6 +198,13 @@ struct CheerReceived: Decodable, Identifiable {
     let achievement: Achievement?
     /// Set instead of event when the cheer is on a book you finished, rated or reviewed.
     var copy: Copy?
+    /// Set instead of event when the cheer is on a shelf you shared.
+    var shelf: Shelf?
+
+    struct Shelf: Decodable {
+        let id: UUID
+        let name: String
+    }
 
     struct Copy: Decodable {
         let id: UUID
@@ -219,7 +226,7 @@ struct CheerReceived: Decodable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, emoji, from, event, achievement, copy
+        case id, emoji, from, event, achievement, copy, shelf
         case createdAt = "created_at"
     }
 
@@ -980,6 +987,9 @@ enum ReportSubject: String {
     case friendNote = "friend_note"
     /// An answer under a friend's review.
     case reviewReply = "review_reply"
+    /// A shelf somebody shared, and an answer under one.
+    case shelf
+    case shelfReply = "shelf_reply"
 }
 
 enum ReportReason: String, CaseIterable, Identifiable {
