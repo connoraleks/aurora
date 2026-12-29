@@ -43,6 +43,7 @@ import live.bookworms.app.discover.NextReadModel
 import live.bookworms.app.discover.SeenSuggestions
 import live.bookworms.app.discover.SuggestionDoors
 import live.bookworms.app.discover.SuggestionParts
+import live.bookworms.app.discover.Tastes
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -86,7 +87,7 @@ class HomeScreenTest {
         val shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
         val actions = BookActions(service, shelf, notes) { "2026-12-29" }
-        val next = NextReadModel(service, SuggestionParts(shelf, Adding(service, shelf, actions), Dismissals(service, notes), SeenSuggestions(copies, ME), notes))
+        val next = NextReadModel(service, SuggestionParts(shelf, Adding(service, shelf, actions), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes))
         val start = GettingStarted(copies, ME)
         page.setContent {
             BookWormsTheme {

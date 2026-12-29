@@ -29,6 +29,7 @@ import live.bookworms.app.discover.Dismissals
 import live.bookworms.app.discover.SeenSuggestions
 import live.bookworms.app.discover.SuggestionDoors
 import live.bookworms.app.discover.SuggestionParts
+import live.bookworms.app.discover.Tastes
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -75,7 +76,7 @@ class AwardsPageTest {
         val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
         val shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
-        val parts = SuggestionParts(shelf, Adding(service, shelf, BookActions(service, shelf, notes)), Dismissals(service, notes), SeenSuggestions(copies, ME), notes)
+        val parts = SuggestionParts(shelf, Adding(service, shelf, BookActions(service, shelf, notes)), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes)
         val model = AwardModel(service, parts, "pulitzer", category, decade)
         put { AwardPage(model, "Pulitzer Prize", SuggestionDoors(books::add, {}, {}, {})) {} }
     }

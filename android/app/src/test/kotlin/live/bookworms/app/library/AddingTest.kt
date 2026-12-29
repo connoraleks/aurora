@@ -113,6 +113,37 @@ class AddingTest {
         until { shelf.byBook("cat-Piranesi") != null }
     }
 
+    @Test fun `when it fails after that page went away, a note says so`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            answer.await()
+            throw lost
+        }
+        val saga = ComicSeries("33", "Saga (2012)", kind = "issue")
+        val pages = listOf(async { adding.addSeries(saga, "want_to_read") }, async { adding.open(piranesi) { } })
+        until { service.asked.size == 2 }
+        pages.forEach { it.cancel() }
+        answer.complete(Unit)
+        until { adding.busy.value.isEmpty() }
+        until { notes.now.value != null }
+        assertEquals("Couldn't add that series. ${BookActions.OFFLINE}", notes.now.value?.text)
+    }
+
+    @Test fun `a book you went away from before it opened isn't spoken of`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            answer.await()
+            throw lost
+        }
+        val page = async { adding.open(piranesi) { } }
+        until { service.asked.isNotEmpty() }
+        page.cancel()
+        answer.complete(Unit)
+        until { adding.busy.value.isEmpty() }
+        delay(50)
+        assertNull(notes.now.value)
+    }
+
     @Test fun `when the answer gets lost your library is read before anything is said`() = opened {
         service.after = { if (it.startsWith("shelve")) throw lost }
         assertEquals(Outcome.Saved, adding.add(piranesi, "want_to_read"))

@@ -60,6 +60,23 @@ class BookActionsTest {
     private val lost = BackendError(null, "offline", "")
     private val broken = BackendError(500, "", "")
 
+    @Test fun `when it fails after the page that asked went away, a note says so`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("setStatus")) {
+                answer.await()
+                throw lost
+            }
+        }
+        val page = async { actions.setStatus(shown(), "want_to_read") }
+        until { asked("setStatus").isNotEmpty() }
+        page.cancel()
+        answer.complete(Unit)
+        until { notes.now.value != null }
+        assertEquals(BookActions.OFFLINE, notes.now.value?.text)
+        assertEquals("reading", shown().status)
+    }
+
     @Test fun `a status shows at once, is saved, and can be taken back`() = opened {
         val answer = CompletableDeferred<Unit>()
         service.before = { if (it.startsWith("setStatus")) answer.await() }

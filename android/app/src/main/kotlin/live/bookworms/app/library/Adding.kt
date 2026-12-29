@@ -3,7 +3,6 @@ package live.bookworms.app.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,7 +92,7 @@ class Adding(
     /** The id to open a book's page with. Null when there's none to be had, and then [say] tells why. */
     suspend fun open(book: FoundBook, say: (String) -> Unit): String? {
         var id: String? = null
-        val outcome = once(book.key) {
+        val outcome = once(book.key, told = false) {
             try {
                 id = inCatalog(book)
                 Outcome.Saved
@@ -147,16 +146,17 @@ class Adding(
         Outcome.Failed(e.forReader ?: "Couldn't add $title. ${BookActions.reason(e)}")
     }
 
-    private suspend fun once(key: String, work: suspend () -> Outcome): Outcome {
+    /** Without [told] nobody hears that it failed once the page that asked is gone. */
+    private suspend fun once(key: String, told: Boolean = true, work: suspend () -> Outcome): Outcome {
         if (key in working.value) return Outcome.Busy
         working.update { it + key }
-        return viewModelScope.async {
+        return viewModelScope.outlasting(actions.notes.takeIf { told }) {
             try {
                 work()
             } finally {
                 working.update { it - key }
             }
-        }.await()
+        }
     }
 }
 

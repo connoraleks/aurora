@@ -150,6 +150,22 @@ class SearchModelTest {
         assertEquals(listOf("All of circe"), titles)
     }
 
+    @Test fun `when the whole answer fails, what's known at once is still there`() {
+        model.look("emma", SearchScope.Books)
+        main.after(300)
+        val quick = CompletableDeferred<Unit>()
+        service.before = { if (it == "searchBooks circe quick") quick.await() else throw BackendError(503, "website", "") }
+        model.look("circe", SearchScope.Books)
+        main.after(300)
+        quick.complete(Unit)
+        assertEquals(listOf("Some of circe"), titles)
+        assertEquals(Looking.Failed, now.booksAre)
+        service.before = { throw BackendError(503, "website", "") }
+        model.look("dune", SearchScope.Books)
+        main.after(300)
+        assertEquals("Those of older words go", emptyList<String>() to Looking.Failed, titles to now.booksAre)
+    }
+
     @Test fun `each is asked for only where it shows, from as many letters as it takes`() {
         model.look("s", SearchScope.All)
         main.after(1_000)

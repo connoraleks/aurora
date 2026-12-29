@@ -3,6 +3,8 @@ package live.bookworms.app.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +34,20 @@ sealed interface Outcome {
 
     /** The same is being saved already, so this did nothing. */
     data object Busy : Outcome
+}
+
+/**
+ * What came of [work], which goes on when the page that asked for it goes away. If it fails then,
+ * [notes] say so, because that page can't.
+ */
+internal suspend fun CoroutineScope.outlasting(notes: Notes?, work: suspend () -> Outcome): Outcome {
+    val going = async { work() }
+    try {
+        return going.await()
+    } catch (left: CancellationException) {
+        if (notes != null) launch { (going.await() as? Outcome.Failed)?.let { notes.show(it.words) } }
+        throw left
+    }
 }
 
 /**
@@ -240,7 +256,7 @@ class BookActions(
         val again = shown == null || shelf.row(row.id)?.let { it == shown(it) } == true
         if (key in saving && again) return Outcome.Busy
         saving += key
-        return viewModelScope.async {
+        return viewModelScope.outlasting(notes) {
             val pending = shown?.let { shelf.show(row.id, it) }
             try {
                 turns.getOrPut(row.id) { Mutex() }.withLock {
@@ -253,7 +269,7 @@ class BookActions(
                 pending?.let(shelf::drop)
                 saving -= key
             }
-        }.await()
+        }
     }
 
     /** Asks the database. When the answer gets lost, what it has now decides: [done] looks at the copy. */
@@ -295,7 +311,7 @@ class BookActions(
     suspend fun saveChapters(bookId: String, kind: ChapterKind, lines: String, pages: Int?, length: String?, count: (Int) -> Unit): Outcome =
         chapters(bookId, { it.forReader ?: "Couldn't save the chapters. Try again.".unlessOffline(it) }) { count(backend.saveChapters(bookId, kind, lines, pages, length)) }
 
-    private suspend fun chapters(bookId: String, words: (BackendError) -> String, ask: suspend () -> Unit): Outcome = viewModelScope.async {
+    private suspend fun chapters(bookId: String, words: (BackendError) -> String, ask: suspend () -> Unit): Outcome = viewModelScope.outlasting(notes) {
         try {
             ask()
             shelf.chaptersChanged(bookId)
@@ -303,7 +319,7 @@ class BookActions(
         } catch (e: BackendError) {
             Outcome.Failed(words(e))
         }
-    }.await()
+    }
 
     // Undo and the finish moment
 

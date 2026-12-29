@@ -1,6 +1,5 @@
 package live.bookworms.app.importing
 
-import androidx.compose.foundation.layout.size
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay

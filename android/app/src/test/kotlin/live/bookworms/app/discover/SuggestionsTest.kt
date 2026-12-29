@@ -49,7 +49,7 @@ class SuggestionsTest {
     private val notes = Notes()
     private val adding by lazy { main.kept(Adding(service, shelf, main.kept(BookActions(service, shelf, notes, today = { "2026-12-29" })), today = { "2026-12-29" })) }
     private val dismissals by lazy { main.kept(Dismissals(service, notes)) }
-    private val parts by lazy { SuggestionParts(shelf, adding, dismissals, SeenSuggestions(copies, ME), notes) }
+    private val parts by lazy { SuggestionParts(shelf, adding, dismissals, main.kept(Tastes(service, notes)), SeenSuggestions(copies, ME), notes) }
     private var minutes = 0L
     private fun discover(genre: String? = null) = main.kept(DiscoverModel(service, parts, genre) { minutes * 60_000 })
     private val model by lazy { discover() }
@@ -110,6 +110,27 @@ class SuggestionsTest {
         assertEquals(Outcome.Failed("Couldn't save. ${BookActions.OFFLINE}"), list.dismiss(one("A"), Dismissal.NotNow))
         assertEquals(everything, shown)
         assertNull(notes.now.value)
+    }
+
+    @Test fun `and it says so when the page has gone`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("dismiss")) {
+                answer.await()
+                throw BackendError(null, "offline", "")
+            }
+        }
+        val page = async { list.dismiss(one("A"), Dismissal.NotNow) }
+        until { service.asked.any { it.startsWith("dismiss") } }
+        page.cancel()
+        answer.complete(Unit)
+        until { notes.now.value != null }
+        assertEquals("Couldn't save. ${BookActions.OFFLINE}", notes.now.value?.text)
+    }
+
+    @Test fun `a suggestion's own page count goes along when its book has none`() = opened {
+        adding.add(Suggestion("K", null, FoundBook("Kelp"), "Because", pages = 210).found, "want_to_read")
+        assertTrue("shelve cat-Kelp want_to_read 210" in service.asked)
     }
 
     @Test fun `an Undo that didn't get through says so`() = opened {
@@ -209,16 +230,26 @@ class SuggestionsTest {
         until { list.now.value.rows != null }
         assertNull("Saving over them would wipe them", model.taste.value)
         assertEquals("fantasy", model.genres(null).first())
-        assertFalse(model.askTaste())
+        assertNull(model.askTaste())
         service.before = {}
-        assertTrue(model.askTaste())
-        assertEquals(listOf("poetry"), model.taste.value?.genres)
+        assertEquals(listOf("poetry"), model.askTaste()?.genres)
     }
 
     @Test fun `a row or a book that comes twice stands there once`() = opened {
         service.rows = listOf(SuggestionRow("x", "Because you loved It", items = listOf(pick("A"), pick("A"), pick("C"))), SuggestionRow("x", "Because you loved It", items = listOf(pick("B"))), SuggestionRow("x", "Because you loved Emma", items = listOf(pick("B"))))
         list.load().join()
         until { list.now.value.rows.orEmpty().map { row -> row.items.map { it.key } } == listOf(listOf("A", "C"), listOf("B")) }
+    }
+
+    @Test fun `answers saved on one Discover page count on every other`() = opened {
+        val other = discover("horror")
+        other.shown()
+        until { other.list.now.value.rows != null }
+        service.asked.clear()
+        val mine = Taste(genres = listOf("poetry"))
+        assertEquals(Outcome.Saved, other.saveTaste(mine))
+        until { "discover" in service.asked && "discover horror" in service.asked }
+        assertEquals(mine, model.taste.value)
     }
 
     @Test fun `your taste is saved, and then it asks anew`() = opened {

@@ -87,7 +87,7 @@ class DiscoverPageTest {
     private val parts by lazy {
         val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
         val shelf = ShelfModel(service, copies, ME)
-        SuggestionParts(shelf, Adding(service, shelf, BookActions(service, shelf, notes)), Dismissals(service, notes), SeenSuggestions(copies, ME), notes)
+        SuggestionParts(shelf, Adding(service, shelf, BookActions(service, shelf, notes)), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes)
     }
 
     private fun put(content: @Composable () -> Unit) {
@@ -253,7 +253,7 @@ class DiscoverPageTest {
         var asks = 0
         val model = DiscoverModel(service, parts)
         service.before = { if (it == "pickVote") throw BackendError(500, "", "") }
-        val votes = PickVoteModel(service)
+        val votes = PickVoteModel(service, notes)
         put { DiscoverPage(model, doors, null, votes = votes) { asks++ } }
         appears("Picked for you")
         button("Ask friends").assertDoesNotExist()
@@ -281,6 +281,7 @@ class DiscoverPageTest {
         show()
         appears("Picked for you")
         button("Tune your picks").performClick()
+        appears("Genres you love")
         val horror = page.onAllNodes(hasClickAction() and hasText("Horror"))
         horror[0].assertIsSelected()
         horror[1].performScrollTo().performClick().assertIsSelected()
@@ -298,6 +299,19 @@ class DiscoverPageTest {
         goes("Genres you love")
         assertEquals(Taste(avoid = listOf("poetry", "horror"), maxPages = 300, loved = listOf(FoundBook("Dune", authors = listOf("Frank Herbert"), openLibraryId = "d"))), service.taste)
         assertEquals(2, service.asked.count { it == "discover" })
+    }
+
+    @Test fun `answers changed elsewhere are the ones you go on from`() {
+        service.taste = Taste(genres = listOf("horror"))
+        show()
+        appears("Picked for you")
+        service.taste = Taste(genres = listOf("poetry"))
+        button("Tune your picks").performClick()
+        appears("Genres you love")
+        page.onAllNodes(hasClickAction() and hasText("Horror"))[0].assertIsNotSelected().performScrollTo().performClick()
+        button("Save").performClick()
+        goes("Genres you love")
+        assertEquals(listOf("poetry", "horror"), service.taste.genres)
     }
 
     @Test fun `answers that didn't come are asked for before they're changed`() {

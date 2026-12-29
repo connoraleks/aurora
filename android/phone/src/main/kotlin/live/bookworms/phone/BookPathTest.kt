@@ -87,7 +87,8 @@ class BookPathTest : PhoneTest() {
         )) {
             withPicture(picture) {
                 phone.tap("Fill in from a screenshot")
-                phone.sees(PHOTO, within = 30_000).click()
+                phone.sees(PHOTO, within = 30_000)
+                phone.tap(PHOTO)
                 phone.sees(By.text(says), within = 35_000)
             }
         }

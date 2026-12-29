@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,6 +27,7 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.outlasting
 import live.bookworms.rules.Dismissal
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Suggestion
@@ -48,7 +48,7 @@ data class SuggestionsNow(
 )
 
 /** What every list of suggestions works with. */
-class SuggestionParts(val shelf: ShelfModel, val adding: Adding, val dismissals: Dismissals, val seen: SeenSuggestions, val notes: Notes)
+class SuggestionParts(val shelf: ShelfModel, val adding: Adding, val dismissals: Dismissals, val tastes: Tastes, val seen: SeenSuggestions, val notes: Notes)
 
 /** The books you turned down, on whichever page. It goes on when that page is gone, and so does its Undo. */
 class Dismissals(private val backend: Backend, private val notes: Notes) : ViewModel() {
@@ -57,7 +57,7 @@ class Dismissals(private val backend: Backend, private val notes: Notes) : ViewM
 
     suspend fun dismiss(item: Suggestion, why: Dismissal): Outcome {
         keys.update { it + item.key }
-        return viewModelScope.async {
+        return viewModelScope.outlasting(notes) {
             try {
                 backend.dismiss(item, why)
                 notes.show(why.note(item.pageCount, item.candidate.authors.firstOrNull())) { bringBack(item.key) }
@@ -66,7 +66,7 @@ class Dismissals(private val backend: Backend, private val notes: Notes) : ViewM
                 keys.update { it - item.key }
                 Outcome.Failed("Couldn't save. ${BookActions.reason(e)}")
             }
-        }.await()
+        }
     }
 
     private fun bringBack(key: String) {
@@ -182,4 +182,4 @@ class Suggestions(private val scope: CoroutineScope, private val parts: Suggesti
 }
 
 /** The book, by its place in the catalog when it has one. */
-val Suggestion.found: FoundBook get() = if (bookId == null) candidate else candidate.copy(bookId = bookId)
+val Suggestion.found: FoundBook get() = candidate.copy(bookId = bookId ?: candidate.bookId, pageCount = candidate.pageCount ?: pages)

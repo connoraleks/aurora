@@ -73,6 +73,7 @@ import live.bookworms.app.discover.NextReadModel
 import live.bookworms.app.discover.SeenSuggestions
 import live.bookworms.app.discover.SuggestionDoors
 import live.bookworms.app.discover.SuggestionParts
+import live.bookworms.app.discover.Tastes
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.home.GettingStarted
@@ -117,9 +118,10 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
     val adding = viewModel(account) { Adding(backend, shelf, actions) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
-    val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, SeenSuggestions(copies, account.userId), actions.notes) }
+    val tastes = viewModel(account) { Tastes(backend, actions.notes) }
+    val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes) }
     val discover = viewModel(account) { DiscoverModel(backend, parts) }
-    val vote = viewModel(account) { PickVoteModel(backend) }
+    val vote = viewModel(account) { PickVoteModel(backend, actions.notes) }
     val nextRead = viewModel(account) { NextReadModel(backend, parts) }
     val gettingStarted = viewModel(account) { GettingStarted(copies, account.userId) }
     val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }

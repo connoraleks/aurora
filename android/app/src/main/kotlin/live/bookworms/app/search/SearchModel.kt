@@ -100,7 +100,7 @@ class SearchModel(private val backend: Backend, private val copies: SavedCopies,
     }
 
     private suspend fun books(query: String) = coroutineScope {
-        // What's known at once shows first, and the whole answer replaces it.
+        // What's known at once shows first, and the whole answer replaces it. Without one it stays.
         val quick = launch(start = CoroutineStart.UNDISPATCHED) {
             val some = try {
                 backend.searchBooks(query, quick = true)
@@ -114,8 +114,8 @@ class SearchModel(private val backend: Backend, private val copies: SavedCopies,
         } catch (_: BackendError) {
             null
         }
-        quick.cancel()
-        now.update { if (all == null) it.copy(books = emptyList(), booksAre = Looking.Failed) else it.copy(books = all, booksAre = Looking.Done) }
+        if (all == null) quick.join() else quick.cancel()
+        now.update { if (all == null) it.copy(booksAre = Looking.Failed) else it.copy(books = all, booksAre = Looking.Done) }
     }
 
     private suspend fun authors(query: String) = try {

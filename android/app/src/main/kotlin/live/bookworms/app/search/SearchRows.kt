@@ -72,7 +72,8 @@ internal fun CatalogLine(book: FoundBook, moves: CatalogMoves) = BoxWithConstrai
     val roomy = maxWidth >= 420.dp * LocalDensity.current.fontScale
     val copy = moves.copy(book)
     val status = copy?.status ?: "want_to_read"
-    val added = book.key in moves.added
+    // Unless you took it out again.
+    val added = book.key in moves.added && copy != null
     val asks = added && status == "want_to_read"
     val busy = book.key in moves.busy
     val line = @Composable { modifier: Modifier ->

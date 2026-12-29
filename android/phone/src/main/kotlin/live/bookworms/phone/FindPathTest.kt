@@ -32,12 +32,14 @@ class FindPathTest : PhoneTest() {
         phone.tap("Library")
         phone.reaches(By.desc("The Salt Road by Idris Okonjo, 0%"))
         phone.tap(By.desc("Search"))
+        phone.tap("All") // It still looks for books only.
         phone.fill("Search", "goodreads")
-        phone.tap("Import your books")
+        phone.tap("Import from Goodreads and more")
         withExport {
             phone.tap("Choose Goodreads file")
             // Android's own list of files.
-            phone.sees(By.text(EXPORT), within = 30_000).click()
+            phone.sees(By.text(EXPORT), within = 30_000)
+            phone.tap(By.text(EXPORT))
             phone.sees(By.text("3 books in your Goodreads export"), within = 30_000)
         }
         phone.tap("Import 3 books")

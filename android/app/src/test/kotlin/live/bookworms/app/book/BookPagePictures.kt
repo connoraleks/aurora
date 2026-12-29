@@ -143,6 +143,15 @@ class BookPagePictures {
         draw("book-copies", "Get a copy") { onNode(hasText("hoopla") or hasContentDescription("hoopla", substring = true)).performScrollTo() }
     }
 
+    @Test fun `one you read before you added it`() {
+        have("want_to_read", 0.0)
+        service.books = emptyList()
+        draw("already-read", "Already read") {
+            onNode(hasText("Already read")).performSemanticsAction(SemanticsActions.OnClick)
+            waitUntilExactlyOneExists(hasText("Your rating (optional)"), 5_000)
+        }
+    }
+
     // What you make of it
 
     private fun rated() = have("finished", 100.0) {

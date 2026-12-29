@@ -1,6 +1,5 @@
 package live.bookworms.app.search
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

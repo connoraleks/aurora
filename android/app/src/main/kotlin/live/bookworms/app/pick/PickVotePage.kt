@@ -110,7 +110,7 @@ fun PickVotePage(model: PickVoteModel, shelf: ShelfModel, open: (bookId: String)
                 if (vote != null) Standing(vote, saving, model, open) { problem = it }
                 if (state.open == null) {
                     if (vote != null) Text("Ask again", Modifier.padding(top = 8.dp).semantics { heading() }, style = Theme.display(22))
-                    Asking(shelf, first = vote == null, picked, { picked = it }, saving.busy) { hours -> saving.run { model.start(picked, hours) } }
+                    Asking(shelf, first = vote == null, picked, { picked = it }, saving.busy) { books, hours -> saving.run { model.start(books, hours) } }
                 }
             }
             state.failed -> EmptyNote("Votes aren't available right now", "Check your connection, or try again in a few minutes.") { SmallPill("Try again", { scope.launch { model.load() } }) }
@@ -129,7 +129,7 @@ private fun ShownVote(model: PickVoteModel) {
 
 /** The books to put up, how long friends have, and what the link will show. */
 @Composable
-private fun Asking(shelf: ShelfModel, first: Boolean, picked: List<String>, pick: (List<String>) -> Unit, busy: Boolean, start: (hours: Int) -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
+private fun Asking(shelf: ShelfModel, first: Boolean, picked: List<String>, pick: (List<String>) -> Unit, busy: Boolean, start: (books: List<String>, hours: Int) -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
     var hours by rememberSaveable { mutableIntStateOf(PickVotes.DEFAULT_HOURS) }
     var picking by rememberSaveable { mutableStateOf(false) }
     val books by shelf.books.collectAsStateWithLifecycle()
@@ -155,7 +155,7 @@ private fun Asking(shelf: ShelfModel, first: Boolean, picked: List<String>, pick
             Segments("How long friends have", PickVotes.LENGTHS, PickVotes.LENGTHS.first { it.first == hours }, { it.second }) { hours = it.first }
         }
         val enough = chosen.size >= PickVotes.MIN
-        PillButton(if (enough) "Get the link" else "Pick at least ${PickVotes.MIN} books", { start(hours) }, Modifier.fillMaxWidth(), enabled = enough, working = busy)
+        PillButton(if (enough) "Get the link" else "Pick at least ${PickVotes.MIN} books", { start(chosen.map { it.bookId }, hours) }, Modifier.fillMaxWidth(), enabled = enough, working = busy)
         Hint(PickVotes.NOTE)
     }
     if (picking) LibraryPicker("Pick a book", shelf, except = picked.toSet(), { pick((chosen.map { it.bookId } + it.bookId).take(PickVotes.MAX)) }) { picking = false }

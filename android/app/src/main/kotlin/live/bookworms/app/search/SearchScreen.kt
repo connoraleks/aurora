@@ -142,7 +142,13 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
     LaunchedEffect(shelf, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.load() } }
     LaunchedEffect(model) { snapshotFlow { text.text.toString() to scope }.collect { (words, where) -> model.look(words, where) } }
     // Results for other words, or of another kind, start at their top.
-    LaunchedEffect(text.text.toString(), scope) { page.scrollTo(0) }
+    var atTopFor by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(text.text.toString(), scope) {
+        val now = "$scope ${text.text}"
+        if (now == atTopFor) return@LaunchedEffect // You're back from one of them.
+        atTopFor = now
+        page.scrollTo(0)
+    }
     LaunchedEffect(page.isScrollInProgress) { if (page.isScrollInProgress) away.clearFocus() }
     val seen = remember { intArrayOf(toTop) }
     LaunchedEffect(toTop) {
@@ -295,7 +301,7 @@ private fun Results(
             val some = fresh.take(if (all) BOOKS_IN_ALL else ALONE)
             if (some.isEmpty()) {
                 when (found.booksAre) {
-                    Looking.Failed -> Hint("Book search isn't responding. Try again in a moment.")
+                    Looking.Failed -> {}
                     Looking.Done -> Hint("No books match. Try fewer words.")
                     else -> Waiting("Looking for books")
                 }
@@ -304,6 +310,7 @@ private fun Results(
                 if (all && fresh.size > some.size) CardAction("More books") { go(SearchScope.Books) }
                 GoogleCredit(some)
             }
+            if (found.booksAre == Looking.Failed) Hint("Book search isn't responding. Try again in a moment.")
             if (found.booksAre == Looking.Done || found.booksAre == Looking.Failed) ByHand(byHand)
         }
     }

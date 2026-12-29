@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlin.time.Duration.Companion.hours
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +13,9 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.PickVote
 import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
+import live.bookworms.app.library.outlasting
 
 data class VoteNow(
     /** Your latest vote, open or over. */
@@ -28,7 +29,7 @@ data class VoteNow(
 }
 
 /** The vote on what you read next, for the page that asks for one and for where Discover offers it. */
-class PickVoteModel(private val backend: Backend) : ViewModel() {
+class PickVoteModel(private val backend: Backend, private val notes: Notes) : ViewModel() {
     private val now = MutableStateFlow(VoteNow())
     val state: StateFlow<VoteNow> = now.asStateFlow()
 
@@ -51,7 +52,7 @@ class PickVoteModel(private val backend: Backend) : ViewModel() {
     suspend fun delete(code: String): Outcome = change("Couldn't delete your vote.", { vote?.code != code }) { backend.deletePickVote(code) }
 
     /** After an answer that got lost, what's there now says whether it's [done]. It goes on when the page goes away. */
-    private suspend fun change(failed: String, done: VoteNow.() -> Boolean, work: suspend () -> Unit): Outcome = viewModelScope.async {
+    private suspend fun change(failed: String, done: VoteNow.() -> Boolean, work: suspend () -> Unit): Outcome = viewModelScope.outlasting(notes) {
         try {
             work()
             load()
@@ -59,5 +60,5 @@ class PickVoteModel(private val backend: Backend) : ViewModel() {
         } catch (e: BackendError) {
             if (load() && e.isUnsure && now.value.done()) Outcome.Saved else Outcome.Failed(e.forReader ?: "$failed ${BookActions.reason(e)}")
         }
-    }.await()
+    }
 }

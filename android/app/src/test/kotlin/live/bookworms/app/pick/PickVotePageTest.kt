@@ -20,9 +20,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import java.io.File
-import java.time.Instant
 import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.launch
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -30,6 +32,7 @@ import live.bookworms.app.data.PickVote
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.LocalPageRoom
@@ -56,6 +59,7 @@ class PickVotePageTest {
         private = setOf("Diary")
     }
     private val opened = mutableListOf<String>()
+    private lateinit var shelf: ShelfModel
 
     private fun running(closed: Boolean = false, vararg votes: Int) = PickVote(
         "k3m9x2ab", "Sam", Instant.now().plus(Duration.ofHours(71)).toString(), closed, votes.sum(),
@@ -63,8 +67,8 @@ class PickVotePageTest {
     )
 
     private fun show() {
-        val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
-        val model = PickVoteModel(service)
+        shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
+        val model = PickVoteModel(service, Notes())
         page.setContent { BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { PickVotePage(model, shelf, opened::add) {} } } }
         page.waitForIdle()
     }
@@ -204,6 +208,18 @@ class PickVotePageTest {
         button("OK").performClick()
         page.onNodeWithContentDescription("Remove Salt").assertExists()
         button("Get the link").assertIsEnabled()
+    }
+
+    @Test fun `one that left your library since isn't put up`() {
+        show()
+        appears("Add a book")
+        for (title in listOf("Salt", "Harbor", "Reef")) add(title)
+        service.books = service.books.filter { it.book.title != "Harbor" }
+        page.activity.lifecycleScope.launch { shelf.refresh() }
+        goes("Remove Harbor")
+        button("Get the link").performScrollTo().performClick()
+        appears("Your vote is open")
+        assertTrue(service.asked.any { it.startsWith("startPickVote [book-Salt, book-Reef]") })
     }
 
     @Test fun `votes that can't be asked for`() {

@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import live.bookworms.app.R
@@ -59,17 +58,17 @@ private val lengths = listOf(null, 300, 450, 600)
 
 private fun lengthLabel(pages: Int?) = if (pages == null) "Any length" else "Up to $pages pages"
 
-/** Your answers, once they came. What's shown before that would be saved over them. */
+/** Your answers, asked for each time: they may be others by now, and what's shown is saved over them. */
 @Composable
 internal fun TuneSheet(model: DiscoverModel, close: () -> Unit) {
-    val taste by model.taste.collectAsStateWithLifecycle()
-    val start = remember(taste != null) { taste }
-    if (start != null) return Answers(start, model, close)
+    var start by rememberSaveable(stateSaver = keptAsText<Taste?>()) { mutableStateOf(null) }
+    start?.let { return Answers(it, model, close) }
     var tries by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(tries) {
         failed = false
-        failed = !model.askTaste()
+        start = model.askTaste()
+        failed = start == null
     }
     AppSheet(TITLE, close, way = "Close") {
         if (failed) {

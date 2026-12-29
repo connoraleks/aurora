@@ -2,10 +2,13 @@ package live.bookworms.app.search
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -16,6 +19,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,7 +27,9 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.lifecycleScope
 import java.io.File
+import kotlinx.coroutines.launch
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
@@ -72,16 +78,19 @@ class SearchScreenTest {
     private val saga = ComicSeries("33", "Saga (2012)", "Image Comics", 2012, null, 72, "issue")
     private val issue = ComicIssue("7", "33", "Saga (2012)", "12", 12.0, "Saga (2012) #12", storeDate = "2013-04-10", kind = "issue")
     private val notes = Notes()
+    private lateinit var shelf: ShelfModel
+    private lateinit var actions: BookActions
     private val opened = mutableListOf<Any>()
     private val toTop = mutableIntStateOf(0)
     private val ready = mutableStateOf(false)
 
-    private fun show() {
+    private fun show(put: (@Composable () -> Unit) -> Unit = page::setContent) {
         val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
-        val shelf = ShelfModel(service, copies, ME)
-        val adding = Adding(service, shelf, BookActions(service, shelf, notes) { "2026-12-29" }) { "2026-12-29" }
+        shelf = ShelfModel(service, copies, ME)
+        actions = BookActions(service, shelf, notes) { "2026-12-29" }
+        val adding = Adding(service, shelf, actions) { "2026-12-29" }
         val model = SearchModel(service, copies, ME)
-        page.setContent {
+        put {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp())) {
                     SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add), toTop.intValue, ready.value) { ready.value = false }
@@ -177,6 +186,33 @@ class SearchScreenTest {
         assertEquals("reading", service.books.first().status)
     }
 
+    @Test fun `one you take out of your library again can be added again`() {
+        show()
+        type("saga", waitFor = "Saga Land")
+        named("Want to read Saga Land").inView().performClick()
+        appears("Added to Want to read")
+        page.activity.lifecycleScope.launch { actions.remove(shelf.books.value!!.first { it.book.title == "Saga Land" }) }
+        goes("Added to Want to read")
+        named("Want to read Saga Land").inView().assertIsDisplayed()
+    }
+
+    @Test fun `back from a book you're where you were, and other words start at the top`() {
+        service.found = { q -> (1..12).map { FoundBook("$q number $it", authors = listOf("Ana Writer"), openLibraryId = "$q$it") } }
+        val phone = StateRestorationTester(page)
+        show(phone::setContent)
+        scope("Books")
+        type("saga", waitFor = "saga number 12")
+        page.onNodeWithText("saga number 12").performScrollTo()
+        fun place() = page.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val before = place()
+        assertTrue(before > 0f)
+        phone.emulateSavedInstanceStateRestore()
+        appears("saga number 12")
+        assertEquals(before, place())
+        type("s", waitFor = "sagas number 12")
+        assertEquals(0f, place())
+    }
+
     @Test fun `a book that couldn't be added says why, and its button stays`() {
         service.before = { if (it.startsWith("shelve")) throw BackendError(503, "down", "") }
         show()
@@ -252,6 +288,14 @@ class SearchScreenTest {
         button("Search comics for “saga”").inView().performClick()
         appears("Saga (2012)")
         button("Comics").assertIsSelected()
+    }
+
+    @Test fun `when the catalog doesn't answer, the books known at once stay above that line`() {
+        service.foundAtOnce = service.found
+        service.before = { if (it == "searchBooks saga") throw BackendError(503, "website", "") }
+        show()
+        type("saga", waitFor = "Book search isn't responding. Try again in a moment.")
+        says("Saga Land")
     }
 
     @Test fun `the app's own pages are there too`() {
