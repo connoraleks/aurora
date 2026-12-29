@@ -71,7 +71,7 @@ export const ROOM_WORDS = {
   shelf: "Shelf",
   keepsakes: "Keepsakes",
   notEarned: "You can only set out keepsakes you've earned.",
-  decorateIntro: "The club's shelf, with the book it finished last and a keepsake at each end. The page's color is under Club look.",
+  decorateIntro: "The club's shelf, with the book it finished last and a keepsake at each end. The page's color is picked below it.",
   keepsakesHint: "Up to two. Every room has the candle and the plant; the rest are ones you've earned for your own shelves.",
   /** Before the title of the book it finished last, under the shelf. */
   finished: "The club finished",

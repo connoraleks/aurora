@@ -13,7 +13,7 @@ export default {
     },
     {
       title: "Pick a color for your club",
-      how: "The owner and admins choose any color for the club's page in Club settings, under Club look. The emblem keeps its own ink.",
+      how: "The owner and admins choose any color for the club's page in Club settings. The emblem keeps its own ink.",
       icon: "sparkles",
       feature: "club-room",
     },

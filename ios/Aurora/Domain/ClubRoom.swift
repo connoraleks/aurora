@@ -255,7 +255,7 @@ enum RoomWords {
     static let shelf = "Shelf"
     static let keepsakes = "Keepsakes"
     static let notEarned = "You can only set out keepsakes you've earned."
-    static let decorateIntro = "The club's shelf, with the book it finished last and a keepsake at each end. The page's color is under Club look."
+    static let decorateIntro = "The club's shelf, with the book it finished last and a keepsake at each end. The page's color is picked below it."
     static let keepsakesHint = "Up to two. Every room has the candle and the plant; the rest are ones you've earned for your own shelves."
     /// Before the title of the book it finished last, under the shelf.
     static let finished = "The club finished"
