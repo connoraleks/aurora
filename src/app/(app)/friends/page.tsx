@@ -5,6 +5,7 @@ import { CheerButtons } from "@/components/cheer-buttons";
 import { CheerFeedRow } from "@/components/cheer-feed-row";
 import { CheerFocus } from "@/components/cheer-focus";
 import { ReviewFeedRow } from "@/components/review-feed-row";
+import { ShelfFeedRow } from "@/components/shelf-feed-row";
 import { PersonRow } from "@/components/person-row";
 import { YourBooksBackdrop } from "@/components/your-books-backdrop";
 import { FriendsBar } from "@/components/friends-bar";
@@ -43,6 +44,7 @@ import { getFriendInbox } from "@/lib/friend-notes";
 import { markSeen } from "@/lib/notifications";
 import { preload } from "@/lib/preload";
 import { getQuoteFeed } from "@/lib/quotes";
+import { getShelfFeed } from "@/lib/shelves";
 import { getViewer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { respondFriendAction } from "./actions";
@@ -95,7 +97,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   preload(own);
   const overview = await getFriendsOverview();
   const friendIds = overview.friends.map((f) => f.id);
-  const [[viewer, inbox, me, cheers, league, duels, lending, borrowing, friendsLending, timeZone], activity, readingNow, lastActive, achievements, quotes, reviews] = await Promise.all([
+  const [[viewer, inbox, me, cheers, league, duels, lending, borrowing, friendsLending, timeZone], activity, readingNow, lastActive, achievements, quotes, reviews, shelves] = await Promise.all([
     own,
     getFriendActivity(friendIds),
     getReadingNow(friendIds),
@@ -103,16 +105,18 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     getAchievementFeed(overview.friends),
     getQuoteFeed(friendIds),
     getReviewFeed(friendIds),
+    getShelfFeed(friendIds),
   ]);
   const myLeague = league.rows.find((r) => r.user_id === viewer?.id);
   const duelInvites = duels.filter((d) => d.status === "pending" && d.opponent_id === viewer?.id).length;
   const duelsRunning = duels.filter((d) => d.status === "active").length;
-  // Friends' progress, the books they finished, rated or reviewed, new achievements and saved
-  // quotes, and their cheers on yours, in one timeline, newest first. A finish shows once, as
-  // the card friends can answer.
+  // Friends' progress, the books they finished, rated or reviewed, the shelves they shared, new
+  // achievements and saved quotes, and their cheers on yours, in one timeline, newest first. A
+  // finish shows once, as the card friends can answer.
   const feed = [
     ...withoutCardFinishes(activity, reviews).map((a) => ({ kind: "progress" as const, at: a.created_at, a })),
     ...reviews.map((card) => ({ kind: "review" as const, at: card.at, card })),
+    ...shelves.flatMap((shelf) => (shelf.shared_at ? [{ kind: "shelf" as const, at: shelf.shared_at, shelf }] : [])),
     ...achievements.map((item) => ({ kind: "achievement" as const, at: item.earned_at, item })),
     ...quotes.map((q) => ({ kind: "quotes" as const, at: q.created_at, q })),
     ...groupCheers(cheers).map((g) => ({ kind: "cheers" as const, at: g.latest.created_at, g })),
@@ -133,6 +137,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     ...activity.map((a) => a.book),
     ...quotes.map((q) => q.book),
     ...reviews.map((r) => r.book),
+    ...shelves.flatMap((s) => s.books.map((b) => b.book)),
   ]);
   const shown = feed.slice(0, FEED_SHOWN);
   const more = feed.slice(FEED_SHOWN);
@@ -151,6 +156,9 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
           time={when.format(new Date(entry.at))}
         />
       );
+    }
+    if (entry.kind === "shelf") {
+      return <ShelfFeedRow key={`s${entry.shelf.id}`} shelf={entry.shelf} viewerId={viewer?.id ?? null} filterProfanity={me?.filter_profanity ?? true} time={when.format(new Date(entry.at))} />;
     }
     if (entry.kind === "achievement") {
       return (
@@ -265,7 +273,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
           <SectionCard id="activity" title="Activity" aside={feed.length > 0 ? <span className="text-xs text-ink-faint">Newest first</span> : null}>
             <CheerFocus />
             {feed.length === 0 ? (
-              <EmptyState title="Quiet for now">When friends log progress, finish or review a book, save a quote or cheer you on, it shows up here.</EmptyState>
+              <EmptyState title="Quiet for now">When friends log progress, finish or review a book, share a shelf, save a quote or cheer you on, it shows up here.</EmptyState>
             ) : (
               <>
                 <ul className="-my-3 flex flex-col divide-y divide-line">{shown.map(feedRow)}</ul>

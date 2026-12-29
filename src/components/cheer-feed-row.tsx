@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ACHIEVEMENTS } from "@/domain/achievements";
 import { reviewPart } from "@/domain/reviews";
+import { shelfPath } from "@/domain/shelves";
 import { CHEER_EMOJI, cheerNames, cheerPlace, type CheerGroup } from "@/domain/social";
 import type { CheerReceived } from "@/lib/data";
 import { AchievementStamp } from "./achievement-stamp";
@@ -9,7 +10,7 @@ import { BookMenu } from "@/components/book-menu";
 import { firstName } from "@/domain/words";
 
 /**
- * "Gavin and Ana cheered your progress in Dune" (or "your review of Dune") in Social's Friend
+ * "Gavin and Ana cheered your progress in Dune" (or "your review of Dune", "your shelf Cozy fantasy") in Social's Friend
  * activity, one row per thing cheered, with the kinds given and when. Home's cheers line and the cheer notifications lead
  * here (/friends#activity). Same as CheerActivityRow in the iPhone app.
  */
@@ -43,7 +44,7 @@ export function CheerFeedRow({
         </BookMenu>
       ) : (
         <span className="grid w-10 shrink-0 place-items-center" aria-hidden>
-          <AchievementStamp glyph={achievement?.glyph ?? "✦"} tone="gold" size={32} />
+          {c.shelf ? <ShelfGlyph /> : <AchievementStamp glyph={achievement?.glyph ?? "✦"} tone="gold" size={32} />}
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -70,6 +71,13 @@ export function CheerFeedRow({
                 {book.title}
               </Link>
             </>
+          ) : c.shelf ? (
+            <>
+              <span className="text-ink-muted">shelf</span>{" "}
+              <Link href={shelfPath(c.shelf.id)} className="font-semibold text-ink hover:text-accent">
+                {c.shelf.name}
+              </Link>
+            </>
           ) : achievement ? (
             <>
               <Link
@@ -94,5 +102,14 @@ export function CheerFeedRow({
         </span>
       </span>
     </li>
+  );
+}
+
+/** Three spines on a board, where a cheered book's cover would stand. */
+function ShelfGlyph() {
+  return (
+    <svg viewBox="0 0 32 32" className="size-8 text-accent" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 26h22M9 22V8h4v14M13 22V6h4v16M19.5 22l-2.2-12.5 3.9-.7 2.2 12.5" />
+    </svg>
   );
 }

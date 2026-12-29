@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { usernameFromPath } from "@/domain/public-page";
+import { shelfIdFromPath } from "@/domain/shelves";
 import { bookIdFromPath } from "@/lib/link-preview";
 import { updateSession } from "@/lib/supabase/proxy";
 
@@ -12,6 +13,8 @@ const PUBLIC_PREFIXES = [
   "/card/",
   // A shared book link, and the app card chats show for it (src/app/book-card).
   "/book-card/",
+  // A shelf its owner opened to anyone with the link (src/app/shelf-card).
+  "/shelf-card/",
   // "Help me pick": friends vote from a link, account or not (src/app/pick).
   "/pick/",
   "/design",
@@ -36,14 +39,16 @@ export async function proxy(request: NextRequest) {
   const { response, userId } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
 
-  // Signed out, a reader's address shows their public page, or says it isn't open, and a book's
-  // address shows the book and how to join. The address bar keeps /people/<name>, the one printed
-  // on their library card, and /books/<id>, the one sent with a shared quote.
+  // Signed out, a reader's address shows their public page, or says it isn't open, a book's
+  // address shows the book and how to join, and a shelf's shows the shelf if its owner opened it
+  // to anyone with the link. The address bar keeps /people/<name>, the one printed on their
+  // library card, /books/<id>, the one sent with a shared quote, and /shelves/<id>.
   const person = usernameFromPath(pathname);
   const book = bookIdFromPath(pathname);
-  if (!userId && (person || book) && (request.method === "GET" || request.method === "HEAD")) {
+  const shelf = shelfIdFromPath(pathname);
+  if (!userId && (person || book || shelf) && (request.method === "GET" || request.method === "HEAD")) {
     const url = request.nextUrl.clone();
-    url.pathname = person ? `/card/${person}` : `/book-card/${book}`;
+    url.pathname = person ? `/card/${person}` : book ? `/book-card/${book}` : `/shelf-card/${shelf}`;
     const page = NextResponse.rewrite(url, { request });
     response.cookies.getAll().forEach((cookie) => page.cookies.set(cookie));
     return page;

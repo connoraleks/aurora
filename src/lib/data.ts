@@ -1261,6 +1261,8 @@ export interface CheerReceived {
   achievement: { id: number; key: string; level: number } | null;
   /** Set instead of event when the cheer is on a book you finished, rated or reviewed. */
   copy: { id: string; rating: number | null; review: string | null; book: Pick<BookRow, "id" | "title" | "authors" | "cover_url"> | null } | null;
+  /** Set instead of event when the cheer is on a shelf you shared. */
+  shelf: { id: string; name: string } | null;
 }
 
 /** Cheers other people gave your progress lately, newest first: Home's line, until you clear it. */
@@ -1440,7 +1442,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
 
 export interface ReportRow {
   id: string;
-  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message" | "review_reply";
+  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message" | "review_reply" | "shelf" | "shelf_reply";
   subject_id: string;
   reason: string;
   details: string | null;
@@ -1494,7 +1496,7 @@ export async function getClubReports(
 
 export interface OperatorReport {
   id: string;
-  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message" | "review_reply";
+  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message" | "review_reply" | "shelf" | "shelf_reply";
   subject_id: string;
   reason: string;
   details: string | null;

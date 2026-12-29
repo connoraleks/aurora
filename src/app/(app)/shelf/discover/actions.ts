@@ -7,7 +7,7 @@ import type { Saved } from "@/components/ui/save-form";
 import { dismissedNote } from "@/domain/discovery";
 import { GENRES } from "@/domain/genres";
 import { DIDNT_SAVE } from "@/domain/shelve";
-import { candidateSchema, upsertCandidate } from "@/lib/catalog-add";
+import { bookIdFromForm, candidateSchema } from "@/lib/catalog-add";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { trackUsage } from "@/lib/usage-stats";
 
@@ -15,17 +15,7 @@ const GENRE_SLUGS = GENRES.map((g) => g.slug) as [string, ...string[]];
 
 /** The catalog id for a suggestion: the one it came with, else found or created from its details. */
 async function bookIdFor(formData: FormData): Promise<string | null> {
-  const id = z.uuid().safeParse(formData.get("bookId"));
-  if (id.success) return id.data;
-  let json: unknown;
-  try {
-    json = JSON.parse(String(formData.get("candidate") ?? ""));
-  } catch {
-    return null;
-  }
-  const c = candidateSchema.safeParse(json);
-  if (!c.success) return null;
-  return upsertCandidate(await createClient(), c.data);
+  return bookIdFromForm(await createClient(), formData);
 }
 
 /** The pages that show suggestions, and the ones that show the shelf they go on. */

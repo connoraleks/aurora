@@ -392,6 +392,10 @@ export default async function HomePage() {
                 <>
                   your {reviewPart(c.copy)} of <span className="font-medium text-ink">{c.copy.book.title}</span>
                 </>
+              ) : c.shelf ? (
+                <>
+                  your shelf <span className="font-medium text-ink">{c.shelf.name}</span>
+                </>
               ) : c.achievement ? (
                 <>
                   your{" "}

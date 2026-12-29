@@ -3,14 +3,15 @@ import { CHEER_EMOJI, CHEER_LABEL, tallyCheers, type CheerRow } from "@/domain/s
 import { cn } from "@/lib/cn";
 
 /**
- * 👏 🔥 🎉 under a friend's progress, a new achievement, or a book they finished, rated or
- * reviewed (`copyId`). Tapping gives the cheer; tapping again takes it back. `readOnly` is
- * your own: the cheers you got, as counts.
+ * 👏 🔥 🎉 under a friend's progress, a new achievement, a book they finished, rated or
+ * reviewed (`copyId`), or a shelf they shared (`shelfId`). Tapping gives the cheer; tapping
+ * again takes it back. `readOnly` is your own: the cheers you got, as counts.
  */
 export function CheerButtons({
   eventId,
   achievementId,
   copyId,
+  shelfId,
   cheers,
   viewerId,
   readOnly = false,
@@ -18,6 +19,7 @@ export function CheerButtons({
   eventId?: number;
   achievementId?: number;
   copyId?: string;
+  shelfId?: string;
   cheers: CheerRow[];
   viewerId: string | null;
   readOnly?: boolean;
@@ -46,6 +48,7 @@ export function CheerButtons({
           {eventId !== undefined && <input type="hidden" name="eventId" value={eventId} />}
           {achievementId !== undefined && <input type="hidden" name="achievementId" value={achievementId} />}
           {copyId !== undefined && <input type="hidden" name="copyId" value={copyId} />}
+          {shelfId !== undefined && <input type="hidden" name="shelfId" value={shelfId} />}
           <input type="hidden" name="cheer" value={cheer} />
           <input type="hidden" name="on" value={mine ? "false" : "true"} />
           <button

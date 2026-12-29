@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { REVIEW_REPLY_MAX, replyError, type ReviewThread } from "@/domain/reviews";
+import { shelfPath } from "@/domain/shelves";
 import { CHEERS } from "@/domain/social";
 import { getReviewThread } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
@@ -79,7 +80,7 @@ export interface ReportState {
 }
 
 const reportSchema = z.object({
-  subjectType: z.enum(["user", "comment", "club", "meeting", "quote", "guestbook", "friend_note", "message", "review_reply"]),
+  subjectType: z.enum(["user", "comment", "club", "meeting", "quote", "guestbook", "friend_note", "message", "review_reply", "shelf", "shelf_reply"]),
   subjectId: z.uuid(),
   reason: z.enum(["spam", "harassment", "hate", "sexual", "spoilers", "piracy", "other"], "Pick a reason."),
   details: z
@@ -145,18 +146,26 @@ const cheerSchema = z
     eventId: z.coerce.number().int().positive().optional(),
     achievementId: z.coerce.number().int().positive().optional(),
     copyId: z.uuid().optional(),
+    shelfId: z.uuid().optional(),
     cheer: z.enum(CHEERS),
     on: z.enum(["true", "false"]),
   })
-  .refine((v) => [v.eventId, v.achievementId, v.copyId].filter((id) => id !== undefined).length === 1);
+  .refine((v) => [v.eventId, v.achievementId, v.copyId, v.shelfId].filter((id) => id !== undefined).length === 1);
 
 /**
- * Gives or takes back a cheer on a friend's progress, new achievement, or a book they
- * finished, rated or reviewed. The database decides whose you can cheer.
+ * Gives or takes back a cheer on a friend's progress, new achievement, a book they finished,
+ * rated or reviewed, or a shelf they shared. The database decides whose you can cheer.
  */
 export async function toggleCheerAction(formData: FormData) {
-  const { eventId, achievementId, copyId, cheer, on } = cheerSchema.parse(Object.fromEntries(formData));
-  const subject = copyId !== undefined ? { user_book_id: copyId } : eventId !== undefined ? { progress_event_id: eventId } : { user_achievement_id: achievementId! };
+  const { eventId, achievementId, copyId, shelfId, cheer, on } = cheerSchema.parse(Object.fromEntries(formData));
+  const subject =
+    copyId !== undefined
+      ? { user_book_id: copyId }
+      : shelfId !== undefined
+        ? { collection_id: shelfId }
+        : eventId !== undefined
+          ? { progress_event_id: eventId }
+          : { user_achievement_id: achievementId! };
   const supabase = await createClient();
   if (on === "true") {
     const { error } = await supabase.from("cheers").insert({ ...subject, emoji: cheer });
@@ -174,6 +183,7 @@ export async function toggleCheerAction(formData: FormData) {
   }
   refresh();
   if (copyId !== undefined) refreshReviews(copyId);
+  if (shelfId !== undefined) revalidatePath(shelfPath(shelfId));
 }
 
 /** A review's cheers and replies show in Activity, on its own page and on the book's. */
