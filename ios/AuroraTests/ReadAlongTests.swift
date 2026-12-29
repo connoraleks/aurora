@@ -475,8 +475,8 @@ final class ReadAlongTests: XCTestCase {
         let along = make(.listen)
         along.start()
         await settle()
-        ear.onEvent?(.unavailable("Listening doesn't know this book's language yet."))
-        XCTAssertEqual(along.phase, .stopped("Listening doesn't know this book's language yet."))
+        ear.onEvent?(.unavailable("This book looks to be in Russian, which Listening can't follow yet."))
+        XCTAssertEqual(along.phase, .stopped("This book looks to be in Russian, which Listening can't follow yet."))
         XCTAssertFalse(along.offersListening)
         XCTAssertFalse(ear.isOn)
     }
@@ -500,6 +500,15 @@ final class ReadAlongTests: XCTestCase {
         }
         // Too little text to tell.
         XCTAssertEqual(ReadAlongBook.language(saying: "fr", text: "Stoner"), "fr")
+    }
+
+    func testALanguageItCannotFollowIsNamed() {
+        for tag in ["ru", "ru-RU", "rus"] {
+            XCTAssertEqual(ReadAlongBook.cannotListen(in: tag), "This book looks to be in Russian, which Listening can't follow yet.")
+        }
+        for tag in [nil, "", "mul", "x-default", "english"] {
+            XCTAssertEqual(ReadAlongBook.cannotListen(in: tag), "Listening can't tell which language this book is in.", tag ?? "nil")
+        }
     }
 
     // MARK: Listening with the book closed

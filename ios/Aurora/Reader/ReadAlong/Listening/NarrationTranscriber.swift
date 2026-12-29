@@ -43,7 +43,7 @@ final class NarrationTranscriber: @unchecked Sendable {
             throw Unavailable(errorDescription: "Listening needs Apple's speech-to-text, which this device doesn't have.", isForGood: true)
         }
         guard let locale = await Self.locale(for: language) else {
-            throw Unavailable(errorDescription: "Listening doesn't know this book's language yet.", isForGood: true)
+            throw Unavailable(errorDescription: ReadAlongBook.cannotListen(in: language), isForGood: true)
         }
         let module = SpeechTranscriber(locale: locale, preset: .timeIndexedProgressiveTranscription)
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
