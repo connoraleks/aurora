@@ -10,7 +10,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import java.io.File
+import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -33,9 +35,9 @@ class LogPictures {
     private val book = row("The Lantern Keeper", percent = 41.0, author = "Mara Ellison", id = "c1").copy(format = "physical", totalPages = 272)
     private val chapters = ChapterLists(text = listOf(TextChapter("The Empty Boat", 0.0), TextChapter("What the Gulls Knew", 40.0), TextChapter("Winter Tide", 70.0)))
 
-    private fun draw(name: String, copy: ShelfRow, lists: ChapterLists = ChapterLists(), timed: Timed? = null, then: ComposeUiTest.() -> Unit = {}) =
+    private fun draw(name: String, copy: ShelfRow, lists: ChapterLists = ChapterLists(), timed: Timed? = null, found: List<AudibleEdition> = emptyList(), then: ComposeUiTest.() -> Unit = {}) =
         picture(name, until = hasText("Log progress"), then = then) {
-            val service = remember { FakeBackend() }
+            val service = remember { FakeBackend().apply { editions = found } }
             val actions = remember { BookActions(service, ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME), Notes()) { "2026-12-29" } }
             LogSheet(copy, { lists }, actions, {}, timed)
         }
@@ -61,4 +63,9 @@ class LogPictures {
     }
 
     @Test fun `without a format`() = draw("log-blank", book.copy(format = null, totalPages = null, percent = 0.0))
+
+    @Test fun `by chapter, for a book without any`() = draw("log-finder", book, found = List(3) { AudibleEdition("B$it", "The Lantern Keeper", listOf("Mara Ellison"), listOf(listOf("Tobias Finch", "Ines Duarte", "Oona Birch")[it]), 25_080 + it * 900) }) {
+        onNode(isSelectable() and hasText("Chapter")).performClick()
+        waitUntilAtLeastOneExists(hasText("The Lantern Keeper"), 5_000)
+    }
 }

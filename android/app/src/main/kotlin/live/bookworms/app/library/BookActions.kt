@@ -8,8 +8,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
+import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.ChapterKind
 import live.bookworms.app.data.CopyChange
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.NewLog
@@ -256,6 +258,32 @@ class BookActions(
     private fun again() {
         viewModelScope.launch { shelf.refresh() }
     }
+
+    // A book's chapters, which its readers share
+
+    fun chapterChanges(bookId: String) = shelf.chapterChanges(bookId)
+
+    /** Audible's editions for some words, or a link to one. */
+    suspend fun findAudible(bookId: String, words: String): List<AudibleEdition> = backend.findAudible(bookId, words)
+
+    /** Keeps an edition's chapter times with the book. */
+    suspend fun useAudible(bookId: String, asin: String): Outcome = chapters(bookId, { "Audible has no chapter times for that edition. Try another, or type them in.".unlessOffline(it) }) {
+        backend.useAudible(bookId, asin)
+    }
+
+    /** Keeps a typed list, or clears it. [count] is told how many chapters it has. */
+    suspend fun saveChapters(bookId: String, kind: ChapterKind, lines: String, pages: Int?, length: String?, count: (Int) -> Unit): Outcome =
+        chapters(bookId, { it.forReader ?: "Couldn't save the chapters. Try again.".unlessOffline(it) }) { count(backend.saveChapters(bookId, kind, lines, pages, length)) }
+
+    private suspend fun chapters(bookId: String, words: (BackendError) -> String, ask: suspend () -> Unit): Outcome = viewModelScope.async {
+        try {
+            ask()
+            shelf.chaptersChanged(bookId)
+            Outcome.Saved
+        } catch (e: BackendError) {
+            Outcome.Failed(words(e))
+        }
+    }.await()
 
     // Undo and the finish moment
 

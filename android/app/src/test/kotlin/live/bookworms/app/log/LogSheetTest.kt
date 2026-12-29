@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
+import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.FakeBackend
@@ -307,5 +309,57 @@ class LogSheetTest {
     @Test fun `everything can be tapped`() {
         show()
         page.everyTargetIsBigEnough()
+    }
+
+    // A book without chapters
+
+    private fun byChapter() {
+        show()
+        choice("Chapter").performScrollTo().performClick()
+    }
+
+    private val editions = List(6) { AudibleEdition("A$it", "Piranesi $it", listOf("Susanna Clarke"), emptyList(), 25_080) }
+
+    @Test fun `Audible is asked at once, and one tap fills the chapters in`() {
+        service.editions = editions
+        service.after = { if (it == "useAudible book-c1 A1") service.chapters = ChapterLists(text = listOf(TextChapter("One", 0.0), TextChapter("Two", 40.0))) }
+        byChapter()
+        appears("Piranesi 3")
+        page.onNodeWithText("Piranesi 4").assertDoesNotExist()
+        assertEquals(1, service.asked.count { it == "findAudible book-c1 Piranesi Ana Writer" })
+        named("Use this: Piranesi 1").performScrollTo().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasContentDescription("Chapter: Two")).fetchSemanticsNodes().isNotEmpty() }
+        button("Save").performClick()
+        closes()
+        assertEquals("Two", service.logged.single().chapter)
+    }
+
+    @Test fun `with no match there's another search, and typing them in`() {
+        byChapter()
+        appears("Audible has no match by that title. Search differently, or type the chapters in.")
+        button("Search Audible differently").performScrollTo().performClick()
+        appears("Audiobook chapters")
+        page.onAllNodes(hasContentDescription("Cancel")).onLast().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("Audiobook chapters")).fetchSemanticsNodes().isEmpty() }
+        button("Type the chapters in").performScrollTo().performClick()
+        appears("Chapter lists")
+        service.after = { if (it.startsWith("saveChapters")) service.chapters = ChapterLists(text = listOf(TextChapter("One", 0.0))) }
+        field("The book's chapters").performTextInput("One")
+        page.onAllNodes(hasClickAction() and hasText("Save")).onLast().performClick()
+        appears("Saved 1 chapter.")
+        page.onAllNodes(hasContentDescription("Cancel")).onLast().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasContentDescription("Chapter: One")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `without a connection it doesn't claim there are none`() {
+        service.before = { if (it.startsWith("chapters")) throw BackendError(null, "", "") }
+        byChapter()
+        appears("Couldn't load the chapters.")
+        page.onNodeWithText("No chapter list yet").assertDoesNotExist()
+        service.before = {}
+        service.chapters = ChapterLists(text = listOf(TextChapter("One", 0.0)))
+        button("Try again").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasContentDescription("Chapter: One")).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(service.asked.none { it.startsWith("findAudible") })
     }
 }

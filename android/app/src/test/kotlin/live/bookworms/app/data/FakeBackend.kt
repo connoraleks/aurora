@@ -281,10 +281,14 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return editions
     }
 
-    override suspend fun useAudible(bookId: String, asin: String) = ask("useAudible $bookId $asin")
+    override suspend fun useAudible(bookId: String, asin: String) {
+        ask("useAudible $bookId $asin")
+        after("useAudible $bookId $asin")
+    }
 
     override suspend fun saveChapters(bookId: String, kind: ChapterKind, lines: String, totalPages: Int?, audioLength: String?): Int {
         ask("saveChapters $bookId ${kind.key} $totalPages $audioLength")
+        after("saveChapters $bookId")
         return lines.lines().count { it.isNotBlank() }
     }
 

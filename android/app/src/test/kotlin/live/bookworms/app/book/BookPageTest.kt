@@ -55,6 +55,7 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
+import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.Comics
@@ -99,8 +100,8 @@ class BookPageTest {
         service.books = listOfNotNull(copy)
     }
 
-    private fun show(bookId: String = "book-c1", waitFor: String = "Piranesi") {
-        val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
+    private fun show(bookId: String = "book-c1", waitFor: String = "Piranesi", with: (ShelfModel) -> Unit = {}) {
+        val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME).also(with)
         val timer = TimerModel(service, notes) { Instant.parse(service.now) }
         val actions = BookActions(service, shelf, notes, timed = timer::logged) { "2026-12-29" }
         val model = BookModel(service, shelf, bookId)
@@ -110,7 +111,7 @@ class BookPageTest {
         appears(waitFor)
     }
 
-    private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
+    private fun appears(words: String, inside: Boolean = false) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words, substring = inside)).fetchSemanticsNodes().isNotEmpty() }
     private fun goes(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isEmpty() }
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
     private fun named(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))
@@ -537,6 +538,21 @@ class BookPageTest {
         button("Send report").performScrollTo().performClick()
         appears("Reported. Thanks.")
         assertTrue(service.asked.any { it.startsWith("report u2 spam") })
+    }
+
+    // Its chapters
+
+    @Test fun `the chapters have their own page, and what they change shows here`() {
+        lateinit var shelf: ShelfModel
+        show { shelf = it }
+        button("Chapters").performScrollTo().performClick()
+        assertEquals(listOf(ChaptersKey("book-c1")), opened)
+        service.details = service.details!!.copy(chapterCount = 24)
+        page.runOnIdle { shelf.chaptersChanged("another") }
+        page.waitForIdle()
+        isGone("2020 · 272 pages · 24 chapters")
+        page.runOnIdle { shelf.chaptersChanged("book-c1") }
+        appears("24\u00a0chapters", inside = true)
     }
 
     // Its details

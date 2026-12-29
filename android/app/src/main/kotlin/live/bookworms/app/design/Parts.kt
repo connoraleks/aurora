@@ -158,6 +158,8 @@ fun GlassField(
     enabled: Boolean = true,
     secret: Boolean = false,
     lines: Int = 1,
+    /** How many of its [lines] show when it's empty. */
+    least: Int = 2,
     wrong: Boolean = false,
     style: TextStyle = Theme.body,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
@@ -197,7 +199,7 @@ fun GlassField(
     } else {
         BasicTextField(
             text, modifier.fillMaxWidth(), enabled = enabled, textStyle = ink, keyboardOptions = keyboard, onKeyboardAction = submit,
-            lineLimits = if (lines > 1) TextFieldLineLimits.MultiLine(2, lines) else TextFieldLineLimits.SingleLine, interactionSource = touches, cursorBrush = SolidColor(colors.accent), decorator = well,
+            lineLimits = if (lines > 1) TextFieldLineLimits.MultiLine(least, lines) else TextFieldLineLimits.SingleLine, interactionSource = touches, cursorBrush = SolidColor(colors.accent), decorator = well,
         )
     }
 }

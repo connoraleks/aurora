@@ -6,9 +6,13 @@ import androidx.lifecycle.viewModelScope
 import java.time.ZoneId
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.SetSerializer
@@ -82,6 +86,13 @@ class ShelfModel(
 
     /** Counts the changes taken back, so an open page asks again for what else went back with them. */
     val undone: StateFlow<Int> = back.asStateFlow()
+
+    private val lists = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** Counts the changes made here to a book's chapters, for whoever shows them. It starts with what it stands at. */
+    fun chapterChanges(bookId: String): Flow<Int> = lists.map { it[bookId] ?: 0 }.distinctUntilChanged()
+
+    fun chaptersChanged(bookId: String) = lists.update { it + (bookId to (it[bookId] ?: 0) + 1) }
 
     /** A change on its way to the database. */
     class Shown internal constructor(internal val id: String, internal val change: (ShelfRow) -> ShelfRow)

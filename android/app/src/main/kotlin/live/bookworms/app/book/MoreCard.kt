@@ -6,13 +6,16 @@ import androidx.compose.ui.Modifier
 import live.bookworms.app.R
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.design.ActionRow
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.SwitchRow
 
 /** Everything else about your copy, a row each. */
 @Composable
-internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, modifier: Modifier = Modifier) = BookCard("More", modifier) {
+internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, modifier: Modifier = Modifier) = BookCard("More", modifier) {
     Column {
+        RowDivider()
+        ActionRow(R.drawable.list, "Chapters", "Pages and audio", openChapters)
         RowDivider()
         SwitchRow(
             "Private",

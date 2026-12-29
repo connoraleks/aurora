@@ -106,6 +106,16 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         viewModelScope.launch {
             combine(shelf.books, shelf.loads) { _, loads -> shelf.byBook(bookId)?.id to loads }.distinctUntilChanged().collect { (id) -> if (id != null) readLog(id) }
         }
+        // What's said beside the title counts the chapters.
+        viewModelScope.launch {
+            shelf.chapterChanges(bookId).drop(1).collectLatest {
+                try {
+                    readDetails()
+                } catch (_: BackendError) {
+                    // They're right the next time the page is asked for.
+                }
+            }
+        }
         // What you may see of others' reviews depends on where you are yourself.
         viewModelScope.launch {
             shelf.books.mapNotNull { shelf.byBook(bookId)?.run { Triple(status, percent, spoilerShield) } }.distinctUntilChanged().drop(1).collectLatest {
@@ -168,10 +178,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
                     val mine = book?.comicKind != null && book.metronSeriesId == null && backend.addedByMe(bookId)
                     rest.update { it.copy(book = book ?: it.book, unknown = book == null, addedByMe = mine) }
                 }
-                part({ failed = true }) {
-                    val details = backend.details(bookId)
-                    rest.update { it.copy(details = details ?: it.details) }
-                }
+                part({ failed = true }) { readDetails() }
                 part({ failed = true }) {
                     val ratings = backend.ratings(bookId)
                     rest.update { it.copy(ratings = ratings) }
@@ -193,6 +200,11 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         } catch (_: BackendError) {
             onFailure()
         }
+    }
+
+    private suspend fun readDetails() {
+        val details = backend.details(bookId)
+        rest.update { it.copy(details = details ?: it.details) }
     }
 
     private suspend fun readReviews() {

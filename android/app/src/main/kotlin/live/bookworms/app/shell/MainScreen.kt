@@ -50,6 +50,8 @@ import java.io.Serializable
 import kotlinx.coroutines.launch
 import live.bookworms.app.book.BookModel
 import live.bookworms.app.book.BookPage
+import live.bookworms.app.book.ChaptersModel
+import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.page
@@ -113,7 +115,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
             }) { opened ->
                 when (opened) {
                     is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) })
-                    is ChaptersKey -> {}
+                    is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
                 }
             }
         }

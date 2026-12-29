@@ -4,6 +4,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -13,10 +14,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import java.io.File
+import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRatings
 import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
@@ -30,11 +33,14 @@ import live.bookworms.app.design.picture
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.BookKey
+import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
+import live.bookworms.rules.AudioChapter
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.TextChapter
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -171,6 +177,50 @@ class BookPagePictures {
             onNode(hasText("Report review")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             waitUntilExactlyOneExists(hasText("What's wrong?"), 5_000)
             onNode(hasText("Spam", substring = true)).performClick()
+        }
+    }
+
+    // Its chapters
+
+    private fun chapters(lists: ChapterLists, name: String, shown: String, then: ComposeUiTest.() -> Unit = {}) {
+        have("reading", 41.8) { it.copy(totalPages = 272) }
+        service.chapters = lists
+        picture(name, until = hasText(shown), then = then) {
+            val copies = remember { SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")) }
+            val places = remember {
+                Places().apply {
+                    select(Tab.Library)
+                    open(BookKey("book-c1"))
+                    open(ChaptersKey("book-c1"))
+                }
+            }
+            MainScreen(service, copies, Account(ME, "sam@example.com"), places) {}
+        }
+    }
+
+    private val both = ChapterLists(
+        text = listOf("The Empty Boat" to 0.0, "What the Gulls Knew" to 22.5, "Winter Tide" to 48.0, "The Keeper's Log" to 70.0).map { (title, at) -> TextChapter(title, at) },
+        audio = listOf("The Empty Boat" to 0.0, "Winter Tide" to 12_840.0).map { (title, at) -> AudioChapter(title, at) },
+        audioSeconds = 25_080, textSource = "manual", audioSource = "audnexus", audibleAsin = "B0EXAMPLE1",
+    )
+
+    @Test fun `the chapters page`() = chapters(both, "chapters", "See or edit the lists")
+
+    @Test fun `typing the chapters in`() = chapters(both, "chapter-lists", "See or edit the lists") {
+        onNode(hasText("See or edit the lists")).performClick()
+        waitUntilExactlyOneExists(hasText("Chapter titles may contain spoilers."), 5_000)
+    }
+
+    @Test fun `Audible's editions`() {
+        service.editions = listOf(
+            AudibleEdition("B0EXAMPLE1", "The Lantern Keeper", listOf("Mara Ellison"), listOf("Tobias Finch"), 25_080),
+            AudibleEdition("B0EXAMPLE2", "The Lantern Keeper: Full Cast Edition, with a New Afterword by the Author", listOf("Mara Ellison"), listOf("Ines Duarte", "Tobias Finch", "Oona Birch"), 30_900),
+        )
+        chapters(ChapterLists(), "audible", "See or edit the lists") {
+            onNode(hasText("Find audiobook chapter times")).performClick()
+            waitUntilExactlyOneExists(hasText("Audiobook chapters"), 5_000)
+            onNode(hasClickAction() and hasText("Search")).performClick()
+            waitUntilExactlyOneExists(hasText("Editions"), 5_000)
         }
     }
 }

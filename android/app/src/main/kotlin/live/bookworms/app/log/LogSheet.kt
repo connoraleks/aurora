@@ -4,32 +4,47 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.Serializable
+import kotlinx.coroutines.flow.collectLatest
 import live.bookworms.app.R
+import live.bookworms.app.book.ChapterFinder
+import live.bookworms.app.book.ChapterSheets
+import live.bookworms.app.book.ChapterWay
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.AppSheet
+import live.bookworms.app.design.Beside
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.PickField
@@ -39,6 +54,7 @@ import live.bookworms.app.design.Saving
 import live.bookworms.app.design.Segments
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.SmallPill
+import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TimeKeyboard
@@ -60,11 +76,19 @@ data class Timed(val minutes: Int?) : Serializable
 fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookActions, close: () -> Unit, timed: Timed? = null) {
     val form = rememberSaveable(saver = LogForm.saver(row, timed?.minutes, timed != null)) { LogForm(row, timed?.minutes, timed != null) }
     val saving = viewModel(key = "log ${row.id}") { Saving() }
-    LaunchedEffect(form) {
-        try {
-            form.knows(chapters())
-        } catch (_: BackendError) {
-            // Every other way of logging works without them.
+    var lists by remember { mutableStateOf(Lists.Asked) }
+    var tries by remember { mutableIntStateOf(0) }
+    var way by rememberSaveable { mutableStateOf<ChapterWay?>(null) }
+    LaunchedEffect(form, tries) {
+        actions.chapterChanges(row.bookId).collectLatest {
+            if (lists == Lists.Failed) lists = Lists.Asked
+            try {
+                form.knows(chapters())
+                lists = Lists.Known
+            } catch (_: BackendError) {
+                // Every other way of logging works without them.
+                if (lists == Lists.Asked) lists = Lists.Failed
+            }
         }
     }
     LaunchedEffect(saving.answer) {
@@ -89,7 +113,14 @@ fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookA
             LogMode.Percent -> PercentPart(form, wrong(LogField.Percent))
             LogMode.Page -> PagePart(form, wrong(LogField.Page, LogField.Pages))
             LogMode.TimeLeft, LogMode.Listened -> TimePart(form, wrong(LogField.Time, LogField.Length))
-            LogMode.Chapter -> ChapterPart(form, wrong(LogField.Chapter, LogField.ChapterTime))
+            LogMode.Chapter -> {
+                val problem = wrong(LogField.Chapter, LogField.ChapterTime)
+                when {
+                    form.chapters.isNotEmpty() -> ChapterPart(form, problem)
+                    lists == Lists.Known -> ChapterFinder(row, actions, problem) { way = it }
+                    else -> NoChapters(lists == Lists.Failed, problem) { tries++ }
+                }
+            }
         }
         form.summary?.let { FormPart("Your clubs see discussion up to this point.") { Text(it, color = Theme.colors.ink) } }
         FormPart(form.minutesNote, wrong(LogField.Minutes)) {
@@ -108,6 +139,22 @@ fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookA
                 )
             }
         }
+    }
+    ChapterSheets(way, row, ChapterLists(), actions) { way = null }
+}
+
+/** Whether the book's chapters came. */
+private enum class Lists { Asked, Known, Failed }
+
+@Composable
+private fun NoChapters(failed: Boolean, wrong: String?, again: () -> Unit) = FormPart(wrong = wrong) {
+    if (failed) {
+        Beside(Modifier.fillMaxWidth()) {
+            Text("Couldn't load the chapters.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted)
+            TextButton("Try again", again, color = Theme.colors.accent, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
+        }
+    } else {
+        CircularProgressIndicator(Modifier.padding(vertical = 12.dp).size(24.dp).semantics { contentDescription = "Loading the chapters" }, color = Theme.colors.inkMuted, strokeWidth = 2.5.dp)
     }
 }
 
@@ -203,10 +250,6 @@ private fun TimePart(form: LogForm, wrong: String?) = FormPart(
 @Composable
 private fun ChapterPart(form: LogForm, wrong: String?) {
     val chapters = form.chapters
-    if (chapters.isEmpty()) {
-        FormPart(wrong = wrong) { Text("No chapter list yet", color = Theme.colors.inkMuted) }
-        return
-    }
     val listening = form.format == Format.Audiobook
     FormPart(if (listening) "The chapter time from your player, m:ss. Leave it empty for the start of the chapter." else "Logs the start of the chapter.", wrong) {
         PickField("Chapter", chapters.map { it.title }, form.chapterIndex, none = "Pick a chapter", pick = form::pickChapter)
