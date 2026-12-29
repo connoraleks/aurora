@@ -59,6 +59,11 @@ data class MoreLikeKey(val title: String, val authors: List<String>, val likeId:
     val like get() = MoreLike(title, authors, likeId, openLibraryId)
 }
 
+/** A series of books, by its name and who wrote it. */
+@Serializable
+@SerialName("book series")
+data class BookSeriesKey(val name: String, val author: String? = null) : OpenedPage
+
 /** A comic's run, as the search found it. */
 @Serializable
 @SerialName("series")

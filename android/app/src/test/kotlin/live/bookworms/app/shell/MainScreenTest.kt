@@ -85,7 +85,7 @@ class MainScreenTest {
         appears("Getting started")
         for ((name, line) in listOf(
             "Social" to "Your friends, clubs and messages will be here.",
-            "Search" to "Find books, authors and comics, and your own books.",
+            "Search" to "Add another way",
             "You" to "Your page will be here.",
         )) {
             tab(name).performClick().assertIsSelected()
@@ -222,8 +222,8 @@ class MainScreenTest {
         show()
         tab("Search").performClick()
         page.onNode(hasSetTextAction()).performTextInput("emma")
-        page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText("Jane Austen")).fetchSemanticsNodes().isNotEmpty() }
-        page.onNode(hasClickAction() and hasText("Jane Austen")).performClick()
+        page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText("Book · Jane Austen")).fetchSemanticsNodes().isNotEmpty() }
+        page.onNode(hasClickAction() and hasText("Book · Jane Austen")).performClick()
         appears("Already read")
         assertEquals(BookKey("cat-Emma"), places.stack(Tab.Search).last())
         back()

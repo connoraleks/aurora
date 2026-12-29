@@ -17,6 +17,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -32,31 +35,41 @@ import live.bookworms.app.R
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.BookCover
+import live.bookworms.app.design.ChoiceMenu
+import live.bookworms.app.design.Hold
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.OpenRow
+import live.bookworms.app.design.SeriesStack
 import live.bookworms.app.design.SmallPill
+import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.library.key
 import live.bookworms.rules.Author
 import live.bookworms.rules.AuthorSearch
+import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.SearchPlace
+import live.bookworms.rules.SeriesSearch
+
+/** The pictures' column, as wide as a book's cover: every line's words start at one place. */
+private val LEAD = 48.dp
+private val GAP = 12.dp
+
+/** A line's picture. The words say what it is. */
+@Composable
+private fun Lead(picture: @Composable () -> Unit) = Box(Modifier.width(LEAD).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { picture() }
+
+@Composable
+private fun Cover(title: String, authors: List<String>, url: String?) = Lead { BookCover(title, authors.firstOrNull(), url, Modifier.width(LEAD), small = true) }
 
 /** A book of yours. */
 @Composable
-internal fun LibraryLine(row: ShelfRow, open: () -> Unit) =
-    OpenRow(row.book.title, listOfNotNull(row.book.authors.joinToString(), SearchMatch.statusLabel(row.status)), open, chevron = false) { Cover(row.book.title, row.book.authors, row.coverUrl) }
-
-@Composable
-private fun Cover(title: String, authors: List<String>, url: String?) =
-    Box(Modifier.clearAndSetSemantics {}) { BookCover(title, authors.firstOrNull(), url, Modifier.width(COVER), small = true) }
-
-private val COVER = 40.dp
-private val GAP = 12.dp
+internal fun LibraryLine(title: String, authors: List<String>, coverUrl: String?, facts: List<String>, name: String = title, open: () -> Unit) =
+    OpenRow(name, facts, open, chevron = false) { Cover(title, authors, coverUrl) }
 
 /** What the rows of found books can do. [added] holds the ones added right here, by their key. */
 internal class CatalogMoves(val added: Set<String>, val busy: Set<String>, val copy: (FoundBook) -> ShelfRow?, val open: (FoundBook) -> Unit, val add: (FoundBook, status: String) -> Unit)
@@ -64,9 +77,10 @@ internal class CatalogMoves(val added: Set<String>, val busy: Set<String>, val c
 /**
  * A book from the catalogs. It opens its page, so you can look before you add it, or goes straight
  * on Want to read. "Reading it now?" then takes that button's place, for one you've begun already.
+ * Holding one that isn't yours has the other places. Its [title] here can have its number.
  */
 @Composable
-internal fun CatalogLine(book: FoundBook, moves: CatalogMoves) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+internal fun CatalogLine(book: FoundBook, moves: CatalogMoves, facts: List<String> = book.facts, title: String = book.title) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val large = Theme.largeText
     // From here "Want to read" fits beside a title in words. Else it's a plus, and the title has the room.
     val roomy = maxWidth >= 420.dp * LocalDensity.current.fontScale
@@ -76,19 +90,25 @@ internal fun CatalogLine(book: FoundBook, moves: CatalogMoves) = BoxWithConstrai
     val added = book.key in moves.added && copy != null
     val asks = added && status == "want_to_read"
     val busy = book.key in moves.busy
+    val free = !added && copy == null && book.shelf == null
+    var menu by remember { mutableStateOf(false) }
     val line = @Composable { modifier: Modifier ->
-        OpenRow(
-            book.title, listOfNotNull(book.authors.joinToString(), book.publishedYear?.toString()), { moves.open(book) }, modifier, enabled = !busy, chevron = false,
-            strong = when {
-                added -> if (asks) "Added to Want to read" else SearchMatch.statusLabel(status)
-                copy != null -> book.copy(shelf = copy.status).knownLabel
-                else -> book.knownLabel
-            },
-        ) { Cover(book.title, book.authors, book.coverUrl) }
+        Box(modifier) {
+            OpenRow(
+                title, facts, { moves.open(book) }, enabled = !busy, chevron = false,
+                strong = when {
+                    added -> SearchMatch.statusLabel(status)?.let { if (status == "want_to_read" || status == "finished") "Added to $it" else it }
+                    copy != null -> book.copy(shelf = copy.status).knownLabel
+                    else -> book.knownLabel
+                },
+                hold = if (free) Hold("More ways to add") { menu = true } else null,
+            ) { Cover(book.title, book.authors, book.coverUrl) }
+            ChoiceMenu(menu, { menu = false }, addingChoices(book, moves))
+        }
     }
     val button: (@Composable () -> Unit)? = when {
         asks -> ({ SmallPill("Reading it now?", { moves.add(book, "reading") }, says = "Reading it now? ${book.title}", enabled = !busy) })
-        added || copy != null || book.shelf != null -> null
+        !free -> null
         roomy || large -> ({ SmallPill("Want to read", { moves.add(book, "want_to_read") }, says = "Want to read ${book.title}", enabled = !busy) })
         else -> ({ PlusPill("Want to read ${book.title}", !busy) { moves.add(book, "want_to_read") } })
     }
@@ -96,7 +116,7 @@ internal fun CatalogLine(book: FoundBook, moves: CatalogMoves) = BoxWithConstrai
         button == null -> line(Modifier)
         large || asks && !roomy -> Column {
             line(Modifier)
-            Box(Modifier.padding(start = if (large) 0.dp else COVER + GAP, bottom = 10.dp)) { button() }
+            Box(Modifier.padding(start = if (large) 0.dp else LEAD + GAP, bottom = 10.dp)) { button() }
         }
         else -> Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
             line(Modifier.weight(1f))
@@ -125,14 +145,31 @@ internal fun GoogleCredit(books: List<FoundBook>) {
 }
 
 @Composable
-internal fun AuthorLine(author: Author, open: () -> Unit) = OpenRow(author.name, listOf(AuthorSearch.line(author)), open) { Avatar(author.photoUrl, author.name, Modifier.size(COVER)) }
+internal fun AuthorLine(author: Author, kind: String? = null, open: () -> Unit) =
+    OpenRow(author.name, listOfNotNull(kind, AuthorSearch.line(author)), open) { Lead { Avatar(author.photoUrl, author.name, Modifier.size(40.dp)) } }
 
+/** A series of books, as a stack of its first covers. */
 @Composable
-internal fun SeriesLine(series: ComicSeries, open: () -> Unit) = OpenRow(series.name, listOf(Comics.seriesLine(series)), open)
+internal fun SeriesLine(series: BookSeries, kind: String? = null, open: () -> Unit) =
+    OpenRow(series.name, listOfNotNull(kind, SeriesSearch.line(series)), open) { Lead { SeriesStack(series.name, series.books, LEAD / 1.5f) } }
+
+/** A comic's run. The comic database has no cover for it, so it gets one of its own. */
+@Composable
+internal fun ComicLine(series: ComicSeries, kind: String? = null, open: () -> Unit) =
+    OpenRow(series.name, listOfNotNull(kind, Comics.seriesLine(series)), open) { Cover(series.name, emptyList(), null) }
 
 @Composable
 internal fun IssueLine(issue: ComicIssue, inTrade: String? = null, open: () -> Unit) =
     OpenRow(issue.title, issue.facts, open, strong = inTrade?.let { "In your $it" }) { Cover(issue.title, emptyList(), issue.coverUrl) }
+
+/** A page of the app. */
+@Composable
+internal fun PlaceLine(place: SearchPlace, open: () -> Unit) = OpenRow(place.title, listOf("In Book Worms"), open) {
+    Lead { Box(Modifier.size(40.dp).background(Theme.colors.surfaceSunken, CircleShape), contentAlignment = Alignment.Center) { TextIcon(place.icon, 20.dp, Theme.colors.accent) } }
+}
+
+/** Who wrote it, and when it came out. */
+internal val FoundBook.facts: List<String> get() = listOfNotNull(authors.joinToString(), publishedYear?.toString())
 
 /** Its series, and when it came out. */
 internal val ComicIssue.facts: List<String> get() = listOfNotNull(seriesName, storeDate ?: publishedYear?.toString())

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -305,10 +306,16 @@ fun <T> Lines(all: List<T>, name: (T) -> Any, line: @Composable (T) -> Unit) = C
     }
 }
 
+/** What holding a line does. [says] is for TalkBack. */
+class Hold(val says: String, val act: () -> Unit)
+
 /** A line of a list that opens something: what [start]s it, its [title], and [facts] under that. */
 @Composable
-fun OpenRow(title: String, facts: List<String>, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, strong: String? = null, chevron: Boolean = true, start: @Composable () -> Unit = {}) = Row(
-    modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = open).heightIn(min = 48.dp).padding(vertical = 8.dp),
+fun OpenRow(
+    title: String, facts: List<String>, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, strong: String? = null, chevron: Boolean = true,
+    hold: Hold? = null, start: @Composable () -> Unit = {},
+) = Row(
+    modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open).heightIn(min = 48.dp).padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     start()

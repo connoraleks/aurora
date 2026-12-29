@@ -70,7 +70,6 @@ import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Lines
-import live.bookworms.app.design.OpenRow
 import live.bookworms.app.design.PickChip
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.RowDivider
@@ -91,9 +90,11 @@ import live.bookworms.app.shell.Tab.Library
 import live.bookworms.app.shell.Tab.Search
 import live.bookworms.rules.Author
 import live.bookworms.rules.AuthorSearch
+import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
+import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.Words
@@ -102,27 +103,25 @@ import live.bookworms.rules.Words
 class SearchDoors(
     val book: (bookId: String) -> Unit,
     val author: (Author) -> Unit,
-    val series: (ComicSeries) -> Unit,
+    val series: (BookSeries) -> Unit,
+    val comic: (ComicSeries) -> Unit,
     val issue: (ComicIssue) -> Unit,
     val place: (SearchPlace) -> Unit,
 )
 
-/** A kind of thing shows so many in All, before "More" leads to the rest. */
-private const val LIBRARY_IN_ALL = 4
-private const val BOOKS_IN_ALL = 5
-private const val OTHERS_IN_ALL = 3
-private const val ALONE = 12
+/** So many of one kind show in its own scope. */
+private const val MOST = 12
 
 /**
- * One box for everything (SearchView on the iPhone). Your own books and their authors show as you
- * type; books, authors and comics from the catalogs come after. A tap on the open tab brings the
+ * One box for everything (SearchView on the iPhone). Top Results has the best of every kind in one
+ * list, and a pill has one kind. Yours show as you type; what the catalogs have comes after. A tap on the open tab brings the
  * page [toTop], and from there the box is ready to type. [ready] when the Library asked for a book
  * to add, and [began] once that's taken.
  */
 @Composable
 fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: Notes, doors: SearchDoors, toTop: Int = 0, ready: Boolean = false, began: () -> Unit = {}) {
     val text = rememberTextFieldState()
-    var scope by rememberSaveable { mutableStateOf(SearchScope.All) }
+    var scope by rememberSaveable { mutableStateOf(SearchScope.Top) }
     var byHand by rememberSaveable { mutableStateOf<String?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val found by model.found.collectAsStateWithLifecycle()
@@ -159,7 +158,7 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         text.clearText()
-        scope = SearchScope.Books
+        scope = SearchScope.Top
         focus.requestFocus()
         began()
     }
@@ -199,7 +198,7 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
             // On a phone on its side the results need the room.
             if (LocalWindowInfo.current.containerDpSize.height >= 480.dp) PageTitle("Search", Modifier.padding(start = start, end = end))
             GlassField(
-                text, "Books, authors, comics", Modifier.focusRequester(focus), name = "Search",
+                text, "Books, series, comics, authors", Modifier.focusRequester(focus), name = "Search",
                 keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
                 onSubmit = {
                     model.remember(typed)
@@ -218,7 +217,7 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
                 around = Modifier.padding(start = start, end = end),
             )
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = start, end = end).semantics { contentDescription = "What to search" }.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (one in SearchScope.entries) PickChip(one.name, one == scope, { scope = one })
+                for (one in SearchScope.entries) PickChip(one.title, one == scope, { scope = one })
             }
         }
         Column(
@@ -228,9 +227,12 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
             Column(Modifier.widthIn(max = COLUMN).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 val hand = { byHand = typed }
                 if (typed.length < SearchMatch.MIN_QUERY) {
-                    BeforeTyping(scope, recent, model::forgetRecent, { text.setTextAndPlaceCursorAtEnd(it) }, hand)
+                    BeforeTyping(scope, recent, model::forgetRecent, { text.setTextAndPlaceCursorAtEnd(it) }, { doors.place(SearchPlace.Import) }, hand)
                 } else {
-                    Results(typed, scope, { scope = it }, found, books.orEmpty(), moves, doors, ::leave, hand)
+                    // The words just typed may not have reached the catalogs' side yet.
+                    val now = if (found.query == typed) found else found.on(typed).copy(booksAre = Looking.Loading, bookSeriesAre = Looking.Loading, authorsAre = Looking.Loading, comicsAre = Looking.Loading)
+                    val kept = now.books.filter { it.key in added }.mapNotNull { it.bookId ?: known[it.key] }.toSet()
+                    Results(typed, scope, now, books.orEmpty(), kept, moves, doors, ::leave, hand)
                 }
             }
         }
@@ -253,19 +255,27 @@ private fun ClearButton(clear: () -> Unit) = Box(
 ) { Icon(painterResource(R.drawable.close), null, Modifier.size(20.dp), tint = Theme.colors.inkMuted) }
 
 @Composable
-private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () -> Unit, pick: (String) -> Unit, byHand: () -> Unit) = when (scope) {
+private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () -> Unit, pick: (String) -> Unit, import: () -> Unit, byHand: () -> Unit) = when (scope) {
     SearchScope.Books -> {
         Hint("Search by title, author or ISBN. Tap a book to see its page before you add it.")
         ByHand(byHand)
     }
-    SearchScope.Authors -> Hint("Search authors by name. Tap one to see their books, yours first.")
+    SearchScope.Series -> Hint("Search series by name. Tap one to see every book in order, yours marked.")
     SearchScope.Comics -> Hint("Search comics by series, or series and issue: Saga, Saga 12, Batman 2016.")
-    SearchScope.All -> if (recent.isEmpty()) {
-        Hint("Find books, authors and comics, and your own books.")
-    } else {
-        TitledCard("Recent", end = { CardAction("Clear", onClick = forget) }) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (words in recent) SmallPill(words, { pick(words) }, says = "Search for $words again")
+    SearchScope.Authors -> Hint("Search authors by name. Tap one to see their books, yours first.")
+    SearchScope.Top -> {
+        if (recent.isNotEmpty()) {
+            TitledCard("Recent", end = { CardAction("Clear", onClick = forget) }) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (words in recent) SmallPill(words, { pick(words) }, says = "Search for $words again")
+                }
+            }
+        }
+        TitledCard("Add another way") {
+            Column {
+                ActionRow(R.drawable.download, "Import from Goodreads and more", "StoryGraph, Hardcover, Audible", import)
+                RowDivider()
+                ActionRow(R.drawable.edit, "Add a book by hand", onClick = byHand)
             }
         }
     }
@@ -274,99 +284,121 @@ private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () ->
 @Composable
 private fun ByHand(open: () -> Unit) = CardAction("Can't find it? Add it by hand", onClick = open)
 
+/** Books added right here, [kept] by their ids, stay where they were. */
 @Composable
 private fun Results(
-    typed: String, scope: SearchScope, go: (SearchScope) -> Unit, now: FoundNow, books: List<ShelfRow>,
+    typed: String, scope: SearchScope, found: FoundNow, shelf: List<ShelfRow>, kept: Set<String>,
+    moves: CatalogMoves, doors: SearchDoors, leave: (() -> Unit) -> Unit, byHand: () -> Unit,
+) = when (scope) {
+    SearchScope.Top -> TopResults(typed, found, shelf, kept, moves, doors, leave, byHand)
+    SearchScope.Books -> {
+        val mine = remember(typed, shelf, kept) { yours(typed, shelf, kept) }
+        if (mine.isNotEmpty()) {
+            TitledCard("In your library", end = { Text(Words.formatCount(mine.size), color = Theme.colors.inkMuted, style = Theme.callout) }) {
+                Lines(mine, { it.id }) { row -> LibraryLine(row.book.title, row.book.authors, row.coverUrl, listOfNotNull(row.book.authors.joinToString(), SearchMatch.statusLabel(row.status))) { leave { doors.book(row.bookId) } } }
+            }
+        }
+        Books(found, remember(found.books, mine) { fresh(found.books, mine) }, moves, byHand)
+    }
+    SearchScope.Series -> {
+        val all = remember(typed, shelf, found.bookSeries) { series(typed, shelf, found.bookSeries, MOST) }
+        Kind(typed, "Series", all, { "${it.key} ${it.author}" }, found.bookSeriesAre, "No series match. Try the series' name, or look for one of its books.") { SeriesLine(it) { leave { doors.series(it) } } }
+    }
+    SearchScope.Authors -> {
+        val all = remember(typed, shelf, found.authors) { authors(typed, shelf, found.authors, MOST) }
+        Kind(typed, "Authors", all, { AuthorSearch.key(it.name) }, found.authorsAre, "No authors match. Try their last name.") { AuthorLine(it) { leave { doors.author(it) } } }
+    }
+    SearchScope.Comics -> FoundComics(found, { leave { doors.comic(it) } }) { leave { doors.issue(it) } }
+}
+
+/** One list of everything, so nobody says first what they're looking for. Each catalog's own slot in as it answers. */
+@Composable
+private fun TopResults(
+    typed: String, found: FoundNow, shelf: List<ShelfRow>, kept: Set<String>,
     moves: CatalogMoves, doors: SearchDoors, leave: (() -> Unit) -> Unit, byHand: () -> Unit,
 ) {
-    val all = scope == SearchScope.All
-    // The words just typed may not have reached the catalogs' side yet.
-    val found = if (now.query == typed) now else FoundNow(typed, now.books, Looking.Loading, authorsAre = Looking.Loading, comicsAre = Looking.Loading)
-    val mine = remember(typed, books) { SearchMatch.library(typed, books, limit = 100) { SearchMatch.Item(it.book.title, it.book.authors, it.book.seriesName) } }
-    val shown = if (all) mine.take(LIBRARY_IN_ALL) else mine
-    val fresh = remember(found.books, shown) { SearchMatch.withoutShown(found.books, shown.map { SearchMatch.bookKey(it.book.title, it.book.authors.firstOrNull()) }.toSet()) }
-    val authors = remember(typed, books, found.authors) { AuthorSearch.merge(AuthorSearch.inLibrary(typed, books) { it.book.authors }, found.authors, ALONE) }
-    val places = SearchMatch.places(typed)
-
-    if ((all || scope == SearchScope.Books) && mine.isNotEmpty()) {
-        TitledCard("In your library", end = { Text(Words.formatCount(mine.size), color = Theme.colors.inkMuted, style = Theme.callout) }) {
-            Lines(shown, { it.id }) { row -> LibraryLine(row) { leave { doors.book(row.bookId) } } }
-            if (mine.size > shown.size) CardAction("See all ${mine.size}") { go(SearchScope.Books) }
-        }
-    }
-    if (all || scope == SearchScope.Authors) Authors(typed, all, authors, found.authorsAre, go) { leave { doors.author(it) } }
-    // In All there's no card with nothing in it, nor when all that was found is listed above.
-    if ((all || scope == SearchScope.Books) && !(found.booksAre == Looking.Done && fresh.isEmpty() && (all || found.books.isNotEmpty()))) {
-        TitledCard("Books") {
-            val some = fresh.take(if (all) BOOKS_IN_ALL else ALONE)
-            if (some.isEmpty()) {
-                when (found.booksAre) {
-                    Looking.Failed -> {}
-                    Looking.Done -> Hint("No books match. Try fewer words.")
-                    else -> Waiting("Looking for books")
-                }
-            } else {
-                Lines(some, { it.key }) { CatalogLine(it, moves) }
-                if (all && fresh.size > some.size) CardAction("More books") { go(SearchScope.Books) }
-                GoogleCredit(some)
+    val rows = remember(typed, found, shelf, kept) { topRows(typed, shelf, found, kept) }
+    val booksFailed = found.booksAre == Looking.Failed
+    val booksCame = booksFailed || found.booksAre == Looking.Done
+    val slow = listOf(found.authorsAre to "authors", found.bookSeriesAre to "series", found.comicsAre to "comics")
+    val settled = booksCame && slow.none { it.first == Looking.Loading }
+    val silent = slow.filter { it.first == Looking.Failed }.map { it.second }
+    if (rows.isNotEmpty()) {
+        GlassPanel(Modifier.fillMaxWidth().semantics { contentDescription = SearchScope.Top.title }) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Lines(rows, { it.key }) { TopLine(it, moves, doors, leave) }
+                if (booksFailed) Hint("Book search isn't responding. Try again in a moment.")
+                if (booksCame) ByHand(byHand)
+                GoogleCredit(rows.mapNotNull { (it as? TopRow.Found)?.book })
             }
-            if (found.booksAre == Looking.Failed) Hint("Book search isn't responding. Try again in a moment.")
-            if (found.booksAre == Looking.Done || found.booksAre == Looking.Failed) ByHand(byHand)
         }
+    } else if (!settled) {
+        Waiting("Looking")
+    } else {
+        Hint(if (booksFailed) "Book search isn't responding. Try again in a moment." else "Nothing matches “$typed”. Try fewer words, or add a book by hand.")
+        GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { ByHand(byHand) }
     }
-    if (all || scope == SearchScope.Comics) FoundComics(typed, all, found, go, { leave { doors.series(it) } }) { leave { doors.issue(it) } }
-    if (all && places.isNotEmpty()) {
-        TitledCard("Go to") { Lines(places, { it }) { ActionRow(it.icon, it.title) { leave { doors.place(it) } } } }
-    }
-    val nothing = mine.isEmpty() && authors.isEmpty() && found.booksAre == Looking.Done && fresh.isEmpty() && found.series.isEmpty() &&
-        found.authorsAre != Looking.Failed && found.comicsAre != Looking.Failed && places.isEmpty()
-    if (all && nothing) {
-        if (found.authorsAre == Looking.Loading || found.comicsAre == Looking.Loading) {
-            Waiting("Still looking")
-        } else {
-            Hint("Nothing matches “$typed”. Try fewer words, or add a book by hand.")
-            GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { ByHand(byHand) }
-        }
-    }
+    if (settled && silent.isNotEmpty()) Hint("Couldn't look for ${silent.dropLast(1).joinToString().let { if (it.isEmpty()) "" else "$it and " }}${silent.last()}. Pick one above to try again.")
 }
 
 @Composable
-private fun Authors(typed: String, all: Boolean, authors: List<Author>, are: Looking, go: (SearchScope) -> Unit, open: (Author) -> Unit) {
-    if (authors.isNotEmpty()) {
-        TitledCard("Authors") {
-            val some = if (all) authors.take(OTHERS_IN_ALL) else authors
-            Lines(some, { AuthorSearch.key(it.name) }) { AuthorLine(it) { open(it) } }
-            if (authors.size > some.size) CardAction("More authors") { go(SearchScope.Authors) }
-        }
+private fun TopLine(row: TopRow, moves: CatalogMoves, doors: SearchDoors, leave: (() -> Unit) -> Unit) = when (row) {
+    is TopRow.Mine -> {
+        val book = row.row.book
+        LibraryLine(book.title, book.authors, row.row.coverUrl, listOf(if (book.comicKind == null) "Book" else "Comic", book.authors.joinToString(), "In your library")) { leave { doors.book(row.row.bookId) } }
     }
+    is TopRow.Found -> CatalogLine(row.book, moves, listOf("Book") + row.book.facts)
+    is TopRow.OfSeries -> SeriesLine(row.series, "Series") { leave { doors.series(row.series) } }
+    is TopRow.By -> AuthorLine(row.author, "Author") { leave { doors.author(row.author) } }
+    is TopRow.Comic -> ComicLine(row.series, "Comic") { leave { doors.comic(row.series) } }
+    is TopRow.Page -> PlaceLine(row.place) { leave { doors.place(row.place) } }
+}
+
+@Composable
+private fun Books(found: FoundNow, fresh: List<FoundBook>, moves: CatalogMoves, byHand: () -> Unit) {
+    // No card when all that was found is listed above.
+    if (found.booksAre == Looking.Done && fresh.isEmpty() && found.books.isNotEmpty()) return
+    TitledCard("Books") {
+        val some = fresh.take(MOST)
+        if (some.isNotEmpty()) {
+            Lines(some, { it.key }) { CatalogLine(it, moves) }
+            GoogleCredit(some)
+        }
+        when (found.booksAre) {
+            Looking.Failed -> Hint("Book search isn't responding. Try again in a moment.")
+            Looking.Done -> if (some.isEmpty()) Hint("No books match. Try fewer words.")
+            else -> if (some.isEmpty()) Waiting("Looking for books")
+        }
+        if (found.booksAre == Looking.Done || found.booksAre == Looking.Failed) ByHand(byHand)
+    }
+}
+
+/** Series or authors: yours, then the catalog's, which waits for a third letter. */
+@Composable
+private fun <T> Kind(typed: String, title: String, all: List<T>, name: (T) -> Any, are: Looking, none: String, line: @Composable (T) -> Unit) {
+    if (all.isNotEmpty()) TitledCard(title) { Lines(all, name, line) }
+    val kind = title.lowercase()
     when {
-        all -> if (are == Looking.Failed && authors.isEmpty()) AskThere("Search authors for “$typed”") { go(SearchScope.Authors) }
-        are == Looking.Failed -> Hint("Author search isn't responding. Try again in a moment.")
-        authors.isNotEmpty() -> {}
-        typed.length < SearchMatch.MIN_LOOKUP -> Hint("Type one more letter to look for authors.")
-        are == Looking.Done -> Hint("No authors match. Try their last name.")
-        else -> Waiting("Looking for authors")
+        are == Looking.Failed -> Hint("${if (title == "Authors") "Author" else title} search isn't responding. Try again in a moment.")
+        all.isNotEmpty() -> {}
+        typed.length < SearchMatch.MIN_LOOKUP -> Hint("Type one more letter to look for $kind.")
+        are == Looking.Done -> Hint(none)
+        else -> Waiting("Looking for $kind")
     }
 }
 
-/** In All, nothing shows before the comic database has answered: it's slow, and most searches aren't for comics. */
 @Composable
-private fun FoundComics(typed: String, all: Boolean, found: FoundNow, go: (SearchScope) -> Unit, openSeries: (ComicSeries) -> Unit, openIssue: (ComicIssue) -> Unit) {
-    val issues = if (all) emptyList() else found.issues
-    val series = if (all) found.series.take(OTHERS_IN_ALL) else found.series
-    if (issues.isNotEmpty() || series.isNotEmpty()) {
+private fun FoundComics(found: FoundNow, open: (ComicSeries) -> Unit, openIssue: (ComicIssue) -> Unit) {
+    val (issues, comics) = found.issues to found.comics
+    if (issues.isNotEmpty() || comics.isNotEmpty()) {
         TitledCard("Comics") {
-            if (issues.isNotEmpty()) Lines(issues, { it.metronId }) { IssueLine(it) { openIssue(it) } }
-            if (issues.isNotEmpty() && series.isNotEmpty()) RowDivider()
-            Lines(series, { it.metronSeriesId }) { SeriesLine(it) { openSeries(it) } }
-            if (found.series.size > series.size) CardAction("More comics") { go(SearchScope.Comics) }
+            Column {
+                Lines(issues, { it.metronId }) { IssueLine(it) { openIssue(it) } }
+                if (issues.isNotEmpty() && comics.isNotEmpty()) RowDivider()
+                Lines(comics, { it.metronSeriesId }) { ComicLine(it) { open(it) } }
+            }
         }
-    }
-    if (all) {
-        if (found.comicsAre == Looking.Failed) AskThere("Search comics for “$typed”") { go(SearchScope.Comics) }
-        return
-    }
-    if (issues.isEmpty() && series.isEmpty()) {
+    } else {
         when (found.comicsAre) {
             Looking.Failed -> Hint(found.comicsWhy ?: "Comic search isn't responding.")
             Looking.Done -> Hint("No series found. Try the series name alone, or look for collected editions under Books.")
@@ -375,7 +407,3 @@ private fun FoundComics(typed: String, all: Boolean, found: FoundNow, go: (Searc
     }
     Text("Comic details from Metron, the open comic database.", color = Theme.colors.inkMuted, style = Theme.footnote)
 }
-
-/** What didn't answer in All is asked again in its own scope. */
-@Composable
-private fun AskThere(words: String, go: () -> Unit) = GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow(words, emptyList(), go) }

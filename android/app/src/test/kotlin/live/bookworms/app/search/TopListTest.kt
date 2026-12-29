@@ -1,0 +1,56 @@
+package live.bookworms.app.search
+
+import live.bookworms.app.library.row
+import live.bookworms.rules.Author
+import live.bookworms.rules.BookSeries
+import live.bookworms.rules.ComicSeries
+import live.bookworms.rules.FoundBook
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TopListTest {
+    private val messiah = row("Dune Messiah", "want_to_read", author = "Frank Herbert", id = "c1")
+    private val dune = FoundBook("Dune", authors = listOf("Frank Herbert"), publishedYear = 1965, openLibraryId = "OL1W")
+    private val encyclopedia = FoundBook("The Dune Encyclopedia", authors = listOf("Willis McNelly"), openLibraryId = "OL2W")
+    private val series = BookSeries("dune", "Dune", "Frank Herbert", 6)
+    private val comic = ComicSeries("9", "Dune: House Atreides", kind = "issue")
+    private val found = FoundNow(
+        "dune", books = listOf(dune, encyclopedia, FoundBook("Dune Messiah", authors = listOf("Frank Herbert"), bookId = "book-c1", shelf = "want_to_read")),
+        booksAre = Looking.Done, bookSeries = listOf(series), comics = listOf(comic), authors = listOf(Author("Brian Dune", "OL9A", reads = 3)),
+    )
+
+    private fun named(rows: List<TopRow>) = rows.map {
+        when (it) {
+            is TopRow.Mine -> "yours ${it.row.book.title}"
+            is TopRow.Found -> "book ${it.book.title}"
+            is TopRow.OfSeries -> "series ${it.series.name}"
+            is TopRow.By -> "author ${it.author.name}"
+            is TopRow.Comic -> "comic ${it.series.name}"
+            is TopRow.Page -> "page ${it.place.title}"
+        }
+    }
+
+    @Test fun `the best of every kind in one list, and whoever wrote it`() = assertEquals(
+        listOf("series Dune", "book Dune", "yours Dune Messiah", "comic Dune: House Atreides", "author Frank Herbert", "book The Dune Encyclopedia", "author Brian Dune"),
+        named(topRows("dune", listOf(messiah), found)),
+    )
+
+    @Test fun `each stands there once, under a name of its own`() {
+        val rows = topRows("dune", listOf(messiah), found)
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+    }
+
+    @Test fun `a book added from the list stays where it was`() {
+        val before = named(topRows("dune", emptyList(), found))
+        val added = row("Dune", "want_to_read", author = "Frank Herbert", id = "c2")
+        assertEquals(before.filter { it.startsWith("book") }, named(topRows("dune", listOf(added), found, kept = setOf("book-c2"))).filter { it.startsWith("book") })
+    }
+
+    @Test fun `an author whose books you have says so`() {
+        val writer = topRows("dune", listOf(messiah), found.copy(authors = emptyList())).filterIsInstance<TopRow.By>().single().author
+        assertEquals("Frank Herbert" to 1, writer.name to writer.libraryCount)
+    }
+
+    @Test fun `the app's own pages`() =
+        assertEquals(listOf("page Book awards"), named(topRows("pulitzer", emptyList(), FoundNow("pulitzer"))))
+}

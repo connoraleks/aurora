@@ -19,7 +19,6 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.shell.AuthorKey
-import live.bookworms.rules.AuthorCopy
 import live.bookworms.rules.AuthorPage
 import live.bookworms.rules.AuthorSearch
 import live.bookworms.rules.AuthorSpace
@@ -53,9 +52,7 @@ class AuthorModel(private val backend: Backend, private val shelf: ShelfModel, v
     private fun now(): AuthorState {
         val books = shelf.books.value.orEmpty()
         val (answer, failed, picked, saving) = rest.value
-        val mine = AuthorSearch.byAuthor(books, author.name) { it.book.authors }.sortedByDescending { it.updatedAt }.map {
-            AuthorCopy(it.id, it.status, it.rating, it.bookId, it.coverUrl, it.totalPages ?: it.book.pageCount, it.book.publishedYear, it.seriesSource())
-        }
+        val mine = AuthorSearch.byAuthor(books, author.name) { it.book.authors }.sortedByDescending { it.updatedAt }.map { it.authorCopy() }
         val space = AuthorPage.space(mine, answer?.books.orEmpty(), AuthorPage.readInSeries(books.map { it.status to it.seriesSource() }))
         val empty = space.series.isEmpty() && space.standalone.isEmpty()
         val note = when {

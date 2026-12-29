@@ -21,12 +21,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.launch
@@ -44,6 +46,7 @@ import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
@@ -70,11 +73,13 @@ class SearchScreenTest {
             )
         }
         foundAuthors = { q -> if (q.startsWith("sag")) listOf(Author("Françoise Sagan", "OL1A", years = "1935–2004", topWork = "Bonjour tristesse")) else emptyList() }
+        foundSeries = { q -> if (q.startsWith("saga")) listOf(volsungs) else emptyList() }
         foundComics = { q ->
             if (!q.startsWith("saga")) FoundComics(emptyList(), emptyList())
             else FoundComics(listOf(saga), if (q == "saga 12") listOf(issue) else emptyList())
         }
     }
+    private val volsungs = BookSeries("sagas of old", "Sagas of Old", "Anon", 4, listOf(BookSeries.Cover("Saga of the Volsungs")))
     private val saga = ComicSeries("33", "Saga (2012)", "Image Comics", 2012, null, 72, "issue")
     private val issue = ComicIssue("7", "33", "Saga (2012)", "12", 12.0, "Saga (2012) #12", storeDate = "2013-04-10", kind = "issue")
     private val notes = Notes()
@@ -93,7 +98,7 @@ class SearchScreenTest {
         put {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp())) {
-                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add), toTop.intValue, ready.value) { ready.value = false }
+                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add), toTop.intValue, ready.value) { ready.value = false }
                 }
             }
         }
@@ -131,32 +136,47 @@ class SearchScreenTest {
     @Test fun `each scope says what it looks through`() {
         show()
         heading("Search").assertIsDisplayed()
-        button("All").assertIsSelected()
-        says("Find books, authors and comics, and your own books.")
+        button("Top Results").assertIsSelected()
+        heading("Recent").assertDoesNotExist()
         scope("Books")
         says("Search by title, author or ISBN. Tap a book to see its page before you add it.")
         button("Can't find it? Add it by hand").assertIsDisplayed()
-        scope("Authors")
-        says("Search authors by name. Tap one to see their books, yours first.")
+        scope("Series")
+        says("Search series by name. Tap one to see every book in order, yours marked.")
         scope("Comics")
         says("Search comics by series, or series and issue: Saga, Saga 12, Batman 2016.")
+        scope("Authors")
+        says("Search authors by name. Tap one to see their books, yours first.")
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `there are other ways to add a book`() {
+        show()
+        heading("Add another way").assertIsDisplayed()
+        button("Import from Goodreads and more").performClick()
+        assertEquals("Import", opened.single().toString())
+        button("Add a book by hand").performClick()
+        appears("Add to my library")
         page.everyTargetIsBigEnough()
     }
 
     // What's found
 
-    @Test fun `everything that fits, yours first`() {
+    @Test fun `everything that fits in one list, and each says what it is`() {
         show()
         type("saga", waitFor = "Saga (2012)")
-        for (section in listOf("In your library", "Authors", "Books", "Comics")) heading(section).inView().assertIsDisplayed()
+        appears("Sagas of Old")
+        for (section in listOf("In your library", "Authors", "Books", "Comics")) heading(section).assertDoesNotExist()
         says("Saga of the Volsungs")
-        says("Anon · Read")
+        says("Book · Anon · In your library")
+        says("Series · Anon · 4 books")
         says("Françoise Sagan")
-        says("1935–2004 · Wrote Bonjour tristesse")
-        says("Richard Fidler, Kári Gíslason · 2017")
+        says("Author · 1935–2004 · Wrote Bonjour tristesse")
+        says("Book · Richard Fidler, Kári Gíslason · 2017")
         says("2 people you know have this")
         says("Some results powered by Google.")
-        says("Image Comics · 2012– · 72 issues")
+        says("Comic · Image Comics · 2012– · 72 issues")
+        page.onNode(hasContentDescription("Top Results")).assertExists()
         page.everyTargetIsBigEnough()
     }
 
@@ -166,9 +186,11 @@ class SearchScreenTest {
         button("Saga of the Volsungs").inView().performClick()
         button("Françoise Sagan").inView().performClick()
         button("Saga (2012)").inView().performClick()
+        appears("Sagas of Old")
+        button("Sagas of Old").inView().performClick()
         button("Saga Land").inView().performClick()
-        page.waitUntil(5_000) { page.waitForIdle(); opened.size == 4 }
-        assertEquals(listOf("book-c1", "Françoise Sagan", saga, "cat-Saga Land"), opened.map { (it as? Author)?.name ?: it })
+        page.waitUntil(5_000) { page.waitForIdle(); opened.size == 5 }
+        assertEquals(listOf("book-c1", "Françoise Sagan", saga, volsungs, "cat-Saga Land"), opened.map { (it as? Author)?.name ?: it })
         box.performTextClearance()
         appears("Recent")
         button("saga").performClick()
@@ -230,16 +252,23 @@ class SearchScreenTest {
         assertEquals(2, page.onAllNodes(hasText("Want to read") and hasClickAction()).fetchSemanticsNodes().size)
     }
 
-    @Test fun `more of one kind is a tap away`() {
+    @Test fun `one kind is a tap away, with all there is of it`() {
         service.books = List(6) { row("Saga $it", "finished", id = "s$it") }
         show()
-        type("saga", waitFor = "See all 6")
+        type("saga", waitFor = "Saga 4")
         isGone("Saga 5")
-        button("See all 6").inView().performClick()
-        page.waitForIdle()
-        button("Books").assertIsSelected()
+        scope("Books")
+        heading("In your library").assertIsDisplayed()
         says("Saga 5")
-        heading("Authors").assertDoesNotExist()
+        heading("Books").inView().assertIsDisplayed()
+        isGone("Françoise Sagan")
+        scope("Series")
+        appears("Anon · 4 books")
+        heading("Series").assertIsDisplayed()
+        button("Sagas of Old").performClick()
+        assertEquals(volsungs, opened.single())
+        scope("Authors")
+        appears("1935–2004 · Wrote Bonjour tristesse")
     }
 
     @Test fun `an issue you name comes first among comics`() {
@@ -269,25 +298,35 @@ class SearchScreenTest {
         appears("Type one more letter to look for authors.")
         box.performTextInput("zz")
         appears("No authors match. Try their last name.")
+        scope("Series")
+        appears("No series match. Try the series' name, or look for one of its books.")
+        box.performTextClearance()
+        box.performTextInput("zz")
+        appears("Type one more letter to look for series.")
+        box.performTextInput("zz")
         scope("Comics")
         appears("No series found. Try the series name alone, or look for collected editions under Books.")
     }
 
     @Test fun `a catalog that doesn't answer is named, and the rest shows`() {
-        service.before = { if (it == "searchBooks saga" || it.startsWith("searchComics") || it.startsWith("searchAuthors")) throw BackendError(503, "website", "") }
+        service.before = { if (it == "searchBooks saga" || it.startsWith("searchComics") || it.startsWith("searchAuthors") || it.startsWith("searchSeries")) throw BackendError(503, "website", "") }
         show()
-        type("saga", waitFor = "Search comics for “saga”")
+        type("saga", waitFor = "Couldn't look for authors, series and comics. Pick one above to try again.")
         says("Saga of the Volsungs")
         says("Book search isn't responding. Try again in a moment.")
-        button("Search authors for “saga”").inView().performClick()
+        scope("Authors")
         appears("Author search isn't responding. Try again in a moment.")
+        scope("Series")
+        appears("Series search isn't responding. Try again in a moment.")
         scope("Comics")
         appears("Comic search isn't responding.")
-        scope("All")
         service.before = {}
-        button("Search comics for “saga”").inView().performClick()
+        scope("Top Results")
+        scope("Comics")
         appears("Saga (2012)")
-        button("Comics").assertIsSelected()
+        scope("Top Results")
+        says("Saga (2012)")
+        page.onNode(hasText("Couldn't look for", substring = true)).assertExists()
     }
 
     @Test fun `when the catalog doesn't answer, the books known at once stay above that line`() {
@@ -300,9 +339,40 @@ class SearchScreenTest {
 
     @Test fun `the app's own pages are there too`() {
         show()
-        type("goodreads", waitFor = "Go to")
+        type("goodreads", waitFor = "In Book Worms")
         button("Import from Goodreads and more").inView().performClick()
         assertEquals("Import", opened.single().toString())
+    }
+
+    // Holding a book
+
+    private fun SemanticsNodeInteraction.hold() = performTouchInput { longClick() }
+
+    @Test fun `holding a book offers where to put it`() {
+        show()
+        type("saga", waitFor = "Saga Land")
+        button("Saga Land").inView().hold()
+        appears("Reading now")
+        for (choice in listOf("Want to read", "Reading now", "Read", "See the book")) button(choice).assertIsDisplayed()
+        page.everyTargetIsBigEnough()
+        button("Read").performClick()
+        appears("Added to Read")
+        assertEquals("finished", service.books.first().status)
+        button("Saga Land").inView().hold()
+        page.waitForIdle()
+        page.onNode(hasText("Reading now")).assertDoesNotExist()
+    }
+
+    @Test fun `the menu leads to the book's page, and TalkBack hears of it`() {
+        show()
+        type("saga", waitFor = "Saga Land")
+        val line = button("Saga Land").inView().fetchSemanticsNode().config
+        assertEquals("More ways to add", line[SemanticsActions.OnLongClick].label)
+        button("Saga Land").hold()
+        appears("See the book")
+        button("See the book").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); opened.isNotEmpty() }
+        assertEquals("cat-Saga Land", opened.single())
     }
 
     // The box
@@ -316,7 +386,7 @@ class SearchScreenTest {
         button("saga").assertIsDisplayed()
         button("Clear").performClick()
         goes("Recent")
-        says("Find books, authors and comics, and your own books.")
+        heading("Add another way").assertIsDisplayed()
     }
 
     @Test fun `a tap on the tab that's open is ready to type`() {
@@ -327,15 +397,16 @@ class SearchScreenTest {
         box.assertIsFocused()
     }
 
-    @Test fun `asked for from the Library it looks for books, with nothing in the box`() {
+    @Test fun `asked for from the Library it's ready for any book, with nothing in the box`() {
         show()
         type("saga", waitFor = "Saga Land")
+        scope("Authors")
         ready.value = true
         page.waitUntil(5_000) { page.waitForIdle(); !ready.value }
         page.waitForIdle()
-        button("Books").assertIsSelected()
+        button("Top Results").assertIsSelected()
         box.assertIsFocused()
-        says("Search by title, author or ISBN. Tap a book to see its page before you add it.")
+        heading("Add another way").assertIsDisplayed()
         assertTrue(!ready.value)
     }
 }

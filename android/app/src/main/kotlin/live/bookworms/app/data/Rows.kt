@@ -2,6 +2,7 @@ package live.bookworms.app.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import live.bookworms.rules.AuthorCopy
 import live.bookworms.rules.SeriesSource
 import live.bookworms.rules.TitleSeries
 
@@ -59,6 +60,9 @@ data class ShelfRow(
     /** What it knows about its series. [named] is the one it's named after, by [live.bookworms.rules.Series.byTitle]. */
     fun seriesSource(named: TitleSeries? = null) =
         SeriesSource(book.title, book.subtitle, book.authors, book.seriesName, book.seriesPosition, book.seriesCount, ownSeriesName, ownSeriesPosition, named)
+
+    /** This copy as an author's and a series' page sort it. */
+    fun authorCopy() = AuthorCopy(id, status, rating, bookId, coverUrl, totalPages ?: book.pageCount, book.publishedYear, seriesSource())
 }
 
 /** Your name and picture. [filterProfanity] covers swear words in what others write. */
