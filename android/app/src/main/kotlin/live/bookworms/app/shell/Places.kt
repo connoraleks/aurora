@@ -8,18 +8,35 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 enum class Tab { Home, Library, Social, You, Search }
 
 /** Where a tab starts. Pages opened on it go on top. */
 data class FirstPage(val tab: Tab) : NavKey
 
+/** A page that lies on a tab's first one. They are kept, so each has a name that never changes. */
+@Serializable
+sealed interface OpenedPage : NavKey {
+    /** The book it's about. */
+    val bookId: String
+}
+
+@Serializable
+@SerialName("book")
+data class BookKey(override val bookId: String) : OpenedPage
+
+/** A book's chapter lists. */
+@Serializable
+@SerialName("chapters")
+data class ChaptersKey(override val bookId: String) : OpenedPage
+
 /**
- * Where you are in the app: the open tab, and the pages opened on each. The tab comes back after
- * the phone closed the app, for the account that was on it and nobody else.
- *
- * The pages opened on a tab aren't kept yet: there are none so far. Whoever adds the first keeps
- * them here too, as LastPlace does on the iPhone.
+ * Where you are in the app: the open tab, and the pages opened on each. They come back after the
+ * phone closed the app, for the account that was on them and nobody else.
  */
 class Places {
     var tab by mutableStateOf(Tab.Home)
@@ -42,6 +59,15 @@ class Places {
             else -> toTop++
         }
     }
+
+    /** Puts a page on the open tab. A second tap on the same cover does nothing. */
+    fun open(page: OpenedPage) {
+        val pages = stack(tab)
+        if (pages.last() != page) pages += page
+    }
+
+    /** A book left your library, and its pages go wherever they're open. */
+    fun leave(bookId: String) = Tab.entries.forEach { tab -> stack(tab).removeAll { it is OpenedPage && it.bookId == bookId } }
 
     /** Closes the top page, else goes to Home. False when there's nothing left but to leave the app. */
     fun back(): Boolean {
@@ -71,15 +97,27 @@ class Places {
     fun save() = Bundle().apply {
         putString(OWNER, owner)
         putString(TAB, tab.name)
+        for (tab in Tab.entries) {
+            putStringArrayList(PAGES + tab.name, ArrayList(stack(tab).filterIsInstance<OpenedPage>().map { Json.encodeToString(it) }))
+        }
     }
 
     companion object {
         private const val OWNER = "owner"
         private const val TAB = "tab"
+        private const val PAGES = "pages "
 
         fun of(saved: Bundle?) = Places().apply {
             owner = saved?.getString(OWNER)
             tab = Tab.entries.find { it.name == saved?.getString(TAB) } ?: Tab.Home
+            for (tab in Tab.entries) stack(tab) += saved?.getStringArrayList(PAGES + tab.name).orEmpty().mapNotNull(::page)
+        }
+
+        /** Null for one this version of the app doesn't have. */
+        private fun page(saved: String): OpenedPage? = try {
+            Json.decodeFromString<OpenedPage>(saved)
+        } catch (_: SerializationException) {
+            null
         }
     }
 }

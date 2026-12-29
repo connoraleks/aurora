@@ -7,28 +7,12 @@ import { PICTURE_COLORS, PROFILE_PICTURES, starterPicture } from "./profile-pict
 import { DEFAULT_THEME, parseTheme, type PageTheme } from "./profile-space";
 import { amountPercent, percentText, reachPercent, wholePercent } from "./progress";
 import { formatStars } from "./reviews";
+import { ask, type SharedCases } from "./shared-cases-ask";
+import { BOOK_CASES } from "./shared-cases-book";
 import { bookShelfLabel } from "./shelf-label";
 import { HEARD_FROM } from "./signup-answers";
 import { displayNameSchema, usernameSchema } from "./usernames";
 import { counted, firstName, formatCount, listed, listedShort, possessive } from "./words";
-
-/**
- * The rules Android shares with the website, as questions and answers. The website's own
- * functions answer, shared-cases.test.ts writes the answers to shared/cases, and the Android
- * app's tests have to give the same ones (android/rules, `replay`). So a rule is decided here
- * and can't drift there.
- *
- * After changing a function or adding a question: `npm run cases`, and commit both.
- */
-export interface SharedCases {
-  /** The file with the function that answers. */
-  from: string;
-  cases: { in: unknown; out: unknown }[];
-}
-
-function ask<In, Out>(from: string, questions: readonly In[], answer: (question: In) => Out): SharedCases {
-  return { from, cases: questions.map((question) => ({ in: question, out: answer(question) })) };
-}
 
 type WordsQuestion =
   | { ask: "formatCount"; n: number }
@@ -156,6 +140,14 @@ function themeColors(theme: PageTheme) {
   };
 }
 
+/**
+ * The rules Android shares with the website, as questions and answers. The website's own
+ * functions answer, shared-cases.test.ts writes the answers to shared/cases, and the Android
+ * app's tests have to give the same ones (android/rules, `replay`). So a rule is decided here
+ * and can't drift there.
+ *
+ * After changing a function or adding a question: `npm run cases`, and commit both.
+ */
 export const SHARED_CASES: Record<string, SharedCases> = {
   percent: ask("src/domain/progress.ts", [0, 0.4, 0.5, 41.2, 44.6, 99.6, 99.999, 100, 120, -3], (place) => ({
     whole: wholePercent(place),
@@ -290,4 +282,6 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ),
 
   "app-theme": ask("src/domain/app-theme.ts", THEMES, themeColors),
+
+  ...BOOK_CASES,
 };

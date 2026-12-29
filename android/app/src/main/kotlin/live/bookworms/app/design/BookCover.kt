@@ -52,9 +52,12 @@ import coil3.request.ImageRequest
 import coil3.toBitmap
 import java.util.Locale
 
-/** A book's cover, everywhere in the app: two by three, or its title on a color when there's no picture. */
+/**
+ * A book's cover, everywhere in the app: two by three, or its title on a color when there's no
+ * picture. A [small] one, up to 45 dp wide, needs only the smaller file.
+ */
 @Composable
-fun BookCover(title: String, author: String?, url: String?, modifier: Modifier = Modifier) {
+fun BookCover(title: String, author: String?, url: String?, modifier: Modifier = Modifier, small: Boolean = false) {
     val space = rememberConstraintsSizeResolver()
     val context = LocalContext.current
     Box(
@@ -65,7 +68,7 @@ fun BookCover(title: String, author: String?, url: String?, modifier: Modifier =
             .border(1.dp, Theme.colors.line, CoverShape)
             .then(space),
     ) {
-        val painter = rememberAsyncImagePainter(remember(url) { ImageRequest.Builder(context).data(url?.let(::coverAddress)).size(space).build() })
+        val painter = rememberAsyncImagePainter(remember(url, small) { ImageRequest.Builder(context).data(url?.let { coverAddress(it, small) }).size(space).build() })
         val state by painter.state.collectAsState()
         when (val now = state) {
             is AsyncImagePainter.State.Success -> Art(painter, now.result.image.run { width to height }) { now.result.image.toBitmap() }
@@ -133,7 +136,13 @@ fun coverTone(title: String): Pair<Color, Color> {
     return Color.hsv(hue, 0.35f, 0.45f) to Color.hsv(hue, 0.45f, 0.14f)
 }
 
-private val openLibrary = Regex("https://covers\\.openlibrary\\.org/b/id/([0-9]{1,12}-[SML]\\.jpg)")
+private val openLibrary = Regex("https://covers\\.openlibrary\\.org/b/id/([0-9]{1,12})-([SML])\\.jpg")
 
-/** Where to load a cover from: Open Library's come from the website's own copies, which are nearer and always up. */
-fun coverAddress(url: String): String = openLibrary.matchEntire(url)?.let { "https://bookworms.live/covers/ol/${it.groupValues[1]}" } ?: url
+/**
+ * Where to load a cover from: Open Library's come from the website's own copies, which are nearer
+ * and always up. Their middle size is 180 pixels wide, enough for a [small] one on any phone.
+ */
+fun coverAddress(url: String, small: Boolean = false): String = openLibrary.matchEntire(url)?.let {
+    val (id, size) = it.destructured
+    "https://bookworms.live/covers/ol/$id-${if (small && size == "L") "M" else size}.jpg"
+} ?: url

@@ -107,7 +107,7 @@ struct TrophyCaseView: View {
     @State private var selected: AchievementBoardEntry?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var listed: [AchievementBoardEntry] { isMe ? entries : entries.filter(\.earned) }
+    private var listed: [AchievementBoardEntry] { AchievementBoardEntry.shown(entries, isMe: isMe) }
 
     var body: some View {
         let front = AchievementBoardEntry.showcase(entries)
@@ -158,32 +158,37 @@ struct TrophyCaseView: View {
                     Motion.run { showAll.toggle() }
                 }
                 .buttonStyle(.smallPill)
-                if showAll {
-                    ForEach(AchievementCategory.allCases, id: \.self) { category in
-                        let items = listed.filter { $0.category == category }
-                        if !items.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Overline(category.title)
-                                ForEach(items) { entry in row(entry) }
-                            }
-                        }
-                    }
-                }
+                if showAll { AchievementList(entries: listed, isMe: isMe) { selected = $0 } }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
-        .sheet(item: $selected) { entry in
-            AchievementDetailSheet(api: api, entry: entry, isMe: isMe, pinnedKeys: entries.filter(\.pinned).map(\.key)) {
-                await onChange()
+        .achievementDetails($selected, api: api, entries: entries, isMe: isMe, onChange: onChange)
+    }
+}
+
+/// Achievements by kind, each a row that opens its details: the whole trophy case, on a profile
+/// and on the trophies page.
+struct AchievementList: View {
+    let entries: [AchievementBoardEntry]
+    let isMe: Bool
+    let onSelect: (AchievementBoardEntry) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        ForEach(AchievementCategory.allCases, id: \.self) { category in
+            let items = entries.filter { $0.category == category }
+            if !items.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Overline(category.title)
+                    ForEach(items) { entry in row(entry) }
+                }
             }
-            // Grows when the text is large or the screen is short (the folded Duo).
-            .presentationDetents([.medium, .large])
         }
     }
 
     private func row(_ entry: AchievementBoardEntry) -> some View {
-        Button { selected = entry } label: {
+        Button { onSelect(entry) } label: {
             HStack(spacing: 12) {
                 AchievementStamp(symbol: entry.copy.symbol, tone: entry.tone, size: 44)
                 VStack(alignment: .leading, spacing: 4) {
@@ -208,6 +213,17 @@ struct TrophyCaseView: View {
     }
 }
 
+extension View {
+    /// The sheet with one achievement's details, over a list of them.
+    func achievementDetails(_ selected: Binding<AchievementBoardEntry?>, api: AuroraAPI, entries: [AchievementBoardEntry], isMe: Bool, onChange: @escaping () async -> Void) -> some View {
+        sheet(item: selected) { entry in
+            AchievementDetailSheet(api: api, entry: entry, isMe: isMe, pinnedKeys: entries.pinnedKeys, onChange: onChange)
+                // Grows when the text is large or the screen is short (the folded Duo).
+                .presentationDetents([.medium, .large])
+        }
+    }
+}
+
 struct AchievementDetailSheet: View {
     let api: AuroraAPI
     let entry: AchievementBoardEntry
@@ -215,6 +231,36 @@ struct AchievementDetailSheet: View {
     let pinnedKeys: [String]
     var onChange: () async -> Void
     @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        // A top bar with Done, like the app's other sheets: swiping down was the only way out.
+        NavigationStack {
+            VStack(spacing: 0) {
+                AchievementDetails(api: api, entry: entry, isMe: isMe, pinnedKeys: pinnedKeys) {
+                    await onChange()
+                    dismiss()
+                }
+                Spacer()
+            }
+            .frame(maxWidth: .infinity)
+            .ambientBackground()
+            .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem(.trailing)
+        }
+        .sheetClose("Done")
+    }
+}
+
+/// One achievement set big: its stamp, what it took and when, what the next level takes, and on
+/// your own its pin and keepsake. The sheet shows it, and the trophies page at its top.
+struct AchievementDetails: View {
+    let api: AuroraAPI
+    let entry: AchievementBoardEntry
+    let isMe: Bool
+    let pinnedKeys: [String]
+    var stampSize: CGFloat = 120
+    /// After it was pinned or unpinned.
+    var onPinned: () async -> Void
     @State private var saving = false
     @State private var error: String?
     /// Your own: the keepsakes on your shelf now (nil until loaded), for this stamp's keepsake.
@@ -224,25 +270,15 @@ struct AchievementDetailSheet: View {
     private var keepsake: Keepsake? { Keepsake.comingWith(stamp: entry.key) }
 
     var body: some View {
-        // A top bar with Done, like the app's other sheets: swiping down was the only way out.
-        NavigationStack {
-            details
-                .navigationBarTitleDisplayMode(.inline)
-                .sheetCloseToolbarItem(.trailing)
-        }
-        .sheetClose("Done")
-    }
-
-    private var details: some View {
         VStack(spacing: 14) {
-            AchievementStamp(symbol: entry.copy.symbol, tone: entry.tone, size: 120)
+            AchievementStamp(symbol: entry.copy.symbol, tone: entry.tone, size: stampSize)
                 .padding(.top, 4)
             Text(entry.copy.name).font(Theme.display(26)).foregroundStyle(Theme.ink)
             if let text = entry.earnedText {
                 Text(text).font(.subheadline).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
             }
             if let date = entry.earnedDate {
-                Text("Earned \(date.formatted(date: .long, time: .omitted))").font(.caption).foregroundStyle(Theme.inkFaint)
+                Text("Earned \(date.formatted(date: .long, time: .omitted))").font(.caption).foregroundStyle(Theme.inkFaint).multilineTextAlignment(.center)
             }
             if let next = entry.next {
                 VStack(spacing: 6) {
@@ -260,10 +296,8 @@ struct AchievementDetailSheet: View {
                     .buttonStyle(.pillSecondary)
                     .disabled(saving)
             }
-            Spacer()
         }
         .frame(maxWidth: .infinity)
-        .ambientBackground()
         .task {
             guard isMe, entry.earned, keepsake != nil else { return }
             keepsakesOut = try? await api.myShelfLookSettings(userId: try await api.currentUserId()).look.keepsakes
@@ -327,8 +361,7 @@ struct AchievementDetailSheet: View {
         Task {
             do {
                 try await api.setPinnedAchievements(keys)
-                await onChange()
-                dismiss()
+                await onPinned()
             } catch {
                 self.error = "Couldn't pin that. Try again."
             }
@@ -465,26 +498,31 @@ extension View {
     }
 }
 
-/// "Ana earned Doorstopper" in the friends timeline, with cheers underneath.
+/// "Ana earned Doorstopper" in the friends timeline, with cheers underneath. The stamp and the
+/// title open the trophy on their trophies page, the name their profile, as on the website.
 struct AchievementActivityRow<Below: View>: View {
     let item: AchievementFeedItem
     @ViewBuilder var below: () -> Below
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    private var trophy: TrophiesRoute {
+        TrophiesRoute(reader: .init(id: item.user.id, firstName: Words.firstName(item.user.displayName)), opensOn: item.key)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            AchievementStamp(symbol: Achievements.copy(for: item.key).symbol, tone: item.tone, size: 34)
+            NavigationLink(value: trophy) {
+                AchievementStamp(symbol: Achievements.copy(for: item.key).symbol, tone: item.tone, size: 34)
+                    .padding(5).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(-5)
+            // The same link as the words beside it.
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
-                NavigationLink(value: PersonRoute(username: item.user.username)) {
-                    (Text(item.user.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
-                        + Text(" earned ").foregroundColor(Theme.inkMuted)
-                        + Text(item.title).fontWeight(.semibold).foregroundColor(Theme.ink))
-                        .font(.subheadline)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.plain)
+                FeedLine(user: item.user, opens: trophy, hint: "Opens the trophy",
+                         words: Text("earned ").foregroundColor(Theme.inkMuted)
+                             + Text(item.title).fontWeight(.semibold).foregroundColor(Theme.ink))
                 if typeSize.isAccessibilitySize {
                     Text(Timestamp.short(item.earnedAt)).font(.caption).foregroundStyle(Theme.inkFaint)
                 }

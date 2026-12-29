@@ -1,18 +1,31 @@
 package live.bookworms.app.data
 
 import android.net.Uri
+import java.time.ZoneId
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import live.bookworms.rules.HeardFrom
+import live.bookworms.rules.ReportReason
 
 /** The service for tests of screens and models: set what it answers, then look at [asked]. */
 class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override val session = MutableStateFlow(start)
 
     /** Every question, in order, such as "signIn sam@example.com". Passwords and codes stay out of it. */
-    val asked = mutableListOf<String>()
+    val asked: MutableList<String> = CopyOnWriteArrayList() // Asked from any thread, read from the test's.
 
     /** Runs before a question is answered. Throw here to fail it, or wait here to hold it up. */
     var before: suspend (question: String) -> Unit = {}
+
+    /** Runs once a change is made. Throw here to lose its answer. */
+    var after: suspend (question: String) -> Unit = {}
+
+    /** Another library than [books], such as an old one that arrives late. */
+    var instead: () -> List<ShelfRow>? = { null }
 
     var method = SignInMethod.Code
     var switchedOn = Providers()
@@ -103,7 +116,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun library(): List<ShelfRow> {
         ask("library")
-        return books
+        return instead() ?: books
     }
 
     override suspend fun look(): Look {
@@ -119,5 +132,203 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun glowBooks(userId: String): List<GlowBook> {
         ask("glowBooks $userId")
         return glow
+    }
+
+    // Books. Each change is noted as it's asked, and shows in what's asked for next.
+
+    var book: BookRow? = null
+    var details: BookDetails? = BookDetails()
+    var ratings = BookRatings()
+    var stats = ReadingStats("2026-12-29")
+    var chapters = ChapterLists()
+    var collects: Collects? = null
+    var reviews = listOf<ReaderReview>()
+    var private = setOf<String>()
+    var log = listOf<LogEvent>()
+    var addedByMe = false
+    var editions = listOf<AudibleEdition>()
+    var timer: RunningTimer? = null
+    var moment: String? = null
+
+    /** What was logged, whole. */
+    val logged = mutableListOf<NewLog>()
+
+    /** The day it is for the database, and when. */
+    var today = "2026-12-29"
+    var now = "2026-12-29T12:00:00Z"
+
+    private fun change(shelfId: String, to: (ShelfRow) -> ShelfRow) {
+        if (books.none { it.id == shelfId }) throw BackendError(404, BackendError.GONE, "No such copy")
+        books = books.map { if (it.id == shelfId) to(it).copy(updatedAt = now) else it }
+    }
+
+    override suspend fun book(bookId: String): BookRow? {
+        ask("book $bookId")
+        return book
+    }
+
+    override suspend fun details(bookId: String): BookDetails? {
+        ask("details $bookId")
+        return details
+    }
+
+    override suspend fun ratings(bookId: String): BookRatings {
+        ask("ratings $bookId")
+        return ratings
+    }
+
+    override suspend fun stats(zone: ZoneId): ReadingStats {
+        ask("stats $zone")
+        return stats
+    }
+
+    override suspend fun chapters(bookId: String): ChapterLists {
+        ask("chapters $bookId")
+        return chapters
+    }
+
+    override suspend fun collects(bookId: String): Collects? {
+        ask("collects $bookId")
+        return collects
+    }
+
+    override suspend fun readerReviews(bookId: String): List<ReaderReview> {
+        ask("readerReviews $bookId")
+        return reviews
+    }
+
+    override suspend fun report(userId: String, reason: ReportReason, details: String?) = ask("report $userId ${reason.key} $details")
+
+    override suspend fun privateIds(): Set<String> {
+        ask("privateIds")
+        return private
+    }
+
+    override suspend fun log(shelfId: String): List<LogEvent> {
+        ask("log $shelfId")
+        return log
+    }
+
+    override suspend fun saveLog(shelfId: String, log: NewLog) {
+        ask("saveLog $shelfId ${log.format} ${log.percent}")
+        logged += log
+        val done = log.percent >= 100
+        change(shelfId) {
+            it.copy(
+                percent = log.percent, status = if (done) "finished" else "reading", finishedOn = if (done) today else it.finishedOn, lastActiveAt = now,
+                format = if (log.copy != null) log.format else it.format,
+                totalPages = log.copy?.totalPages ?: it.totalPages, totalSeconds = log.copy?.totalSeconds ?: it.totalSeconds,
+            )
+        }
+        val id = (this.log.maxOfOrNull { it.id } ?: 0) + 1
+        this.log = listOf(LogEvent(id, log.format, log.percent, log.page, log.positionSeconds, log.chapter, log.note?.trim(), now, log.minutes)) + this.log
+        after("saveLog $shelfId")
+    }
+
+    override suspend fun deleteLog(id: Long) {
+        ask("deleteLog $id")
+        log = log.filter { it.id != id }
+    }
+
+    /** The whole copy as it is, so [undo] can put it back. */
+    override suspend fun undoPoint(shelfId: String): JsonElement? {
+        ask("undoPoint $shelfId")
+        return books.find { it.id == shelfId }?.let { Json.encodeToJsonElement(it) }
+    }
+
+    override suspend fun undo(shelfId: String, point: JsonElement) {
+        ask("undo $shelfId")
+        change(shelfId) { Json.decodeFromJsonElement(point) }
+    }
+
+    override suspend fun setStatus(shelfId: String, status: String) {
+        ask("setStatus $shelfId $status")
+        change(shelfId) {
+            it.copy(status = status, finishedOn = if (status == "want_to_read") null else if (status == "finished") it.finishedOn ?: today else it.finishedOn)
+        }
+        after("setStatus $shelfId")
+    }
+
+    override suspend fun finishEarlier(shelfId: String, day: String?) {
+        ask("finishEarlier $shelfId $day")
+        change(shelfId) { it.copy(status = "finished", percent = 100.0, finishedOn = day) }
+    }
+
+    override suspend fun saveCopy(shelfId: String, changes: List<CopyChange>) {
+        ask("saveCopy $shelfId ${changes.joinToString()}")
+        change(shelfId) { changes.fold(it) { row, change -> change.on(row) } }
+    }
+
+    override suspend fun setPrivate(shelfId: String, on: Boolean) {
+        ask("setPrivate $shelfId $on")
+        private = if (on) private + shelfId else private - shelfId
+        after("setPrivate $shelfId")
+    }
+
+    override suspend fun removeCopy(shelfId: String) {
+        ask("removeCopy $shelfId")
+        books = books.filter { it.id != shelfId }
+    }
+
+    override suspend fun addedByMe(bookId: String): Boolean {
+        ask("addedByMe $bookId")
+        return addedByMe
+    }
+
+    override suspend fun setComicKind(bookId: String, kind: String) = ask("setComicKind $bookId $kind")
+
+    override suspend fun findAudible(bookId: String, words: String): List<AudibleEdition> {
+        ask("findAudible $bookId $words")
+        return editions
+    }
+
+    override suspend fun useAudible(bookId: String, asin: String) {
+        ask("useAudible $bookId $asin")
+        after("useAudible $bookId $asin")
+    }
+
+    override suspend fun saveChapters(bookId: String, kind: ChapterKind, lines: String, totalPages: Int?, audioLength: String?): Int {
+        ask("saveChapters $bookId ${kind.key} $totalPages $audioLength")
+        after("saveChapters $bookId")
+        return lines.lines().count { it.isNotBlank() }
+    }
+
+    override suspend fun timer(): RunningTimer? {
+        ask("timer")
+        return timer
+    }
+
+    override suspend fun startTimer(shelfId: String) {
+        ask("startTimer $shelfId")
+        val row = books.first { it.id == shelfId }
+        timer = RunningTimer(shelfId, row.bookId, row.book.title, row.book.authors.firstOrNull(), now, null, 0)
+    }
+
+    override suspend fun pauseTimer() {
+        ask("pauseTimer")
+        timer = timer?.copy(pausedAt = now)
+        after("pauseTimer")
+    }
+
+    override suspend fun resumeTimer() {
+        ask("resumeTimer")
+        timer = timer?.copy(pausedAt = null)
+        after("resumeTimer")
+    }
+
+    override suspend fun discardTimer() {
+        ask("discardTimer")
+        timer = null
+        after("discardTimer")
+    }
+
+    override suspend fun finishMoment(): String? {
+        ask("finishMoment")
+        return moment
+    }
+
+    override suspend fun saveFinishMoment(key: String) {
+        ask("saveFinishMoment $key")
+        moment = key
     }
 }

@@ -1,0 +1,10 @@
+{"from": "src/domain/hardcover.ts", "cases": [
+  {"in":{"series_name":"Sherlock Holmes","series_position":3,"series_count":9},"out":"Book 3 of 9 in Sherlock Holmes"},
+  {"in":{"series_name":"Discworld","series_position":2.5,"series_count":41},"out":"Book 2.5 in Discworld"},
+  {"in":{"series_name":"Discworld","series_position":42,"series_count":41},"out":"Book 42 in Discworld"},
+  {"in":{"series_name":"Red Rising","series_position":2,"series_count":null},"out":"Book 2 in Red Rising"},
+  {"in":{"series_name":"Red Rising","series_position":0,"series_count":6},"out":"Part of Red Rising"},
+  {"in":{"series_name":"Red Rising","series_position":null,"series_count":null},"out":"Part of Red Rising"},
+  {"in":{"series_name":"","series_position":1,"series_count":null},"out":null},
+  {"in":{"series_name":null,"series_position":null,"series_count":null},"out":null}
+]}

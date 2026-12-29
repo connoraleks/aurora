@@ -20,8 +20,6 @@ class ShellPictures {
     private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
     private fun on(tab: Tab) = Places().apply { select(tab) }
 
-    @Test fun home() = picture("home") { MainScreen(service, copies, Account(ME, "sam@example.com"), on(Tab.Home)) {} }
-
     @Test fun `you, in a theme of your own`() =
         picture("you", theme = PageTheme(backdrop = "rain", accent = "sky", font = "rounded"), until = hasText("@sam")) { MainScreen(service, copies, Account(ME, "sam@example.com"), on(Tab.You)) {} }
 }

@@ -12,6 +12,9 @@ import kotlin.math.floor
  * - an amount (a club's average) rounds to the nearest whole.
  */
 object Percent {
+    /** Two decimals between 0 and 100, as the database keeps a place. */
+    fun clamp(value: Double): Double = if (value.isFinite()) Math.round(value.coerceIn(0.0, 100.0) * 100) / 100.0 else 0.0
+
     /** The whole percent for a place in a book. */
     fun whole(place: Double): Int = if (place.isFinite()) floor(place.coerceIn(0.0, 100.0)).toInt() else 0
 

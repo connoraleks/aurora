@@ -1,5 +1,7 @@
 package live.bookworms.app.shell
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -10,56 +12,114 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
+import java.io.Serializable
+import java.time.LocalDateTime
+import kotlinx.coroutines.launch
+import live.bookworms.app.book.BookModel
+import live.bookworms.app.book.BookPage
+import live.bookworms.app.book.ChaptersModel
+import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.page
+import live.bookworms.app.finish.FinishOverlay
+import live.bookworms.app.finish.FinishStyle
+import live.bookworms.app.home.HomeScreen
+import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.LibraryScreen
+import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.timer.StoppedLog
+import live.bookworms.app.timer.TimerBar
+import live.bookworms.app.timer.TimerModel
 
 /** From this wide the tabs stand at the side: an open foldable, a tablet, a phone on its side. */
 private val Wide = 600.dp
 
 /** The app once you're in: the open tab's pages, and the tabs floating over them. */
 @Composable
-fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: Places, signOut: () -> Unit) {
+fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: Places, now: () -> LocalDateTime = LocalDateTime::now, signOut: () -> Unit) {
     val wide = LocalWindowInfo.current.containerDpSize.width >= Wide
     val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     val direction = LocalLayoutDirection.current
     val start = bars.calculateStartPadding(direction)
     val end = bars.calculateEndPadding(direction)
+    // Your books, all that changes them, and the reading timer, for every page.
+    val shelf = viewModel(account) { ShelfModel(backend, copies, account.userId) }
+    val timer = viewModel(account) { TimerModel(backend, Notes()) }
+    val you = viewModel(account) { YouModel(backend, copies, account.userId) }
+    val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
+    val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
+    // They're on the account, so they may have changed elsewhere whenever the app comes back.
+    val life = LocalLifecycleOwner.current
+    LaunchedEffect(timer, life) {
+        life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            launch { timer.refresh() }
+            launch { finish.load() }
+            you.load()
+        }
+    }
+    val timed by timer.now.collectAsStateWithLifecycle()
+    var stopped by rememberSaveable { mutableStateOf<Stopped?>(null) }
+
+    val foot = bars.calculateBottomPadding() + if (wide) 0.dp else BarHeight + 6.dp
+    // The timer's height grows with the text.
+    val density = LocalDensity.current
+    var timerHeight by remember { mutableStateOf(0.dp) }
     val room = PaddingValues(
         start = start + if (wide) 14.dp + RailWidth + 20.dp else 20.dp,
         top = bars.calculateTopPadding(),
         end = end + if (wide) 28.dp else 20.dp,
-        bottom = bars.calculateBottomPadding() + if (wide) 0.dp else BarHeight + 6.dp,
+        bottom = foot + if (timed == null) 0.dp else timerHeight + 10.dp,
     )
     Box(Modifier.page()) {
         CompositionLocalProvider(LocalPageRoom provides room) {
-            Pages(places) { tab ->
+            Pages(account, places, first = { tab ->
                 when (tab) {
-                    Tab.Home -> ComingPage("Home", "What you're reading, your streak and your friends' news will be here.")
-                    Tab.Library -> LibraryScreen(viewModel(account) { ShelfModel(backend, copies, account.userId) }, places.toTop)
+                    Tab.Home -> HomeScreen(shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, places.toTop, now) { places.open(BookKey(it)) }
+                    Tab.Library -> LibraryScreen(shelf, places.toTop) { places.open(BookKey(it)) }
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
                     Tab.Search -> ComingPage("Search", "Finding books, people and clubs will be here.")
-                    Tab.You -> YouPage(viewModel(account) { YouModel(backend, copies, account.userId) }, account.email, signOut)
+                    Tab.You -> YouPage(you, account.email, signOut)
+                }
+            }) { opened ->
+                when (opened) {
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) })
+                    is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
                 }
             }
         }
@@ -68,29 +128,60 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         } else {
             TabBar(places.tab, places::select, Modifier.align(Alignment.BottomCenter).padding(start = start + 16.dp, end = end + 16.dp, bottom = bars.calculateBottomPadding() + 6.dp))
         }
+        // Both over the middle of the page.
+        val middle = Modifier.align(Alignment.BottomCenter).padding(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction))
+        TimerBar(timer, { id, minutes -> stopped = Stopped(id, minutes) }, middle.padding(bottom = foot + 10.dp).onSizeChanged { timerHeight = with(density) { it.height.toDp() } })
+        NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))
+        FinishOverlay(actions.notes)
+    }
+    stopped?.let { (id, minutes) ->
+        CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }
 }
 
+/** The timer was stopped, and its [minutes] wait to be logged. */
+private data class Stopped(val shelfId: String, val minutes: Int?) : Serializable
+
 /**
  * The open tab's pages lie on Home's, because that's where Back leads. So a swipe back shows Home
- * under the page before it's let go.
+ * under the page before it's let go. What a page knows stays with it until it's closed, also while
+ * another tab is open.
  */
 @Composable
-private fun Pages(places: Places, first: @Composable (Tab) -> Unit) {
-    val opened = Tab.entries.associateWith { tab ->
-        rememberDecoratedNavEntries(places.stack(tab), listOf(rememberSaveableStateHolderNavEntryDecorator())) { key ->
+private fun Pages(account: Account, places: Places, first: @Composable (Tab) -> Unit, opened: @Composable (OpenedPage) -> Unit) {
+    val pages = Tab.entries.associateWith { tab ->
+        rememberDecoratedNavEntries(places.stack(tab), listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator(account))) { key ->
+            // The same book can be open on two tabs, each a page of its own.
+            val name = OnTab(tab.name, key.toString())
             when (key) {
-                is FirstPage -> NavEntry(key, metadata = betweenTabs) { first(key.tab) }
+                is FirstPage -> NavEntry(key, name, moves) { first(key.tab) }
+                is OpenedPage -> NavEntry(key, name, moves) { opened(key) }
                 else -> error("No page for $key")
             }
         }
     }
-    val home = opened.getValue(Tab.Home)
-    NavDisplay<NavKey>(if (places.tab == Tab.Home) home else home.take(1) + opened.getValue(places.tab), onBack = { places.back() })
+    val home = pages.getValue(Tab.Home)
+    NavDisplay<NavKey>(if (places.tab == Tab.Home) home else home.take(1) + pages.getValue(places.tab), onBack = { places.back() })
 }
 
-/** From tab to tab one page fades into the other. Nothing slides, because neither lies behind the other. */
-private val betweenTabs: Map<String, Any> = run {
+/** What a page is known by. */
+private data class OnTab(val tab: String, val page: String) : Serializable
+
+private typealias Move = AnimatedContentTransitionScope<Scene<*>>
+
+/**
+ * From tab to tab one page fades into the other. Nothing slides, because neither lies behind the
+ * other. A page opened on a tab slides over it, and away again.
+ */
+private val moves: Map<String, Any> = run {
+    fun Move.sameTab(): Boolean = (initialState.entries.last().contentKey as? OnTab)?.tab == (targetState.entries.last().contentKey as? OnTab)?.tab
     val fade = ContentTransform(fadeIn(tween(150)), fadeOut(tween(150)))
-    NavDisplay.transitionSpec { fade } + NavDisplay.popTransitionSpec { fade }
+    val away: Move.() -> ContentTransform = {
+        if (!sameTab()) fade
+        else ContentTransform(slideIntoContainer(SlideDirection.End, tween(300)) { it / 4 }, slideOutOfContainer(SlideDirection.End, tween(300)))
+    }
+    NavDisplay.transitionSpec {
+        if (!sameTab()) fade
+        else ContentTransform(slideIntoContainer(SlideDirection.Start, tween(300)), slideOutOfContainer(SlideDirection.Start, tween(300)) { it / 4 }, targetContentZIndex = 1f)
+    } + NavDisplay.popTransitionSpec(away) + NavDisplay.predictivePopTransitionSpec { away() }
 }

@@ -1227,13 +1227,21 @@ export async function getAchievementFeed(people: PersonSummary[], limit = 20): P
   });
 }
 
+/** A reader's trophy case: empty for somebody whose reading the viewer can't see, null when the read failed. */
+export async function getAchievements(userId: string): Promise<BoardEntry[] | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("achievement_board", { p_user: userId, p_tz: await getViewerTimeZone() });
+  if (error) {
+    console.warn("achievement_board failed", error.message);
+    return null;
+  }
+  return ((data ?? []) as BoardEntry[]).map((a) => ({ ...a, value: Number(a.value) }));
+}
+
 /** Your own trophy case, for Home's "almost there" nudge. */
 export async function getMyAchievements(): Promise<BoardEntry[]> {
   const viewer = await getViewer();
-  if (!viewer) return [];
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("achievement_board", { p_user: viewer.id, p_tz: await getViewerTimeZone() });
-  return ((data ?? []) as BoardEntry[]).map((a) => ({ ...a, value: Number(a.value) }));
+  return (viewer && (await getAchievements(viewer.id))) ?? [];
 }
 
 export interface ReadingNowRow {
@@ -1402,6 +1410,29 @@ export const findPerson = cache(async (username: string): Promise<PersonRow | nu
   return data;
 });
 
+const PROFILE_SHELF_COLUMNS = `${SHELF_COPY_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`;
+
+const profileShelfEntries = (rows: unknown): PersonPage["shelf"] =>
+  withTitleSeries(
+    ((rows ?? []) as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((e) => withOwnPlacement({ ...e, progress_percent: Number(e.progress_percent) })),
+  );
+
+/** The books a reader has open now, newest first. Null when their library isn't shared with the viewer. */
+export async function getOpenBooks(userId: string): Promise<PersonPage["shelf"] | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const supabase = await createClient();
+  const [shelf, access] = await Promise.all([
+    supabase.rpc("profile_shelf", { p_user: userId }).select(PROFILE_SHELF_COLUMNS).eq("status", "reading").order("updated_at", { ascending: false }),
+    viewer.id === userId ? null : supabase.rpc("profile_access", { p_user: userId }).maybeSingle<{ can_see_shelf: boolean }>(),
+  ]);
+  // A failed read is an error to show, never "not shared" and never an empty shelf.
+  if (shelf.error) throw shelf.error;
+  if (access?.error) throw access.error;
+  if (access && !access.data?.can_see_shelf) return null;
+  return profileShelfEntries(shelf.data);
+}
+
 export async function getPerson(username: string): Promise<PersonPage | null> {
   const [viewer, person] = await Promise.all([getViewer(), findPerson(username)]);
   if (!viewer || !person) return null;
@@ -1409,7 +1440,6 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
 
   const year = new Date().getUTCFullYear();
   const timeZone = await getViewerTimeZone();
-  const shelfColumns = `${SHELF_COPY_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`;
   const [friendship, block, theirClubs, myClubs, shelf, goal, access, collections, summary, achievements, bookcase, stacks, portrait] = await Promise.all([
     supabase
       .from("friendships")
@@ -1420,7 +1450,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     supabase.from("club_memberships").select("club:clubs(id, name)").eq("user_id", person.id),
     supabase.from("club_memberships").select("club_id").eq("user_id", viewer.id),
     // profile_shelf() blanks the dates when the owner hides them from others.
-    supabase.rpc("profile_shelf", { p_user: person.id }).select(shelfColumns).order("updated_at", { ascending: false }).limit(2000),
+    supabase.rpc("profile_shelf", { p_user: person.id }).select(PROFILE_SHELF_COLUMNS).order("updated_at", { ascending: false }).limit(2000),
     // Nothing for someone whose reading the viewer can't see.
     loadYearGoal(supabase, person.id, year, timeZone),
     supabase.rpc("profile_access", { p_user: person.id }).maybeSingle<{ can_see_shelf: boolean; accepts_friend_requests: boolean }>(),
@@ -1428,7 +1458,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     // Returns no row when their privacy settings hide their reading from the viewer.
     supabase.rpc("reader_summary", { p_user: person.id, p_tz: timeZone }).maybeSingle<ReaderSummary>(),
     // Same rule: nothing for someone whose reading the viewer can't see.
-    supabase.rpc("achievement_board", { p_user: person.id, p_tz: timeZone }),
+    getAchievements(person.id),
     // How the owner arranged their profile's bookcase; no row when the viewer can't see it.
     supabase.rpc("profile_bookcase", { p_user: person.id }).maybeSingle(),
     // Their stacks (RLS: people who can see their reading).
@@ -1457,15 +1487,11 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .map((r) => r.club)
       .filter((c): c is { id: string; name: string } => !!c && mine.has(c.id)),
     collections,
-    shelf: withTitleSeries(
-      ((shelf.data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((e) =>
-        withOwnPlacement({ ...e, progress_percent: Number(e.progress_percent) }),
-      ),
-    ),
+    shelf: profileShelfEntries(shelf.data),
     goal: goal ? { year, unit: goal.unit, target: goal.target, finished: goal.done } : null,
     summary: summary.data ?? null,
     portrait: parsePortrait(portrait.data),
-    achievements: ((achievements.data ?? []) as BoardEntry[]).map((a) => ({ ...a, value: Number(a.value) })),
+    achievements: achievements ?? [],
     bookcase: parseProfileBookcase(bookcase.data as Record<string, unknown> | null),
     shelfLook: parseShelfLook(bookcase.data as Record<string, unknown> | null),
     stacks: Object.fromEntries(((stacks.data ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name])),

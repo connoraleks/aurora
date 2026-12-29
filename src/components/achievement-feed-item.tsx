@@ -15,16 +15,21 @@ export function AchievementFeedRow({
   time: string;
 }) {
   const copy = ACHIEVEMENTS[item.key];
+  // The trophy opens on their trophies page: what it took, and the others they have.
+  const trophy = `/people/${item.user.username}/trophies?trophy=${encodeURIComponent(item.key)}`;
   return (
     <li className="flex items-start gap-3 py-3 text-sm">
-      <AchievementStamp glyph={copy?.glyph ?? "✦"} tone={item.yearly ? "gold" : tone(item.level, item.level_count)} size={32} />
+      {/* The same link as the title beside it, for a finger: a screen reader needs it once. */}
+      <Link href={trophy} tabIndex={-1} aria-hidden className="shrink-0">
+        <AchievementStamp glyph={copy?.glyph ?? "✦"} tone={item.yearly ? "gold" : tone(item.level, item.level_count)} size={32} />
+      </Link>
       <span className="flex min-w-0 flex-1 flex-col gap-2">
         <span>
           <Link href={`/people/${item.user.username}`} className="font-medium hover:text-accent">
             {item.user.display_name}
           </Link>{" "}
           earned{" "}
-          <Link href={`/people/${item.user.username}`} className="font-medium hover:text-accent">
+          <Link href={trophy} className="font-medium hover:text-accent">
             {unlockTitle(item.key, item.level, item.level_count, item.yearly)}
           </Link>
         </span>
