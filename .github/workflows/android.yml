@@ -53,13 +53,22 @@ jobs:
         # Less than the job's, so a build that hangs is decided on too.
         timeout-minutes: 18
         working-directory: android
-        run: ./gradlew :rules:test :app:testDebugUnitTest :app:assembleDebug --continue
+        run: ./gradlew :rules:test :app:verifyRoborazziDebug :app:assembleDebug --continue
       - uses: actions/upload-artifact@v4
         if: steps.checks.outcome == 'success'
         continue-on-error: true
         with:
           name: book-worms-android
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+      # Where a screen no longer looks like its picture in android/app/src/test/pictures.
+      - uses: actions/upload-artifact@v4
+        if: steps.checks.outcome != 'success'
+        continue-on-error: true
+        with:
+          name: android-pictures-that-differ
+          path: android/app/build/outputs/roborazzi
+          if-no-files-found: ignore
           retention-days: 14
       - name: Decide
         if: steps.checks.outcome != 'success'

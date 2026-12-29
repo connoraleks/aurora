@@ -124,7 +124,7 @@ class SupabaseBackend(
             status is SessionStatus.NotAuthenticated -> Session.SignedOut(ended = status.isSignOut && !left)
             // Not asked yet, asking again, or no connection to ask: you are who the phone says.
             stored is Stored.Session -> stored.session.shown()
-            stored is Stored.None -> Session.SignedOut()
+            // Not read yet, or just thrown away: which of the two ways out it was comes next.
             else -> Session.Loading
         }
     }.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, Session.Loading)

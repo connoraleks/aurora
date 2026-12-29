@@ -1,0 +1,44 @@
+package live.bookworms.app.design
+
+import androidx.compose.runtime.Composable
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
+import live.bookworms.app.data.Look
+import live.bookworms.rules.PageTheme
+import org.robolectric.RuntimeEnvironment
+
+/** One way to look at a screen. */
+private data class Way(val size: String, val theme: String, val text: Float = 1f)
+
+/**
+ * A phone, a small tablet, an open foldable and a large tablet; Night and Paper; text as it comes
+ * and twice as large. Each value more than once, not every one with every other.
+ */
+private val ways = listOf(
+    Way("411x891", "night"), Way("411x891", "paper"), Way("411x891", "paper", 2f),
+    Way("600x960", "paper"), Way("841x701", "night"), Way("841x701", "night", 2f), Way("1280x800", "paper"),
+)
+
+/**
+ * Draws a screen every way and holds it against the pictures in src/test/pictures.
+ * `./gradlew :app:recordRoborazziDebug` makes them new; look at each before committing it.
+ * Those are drawn without the page's glow, which makes a picture ten times as heavy; [glow] keeps it
+ * for the few that are about it. With `PICTURES_TO=<folder>` they go there instead, twice as sharp and all with it, for looking at.
+ */
+fun picture(name: String, look: Look = Look(), theme: PageTheme? = null, glow: Boolean = false, content: @Composable () -> Unit) {
+    val elsewhere = System.getenv("PICTURES_TO")
+    val worn = if (glow || elsewhere != null) look else look.copy(backdropStyle = "plain")
+    for (way in ways) {
+        val (w, h) = way.size.split("x")
+        val turned = if (w.toInt() > h.toInt()) "land" else "port"
+        RuntimeEnvironment.setQualifiers("w${w}dp-h${h}dp-$turned-${if (elsewhere == null) "mdpi" else "xhdpi"}")
+        RuntimeEnvironment.setFontScale(way.text)
+        val file = "$name-${way.size}-${way.theme}${if (way.text == 1f) "" else "-large"}.png"
+        captureRoboImage(
+            File(elsewhere ?: "src/test/pictures", file).path,
+            roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.001f)),
+        ) { BookWormsTheme(worn.copy(theme = way.theme), theme, content) }
+    }
+    RuntimeEnvironment.setFontScale(1f)
+}
