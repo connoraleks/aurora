@@ -12,6 +12,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.MoreLike
 import live.bookworms.rules.Author
 
@@ -55,6 +56,18 @@ data class MoreLikeKey(val title: String, val authors: List<String>, val likeId:
     constructor(like: MoreLike) : this(like.title, like.authors, like.bookId, like.openLibraryId)
 
     val like get() = MoreLike(title, authors, likeId, openLibraryId)
+}
+
+/** Every book award. */
+@Serializable
+@SerialName("awards")
+data object AwardsKey : OpenedPage
+
+/** One award, open at a prize and a decade if a book led there. */
+@Serializable
+@SerialName("award")
+data class AwardKey(val slug: String, val name: String, val category: String? = null, val decade: Int? = null) : OpenedPage {
+    constructor(award: BookDetails.Award) : this(award.award, award.name, award.category, award.year / 10 * 10)
 }
 
 /**

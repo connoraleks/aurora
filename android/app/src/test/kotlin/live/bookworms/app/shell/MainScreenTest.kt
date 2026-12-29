@@ -239,6 +239,15 @@ class MainScreenTest {
         appears("I finished it")
     }
 
+    @Test fun `a book's award opens that prize and decade`() {
+        service.details = BookDetails(awards = listOf(BookDetails.Award("Won the Pulitzer Prize for Fiction, 2025", true, "pulitzer", "Pulitzer Prize", "fiction", 2025)))
+        openPiranesi()
+        appears("Won the Pulitzer Prize for Fiction, 2025")
+        button("Won the Pulitzer Prize for Fiction, 2025").performScrollTo().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "award pulitzer fiction years 2020" in service.asked }
+        heading("Pulitzer Prize").assertIsDisplayed()
+    }
+
     @Test fun `Search's way to Discover`() {
         service.rows = listOf(SuggestionRow("x", "New for you", items = listOf(suggested("Salt"))))
         show()

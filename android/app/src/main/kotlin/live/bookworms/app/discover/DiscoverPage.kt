@@ -49,7 +49,7 @@ import live.bookworms.rules.Genres
 
 /** Asks for the suggestions while the page is on the screen. */
 @Composable
-private fun Shown(list: Suggestions) {
+internal fun Shown(list: Suggestions) {
     val life = LocalLifecycleOwner.current
     LaunchedEffect(list, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { list.shown() } }
 }
@@ -76,11 +76,11 @@ fun DiscoverPage(model: DiscoverModel, doors: SuggestionDoors, back: (() -> Unit
     WithMoves(model.list, doors) { moves ->
         LongPage(back, "Discover", if (back == null) Dp.Infinity else 900.dp, scroll, again = { model.list.load().join() }) { width ->
             if (head != null) item("head") { head() }
-            item("toolbar") { Toolbar(genre, length, model::narrow, { filtering = true }, { tuning = true }) { sources = true } }
+            item("toolbar") { Toolbar(genre, length, model::narrow, { filtering = true }, { tuning = true }, doors.awards) { sources = true } }
             val rows = moves.now.rows
             when {
-                rows == null -> item("waiting") { if (moves.now.failed) NoSuggestions { model.list.load() } else FindingBooks() }
-                rows.isNotEmpty() -> suggestions(moves, featured = true, beside = width >= Wide && !large)
+                rows == null -> item("waiting") { if (moves.now.failed) NoSuggestions { model.list.load() } else OnTheirWay("Finding books…") }
+                rows.isNotEmpty() -> suggestions(moves, doors.awards, featured = true, beside = width >= Wide && !large)
                 genre != null || length != null -> item("empty") {
                     EmptyNote("Nothing matches yet", "Try another genre or length.") {
                         SmallPill("Clear filters", { model.narrow(null, null) }, strong = true)
@@ -100,13 +100,14 @@ fun DiscoverPage(model: DiscoverModel, doors: SuggestionDoors, back: (() -> Unit
 
 /** The filters in use, each with its way off, and what else there is to set. */
 @Composable
-private fun Toolbar(genre: String?, length: String?, narrow: (String?, String?) -> Unit, filter: () -> Unit, tune: () -> Unit, sources: () -> Unit) =
+private fun Toolbar(genre: String?, length: String?, narrow: (String?, String?) -> Unit, filter: () -> Unit, tune: () -> Unit, awards: () -> Unit, sources: () -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         val on = listOfNotNull(genre, length).size
         SmallPill(if (on > 0) "Filter · $on" else "Filter", filter, icon = R.drawable.filter, says = if (on > 0) "Filter, $on on" else null)
         genre?.let(Genres::label)?.let { SmallPill(it, { narrow(null, length) }, after = R.drawable.close, says = "Remove filter: $it", strong = true) }
         Discovery.LENGTHS.find { it.key == length }?.label?.let { SmallPill(it, { narrow(genre, null) }, after = R.drawable.close, says = "Remove filter: $it", strong = true) }
         SmallPill("Tune your picks", tune)
+        SmallPill("Awards", awards)
         IconButton(sources, Modifier.reaching().size(48.dp).semantics { contentDescription = "Where suggestions come from" }) { TextIcon(R.drawable.info, 22.dp, Theme.colors.inkMuted, Modifier.seen()) }
     }
 
@@ -147,7 +148,7 @@ fun MoreLikePage(model: MoreLikeModel, doors: SuggestionDoors, back: () -> Unit)
             item("about") { Hint("Books about the same things, then more by the same author.") }
             val rows = moves.now.rows
             when {
-                rows == null -> item("waiting") { if (moves.now.failed) NoSuggestions { model.list.load() } else FindingBooks() }
+                rows == null -> item("waiting") { if (moves.now.failed) NoSuggestions { model.list.load() } else OnTheirWay("Finding books…") }
                 rows.isEmpty() -> item("empty") { EmptyNote("Nothing similar found", "Open Library didn't have close matches for this one.") }
                 else -> suggestions(moves)
             }

@@ -82,8 +82,9 @@ class DiscoverPageTest {
     private val opened = mutableListOf<String>()
     private val alike = mutableListOf<MoreLike>()
     private var finds = 0
+    private var awards = 0
     private val notes = Notes()
-    private val doors = SuggestionDoors(opened::add, alike::add) { finds++ }
+    private val doors = SuggestionDoors(opened::add, alike::add, { finds++ }, { awards++ })
     private val parts by lazy {
         val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
         val shelf = ShelfModel(service, copies, ME)
@@ -236,6 +237,17 @@ class DiscoverPageTest {
         service.before = {}
         button("Try again").performClick()
         appears("Picked for you")
+    }
+
+    @Test fun `the awards have a page of their own`() {
+        service.rows = service.rows + SuggestionRow("awards", "Award winners", items = (1..9).map { pick("Winner $it").copy(whole = true) })
+        show()
+        appears("Picked for you")
+        button("Awards").performClick()
+        scrollTo("All awards")
+        button("All awards").performClick()
+        assertEquals(2, awards)
+        card("Winner 9").assertExists()
     }
 
     @Test fun `where they come from`() {

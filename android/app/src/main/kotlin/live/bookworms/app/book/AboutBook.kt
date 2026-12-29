@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import live.bookworms.app.awards.BookAwardLines
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRatings
 import live.bookworms.app.data.Collects
@@ -49,11 +50,11 @@ internal class Folds(val summary: Boolean, val readers: Boolean, val turnSummary
 
 /** Whether there's anything to say about the book but its series. */
 internal val BookState.hasAbout: Boolean
-    get() = ratings?.isEmpty == false || details?.run { !description.isNullOrEmpty() || (pageCount ?: 0) > 0 || publishedYear != null || (audioSeconds ?: 0) > 0 } == true
+    get() = ratings?.isEmpty == false || details?.run { !description.isNullOrEmpty() || (pageCount ?: 0) > 0 || publishedYear != null || (audioSeconds ?: 0) > 0 || awards.isNotEmpty() } == true
 
 /** What the book is about, its series, and what readers say. [readers] goes on the ratings, which the page scrolls to. */
 @Composable
-internal fun AboutBook(state: BookState, folds: Folds, modifier: Modifier = Modifier, readers: Modifier = Modifier) {
+internal fun AboutBook(state: BookState, folds: Folds, award: (BookDetails.Award) -> Unit, modifier: Modifier = Modifier, readers: Modifier = Modifier) {
     if (!state.hasAbout) {
         val lines = seriesLine(state) != null || state.collects != null
         if (lines) Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { Belongs(state) }
@@ -63,6 +64,7 @@ internal fun AboutBook(state: BookState, folds: Folds, modifier: Modifier = Modi
         val summary = state.details?.description.orEmpty()
         if (summary.isEmpty()) Text("No description for this one yet.", color = Theme.colors.inkMuted, style = Theme.footnote) else Summary(summary, state.details!!, folds)
         Belongs(state)
+        state.details?.awards?.takeIf { it.isNotEmpty() }?.let { BookAwardLines(it, award) }
         state.ratings?.takeIf { !it.isEmpty }?.let { Readers(it, folds, readers) }
     }
 }

@@ -51,6 +51,10 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.launch
 import live.bookworms.app.author.AuthorModel
 import live.bookworms.app.author.AuthorScreen
+import live.bookworms.app.awards.AwardModel
+import live.bookworms.app.awards.AwardPage
+import live.bookworms.app.awards.AwardsModel
+import live.bookworms.app.awards.AwardsPage
 import live.bookworms.app.book.BookModel
 import live.bookworms.app.book.BookPage
 import live.bookworms.app.book.ChaptersModel
@@ -104,7 +108,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, SeenSuggestions(copies, account.userId), actions.notes) }
     val discover = viewModel(account) { DiscoverModel(backend, parts) }
-    val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find)
+    val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
     val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
     val life = LocalLifecycleOwner.current
@@ -140,7 +144,13 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
-                        SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = {}, issue = {}, place = { if (it == SearchPlace.Discover) places.discover() }),
+                        SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = {}, issue = {}, place = {
+                            when (it) {
+                                SearchPlace.Discover -> places.discover()
+                                SearchPlace.Awards -> places.open(AwardsKey)
+                                SearchPlace.Import -> {}
+                            }
+                        }),
                         places.toTop, places.finding, places::found,
                     )
                     Tab.You -> YouPage(you, account.email, signOut)
@@ -153,6 +163,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() })
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
+                    AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
+                    is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
                 }
             }

@@ -44,9 +44,14 @@ data class BookDetails(
     val pageCount: Int? = null,
     val audioSeconds: Int? = null,
     val chapterCount: Int? = null,
+    val awards: List<Award> = emptyList(),
 ) {
     @Serializable
     data class Genre(val slug: String, val label: String)
+
+    /** One it won or was up for: "Won the Pulitzer Prize for Fiction, 2025". */
+    @Serializable
+    data class Award(val text: String, val won: Boolean, val award: String, val name: String, val category: String, val year: Int)
 }
 
 /** What readers here and elsewhere gave a book. */

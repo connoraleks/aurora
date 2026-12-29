@@ -85,8 +85,8 @@ import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import live.bookworms.rules.Words
 
-/** Where suggestions lead: a book's page, more like one, and Search. */
-class SuggestionDoors(val book: (bookId: String) -> Unit, val like: (MoreLike) -> Unit, val find: () -> Unit)
+/** Where suggestions lead: a book's page, more like one, Search, and every award. */
+class SuggestionDoors(val book: (bookId: String) -> Unit, val like: (MoreLike) -> Unit, val find: () -> Unit, val awards: () -> Unit)
 
 /** What can be done with a suggestion, and what's known of each. */
 internal class SuggestionMoves(
@@ -192,9 +192,9 @@ internal fun SmallPrint(words: String) = Text(words, color = Theme.colors.inkMut
 
 /**
  * The rows of a page. With [featured] the picks, or until there are some what friends loved, stand
- * large on top, or [beside] the first two rows.
+ * large on top, or [beside] the first two rows. The one with a taste of the [awards] leads to all of them.
  */
-internal fun LazyListScope.suggestions(moves: SuggestionMoves, featured: Boolean = false, beside: Boolean = false) {
+internal fun LazyListScope.suggestions(moves: SuggestionMoves, awards: (() -> Unit)? = null, featured: Boolean = false, beside: Boolean = false) {
     val rows = moves.now.rows.orEmpty()
     val large = if (featured) rows.find { it.id == "picked" } ?: rows.find { it.id == "friends" } else null
     val rest = rows.filter { it.key != large?.key }
@@ -206,7 +206,7 @@ internal fun LazyListScope.suggestions(moves: SuggestionMoves, featured: Boolean
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         Featured(large, moves, Modifier.width(width))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                            for (row in rest.take(2)) key(row.key) { SuggestedRow(row, moves, bleeds = false) }
+                            for (row in rest.take(2)) key(row.key) { SuggestedRow(row, moves, bleeds = false, awards = awards) }
                         }
                     }
                 }
@@ -215,7 +215,7 @@ internal fun LazyListScope.suggestions(moves: SuggestionMoves, featured: Boolean
             }
         }
     }
-    items(if (large != null && beside) rest.drop(2) else rest, { it.key }, { "row" }) { SuggestedRow(it, moves) }
+    items(if (large != null && beside) rest.drop(2) else rest, { it.key }, { "row" }) { SuggestedRow(it, moves, awards = awards) }
 }
 
 /** A row's name, why it's there, and what stands [end] of it. */
@@ -230,16 +230,17 @@ private fun RowName(row: SuggestionRow, end: (@Composable () -> Unit)? = null) =
 
 /** A row: its first few cards to scroll sideways, or all of them under each other. It [bleeds] to the edges of the page. */
 @Composable
-internal fun SuggestedRow(row: SuggestionRow, moves: SuggestionMoves, bleeds: Boolean = true) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+internal fun SuggestedRow(row: SuggestionRow, moves: SuggestionMoves, bleeds: Boolean = true, awards: (() -> Unit)? = null) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     var all by rememberSaveable { mutableStateOf(false) }
-    val more = row.items.size > PREVIEW
-    RowName(row, if (!more) null else ({ CardAction(if (all) "Show less" else "See all ${row.items.size}", Modifier.reaching()) { all = !all } }))
+    val taste = row.id == "awards" && awards != null
+    val more = !taste && row.items.size > PREVIEW
+    RowName(row, if (taste) ({ CardAction("All awards", Modifier.reaching(), awards) }) else if (!more) null else ({ CardAction(if (all) "Show less" else "See all ${row.items.size}", Modifier.reaching()) { all = !all } }))
     if (all && more) {
         CoverGrid(row.items, cardWidth().coerceAtMost(160.dp), { it.key }, gap = 14.dp) { SuggestionCard(it, moves) }
     } else {
         val edge = if (bleeds) 20.dp else 0.dp
         Row(Modifier.bleeds(edge).horizontalScroll(rememberScrollState()).padding(start = edge, end = edge, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            for (item in row.items.take(PREVIEW)) key(item.key) { SuggestionCard(item, moves, Modifier.width(cardWidth())) }
+            for (item in if (more) row.items.take(PREVIEW) else row.items) key(item.key) { SuggestionCard(item, moves, Modifier.width(cardWidth())) }
         }
     }
 }
@@ -366,9 +367,9 @@ private fun FeaturedCard(item: Suggestion, over: String, moves: SuggestionMoves)
 
 /** Books are on their way, which takes the catalogs a while. */
 @Composable
-internal fun FindingBooks() = Column(Modifier.fillMaxWidth().padding(top = 24.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+internal fun OnTheirWay(words: String) = Column(Modifier.fillMaxWidth().padding(top = 24.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     Waiting("")
-    Hint("Finding books…")
+    Hint(words)
 }
 
 /** They didn't come. */

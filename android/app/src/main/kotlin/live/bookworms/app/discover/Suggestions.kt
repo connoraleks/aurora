@@ -158,11 +158,17 @@ class Suggestions(private val scope: CoroutineScope, private val parts: Suggesti
         if (outcome == Outcome.Saved) rest.update { it.copy(added = it.added + item.key) }
     }
 
-    suspend fun start(item: Suggestion): Outcome = adding.add(item.found, "reading")
+    suspend fun start(item: Suggestion): Outcome = adding.add(item.found, "reading").also { settled(item, it) }
 
     /** Read before, on a day nobody asks for. */
     suspend fun read(item: Suggestion, rating: Int?): Outcome = adding.alreadyRead(item.found, null, rating).also { outcome ->
+        settled(item, outcome)
         if (outcome == Outcome.Saved) parts.notes.show("Added ${item.candidate.title} to your read books.")
+    }
+
+    /** A list that stays whole counts how many of it you've read. */
+    private fun settled(item: Suggestion, outcome: Outcome) {
+        if (outcome == Outcome.Saved && item.whole) load()
     }
 
     /** For what's told once the page or its sheet may be gone. */
