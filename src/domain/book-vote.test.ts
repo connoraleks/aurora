@@ -11,6 +11,14 @@ import {
   winnerLine,
   ballotOrder,
   unsentLine,
+  votingHelp,
+  nextPlace,
+  trayTitle,
+  firstPick,
+  winnerWait,
+  movedTo,
+  onTheBallot,
+  howYouVoted,
 } from "./book-vote";
 
 const robin = { id: "r", name: "Robin Hale", isAdmin: true };
@@ -86,6 +94,8 @@ it("leads with the winner for a week", () => {
 });
 
 it("shows the order kept on this device over the one sent", () => {
+  // A first ballot starts empty.
+  expect(ballotOrder(null, [], ["a", "b", "c"])).toEqual([]);
   expect(ballotOrder(null, ["a", "b", "c"], ["a", "b", "c"])).toEqual(["a", "b", "c"]);
   expect(ballotOrder(["c", "a"], ["a", "b", "c"], ["a", "b", "c"])).toEqual(["c", "a"]);
   // A book that left the round leaves both; one that joined it isn't ranked by itself.
@@ -96,6 +106,40 @@ it("shows the order kept on this device over the one sent", () => {
 });
 
 it("says a changed order isn't a vote yet", () => {
-  expect(unsentLine(false)).toBe("Not sent yet. This device keeps your order until you cast your vote.");
-  expect(unsentLine(true)).toBe("Not sent yet. This device keeps your order until you update your vote.");
+  expect(unsentLine(false)).toBe("Not sent yet. This device keeps your order.");
+  expect(unsentLine(true)).toBe("Not saved yet. This device keeps your order.");
+});
+
+it("says what to do on the ballot: tap in order, then arrange", () => {
+  const help = (ranked: number, left: number, changing = false) => votingHelp({ ranked, left, changing });
+  expect(help(0, 4)).toBe("Tap the books in the order you want them, your favorite first.");
+  expect(help(2, 2)).toBe("Tap the rest in order. A book you leave out gets no points.");
+  expect(help(4, 0)).toBe("That's all of them. Drag to change the order.");
+  expect(help(1, 0)).toBe("That's the only book this time.");
+  expect(help(4, 0, true)).toBe("Change what you like. Your old vote counts until you save.");
+  expect([0, 1].map(nextPlace)).toEqual(["Your favorite", "Your next one"]);
+  expect([0, 1].map(trayTitle)).toEqual(["On the ballot", "Left out for now"]);
+});
+
+it("says what a sent vote waits for", () => {
+  expect(firstPick("The Salt Road")).toBe("The Salt Road is your first pick.");
+  expect(winnerWait({ everyone: false, isAdmin: true })).toBe("The winner shows here once voting closes.");
+  expect(winnerWait({ everyone: true, isAdmin: true })).toBe("Close voting to see the winner.");
+  expect(winnerWait({ everyone: true, isAdmin: false })).toBe("The winner shows here once an admin closes voting.");
+});
+
+it("says what a step you look back at was", () => {
+  expect([1, 5].map((n) => onTheBallot("voting", n))).toEqual(["This is the book to vote on.", "These are the 5 books to vote on."]);
+  expect([1, 5].map((n) => onTheBallot("closed", n))).toEqual(["This was the only book.", "The vote was between these 5 books."]);
+  expect(howYouVoted("The Salt Road")).toBe("The Salt Road was your first pick.");
+  expect(howYouVoted(undefined)).toBe("You didn't vote in this round.");
+});
+
+it("moves a book to another place, and no further than the ends", () => {
+  const order = ["a", "b", "c", "d"];
+  expect(movedTo(order, "d", 0)).toEqual(["d", "a", "b", "c"]);
+  expect(movedTo(order, "a", 2)).toEqual(["b", "c", "a", "d"]);
+  expect(movedTo(order, "b", 9)).toEqual(["a", "c", "d", "b"]);
+  expect(movedTo(order, "b", -1)).toEqual(["b", "a", "c", "d"]);
+  expect(order).toEqual(["a", "b", "c", "d"]);
 });

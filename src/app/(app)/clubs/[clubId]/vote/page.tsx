@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { PersonLink } from "@/components/person-link";
 import { BookCoverLink } from "@/components/book-links";
@@ -16,13 +17,15 @@ import { sharesOn, type ClubShowing } from "@/domain/club-showing";
 import {
   BACK_QUESTION,
   backDetail,
+  ballotOrder,
+  howYouVoted,
   justClosed,
   nominatedLine,
   nominatingHelp,
   nominators,
+  onTheBallot,
   openVotingQuestion,
   votedLine,
-  VOTING_HELP,
   winnerLine,
   type VoteMember,
 } from "@/domain/book-vote";
@@ -36,16 +39,21 @@ import {
   type RoundDetail,
   type WishlistOverlap,
 } from "@/lib/data";
+import { cn } from "@/lib/cn";
 import { getClubShowing } from "@/lib/club-showing";
 import { getViewer } from "@/lib/supabase/server";
 import { advanceRoundAction, cancelRoundAction, reopenNominationsAction, withdrawNominationAction } from "./actions";
 import { Ballot } from "./ballot";
 import { ChooseFromWishlists, WishedBooks, WishlistsLink } from "./from-wishlists";
+import { Podium } from "./podium";
+import { RoundAdmin } from "./round-admin";
 import { StartRoundForm } from "./round-controls";
 import { VoteSteps } from "./steps";
 import { z } from "zod";
 
 export const metadata: Metadata = { title: "Vote" };
+
+const CANCEL_ROUND = { question: "Cancel this round?", detail: "Its nominations and votes are deleted.", confirmLabel: "Cancel round", danger: true };
 
 type VotePerson = VoteMember & { src?: string | null };
 
@@ -86,6 +94,80 @@ function Results({ detail }: { detail: RoundDetail }) {
   );
 }
 
+/** A nominated book: open it to read about it, and see who suggested it and why. */
+function Nominated({ nomination: n }: { nomination: NominationRow }) {
+  return (
+    <>
+      <BookCoverLink book={n.book} className="w-10" />
+      <span className="row-words flex flex-col">
+        <Link href={`/books/${n.book.id}`} className="line-clamp-2 font-medium hover:text-accent">
+          {n.book.title}
+        </Link>
+        <span className="truncate text-sm text-ink-muted">{n.book.authors.join(", ")}</span>
+        <span className="text-sm text-ink-muted">
+          {n.from_overlap ? (
+            // Nobody's own nomination: the lists it's on put it here.
+            (n.pitch ?? "From the wishlists")
+          ) : (
+            <>
+              Nominated by{" "}
+              <PersonLink username={n.nominator?.username} className="tap-target">
+                {n.nominator?.display_name ?? "a member"}
+              </PersonLink>
+            </>
+          )}
+        </span>
+        {n.pitch && !n.from_overlap && (
+          <span className="text-sm text-ink-muted italic">“{n.pitch}”</span>
+        )}
+      </span>
+    </>
+  );
+}
+
+/** A round's title and what the step shows, for a step that's looked back at. */
+function LookBack({ title, says, children }: { title: string; says: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4 px-card py-card">
+      <div className="flex flex-col gap-1">
+        <CardTitle>{title}</CardTitle>
+        <p className="text-sm text-ink-muted">{says}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** The Nominate step once nominations are over: the books, who suggested them and why. */
+function NominatedBefore({ detail: { round, nominations } }: { detail: RoundDetail }) {
+  return (
+    <LookBack title={round.title} says={onTheBallot(round.status, nominations.length)}>
+      <ul className="flex flex-col divide-y divide-line">
+        {nominations.map((n) => (
+          <li key={n.id} className="flex items-center gap-3 py-3">
+            <Nominated nomination={n} />
+          </li>
+        ))}
+      </ul>
+    </LookBack>
+  );
+}
+
+/** The Vote step once there's a winner: your own order, which only you see. */
+function VotedBefore({ detail: { round, nominations, myBallot } }: { detail: RoundDetail }) {
+  const byId = new Map(nominations.map((n) => [n.id, n]));
+  const order = ballotOrder(null, myBallot ?? [], [...byId.keys()]).map((id) => byId.get(id)!);
+  return (
+    <LookBack title={round.title} says={howYouVoted(order[0]?.book.title)}>
+      {order.length > 0 && (
+        <div className="flex flex-col items-center gap-5 pt-2 text-center">
+          <Podium order={order} />
+        </div>
+      )}
+    </LookBack>
+  );
+}
+
 /** The round that ended last: what won, how, and where it went. Lit as the last step while it's news. */
 function LastRound({ detail, club, isNew }: { detail: RoundDetail; club: ClubDetail; isNew: boolean }) {
   const { round, nominations, results } = detail;
@@ -104,18 +186,15 @@ function LastRound({ detail, club, isNew }: { detail: RoundDetail; club: ClubDet
     );
   }
   const place = club.currentBooks.find((b) => b.book.id === chosen.book_id)?.status;
-  return (
-    <Card>
+  const winner = (
+    <>
       <CardHeader>
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          {isNew && <VoteSteps status="closed" />}
-          <div className="flex flex-col gap-1">
-            <CardTitle>{isNew ? (ballots > 0 ? `${chosen.book.title} won` : `${chosen.book.title} is next`) : `Last round: ${round.title}`}</CardTitle>
-            <p className="text-sm text-ink-muted">
-              {isNew && `${round.title}. `}
-              {winnerLine({ ballots, nominations: nominations.length, place })}
-            </p>
-          </div>
+        <div className="flex flex-col gap-1">
+          <CardTitle>{isNew ? (ballots > 0 ? `${chosen.book.title} won` : `${chosen.book.title} is next`) : `Last round: ${round.title}`}</CardTitle>
+          <p className="text-sm text-ink-muted">
+            {isNew && `${round.title}. `}
+            {winnerLine({ ballots, nominations: nominations.length, place })}
+          </p>
         </div>
       </CardHeader>
       <CardBody>
@@ -130,31 +209,30 @@ function LastRound({ detail, club, isNew }: { detail: RoundDetail; club: ClubDet
           </div>
         )}
       </CardBody>
-    </Card>
+    </>
+  );
+  return (
+    <Card>{isNew ? <VoteSteps status="closed" views={[<NominatedBefore key="nominate" detail={detail} />, <VotedBefore key="vote" detail={detail} />, winner]} /> : winner}</Card>
   );
 }
 
-/** The open round: its step, its name and what to do now, with "Share" for whoever may show it to people outside the club. */
-function RoundHeader({ club, round, help, showing }: { club: ClubDetail; round: RoundDetail["round"]; help: string; showing: ClubShowing | null }) {
+/**
+ * The open round: its name and what to do now, with "Share" for whoever may show it to
+ * people outside the club. The ballot says what to do itself, since that changes with each tap.
+ */
+function RoundHeader({ club, round, help, showing }: { club: ClubDetail; round: RoundDetail["round"]; help?: string; showing: ClubShowing | null }) {
   const title = (
     <div className="flex min-w-0 flex-col gap-1">
       <CardTitle>{round.title}</CardTitle>
-      <p className="text-sm text-ink-muted">{help}</p>
+      {help && <p className="text-sm text-ink-muted">{help}</p>}
     </div>
   );
-  return (
-    <>
-      <div className="px-card pt-card">
-        <VoteSteps status={round.status} />
-      </div>
-      {showing && sharesOn("vote", showing) ? (
-        <ClubShareHeader clubId={club.id} clubName={club.name} showing={showing}>
-          {title}
-        </ClubShareHeader>
-      ) : (
-        <CardHeader>{title}</CardHeader>
-      )}
-    </>
+  return showing && sharesOn("vote", showing) ? (
+    <ClubShareHeader clubId={club.id} clubName={club.name} showing={showing}>
+      {title}
+    </ClubShareHeader>
+  ) : (
+    <CardHeader>{title}</CardHeader>
   );
 }
 
@@ -259,6 +337,113 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
   const people = club.members.map((m) => ({ id: m.user_id, name: m.profile?.display_name ?? "Member", src: m.profile?.avatar_url, isAdmin: m.role !== "member" }));
   const winnerLeads = !openDetail && !!lastDetail?.round.winner_book_id && justClosed(lastDetail.round.closed_at);
 
+  // The step the round is at.
+  const now = openDetail && (
+    <>
+      <RoundHeader
+        club={club}
+        round={openDetail.round}
+        help={openDetail.round.status === "voting" ? undefined : nominatingHelp(perMember, people, viewer?.id)}
+        showing={showing}
+      />
+      <div className={cn("flex flex-col gap-6 px-card pb-card", openDetail.round.status === "voting" ? "pt-1" : "pt-card")}>
+        {openDetail.round.status === "nominating" && (
+          <>
+            {openDetail.nominations.length === 0 ? (
+              <EmptyState title="No nominations yet">Be the first to suggest something.</EmptyState>
+            ) : (
+              <ul className="flex flex-col divide-y divide-line">
+                {openDetail.nominations.map((n) => (
+                  <li key={n.id} className="flex flex-wrap items-center gap-3 py-3 [&>button]:ml-auto">
+                    <Nominated nomination={n} />
+                    {n.nominated_by === viewer?.id && !n.from_overlap ? (
+                      <form action={withdrawNominationAction} className="ml-auto">
+                        <input type="hidden" name="clubId" value={club.id} />
+                        <input type="hidden" name="nominationId" value={n.id} />
+                        <Button type="submit" size="sm" variant="ghost" edge="end">
+                          Withdraw
+                        </Button>
+                      </form>
+                    ) : (
+                      // Someone else's, or the club's: only an admin can, and it asks first.
+                      isAdmin && (
+                        <AskFirstButton
+                          label="Remove"
+                          ariaLabel={`Remove ${n.book.title}`}
+                          edge="end"
+                          question={`Remove ${n.book.title}?`}
+                          detail={
+                            n.from_overlap
+                              ? "It's here from the club's wishlists."
+                              : `${n.nominator?.display_name ?? "Another member"} nominated it.`
+                          }
+                          confirmLabel="Remove"
+                          danger
+                          action={withdrawNominationAction}
+                          fields={{ clubId: club.id, nominationId: n.id }}
+                        />
+                      )
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Turns people={people} nominations={openDetail.nominations} me={viewer?.id} />
+            <div className="flex flex-wrap items-center gap-3">
+              {canNominate ? (
+                <ButtonLink href={`/books/add?club=${club.id}&round=${openDetail.round.id}`} size="sm">
+                  Nominate a book
+                </ButtonLink>
+              ) : (
+                <span className="text-sm text-ink-muted">
+                  You&apos;ve used your nominations. Withdraw one to choose another.
+                </span>
+              )}
+              <span className="text-xs text-ink-faint">
+                {myNominations} of {perMember} used
+              </span>
+            </div>
+          </>
+        )}
+
+        {openDetail.round.status === "voting" && (
+          <Ballot
+            clubId={club.id}
+            roundId={openDetail.round.id}
+            viewerId={viewer?.id ?? ""}
+            nominations={openDetail.nominations}
+            initial={openDetail.myBallot}
+            voted={{ count: openDetail.voted, members: people.length }}
+            isAdmin={isAdmin}
+          />
+        )}
+
+        {isAdmin && openDetail.round.status === "voting" && (
+          <RoundAdmin
+            fields={{ clubId: club.id, roundId: openDetail.round.id, from: "voting" }}
+            ready={openDetail.voted >= people.length}
+            next={{
+              question: "Close voting and pick the winner?",
+              detail: `${votedLine(openDetail.voted, people.length)} Nobody can vote after this, and the winner becomes one of the club's books.`,
+              confirmLabel: "Close voting",
+              action: advanceRoundAction,
+            }}
+            back={{ question: BACK_QUESTION, detail: backDetail(openDetail.voted), confirmLabel: "Go back", action: reopenNominationsAction }}
+            cancel={{ ...CANCEL_ROUND, action: cancelRoundAction }}
+          />
+        )}
+        {isAdmin && openDetail.round.status === "nominating" && (
+          <RoundAdmin
+            fields={{ clubId: club.id, roundId: openDetail.round.id, from: "nominating" }}
+            ready={nominators(people, openDetail.nominations).waiting.length === 0}
+            next={{ ...openVotingQuestion(people, openDetail.nominations, viewer?.id), confirmLabel: "Open voting", action: advanceRoundAction }}
+            cancel={{ ...CANCEL_ROUND, action: cancelRoundAction }}
+          />
+        )}
+      </div>
+    </>
+  );
+
   return (
     <>
       <PageHeader
@@ -272,151 +457,12 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
           <NoRound club={club} isAdmin={isAdmin} books={books} lists={lists.length} mine={mine} />
         ) : (
           <Card>
-            <RoundHeader
-              club={club}
-              round={openDetail.round}
-              help={openDetail.round.status === "voting" ? VOTING_HELP : nominatingHelp(perMember, people, viewer?.id)}
-              showing={showing}
+            <VoteSteps
+              // The step it's at leads again once the round moves on.
+              key={openDetail.round.id + openDetail.round.status}
+              status={openDetail.round.status}
+              views={openDetail.round.status === "voting" ? [<NominatedBefore key="nominate" detail={openDetail} />, now] : [now]}
             />
-            <CardBody className="flex flex-col gap-6">
-              {openDetail.round.status === "nominating" && (
-                <>
-                  {openDetail.nominations.length === 0 ? (
-                    <EmptyState title="No nominations yet">Be the first to suggest something.</EmptyState>
-                  ) : (
-                    <ul className="flex flex-col divide-y divide-line">
-                      {openDetail.nominations.map((n) => (
-                        <li key={n.id} className="flex flex-wrap items-center gap-3 py-3 [&>button]:ml-auto">
-                          <BookCoverLink book={n.book} className="w-10" />
-                          <span className="row-words flex flex-col">
-                            <Link href={`/books/${n.book.id}`} className="line-clamp-2 font-medium hover:text-accent">
-                              {n.book.title}
-                            </Link>
-                            <span className="truncate text-sm text-ink-muted">{n.book.authors.join(", ")}</span>
-                            <span className="text-sm text-ink-muted">
-                              {n.from_overlap ? (
-                                // Nobody's own nomination: the lists it's on put it here.
-                                (n.pitch ?? "From the wishlists")
-                              ) : (
-                                <>
-                                  Nominated by{" "}
-                                  <PersonLink username={n.nominator?.username} className="tap-target">
-                                    {n.nominator?.display_name ?? "a member"}
-                                  </PersonLink>
-                                </>
-                              )}
-                            </span>
-                            {n.pitch && !n.from_overlap && (
-                              <span className="text-sm text-ink-muted italic">“{n.pitch}”</span>
-                            )}
-                          </span>
-                          {n.nominated_by === viewer?.id && !n.from_overlap ? (
-                            <form action={withdrawNominationAction} className="ml-auto">
-                              <input type="hidden" name="clubId" value={club.id} />
-                              <input type="hidden" name="nominationId" value={n.id} />
-                              <Button type="submit" size="sm" variant="ghost" edge="end">
-                                Withdraw
-                              </Button>
-                            </form>
-                          ) : (
-                            // Someone else's, or the club's: only an admin can, and it asks first.
-                            isAdmin && (
-                              <AskFirstButton
-                                label="Remove"
-                                ariaLabel={`Remove ${n.book.title}`}
-                                edge="end"
-                                question={`Remove ${n.book.title}?`}
-                                detail={
-                                  n.from_overlap
-                                    ? "It's here from the club's wishlists."
-                                    : `${n.nominator?.display_name ?? "Another member"} nominated it.`
-                                }
-                                confirmLabel="Remove"
-                                danger
-                                action={withdrawNominationAction}
-                                fields={{ clubId: club.id, nominationId: n.id }}
-                              />
-                            )
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <Turns people={people} nominations={openDetail.nominations} me={viewer?.id} />
-                  <div className="flex flex-wrap items-center gap-3">
-                    {canNominate ? (
-                      <ButtonLink href={`/books/add?club=${club.id}&round=${openDetail.round.id}`} size="sm">
-                        Nominate a book
-                      </ButtonLink>
-                    ) : (
-                      <span className="text-sm text-ink-muted">
-                        You&apos;ve used your nominations. Withdraw one to choose another.
-                      </span>
-                    )}
-                    <span className="text-xs text-ink-faint">
-                      {myNominations} of {perMember} used
-                    </span>
-                  </div>
-                </>
-              )}
-
-              {openDetail.round.status === "voting" && (
-                <>
-                  <Ballot
-                    clubId={club.id}
-                    roundId={openDetail.round.id}
-                    viewerId={viewer?.id ?? ""}
-                    nominations={openDetail.nominations}
-                    initial={openDetail.myBallot}
-                  />
-                  <p className="text-sm text-ink-muted">{votedLine(openDetail.voted, people.length)}</p>
-                </>
-              )}
-
-              {isAdmin && (
-                <div className="flex flex-wrap items-start gap-3 border-t border-line pt-5">
-                  {openDetail.round.status === "nominating" ? (
-                    <AskFirstButton
-                      label="Open voting"
-                      variant="secondary"
-                      {...openVotingQuestion(people, openDetail.nominations, viewer?.id)}
-                      confirmLabel="Open voting"
-                      action={advanceRoundAction}
-                      fields={{ clubId: club.id, roundId: openDetail.round.id, from: "nominating" }}
-                    />
-                  ) : (
-                    <>
-                      <AskFirstButton
-                        label="Close voting"
-                        variant="secondary"
-                        question="Close voting and pick the winner?"
-                        detail={`${votedLine(openDetail.voted, people.length)} Nobody can vote after this, and the winner becomes one of the club's books.`}
-                        confirmLabel="Close voting"
-                        action={advanceRoundAction}
-                        fields={{ clubId: club.id, roundId: openDetail.round.id, from: "voting" }}
-                      />
-                      <AskFirstButton
-                        label="Back to nominations"
-                        question={BACK_QUESTION}
-                        detail={backDetail(openDetail.voted)}
-                        confirmLabel="Go back"
-                        action={reopenNominationsAction}
-                        fields={{ clubId: club.id, roundId: openDetail.round.id }}
-                      />
-                    </>
-                  )}
-                  <AskFirstButton
-                    label="Cancel round"
-                    question="Cancel this round?"
-                    detail="Its nominations and votes are deleted."
-                    confirmLabel="Cancel round"
-                    danger
-                    action={cancelRoundAction}
-                    fields={{ clubId: club.id, roundId: openDetail.round.id }}
-                  />
-                </div>
-              )}
-            </CardBody>
           </Card>
         )}
 

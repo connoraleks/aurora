@@ -487,6 +487,14 @@ enum ShowcaseFixtures {
             ])
         }
         t["round_ballots"] = []
+        // `voted`: two more books on the ballot, and Sam has sent a vote with all five in it.
+        if Showcase.homeState.contains("voted"), let one = t["round_nominations"]?.first {
+            t["round_nominations", default: []] += [(id(564), pines, priya), (id(570), tide, leo)].map { n, b, who in
+                one.merging(["id": s(n), "book_id": s(b), "nominated_by": s(who), "pitch": NSNull(), "book": book(b),
+                             "nominator": ["username": people.first { $0.0 == who }!.1, "display_name": people.first { $0.0 == who }!.2]]) { $1 }
+            }
+            t["round_ballots"] = [["round_id": s(round), "user_id": s(me), "ranking": [562, 561, 564, 563, 570].map { s(id($0)) }]]
+        }
         t["polls"] = [[
             "id": s(id(571)), "club_id": s(club), "question": "Snack theme for Thursday?", "allow_multiple": false,
             "closes_at": ahead(days: 3), "closed_at": NSNull(), "created_by": s(priya), "created_at": ago(minutes: 60 * 20),
