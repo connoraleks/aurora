@@ -1,40 +1,19 @@
 package live.bookworms.phone
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
-import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** What everybody does with the app, on a phone with a real (local) Supabase behind it. */
 @RunWith(AndroidJUnit4::class)
-class MainPathTest {
-    private val phone = Phone()
-    private val told = InstrumentationRegistry.getArguments()
-    private var tunnel: Tunnel? = null
-
-    @get:Rule val pictures = KeepsPictures(phone) {
-        tunnel?.close()
-        phone.startOver()
-    }
-
-    @Before fun startOver() {
-        phone.startOver()
-        phone.until("the phone has no network", within = 60_000) { phone.connected() }
-        tunnel = Tunnel(Phone.SUPABASE)
-        phone.open()
-    }
-
+class MainPathTest : PhoneTest() {
     @Test fun aNewReaderSignsUpWithACodeAndSeesTheirPages() {
         val username = "t_" + UUID.randomUUID().toString().replace("-", "").take(16)
         val email = "$username@example.com"
@@ -64,14 +43,8 @@ class MainPathTest {
     }
 
     @Test fun aReaderComesBackToTheirBooks() {
-        val email = checkNotNull(told.getString("email"))
-        phone.sees("Welcome in")
-        phone.fill("Email", email)
-        phone.tap("Continue")
-        phone.sees("Welcome back")
-        phone.fill("Password", checkNotNull(told.getString("password")))
-        phone.tap("Sign in")
-
+        val reader = reader("")
+        signIn(reader)
         phone.sees("Log progress")
         phone.tap("Library")
         seesTheirBooks()
@@ -90,7 +63,7 @@ class MainPathTest {
         phone.tap("Library")
         phone.reaches(COUNT)
         phone.closeInBackground()
-        readOnElsewhere("Piranesi", 63.9)
+        readOnElsewhere(reader, "Piranesi", 63.9)
         phone.open()
         // Not from last time: the app is still signed in, and asked.
         phone.reaches(By.desc("Piranesi by Susanna Clarke, 63%"))
@@ -106,12 +79,12 @@ class MainPathTest {
         phone.airplaneMode(false)
         phone.until("the network never came back", within = 60_000) { phone.connected() }
 
-        val theirs = listOf("Piranesi", "Susanna", checkNotNull(told.getString("userId")))
+        val theirs = listOf("Piranesi", "Susanna", reader.id)
         for (words in theirs) assertFalse("The app keeps nothing with $words", phone.filesWith(words).isEmpty())
         assertTrue("The picture is gone already", phone.files().any(::isPicture))
         phone.tap("You")
         signOut()
-        for (words in theirs + email) assertEquals("Left with $words in it", emptyList<String>(), phone.filesWith(words))
+        for (words in theirs + reader.email) assertEquals("Left with $words in it", emptyList<String>(), phone.filesWith(words))
         assertEquals("Left behind", emptyList<String>(), phone.files().filter { "/no_backup/sign-in" in it || "/no_backup/copies" in it || isPicture(it) })
     }
 
@@ -124,26 +97,8 @@ class MainPathTest {
     }
 
     /** As when they read on their iPhone: this phone isn't told. */
-    private fun readOnElsewhere(title: String, percent: Double) {
-        val session = JSONObject(asks("POST", "auth/v1/token?grant_type=password", JSONObject(mapOf("email" to told.getString("email"), "password" to told.getString("password")))))
-        val token = session.getString("access_token")
-        val book = JSONArray(asks("GET", "rest/v1/user_books?select=id,book:books!inner(title)&book.title=eq.$title&user_id=eq.${told.getString("userId")}", token = token))
-        asks("PATCH", "rest/v1/user_books?id=eq.${book.getJSONObject(0).getString("id")}", JSONObject(mapOf("progress_percent" to percent)), token)
-    }
-
-    /** Asks the local Supabase, past the app. */
-    private fun asks(method: String, path: String, body: JSONObject? = null, token: String? = null): String {
-        val line = URL("http://${Tunnel.COMPUTER}:${Phone.SUPABASE}/$path").openConnection() as HttpURLConnection
-        line.requestMethod = method
-        line.setRequestProperty("apikey", checkNotNull(told.getString("key")))
-        if (token != null) line.setRequestProperty("Authorization", "Bearer $token")
-        if (body != null) {
-            line.setRequestProperty("Content-Type", "application/json")
-            line.doOutput = true
-            line.outputStream.use { it.write(body.toString().toByteArray()) }
-        }
-        check(line.responseCode < 300) { "$method $path: ${line.responseCode} ${line.errorStream?.reader()?.readText()}" }
-        return line.inputStream.reader().readText()
+    private fun readOnElsewhere(reader: Reader, title: String, percent: Double) {
+        asks("PATCH", "rest/v1/user_books?id=eq.${copy(reader, title).getString("id")}", JSONObject(mapOf("progress_percent" to percent)), reader)
     }
 
     private fun signOut() {

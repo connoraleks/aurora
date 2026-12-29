@@ -78,7 +78,7 @@ jobs:
   # (android/phone-test.sh).
   phone:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 32
     env:
       ANDROID_AVD_HOME: /home/runner/avd
       IMAGE: system-images;android-36;google_apis;x86_64
@@ -144,7 +144,7 @@ jobs:
         id: tests
         if: steps.started.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: android/phone-test.sh
       - name: Say what went wrong
         if: steps.tests.outcome == 'failure'
