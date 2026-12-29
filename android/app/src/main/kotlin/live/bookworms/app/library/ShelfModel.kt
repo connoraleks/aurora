@@ -22,7 +22,9 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.Arrangement
 import live.bookworms.rules.Bookcase
+import live.bookworms.rules.LibraryArrangement
 import live.bookworms.rules.ShelfBook
 
 /** One shelf of the Library, with its books in order. */
@@ -270,7 +272,7 @@ class ShelfModel(
 
     private fun shelved(books: List<ShelfRow>): ShelfState.Books {
         val byId = books.associateBy { it.id }
-        val shelves = Bookcase.byStatus(books.map { ShelfBook(it.id, it.status, it.updatedAt, it.finishedOn) })
+        val shelves = Arrangement.sections(books.map { ShelfBook(it.id, it.status, it.updatedAt, it.finishedOn) }, LibraryArrangement())
             .map { Shelf(it.key, it.title, it.ids.map(byId::getValue)) }
         return ShelfState.Books(shelves, count = books.size, read = books.count { it.status == "finished" }, old = old)
     }

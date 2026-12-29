@@ -1,0 +1,3 @@
+{"from": "src/domain/arrangement.ts", "cases": [
+  {"in":"choices","out":{"by":[{"key":"status","label":"Status","orders":["mine","recent","title","rating"]},{"key":"year","label":"Year read","orders":["mine","recent","title","rating"]},{"key":"series","label":"Series","orders":[]},{"key":"author","label":"Author","orders":["recent","title","rating"]},{"key":"genre","label":"Genre","orders":["recent","title","rating"]},{"key":"shelves","label":"My shelves","orders":["mine","recent","title","rating"]}],"orders":[{"key":"mine","label":"My order"},{"key":"recent","label":"Recently updated"},{"key":"title","label":"Title"},{"key":"rating","label":"Rating"}],"kinds":[{"key":"books","label":"Books"},{"key":"comics","label":"Comics"}]}}
+]}

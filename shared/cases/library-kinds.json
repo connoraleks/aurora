@@ -1,0 +1,7 @@
+{"from": "src/domain/bookcase.ts", "cases": [
+  {"in":{"comics":0,"books":0,"picked":null},"out":false},
+  {"in":{"comics":2,"books":0,"picked":null},"out":false},
+  {"in":{"comics":0,"books":2,"picked":null},"out":false},
+  {"in":{"comics":1,"books":1,"picked":null},"out":true},
+  {"in":{"comics":0,"books":2,"picked":"comics"},"out":true}
+]}
