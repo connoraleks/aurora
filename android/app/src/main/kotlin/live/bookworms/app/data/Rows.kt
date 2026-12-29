@@ -16,6 +16,21 @@ data class ShelfRow(
     /** The cover you picked for this copy. */
     @SerialName("cover_url") val ownCoverUrl: String? = null,
     val book: Book,
+    /** How you read it: a key of [live.bookworms.rules.Format]. */
+    val format: String? = null,
+    @SerialName("total_pages") val totalPages: Int? = null,
+    @SerialName("total_seconds") val totalSeconds: Int? = null,
+    @SerialName("spoiler_shield") val spoilerShield: Boolean = false,
+    @SerialName("started_on") val startedOn: String? = null,
+    val review: String? = null,
+    @SerialName("review_has_spoilers") val reviewHasSpoilers: Boolean = false,
+    val moods: List<String> = emptyList(),
+    val pace: String? = null,
+    /** Yours win over the book's. */
+    @SerialName("own_series_name") val ownSeriesName: String? = null,
+    @SerialName("own_series_position") val ownSeriesPosition: Double? = null,
+    @SerialName("own_genre") val ownGenre: String? = null,
+    @SerialName("last_active_at") val lastActiveAt: String? = null,
 ) {
     @Serializable
     data class Book(
@@ -23,7 +38,18 @@ data class ShelfRow(
         val title: String,
         val authors: List<String> = emptyList(),
         @SerialName("cover_url") val coverUrl: String? = null,
+        val subtitle: String? = null,
+        @SerialName("published_year") val publishedYear: Int? = null,
+        @SerialName("page_count") val pageCount: Int? = null,
+        @SerialName("series_name") val seriesName: String? = null,
+        @SerialName("series_position") val seriesPosition: Double? = null,
+        @SerialName("series_count") val seriesCount: Int? = null,
+        val isbn13: String? = null,
+        @SerialName("comic_kind") val comicKind: String? = null,
+        val subjects: List<String> = emptyList(),
     )
+
+    val bookId: String get() = book.id
 
     /** Your own pick, else the book's. */
     val coverUrl: String? get() = ownCoverUrl ?: book.coverUrl

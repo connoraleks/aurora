@@ -1,12 +1,15 @@
 package live.bookworms.rules
 
+import kotlinx.serialization.Serializable
+
 /** When a book will be finished at the reader's pace, as the website works it out (GET /api/v1/stats). */
+@Serializable
 data class FinishEstimate(
     /** "223 pages left" */
     val remaining: String,
-    val percentPerDay: Double?,
-    val daysLeft: Int?,
-    val finishDate: String?,
+    val percentPerDay: Double? = null,
+    val daysLeft: Int? = null,
+    val finishDate: String? = null,
 )
 
 object Estimates {

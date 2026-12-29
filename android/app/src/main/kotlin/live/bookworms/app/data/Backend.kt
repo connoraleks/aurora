@@ -28,7 +28,7 @@ data class Providers(val apple: Boolean = false, val google: Boolean = false)
  *
  * Whatever goes wrong comes out as a [BackendError] or [UsernameTaken].
  */
-interface Backend {
+interface Backend : BookBackend {
     val session: StateFlow<Session>
 
     /** Whether to ask this address for a password or email it a code. */
@@ -65,7 +65,13 @@ interface Backend {
 }
 
 /** [status] is null when no answer came back at all: no connection, or none in time. */
-class BackendError(val status: Int?, val code: String, message: String) : Exception(message) {
+class BackendError(
+    val status: Int?,
+    val code: String,
+    message: String,
+    /** The website's own sentence about it, for the person to read. */
+    val forReader: String? = null,
+) : Exception(message) {
     val isOffline: Boolean get() = status == null
 
     companion object {
@@ -73,6 +79,9 @@ class BackendError(val status: Int?, val code: String, message: String) : Except
         const val CANCELED = "canceled"
         const val WEAK_PASSWORD = "weak_password"
         const val SAME_PASSWORD = "same_password"
+
+        /** The copy isn't in your library anymore. */
+        const val GONE = "gone"
     }
 }
 
