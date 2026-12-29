@@ -123,10 +123,11 @@ with your change; don't hand-edit it into another format, or Xcode will rewrite 
 ## Ship a TestFlight build
 
 On the Mac, `ios/scripts/release-testflight.sh` does the whole release from a clean checkout of
-`origin/main`: picks the next build number, archives, uploads, waits for App Store Connect to
+`main`: picks the next build number, archives, uploads, waits for App Store Connect to
 process the build, writes "What to Test" from the PRs merged since the last build, marks export
 compliance, adds the build to the internal and external TestFlight groups and submits it for
 Beta App Review. `--dry-run` checks access and shows the notes without building;
+`--commit <sha>` builds the commit of main that was tested, when main has moved on;
 `--internal-only` skips external testers; `--distribute-only <build>` does just the TestFlight
 steps for a build uploaded from Xcode's Organizer. It needs an App Store Connect API key with the
 **Admin** role (see the top of the script).

@@ -1,7 +1,8 @@
 import "server-only";
 
 import type { Conversation, MessagePage, OpenConversation } from "@/domain/chat";
-import { createClient } from "@/lib/supabase/server";
+import { loadSharedBooks, sharedBookIds, type SharedChatBook } from "@/lib/chat-books";
+import { createClient, getViewer } from "@/lib/supabase/server";
 
 /** Your conversations, newest first: the first page of the Messages list. */
 export async function getConversations(): Promise<Conversation[]> {
@@ -11,8 +12,8 @@ export async function getConversations(): Promise<Conversation[]> {
   return (data ?? []) as Conversation[];
 }
 
-/** One conversation and its newest messages, or null when it isn't yours to read. */
-export async function getChat(id: string): Promise<{ conversation: OpenConversation; page: MessagePage } | null> {
+/** One conversation, its newest messages and the books they share, or null when it isn't yours to read. */
+export async function getChat(id: string): Promise<{ conversation: OpenConversation; page: MessagePage; books: SharedChatBook[] } | null> {
   const supabase = await createClient();
   const [conversation, page] = await Promise.all([
     supabase.rpc("conversation", { p_conversation: id }),
@@ -21,7 +22,9 @@ export async function getChat(id: string): Promise<{ conversation: OpenConversat
   if (conversation.error) throw conversation.error;
   if (!conversation.data) return null;
   if (page.error) throw page.error;
-  return { conversation: conversation.data as OpenConversation, page: page.data as MessagePage };
+  const opened = page.data as MessagePage;
+  const [viewer, shared] = [await getViewer(), sharedBookIds(opened.messages)];
+  return { conversation: conversation.data as OpenConversation, page: opened, books: viewer ? await loadSharedBooks(supabase, viewer.id, shared) : [] };
 }
 
 /** A club's chat for the row on its page. Null when it's off, or it can't be read just now: the page never fails over it. */

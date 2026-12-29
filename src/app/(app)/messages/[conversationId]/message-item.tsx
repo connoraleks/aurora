@@ -1,19 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { PersonLink, PersonPhotoLink } from "@/components/person-link";
 import { ReportForm } from "@/components/report-button";
+import { BookCover } from "@/components/ui/book-cover";
 import { AskFirst } from "@/components/ui/ask-first";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
-import { menuChip } from "@/components/ui/menu";
+import { ShelfMark } from "@/components/shelf-book-row";
+import { menuChip, menuHeading } from "@/components/ui/menu";
 import { MoreMenu, MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
 import { openOwnMenu } from "@/components/ui/right-click-menu";
-import { coverLine, linkParts, MESSAGE_LIMIT, type ChatMessage, type ChatPlace } from "@/domain/chat";
+import { chatTime, coverLine, linkParts, MESSAGE_LIMIT, sharedBook, type ChatMessage, type ChatPlace } from "@/domain/chat";
 import { REACTION_LABELS, REACTIONS, type ReactionKind } from "@/domain/discussion";
 import { displayText } from "@/domain/moderation";
 import { percentText } from "@/domain/progress";
+import { bookSites, type SharedChatBook } from "@/lib/chat-books";
 import { cn } from "@/lib/cn";
 
 type Change = (name: string, args: Record<string, unknown>, otherwise: string) => Promise<boolean>;
@@ -28,7 +31,6 @@ const REPLY_GONE: Record<ChatMessage["state"], string> = {
 export function MessageItem({
   message: m,
   first,
-  last,
   inClub,
   isAdmin,
   canWrite,
@@ -36,12 +38,12 @@ export function MessageItem({
   filterProfanity,
   timeZone,
   books,
+  shared,
   onReply,
   change,
 }: {
   message: ChatMessage;
   first: boolean;
-  last: boolean;
   inClub: boolean;
   isAdmin: boolean;
   canWrite: boolean;
@@ -49,6 +51,8 @@ export function MessageItem({
   filterProfanity: boolean;
   timeZone: string;
   books: ChatPlace[];
+  /** The books shared in this chat, by id, for their cards. */
+  shared: ReadonlyMap<string, SharedChatBook>;
   onReply: (message: ChatMessage) => void;
   change: Change;
 }) {
@@ -56,13 +60,18 @@ export function MessageItem({
   const mine = m.author?.id === viewerId;
   const name = m.author?.display_name ?? "Former member";
   const open = m.state === "open";
-  const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(m.created_at));
+  const time = chatTime(m.created_at, timeZone);
+  const words = mine ? (m.body ?? "") : displayText(m.body ?? "", filterProfanity);
+  // The card once it's there; until then, or when the book isn't yours to open, the link.
+  const link = open ? sharedBook(words, bookSites()) : null;
+  const book = link && shared.get(link.id);
   const cover = (book: string) => change("cover_message", { p_message: m.id, p_book: book }, "Couldn't cover that message. Try again.");
   const canUncover = !!m.book && (mine || (isAdmin && m.covered_by_other));
   const react = (kind: ReactionKind, on: boolean) => change("react_to_message", { p_message: m.id, p_kind: kind, p_on: on }, "Couldn't save your reaction. Try again.");
 
   const menu = open && (
     <MoreMenu label={`More for ${mine ? "your" : `${name}'s`} message`} align={mine ? "right" : "left"} className="text-ink-faint">
+      <p className={menuHeading}>Sent {time}</p>
       {canWrite && (
         <>
           <div className="flex flex-wrap gap-1.5 p-1.5">
@@ -104,7 +113,7 @@ export function MessageItem({
   );
 
   return (
-    <li id={`message-${m.id}`} data-own-menu onContextMenu={openOwnMenu} className={cn("flex gap-2", first ? "pt-3" : "pt-1", mine && "justify-end")}>
+    <li id={`message-${m.id}`} data-own-menu onContextMenu={openOwnMenu} className={cn("relative flex gap-2", first ? "pt-3" : "pt-1", mine && "justify-end")}>
       {!mine && inClub && (first ? <PersonPhotoLink person={m.author} name={name} /> : <span aria-hidden className="w-7 shrink-0" />)}
       <div className={cn("flex min-w-0 flex-1 flex-col gap-1", mine ? "items-end" : "items-start")}>
         {!mine && inClub && first && (
@@ -122,7 +131,7 @@ export function MessageItem({
           />
         ) : (
           <div className={cn("flex max-w-[88%] items-center gap-1 sm:max-w-[75%]", mine && "flex-row-reverse")}>
-            <Bubble m={m} mine={mine} filterProfanity={filterProfanity} onReveal={() => void change("reveal_message", { p_message: m.id }, "Couldn't show that message. Try again.")} />
+            <Bubble m={m} mine={mine} words={book ? link.words : words} card={book && <BookLinkCard book={book} />} filterProfanity={filterProfanity} onReveal={() => void change("reveal_message", { p_message: m.id }, "Couldn't show that message. Try again.")} />
             {menu}
           </div>
         )}
@@ -143,12 +152,8 @@ export function MessageItem({
             ))}
           </div>
         )}
-        {(last || m.edited_at || m.hidden) && (
-          <span className="px-1 text-xs text-ink-faint">
-            <time dateTime={m.created_at}>{time}</time>
-            {m.edited_at && " · Edited"}
-            {m.hidden && open && " · Hidden from the club"}
-          </span>
+        {(m.edited_at || (m.hidden && open)) && (
+          <span className="px-1 text-xs text-ink-faint">{[m.edited_at && "Edited", m.hidden && open && "Hidden from the club"].filter(Boolean).join(" · ")}</span>
         )}
         {mode === "delete" && (
           <AskFirst
@@ -195,13 +200,52 @@ export function MessageItem({
           </div>
         )}
       </div>
+      <SentTime at={m.created_at} timeZone={timeZone} />
     </li>
+  );
+}
+
+/** When one line of the chat was sent: past the right edge until you swipe the chat left (swipe-times.ts). */
+export function SentTime({ at, timeZone }: { at: string; timeZone: string }) {
+  return (
+    <time dateTime={at} className="chat-sent absolute top-1/2 left-full pl-3 text-xs whitespace-nowrap text-ink-muted tabular-nums" suppressHydrationWarning>
+      {chatTime(at, timeZone)}
+    </time>
+  );
+}
+
+/** A book someone shared by its link: its cover, who wrote it and where it stands in your own library. */
+function BookLinkCard({ book }: { book: SharedChatBook }) {
+  return (
+    <Link href={`/books/${book.id}`} className="flex w-64 max-w-full min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-ink transition-colors hover:border-line-strong">
+      <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-12" />
+      <span className="flex min-w-0 flex-col">
+        <span className="line-clamp-2 text-[15px] font-semibold">{book.title}</span>
+        {book.authors.length > 0 && <span className="truncate text-sm text-ink-muted">{book.authors.join(", ")}</span>}
+        {book.mine && <ShelfMark mine={book.mine} />}
+      </span>
+    </Link>
   );
 }
 
 const startAtTop = (el: HTMLElement | null) => el?.scrollIntoView({ block: "start" });
 
-function Bubble({ m, mine, filterProfanity, onReveal }: { m: ChatMessage; mine: boolean; filterProfanity: boolean; onReveal: () => void }) {
+function Bubble({
+  m,
+  mine,
+  words,
+  card,
+  filterProfanity,
+  onReveal,
+}: {
+  m: ChatMessage;
+  mine: boolean;
+  words: string;
+  /** The book it shares, under the words. */
+  card: ReactNode;
+  filterProfanity: boolean;
+  onReveal: () => void;
+}) {
   if (m.state === "deleted" || m.state === "hidden") {
     return <p className="rounded-2xl border border-line px-3.5 py-2 text-sm text-ink-faint italic">{REPLY_GONE[m.state]}</p>;
   }
@@ -223,35 +267,46 @@ function Bubble({ m, mine, filterProfanity, onReveal }: { m: ChatMessage; mine: 
       </div>
     );
   }
-  const words = mine ? (m.body ?? "") : displayText(m.body ?? "", filterProfanity);
-  return (
-    <div className={cn("flex min-w-0 flex-col gap-1 rounded-2xl px-3.5 py-2 text-ink", mine ? "bg-accent-soft" : "border border-line bg-surface", m.hidden && "opacity-60")}>
+  // In your own bubble everything is the ink that goes on the theme's color.
+  const bubble = (words || m.reply || m.book) && (
+    <div className={cn("flex min-w-0 flex-col gap-1 rounded-2xl px-3.5 py-2", mine ? MINE : "border border-line bg-surface text-ink")}>
       {m.reply && (
-        <a href={`#message-${m.reply.id}`} className="flex flex-col border-l-2 border-line-strong pl-2 text-xs text-ink-muted hover:text-ink">
+        <a href={`#message-${m.reply.id}`} className={cn("flex flex-col border-l-2 pl-2 text-xs", mine ? "border-current" : "border-line-strong text-ink-muted hover:text-ink")}>
           <span className="font-medium">{m.reply.author_name ?? "Former member"}</span>
           <span className="line-clamp-2">{m.reply.body ? displayText(m.reply.body, filterProfanity) : REPLY_GONE[m.reply.state]}</span>
         </a>
       )}
       {m.book && (
-        <Link href={`/books/${m.book.id}`} className="tap-target self-start text-xs font-semibold text-accent hover:underline">
+        <Link href={`/books/${m.book.id}`} className={cn("tap-target self-start text-xs font-semibold hover:underline", !mine && "text-accent")}>
           {m.book.title}
           {m.percent != null && ` · ${percentText(m.percent)}`}
         </Link>
       )}
-      <p className="text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-line">
-        {linkParts(words).map((part, i) =>
-          part.href ? (
-            <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2">
-              {part.text}
-            </a>
-          ) : (
-            part.text
-          ),
-        )}
-      </p>
+      {words && (
+        <p className="text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-line">
+          {linkParts(words).map((part, i) =>
+            part.href ? (
+              <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2">
+                {part.text}
+              </a>
+            ) : (
+              part.text
+            ),
+          )}
+        </p>
+      )}
+    </div>
+  );
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1", mine ? "items-end" : "items-start", m.hidden && "opacity-60")}>
+      {bubble}
+      {card}
     </div>
   );
 }
+
+/** What you wrote wears your theme's color. */
+export const MINE = "bg-accent text-accent-ink";
 
 function EditMessage({ body, onSave, onCancel }: { body: string; onSave: (body: string) => Promise<void>; onCancel: () => void }) {
   const [text, setText] = useState(body);

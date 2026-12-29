@@ -11,17 +11,24 @@ import { cn } from "@/lib/cn";
  *
  * It leads to the page you came from, as Back does on the iPhone. `href` and `label` are for
  * someone who arrived straight on this page: the place it belongs under.
+ *
+ * `floating` is for a page whose own words pass behind it (a chat): the arrow alone, on a round pane.
  */
-export function BackLink({ href, label, className }: { href: string; label: string; className?: string }) {
+export function BackLink({ href, label, floating = false, className }: { href: string; label: string; floating?: boolean; className?: string }) {
   const back = useWayBack({ href, label });
   return (
     <Link
       href={back.href}
       aria-label={`Back to ${back.label}`}
-      className={cn("tap-target inline-flex max-w-full items-center gap-1.5 self-start text-sm font-medium text-ink-muted hover:text-ink", className)}
+      className={cn(
+        floating
+          ? "glass floating-pane grid size-11 shrink-0 place-items-center rounded-full text-ink"
+          : "tap-target inline-flex max-w-full items-center gap-1.5 self-start text-sm font-medium text-ink-muted hover:text-ink",
+        className,
+      )}
     >
       <span aria-hidden>←</span>
-      <span className="truncate">{back.label}</span>
+      {!floating && <span className="truncate">{back.label}</span>}
     </Link>
   );
 }

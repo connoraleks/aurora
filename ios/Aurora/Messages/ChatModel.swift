@@ -41,6 +41,8 @@ import Supabase
     private(set) var openProblem = ""
     private(set) var conversation: Conversation?
     private(set) var items: [Item] = []
+    /// The books shared here by a link, for their cards.
+    private(set) var shared: [UUID: BookSummary] = [:]
     /// There are earlier messages than the ones on screen.
     private(set) var hasOlder = false
     private(set) var loadingOlder = false
@@ -58,6 +60,8 @@ import Supabase
     private var id: UUID?
     private var chat = Chat.Loaded()
     private var waiting: [Outgoing] = []
+    /// Links to a book you can't open: nothing to ask for again.
+    private var closedBooks: Set<UUID> = []
     /// One request at a time: news that comes in while one runs asks for one more after it.
     private var running = false
     private var again: Part?
@@ -144,10 +148,20 @@ import Supabase
         }
         if case .success(let found?) = opened { conversation = found }
         if case .success(let latest) = page {
+            await loadBooks(sharedIn: latest.messages)
             chat.merge(latest: latest)
             if conversation != nil { phase = .open }
         }
         arrange()
+    }
+
+    /// The books these messages share, before the messages show, so a card doesn't push the chat
+    /// about as it comes in. When they can't be had, the link stays a link.
+    private func loadBooks(sharedIn messages: [ChatMessage]) async {
+        let ids = Set(messages.compactMap { $0.body.flatMap(Chat.sharedBook)?.id }).subtracting(shared.keys).subtracting(closedBooks)
+        guard !ids.isEmpty, let found = try? await api.books(Array(ids)) else { return }
+        for book in found { shared[book.id] = book }
+        closedBooks.formUnion(ids.subtracting(found.map(\.id)))
     }
 
     private func header(_ id: UUID) async -> Result<Conversation?, Error>? {
@@ -167,6 +181,7 @@ import Supabase
         await Task {
             do {
                 let page = try await api.messages(in: id, before: start)
+                await loadBooks(sharedIn: page.messages)
                 // The news may have started the chat over meanwhile.
                 if chat.next == start { chat.merge(older: page) }
                 olderFailed = false

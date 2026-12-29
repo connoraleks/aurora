@@ -988,12 +988,15 @@ final class ClickThroughTests: XCTestCase {
     /// and they come back once it's put away.
     func testTheKeyboardTakesTheTabsPlaceInAChat() {
         open("chat-friend")
-        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "Message Ana")).firstMatch
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Message")).firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 40), "the chat didn't open")
-        let library = app.buttons["Library"].firstMatch
+        let library = app.buttons["tab-Library"].firstMatch
         XCTAssertTrue(library.waitForExistence(timeout: 20), "no tabs beside the chat")
         box.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "the keyboard didn't come up")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 20), "the keyboard didn't come up")
+        // The tabs stay for the slim bar of a hardware keyboard.
+        XCTAssertGreaterThan(keyboard.frame.height, 200, "only a hardware keyboard's bar came up")
         XCTAssertTrue(library.waitForNonExistence(timeout: 20), "the tabs are still there under the keyboard")
         box.typeText("Tomorrow?")
         keepPicture("chat-keyboard")
@@ -1003,6 +1006,33 @@ final class ClickThroughTests: XCTestCase {
         text("Want to start the next one together?").tap()
         XCTAssertTrue(library.waitForExistence(timeout: 20), "the tabs didn't come back")
         keepPicture("chat-keyboard-away")
+        // The same the next time, once something has been typed.
+        box.tap()
+        XCTAssertTrue(library.waitForNonExistence(timeout: 20), "the tabs stayed the second time, with a keyboard \(keyboard.frame.height) tall")
+    }
+
+    /// A chat opens on its newest message, clear of the box, and says whose it is, also once the
+    /// keyboard has moved it. iOS 27 takes a bar's title away as a page scrolls down.
+    func testAClubsChatNamesTheClubAndOpensIt() {
+        open("chat")
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Message")).firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 40), "the chat didn't open")
+        keepPicture("chat-club")
+        let name = text("Thursday Night Readers")
+        XCTAssertTrue(name.waitForExistence(timeout: 20), "the chat doesn't say whose it is")
+        XCTAssertTrue(name.isHittable, "the club's name is out of sight")
+        let newest = text("See you all Thursday.")
+        XCTAssertTrue(newest.waitForExistence(timeout: 20), "it didn't open on the newest message")
+        XCTAssertLessThanOrEqual(newest.frame.maxY, box.frame.minY, "the box covers the newest message")
+        box.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "the keyboard didn't come up")
+        // The list settles above it.
+        Thread.sleep(forTimeInterval: 1)
+        keepPicture("chat-club-keyboard")
+        XCTAssertTrue(name.exists && name.isHittable, "the club's name went away with the keyboard up")
+        XCTAssertLessThanOrEqual(newest.frame.maxY, box.frame.minY, "the box covers the newest message above the keyboard")
+        name.tap()
+        XCTAssertTrue(text("Books in common").waitForExistence(timeout: 20), "its name didn't open the club")
     }
 
     /// A reply under a friend's review goes up and shows, and can be taken back.

@@ -190,12 +190,14 @@ private struct SwipeToClearRow<Content: View>: View {
 /// that refuses to begin unless the finger is moving sideways does it properly. Book rows use
 /// it too (`bookSwipeActions`): once the pan begins, the row's own tap is called off.
 struct SidewaysSwipe: ViewModifier {
+    /// Only a swipe to the left: one to the right stays iOS's way back.
+    var leftOnly = false
     var changed: (CGFloat) -> Void
     var ended: (CGFloat, _ predicted: CGFloat) -> Void
 
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
-            content.gesture(SidewaysPan(changed: changed, ended: ended))
+            content.gesture(SidewaysPan(leftOnly: leftOnly, changed: changed, ended: ended))
         } else {
             content.simultaneousGesture(
                 DragGesture(minimumDistance: 16)
@@ -211,10 +213,11 @@ struct SidewaysSwipe: ViewModifier {
 
 @available(iOS 18.0, *)
 private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let leftOnly: Bool
     var changed: (CGFloat) -> Void
     var ended: (CGFloat, CGFloat) -> Void
 
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(leftOnly: leftOnly) }
 
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let pan = UIPanGestureRecognizer()
@@ -237,10 +240,14 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        private let leftOnly: Bool
+
+        init(leftOnly: Bool) { self.leftOnly = leftOnly }
+
         func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
             guard let pan = gesture as? UIPanGestureRecognizer else { return true }
             let v = pan.velocity(in: pan.view)
-            return abs(v.x) > abs(v.y) * 1.5
+            return abs(v.x) > abs(v.y) * 1.5 && (!leftOnly || v.x < 0)
         }
     }
 }
