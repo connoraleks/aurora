@@ -973,6 +973,27 @@ final class ClickThroughTests: XCTestCase {
 
     // MARK: Reviews
 
+    /// Writing to a friend: the keyboard takes the place of the tabs in the folded Duo's side column,
+    /// and they come back once it's put away.
+    func testTheKeyboardTakesTheTabsPlaceInAChat() {
+        open("chat-friend")
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "Message Ana")).firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 40), "the chat didn't open")
+        let library = app.buttons["Library"].firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout: 20), "no tabs beside the chat")
+        box.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20), "the keyboard didn't come up")
+        XCTAssertTrue(library.waitForNonExistence(timeout: 20), "the tabs are still there under the keyboard")
+        box.typeText("Tomorrow?")
+        keepPicture("chat-keyboard")
+        app.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(text("Tomorrow?").waitForExistence(timeout: 20), "the message didn't go")
+        // A tap beside the box puts the keyboard away.
+        text("Want to start the next one together?").tap()
+        XCTAssertTrue(library.waitForExistence(timeout: 20), "the tabs didn't come back")
+        keepPicture("chat-keyboard-away")
+    }
+
     /// A reply under a friend's review goes up and shows, and can be taken back.
     func testReplyToAFriendsReviewAndTakeItBack() {
         open("review")

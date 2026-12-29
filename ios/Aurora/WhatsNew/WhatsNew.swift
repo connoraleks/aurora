@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// "What's new": the big features of each update. The list lives on the website
-/// (src/domain/whats-new.ts, served at /api/v1/whats-new), so its words can change without an
+/// (src/domain/whats-new/, served at /api/v1/whats-new), so its words can change without an
 /// App Store update. Shown once after an update, like Apple's own apps; Settings and the
 /// Account sheet reopen it.
 struct WhatsNewRelease: Decodable, Identifiable, Hashable {

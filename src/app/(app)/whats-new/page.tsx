@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/page-header";
 import { WhatsNewItems } from "@/components/whats-new";
 import { releaseLabel, releasesFor } from "@/domain/whats-new";
+import { WHATS_NEW } from "@/domain/whats-new-list";
 
 export const metadata: Metadata = { title: "What's new" };
 
 /** Every update's highlights, newest first (the pop-up shows what is new to you, once). */
 export default function WhatsNewPage() {
-  const releases = releasesFor("web");
+  const releases = releasesFor("web", WHATS_NEW);
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-8">
       <PageHeader eyebrow="Book Worms" title={<>What&apos;s <em>new</em></>} />

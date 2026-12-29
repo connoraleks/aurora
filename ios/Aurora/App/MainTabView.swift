@@ -29,6 +29,8 @@ struct MainTabView: View {
     @State private var columnToolbar = ColumnToolbarMetrics()
     /// What the front camera takes of the side column's foot (see CameraFoot).
     @State private var cameraFoot: CGFloat = 0
+    /// Where the keyboard begins, while it's up: the rail makes way for it.
+    @State private var keyboardTop: CGFloat?
     @Environment(LibraryStore.self) private var library
     @Environment(DeepLinks.self) private var links
     @Environment(\.scenePhase) private var scenePhase
@@ -94,6 +96,7 @@ struct MainTabView: View {
                 .ignoresSafeArea(.keyboard)
             }
             .tracksCameraFoot($cameraFoot)
+            .tracksKeyboardTop($keyboardTop)
             .environment(reselect)
             .environment(columnToolbar)
             .environment(\.usesSideColumn, usesRail)
@@ -456,30 +459,38 @@ struct MainTabView: View {
                 tabs: 4,
                 metrics: iconMetrics
             )
-            VStack(spacing: DuoTabRailLayout.searchButtonGap) {
-            DuoTabRail(
-                items: [
-                    .init(tab: .home, title: "Home", systemImage: "house"),
-                    .init(tab: .shelf, title: "Library", systemImage: "books.vertical"),
-                    .init(tab: .social, title: "Social", systemImage: "person.2", badge: notifications.badges.socialTotal),
-                    .init(tab: .you, title: "You", systemImage: "person.crop.circle",
-                          image: tabAvatar.tabImage(selected: selection == .you, ring: UIColor(Theme.accent), scheme: barScheme.value)),
-                ],
-                selection: $selection,
-                width: insets.trailing - 12,
-                height: max(4 * 56 + 12, (free - searchRoom) * DuoTabRailLayout.fraction),
-                onReselect: { reselect.reselect($0) },
-                fit: fit
-            )
-            DuoSearchButton(selected: selection == .search, side: searchSide) {
-                open(.search)
+            let foot = fullHeight - bottomPadding
+            let covered = DuoTabRailLayout.isCovered(top: foot - searchRoom - fit.height(tabs: 4), foot: foot, keyboardTop: keyboardTop)
+            ZStack(alignment: .bottomTrailing) {
+                if !covered {
+                    VStack(spacing: DuoTabRailLayout.searchButtonGap) {
+                        DuoTabRail(
+                            items: [
+                                .init(tab: .home, title: "Home", systemImage: "house"),
+                                .init(tab: .shelf, title: "Library", systemImage: "books.vertical"),
+                                .init(tab: .social, title: "Social", systemImage: "person.2", badge: notifications.badges.socialTotal),
+                                .init(tab: .you, title: "You", systemImage: "person.crop.circle",
+                                      image: tabAvatar.tabImage(selected: selection == .you, ring: UIColor(Theme.accent), scheme: barScheme.value)),
+                            ],
+                            selection: $selection,
+                            width: insets.trailing - 12,
+                            height: max(4 * 56 + 12, (free - searchRoom) * DuoTabRailLayout.fraction),
+                            onReselect: { reselect.reselect($0) },
+                            fit: fit
+                        )
+                        DuoSearchButton(selected: selection == .search, side: searchSide) {
+                            open(.search)
+                        }
+                        .frame(width: insets.trailing - 12)
+                    }
+                    // Under the clock and the column's toolbar buttons, which iOS centers a few
+                    // points left of the column's middle.
+                    .padding(.trailing, 6 + DuoTabRailLayout.systemCenterShift)
+                    .padding(.bottom, bottomPadding)
+                    .transition(.opacity)
+                }
             }
-            .frame(width: insets.trailing - 12)
-            }
-            // Under the clock and the column's toolbar buttons, which iOS centers a few
-            // points left of the column's middle.
-            .padding(.trailing, 6 + DuoTabRailLayout.systemCenterShift)
-            .padding(.bottom, bottomPadding)
+            .settles(on: covered)
         }
     }
 
