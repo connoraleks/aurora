@@ -13,6 +13,7 @@ import {
   type LibraryArrangement,
 } from "./arrangement";
 import { filterEntries, KIND_LABELS, KINDS, offersKindFilter, toggleCollapsed, type BookcaseEntry, type BookcaseKind, type BookcaseStatus } from "./bookcase";
+import { cleanTag, knownSpelling, tagIndex, tagProblem, tagsLine, tagSuggestions, type TagCount } from "./book-tags";
 import type { MissingBook } from "./series-shelf";
 import { ask, type SharedCases } from "./shared-cases-ask";
 
@@ -168,6 +169,31 @@ const plain = (arrangement: LibraryArrangement) => ({ by: arrangement.by, order:
 
 const FILTERED = ["big"] as const;
 
+const FAMILY = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+const TYPED_TAGS = [
+  "",
+  " , ,, ",
+  "Beach",
+  "  comfort \t read\n",
+  "a, b,c",
+  "borrowed\u00a0from  Mom",
+  "exactly twenty-four long!",
+  "exactly twenty-five long!!",
+  "ends at a space, and more words",
+  "éclair and other very sweet things",
+  FAMILY.repeat(6),
+  `${"x".repeat(22)}${FAMILY}`,
+];
+const TAGS: Record<string, string[]> = {
+  a: ["Beach", "comfort read"],
+  b: ["beach", "Éclair", " , "],
+  c: ["Beach", "borrowed from Mom", "zoo", "Zoo"],
+  d: [],
+  e: [" , "],
+  f: ["éclair", "ÉCLAIR", "Apple"],
+};
+const ALL_TAGS: TagCount[] = tagIndex(TAGS).all;
+
 export const LIBRARY_CASES: Record<string, SharedCases> = {
   // How the website's `localeCompare` puts titles and names in order.
   sorting: ask(
@@ -262,4 +288,35 @@ export const LIBRARY_CASES: Record<string, SharedCases> = {
     ],
     (q) => toggleCollapsed(q.folded, q.key, q.fold),
   ),
+
+  "tags-clean": ask("src/domain/book-tags.ts", TYPED_TAGS, cleanTag),
+  "tags-problem": ask(
+    "src/domain/book-tags.ts",
+    [
+      { typed: "  ", onBook: [] },
+      { typed: "beach", onBook: ["Beach"] },
+      { typed: "Beach", onBook: ["zoo"] },
+      { typed: "new", onBook: "abcdefghij".split("") },
+      { typed: "A", onBook: "abcdefghij".split("") },
+      { typed: "new", onBook: "abcdefghi".split("") },
+    ],
+    ({ typed, onBook }) => tagProblem(typed, onBook),
+  ),
+  "tags-index": ask("src/domain/book-tags.ts", [TAGS, {}], (raw) => {
+    const { byEntry, all } = tagIndex(raw);
+    return { byBook: byEntry, all };
+  }),
+  "tags-suggest": ask(
+    "src/domain/book-tags.ts",
+    [
+      { onBook: [], typed: "", limit: 8 },
+      { onBook: ["beach"], typed: "", limit: 8 },
+      { onBook: [], typed: "", limit: 2 },
+      { onBook: [], typed: "  MO ", limit: 8 },
+      { onBook: ["ZOO"], typed: "z", limit: 8 },
+    ],
+    ({ onBook, typed, limit }) => tagSuggestions(ALL_TAGS, onBook, typed, limit),
+  ),
+  "tags-spelling": ask("src/domain/book-tags.ts", ["beach", "BEACH ", "mom", "ÉCLAIR", "eclair", "New one"], (typed) => knownSpelling(ALL_TAGS, typed)),
+  "tags-line": ask("src/domain/book-tags.ts", [[], ["Beach"], ["comfort read", "beach"]], tagsLine),
 };

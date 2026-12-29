@@ -1,0 +1,8 @@
+{"from": "src/domain/book-tags.ts", "cases": [
+  {"in":"beach","out":"Beach"},
+  {"in":"BEACH ","out":"Beach"},
+  {"in":"mom","out":"mom"},
+  {"in":"ÉCLAIR","out":"éclair"},
+  {"in":"eclair","out":"eclair"},
+  {"in":"New one","out":"New one"}
+]}

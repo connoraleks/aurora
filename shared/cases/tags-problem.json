@@ -1,0 +1,8 @@
+{"from": "src/domain/book-tags.ts", "cases": [
+  {"in":{"typed":"  ","onBook":[]},"out":"Type a tag first."},
+  {"in":{"typed":"beach","onBook":["Beach"]},"out":"This book already has that tag."},
+  {"in":{"typed":"Beach","onBook":["zoo"]},"out":null},
+  {"in":{"typed":"new","onBook":["a","b","c","d","e","f","g","h","i","j"]},"out":"A book can have up to 10 tags."},
+  {"in":{"typed":"A","onBook":["a","b","c","d","e","f","g","h","i","j"]},"out":"This book already has that tag."},
+  {"in":{"typed":"new","onBook":["a","b","c","d","e","f","g","h","i"]},"out":null}
+]}
