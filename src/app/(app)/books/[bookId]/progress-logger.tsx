@@ -111,9 +111,12 @@ export function ProgressLogger({
 }) {
   const [format, setFormat] = useState<ReadingFormat | null>(shelf.format);
   const [mode, setMode] = useState<LogMode>(preferredProgressMode(shelf.format, progressUnit));
+  // The speed the screenshot showed, for your pages an hour. Only saved with the log it filled in.
+  const [shownSpeed, setShownSpeed] = useState<number | null>(null);
   const { state, pending, form } = useKeptForm<LogState>(logProgressAction, {}, (result, _data, el) => {
     // Saved: the note and the rest are in the log now, and the form starts over.
     el?.reset();
+    setShownSpeed(null);
     const { undo } = result;
     if (undo) showNote({ text: movedNotice("finished"), act: { label: "Undo", run: () => save(() => undoShelfMoveAction(undo)) } });
   });
@@ -154,6 +157,7 @@ export function ProgressLogger({
       const { recognizeScreenshot } = await import("@/lib/ocr");
       const text = await recognizeScreenshot(file);
       const r = readPlayerText(text, chapters);
+      setShownSpeed(r.speed);
       const parts = [
         r.chapterTitle,
         r.chapterElapsed != null ? `${timerClock(Math.round(r.chapterElapsed))} in` : null,
@@ -208,6 +212,7 @@ export function ProgressLogger({
       <input type="hidden" name="bookId" value={shelf.book_id} />
       <input type="hidden" name="format" value={format ?? ""} />
       <input type="hidden" name="mode" value={mode} />
+      {format === "audiobook" && shownSpeed != null && <input type="hidden" name="speed" value={shownSpeed} />}
       {mode === "chapter" && (
         <>
           <input type="hidden" name="chapterIndex" value={chapterIndex} />

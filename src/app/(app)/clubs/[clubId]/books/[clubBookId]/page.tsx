@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AuthorLinks } from "@/components/author-links";
 import { BookCoverLink, BookTitleLink } from "@/components/book-links";
 import { ClubFinishShare } from "@/components/club-finish-share";
+import { ClubFinishTimes } from "@/components/finish-times";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -13,6 +14,7 @@ import { buildThreads, unlockedMessage, type Thread } from "@/domain/discussion"
 import { arrangeDiscussion } from "@/domain/passages";
 import { lockedMessage } from "@/domain/spoilers";
 import { type CommentRow, getClub, getDiscussion, getMyProfile, getBookChapters, visitDiscussion } from "@/lib/data";
+import { getClubFinishTimes } from "@/lib/finish-times";
 import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { SaveForm } from "@/components/ui/save-form";
@@ -28,12 +30,13 @@ export const metadata: Metadata = { title: "Discussion" };
 export default async function DiscussionPage({ params }: PageProps<"/clubs/[clubId]/books/[clubBookId]">) {
   const { clubId, clubBookId } = await params;
   const seen = markSeen({ clubBook: clubBookId });
-  const [club, discussion, viewer, profile, news] = await Promise.all([
+  const [club, discussion, viewer, profile, news, times] = await Promise.all([
     getClub(clubId),
     getDiscussion(clubBookId),
     getViewer(),
     getMyProfile(),
     visitDiscussion(clubBookId),
+    getClubFinishTimes(clubBookId),
   ]);
   if (!club || !discussion || !viewer || discussion.clubBook.club_id !== club.id) notFound();
   const { clubBook, comments, passages, summary, myShelf } = discussion;
@@ -84,6 +87,8 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
       </header>
 
       {clubBook.status === "finished" && <ClubFinishShare clubBookId={clubBook.id} clubName={club.name} bookId={book.id} />}
+
+      <ClubFinishTimes times={times} viewerId={viewer.id} />
 
       {/* Where the viewer is, and what that unlocks. */}
       <Card>

@@ -109,7 +109,7 @@ enum AudibleShare {
         }
         snapshot.updatedAt = now
         return WidgetLog(id: UUID(), shelfEntryId: entryId, format: "audiobook", percent: place.percent, page: nil,
-                         positionSeconds: place.positionSeconds, createdAt: now, chapterLabel: place.chapter)
+                         positionSeconds: place.positionSeconds, createdAt: now, chapterLabel: place.chapter, speed: place.speed)
     }
 }
 
