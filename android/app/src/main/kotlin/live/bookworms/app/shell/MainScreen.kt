@@ -59,6 +59,7 @@ import live.bookworms.app.design.page
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.home.HomeScreen
+import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.Notes
@@ -84,6 +85,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val you = viewModel(account) { YouModel(backend, copies, account.userId) }
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
+    val adding = viewModel(account) { Adding(backend, shelf, actions) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
     val life = LocalLifecycleOwner.current
     LaunchedEffect(timer, life) {
@@ -118,7 +120,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                 }
             }) { opened ->
                 when (opened) {
-                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) })
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, adding, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) })
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
                 }
             }

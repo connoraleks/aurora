@@ -90,7 +90,7 @@ fun FinishDateSheet(row: ShelfRow, actions: BookActions, close: () -> Unit) {
 
 /** A day that's picked, and opens the phone's calendar. */
 @Composable
-private fun Day(name: String, day: String, open: () -> Unit) {
+internal fun Day(name: String, day: String, open: () -> Unit) {
     val words = Days.text(day, "MMM d, yyyy")
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -107,7 +107,7 @@ private fun Day(name: String, day: String, open: () -> Unit) {
 /** Android's own calendar, up to [last]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PickDay(day: String, last: String, close: () -> Unit, pick: (String) -> Unit) = OnCard {
+internal fun PickDay(day: String, last: String, close: () -> Unit, pick: (String) -> Unit) = OnCard {
     val state = rememberDatePickerState(
         initialSelectedDateMillis = LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         yearRange = 1900..last.take(4).toInt(),

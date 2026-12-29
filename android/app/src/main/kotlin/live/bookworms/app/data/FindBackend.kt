@@ -29,8 +29,8 @@ interface FindBackend {
     /** Finds or makes the book's place in the catalog everybody shares. Answers its id. */
     suspend fun addToCatalog(book: FoundBook): String
 
-    /** Puts a book in your library. One that's there already is left as it is, and that's false. */
-    suspend fun shelve(bookId: String, status: String, pages: Int?): Boolean
+    /** Puts a book in your library and answers its copy's id. One that's there already is left as it is, and that's null. */
+    suspend fun shelve(bookId: String, status: String, pages: Int?): String?
 
     /** Mends the covers of your books nobody looked at yet, such as an imported one's. Answers how many changed. */
     suspend fun refreshCovers(): Int

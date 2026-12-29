@@ -87,7 +87,7 @@ internal class SupabaseFinding(private val door: SupabaseDoor, private val websi
         json.parseToJsonElement(door.call("upsert_book", known)).jsonPrimitive.content
     }
 
-    override suspend fun shelve(bookId: String, status: String, pages: Int?): Boolean = door.signedIn {
+    override suspend fun shelve(bookId: String, status: String, pages: Int?): String? = door.signedIn {
         val row = buildJsonObject {
             put("book_id", bookId)
             put("status", status)
@@ -103,7 +103,7 @@ internal class SupabaseFinding(private val door: SupabaseDoor, private val websi
             ignoreDuplicates = true
             select(Columns.raw("id"))
         }.data
-        door.rows(added).isNotEmpty()
+        door.rows(added).firstOrNull()?.jsonObject?.getValue("id")?.jsonPrimitive?.content
     }
 
     @Serializable

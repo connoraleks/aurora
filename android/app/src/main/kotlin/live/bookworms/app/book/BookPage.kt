@@ -58,7 +58,6 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.Choice
 import live.bookworms.app.design.ChoiceMenu
-import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
@@ -67,14 +66,17 @@ import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
+import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Outcome
+import live.bookworms.app.library.key
 import live.bookworms.app.log.LogSheet
 import live.bookworms.app.log.Timed
 import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.timer.TimerModel
+import live.bookworms.rules.FoundBook
 
 /** What lies over a book's page. */
 private enum class Over { Log, FinishDate, Review, Details, Remove }
@@ -104,7 +106,7 @@ private class Doing(private val scope: CoroutineScope, private val say: (String)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (OpenedPage) -> Unit, back: () -> Unit, leave: () -> Unit) {
+fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: TimerModel, open: (OpenedPage) -> Unit, back: () -> Unit, leave: () -> Unit) {
     val now by model.state.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.shown() } }
@@ -120,10 +122,16 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
 
     var over by rememberSaveable { mutableStateOf<Over?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    /** A sheet of its own: your copy comes while it's still open. */
+    var alreadyRead by rememberSaveable { mutableStateOf(false) }
     /** Whose review you're reporting. */
     var reporting by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val doing = remember { Doing(scope) { problem = it } }
+
+    val found = FoundBook(state.title, authors = state.authors, bookId = model.bookId)
+    val busy by adding.busy.collectAsStateWithLifecycle()
+    val add = @Composable { AddCard(found.key in busy, { doing.run { adding.add(found, it) } }) { alreadyRead = true } }
 
     val room = LocalPageRoom.current
     val direction = LocalLayoutDirection.current
@@ -164,7 +172,7 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
                             BookState.Page.Loading -> CircularProgressIndicator(Modifier.padding(top = 60.dp).size(32.dp).semantics { contentDescription = "Looking for it in your library" }, color = Theme.colors.inkMuted)
                             BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
                             BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
-                            BookState.Page.Shown -> Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, timer, doing, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }) { scope.launch { model.reload() } }
+                            BookState.Page.Shown -> Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, timer, doing, add, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }) { scope.launch { model.reload() } }
                         }
                     }
                 }
@@ -191,6 +199,7 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
             null -> {}
         }
     }
+    if (alreadyRead) AlreadyReadSheet(found, adding, actions.notes) { alreadyRead = false }
     reporting?.let { whose -> ReportSheet("Report review", { reason, details -> model.report(whose, reason, details) }) { reporting = null } }
     problem?.let { Problem(it) { problem = null } }
 }
@@ -202,7 +211,7 @@ private val BAR = 56.dp
 @Composable
 private fun Cards(
     state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
-    actions: BookActions, timer: TimerModel, doing: Doing, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, again: () -> Unit,
+    actions: BookActions, timer: TimerModel, doing: Doing, add: @Composable () -> Unit, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, again: () -> Unit,
 ) {
     var summary by rememberSaveable { mutableStateOf(false) }
     var readers by rememberSaveable { mutableStateOf(false) }
@@ -239,7 +248,7 @@ private fun Cards(
                 ),
                 doing.finishing,
             )
-        } ?: GlassPanel(Modifier.fillMaxWidth()) { Text("This book isn't in your library.") }
+        } ?: add()
         if (state.failed) Unloaded(state.loading, again)
     }
     val about = @Composable { modifier: Modifier -> AboutBook(state, folds, modifier, Modifier.onGloballyPositioned { readersAt = it.positionInRoot().y }) }

@@ -35,7 +35,7 @@ sealed interface Outcome {
 }
 
 /**
- * The only thing that changes your books. What you pick shows at once and goes back when it didn't
+ * The only thing that changes the books you have; [Adding] brings in new ones. What you pick shows at once and goes back when it didn't
  * save. Changes to one book are saved one after the other, in the order you made them. When an
  * answer gets lost, the database is asked what it has before anything is said or written again.
  *
@@ -68,10 +68,11 @@ class BookActions(
 
     // Moving a book
 
-    suspend fun setStatus(row: ShelfRow, status: String): Outcome {
+    /** [words] are told instead of the usual ones. */
+    suspend fun setStatus(row: ShelfRow, status: String, words: String? = null): Outcome {
         var point: JsonElement? = null
         // Picked again meanwhile: the last pick is the one to tell.
-        val told = { if (shelf.waiting(row.id) > 0) again() else moved(row, status, point) }
+        val told = { if (shelf.waiting(row.id) > 0) again() else moved(row, status, point, words) }
         return change(row, "status $status", { it.copy(status = status) }, told) {
             point = pointBefore(row)
             save(row, { DIDNT_SAVE.unlessOffline(it) }, done = { it.status == status }) { backend.setStatus(row.id, status) }
@@ -86,13 +87,13 @@ class BookActions(
         log(row, NewLog(format?.key ?: row.format ?: Format.Physical.key, 100.0, note = note, minutes = minutes, copy = format?.let { NewLog.Copy() }), ends)
 
     /** Read before, on [day] (YYYY-MM-DD) or on one you don't remember. Also changes the day of a finished book. */
-    suspend fun finishEarlier(row: ShelfRow, day: String?): Outcome = change(row, "earlier") {
+    suspend fun finishEarlier(row: ShelfRow, day: String?, words: String? = null): Outcome = change(row, "earlier") {
         val point = if (row.status == FINISHED) null else pointBefore(row)
         val finished = { it: ShelfRow -> it.copy(status = FINISHED, percent = 100.0, finishedOn = day) }
         save(row, { "Couldn't save. ${reason(it)}" }, done = { it.status == FINISHED && it.finishedOn == day }) { backend.finishEarlier(row.id, day) }.then {
             shelf.changed(row.id, finished)
             // Another day for a finished book is no news.
-            if (row.status == FINISHED) again() else moved(row, FINISHED, point)
+            if (row.status == FINISHED) again() else moved(row, FINISHED, point, words)
             if (day == today()) celebrate(row)
         }
     }
@@ -313,9 +314,9 @@ class BookActions(
         null
     }
 
-    private fun moved(row: ShelfRow, status: String, point: JsonElement?) {
+    private fun moved(row: ShelfRow, status: String, point: JsonElement?, words: String? = null) {
         again()
-        notes.show(if (status == FINISHED) "Finished. Nice one!" else "Moved to ${Bookcase.title(status)}", undo = point?.let { { takeBack(row, it) } })
+        notes.show(words ?: if (status == FINISHED) "Finished. Nice one!" else "Moved to ${Bookcase.title(status)}", undo = point?.let { { takeBack(row, it) } })
     }
 
     private fun takeBack(row: ShelfRow, point: JsonElement) {

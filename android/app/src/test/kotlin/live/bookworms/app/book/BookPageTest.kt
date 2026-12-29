@@ -11,6 +11,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
@@ -37,6 +39,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,6 +58,7 @@ import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
@@ -64,6 +69,7 @@ import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -107,9 +113,10 @@ class BookPageTest {
         val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME).also(with)
         val timer = TimerModel(service, notes) { Instant.parse(service.now) }
         val actions = BookActions(service, shelf, notes, timed = timer::logged) { "2026-12-29" }
+        val adding = Adding(service, shelf, actions) { "2026-12-29" }
         val model = BookModel(service, shelf, bookId)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, timer, opened::add, back = { left++ }, leave = { left++ }) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, opened::add, back = { left++ }, leave = { left++ }) } }
         }
         appears(waitFor)
     }
@@ -426,12 +433,109 @@ class BookPageTest {
         assertEquals(1, left)
     }
 
-    @Test fun `a book that isn't in your library says so`() {
+    // Adding it
+
+    private fun notMine() {
         have(null)
-        show(waitFor = "This book isn't in your library.")
+        service.log = emptyList()
+        show(waitFor = "Already read")
+    }
+
+    @Test fun `a book that isn't in your library can be added`() {
+        notMine()
         says("Piranesi")
+        button("Want to read").assertIsEnabled()
+        button("Reading now").assertIsEnabled()
+        says("Add it to log your progress, however you're reading it, or to your history if you've already read it.")
         page.onNodeWithContentDescription("More").assertDoesNotExist()
         isGone("Reading log")
+    }
+
+    @Test fun `added to your list, the page is your copy's`() {
+        notMine()
+        button("Want to read").performClick()
+        appears("On your list")
+        isGone("Already read")
+        assertEquals("want_to_read", service.books.single().status)
+    }
+
+    @Test fun `added as what you're reading`() {
+        notMine()
+        button("Reading now").performClick()
+        appears("Log progress")
+        assertEquals("reading", service.books.single().status)
+    }
+
+    @Test fun `while it's being added a second tap does nothing`() {
+        val gate = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("shelve")) gate.await() }
+        notMine()
+        button("Want to read").performClick()
+        page.waitForIdle()
+        button("Reading now").assertIsNotEnabled()
+        button("Already read").assertIsNotEnabled()
+        gate.complete(Unit)
+        appears("On your list")
+        assertEquals(1, service.asked.count { it.startsWith("shelve") })
+    }
+
+    @Test fun `a book that couldn't be added isn't there, and says why`() {
+        service.before = { if (it.startsWith("shelve")) throw BackendError(503, "down", "") }
+        notMine()
+        button("Want to read").performClick()
+        appears("Couldn't add Piranesi.", inside = true)
+        assertTrue(service.books.isEmpty())
+        button("Cancel").assertDoesNotExist()
+        button("OK").performClick()
+        button("Want to read").assertIsEnabled()
+    }
+
+    private fun gave(words: String) = page.onNodeWithContentDescription("Your rating").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, words))
+
+    private fun alreadyRead() {
+        notMine()
+        button("Already read").performClick()
+        appears("I remember when I finished")
+    }
+
+    @Test fun `read before, on a day you don't remember`() {
+        alreadyRead()
+        says("It goes in your history as read, without counting toward any year or your time read.")
+        gave("Not rated")
+        button("Add").performClick()
+        goes("I remember when I finished")
+        appears("In your read books")
+        assertEquals("finished", service.books.single().status)
+        assertNull(service.books.single().finishedOn)
+    }
+
+    @Test fun `read before, on a day and with stars`() {
+        alreadyRead()
+        switch("I remember when I finished").performClick()
+        page.onNodeWithText("Counts toward that year's books. Books you read before adding them don't add to your time read.").assertExists()
+        page.onNodeWithContentDescription("Finished on", substring = true).assertExists()
+        page.onNodeWithContentDescription("Your rating").performTouchInput { click(Offset(width * 0.75f, centerY)) }
+        page.waitForIdle()
+        gave("4 stars")
+        button("Clear").performClick()
+        gave("Not rated")
+        page.onNodeWithContentDescription("Your rating").performTouchInput { click(Offset(width * 0.75f, centerY)) }
+        button("Add").performClick()
+        goes("I remember when I finished")
+        assertEquals(LocalDate.now().toString() to 8, service.books.single().run { finishedOn to rating })
+    }
+
+    @Test fun `when half of it is saved the sheet stays, and Add does the rest`() {
+        service.before = { if (it.startsWith("finishEarlier")) throw BackendError(503, "down", "") }
+        alreadyRead()
+        button("Add").performClick()
+        appears("Couldn't add Piranesi.", inside = true)
+        page.onNodeWithText("I remember when I finished").assertExists()
+        service.before = {}
+        button("Add").performClick()
+        goes("I remember when I finished")
+        appears("In your read books")
+        assertEquals(1, service.asked.count { it.startsWith("shelve") })
     }
 
     // How it stands

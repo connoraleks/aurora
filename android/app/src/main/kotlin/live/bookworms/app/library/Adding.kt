@@ -1,0 +1,151 @@
+package live.bookworms.app.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import java.time.LocalDate
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import live.bookworms.app.data.Backend
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.CopyChange
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.ComicIssue
+import live.bookworms.rules.Comics
+import live.bookworms.rules.FoundBook
+import live.bookworms.rules.SearchMatch
+import live.bookworms.rules.Shelving
+
+/**
+ * Puts books in your library, wherever they were found. One that's there already moves instead, which
+ * is [BookActions]' to do, and it says where from.
+ *
+ * It goes on when the page that asked for it goes away, and ends when you sign out.
+ */
+class Adding(
+    private val backend: Backend,
+    private val shelf: ShelfModel,
+    private val actions: BookActions,
+    private val today: () -> String = { LocalDate.now().toString() },
+) : ViewModel() {
+    private val ids = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** The catalog's id for each book that got one here, by its [key]. */
+    val known: StateFlow<Map<String, String>> = ids.asStateFlow()
+
+    private val working = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The books something is being done with, by their [key]. */
+    val busy: StateFlow<Set<String>> = working.asStateFlow()
+
+    /** Your copy of a book found somewhere, once it's known to be yours. */
+    fun copy(book: FoundBook): ShelfRow? = (book.bookId ?: ids.value[book.key])?.let(shelf::byBook)
+
+    /** With [tell] it's said where a new book went, for where nothing shows it. */
+    suspend fun add(book: FoundBook, status: String, tell: Boolean = false): Outcome = once(book.key) {
+        tried(book.title) { place(inCatalog(book), status, book.pageCount) { SearchMatch.statusLabel(status)?.takeIf { tell }?.let { "Added to $it" } } }
+    }
+
+    /** One issue or volume of a comic, which gets its details on the way. */
+    suspend fun addIssue(issue: ComicIssue, status: String): Outcome = once(issue.key) {
+        tried(issue.title) {
+            val added = backend.addComic(issue)
+            ids.update { it + (issue.key to added.bookId) }
+            place(added.bookId, status, added.pageCount) { added.collects?.let { Comics.collectsAdded(it.read, it.total) } }
+        }
+    }
+
+    /** Read before you added it: on [day] (YYYY-MM-DD) or one you don't remember. No reading time counts. */
+    suspend fun alreadyRead(book: FoundBook, day: String?, rating: Int?): Outcome = once(book.key) {
+        tried(book.title) {
+            try {
+                // Wanted first: a book that's finished at once would be finished today.
+                val copy = shelved(inCatalog(book), "want_to_read", book.pageCount).copyId
+                backend.finishEarlier(copy, day)
+                if (rating != null) backend.saveCopy(copy, listOf(CopyChange.Rating(rating)))
+            } catch (e: BackendError) {
+                // Some of it may be saved. The page shows what is, and trying again does the rest.
+                val there = shelf.refresh() && copy(book)?.let { it.status == "finished" && it.finishedOn == day && (rating == null || it.rating == rating) } == true
+                if (!e.isUnsure || !there) throw e
+            }
+            shelf.refresh()
+            Outcome.Saved
+        }
+    }
+
+    /** The id to open a book's page with. Null when there's none to be had, and then [say] tells why. */
+    suspend fun open(book: FoundBook, say: (String) -> Unit): String? {
+        var id: String? = null
+        val outcome = once(book.key) {
+            try {
+                id = inCatalog(book)
+                Outcome.Saved
+            } catch (e: BackendError) {
+                Outcome.Failed("Couldn't open ${book.title}. ${BookActions.reason(e)}")
+            }
+        }
+        if (outcome is Outcome.Failed) say(outcome.words)
+        return id
+    }
+
+    private suspend fun inCatalog(book: FoundBook): String =
+        book.bookId ?: ids.value[book.key] ?: backend.addToCatalog(book).also { id -> ids.update { it + (book.key to id) } }
+
+    /** Your copy of a book, and whether it's new. */
+    private class Put(val copyId: String, val isNew: Boolean)
+
+    private suspend fun shelved(bookId: String, status: String, pages: Int?): Put {
+        shelf.byBook(bookId)?.let { return Put(it.id, isNew = false) }
+        val made = try {
+            backend.shelve(bookId, status, pages)
+        } catch (e: BackendError) {
+            if (!e.isUnsure || !shelf.refresh()) throw e
+            return shelf.byBook(bookId)?.let { Put(it.id, isNew = it.status == status) } ?: throw e
+        }
+        if (made != null) return Put(made, isNew = true)
+        // It was added somewhere else.
+        val there = shelf.refresh()
+        return shelf.byBook(bookId)?.let { Put(it.id, isNew = false) } ?: throw BackendError(if (there) 500 else null, "library", "A copy that couldn't be found")
+    }
+
+    private suspend fun place(bookId: String, status: String, pages: Int?, told: () -> String? = { null }): Outcome {
+        val put = shelved(bookId, status, pages)
+        val row = shelf.row(put.copyId)
+        if (put.isNew || row == null) {
+            shelf.refresh()
+            told()?.let { actions.notes.show(it) }
+            return Outcome.Saved
+        }
+        val notice = Shelving.notice(row.status, status)
+        return when {
+            row.status == status -> Outcome.Saved.also { if (notice != null) actions.notes.show(notice) }
+            status == "finished" -> actions.finishEarlier(row, today(), notice)
+            else -> actions.setStatus(row, status, notice)
+        }
+    }
+
+    private suspend fun tried(title: String, work: suspend () -> Outcome): Outcome = try {
+        work()
+    } catch (e: BackendError) {
+        Outcome.Failed(e.forReader ?: "Couldn't add $title. ${BookActions.reason(e)}")
+    }
+
+    private suspend fun once(key: String, work: suspend () -> Outcome): Outcome {
+        if (key in working.value) return Outcome.Busy
+        working.update { it + key }
+        return viewModelScope.async {
+            try {
+                work()
+            } finally {
+                working.update { it - key }
+            }
+        }.await()
+    }
+}
+
+/** What tells two results of a search apart (BookCandidate.id on the iPhone). */
+val FoundBook.key: String get() = bookId ?: isbn13 ?: openLibraryId ?: googleBooksId ?: (title + "|" + authors.joinToString())
+
+private val ComicIssue.key: String get() = "comic $metronId"

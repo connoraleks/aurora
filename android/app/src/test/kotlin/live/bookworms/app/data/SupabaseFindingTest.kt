@@ -18,7 +18,6 @@ import live.bookworms.rules.Dismissal
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Suggestion
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -184,21 +183,21 @@ class SupabaseFindingTest {
 
     @Test fun `putting a book in your library, once`() = runBlocking {
         val backend = signedIn()
-        service.answer("POST /rest/v1/user_books", """[{"book":{"comic_kind":null}}]""", 201)
-        assertTrue(backend.shelve("b1", "want_to_read", 272))
+        service.answer("POST /rest/v1/user_books", """[{"id":"c1"}]""", 201)
+        assertEquals("c1", backend.shelve("b1", "want_to_read", 272))
         val asked = one("POST /rest/v1/user_books")
         assertEquals("user_id,book_id", asked.param("on_conflict"))
         assertTrue("ignore-duplicates" in asked.request.headers["Prefer"].orEmpty())
         assertEquals(json("""{"book_id":"b1","status":"want_to_read","total_pages":272}"""), asked.json())
         // Already there: nothing comes back.
         service.answer("POST /rest/v1/user_books", "[]")
-        assertFalse(backend.shelve("b1", "want_to_read", null))
+        assertNull(backend.shelve("b1", "want_to_read", null))
         assertEquals(json("""{"book_id":"b1","status":"want_to_read","total_pages":null}"""), service.asked("POST /rest/v1/user_books").last().json())
     }
 
     @Test fun `a book added as read is finished today`() = runBlocking {
         val backend = signedIn()
-        service.answer("POST /rest/v1/user_books", """[{"book":null}]""", 201)
+        service.answer("POST /rest/v1/user_books", """[{"id":"c1"}]""", 201)
         backend.shelve("b1", "finished", 272)
         assertEquals(
             json("""{"book_id":"b1","status":"finished","total_pages":272,"progress_percent":100,"finished_on":"${LocalDate.now()}"}"""),

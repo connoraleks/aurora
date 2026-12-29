@@ -403,7 +403,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return (book.bookId ?: "cat-${book.title}").also { catalog[it] = book }
     }
 
-    override suspend fun shelve(bookId: String, status: String, pages: Int?): Boolean {
+    override suspend fun shelve(bookId: String, status: String, pages: Int?): String? {
         ask("shelve $bookId $status $pages")
         val isNew = books.none { it.bookId == bookId }
         if (isNew) {
@@ -417,7 +417,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
             ) + books
         }
         after("shelve $bookId")
-        return isNew
+        return "copy-$bookId".takeIf { isNew }
     }
 
     override suspend fun refreshCovers(): Int {
