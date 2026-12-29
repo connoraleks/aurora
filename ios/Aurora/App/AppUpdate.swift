@@ -242,7 +242,8 @@ struct UpdateAvailableCard: View {
 extension View {
     /// Over all of the app when this copy is too old to work right with the database.
     func asksForNeededUpdate() -> some View {
-        overlay {
+        // VoiceOver found Home's buttons through the page.
+        accessibilityHidden(AppUpdateCheck.shared.isNeeded).overlay {
             if AppUpdateCheck.shared.isNeeded, let update = AppUpdateCheck.shared.update {
                 NeededUpdateView(update: update).transition(.opacity)
             }
@@ -295,7 +296,6 @@ private struct NeededUpdateView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .ambientBackground()
-        .accessibilityAddTraits(.isModal)
     }
 }
 

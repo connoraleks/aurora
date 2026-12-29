@@ -893,7 +893,8 @@ final class ClickThroughTests: XCTestCase {
         let title = text("Time to update Book Worms")
         XCTAssertTrue(title.waitForExistence(timeout: 40))
         // By identifier: Home's own card, under this page, has buttons with the same names.
-        XCTAssertTrue(app.buttons["needed-update"].isHittable)
+        XCTAssertTrue(app.buttons["needed-update"].isHittable, app.buttons.allElementsBoundByIndex
+            .map { "\($0.identifier) \($0.label) \($0.frame) \($0.isHittable)" }.joined(separator: "; "))
         app.buttons["needed-update-later"].tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 20), "it didn't close")
         XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 20))
