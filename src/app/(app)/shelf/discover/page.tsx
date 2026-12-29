@@ -212,7 +212,7 @@ async function Rows({ filters }: { filters: DiscoverFilters }) {
         action={
           <span className="flex flex-wrap justify-center gap-2">
             <ButtonLink href="/shelf/discover">Clear filters</ButtonLink>
-            <ButtonLink href="/search?type=books" variant="secondary">
+            <ButtonLink href="/search" variant="secondary">
               Find a book
             </ButtonLink>
           </span>
@@ -224,7 +224,7 @@ async function Rows({ filters }: { filters: DiscoverFilters }) {
   }
   if (rows.length === 0) {
     return (
-      <EmptyState title="No suggestions yet" action={<ButtonLink href="/search?type=books">Find a book</ButtonLink>}>
+      <EmptyState title="No suggestions yet" action={<ButtonLink href="/search">Find a book</ButtonLink>}>
         Rate a few books you&apos;ve loved, or add friends, and suggestions will start showing up here.
       </EmptyState>
     );

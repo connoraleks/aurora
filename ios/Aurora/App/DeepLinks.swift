@@ -36,7 +36,7 @@ final class DeepLinks {
         case importBooks
         /// In-app only: Library's file picker for a book, comic or audiobook.
         case importFile
-        /// In-app only: the Search tab on Books, ready to type (every "Find a book" button).
+        /// In-app only: the Search tab, ready to type (Library's + and every "Find a book" button).
         case findBook
         /// In-app only: Library, showing the books that carry one of your tags (a tag tapped
         /// on a book's page).
@@ -57,6 +57,8 @@ final class DeepLinks {
         case search(String)
         /// In-app only: the Search tab, with this author's page open.
         case author(AuthorRoute)
+        /// In-app only: the Search tab, with this series' page open.
+        case series(SeriesRoute)
         /// Home Screen shortcuts (QuickActions), about the book you're reading now: Home opens
         /// its log form, opens the book, or starts the reading timer on it.
         case logProgress, continueReading, startTimer

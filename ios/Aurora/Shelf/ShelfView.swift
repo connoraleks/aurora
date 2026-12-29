@@ -44,7 +44,6 @@ struct ShelfView: View {
     /// Imported books matched by title, waiting for a check.
     @State private var checkCount = 0
     @State private var showsImporter = false
-    @State private var showsPlaces = false
     @State private var isImporting = false
     @State private var importError: String?
     @State private var openBook: LocalBook?
@@ -379,9 +378,6 @@ struct ShelfView: View {
         .sheet(isPresented: $importingBooks, onDismiss: { Task { await loadCheckCount() } }) {
             ImportBooksView(api: api) { await shelf.refresh() }
         }
-        .sheet(isPresented: $showsPlaces) {
-            PlacesSheet()
-        }
         .sheet(isPresented: $newShelf) {
             ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
                 let id = try await api.createCollection(name: name)
@@ -475,20 +471,15 @@ struct ShelfView: View {
             .frame(maxWidth: 480)
             .layoutPriority(1)
             Spacer(minLength: 0)
-            addMenu
+            addButton
         }
     }
 
-    private var addMenu: some View {
-        Menu {
-            if mode == .books, let open = selectedShelf {
-                Button("Add books to “\(open.name)”", systemImage: "plus") { addingTo = open }
-            } else {
-                Button("Add a book", systemImage: "plus") { links.go(.findBook) }
-            }
-            Divider()
-            Button("Import a book, comic or audiobook", systemImage: "doc.badge.plus") { showsImporter = true }
-            Button(PlacesView.title, systemImage: "externaldrive") { showsPlaces = true }
+    /// Straight to Search, which has every way to add a book. With one of your shelves open it
+    /// opens Add books for that shelf.
+    private var addButton: some View {
+        Button {
+            if mode == .books, let open = selectedShelf { addingTo = open } else { links.go(.findBook) }
         } label: {
             Image(systemName: "plus")
                 .font(.body.weight(.semibold))
@@ -498,6 +489,7 @@ struct ShelfView: View {
                 .background(Circle().fill(.pagePrimary))
                 .contentShape(Circle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Add")
         .disabled(isImporting || selecting != nil)
         .opacity(selecting == nil ? 1 : 0.4)

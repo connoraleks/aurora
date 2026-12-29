@@ -43,7 +43,7 @@ test("the pages one step further in open", async ({ reader }) => {
   await openEach(page, [
     "/friends/lending", "/friends/league", "/messages", "/messages/new", "/stats/history", "/home/arrange", "/clubs/new", "/books/add",
     "/shelf/discover/ask", "/shelf/discover/tune", "/shelf/discover/awards", "/shelf/discover/awards/pulitzer", "/shelf/discover/awards/pulitzer?category=history&view=winners", "/profile/customize/bookcase", "/profile/customize/theme",
-    "/authors/Idris%20Okonjo", "/search?q=okonjo&type=authors", `${book}/details`, `${book}/share`,
+    "/authors/Idris%20Okonjo", "/search?q=okonjo&type=authors", "/search?q=salt&type=series", "/series/The%20Harbor%20Books?author=Ada%20Whitcombe", `${book}/details`, `${book}/share`,
   ]);
 });
 

@@ -30,6 +30,23 @@ describe("matchScore", () => {
     expect(matchScore("eowyn", "Éowyn")).toBe(4);
     expect(matchScore("dont", "Don't Look Up")).toBe(3);
   });
+
+  it("counts two words written together as the same", () => {
+    expect(matchScore("spiderman", "Spider-Man")).toBe(4);
+    expect(matchScore("spiderman blue", "Spider-Man: Blue")).toBe(4);
+    expect(matchScore("spiderman", "The Amazing Spider-Man")).toBe(2);
+    expect(matchScore("spider man", "Spiderman")).toBe(4);
+    expect(matchScore("spiderman", "Origins", ["Spider-Man"])).toBe(1);
+    expect(matchScore("theme", "The Mexican")).toBe(0);
+  });
+
+  it("doesn't need the title's leading The or A", () => {
+    expect(matchScore("hobbit", "The Hobbit")).toBe(4);
+    expect(matchScore("game of th", "A Game of Thrones")).toBe(3);
+    expect(matchScore("the hob", "The Hobbit")).toBe(3);
+    expect(matchScore("the", "The")).toBe(4);
+    expect(matchScore("hobbit", "In the Hobbit")).toBe(2);
+  });
 });
 
 describe("matchLibrary", () => {
@@ -128,8 +145,9 @@ describe("matchPlaces", () => {
     expect(titles("king")).toEqual([]);
   });
 
-  it("knows the Authors view", () => {
+  it("knows the Authors and Series views", () => {
     expect(searchScope("authors")).toBe("authors");
+    expect(searchScope("series")).toBe("series");
   });
 });
 

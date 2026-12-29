@@ -29,14 +29,14 @@ const NOT_A_BOOK = /\bcolou?ring book\b|\bcalendar\b|\bjournal\b.*\bblank\b/i;
 /** Several books under one title, as the catalog names its editions: "Throne of Glass 1-3 set". */
 const SET = /\b(collection|\d+[\s-]?books?|set)\s*$|\bcollection set\b/i;
 
-/** The series a work says it's in: "3" of "The Dark Tower". A range ("1-4") is a box set. */
-function seriesOfWork(doc: Record<string, unknown>): { name: string | null; position: number | null; range: boolean } {
+/** The series a work says it's in (of the ones `wanted`): "3" of "The Dark Tower". A range ("1-4") is a box set. */
+function seriesOfWork(doc: Record<string, unknown>, wanted: (name: string) => boolean): { name: string | null; position: number | null; range: boolean } {
   const names = Array.isArray(doc.series_name) ? doc.series_name : [];
   const places = Array.isArray(doc.series_position) ? doc.series_position : [];
   const found = names.flatMap((n, i) => {
     const name = typeof n === "string" ? n.trim().slice(0, 300) : "";
     const place = String(places[i] ?? "").trim();
-    return name && seriesKey(name) ? [{ name, place }] : [];
+    return name && seriesKey(name) && wanted(name) ? [{ name, place }] : [];
   });
   const numbered = found.find((s) => /^\d{1,3}(\.\d{1,2})?$/.test(s.place) && Number(s.place) > 0);
   if (numbered) return { name: numbered.name, position: Number(numbered.place), range: false };
@@ -46,9 +46,10 @@ function seriesOfWork(doc: Record<string, unknown>): { name: string | null; posi
 /**
  * An author's works from Open Library's search (/search.json, most read first) as books to show,
  * in the same order. One title is listed once: the catalog often has a book as several works.
- * Works that only exist in other languages go, unless that would leave nothing.
+ * Works that only exist in other languages go, unless that would leave nothing. A book in several
+ * series is filed under the first one `wanted`, for a search of series.
  */
-export function parseAuthorWorks(json: unknown, lang = "eng"): AuthorBook[] {
+export function parseAuthorWorks(json: unknown, lang = "eng", wanted: (series: string) => boolean = () => true): AuthorBook[] {
   const docs = (json as { docs?: unknown } | null)?.docs;
   if (!Array.isArray(docs)) return [];
   const seen = new Set<string>();
@@ -58,7 +59,7 @@ export function parseAuthorWorks(json: unknown, lang = "eng"): AuthorBook[] {
     const [candidate] = parseOpenLibrary({ docs: [doc] }, lang);
     if (!candidate?.openLibraryId || !/^OL\d+W$/.test(candidate.openLibraryId)) continue;
     const { own, edition, title } = titlesOf(doc, lang);
-    const series = seriesOfWork(doc);
+    const series = seriesOfWork(doc, wanted);
     if (series.range || NOT_A_BOOK.test(title) || PART.test(own) || SET.test(title)) continue;
     // A work called "Mistborn" whose editions are all "Mistborn Trilogy". The New York Trilogy is a book.
     if (!series.name && edition && title !== edition && (SET.test(edition) || /\btrilogy\s*$/i.test(edition))) continue;

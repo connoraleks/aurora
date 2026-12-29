@@ -22,6 +22,7 @@ import {
   parseOpenLibraryWorks,
   seriesHint,
   seriesKey,
+  seriesLike,
   skipsAhead,
   socialLine,
   withinTaste,
@@ -395,17 +396,11 @@ async function seriesBookInCatalog(
   position: number,
   author: string | null,
 ): Promise<Suggestion | null> {
-  // Catalogs write one series several ways ("Red Rising", "Red Rising Saga", either apostrophe),
-  // so ask loosely and let seriesKey decide.
-  const core = name
-    .replace(/^(the|a|an)\s+/i, "")
-    .replace(/\s+(series|saga|trilogy|cycle|chronicles?|sequence|duology|quartet)$/i, "")
-    .replace(/[%_\\]/g, "")
-    .replace(/['’‘ʼ]/g, "_");
   const { data, error } = await supabase
     .from("books")
     .select(`${CATALOG_COLUMNS}, comic_kind`)
-    .ilike("series_name", `%${core}%`)
+    // Asked loosely (seriesLike): seriesKey decides.
+    .ilike("series_name", seriesLike(name))
     // Split editions sit between numbers ("Oathbringer", 3.1).
     .gte("series_position", position)
     .lt("series_position", position + 1)

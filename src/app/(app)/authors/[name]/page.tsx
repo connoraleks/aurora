@@ -1,20 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/ui/back-link";
-import { readInSeries, type AuthorShelfEntry } from "@/domain/author-page";
+import { forBookSpace, readInSeries } from "@/domain/author-page";
 import { booksByAuthor, isOpenLibraryAuthorKey } from "@/domain/author-search";
 import { isFavoriteAuthor } from "@/lib/authors";
 import { getMyShelf } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { nameFrom } from "@/lib/page-name";
 import { AuthorSpaceView } from "./author-space";
-
-const nameFrom = (raw: string) => {
-  try {
-    return decodeURIComponent(raw).trim().slice(0, 200);
-  } catch {
-    return raw.trim().slice(0, 200);
-  }
-};
 
 export async function generateMetadata({ params }: PageProps<"/authors/[name]">): Promise<Metadata> {
   return { title: nameFrom((await params).name) };
@@ -43,26 +36,10 @@ export default async function AuthorPage({ params, searchParams }: PageProps<"/a
         key={name}
         name={name}
         openLibraryKey={isOpenLibraryAuthorKey(rawKey) ? rawKey : null}
-        mine={mine.map(forPage)}
+        mine={mine.map(forBookSpace)}
         finished={readInSeries(shelf)}
         favorite={favorite}
       />
     </div>
   );
-}
-
-/** Only what the page draws: a review or a note stays out of the page's data. */
-function forPage(e: Awaited<ReturnType<typeof getMyShelf>>[number]): AuthorShelfEntry {
-  const { id, title, subtitle, authors, cover_url, page_count, published_year, series_name, series_position, series_count } = e.book;
-  return {
-    id: e.id,
-    status: e.status,
-    updated_at: e.updated_at,
-    rating: e.rating,
-    total_pages: e.total_pages,
-    series_name: e.series_name,
-    series_position: e.series_position,
-    title_series: e.title_series,
-    book: { id, title, subtitle, authors, cover_url, page_count, published_year, series_name, series_position, series_count },
-  };
 }

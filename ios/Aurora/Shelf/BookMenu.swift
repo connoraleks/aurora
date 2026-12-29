@@ -3,9 +3,11 @@ import SwiftUI
 
 /// What happens when you hold a book, anywhere it shows: a lifted preview and a menu. One of
 /// your own: log, finish, move, shelve, re-cover, recommend, lend, share or remove it, without
-/// opening the book page. Any other book: add it (Want to read, Start reading), recommend or
-/// share it. On a friend's bookcase, a book they want to read can also be given to them. Every tab has `.bookActions(_:)` on its NavigationStack; a cover or row takes
-/// `.bookMenu(bookId:title:…)`, or `.bookMenu(entry)` where the screen has the shelf entry.
+/// opening the book page. Any other book: add it (Want to read, Reading now, Read, or straight
+/// onto one of your shelves), recommend or share it. On a friend's bookcase, a book they want to
+/// read can also be given to them. Every tab has `.bookActions(_:)` on its NavigationStack; a cover
+/// or row takes `.bookMenu(bookId:title:…)`, `.bookMenu(entry)` where the screen has the shelf
+/// entry, or `.bookMenu(candidate:…)` for a catalog's answer nobody has opened yet.
 /// Mirrors the website's book menu (src/components/book-menu.tsx).
 @MainActor
 @Observable
@@ -18,8 +20,11 @@ final class BookActions {
         case recommend(UUID, String)
         /// The ways to give a friend a book from their want-to-read list.
         case give(GiveBookSheet.Gift)
+        /// iOS's share sheet, for a book whose link had to be made first.
+        case share(URL)
         var id: String {
             switch self {
+            case .share(let url): return "share-\(url)"
             case .recommend(let bookId, _): return "recommend-\(bookId)"
             case .give(let gift): return "give-\(gift.bookId)-\(gift.friend.username)"
             case .log(let e): return "log-\(e.id)"
@@ -149,15 +154,57 @@ final class BookActions {
         }
     }
 
-    /// Puts a book that isn't in your library on it, from the short menu.
-    func add(bookId: UUID, status: String) {
+    /// Puts a book that isn't in your library on it, from the short menu. "Read" doesn't ask
+    /// when: a book you only now add was read some time ago.
+    func add(_ book: NewBook, status: String) {
         Task {
-            await perform(binding(\.error)) { try await self.api.shelve(bookId: bookId, status: status, via: .other) }
+            let saved = await performed(binding(\.error)) {
+                let bookId = try await self.bookId(of: book)
+                if status == "finished" {
+                    try await self.api.shelveAsRead(bookId: bookId, finishedOn: nil, rating: nil, via: book.via)
+                } else {
+                    try await self.api.shelve(bookId: bookId, status: status, pages: book.candidate?.pageCount, via: book.via)
+                }
+                book.onAdded(bookId, status)
+            }
             await shelf?.refresh()
-            guard error == nil else { return }
+            guard saved else { return }
             Haptics.success()
             show("Added to \(Self.statusLabel(status))")
         }
+    }
+
+    func add(bookId: UUID, status: String) { add(NewBook(title: "", bookId: bookId), status: status) }
+
+    /// The same, onto one of your shelves too. It waits in Want to read.
+    func add(_ book: NewBook, to collection: ShelfCollection) {
+        Task {
+            let saved = await performed(binding(\.error)) {
+                let bookId = try await self.bookId(of: book)
+                _ = try await self.api.addToCollection(collection.id, bookId: bookId, pages: book.candidate?.pageCount, via: book.via)
+                book.onAdded(bookId, "want_to_read")
+            }
+            await shelf?.refresh()
+            await shelf?.reloadCollections()
+            guard saved else { return }
+            Haptics.success()
+            show("Added to \(collection.name)")
+        }
+    }
+
+    func recommend(_ book: NewBook) {
+        Task { await perform(binding(\.error)) { self.sheet = .recommend(try await self.bookId(of: book), book.title) } }
+    }
+
+    func share(_ book: NewBook) {
+        Task { await perform(binding(\.error)) { self.sheet = .share(AppConfig.bookURL(try await self.bookId(of: book))) } }
+    }
+
+    /// A catalog's answer has no page until something is done with it.
+    private func bookId(of book: NewBook) async throws -> UUID {
+        if let bookId = book.bookId { return bookId }
+        guard let candidate = book.candidate else { throw URLError(.badURL) }
+        return try await api.upsertBook(candidate)
     }
 
     func show(_ text: String, undo: (@MainActor () async -> Void)? = nil) {
@@ -173,6 +220,18 @@ final class BookActions {
     func binding<T>(_ path: ReferenceWritableKeyPath<BookActions, T>) -> Binding<T> {
         Binding(get: { self[keyPath: path] }, set: { self[keyPath: path] = $0 })
     }
+}
+
+/// A book that isn't in your library, for its menu: one Book Worms knows, or a catalog's answer.
+struct NewBook {
+    let title: String
+    var bookId: UUID?
+    var candidate: BookCandidate?
+    var via = UsageStats.BookVia.other
+    /// Its page and the status it got, so the row can say so where it stands.
+    var onAdded: @MainActor (UUID, String) -> Void = { _, _ in }
+    /// "See the book", for a row whose menu is the plainest way to say it.
+    var onOpen: (@MainActor () -> Void)?
 }
 
 /// The taps a reader feels. Every one comes from here, so the same thing feels the same everywhere.
@@ -276,19 +335,34 @@ private struct GiveBookButton: View {
 /// The long-press menu for a book that isn't in the reader's library: add it, recommend it,
 /// share it, and give it to the friend whose bookcase it's on. The same as the website's short menu.
 struct AddBookMenuItems: View {
-    let bookId: UUID
-    let title: String
+    let book: NewBook
     var gift: GiveBookSheet.Gift?
     @Environment(BookActions.self) private var actions
+    @Environment(ShelfModel.self) private var shelf
 
     var body: some View {
-        Button(BookActions.statusLabel("want_to_read"), systemImage: "bookmark") { actions.add(bookId: bookId, status: "want_to_read") }
-        Button("Start reading", systemImage: "book") { actions.add(bookId: bookId, status: "reading") }
+        Button(BookActions.statusLabel("want_to_read"), systemImage: "bookmark") { actions.add(book, status: "want_to_read") }
+        Button(BookActions.statusLabel("reading"), systemImage: "book") { actions.add(book, status: "reading") }
+        Button(BookActions.statusLabel("finished"), systemImage: "checkmark.circle") { actions.add(book, status: "finished") }
+        if !shelf.collections.isEmpty {
+            Menu {
+                ForEach(shelf.collections) { c in
+                    Button(c.name) { actions.add(book, to: c) }
+                }
+            } label: {
+                Label("Add to a shelf", systemImage: "rectangle.stack.badge.plus")
+            }
+        }
         Divider()
-        Button("Recommend to a friend", systemImage: "paperplane") { actions.sheet = .recommend(bookId, title) }
+        Button("Recommend to a friend", systemImage: "paperplane") { actions.recommend(book) }
+        if let open = book.onOpen { Button("See the book", systemImage: "book.closed") { open() } }
         if let gift { GiveBookButton(gift: gift) }
-        ShareLink(item: AppConfig.bookURL(bookId)) {
-            Label("Share", systemImage: "square.and.arrow.up")
+        if let bookId = book.bookId {
+            ShareLink(item: AppConfig.bookURL(bookId)) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+        } else {
+            Button("Share", systemImage: "square.and.arrow.up") { actions.share(book) }
         }
     }
 }
@@ -341,7 +415,7 @@ private struct AnyBookMenu: ViewModifier {
                 if let entry {
                     BookMenuItems(entry: entry, gift: gift)
                 } else {
-                    AddBookMenuItems(bookId: bookId, title: title, gift: gift)
+                    AddBookMenuItems(book: NewBook(title: title, bookId: bookId), gift: gift)
                 }
             } preview: {
                 if let entry {
@@ -352,6 +426,41 @@ private struct AnyBookMenu: ViewModifier {
             }
         } else {
             content
+        }
+    }
+}
+
+/// The short menu on a catalog's answer in a list: it gets its page only when something is picked.
+private struct CandidateMenu: ViewModifier {
+    let book: NewBook
+    let candidate: BookCandidate
+    @Environment(BookActions.self) private var actions: BookActions?
+
+    func body(content: Content) -> some View {
+        if actions != nil {
+            content.contextMenu {
+                AddBookMenuItems(book: book)
+            } preview: {
+                AddBookMenuPreview(title: candidate.title, author: candidate.authors.first, coverURL: candidate.coverUrl.flatMap(URL.init(string:)))
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// The ⋯ at the end of a row for a book of yours: the menu that holding the row opens, behind a
+/// button you can see.
+struct BookMoreButton: View {
+    let entry: ShelfEntry
+    @Environment(BookActions.self) private var actions: BookActions?
+
+    var body: some View {
+        if actions != nil {
+            Menu { BookMenuItems(entry: entry) } label: {
+                Image(systemName: "ellipsis").modifier(RowEndMark())
+            }
+            .accessibilityLabel("More options for \(entry.book.title)")
         }
     }
 }
@@ -399,6 +508,14 @@ extension View {
     func bookMenu(bookId: UUID, title: String, author: String? = nil, coverURL: URL? = nil, image: UIImage? = nil,
                   known entry: ShelfEntry? = nil, giveTo: GiftFriend? = nil) -> some View {
         modifier(AnyBookMenu(bookId: bookId, title: title, author: author, coverURL: coverURL, image: image, known: entry, giveTo: giveTo))
+    }
+
+    /// Long-press for the menu of a book from a catalog that isn't in your library and has no page
+    /// yet. `onAdded` gets its page's id and the status it was given.
+    func bookMenu(candidate: BookCandidate, via: UsageStats.BookVia = .search, onOpen: @escaping @MainActor () -> Void,
+                  onAdded: @escaping @MainActor (UUID, String) -> Void) -> some View {
+        modifier(CandidateMenu(book: NewBook(title: candidate.title, candidate: candidate, via: via, onAdded: onAdded, onOpen: onOpen),
+                               candidate: candidate))
     }
 
     /// Hosts the sheets, the remove confirmation and the Undo toast for book menus on this
@@ -472,6 +589,8 @@ private struct BookActionsHost: ViewModifier {
                                           startPercent: shelf.entry(bookId: bookId)?.progressPercent)
                 case .give(let gift):
                     GiveBookSheet(api: actions.api, gift: gift)
+                case .share(let url):
+                    SystemShareSheet(items: [url]).presentationDetents([.medium, .large])
                 }
             }
             .alert("Rename stack", isPresented: $actions.showsStackRename) {
@@ -520,6 +639,17 @@ private struct BookActionsHost: ViewModifier {
             }
             .errorAlert($actions.error)
     }
+}
+
+/// iOS's own share sheet, where `ShareLink` can't be used: what is shared had to be made first.
+private struct SystemShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 /// "Moved to Read · Undo" at the bottom of the screen.

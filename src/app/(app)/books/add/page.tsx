@@ -74,7 +74,7 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
               ? { href: `/clubs/${clubDetail.id}/vote`, label: "Vote" }
               : { href: `/clubs/${clubDetail.id}`, label: clubDetail.name }
             : fromSearch
-              ? { href: typed ? `/search?q=${encodeURIComponent(typed)}&type=books` : "/search?type=books", label: "Search" }
+              ? { href: typed ? `/search?q=${encodeURIComponent(typed)}` : "/search", label: "Search" }
               : { href: "/shelf", label: "Library" }
         }
         title={roundId ? "Nominate a book" : clubDetail ? (replacing ? `Replace ${replacing.book.title}` : current ? "Add to Up next" : "Choose the club's book") : "Add a book"}

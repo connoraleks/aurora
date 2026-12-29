@@ -43,7 +43,7 @@ enum UsageStats {
 
     /// Every screen name, for the website and the app alike (SCREENS). Add a new one there first.
     static let screens: [String] = [
-        "Landing", "Sign in", "Welcome", "Join a club", "Home", "Library", "Find a book", "Search", "Author", "Book", "Give a book",
+        "Landing", "Sign in", "Welcome", "Join a club", "Home", "Library", "Find a book", "Search", "Author", "Series", "Book", "Give a book",
         "Discover", "Awards", "Help me pick", "Import", "Stats", "Reading history", "Books in numbers", "Goals", "Clubs", "Club", "Club discussion", "Club meetings",
         "Club vote", "Club polls", "Club settings", "Club wishlists", "Club library", "Club goal", "Club books", "Club members", "Friends", "League", "Lending shelf", "Buddy read", "Review", "Shelf",
         "Messages", "Chat", "People", "Profile", "Trophies", "Customize page", "Make it yours", "Widgets", "Notifications", "Settings", "Send feedback", "Acknowledgements",

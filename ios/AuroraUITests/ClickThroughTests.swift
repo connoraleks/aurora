@@ -35,6 +35,42 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("Added to Want to read").waitForExistence(timeout: 20))
     }
 
+    /// Everything the words could mean is in one list: a series in it opens its page, where the
+    /// rest of its books go on the list at once, and a pill enters one kind.
+    func testASeriesFromTopResults() {
+        // Series and authors come from the catalog from three letters on: the usual "ma" is too short.
+        open("search", ["-showcaseSearch", "calder"])
+        let series = app.button("Series · Ines Calder")
+        reach(series)
+        XCTAssertTrue(app.button("Author · ").exists, "Top Results has no author")
+        keepPicture("top-results")
+        series.tap()
+        let rest = app.buttons["Add the other 4 books"].firstMatch
+        XCTAssertTrue(rest.waitForExistence(timeout: 20), "the series' page didn't open")
+        reach(app.button("The Quiet Meridian"))
+        for _ in 0 ..< 4 where !rest.isHittable { app.swipeDown() }
+        rest.tap()
+        XCTAssertTrue(text("Added 4 books to Want to read").waitForExistence(timeout: 20), "adding the rest says nothing")
+        keepPicture("series-added")
+        goBack()
+        // The pills are one line that scrolls sideways; Authors begins past its edge on a folded Duo.
+        let top = app.buttons["Top Results"].firstMatch
+        XCTAssertTrue(top.waitForExistence(timeout: 20), "Back from the series didn't go to the search")
+        for _ in 0 ..< 4 where !top.isHittable { app.swipeDown() }
+        // Past the edge a pill lies under the Duo's side column, where it still counts as hittable: go by its place.
+        let authors = app.buttons["Authors"].firstMatch
+        let edge = series.frame.maxX
+        for _ in 0 ..< 3 where authors.frame.maxX > edge { app.buttons["Series"].firstMatch.swipeLeft() }
+        // A tap on a line that is still gliding only stops it.
+        for _ in 0 ..< 3 where !authors.isSelected {
+            authors.tap()
+            _ = authors.wait(for: \.isSelected, toEqual: true, timeout: 3)
+        }
+        XCTAssertTrue(authors.isSelected, "the Authors pill at \(authors.frame) wasn't picked; the list ends at \(edge)")
+        XCTAssertTrue(series.waitForNonExistence(timeout: 20), "the Authors pill still shows a series")
+        reach(app.button("Ines Calder"))
+    }
+
     func testLogPagesFromTheBookPage() {
         open("book")
         let log = app.buttons["Log progress"].firstMatch
@@ -281,7 +317,7 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Bookcase look"].waitForExistence(timeout: 20))
     }
 
-    /// "Add a book" from the Library, then a change of mind: back in the Library, not left in Search.
+    /// + in the Library goes straight to Search, and a change of mind goes back.
     func testCancelingASearchGoesBackToTheLibrary() {
         open("library")
         let add = app.buttons["Add"].firstMatch
@@ -289,9 +325,6 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(library.waitForExistence(timeout: 40))
         reach(add)
         add.tap()
-        let addABook = app.button("Add a book")
-        XCTAssertTrue(addABook.waitForExistence(timeout: 20))
-        addABook.tap()
         let cancel = app.buttons.matching(NSPredicate(format: "label IN[c] {'Cancel', 'Close'}")).firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 20), "the search box isn't ready to type in")
         keepPicture("search-from-library")

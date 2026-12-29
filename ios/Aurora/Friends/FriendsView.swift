@@ -694,6 +694,9 @@ extension View {
         .navigationDestination(for: AuthorRoute.self) { route in
             AuthorView(api: api, route: route)
         }
+        .navigationDestination(for: SeriesRoute.self) { route in
+            SeriesView(api: api, route: route)
+        }
         .navigationDestination(for: GenreRoute.self) { route in
             GenreDiscoverView(api: api, genre: route.slug)
         }

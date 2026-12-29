@@ -75,6 +75,7 @@ describe("parseOpenLibraryAuthors", () => {
       years: "1947–",
       topWork: "It",
       photoUrl: "https://covers.openlibrary.org/a/olid/OL19981A-M.jpg?default=false",
+      reads: 50000,
     });
     expect(found.map((a) => a.name)).toEqual(["Stephen King", "Stephen Kingsley", "Stephen Kingston"]);
   });

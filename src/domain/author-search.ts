@@ -15,6 +15,8 @@ export interface Author {
   topWork: string | null;
   /** May answer 404 when there's no photo: show initials then. */
   photoUrl: string | null;
+  /** How many of the catalog's readers shelved their books, when Search asked: tells a known author from a namesake. */
+  reads?: number;
 }
 
 /** An author with how many of their books are in your library (0 for a catalog-only author). */
@@ -94,16 +96,18 @@ export function parseOpenLibraryAuthors(json: unknown, query: string, limit = 8)
     const id = authorKey(name);
     const seen = best.get(id);
     if (seen && seen.works >= works) continue;
+    const reads = Math.max(typeof doc.readinglog_count === "number" ? doc.readinglog_count : 0, seen?.reads ?? 0);
     best.set(id, {
       score: Math.max(score, seen?.score ?? 0),
       works,
-      reads: Math.max(typeof doc.readinglog_count === "number" ? doc.readinglog_count : 0, seen?.reads ?? 0),
+      reads,
       author: {
         name,
         openLibraryKey: key,
         years: authorYears(doc.birth_date, doc.death_date),
         topWork: typeof doc.top_work === "string" && doc.top_work.trim() ? doc.top_work.trim().slice(0, 200) : null,
         photoUrl: authorPhotoUrl(key),
+        reads,
       },
     });
   }
@@ -155,7 +159,7 @@ export function mergeAuthors(mine: AuthorResult[], catalog: Author[], limit: num
 }
 
 function pickKnown(a: Author | undefined): Partial<Author> {
-  return a ? { openLibraryKey: a.openLibraryKey, years: a.years, topWork: a.topWork, photoUrl: a.photoUrl } : {};
+  return a ? { openLibraryKey: a.openLibraryKey, years: a.years, topWork: a.topWork, photoUrl: a.photoUrl, reads: a.reads } : {};
 }
 
 /** The muted line under an author's name: "1947– · 3 books in your library", "1835–1910 · Wrote Tom Sawyer". */
