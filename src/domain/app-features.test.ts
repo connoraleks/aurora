@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ANDROID_PUBLIC, APP_FEATURES, type AppFeature, FEATURE_STAGES, missingOnAndroid, outOfOrder, unnamedNews, WEBSITE_ONLY_SCREENS } from "./app-features";
 import { SCREENS } from "./usage-stats";
-import { WHATS_NEW } from "./whats-new";
+import { WHATS_NEW } from "./whats-new-list";
 
 /**
  * Keeps the list of features honest. When this fails on your change:

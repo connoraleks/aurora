@@ -15,7 +15,7 @@ needs iOS screen sharing and speech-to-text, and Apple may turn it down (App Rev
    checks: the `if` at the top of `begin()` goes, and the last line of `version` is just `listen()`.
    `ListeningOn.swift` beside it only ever acts for Listening and can stay.
 5. `ios/Aurora/Debug/ShowcaseDriver.swift`: delete `readalong-listen` and `readalong-explain`.
-6. Take Listening out of the entry in `src/domain/whats-new.ts`, the read-along paragraph in
+6. Take Listening out of the entry in `src/domain/whats-new/`, the read-along paragraph in
    `src/app/privacy/page.tsx`, and the App Store answers and notes for the reviewer.
 
 With `canListen` false the panel offers Follow along and My pace, and starts in Follow along. The rest
