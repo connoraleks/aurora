@@ -978,6 +978,19 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(library.waitForNonExistence(timeout: 20), "the tabs stayed the second time, with a keyboard \(keyboard.frame.height) tall")
     }
 
+    /// The bar leaves out a title that's too long for it, and a club's name comes with a line under it.
+    func testAClubsChatNamesTheClubAndOpensIt() {
+        open("chat")
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Message")).firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 40), "the chat didn't open")
+        keepPicture("chat-club")
+        let name = text("Thursday Night Readers")
+        XCTAssertTrue(name.waitForExistence(timeout: 20), "the chat doesn't say whose it is")
+        XCTAssertTrue(name.isHittable, "the club's name is out of sight")
+        name.tap()
+        XCTAssertTrue(text("Books in common").waitForExistence(timeout: 20), "its name didn't open the club")
+    }
+
     /// A reply under a friend's review goes up and shows, and can be taken back.
     func testReplyToAFriendsReviewAndTakeItBack() {
         open("review")

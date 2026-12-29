@@ -17,6 +17,8 @@ struct ChatView: View {
     @State private var deleting: ChatMessage?
     @State private var blocking = false
     @State private var showsSettings = false
+    /// The page's, beside the Duo's side column.
+    @State private var width: CGFloat = 0
 
     init(api: AuroraAPI, route: ChatRoute) {
         self.api = api
@@ -79,6 +81,7 @@ struct ChatView: View {
 
     private var chat: some View {
         MessageList(model: model, perform: perform)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
             .topBar { askForAlerts }
             .bottomActionBar { foot }
             .coverBackdrop(model.conversation?.club?.book?.coverURL)
@@ -92,7 +95,7 @@ struct ChatView: View {
             .withoutTabBar()
             .toolbar {
                 if let conversation = model.conversation {
-                    ToolbarItem(placement: .principal) { ChatTitle(conversation: conversation) }
+                    ToolbarItem(placement: .principal) { ChatTitle(conversation: conversation, room: ChatTitle.room(in: width)) }
                 }
                 ToolbarItem(placement: .topBarTrailing) { more }
             }
@@ -198,6 +201,12 @@ private extension View {
 /// the name. A tap opens the friend's page, or the club's.
 private struct ChatTitle: View {
     let conversation: Conversation
+    /// How wide it may be, all of it.
+    let room: CGFloat
+
+    /// What Back and More leave between them. The bar keeps their places free in the Duo's side
+    /// column too, and it shows no title at all when one asks for more than that.
+    static func room(in page: CGFloat) -> CGFloat { min(420, max(180, page - 144)) }
 
     var body: some View {
         Group {
@@ -217,27 +226,55 @@ private struct ChatTitle: View {
     }
 
     private var label: some View {
-        HStack(spacing: 8) {
+        NoWiderThan(width: room) { pieces }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+    }
+
+    private var pieces: some View {
+        HStack(spacing: 6) {
             if let book = conversation.club?.book {
                 BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 28).accessibilityHidden(true)
             } else {
                 AvatarImage(url: conversation.friend?.avatarUrl, name: conversation.name)
                     .frame(width: 40, height: 40)
+                    // Its tint is see-through, and messages pass behind it.
+                    .background(Theme.bg, in: Circle())
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(conversation.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    .minimumScaleFactor(0.85)
                 if let detail = Chat.subtitle(conversation) {
-                    Text(detail).font(.caption2).foregroundStyle(Theme.inkMuted)
+                    // Where the whole line doesn't fit, the book alone says more than half of both.
+                    ViewThatFits(in: .horizontal) {
+                        Text(detail)
+                        Text(Chat.subtitle(conversation, short: true) ?? detail)
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted)
                 }
             }
             .lineLimit(1)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .frame(minHeight: 40)
             .modifier(FloatingPane())
         }
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
+    }
+}
+
+/// As wide as what's in it, up to `width`, also when nothing says how much room there is: a
+/// navigation bar asks its title that way, and a frame would answer with the title's full length.
+private struct NoWiderThan: Layout {
+    let width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let room = ProposedViewSize(width: min(proposal.width ?? width, width), height: proposal.height)
+        return subviews.first?.sizeThatFits(room) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

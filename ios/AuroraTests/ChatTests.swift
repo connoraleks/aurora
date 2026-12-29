@@ -73,6 +73,8 @@ final class ChatTests: XCTestCase {
     func testTheLineUnderAChatsName() {
         XCTAssertEqual(Chat.subtitle(club()), "4 members")
         XCTAssertEqual(Chat.subtitle(club(members: 1, book: piranesi, muted: true)), "1 member · Reading Piranesi · Muted")
+        XCTAssertEqual(Chat.subtitle(club(members: 3, book: piranesi), short: true), "Reading Piranesi")
+        XCTAssertEqual(Chat.subtitle(club(), short: true), "4 members")
         XCTAssertNil(Chat.subtitle(friends()))
     }
 

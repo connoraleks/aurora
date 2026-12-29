@@ -300,9 +300,10 @@ enum Chat {
 
     /// The line under a chat's name: only what the name doesn't say, so none for most friends (their
     /// @name is on their page).
-    static func subtitle(_ c: Conversation) -> String? {
+    /// `short` leaves out the members where there's a book to name.
+    static func subtitle(_ c: Conversation, short: Bool = false) -> String? {
         let parts: [String?] = [
-            c.club.map { "\($0.members) \($0.members == 1 ? "member" : "members")" },
+            short && c.club?.book != nil ? nil : c.club.map { "\($0.members) \($0.members == 1 ? "member" : "members")" },
             c.club?.book.map { "Reading \($0.title)" },
             c.muted ? "Muted" : nil,
         ]
