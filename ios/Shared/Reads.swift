@@ -15,6 +15,7 @@ enum Reads {
     static let clubLibraryColumns = "book_id, added_by, created_at, book:shown_book(id, title, authors, cover_url, published_year, standard_ebooks_id, gutenberg_id, librivox_id)"
     static let clubLibraryCopyColumns = "user_id, book_id, status, progress_percent, rating"
     static let clubLibraryLatestColumns = "added_by, book:shown_book(title)"
+    static let clubLookColumns = "emblem, motto, color"
     static let clubMemberColumns = "user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)"
     static let clubReadColumns = "id, status, club:clubs!inner(id, name)"
     static let clubRoomColumns = "room_shelf, room_keepsakes"

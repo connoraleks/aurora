@@ -100,11 +100,7 @@ struct BookplateEditorSection: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                 ForEach(Bookplate.Ink.allCases) { ink in
                     pick(ink.label, selected: value.ink == ink) { plate?.ink = ink } label: {
-                        // A dab of ink on the plate's paper, so the dark inks show on a dark page.
-                        Circle()
-                            .fill(Color(UIColor(hex: Bookplate.paperHex)))
-                            .frame(width: 30, height: 30)
-                            .overlay(Circle().fill(Color(UIColor(hex: ink.hex))).frame(width: 18, height: 18))
+                        InkDab(hex: ink.hex)
                     }
                 }
             }
@@ -179,5 +175,17 @@ struct BookplateEditorSection: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A dab of ink on the plate's paper, so the dark inks show on a dark page.
+struct InkDab: View {
+    let hex: String
+
+    var body: some View {
+        Circle()
+            .fill(Color(UIColor(hex: Bookplate.paperHex)))
+            .frame(width: 30, height: 30)
+            .overlay(Circle().fill(Color(UIColor(hex: hex))).frame(width: 18, height: 18))
     }
 }

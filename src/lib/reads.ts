@@ -137,6 +137,9 @@ export const CLUB_LIBRARY_LATEST_COLUMNS = "added_by, book:shown_book(title)";
 /** A clubmate's copy of a book on the shelf: who is reading what, and where you are yourself. */
 export const CLUB_LIBRARY_COPY_COLUMNS = "user_id, book_id, status, progress_percent, rating";
 
+/** A club's color, emblem and motto. */
+export const CLUB_LOOK_COLUMNS = "emblem, motto, color";
+
 /** How a club's room is decorated: its shelf and the keepsakes on it. */
 export const CLUB_ROOM_COLUMNS = "room_shelf, room_keepsakes";
 

@@ -1,8 +1,9 @@
 /**
- * The club's room: the card at the top of a club's page, made to be proud of (Connor's pick,
- * 2026-12-27). This week's book stands in the light on a shelf, between two books the club has
- * in common and a keepsake at each end; below it are the club's seals and its members' portraits,
- * then what the club has read. The whole page wears the club's color, its emblem's ink.
+ * What makes a club's page one to be proud of (Connor's picks, 2026-12-27 and 2026-12-29). It
+ * opens with the book the club is reading and where everyone is, then its numbers. The club's
+ * room is a card further down: a lit shelf with the book it finished last and a keepsake at each
+ * end, and under it the club's seals and its members' portraits. The whole page wears the club's
+ * color (clubColor in club-look.ts).
  *
  * The room's shelf and keepsakes live on clubs (room_shelf, room_keepsakes); what the club has
  * read comes from club_room(), which decides who may see whose books
@@ -10,8 +11,7 @@
  * words and the choices. Pure. Mirrored on iPhone in ios/Aurora/Domain/ClubRoom.swift.
  */
 
-import { INK_COLORS } from "./bookplate";
-import { clubInk, type ClubLook } from "./club-look";
+import { clubColor, type ClubLook } from "./club-look";
 import { SUPERLATIVE_TITLES, type ClubSuperlatives } from "./club-superlatives";
 import { questTitle, type QuestRow } from "./competition";
 import { titleKey } from "./covers";
@@ -71,16 +71,20 @@ export const ROOM_WORDS = {
   shelf: "Shelf",
   keepsakes: "Keepsakes",
   notEarned: "You can only set out keepsakes you've earned.",
-  decorateIntro: "The room is the top of the club's page: the shelf this week's book stands on, with a keepsake at each end. The page takes its color from the club's emblem, in Club look below.",
+  decorateIntro: "The club's shelf, with the book it finished last and a keepsake at each end. The page's color is under Club look.",
   keepsakesHint: "Up to two. Every room has the candle and the plant; the rest are ones you've earned for your own shelves.",
+  /** Before the title of the book it finished last, under the shelf. */
+  finished: "The club finished",
+  /** The same line until there is one. */
+  firstBook: "The first book the club finishes goes here.",
   save: "Save room",
   notSaved: "Couldn't save. Only the owner and admins can decorate the club's room.",
 } as const;
 
-/** The club's page in its own color. A club with no emblem has no color of its own: the app's look stays. */
+/** The club's page in its own color. A club with no color and no emblem to take one from keeps the app's look. */
 export function clubTheme(look: ClubLook): PageTheme | null {
-  if (!look.emblem) return null;
-  const color = INK_COLORS[clubInk(look)];
+  const color = clubColor(look);
+  if (!color) return null;
   return { ...DEFAULT_THEME, backdrop: "custom", backdropColor: color, accent: "custom", accentColor: color };
 }
 
@@ -143,38 +147,35 @@ export interface RoomStat {
   label: string;
 }
 
-/** "124 books read", "21 in common", "17 days together". A number that is still 0 waits. */
-export function roomStats(room: ClubRoom, today: string, timeZone: string): RoomStat[] {
+/** "3 club books done", "124 books read", "21 in common", "17 days together". A number that is still 0 waits. */
+export function roomStats(room: ClubRoom, today: string, timeZone: string, clubBooks = 0): RoomStat[] {
   const days = Math.max(1, daysBetween(dayKey(room.since, timeZone), today));
   return [
+    ...(clubBooks > 0 ? [{ value: formatCount(clubBooks), label: clubBooks === 1 ? "club book done" : "club books done" }] : []),
     ...(room.booksRead > 0 ? [{ value: formatCount(room.booksRead), label: room.booksRead === 1 ? "book read" : "books read" }] : []),
     ...(room.sharedCount > 0 ? [{ value: formatCount(room.sharedCount), label: "in common" }] : []),
     { value: formatCount(days), label: days === 1 ? "day together" : "days together" },
   ];
 }
 
+/** Books on the room's top shelf. */
+export const ROOM_BOOKS = 3;
+
 /**
- * The books on the room's top shelf: this week's in the middle, large, and one on each side of
- * it. Before it stands the one the club finished last (`finished` is latest first), whoever
- * logged it. The rest are books members have in common, then what is up next, then older ones it
- * finished. With no book picked, those fill the shelf by themselves, the last one in the middle.
+ * The books on the room's top shelf. The one the club finished last stands first and largest
+ * (`finished` is latest first), whoever logged it; then the ones it finished before that, and
+ * books members have in common. The one it is reading now is at the top of the page, so not here.
  */
-export function roomShelf<T extends SpaceBook>(
-  current: T | null,
-  { shared, upNext, finished }: { shared: readonly T[]; upNext: readonly T[]; finished: readonly T[] },
-): { before: T | null; current: T | null; after: T | null; middle: T | null } {
+export function roomShelf<T extends SpaceBook, F extends T>(current: T | null, { shared, finished }: { shared: readonly T[]; finished: readonly F[] }): { last: F | null; others: T[] } {
   const taken = new Set(current ? [current.id, titleKey(current.title)] : []);
   // Another edition of a book already there is the same book to look at.
-  const isTaken = (book: T) => taken.has(book.id) || taken.has(titleKey(book.title));
-  const last = finished.find((book) => !isTaken(book));
-  const others: T[] = [];
-  for (const book of [...(last ? [last] : []), ...shared, ...upNext, ...finished]) {
-    if (isTaken(book)) continue;
+  const fresh = (book: T) => {
+    if (taken.has(book.id) || taken.has(titleKey(book.title))) return false;
     taken.add(book.id).add(titleKey(book.title));
-    others.push(book);
-  }
-  if (current) return { before: others[0] ?? null, current, after: others[1] ?? null, middle: null };
-  return { before: others[1] ?? null, current: null, after: others[2] ?? null, middle: others[0] ?? null };
+    return true;
+  };
+  const [last = null, ...older] = finished.filter(fresh);
+  return { last, others: [...older, ...shared.filter(fresh)].slice(0, last ? ROOM_BOOKS - 1 : ROOM_BOOKS) };
 }
 
 /** The second shelf holds this many things: seals first, then portraits. */

@@ -76,7 +76,7 @@ const clubCards: ShareCardInput[] = [
     kind: "club_card",
     data: {
       clubName: "The Night Owls",
-      look: { emblem: { frame: "round", ink: "forest", motif: "moon", initials: "NO" }, motto: "One more chapter" },
+      look: { emblem: { frame: "round", ink: "forest", motif: "moon", initials: "NO" }, motto: "One more chapter", color: null },
       stats: [
         { value: "4", label: "members" },
         { value: "124", label: "books read" },
@@ -86,7 +86,7 @@ const clubCards: ShareCardInput[] = [
       books: ["The Tidewater Almanac", "Ember Season", "The Glass Orchard", "Night Ferry", "Frankenstein; or, The Modern Prometheus"].map((title) => ({ title, coverUrl: null })),
     },
   },
-  { kind: "club_card", data: { clubName: "The Thursday Evening Slow Readers of Lower Manhattan", look: { emblem: null, motto: "" }, stats: [{ value: "1", label: "member" }, { value: "1", label: "day together" }], books: [] } },
+  { kind: "club_card", data: { clubName: "The Thursday Evening Slow Readers of Lower Manhattan", look: { emblem: null, motto: "", color: null }, stats: [{ value: "1", label: "member" }, { value: "1", label: "day together" }], books: [] } },
 ];
 
 /** What a club is voting on: one book to more than there's room for, with an emblem and without. */
@@ -94,7 +94,7 @@ const clubShowings: ShareCardInput[] = [1, 2, 4, 5, 8].map((count) => ({
   kind: "club_showing",
   data: {
     clubName: count === 5 ? "The Thursday Evening Slow Readers of Lower Manhattan" : "The Night Owls",
-    look: count % 2 ? null : { emblem: { frame: "round", ink: "navy", motif: "moon", initials: "NO" }, motto: "One more chapter" },
+    look: count % 2 ? null : { emblem: { frame: "round", ink: "navy", motif: "moon", initials: "NO" }, motto: "One more chapter", color: null },
     title: count === 1 ? "Read with us next" : "Help us pick our next book",
     books: ["The Tidewater Almanac", "Ember Season", "The Glass Orchard", "Night Ferry", "Frankenstein; or, The Modern Prometheus", "Dune", "It", "Emma"].slice(0, count).map((title) => ({ title, coverUrl: null })),
     more: count === 8 ? "and 3 more" : null,
@@ -128,7 +128,7 @@ const cards: ShareCardInput[] = [
       finishBy: null,
       members: 6,
       meeting: null,
-      look: { emblem: { frame: "seal", ink: "forest", motif: "moon", initials: "NO" }, motto: "We read slowly, argue kindly and always bring snacks to share" },
+      look: { emblem: { frame: "seal", ink: "forest", motif: "moon", initials: "NO" }, motto: "We read slowly, argue kindly and always bring snacks to share", color: null },
     },
   },
   { kind: "checkout_card", named: true, data: { name: "Sam Reader", username: "sam_reader", books: 55, entries: [{ title: "Hyperion", finishedOn: "2026-12-21", rating: 10 }, { title: "Ten Thousand Leagues Under the Très Longue Sea of Łódź", finishedOn: "2025-12-01", rating: 7 }, { title: "Emma", finishedOn: "2025-11-01", rating: null }] } },

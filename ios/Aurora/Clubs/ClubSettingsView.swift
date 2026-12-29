@@ -12,7 +12,7 @@ enum ClubPermissions {
 }
 
 /// Club settings, matching the website's /clubs/[id]/settings: name and description, the
-/// club's room and look (emblem and motto), its superlatives switch, members and roles, handing the
+/// club's room and look (color, emblem and motto), its superlatives switch, members and roles, handing the
 /// club over, reports (admins see them, members report the club), leaving or deleting it.
 struct ClubSettingsView: View {
     let api: AuroraAPI
@@ -24,7 +24,7 @@ struct ClubSettingsView: View {
     @State private var name: String
     @State private var details: String
     @State private var savedNote: String?
-    /// The emblem and motto as edited; saved together by "Save look".
+    /// The color, emblem and motto as edited; saved together by "Save look".
     @State private var look: ClubLook
     /// The look as last saved here, for the "Saved." note.
     @State private var savedLook: ClubLook?
@@ -241,7 +241,7 @@ struct ClubSettingsView: View {
         }
     }
 
-    /// The shelf this week's book stands on at the top of the club's page, and the keepsake at each end of it.
+    /// The shelf in the club's room, and the keepsake at each end of it.
     private var roomSection: some View {
         Section {
             Text(RoomWords.decorateIntro).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
@@ -303,9 +303,10 @@ struct ClubSettingsView: View {
         run { try await api.saveRoomLook(club.id, look) } after: { savedRoom = look }
     }
 
-    /// The club's look: its emblem, then its motto with "Save look" for both.
+    /// The club's look: its color, its emblem, then its motto with "Save look" for all three.
     @ViewBuilder
     private var lookSections: some View {
+        colorSection
         BookplateEditorSection(
             plate: $look.emblem,
             name: club.name,
@@ -321,9 +322,6 @@ struct ClubSettingsView: View {
                     let kept = ClubLook.typedMotto(typed)
                     if kept != typed { look.motto = kept }
                 }
-            if !look.stored.isEmpty {
-                lookPreview
-            }
             AccentButton(working ? "Saving…" : "Save look") { saveLook() }
                 .disabled(working || BookplateRules.problem(look.emblem) != nil)
         } header: {
@@ -333,17 +331,52 @@ struct ClubSettingsView: View {
         }
     }
 
-    /// How the look reads on the club's page: the emblem, the name and the motto.
+    /// The color of the club's page: the emblem's, one of the inks, or any other.
+    private var colorSection: some View {
+        let match = look.emblem == nil ? ClubColorWords.none : ClubColorWords.match
+        return Section {
+            if !look.stored.isEmpty || look.color != nil { lookPreview }
+            OutlinedChoice(label: match, selected: look.color == nil, action: { look.color = nil }) {
+                HStack(spacing: 8) {
+                    if let ink = look.emblem?.ink { InkDab(hex: ink.hex) }
+                    Text(match).font(.subheadline).foregroundStyle(Theme.ink)
+                }
+            }
+            .listRowSeparator(.hidden)
+            // Four across, as in the emblem's inks.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(Bookplate.Ink.allCases) { ink in
+                    OutlinedChoice(label: ink.label, selected: look.color == ink.hex, action: { look.color = ink.hex }) { InkDab(hex: ink.hex) }
+                        // The emblem's inks have the same names.
+                        .accessibilityIdentifier("Club color \(ink.label)")
+                }
+            }
+            ColorRow(title: ClubColorWords.any, hex: look.pageColor ?? Bookplate.sample.ink.hex) { look.color = $0 }
+        } header: {
+            Text(ClubColorWords.title)
+        } footer: {
+            Text(ClubColorWords.hint)
+        }
+    }
+
+    /// How the look reads on the club's page: the emblem, the name and the motto on its color.
     private var lookPreview: some View {
         let shown = look.stored
+        let theme = ClubRoom.theme(shown)
         return HStack(alignment: .center, spacing: 12) {
             ClubEmblemView(look: shown, clubName: club.name, size: 48)
             VStack(alignment: .leading, spacing: 6) {
-                Text(club.name).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(club.name).font(Theme.display(20)).foregroundStyle(theme?.ink ?? Theme.ink).lineLimit(2)
                 ClubMottoView(look: shown)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(theme == nil ? 0 : 14)
+        .background {
+            if let theme { ThemePreviewBackground(theme: theme) }
+        }
         .padding(.vertical, 4)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("How it looks on the club's page")
     }

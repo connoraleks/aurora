@@ -40,7 +40,11 @@ final class ClubRoomTests: XCTestCase {
 
     // MARK: The club's color
 
-    func testTheClubsColorIsItsEmblems() throws {
+    func testTheClubsColorIsItsOwnElseItsEmblems() throws {
+        var picked = look(.forest)
+        picked.color = "#c1fffe"
+        XCTAssertEqual(ClubRoom.theme(picked)?.backdropColor, "#c1fffe")
+        XCTAssertEqual(ClubRoom.theme(ClubLook(emblem: nil, motto: "", color: "#c1fffe"))?.backdropColor, "#c1fffe")
         XCTAssertNil(ClubRoom.theme(.empty))
         XCTAssertNil(ClubRoom.theme(ClubLook(emblem: nil, motto: "Hi")))
         for ink in Bookplate.Ink.allCases {
@@ -86,34 +90,32 @@ final class ClubRoomTests: XCTestCase {
         XCTAssertEqual(room.stats(now: now, zone: zone), [
             BigNumber(value: 87, label: "books read"), BigNumber(value: 19, label: "in common"), BigNumber(value: 17, label: "days together"),
         ])
+        // The club's own books come first.
+        XCTAssertEqual(room.stats(clubBooks: 1, now: now, zone: zone).first, BigNumber(value: 1, label: "club book done"))
+        XCTAssertEqual(room.stats(clubBooks: 12, now: now, zone: zone).first, BigNumber(value: 12, label: "club books done"))
         room.booksRead = 1
         room.sharedCount = 0
         room.since = "2026-12-27T15:00:00Z"
         XCTAssertEqual(room.stats(now: now, zone: zone), [BigNumber(value: 1, label: "book read"), BigNumber(value: 1, label: "day together")])
     }
 
-    func testThisWeeksBookStandsBetweenTwoOthers() {
-        let now = book("Now"), one = book("One"), two = book("Two"), three = book("Three")
-        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [now, one], upNext: [two], finished: [three]), .init(before: three, current: now, after: one))
-        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [now, one], upNext: [two], finished: []), .init(before: one, current: now, after: two))
-        // The same title in another edition is the same book to look at.
-        let shelf = ClubRoom.shelf(current: book("Dune"), shared: [book("Dune")], upNext: [], finished: [three])
-        XCTAssertEqual(shelf.before, three)
-        XCTAssertNil(shelf.after)
-    }
-
-    func testTheBookFinishedLastStaysHoweverFewHaveReadIt() {
+    func testTheBookFinishedLastStandsFirstHoweverFewHaveReadIt() {
         let now = book("Now"), top = book("Top"), second = book("Second"), last = book("Last"), older = book("Older")
-        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [top, second, last], upNext: [], finished: [last, older]), .init(before: last, current: now, after: top))
-        // A book read again isn't on both places: the one finished before it stands there.
-        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [top], upNext: [], finished: [book("Now"), older]), .init(before: older, current: now, after: top))
+        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [now, top, second, last], finished: [last]), .init(last: last, others: [top, second]))
+        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [top, second, last], finished: [last, older]), .init(last: last, others: [older, top]))
+        XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [top], finished: [last]), .init(last: last, others: [top]))
     }
 
-    func testTheShelfFillsWithoutABookForThisWeekMiddleFirst() {
-        let one = book("One"), two = book("Two"), three = book("Three"), last = book("Last")
-        XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [one, two, three], upNext: [], finished: [last]), .init(before: one, after: two, middle: last))
-        XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [one, two, three], upNext: [], finished: []), .init(before: two, after: three, middle: one))
-        XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [], upNext: [], finished: []), .init())
+    func testTheShelfLeavesOutTheBookOnTopOfThePageInAnyEdition() {
+        let top = book("Top"), older = book("Older")
+        // A book read again: the one finished before it stands there.
+        XCTAssertEqual(ClubRoom.shelf(current: book("Dune"), shared: [book("Dune"), top], finished: [book("Dune"), older]), .init(last: older, others: [top]))
+    }
+
+    func testTheShelfShowsWhatMembersHaveInCommonUntilTheClubFinishesABook() {
+        let one = book("One"), two = book("Two"), three = book("Three"), four = book("Four")
+        XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [one, two, three, four], finished: []), .init(last: nil, others: [one, two, three]))
+        XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [], finished: []), .init())
     }
 
     func testTitleKey() {

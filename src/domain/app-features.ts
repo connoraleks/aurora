@@ -224,7 +224,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "club-goal", name: "Set a goal for the year for the whole club", screens: ["Club goal"] },
     { id: "club-quests", name: "Read toward the club's monthly quest" },
     { id: "club-members", name: "See who's in a club, how far they are and its leaderboard", screens: ["Club members"] },
-    { id: "club-room", name: "Decorate your club's room: its shelf, keepsakes, emblem and motto" },
+    { id: "club-room", name: "Decorate your club's room: its shelf, keepsakes, color, emblem and motto" },
     { id: "club-card", name: "Share your club card as a picture" },
     { id: "club-settings", name: "Run a club: its details, cover art, admins, owner and reports", screens: ["Club settings"] },
     { id: "club-leave", name: "Leave a club, or delete one you own" },

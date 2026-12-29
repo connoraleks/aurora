@@ -365,8 +365,8 @@ enum ShowcaseFixtures {
         let clubRow: [String: Any] = [
             "id": s(club), "name": "Thursday Night Readers", "description": "One book a month, Thursdays at 7.",
             "club_memberships": [["count": 4]], "created_at": ago(minutes: 60 * 24 * 400),
-            // The club's look: a forest seal with the bookworm, and a motto in the same ink.
-            "emblem": ["frame": "seal", "ink": "forest", "motif": "worm", "initials": "TR"], "motto": "One more chapter",
+            // The club's look: a forest seal with the bookworm, a motto in the same ink, and a page of its own color.
+            "emblem": ["frame": "seal", "ink": "forest", "motif": "worm", "initials": "TR"], "motto": "One more chapter", "color": "#1f3a68",
             // Superlatives are on (the switch in club settings turns them off).
             "superlatives": true, "chat_on": true, "members_share": false,
             // Its room: the shelf the book stands on, and a keepsake at each end.
