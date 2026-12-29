@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 import ReaderKit
 
 /// What reading along needs from a whole book at once. Chapters are read off the main thread
@@ -22,6 +23,33 @@ enum ReadAlongBook {
         autoreleasepool {
             content(of: document, at: chapter).map { SpokenText.words(in: $0.canonicalText, paragraphs: $0.blocks.map(\.canonicalRange)) }
         }
+    }
+
+    /// The language to listen for, told from the book's own text. What the file says about itself
+    /// can be missing or simply wrong: a copy of Stoner in English, labeled Russian, stopped
+    /// Listening before a word was played (2026-12-29).
+    static func language(of document: EPUBDocument) async -> String? {
+        await Task.detached(priority: .userInitiated) {
+            // From the middle on: the front pages can hold other languages, or next to no words.
+            let count = document.readingOrder.count
+            var text = ""
+            for step in 0 ..< count where text.count < 2000 {
+                let index = (count / 2 + step) % count
+                text += autoreleasepool { String((content(of: document, at: index)?.canonicalText ?? "").prefix(4000)) } + "\n"
+            }
+            return language(saying: document.metadata.language, text: text)
+        }.value
+    }
+
+    /// The text decides when it's clear about it. The file's word is kept where the two agree,
+    /// since it can also say which English, and where the text is too short to tell.
+    nonisolated static func language(saying tag: String?, text: String) -> String? {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        guard text.count >= 200, let (heard, sureness) = recognizer.languageHypotheses(withMaximum: 1).first, sureness >= 0.9 else { return tag }
+        func code(_ tag: String) -> Locale.LanguageCode? { Locale(identifier: tag).language.languageCode }
+        if let tag, code(tag) == code(heard.rawValue) { return tag }
+        return heard.rawValue
     }
 
     /// Where the named places (contents entries) in these chapters are.

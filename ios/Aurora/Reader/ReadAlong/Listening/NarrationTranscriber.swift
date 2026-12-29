@@ -31,7 +31,7 @@ final class NarrationTranscriber: @unchecked Sendable {
 
     static var isAvailable: Bool { SpeechTranscriber.isAvailable }
 
-    /// Gets ready to hear `language` (the book's, as its file says it), downloading Apple's
+    /// Gets ready to hear `language` (the book's, see `ReadAlongBook.language`), downloading Apple's
     /// speech model the first time. Words then arrive in `onText` (with whether they're
     /// settled, and how many seconds of sound they cover), in order, on the main queue; `onFailure` says why it gave up.
     func start(
