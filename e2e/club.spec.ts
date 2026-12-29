@@ -24,9 +24,10 @@ async function tapInOrder(page: Page, ...titles: string[]) {
 /** Takes a book on the ballot by its handle and drops it one place higher. */
 async function dragUp(page: Page, title: string) {
   const handle = page.getByRole("button", { name: new RegExp(`^Move ${title}\\.`) });
-  await handle.scrollIntoViewIfNeeded();
+  // The page gets shorter after the last tap, and what's on it slides down under the mouse. Hovering
+  // waits until the handle stands still.
+  await handle.hover();
   const { x, y, width, height } = (await handle.boundingBox())!;
-  await page.mouse.move(x + width / 2, y + height / 2);
   await page.mouse.down();
   await page.mouse.move(x + width / 2, y - height / 2 - 8, { steps: 8 });
   await page.mouse.up();
