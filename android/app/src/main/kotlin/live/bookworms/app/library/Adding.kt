@@ -3,10 +3,14 @@ package live.bookworms.app.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CopyChange
@@ -17,6 +21,7 @@ import live.bookworms.rules.Comics
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.Shelving
+import live.bookworms.rules.Words
 
 /**
  * Puts books in your library, wherever they were found. One that's there already moves instead, which
@@ -32,7 +37,7 @@ class Adding(
 ) : ViewModel() {
     private val ids = MutableStateFlow<Map<String, String>>(emptyMap())
 
-    /** The catalog's id for each book that got one here, by its [key]. */
+    /** The catalog's id for each book that got one here, by all it's known by. [idOf] looks one up. */
     val known: StateFlow<Map<String, String>> = ids.asStateFlow()
 
     private val working = MutableStateFlow<Set<String>>(emptySet())
@@ -41,11 +46,56 @@ class Adding(
     val busy: StateFlow<Set<String>> = working.asStateFlow()
 
     /** Your copy of a book found somewhere, once it's known to be yours. */
-    fun copy(book: FoundBook): ShelfRow? = (book.bookId ?: ids.value[book.key])?.let(shelf::byBook)
+    fun copy(book: FoundBook): ShelfRow? = ids.value.idOf(book)?.let(shelf::byBook)
 
     /** With [tell] it's said where a new book went, for where nothing shows it. */
     suspend fun add(book: FoundBook, status: String, tell: Boolean = false): Outcome = once(book.key) {
         tried(book.title) { place(inCatalog(book), status, book.pageCount) { SearchMatch.statusLabel(status)?.takeIf { tell }?.let { "Added to $it" } } }
+    }
+
+    /**
+     * Several at once, on Want to read. What's in your library already stays as it is. What went in
+     * counts when some didn't, and asking again does the rest.
+     */
+    suspend fun addAll(books: List<FoundBook>): Outcome = once(books.map { it.key }.toSet()) {
+        var added = 0
+        var there = 0
+        val unsure = mutableListOf<FoundBook>()
+        var problem: BackendError? = null
+        val room = Semaphore(AT_ONCE)
+        coroutineScope {
+            for (book in books) launch {
+                room.withPermit {
+                    // Without a connection the rest won't go in either.
+                    if (problem?.isOffline == true) return@withPermit
+                    try {
+                        val id = inCatalog(book)
+                        if (shelf.byBook(id) == null && backend.shelve(id, "want_to_read", book.pageCount) != null) added++ else there++
+                    } catch (e: BackendError) {
+                        problem = e
+                        if (e.isUnsure) unsure += book
+                    }
+                }
+            }
+        }
+        if (added > 0 || problem == null || unsure.isNotEmpty()) shelf.refresh()
+        added += unsure.count { copy(it) != null }
+        val failed = books.size - added - there
+        val error = problem
+        when {
+            failed > 0 && added == 0 && error != null -> Outcome.Failed(error.forReader ?: "Couldn't add those books. ${BookActions.reason(error)}")
+            else -> {
+                val some = Words.counted(books.size - there, "book")
+                actions.notes.show(
+                    when {
+                        failed > 0 -> "Added ${Words.formatCount(added)} of $some to Want to read. Try again for the rest."
+                        added == 0 -> "They're all in your library already."
+                        else -> "Added $some to Want to read"
+                    },
+                )
+                Outcome.Saved
+            }
+        }
     }
 
     /** One issue or volume of a comic, which gets its details on the way. */
@@ -105,7 +155,7 @@ class Adding(
     }
 
     private suspend fun inCatalog(book: FoundBook): String =
-        book.bookId ?: ids.value[book.key] ?: backend.addToCatalog(book).also { id -> ids.update { it + (book.key to id) } }
+        ids.value.idOf(book) ?: backend.addToCatalog(book).also { id -> ids.update { it + book.names.associateWith { id } } }
 
     /** Your copy of a book, and whether it's new. */
     private class Put(val copyId: String, val isNew: Boolean)
@@ -147,21 +197,44 @@ class Adding(
     }
 
     /** Without [told] nobody hears that it failed once the page that asked is gone. */
-    private suspend fun once(key: String, told: Boolean = true, work: suspend () -> Outcome): Outcome {
-        if (key in working.value) return Outcome.Busy
-        working.update { it + key }
+    private suspend fun once(key: String, told: Boolean = true, work: suspend () -> Outcome): Outcome = once(setOf(key), told, work)
+
+    private suspend fun once(keys: Set<String>, told: Boolean = true, work: suspend () -> Outcome): Outcome {
+        if (keys.any { it in working.value }) return Outcome.Busy
+        working.update { it + keys }
         return viewModelScope.outlasting(actions.notes.takeIf { told }) {
             try {
                 work()
             } finally {
-                working.update { it - key }
+                working.update { it - keys }
             }
         }
+    }
+
+    private companion object {
+        /** How many books go in side by side. */
+        const val AT_ONCE = 4
     }
 }
 
 /** What tells two results of a search apart (BookCandidate.id on the iPhone). */
 val FoundBook.key: String get() = bookId ?: isbn13 ?: openLibraryId ?: googleBooksId ?: (title + "|" + authors.joinToString())
+
+/** Its numbers in the catalogs. Two answers for one book can have different ones, and share one. */
+private val FoundBook.names: Set<String> get() = setOfNotNull(key, isbn13, openLibraryId, googleBooksId)
+
+/** Book Worms' id for a book, once it's known. */
+fun Map<String, String>.idOf(book: FoundBook): String? = book.bookId ?: book.names.firstNotNullOfOrNull(::get)
+
+/**
+ * Counts a book as added right here from the moment it's asked for. It would leave its place when it
+ * comes to your library before the last answer does.
+ */
+suspend fun MutableList<String>.counting(book: FoundBook, add: suspend () -> Outcome): Outcome {
+    val isNew = book.key !in this
+    if (isNew) this += book.key
+    return add().also { if (isNew && it != Outcome.Saved) this -= book.key }
+}
 
 private val ComicIssue.key: String get() = "comic $metronId"
 

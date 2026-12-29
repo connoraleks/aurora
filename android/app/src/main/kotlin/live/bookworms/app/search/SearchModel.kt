@@ -20,13 +20,18 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SearchMatch
 
 /** What you're looking for. People and clubs join when those are in the app. */
-enum class SearchScope { All, Books, Authors, Comics }
+enum class SearchScope(val title: String) {
+    /** The best of every kind in one list, so nobody says first what they're looking for. */
+    Top("Top Results"),
+    Books("Books"), Series("Series"), Comics("Comics"), Authors("Authors"),
+}
 
 enum class Looking { Idle, Loading, Done, Failed }
 
@@ -38,13 +43,18 @@ data class FoundNow(
     val booksAre: Looking = Looking.Idle,
     val authors: List<Author> = emptyList(),
     val authorsAre: Looking = Looking.Idle,
-    val series: List<ComicSeries> = emptyList(),
+    val bookSeries: List<BookSeries> = emptyList(),
+    val bookSeriesAre: Looking = Looking.Idle,
+    val comics: List<ComicSeries> = emptyList(),
     /** An issue you named, such as "Saga 12". */
     val issues: List<ComicIssue> = emptyList(),
     val comicsAre: Looking = Looking.Idle,
     /** Why there are no comics, when the website says. */
     val comicsWhy: String? = null,
-)
+) {
+    /** What's still to be shown once [words] are in the box: the books that fit them too. */
+    internal fun on(words: String) = FoundNow(words, books.filter { SearchMatch.score(words, it.title, it.authors) > 0 })
+}
 
 /** Asks the catalogs a moment after you stop typing, and keeps what you looked for on this phone. */
 class SearchModel(private val backend: Backend, private val copies: SavedCopies, private val userId: String) : ViewModel() {
@@ -56,7 +66,7 @@ class SearchModel(private val backend: Backend, private val copies: SavedCopies,
     /** What you looked for before, the latest first. */
     val recent: StateFlow<List<String>> = past.asStateFlow()
 
-    private var scope = SearchScope.All
+    private var scope = SearchScope.Top
     private val asking = mutableListOf<Job>()
 
     init {
@@ -73,16 +83,17 @@ class SearchModel(private val backend: Backend, private val copies: SavedCopies,
         if (query != now.value.query) {
             asking.forEach(Job::cancel)
             asking.clear()
-            now.update { if (query.length < SearchMatch.MIN_QUERY) FoundNow(query) else FoundNow(query, it.books) }
+            now.update { if (query.length < SearchMatch.MIN_QUERY) FoundNow(query) else it.on(query) }
         }
         if (query.length < SearchMatch.MIN_QUERY) return
-        fun wants(its: SearchScope) = scope == SearchScope.All || scope == its
+        fun wants(its: SearchScope) = scope == SearchScope.Top || scope == its
         val long = query.length >= SearchMatch.MIN_LOOKUP
         if (wants(SearchScope.Books) && now.value.booksAre.open) after(PAUSE, { it.copy(booksAre = Looking.Loading) }) { books(query) }
         if (wants(SearchScope.Authors) && long && now.value.authorsAre.open) after(PAUSE, { it.copy(authorsAre = Looking.Loading) }) { authors(query) }
-        // One that failed is asked again in its own scope only: it's slow, and limits how often it's asked.
-        val comics = if (scope == SearchScope.Comics) now.value.comicsAre.open else long && now.value.comicsAre == Looking.Idle
-        if (wants(SearchScope.Comics) && comics) after(COMICS_PAUSE, { it.copy(comicsAre = Looking.Loading) }) { comics(query) }
+        // Slow ones that failed are asked again in their own scope only: they limit how often they're asked.
+        fun slow(its: SearchScope, are: Looking, enough: Boolean) = if (scope == its) enough && are.open else wants(its) && long && are == Looking.Idle
+        if (slow(SearchScope.Series, now.value.bookSeriesAre, long)) after(SERIES_PAUSE, { it.copy(bookSeriesAre = Looking.Loading) }) { series(query) }
+        if (slow(SearchScope.Comics, now.value.comicsAre, true)) after(COMICS_PAUSE, { it.copy(comicsAre = Looking.Loading) }) { comics(query) }
     }
 
     /** Asks once more for what didn't come. */
@@ -125,9 +136,16 @@ class SearchModel(private val backend: Backend, private val copies: SavedCopies,
         now.update { it.copy(authorsAre = Looking.Failed) }
     }
 
+    private suspend fun series(query: String) = try {
+        val found = backend.searchSeries(query)
+        now.update { it.copy(bookSeries = found, bookSeriesAre = Looking.Done) }
+    } catch (_: BackendError) {
+        now.update { it.copy(bookSeriesAre = Looking.Failed) }
+    }
+
     private suspend fun comics(query: String) = try {
         val found = backend.searchComics(query)
-        now.update { it.copy(series = found.series, issues = found.issues, comicsAre = Looking.Done, comicsWhy = null) }
+        now.update { it.copy(comics = found.series, issues = found.issues, comicsAre = Looking.Done, comicsWhy = null) }
     } catch (e: BackendError) {
         now.update { it.copy(comicsAre = Looking.Failed, comicsWhy = e.forReader) }
     }
@@ -143,6 +161,7 @@ class SearchModel(private val backend: Backend, private val copies: SavedCopies,
 
     private companion object {
         val PAUSE = 300.milliseconds
+        val SERIES_PAUSE = 500.milliseconds
         val COMICS_PAUSE = 700.milliseconds
         const val RECENT = "searches"
         val words = ListSerializer(String.serializer())

@@ -428,7 +428,7 @@ final class ReaderModel {
                 #if DEBUG
                 if RehearsalEar.isAsked { return RehearsalEar { await self?.textAhead() ?? "" } }
                 #endif
-                return NarrationEars.make(language: document.metadata.language)
+                return NarrationEars.make { await ReadAlongBook.language(of: document) }
             }
         )
         Task { await checkListening() }

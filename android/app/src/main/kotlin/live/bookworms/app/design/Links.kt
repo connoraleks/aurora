@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
@@ -45,7 +46,7 @@ const val NO_BROWSER = "There's no browser here to open it with."
 
 /** A quiet line whose [link] part leads out of the app. */
 @Composable
-fun LinkText(before: String, link: String, onClick: () -> Unit) = Box(
+fun LinkText(before: String, link: String, style: TextStyle = Theme.footnote, onClick: () -> Unit) = Box(
     Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).defaultMinSize(48.dp, 48.dp), contentAlignment = Alignment.CenterStart,
 ) {
     Text(
@@ -53,6 +54,6 @@ fun LinkText(before: String, link: String, onClick: () -> Unit) = Box(
             append(before)
             withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(link) }
         },
-        color = Theme.colors.inkMuted, style = Theme.footnote,
+        color = Theme.colors.inkMuted, style = style,
     )
 }

@@ -90,6 +90,7 @@ class FindingTest {
         val years: String?,
         val topWork: String?,
         val photoUrl: String?,
+        val reads: Int? = null,
         val libraryCount: Int,
         val line: String,
     )
@@ -97,7 +98,7 @@ class FindingTest {
     @Test
     fun `lists your authors, then the catalog's, like the website`() = replay<Merge, List<Line>>("author-merge") { asked ->
         AuthorSearch.merge(mine(asked.query, asked.shelf), asked.catalog, asked.limit)
-            .map { Line(it.name, it.openLibraryKey, it.years, it.topWork, it.photoUrl, it.libraryCount, AuthorSearch.line(it)) }
+            .map { Line(it.name, it.openLibraryKey, it.years, it.topWork, it.photoUrl, it.reads, it.libraryCount, AuthorSearch.line(it)) }
     }
 
     @Serializable

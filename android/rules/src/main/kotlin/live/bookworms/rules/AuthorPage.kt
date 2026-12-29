@@ -190,7 +190,7 @@ object AuthorPage {
         return ((if (next < 0) series.tiles.size else next) - 1).coerceAtLeast(0)
     }
 
-    private fun number(position: Double) = Series.number(Math.round(position * 100) / 100.0)
+    internal fun number(position: Double) = Series.number(Math.round(position * 100) / 100.0)
 
     /** Under a cover in a series: "3", "4 · Reading", or nothing for one without a number. */
     fun tileLabel(tile: AuthorTile): String =

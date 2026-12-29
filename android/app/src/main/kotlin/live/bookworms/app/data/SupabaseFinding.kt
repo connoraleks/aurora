@@ -23,6 +23,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
@@ -54,6 +55,12 @@ internal class SupabaseFinding(private val door: SupabaseDoor, private val websi
 
     override suspend fun searchComics(query: String): FoundComics = door.asked {
         website.get("comics/search", "q" to query.trim()).let { FoundComics(it.list("series"), it.list("issues")) }
+    }
+
+    override suspend fun searchSeries(query: String): List<BookSeries> = door.asked { website.get("series/search", "q" to query.trim()).list("results") }
+
+    override suspend fun seriesBooks(name: String, author: String?): SeriesAnswer = door.asked {
+        json.decodeFromJsonElement(website.get("series/books", *named("name" to name, "author" to author)))
     }
 
     // Authors

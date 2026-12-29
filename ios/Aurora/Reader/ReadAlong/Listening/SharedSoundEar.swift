@@ -23,7 +23,8 @@ enum NarrationEars {
     /// The device can, and Listening hasn't been switched off (`ListeningSwitch`).
     static var canListen: Bool { deviceCanListen && ListeningSwitch.isOn }
 
-    static func make(language: String?) -> NarrationEar? {
+    /// `language` is the book's, worked out once listening starts.
+    static func make(language: @escaping () async -> String?) -> NarrationEar? {
         #if canImport(ScreenCaptureKit)
         if #available(iOS 27.0, *) { return SharedSoundEar(language: language) }
         #endif
@@ -45,14 +46,14 @@ final class SharedSoundEar: NSObject, NarrationEar {
     /// The sound is caught before it goes out to the headphones.
     private(set) var soundDelay: TimeInterval = 0
 
-    private let language: String?
+    private let language: () async -> String?
     private var stream: SCStream?
     private var isStopped = false
     private let audioQueue = DispatchQueue(label: "read-along.audio")
     private let videoQueue = DispatchQueue(label: "read-along.video")
     private nonisolated let transcriber = NarrationTranscriber()
 
-    init(language: String?) {
+    init(language: @escaping () async -> String?) {
         self.language = language
         super.init()
     }
@@ -61,7 +62,7 @@ final class SharedSoundEar: NSObject, NarrationEar {
         Task {
             do {
                 // Before iOS asks: a first-time download would leave them sharing for nothing.
-                try await transcriber.start(language: language) { [weak self] text, isFinal, spokenAt in
+                try await transcriber.start(language: await language()) { [weak self] text, isFinal, spokenAt in
                     guard let self, !isStopped else { return }
                     // Now and then, since headphones come and go.
                     if isFinal { soundDelay = Self.headphoneDelay }

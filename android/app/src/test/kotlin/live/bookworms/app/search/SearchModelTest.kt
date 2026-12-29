@@ -12,6 +12,7 @@ import live.bookworms.app.data.FoundComics
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
 import org.junit.Assert.assertEquals
@@ -28,6 +29,7 @@ class SearchModelTest {
         found = { listOf(FoundBook("All of $it")) }
         foundAtOnce = { listOf(FoundBook("Some of $it")) }
         foundAuthors = { listOf(Author("Author of $it")) }
+        foundSeries = { listOf(BookSeries("s", "Series of $it", count = 3)) }
         foundComics = { FoundComics(listOf(ComicSeries("1", "Comic of $it", kind = "issue")), emptyList()) }
     }
     private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
@@ -38,19 +40,24 @@ class SearchModelTest {
 
     private fun until(what: () -> Boolean) = runBlocking { withTimeout(2_000) { while (!what()) delay(5) } }
 
-    @Test fun `books and authors are asked for a moment after you stop typing, comics later`() {
-        model.look("sag", SearchScope.All)
+    @Test fun `books and authors are asked for a moment after you stop typing, series and comics later`() {
+        model.look("sag", SearchScope.Top)
         main.after(299)
         assertEquals(emptyList<String>(), service.asked)
         main.after(1)
         assertEquals(setOf("searchBooks sag quick", "searchBooks sag", "searchAuthors sag"), service.asked.toSet())
-        assertEquals(Looking.Loading, now.comicsAre)
-        main.after(399)
+        assertEquals(Looking.Loading to Looking.Loading, now.bookSeriesAre to now.comicsAre)
+        main.after(199)
+        assertTrue("searchSeries sag" !in service.asked)
+        main.after(1)
+        assertTrue("searchSeries sag" in service.asked)
+        assertEquals(listOf("Series of sag"), now.bookSeries.map { it.name })
+        main.after(199)
         assertTrue("searchComics sag" !in service.asked)
         main.after(1)
         assertTrue("searchComics sag" in service.asked)
-        assertEquals(listOf("Comic of sag"), now.series.map { it.name })
-        assertEquals(Triple(Looking.Done, Looking.Done, Looking.Done), Triple(now.booksAre, now.authorsAre, now.comicsAre))
+        assertEquals(listOf("Comic of sag"), now.comics.map { it.name })
+        assertEquals(List(4) { Looking.Done }, listOf(now.booksAre, now.authorsAre, now.bookSeriesAre, now.comicsAre))
     }
 
     @Test fun `typing on starts over, and only the last words are asked for`() {
@@ -88,26 +95,27 @@ class SearchModelTest {
     @Test fun `the answer to older words is dropped`() {
         val older = CompletableDeferred<Unit>()
         service.before = { if ("emma" in it) older.await() }
-        model.look("emma", SearchScope.All)
+        model.look("emma", SearchScope.Top)
         main.after(700)
-        model.look("circe", SearchScope.All)
+        model.look("circe", SearchScope.Top)
         older.complete(Unit)
         main.after(700)
         assertEquals(listOf("All of circe"), titles)
         assertEquals(listOf("Author of circe"), now.authors.map { it.name })
-        assertEquals(listOf("Comic of circe"), now.series.map { it.name })
+        assertEquals(listOf("Comic of circe"), now.comics.map { it.name })
     }
 
-    @Test fun `books stay until there are new ones, authors and comics of other words don't`() {
-        model.look("emma", SearchScope.All)
+    @Test fun `books that still fit stay until there are new ones, authors, series and comics don't`() {
+        service.found = { listOf(FoundBook("Emmaline"), FoundBook("Emma")) }
+        model.look("emma", SearchScope.Top)
         main.after(700)
         val slow = CompletableDeferred<Unit>()
         service.before = { slow.await() }
-        model.look("emmal", SearchScope.All)
+        model.look("emmal", SearchScope.Top)
         main.after(700)
-        assertEquals(listOf("All of emma"), titles)
+        assertEquals(listOf("Emmaline"), titles)
         assertEquals(Looking.Loading, now.booksAre)
-        assertTrue(now.authors.isEmpty() && now.series.isEmpty())
+        assertTrue(now.authors.isEmpty() && now.comics.isEmpty() && now.bookSeries.isEmpty())
     }
 
     @Test fun `when the catalogs find nothing at once, the old books go`() {
@@ -123,7 +131,7 @@ class SearchModelTest {
 
     @Test fun `one that doesn't answer leaves the rest, and says why`() {
         service.before = { if (it.startsWith("searchComics")) throw BackendError(429, "website", "", forReader = "Comic search is busy. Try again in a minute.") }
-        model.look("saga", SearchScope.All)
+        model.look("saga", SearchScope.Top)
         main.after(700)
         assertEquals(listOf("All of saga"), titles)
         assertEquals(Looking.Failed, now.comicsAre)
@@ -133,6 +141,20 @@ class SearchModelTest {
         main.after(700)
         assertEquals("Its own page asks again", Looking.Done, now.comicsAre)
         assertEquals(1, service.asked.count { it == "searchBooks saga" })
+    }
+
+    @Test fun `series that didn't come are asked for again on their own page only`() {
+        service.before = { if (it.startsWith("searchSeries")) throw BackendError(503, "website", "") }
+        model.look("dune", SearchScope.Top)
+        main.after(700)
+        assertEquals(Looking.Failed, now.bookSeriesAre)
+        service.before = {}
+        model.again()
+        main.after(700)
+        assertEquals(1, service.asked.count { it == "searchSeries dune" })
+        model.look("dune", SearchScope.Series)
+        main.after(500)
+        assertEquals(listOf("Series of dune") to Looking.Done, now.bookSeries.map { it.name } to now.bookSeriesAre)
     }
 
     @Test fun `books fail only when the whole answer does`() {
@@ -167,15 +189,18 @@ class SearchModelTest {
     }
 
     @Test fun `each is asked for only where it shows, from as many letters as it takes`() {
-        model.look("s", SearchScope.All)
+        model.look("s", SearchScope.Top)
         main.after(1_000)
         assertEquals(emptyList<String>(), service.asked)
-        model.look("sa", SearchScope.All)
+        model.look("sa", SearchScope.Top)
         main.after(1_000)
         assertEquals(listOf("searchBooks sa quick", "searchBooks sa"), service.asked)
         model.look("sa", SearchScope.Authors)
         main.after(1_000)
         assertEquals(Looking.Idle, now.authorsAre)
+        model.look("sa", SearchScope.Series)
+        main.after(1_000)
+        assertEquals(Looking.Idle, now.bookSeriesAre)
         model.look("sa", SearchScope.Comics)
         main.after(1_000)
         assertEquals("searchComics sa", service.asked.last())
@@ -185,9 +210,9 @@ class SearchModelTest {
     }
 
     @Test fun `an empty box shows nothing found`() {
-        model.look("emma", SearchScope.All)
+        model.look("emma", SearchScope.Top)
         main.after(700)
-        model.look("", SearchScope.All)
+        model.look("", SearchScope.Top)
         assertEquals(FoundNow(), now)
     }
 

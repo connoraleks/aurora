@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** From an empty library to one with books: one found by its name, and those of another app. */
+/** From an empty library to one with books: one found by its name, those of another app, and a series. */
 @RunWith(AndroidJUnit4::class)
 class FindPathTest : PhoneTest() {
     private val reader = reader("finding")
@@ -32,7 +32,6 @@ class FindPathTest : PhoneTest() {
         phone.tap("Library")
         phone.reaches(By.desc("The Salt Road by Idris Okonjo, 0%"))
         phone.tap(By.desc("Search"))
-        phone.tap("All") // It still looks for books only.
         phone.fill("Search", "goodreads")
         phone.tap("Import from Goodreads and more")
         withExport {
@@ -52,6 +51,16 @@ class FindPathTest : PhoneTest() {
         phone.reaches(By.text("3 books, 1 read"))
         for (book in listOf("The Salt Road by Idris Okonjo, 0%", "The Winter Ferry by Lena Aalto, 4 stars", "Letters to Nobody by Tomas Reyes")) phone.reaches(By.desc(book))
         assertEquals("2026-03-14", copy(reader, "The Winter Ferry").getString("finished_on"))
+
+        // A whole series at once, from its page.
+        phone.tap(By.desc("Search"))
+        phone.fill("Search", "harbor")
+        phone.tap("The Harbor Books")
+        phone.sees("Series · Ada Whitcombe")
+        phone.tap("Add all 3 books")
+        phone.reaches(By.text("3 books · 3 in your library"))
+        phone.reaches(By.text("3. Lamplight"))
+        for (book in listOf("Tidewater", "The Low Bridge", "Lamplight")) assertEquals("want_to_read", copy(reader, book).getString("status"))
     }
 
     /** What Goodreads gives you, in Downloads for as long as [work] takes. */

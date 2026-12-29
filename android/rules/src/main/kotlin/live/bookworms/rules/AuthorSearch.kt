@@ -14,6 +14,8 @@ data class Author(
     val topWork: String? = null,
     /** May have no picture behind it: initials show then. */
     val photoUrl: String? = null,
+    /** How many of the catalog's readers have their books: tells a known author from a namesake. */
+    val reads: Int? = null,
     val libraryCount: Int = 0,
 )
 
