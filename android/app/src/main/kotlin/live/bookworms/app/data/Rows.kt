@@ -2,8 +2,12 @@ package live.bookworms.app.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import live.bookworms.rules.AuthorCopy
+import live.bookworms.rules.Genres
 import live.bookworms.rules.SeriesSource
+import live.bookworms.rules.ShelfBook
 import live.bookworms.rules.TitleSeries
 
 /** A copy in your library, as the database sends it (Reads.MY_SHELF_COLUMNS). */
@@ -34,6 +38,9 @@ data class ShelfRow(
     @SerialName("own_series_position") val ownSeriesPosition: Double? = null,
     @SerialName("own_genre") val ownGenre: String? = null,
     @SerialName("last_active_at") val lastActiveAt: String? = null,
+    /** Where you put it on its status' or year's shelf, and on the one Read shelf. 0 is nowhere. */
+    @SerialName("library_position") val libraryPlace: Int = 0,
+    @SerialName("read_position") val readPlace: Int = 0,
 ) {
     @Serializable
     data class Book(
@@ -50,7 +57,16 @@ data class ShelfRow(
         val isbn13: String? = null,
         @SerialName("comic_kind") val comicKind: String? = null,
         val subjects: List<String> = emptyList(),
-    )
+        /** The catalog's number for its series, which comes as text or as a number. */
+        @SerialName("hardcover_series_id") val series: JsonPrimitive? = null,
+        /** When its genres were looked up. */
+        @SerialName("subjects_checked_at") val subjectsCheckedAt: String? = null,
+    ) {
+        val seriesId: String? get() = series?.contentOrNull
+
+        /** Nobody asked the catalog what genre it is. A comic has one without asking. */
+        val needsGenre: Boolean get() = comicKind == null && subjectsCheckedAt == null && subjects.isEmpty()
+    }
 
     val bookId: String get() = book.id
 
@@ -60,6 +76,11 @@ data class ShelfRow(
     /** What it knows about its series. [named] is the one it's named after, by [live.bookworms.rules.Series.byTitle]. */
     fun seriesSource(named: TitleSeries? = null) =
         SeriesSource(book.title, book.subtitle, book.authors, book.seriesName, book.seriesPosition, book.seriesCount, ownSeriesName, ownSeriesPosition, named)
+
+    /** This copy as its shelf in the Library sorts it. */
+    fun shelfBook(named: TitleSeries? = null) = ShelfBook(
+        id, status, updatedAt, finishedOn, seriesSource(named), rating, percent, libraryPlace, readPlace, book.comicKind, Genres.of(ownGenre, book.subjects, book.comicKind),
+    )
 
     /** This copy as an author's and a series' page sort it. */
     fun authorCopy() = AuthorCopy(id, status, rating, bookId, coverUrl, totalPages ?: book.pageCount, book.publishedYear, seriesSource())

@@ -11,6 +11,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -43,24 +44,27 @@ internal class Website(private val door: SupabaseDoor, engine: HttpClientEngine,
 
     /** Null when the website says there's no such thing. */
     suspend fun find(path: String, vararg query: Pair<String, String>): JsonElement? = try {
-        ask(HttpMethod.Get, path, query)
+        ask(HttpMethod.Get, path, query).json()
     } catch (e: BackendError) {
         if (e.status == 404) null else throw e
     }
 
     /** [within] is how long an answer is worth waiting for, when that isn't the usual minute. */
-    suspend fun get(path: String, vararg query: Pair<String, String>, within: Duration? = null): JsonElement = ask(HttpMethod.Get, path, query, within = within)
+    suspend fun get(path: String, vararg query: Pair<String, String>, within: Duration? = null): JsonElement = ask(HttpMethod.Get, path, query, within = within).json()
+
+    /** A file, as it is. */
+    suspend fun file(path: String): ByteArray = ask(HttpMethod.Get, path, emptyArray()).let { door.asked { it.bodyAsBytes() } }
 
     suspend fun post(path: String, body: JsonObject, within: Duration? = null): JsonElement =
-        ask(HttpMethod.Post, path, emptyArray(), body.toString().encodeToByteArray(), ContentType.Application.Json, within)
+        ask(HttpMethod.Post, path, emptyArray(), body.toString().encodeToByteArray(), ContentType.Application.Json, within).json()
 
     /** A file, as it is. */
     suspend fun post(path: String, file: ByteArray, vararg query: Pair<String, String>, within: Duration? = null): JsonElement =
-        ask(HttpMethod.Post, path, query, file, ContentType.Application.OctetStream, within)
+        ask(HttpMethod.Post, path, query, file, ContentType.Application.OctetStream, within).json()
 
     private suspend fun ask(
         method: HttpMethod, path: String, query: Array<out Pair<String, String>>, body: ByteArray? = null, type: ContentType? = null, within: Duration? = null,
-    ): JsonElement = door.signedIn {
+    ): HttpResponse = door.signedIn {
         suspend fun once() = client.request("${BuildConfig.WEBSITE}/api/v1/$path") {
             this.method = method
             query.forEach { (name, value) -> parameter(name, value) }
@@ -76,8 +80,10 @@ internal class Website(private val door: SupabaseDoor, engine: HttpClientEngine,
             answer = once()
         }
         if (!answer.status.isSuccess()) throw refused(answer)
-        door.json.parseToJsonElement(answer.bodyAsText())
+        answer
     }
+
+    private suspend fun HttpResponse.json(): JsonElement = door.asked { door.json.parseToJsonElement(bodyAsText()) }
 
     private fun token() = door.client.auth.currentAccessTokenOrNull() ?: throw BackendError(null, "no_session", "The sign-in couldn't be renewed yet")
 

@@ -18,6 +18,7 @@ import live.bookworms.rules.Dismissal
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.GetACopy
 import live.bookworms.rules.HeardFrom
+import live.bookworms.rules.MissingBook
 import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.Suggestion
@@ -566,5 +567,82 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("resolveCheck $id $keep")
         imports = imports.copy(checks = imports.checks.filter { it.id != id })
         after("resolveCheck $id")
+    }
+
+    // Your library as a whole
+
+    var tags = mapOf<String, List<String>>()
+
+    /** The catalog's books of a series and its key, by the series' number. */
+    var inSeries = mapOf<String, Pair<String, List<MissingBook>>>()
+
+    /** What each turn of looking for genres answers. */
+    var genreFills = ArrayDeque<GenreFill>()
+    var file = byteArrayOf()
+
+    override suspend fun tags(): Map<String, List<String>> {
+        ask("tags")
+        return tags
+    }
+
+    override suspend fun addTag(shelfId: String, tag: String) {
+        ask("addTag $shelfId $tag")
+        tags = tags + (shelfId to tags[shelfId].orEmpty() + tag)
+        after("addTag $shelfId")
+    }
+
+    override suspend fun removeTag(shelfId: String, tag: String) {
+        ask("removeTag $shelfId $tag")
+        tags = tags + (shelfId to tags[shelfId].orEmpty() - tag)
+        after("removeTag $shelfId")
+    }
+
+    override suspend fun booksOfSeries(seriesIds: List<String>): Map<String, List<MissingBook>> {
+        ask("booksOfSeries ${seriesIds.sorted().joinToString()}")
+        return seriesIds.mapNotNull(inSeries::get).toMap()
+    }
+
+    override suspend fun findGenres(): GenreFill {
+        ask("findGenres")
+        return genreFills.removeFirst()
+    }
+
+    /** How many books move before the connection is lost. */
+    var movesUntil = Int.MAX_VALUE
+
+    override suspend fun moveBooks(shelfIds: List<String>, status: String): Moves {
+        ask("moveBooks ${shelfIds.joinToString(",")} $status")
+        val done = shelfIds.take(movesUntil).mapNotNull { id ->
+            books.find { it.id == id }?.let { before ->
+                change(id) { it.copy(status = status, finishedOn = null, percent = if (status == "finished") 100.0 else it.percent) }
+                MovedBook(id, Json.encodeToJsonElement(before))
+            }
+        }
+        if (done.isEmpty()) throw BackendError(404, BackendError.GONE, "None of these copies is there")
+        after("moveBooks")
+        return Moves(done, if (shelfIds.size > movesUntil) BackendError(null, "offline", "No answer") else null)
+    }
+
+    override suspend fun undoMoves(moves: List<MovedBook>) {
+        ask("undoMoves ${moves.joinToString(",") { it.id }}")
+        for (move in moves.reversed()) books = books.map { if (it.id == move.id) Json.decodeFromJsonElement<ShelfRow>(move.point) else it }
+        after("undoMoves")
+    }
+
+    override suspend fun setFormat(shelfIds: List<String>, format: String?) {
+        ask("setFormat ${shelfIds.joinToString(",")} $format")
+        books = books.map { if (it.id in shelfIds) it.copy(format = format, updatedAt = now) else it }
+        after("setFormat")
+    }
+
+    override suspend fun removeCopies(shelfIds: List<String>) {
+        ask("removeCopies ${shelfIds.joinToString(",")}")
+        books = books.filter { it.id !in shelfIds }
+        after("removeCopies")
+    }
+
+    override suspend fun goodreadsFile(): ByteArray {
+        ask("goodreadsFile")
+        return file
     }
 }
