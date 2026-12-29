@@ -126,8 +126,7 @@ struct MeetingsView: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
+            .readableColumn(WideLayout.underTitleWidth)
         }
         .ambientBackground()
         .scrollContentBackground(.hidden)
@@ -195,8 +194,7 @@ struct MeetingDetailView: View {
                 content(meeting)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 32)
-                    .frame(maxWidth: 720)
-                    .frame(maxWidth: .infinity)
+                    .readableColumn(WideLayout.underTitleWidth)
             } else if loaded {
                 ContentUnavailableView("Meeting not found", systemImage: "calendar", description: Text("It may have been canceled.").foregroundStyle(Theme.secondaryText))
                     .padding(.top, 60)

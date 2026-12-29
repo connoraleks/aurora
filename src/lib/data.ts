@@ -17,6 +17,7 @@ import { parseProfileBookcase, type ProfileBookcase } from "@/domain/profile-boo
 import { parseShelfLook, type ShelfLook } from "@/domain/shelf-look";
 import { parsePortrait, type ReaderPortrait } from "@/domain/reader-portrait";
 import { parseBookplate, type Bookplate } from "@/domain/bookplate";
+import type { OpenRound } from "@/domain/club-hub";
 import type { ClubLook } from "@/domain/club-look";
 import { loadClubLook } from "@/lib/club-look";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_LOG_FRESH_SECONDS, type PresenceVia } from "@/domain/social";
@@ -50,6 +51,7 @@ import {
   REPORTED_COMMENT_COLUMNS,
   REPORT_COLUMNS,
   ROUND_COLUMNS,
+  ROUND_TURN_COLUMNS,
   SERIES_BOOK_COLUMNS,
   SHELF_BOOK_COLUMNS,
   SHELF_COPY_COLUMNS,
@@ -960,6 +962,24 @@ export async function getRounds(clubId: string): Promise<RoundRow[]> {
     .limit(20);
   if (error) throw error;
   return (data ?? []) as RoundRow[];
+}
+
+/** The round open in a club, with your ballot and nominations in it: the Vote tile. */
+export async function getOpenRound(clubId: string): Promise<OpenRound | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("book_rounds")
+    .select(ROUND_TURN_COLUMNS)
+    .eq("club_id", clubId)
+    .neq("status", "closed")
+    .eq("nominations.nominated_by", viewer.id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data as OpenRound | null;
 }
 
 /** What's in a round (one of getRounds): its books, your ballot, and the count once it's closed. */

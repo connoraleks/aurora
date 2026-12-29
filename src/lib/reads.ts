@@ -166,6 +166,9 @@ export const COMMENT_COLUMNS =
 /** A round of voting on a club's next book. */
 export const ROUND_COLUMNS = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at";
 
+/** The Vote tile's read of the open round: its step, your ballot (the database shows you no other) and, narrowed to yours by the query, the nominations. */
+export const ROUND_TURN_COLUMNS = "status, ballots:round_ballots(user_id), nominations:round_nominations(from_overlap)";
+
 /** A round that is open for votes, with its club's name: the nudge in Discover. */
 export const OPEN_ROUND_COLUMNS = "id, club_id, title, club:clubs!inner(name)";
 

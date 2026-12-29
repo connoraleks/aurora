@@ -43,8 +43,7 @@ struct AuthorView: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
+            .readableColumn(WideLayout.underTitleWidth)
         }
         .ambientBackground()
         .scrollContentBackground(.hidden)

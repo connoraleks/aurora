@@ -50,6 +50,10 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Log progress"].waitForNonExistence(timeout: 20), "the log sheet stayed open")
         // Page 161 of 384 and twenty more.
         XCTAssertTrue(text("47%").waitForExistence(timeout: 20), "the book page doesn't show the new place")
+        // Half way in, nothing is finished and there's nothing to take back.
+        XCTAssertFalse(text("Finished. Nice one!").exists, "an ordinary log says the book is finished")
+        XCTAssertFalse(text("Undo").exists, "an ordinary log offers an Undo")
+        keepPicture("log-pages")
     }
 
     func testTakeBackABookFinishedByMistake() {
@@ -378,6 +382,34 @@ final class ClickThroughTests: XCTestCase {
         name.typeText("Far future")
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(text("Added 2 books to Far future").waitForExistence(timeout: 20), "the picked books didn't go on the new shelf")
+    }
+
+    func testMoveSeveralBooksAndUndo() {
+        open("library")
+        func section(_ name: String, _ count: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", name, count)).firstMatch
+        }
+        XCTAssertTrue(section("Reading now", "2 books").waitForExistence(timeout: 40))
+        app.buttons["Filter and view"].firstMatch.tap()
+        let select = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Select books")).firstMatch
+        reach(select)
+        select.tap()
+        XCTAssertTrue(app.navigationBars["Select books"].waitForExistence(timeout: 20))
+        for title in ["The Lantern Keeper", "The Glass Orchard"] {
+            let book = app.button(title)
+            reach(book)
+            book.tap()
+        }
+        XCTAssertTrue(app.navigationBars["2 selected"].waitForExistence(timeout: 20))
+        app.button("Move to").tap()
+        let didnt = app.button("Didn't finish")
+        XCTAssertTrue(didnt.waitForExistence(timeout: 20))
+        didnt.tap()
+        XCTAssertTrue(text("Moved 2 books to Didn't finish").waitForExistence(timeout: 20), "the books weren't moved")
+        XCTAssertTrue(section("Reading now", "2 books").waitForNonExistence(timeout: 20), "they still say Reading now")
+        keepPicture("select-moved")
+        tapUndo()
+        XCTAssertTrue(section("Reading now", "2 books").waitForExistence(timeout: 20), "Undo didn't put them back")
     }
 
     func testSetHowSeveralBooksWereRead() {
@@ -925,6 +957,7 @@ final class ClickThroughTests: XCTestCase {
         open("club")
         let vote = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Vote, ")).firstMatch
         reach(vote)
+        XCTAssertTrue(vote.label.contains("Your turn"), "the tile doesn't ask for a vote: \(vote.label)")
         vote.tap()
         let up = app.buttons["Move Salt and Starlight up"].firstMatch
         reach(up)
@@ -950,6 +983,11 @@ final class ClickThroughTests: XCTestCase {
         cast.tap()
         XCTAssertTrue(text("Vote saved.").waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Update my vote"].waitForExistence(timeout: 20))
+        // The club has your vote, so its page stops asking.
+        goBack()
+        let voted = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT label CONTAINS %@", "Vote, ", "Your turn")).firstMatch
+        XCTAssertTrue(voted.waitForExistence(timeout: 20), "the tile still asks for a vote")
+        keepPicture("club-voted")
     }
 
     func testTakeBackADeclinedClubInvite() {

@@ -24,7 +24,7 @@ test("with a shelf open, add your own books and new ones to it from there", asyn
   const search = box.getByLabel("Search for books to add to Winter Reading");
   await expect(search).toBeFocused();
 
-  // One of your own, before typing anything. A second tap takes it off again.
+  // One of your own, loaded as it opens, before typing anything. A second tap takes it off again.
   await box.getByRole("button", { name: "Add The Lantern Keeper" }).click();
   const added = box.getByRole("button", { name: "Added. Take The Lantern Keeper off this shelf" });
   await expect(added).toBeVisible();

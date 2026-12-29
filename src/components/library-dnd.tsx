@@ -13,11 +13,13 @@ import {
   setFormatAction,
   stackBooksAction,
   toggleShelfBookAction,
+  undoMovesAction,
   unstackBooksAction,
 } from "@/app/(app)/shelf/actions";
 import { dropIntent, sectionDrop, type BookcaseStatus, type DropIntent, type SectionDrop } from "@/domain/bookcase";
 import { localToday } from "@/domain/days";
 import { FORMATS, LABELS } from "@/domain/settings";
+import { MOVE_AT_ONCE, type MovedBook } from "@/domain/shelve";
 import { cn } from "@/lib/cn";
 import { sectionOutline, useKeepsakeDrop } from "./keepsake-dnd";
 import { useOrderChoice, type OrderChoice } from "./my-order";
@@ -536,6 +538,18 @@ export function StackDropTarget({
   );
 }
 
+/** Undo for books moved to another status: each goes back where it stood, last moved first. */
+function undoMoves(moves: MovedBook[]): Note["act"] {
+  return {
+    label: "Undo",
+    run: async () => {
+      let ok = true;
+      for (let end = moves.length; ok && end > 0; end -= MOVE_AT_ONCE) ({ ok } = await undoMovesAction(moves.slice(Math.max(0, end - MOVE_AT_ONCE), end)));
+      if (!ok) showNote({ text: "Couldn't undo that. Try again.", problem: true });
+    },
+  };
+}
+
 /** Undo for a format set on several books: each goes back to the one it had. */
 function undoFormat(was: Record<string, string[]>): Note["act"] {
   return {
@@ -562,11 +576,12 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
   const count = ids.length;
   const n = `${count} ${count === 1 ? "book" : "books"}`;
 
-  function run(action: (fd: FormData) => Promise<{ ok: boolean }>, fields: Record<string, string>, done: string) {
+  /** `undo`: what the action answered with, turned into the note's Undo. */
+  function run<T extends { ok: boolean }>(action: (fd: FormData) => Promise<T>, fields: Record<string, string>, done: string, undo?: (saved: T) => Note["act"]) {
     start(async () => {
-      const { ok } = await action(form({ entryIds: JSON.stringify(ids), ...fields }));
-      showNote(ok ? { text: done } : { text: "Something went wrong. Try again.", problem: true });
-      if (ok) lib.setSelecting(false);
+      const saved = await action(form({ entryIds: JSON.stringify(ids), ...fields }));
+      showNote(saved.ok ? { text: done, act: undo?.(saved) } : { text: "Something went wrong. Try again.", problem: true });
+      if (saved.ok) lib.setSelecting(false);
     });
   }
 
@@ -584,7 +599,7 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
         onChange={(e) => {
           const status = e.target.value;
           const label = STATUSES.find(([s]) => s === status)?.[1] ?? status;
-          if (status) run(moveBooksAction, { status }, `Moved ${n} to ${label}`);
+          if (status) run(moveBooksAction, { status }, `Moved ${n} to ${label}`, ({ moves }) => undoMoves(moves));
         }}
       >
         <option value="">Move to…</option>
@@ -751,10 +766,10 @@ export function SectionDropTarget({
         if (action.kind === "pick_date") return lib.pickDate(book, action.suggested);
         const status = action.kind === "status" ? action.status : "finished";
         start(async () => {
-          const { ok } = await moveBooksAction(form({ entryIds: JSON.stringify([book.entryId]), status }));
+          const { ok, moves } = await moveBooksAction(form({ entryIds: JSON.stringify([book.entryId]), status }));
           showNote(
             ok
-              ? { text: `Moved to ${action.kind === "status" ? SECTION_LABEL[status] : title}` }
+              ? { text: `Moved to ${action.kind === "status" ? SECTION_LABEL[status] : title}`, act: undoMoves(moves) }
               : { text: "Couldn't move that book. Try again.", problem: true },
           );
         });
@@ -779,12 +794,12 @@ function FinishDateDialog({
   const [pending, start] = useTransition();
   const save = (finishedOn: string) =>
     start(async () => {
-      const { ok } = await moveBooksAction(
+      const { ok, moves } = await moveBooksAction(
         form({ entryIds: JSON.stringify([book.entryId]), status: "finished", finishedOn }),
       );
       showNote(
         ok
-          ? { text: finishedOn ? `Moved to Read in ${finishedOn.slice(0, 4)}` : "Moved to Read, date unknown" }
+          ? { text: finishedOn ? `Moved to Read in ${finishedOn.slice(0, 4)}` : "Moved to Read, date unknown", act: undoMoves(moves) }
           : { text: "Couldn't save. Try again.", problem: true },
       );
       onClose();

@@ -28,10 +28,26 @@ enum ClubHub {
         return "\(minePart) · \(leaderPart)"
     }
 
-    /// The Vote tile. `open`: there is something to do there, so the tile has a badge.
-    static func vote(status: String?) -> (line: String, open: Bool) {
-        guard let status else { return ("None open", false) }
-        return (status == "voting" ? "Voting is open" : "Nominations open", true)
+    /// A club's open round, with the reader's part in it.
+    struct Round: Decodable {
+        struct Ballot: Decodable {}
+        struct Nomination: Decodable {
+            /// From the wishlists, so not a book the reader put forward.
+            let fromOverlap: Bool?
+            enum CodingKeys: String, CodingKey { case fromOverlap = "from_overlap" }
+        }
+
+        let status: String
+        /// Their ballots in it: one, or none yet.
+        var ballots: [Ballot] = []
+        var nominations: [Nomination] = []
+    }
+
+    /// The Vote tile. `yourTurn`: you haven't voted, or put a book forward, yet, so the tile has a badge.
+    static func vote(_ round: Round?) -> (line: String, yourTurn: Bool) {
+        guard let round else { return ("None open", false) }
+        if round.status == "voting" { return ("Voting is open", round.ballots.isEmpty) }
+        return ("Nominations open", round.nominations.allSatisfy { $0.fromOverlap == true })
     }
 
     static func polls(open: Int) -> String { open > 0 ? "\(open) open" : "None open" }

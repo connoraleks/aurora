@@ -484,6 +484,17 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, point.map { json($0) } ?? Data("null".utf8), [:])
             }
+            // Several books moved at once, and that taken back.
+            if name == "move_books" {
+                let moves = lock.withLock { ShowcaseFixtures.moveBooks(params, store: &store) }
+                log("RPC \(name) -> \(moves.count)")
+                return (200, json(moves), [:])
+            }
+            if name == "undo_move_books" {
+                lock.withLock { ShowcaseFixtures.undoMoves(params, store: &store) }
+                log("RPC \(name) ok")
+                return (200, Data("null".utf8), [:])
+            }
             // Answers that can be taken back: a club invite and a friend asking for a book.
             if let value = lock.withLock({ ShowcaseFixtures.answer(name, params: params, store: &store) }) {
                 log("RPC \(name) ok")
@@ -519,6 +530,7 @@ enum ShowcaseRouter {
                 return write(table: table, method: method, items: items, body: body, wantsObject: wantsObject)
             }
             var rows = query(table: table, items: items)
+            if table == "book_rounds", select.contains("ballots:") { rows = lock.withLock { rows.map { ShowcaseFixtures.withMyPart($0, store: store) } } }
             if table == "comments" { rows = lock.withLock { ShowcasePassages.readable(rows, store: store) } }
             if Showcase.homeState.contains("noclubs"), table == "club_memberships" { rows = [] }
             if Showcase.homeState.contains("onebook"), table == "user_books" {

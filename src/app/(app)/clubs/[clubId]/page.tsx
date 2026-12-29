@@ -47,7 +47,7 @@ import {
   getMembersProgress,
   getMyProfile,
   getPolls,
-  getRounds,
+  getOpenRound,
   getWishlistOverlap,
 } from "@/lib/data";
 import { getClubDiscussionUnread, markSeen } from "@/lib/notifications";
@@ -78,12 +78,12 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const current = club.currentBooks.find((cb) => cb.status === "current");
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
-  const [viewer, progress, polls, rounds, overlaps, wishlists, room, roomLook, superlatives, openReports, quests, finished, unread, goal, chat, me, timeZone, library] =
+  const [viewer, progress, polls, openRound, overlaps, wishlists, room, roomLook, superlatives, openReports, quests, finished, unread, goal, chat, me, timeZone, library] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
       getPolls(club.id, 5),
-      getRounds(club.id),
+      getOpenRound(club.id),
       getWishlistOverlap(club.id),
       getClubWishlists(club.id),
       getViewerTimeZone().then((tz) => getClubRoom(club.id, tz)),
@@ -123,7 +123,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   // New comments on a finished book light the line to the Books page; the current book's show on Discussion.
   const pastUnread = finished.reduce((n, cb) => n + (unread[cb.id] ?? 0), 0);
   const books = roomShelf(current?.book ?? null, { shared: room?.shared ?? [], upNext: upNext.map((cb) => cb.book), finished: finished.map((cb) => cb.book) });
-  const vote = voteStatus(rounds.find((r) => r.status !== "closed"));
+  const vote = voteStatus(openRound);
   const next = club.meetings[0];
   const booksTile: RoomTile = { href: `${base}/books`, title: "Books", icon: "books", status: booksStatus(upNext[0]?.book.title ?? null, finished.length) };
 
@@ -138,7 +138,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           badge: chat.unread && !chat.muted ? { text: upTo99(chat.unread), label: `${upTo99(chat.unread)} new` } : null,
         }
       : booksTile,
-    { href: `${base}/vote`, title: "Vote", icon: "vote", status: vote.line, badge: vote.open ? { text: "1", label: "" } : null },
+    { href: `${base}/vote`, title: "Vote", icon: "vote", status: vote.line, badge: vote.yourTurn ? { text: "1", label: "Your turn" } : null },
     { href: `${base}/library`, title: "Library", icon: "library", status: libraryStatus(library.count) },
     { href: `${base}/meetings`, title: "Meetings", icon: "meetings", status: meetingsStatus(next) },
     { href: `${base}/wishlists`, title: "Wishlists", icon: "wishlists", status: wishlistStatus(overlaps.length, wishlists.length) },

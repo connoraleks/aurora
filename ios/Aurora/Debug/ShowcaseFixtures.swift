@@ -1693,6 +1693,34 @@ enum ShowcaseFixtures {
         return nil
     }
 
+    /// move_books: each of your books to a status, answered with how it stood.
+    static func moveBooks(_ params: [String: Any], store: inout [String: [[String: Any]]]) -> [[String: Any]] {
+        let status = params["p_status"] as? String ?? "reading"
+        return (params["p_user_books"] as? [String] ?? []).compactMap { entry -> [String: Any]? in
+            guard let point = shelfUndo("shelf_undo_point", params: ["p_user_book": entry], store: &store) else { return nil }
+            var change: [String: Any] = ["status": status, "updated_at": ago(minutes: 0)]
+            if status == "finished" || status == "want_to_read" { change["finished_on"] = NSNull() }
+            _ = shelfUndo("undo_shelf_move", params: ["p_user_book": entry, "p_point": change], store: &store)
+            return ["id": entry, "point": point]
+        }
+    }
+
+    /// undo_move_books: last moved, first back.
+    static func undoMoves(_ params: [String: Any], store: inout [String: [[String: Any]]]) {
+        for move in (params["p_moves"] as? [[String: Any]] ?? []).reversed() {
+            _ = shelfUndo("undo_shelf_move", params: ["p_user_book": move["id"] ?? "", "p_point": move["point"] ?? [String: Any]()], store: &store)
+        }
+    }
+
+    /// A round with your ballot and your own nominations inside it, as the club page asks for it.
+    static func withMyPart(_ round: [String: Any], store: [String: [[String: Any]]]) -> [String: Any] {
+        func inside(_ table: String) -> [[String: Any]] { (store[table] ?? []).filter { ($0["round_id"] as? String)?.lowercased() == (round["id"] as? String)?.lowercased() } }
+        return round.merging([
+            "ballots": inside("round_ballots"),
+            "nominations": inside("round_nominations").filter { $0["nominated_by"] as? String == s(me) },
+        ]) { _, new in new }
+    }
+
     /// start_, pause_ and resume_reading_timer, on the one row of `reading_timers`.
     static func timer(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) {
         if name == "start_reading_timer" {
