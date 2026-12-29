@@ -8,6 +8,7 @@ import {
   openVotingQuestion,
   votedLine,
   pointsLine,
+  tieLine,
   winnerIsNews,
   winnerLine,
   winnerTitle,
@@ -104,6 +105,21 @@ it("names the winner by where it is, and counts its points", () => {
   expect(pointsLine(13, 3)).toBe("13 points, 3 first places");
   expect(pointsLine(1, 1)).toBe("1 point, 1 first place");
   expect(pointsLine(7, 0)).toBe("7 points");
+});
+
+it("says what decided a tie, and nothing without one", () => {
+  const book = (title: string, points: number, lowest: number, firsts: number) => ({ title, points, lowest, firsts });
+  expect(tieLine([book("Dune", 6, 2, 0), book("Stoner", 6, 3, 1), book("Emma", 5, 2, 1)])).toBe(
+    "Dune and Stoner tied on points. Dune won because nobody ranked it lower than 2nd.",
+  );
+  expect(tieLine([book("Dune", 6, 3, 2), book("Stoner", 6, 3, 1)])).toBe("Dune and Stoner tied on points. Dune won with more 1st places.");
+  // A vote from before the lowest ranking counted.
+  expect(tieLine([book("Stoner", 6, 3, 1), book("Dune", 6, 2, 0)])).toBe("Stoner and Dune tied on points. Stoner won with more 1st places.");
+  expect(tieLine([book("Dune", 3, 2, 1), book("Stoner", 3, 2, 1)])).toBe("Dune and Stoner tied on points. Dune won because it was nominated first.");
+  expect(tieLine([book("Dune", 7, 2, 1), book("Stoner", 6, 2, 1), book("Emma", 6, 2, 0)])).toBeNull();
+  expect(tieLine([book("Dune", 0, 0, 0), book("Stoner", 0, 0, 0)])).toBeNull();
+  expect(tieLine([book("Dune", 1, 1, 1)])).toBeNull();
+  expect(tieLine([])).toBeNull();
 });
 
 it("shows the order kept on this device over the one sent", () => {

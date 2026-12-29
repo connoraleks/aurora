@@ -582,7 +582,8 @@ struct RoundResults: View {
 
     var body: some View {
         let byId = Dictionary(detail.nominations.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let results = detail.results.sorted { $0.points > $1.points }
+        // As the database orders them, which also settles a tie.
+        let results = detail.results
         let top = max(1, results.map(\.points).max() ?? 1)
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(results.enumerated()), id: \.element.nominationId) { i, r in
@@ -611,6 +612,11 @@ struct RoundResults: View {
                         .bookMenu(bookId: n.bookId, title: n.book.title, author: n.book.authors.first, coverURL: n.book.coverURL)
                     }
                 }
+            }
+            if let tie = BookVote.tieLine(results.map {
+                .init(title: byId[$0.nominationId]?.book.title ?? "", points: Int($0.points), lowest: $0.lowestPlace, firsts: $0.firstPlace)
+            }) {
+                Text(tie).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
             }
             if let first = results.first {
                 Text("\(first.ballots) \(first.ballots == 1 ? "ballot" : "ballots"). Ranked choice: with N books, a 1st place is worth N points, 2nd N−1, and so on.")

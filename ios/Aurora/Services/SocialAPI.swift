@@ -676,6 +676,8 @@ struct RoundResult: Decodable {
     let points: Double
     let firstPlace: Int
     let ballots: Int
+    /// The worst place a ballot gave it; left off a ballot is last on it.
+    let lowestPlace: Int
 
     enum CodingKeys: String, CodingKey {
         case nominationId = "nomination_id"
@@ -683,6 +685,7 @@ struct RoundResult: Decodable {
         case points
         case firstPlace = "first_place"
         case ballots
+        case lowestPlace = "lowest_place"
     }
 }
 

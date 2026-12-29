@@ -252,6 +252,35 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await expect(robin.getByRole("heading", { name: "Finished", exact: true })).toBeVisible();
 });
 
+test("a tied vote goes to the book nobody ranked last, and says so", async ({ reader }) => {
+  const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
+  const club = await startClub(robin, "Split Decision");
+  await joinByLink(robin, club, sage);
+  await robin.goto(`${club}/vote`);
+  await robin.getByRole("button", { name: "Open nominations" }).click();
+  for (const title of ["The Lantern Keeper", "The Salt Road"]) {
+    await robin.getByRole("link", { name: "Nominate a book" }).click();
+    await pickBook(robin, title, "Nominate");
+    await robin.waitForURL(`**${club}/vote**`);
+  }
+  await sage.goto(`${club}/vote`);
+  await sage.getByRole("link", { name: "Nominate a book" }).click();
+  await pickBook(sage, "The Time Machine", "Nominate");
+  await sage.waitForURL(`**${club}/vote**`);
+  await openVoting(robin);
+  // Each one's favorite is the other's last, so all three books get 4 points.
+  await tapInOrder(robin, "The Lantern Keeper", "The Time Machine", "The Salt Road");
+  await robin.getByRole("button", { name: "Cast my vote" }).click();
+  await expect(robin.getByRole("heading", { name: "Your vote is in" })).toBeVisible();
+  await sage.reload();
+  await tapInOrder(sage, "The Salt Road", "The Time Machine", "The Lantern Keeper");
+  await sage.getByRole("button", { name: "Cast my vote" }).click();
+  await expect(sage.getByRole("heading", { name: "Your vote is in" })).toBeVisible();
+  await robin.getByRole("button", { name: "Close voting" }).click();
+  await robin.getByRole("alertdialog", { name: /^Close voting/ }).getByRole("button", { name: "Close voting" }).click();
+  await expect(robin.getByText("The Time Machine and The Lantern Keeper tied on points. The Time Machine won because nobody ranked it lower than 2nd.")).toBeVisible();
+});
+
 test("a vote's winner waits until an admin starts it, and then everyone hears", async ({ reader }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
   const club = await startClub(robin, "Slow Finishers");
