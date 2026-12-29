@@ -11,7 +11,7 @@
 #   ios/scripts/release-testflight.sh --whats-new     # just draft an in-app "What's new" entry
 #   ios/scripts/release-testflight.sh --symbols <archive> # just send Sentry an archive's symbols
 #
-# The in-app "What's new" sheet (src/domain/whats-new.ts) shows a release only to builds made
+# The in-app "What's new" sheet (src/domain/whats-new/) shows a release only to builds made
 # after it went live, so each build gets AURORA_SOURCE_DATE (its commit's time) in Info.plist.
 # When merged PRs aren't covered by an entry yet, this prints a draft to trim and add.
 #
@@ -111,8 +111,9 @@ fi
 echo "==> What to Test:"; sed 's/^/    /' "$NOTES_FILE"
 
 # In-app "What's new": is there an entry for what merged since the newest one went live?
-WHATS_NEW_FILE="src/domain/whats-new.ts"
-LAST_LIVE="$(git -C "$REPO" show "$COMMIT:$WHATS_NEW_FILE" 2>/dev/null | sed -n 's/.*liveAt: "\(.*\)".*/\1/p' | head -1 || true)"
+WHATS_NEW_DIR="src/domain/whats-new"
+LIVE_TIMES="$(git -C "$REPO" grep -h 'liveAt: "' "$COMMIT" -- "$WHATS_NEW_DIR" 2>/dev/null | sed -n 's/.*liveAt: "\(.*\)".*/\1/p' | sort || true)"
+LAST_LIVE="$(tail -1 <<< "$LIVE_TIMES")"
 UNCOVERED="$(git -C "$REPO" log --first-parent --format='%H' ${LAST_LIVE:+--since="$LAST_LIVE"} "$COMMIT" | head -15 | while read -r c; do
   subject="$(git -C "$REPO" log -1 --format=%s "$c")"
   if [[ "$subject" =~ ^Merge\ pull\ request\ \#([0-9]+) ]]; then
@@ -122,25 +123,26 @@ UNCOVERED="$(git -C "$REPO" log --first-parent --format='%H' ${LAST_LIVE:+--sinc
   fi
 done || true)"
 if [ -n "$UNCOVERED" ]; then
-  echo "==> No in-app \"What's new\" entry covers these yet. If any are big, add a release at the"
-  echo "    top of WHATS_NEW in $WHATS_NEW_FILE (3-6 highlights; leave fixes out). Draft:"
-  echo "    {"
-  echo "      id: \"$(date -u +%Y-%m-%d)\","
+  echo "==> No in-app \"What's new\" entry covers these yet. If any are big, add a file for them:"
+  echo "    $WHATS_NEW_DIR/$(date -u +%Y-%m-%d)-<what it is about>.ts (3-6 highlights; leave fixes out). Draft:"
+  echo "    import type { WhatsNewEntry } from \"../whats-new\";"
+  echo
+  echo "    export default {"
   echo "      liveAt: \"$(TZ=UTC git -C "$REPO" log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$COMMIT")\","
   echo "      items: ["
   while IFS= read -r line; do
-    printf '        // %s\n        { title: "", how: "", icon: "star", action: { label: "", to: "home" } },\n' "$line"
+    printf '        // %s\n        { title: "", how: "", icon: "star", action: { label: "", to: "home" }, feature: "" },\n' "$line"
   done <<< "$UNCOVERED"
   echo "      ],"
-  echo "    },"
+  echo "    } satisfies WhatsNewEntry;"
 fi
 # An entry dated after this commit would never show in this build: the app only shows what
 # went live before its code was taken (AURORA_SOURCE_DATE below). That is a placeholder time
 # left in, so stop here rather than ship a build that hides its own features.
 BUILT_AT="$(TZ=UTC git -C "$REPO" log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$COMMIT")"
-AHEAD="$(git -C "$REPO" show "$COMMIT:$WHATS_NEW_FILE" 2>/dev/null | sed -n 's/.*liveAt: "\(.*\)".*/\1/p' | awk -v built="$BUILT_AT" '$0 > built' || true)"
+AHEAD="$(awk -v built="$BUILT_AT" '$0 > built' <<< "$LIVE_TIMES")"
 if [ -n "$AHEAD" ]; then
-  echo "==> $WHATS_NEW_FILE has entries dated after this commit ($BUILT_AT), so this build would never show them:"
+  echo "==> $WHATS_NEW_DIR has entries dated after this commit ($BUILT_AT), so this build would never show them:"
   echo "$AHEAD" | sed 's/^/      liveAt: /'
   echo "    Set each liveAt to when its pull request merged, merge that, and run this again."
   [ "$DRY_RUN" = 1 ] || [ "$WHATS_NEW_ONLY" = 1 ] || exit 1

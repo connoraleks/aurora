@@ -63,4 +63,22 @@ final class ColumnToolbarTests: XCTestCase {
         let fit = DuoTabRailLayout.fit(toolbarBottom: 386, railBottom: railBottomWithSearch, tabs: 4)
         XCTAssertLessThanOrEqual(fit.height(tabs: 4), railBottomWithSearch - 386 - DuoTabRailLayout.toolbarGap)
     }
+
+    /// The folded Duo with the keyboard up in a chat (Connor's 2026-12-29 screenshot): the rail starts
+    /// 368pt down and the keyboard 374pt, so it hides everything but an edge. The tabs make way.
+    func testTheKeyboardTakesTheRailsPlace() {
+        let top = railBottomWithSearch - DuoTabRailLayout.Fit.slim.height(tabs: 4)
+        XCTAssertEqual(top, 368)
+        XCTAssertTrue(DuoTabRailLayout.isCovered(top: top, foot: railBottom, keyboardTop: 374))
+        XCTAssertFalse(DuoTabRailLayout.isCovered(top: top, foot: railBottom, keyboardTop: nil))
+        // The slim bar that comes with a keyboard of your own reaches only Search.
+        XCTAssertFalse(DuoTabRailLayout.isCovered(top: top, foot: railBottom, keyboardTop: 678 - 69))
+    }
+
+    /// A keyboard on its way out is below the window, or has no frame when iOS fades it.
+    func testAKeyboardOnItsWayOutIsNone() {
+        XCTAssertEqual(KeyboardTop.find(CGRect(x: 0, y: 374, width: 466, height: 304), windowHeight: 678), 374)
+        XCTAssertNil(KeyboardTop.find(CGRect(x: 0, y: 678, width: 466, height: 304), windowHeight: 678))
+        XCTAssertNil(KeyboardTop.find(.zero, windowHeight: 678))
+    }
 }

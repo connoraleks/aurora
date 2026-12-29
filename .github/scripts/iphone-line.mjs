@@ -57,6 +57,14 @@ export function pick({ trusted, pointer = false, before, waiting }) {
 }
 
 /**
+ * What to start again when no Mac took a job: every job, since the first one picks the Mac. With
+ * parts of a click-through that already passed on GitHub's Macs, only the others, there again.
+ */
+export function startsAgain(jobs) {
+  return jobs.some((job) => job.labels.includes(GITHUBS) && job.conclusion === "success") ? "rerun-failed-jobs" : "rerun";
+}
+
+/**
  * What to do about each run. `checks` holds { run, job } of the newest runs, job being its Mac job.
  * `wasBusy` is whether our Mac was working at the last look: between two jobs it isn't for a moment.
  */
@@ -100,8 +108,9 @@ async function github(path, method = "GET") {
   return method === "GET" ? answer.json() : null;
 }
 
-const jobsOf = async (run, attempt = run.run_attempt) =>
-  macJob((await github(`/actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100`)).jobs);
+const allJobs = async (run, attempt = run.run_attempt) =>
+  (await github(`/actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100`)).jobs;
+const jobsOf = async (run, attempt) => macJob(await allJobs(run, attempt));
 
 const WORKFLOWS = ["ios.yml", "iphone-click.yml", "iphone-pictures.yml"];
 
@@ -139,8 +148,7 @@ async function again(run) {
     if ((await github(`/pulls/${number}`)).state !== "open")
       return console.log(`${run.id}: its pull request is closed.`);
   }
-  // Every job, not only the failed ones: the first one picks the Mac.
-  await github(`/actions/runs/${run.id}/rerun`, "POST");
+  await github(`/actions/runs/${run.id}/${startsAgain(await allJobs(run))}`, "POST");
   console.log(`${run.id} (${run.head_branch}): no Mac took it. Started again.`);
 }
 

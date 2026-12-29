@@ -1,12 +1,22 @@
 name: CI
 
+# What has to pass before a pull request merges, which it does by itself (AGENTS.md, "Merging").
+# main requires "check", the last job here, so a new test counts once it's in that job's `needs`.
+# The iPhone's are apart (ios.yml), since they wait for a Mac: main requires "iphone" and "touched".
 on:
   pull_request:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
-  check:
+  code:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -37,3 +47,26 @@ jobs:
       - run: git fetch --quiet --depth=1 origin '+refs/tags/testflight/*:refs/tags/testflight/*'
       - run: npm run test:db
       - run: npm run build
+
+  website:
+    uses: ./.github/workflows/click-through.yml
+
+  android:
+    uses: ./.github/workflows/android.yml
+
+  check:
+    needs: [code, website, android]
+    # Always: GitHub counts a skipped job as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Everything above passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'map_values(.result) | ., all(.[]; . == "success")' <<<"$RESULTS"
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+      - name: It still fits after what merged meanwhile
+        if: github.event_name == 'pull_request'
+        run: node scripts/merge-order.mjs

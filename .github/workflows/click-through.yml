@@ -2,18 +2,13 @@ name: Click-through
 
 # The website in a real browser against a throwaway Supabase, doing what readers do
 # (docs/click-through-tests.md). No secrets: every key here is the local Supabase's own.
+# ci.yml runs it on every pull request and on main.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: click-through-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
 
 jobs:
   website:

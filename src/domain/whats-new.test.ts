@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { WHATS_NEW, WHATS_NEW_ICONS, WHATS_NEW_TARGETS, popupFirst, popupOrder, releasesToShow, releasesFor, type WhatsNewRelease } from "./whats-new";
+import { WHATS_NEW_ICONS, WHATS_NEW_TARGETS, popupFirst, popupOrder, releasesFor, releasesFromFiles, releasesToShow, type WhatsNewRelease } from "./whats-new";
+import { WHATS_NEW } from "./whats-new-list";
 
 const item = { title: "T", how: "H", icon: "star" as const };
 const releases: WhatsNewRelease[] = [
@@ -43,6 +44,24 @@ describe("releasesToShow", () => {
   });
   it("puts them newest first whatever order they arrive in", () => {
     expect(ids([...releases].reverse(), { seenId: null, joinedAt: null, now })).toEqual(["2026-12-20", "2026-12-12"]);
+  });
+});
+
+describe("releasesFromFiles", () => {
+  const entry = (liveAt: string, id?: string) => ({ liveAt, id, items: [item] });
+  it("lists the files newest first, and every id is its own", () => {
+    const list = releasesFromFiles({
+      "./whats-new/2026-12-29g.ts": entry("2026-12-29T16:30:00Z", "2026-12-29g"),
+      "./whats-new/2026-12-30-votes.ts": entry("2026-12-30T10:00:00Z"),
+      "./whats-new/2026-12-29-trophies.ts": entry("2026-12-29T20:00:00Z"),
+      "./whats-new/2026-12-30-search.ts": entry("2026-12-30T10:00:00Z"),
+    });
+    expect(list.map((r) => r.id)).toEqual([
+      "2026-12-30t10:00:00z-2026-12-30-votes",
+      "2026-12-30t10:00:00z-2026-12-30-search",
+      "2026-12-29t20:00:00z-2026-12-29-trophies",
+      "2026-12-29g",
+    ]);
   });
 });
 
@@ -107,13 +126,17 @@ describe("WHATS_NEW", () => {
       }
     }
   });
+  it("only entries from before each had its own file give their id (leave `id` out of a new one)", () => {
+    const given = WHATS_NEW.filter((r) => !r.id.startsWith(r.liveAt.toLowerCase())).map((r) => r.id);
+    expect(given.filter((id) => id > "2026-12-29g")).toEqual([]);
+  });
   it("no entry is dated after a newer one (a placeholder time left in would hide it from a build)", () => {
     const times = WHATS_NEW.map((r) => Date.parse(r.liveAt));
     for (let i = 1; i < times.length; i++) expect(times[i], WHATS_NEW[i].id).toBeLessThanOrEqual(times[i - 1]);
   });
   it("every highlight has its own title (the pop-up lists several releases together)", () => {
     for (const platform of ["web", "ios"] as const) {
-      const titles = releasesFor(platform).flatMap((r) => r.items.map((i) => i.title));
+      const titles = releasesFor(platform, WHATS_NEW).flatMap((r) => r.items.map((i) => i.title));
       expect(new Set(titles).size).toBe(titles.length);
     }
   });
