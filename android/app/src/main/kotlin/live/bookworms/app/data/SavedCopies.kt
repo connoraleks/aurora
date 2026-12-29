@@ -50,9 +50,13 @@ class SavedCopies(private val root: File) {
         Unit
     }
 
-    /** One at a time. Whoever was stopped while waiting does nothing: signing out stops everything, then clears. */
-    private suspend fun <T> locked(work: () -> T): T = withContext(Dispatchers.IO) {
-        lock.withLock {
+    /**
+     * One at a time, in the order they were asked for: the wait is before going to another thread, so
+     * the last save is the one that stays. Whoever was stopped while waiting does nothing: signing
+     * out stops everything, then clears.
+     */
+    private suspend fun <T> locked(work: () -> T): T = lock.withLock {
+        withContext(Dispatchers.IO) {
             ensureActive()
             work()
         }

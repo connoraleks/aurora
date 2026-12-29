@@ -1,5 +1,7 @@
 package live.bookworms.app.data
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -20,6 +22,13 @@ class SavedCopiesTest {
         copies.write("u1", "shelf", words, listOf("Piranesi"))
         assertEquals(listOf("Piranesi"), copies.read("u1", "shelf", words))
         assertEquals(listOf("Piranesi"), SavedCopies(folder.root.resolve("copies")).read("u1", "shelf", words))
+    }
+
+    @Test fun `of saves made one right after the other, the last one stays`() = runTest {
+        repeat(200) { round ->
+            coroutineScope { for (nr in 1..5) launch { copies.write("u1", "searches", words, listOf("$round, $nr")) } }
+            assertEquals(listOf("$round, 5"), copies.read("u1", "searches", words))
+        }
     }
 
     @Test fun `one person's copy is never given to another`() = runTest {
