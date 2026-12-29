@@ -5,7 +5,8 @@
 ```
  Web (Next.js)  ──cookie session──┐
                                   ├──►  Supabase  (Auth · Postgres + RLS · RPCs)
- iOS app (ios/) ──bearer──────────┘          ▲
+ iOS app (ios/) ──bearer──────────┤          ▲
+ Android (android/) ──bearer──────┘          │
                                              │ same access token
  /api/v1/* route handlers ───────────────────┘  (cookie or bearer, see src/lib/supabase/request.ts)
 ```
@@ -80,6 +81,26 @@
   when the file's chapter names match it (`AudioPlace` in `ios/Aurora/Domain/Audiobook.swift`),
   so an EPUB and an audiobook linked to the same book hand the place to each other by chapter.
   Audio files never leave the phone, and nothing new is stored on the server.
+
+## Android app
+
+Being built, and public only when it can do everything the iPhone app does: `src/domain/app-features.ts`
+lists that and says how far it is. The design is
+`docs/superpowers/specs/2026-12-28-android-base-design.md`; building and testing it is `android/README.md`.
+
+- **Its own app** in Kotlin and Compose (`android/`), talking to Supabase with the reader's token like
+  the iPhone app. `rules` is plain Kotlin: what the website and iPhone also work out. `app` is the screens.
+- **One door to the service:** screens know the `Backend` interface (`data/Backend.kt`), and only
+  `SupabaseBackend` knows Supabase. Everything that goes wrong there is a `BackendError`, worded by
+  `SignInWords` in the rules or as offline.
+- **Nothing is copied by hand.** Rules answer the same recorded cases on every platform
+  (`shared/cases/*.json`, written by the website's own code with `npm run cases`); colors and sizes are
+  `Tokens.kt` (`npm run tokens`), column lists `Reads.kt` (`npm run reads`).
+- **What the phone keeps:** the sealed sign-in, and the last copy of what was loaded, a folder an account
+  (`SavedCopies`), so pages open at once and without a connection. All of it is outside Android's
+  backup and is deleted on signing out, with the covers it had shown.
+- **Your theme** is worked out once, in `AppThemeStore`, and worn by the whole app through `Theme`.
+- **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 
 ## Data model (phase 1 social core)
 

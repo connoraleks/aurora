@@ -1,0 +1,59 @@
+# Book Worms for Android
+
+A native app in Kotlin and Compose. It isn't public yet: `src/domain/app-features.ts` lists what the iPhone app does
+and which of it is here. How it is put together: "Android app" in [docs/architecture.md](../docs/architecture.md).
+
+| Folder | What's in it |
+| --- | --- |
+| `rules` | Plain Kotlin without Android: rules, words, and the generated `Tokens.kt` and `Reads.kt` |
+| `app` | The app: `auth`, `shell` (tabs and pages), `library`, `design`, `data` (the service and what the phone keeps) |
+| `phone` | Tests that use the app from the outside, on a simulated phone |
+
+## Building
+
+You need JDK 21 and the Android SDK (`platforms;android-37.1`), with `ANDROID_HOME` set. Android Studio brings both. The
+project's address and publishable key come from the environment, or from `~/.gradle/gradle.properties`, under the names
+`AURORA_SUPABASE_URL` and `AURORA_SUPABASE_KEY`. They are never committed: this repository is public. Without them it
+builds and its tests run, but nobody can sign in.
+
+```bash
+cd android
+./gradlew :app:installDebug     # on the phone that's plugged in
+```
+
+A debug build may also talk to a local Supabase: use `http://127.0.0.1:54321` and run `adb reverse tcp:54321 tcp:54321`.
+
+## Tests
+
+```bash
+./gradlew :rules:test :app:verifyRoborazziDebug :app:assembleDebug     # everything but the phone, as GitHub runs it
+./gradlew :app:testDebugUnitTest --tests '*ShelfModelTest'             # one of them
+```
+
+They run on the computer (Robolectric), with no phone and no network.
+
+- **Cases:** `rules` replays `shared/cases/*.json`, which the website's own code writes. After a rule, color or column
+  list changes there, run `npm run cases`, `npm run tokens` or `npm run reads`, then make the Kotlin give the same answers.
+- **Pictures:** every screen is drawn at phone, fold and tablet sizes, in Paper and Night and with large text, and
+  compared with `app/src/test/pictures`. After changing a screen on purpose, draw them again and look at each one:
+  `./gradlew :app:recordRoborazziDebug --tests '*Pictures*'`. With `PICTURES_TO=/some/folder` they go there instead.
+  When GitHub finds a difference it keeps the comparison with the run ("android-pictures-that-differ").
+- A new screen gets `everyTargetIsBigEnough()` and pictures, as the ones here have.
+
+## On a simulated phone
+
+`phone-test.sh` starts a local Supabase (needs Docker), makes a reader with books and a theme, and does what everybody
+does: signs up with an emailed code, comes back with a password, looks at the Library, closes the app and opens it
+again, loses the connection, signs out, and checks that nothing of theirs is left on the phone.
+
+```bash
+"$ANDROID_HOME/emulator/emulator" -avd <name> &     # Android 16, any size; needs a computer that can run one fast (KVM)
+android/phone-test.sh
+npx supabase stop                                   # when done
+```
+
+GitHub runs it as the job "phone" of the Android workflow. A failed run keeps a picture of the screen, what was on it,
+and the phone's log ("android-phone").
+
+Not tested by anything here: Google's and Apple's own sign-in pages. Somebody signs in with each on a real phone before
+a release.
