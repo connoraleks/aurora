@@ -194,6 +194,8 @@ struct DuoTabRail: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.title)
+        // For the tests: the ⌘1 to ⌘5 buttons behind the tabs have the same names, and never leave.
+        .accessibilityIdentifier("tab-\(item.title)")
         .accessibilityValue(item.badge > 0 ? "\(item.badge) new" : "")
         .accessibilityHint("Tab, \(index + 1) of \(items.count)")
         .accessibilityAddTraits(selected ? [.isSelected] : [])

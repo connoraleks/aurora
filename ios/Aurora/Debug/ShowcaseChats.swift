@@ -198,6 +198,8 @@ enum ShowcaseChats {
         text(21, 60 * 27, F.me, "Told you! How far are you?"),
         text(22, 60 * 5, F.ana, nil, state: "covered", about: (F.tide, 100), canReveal: true),
         text(23, 25, F.ana, "Want to start the next one together?"),
+        text(24, 24, F.ana, "I'd go for this: https://bookworms.live/books/\(F.s(F.rivers))"),
+        text(25, 12, F.me, "Oh, I want that one"),
     ]
 
     private static let leosChat: [[String: Any]] = [

@@ -13,5 +13,5 @@ export default async function ChatPage({ params }: PageProps<"/messages/[convers
   if (!z.uuid().safeParse(conversationId).success) notFound();
   const [chat, me, timeZone] = await Promise.all([getChat(conversationId), getMyProfile(), getViewerTimeZone()]);
   if (!chat || !me) notFound();
-  return <Chat key={conversationId} conversation={chat.conversation} page={chat.page} viewerId={me.id} filterProfanity={me.filter_profanity} timeZone={timeZone} />;
+  return <Chat key={conversationId} conversation={chat.conversation} page={chat.page} shared={chat.books} viewerId={me.id} filterProfanity={me.filter_profanity} timeZone={timeZone} />;
 }

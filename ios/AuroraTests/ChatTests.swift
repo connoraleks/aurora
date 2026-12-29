@@ -73,7 +73,9 @@ final class ChatTests: XCTestCase {
     func testTheLineUnderAChatsName() {
         XCTAssertEqual(Chat.subtitle(club()), "4 members")
         XCTAssertEqual(Chat.subtitle(club(members: 1, book: piranesi, muted: true)), "1 member · Reading Piranesi · Muted")
-        XCTAssertEqual(Chat.subtitle(friends()), "@ana")
+        XCTAssertEqual(Chat.subtitle(club(members: 3, book: piranesi), short: true), "Reading Piranesi")
+        XCTAssertEqual(Chat.subtitle(club(), short: true), "4 members")
+        XCTAssertNil(Chat.subtitle(friends()))
     }
 
     // MARK: Club news
@@ -122,7 +124,48 @@ final class ChatTests: XCTestCase {
         XCTAssertEqual(Chat.parts(text), [.init(text: text)])
     }
 
+    func testALinkToABookIsABook() {
+        let book = UUID(), link = "https://bookworms.live/books/\(book.uuidString.lowercased())"
+        XCTAssertEqual(Chat.sharedBook(link), .init(id: book, words: ""))
+        XCTAssertEqual(Chat.sharedBook(AppConfig.bookURL(book).absoluteString), .init(id: book, words: ""))
+        XCTAssertEqual(Chat.sharedBook("This one next?\n\(link)"), .init(id: book, words: "This one next?"))
+        XCTAssertEqual(Chat.sharedBook("\(link) for January"), .init(id: book, words: "for January"))
+        // In the middle of a sentence the link stays.
+        XCTAssertEqual(Chat.sharedBook("Is \(link) the one?"), .init(id: book, words: "Is \(link) the one?"))
+        for other in ["https://example.com/books/\(book)", "https://bookworms.live/books/new", "\(link)/share", "https://bookworms.live/clubs/\(book)", "no links"] {
+            XCTAssertNil(Chat.sharedBook(other), other)
+        }
+    }
+
     // MARK: Rows
+
+    func testATimeNamesTheDayOnce() {
+        func label(_ at: String, sameDay: Bool, _ zone: TimeZone) -> String {
+            Chat.stretchLabel(Timestamp.date(at)!, sameDay: sameDay, zone: zone, now: now)
+        }
+        XCTAssertEqual(label("2026-12-24T14:34:00Z", sameDay: false, newYork), "Today 9:34 AM")
+        XCTAssertEqual(label("2026-12-24T17:45:00Z", sameDay: true, newYork), "12:45 PM")
+        XCTAssertEqual(label("2026-12-17T12:00:00Z", sameDay: false, utc), "Thu, Dec 17, 12:00 PM")
+    }
+
+    func testAnHourOfQuietStartsANewStretch() {
+        func headings(_ second: String) -> [String] {
+            Chat.rows([message(1, "2026-12-24T10:00:00+00:00"), message(2, second)], zone: utc, now: now).compactMap { row -> String? in
+                if case .time(_, let label) = row { return label }
+                return nil
+            }
+        }
+        XCTAssertEqual(headings("2026-12-24T10:59:59+00:00"), ["Today 10:00 AM"])
+        XCTAssertEqual(headings("2026-12-24T11:00:00+00:00"), ["Today 10:00 AM", "11:00 AM"])
+    }
+
+    func testOnlyEditedAndHiddenAreSaidUnderAMessage() {
+        var said = message(1, noon)
+        XCTAssertNil(Chat.foot(said))
+        said.editedAt = noon
+        said.hidden = true
+        XCTAssertEqual(Chat.foot(said), "Edited · Hidden from the club")
+    }
 
     func testDaysAreNamedInTheReadersOwnZone() {
         func label(_ at: String, _ zone: TimeZone) -> String { Chat.dayLabel(Timestamp.date(at)!, zone: zone, now: now) }
@@ -134,7 +177,7 @@ final class ChatTests: XCTestCase {
         XCTAssertEqual(label("2025-12-17T12:00:00Z", utc), "Dec 17, 2025")
     }
 
-    func testADayHasAHeadingAndOnePersonsRunIsJoined() {
+    func testAStretchOfTalkHasItsTimeAndOnePersonsRunIsJoined() {
         let rows = Chat.rows([
             message(1, "2026-12-23T10:00:00+00:00"),
             message(2, "2026-12-24T10:00:00+00:00"),
@@ -142,7 +185,7 @@ final class ChatTests: XCTestCase {
             message(4, "2026-12-24T10:02:00+00:00", by: ben),
             message(5, "2026-12-24T11:30:00+00:00", by: ben),
         ], zone: utc, now: now)
-        XCTAssertEqual(rows.map(short), ["Yesterday", "words 1+-", "Today", "words 2+", "words 3-", "words 4+-", "words 5+-"])
+        XCTAssertEqual(rows.map(short), ["Yesterday 10:00 AM", "words 1+", "Today 10:00 AM", "words 2+", "words 3", "words 4+", "11:30 AM", "words 5+"])
         XCTAssertEqual(Set(rows.map(\.id)).count, rows.count)
     }
 
@@ -152,13 +195,13 @@ final class ChatTests: XCTestCase {
             message(2, "2026-12-24T10:00:30+00:00", event: ChatEvent(type: "joined")),
             message(3, "2026-12-24T10:01:00+00:00"),
         ], zone: utc, now: now)
-        XCTAssertEqual(rows.map(short), ["Today", "words 1+-", "news+-", "words 3+-"])
+        XCTAssertEqual(rows.map(short), ["Today 10:00 AM", "words 1+", "news+", "words 3+"])
     }
 
     private func short(_ row: Chat.Row) -> String {
         switch row {
-        case .day(_, let label): label
-        case .message(let m, let first, let last): (m.body ?? "news") + (first ? "+" : "") + (last ? "-" : "")
+        case .time(_, let label): label
+        case .message(let m, let first): (m.body ?? "news") + (first ? "+" : "")
         }
     }
 
@@ -203,8 +246,8 @@ final class ChatTests: XCTestCase {
         let client = UUID()
         var sent = message(1, at(1))
         sent.clientId = client
-        guard case .message(let m, let first, let last) = Chat.rows([sent], zone: utc, now: now)[1] else { return XCTFail("no message") }
-        XCTAssertEqual(Chat.Row.message(m, first: first, last: last).id, client.uuidString)
+        guard case .message(let m, let first) = Chat.rows([sent], zone: utc, now: now)[1] else { return XCTFail("no message") }
+        XCTAssertEqual(Chat.Row.message(m, first: first).id, client.uuidString)
     }
 
     // MARK: Reactions
