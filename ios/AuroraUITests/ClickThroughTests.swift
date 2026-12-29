@@ -38,10 +38,11 @@ final class ClickThroughTests: XCTestCase {
     /// Everything the words could mean is in one list: a series in it opens its page, where the
     /// rest of its books go on the list at once, and a pill enters one kind.
     func testASeriesFromTopResults() {
-        open("search")
+        // Series and authors come from the catalog from three letters on: the usual "ma" is too short.
+        open("search", ["-showcaseSearch", "calder"])
         let series = app.button("Series · Ines Calder")
         reach(series)
-        XCTAssertTrue(app.button("Author").exists, "Top Results has no author")
+        XCTAssertTrue(app.button("Author · ").exists, "Top Results has no author")
         keepPicture("top-results")
         series.tap()
         let rest = app.buttons["Add the other 4 books"].firstMatch
@@ -52,12 +53,15 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("Added 4 books to Want to read").waitForExistence(timeout: 20), "adding the rest says nothing")
         keepPicture("series-added")
         goBack()
+        // The pills are one line that scrolls sideways; Authors begins past its edge on a folded Duo.
+        let top = app.buttons["Top Results"].firstMatch
+        XCTAssertTrue(top.waitForExistence(timeout: 20), "Back from the series didn't go to the search")
+        for _ in 0 ..< 4 where !top.isHittable { app.swipeDown() }
         let authors = app.buttons["Authors"].firstMatch
-        for _ in 0 ..< 4 where !authors.isHittable { app.swipeDown() }
-        reach(authors)
+        for _ in 0 ..< 3 where !authors.isHittable { app.buttons["Series"].firstMatch.swipeLeft() }
         authors.tap()
         XCTAssertTrue(series.waitForNonExistence(timeout: 20), "the Authors pill still shows a series")
-        reach(app.button("Marcus Thorne"))
+        reach(app.button("Ines Calder"))
     }
 
     func testLogPagesFromTheBookPage() {
