@@ -327,9 +327,10 @@ private struct MessageList: View {
     /// Not in the first moment: until the chat has moved to its foot, its top is on screen.
     @State private var settled = false
     @State private var times = SentTimes()
-    /// The newest message was showing as the keyboard came up, so it stays in sight above it. Left
-    /// to itself the list now and then kept its top in place instead, and the keyboard hid the foot.
-    @State private var keepsFoot = false
+    /// The newest message is to stay in sight while the room for the list changes: as the chat opens
+    /// and the box takes its place, and as the keyboard comes up. Left to itself a long list keeps
+    /// its top in place instead, and the box or the keyboard hides the foot.
+    @State private var keepsFoot = true
 
     /// Rows between the one at the foot of the screen and the newest.
     private func behind(_ row: String?) -> Int {
@@ -399,7 +400,12 @@ private struct MessageList: View {
             }
             .onChange(of: height) { showFoot(in: list) }
             .task {
-                try? await Task.sleep(for: .milliseconds(600))
+                try? await Task.sleep(for: .milliseconds(100))
+                showFoot(in: list)
+                try? await Task.sleep(for: .milliseconds(500))
+                // Whoever has scrolled up by now stays where they went.
+                if behind(place) == 0 { showFoot(in: list) }
+                keepsFoot = false
                 settled = true
             }
         }
@@ -429,7 +435,11 @@ private struct MessageList: View {
 
     private func showFoot(in list: ScrollViewProxy) {
         guard keepsFoot, let last = model.items.last?.id else { return }
-        Motion.run { list.scrollTo(last, anchor: .bottom) }
+        if settled {
+            Motion.run { list.scrollTo(last, anchor: .bottom) }
+        } else {
+            list.scrollTo(last, anchor: .bottom)
+        }
     }
 
     private func toNewest() {
