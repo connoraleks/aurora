@@ -37,6 +37,13 @@ import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.discover.Dismissals
+import live.bookworms.app.discover.NextReadCard
+import live.bookworms.app.discover.NextReadModel
+import live.bookworms.app.discover.SeenSuggestions
+import live.bookworms.app.discover.SuggestionDoors
+import live.bookworms.app.discover.SuggestionParts
+import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
@@ -44,6 +51,10 @@ import live.bookworms.app.library.ShelfModelTest
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.FoundBook
+import live.bookworms.rules.OutsideRating
+import live.bookworms.rules.Suggestion
+import live.bookworms.rules.SuggestionRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -67,14 +78,23 @@ class HomeScreenTest {
     private var me by mutableStateOf<Me?>(Me("Ana Maria Lopez", "ana"))
 
     private var finds = 0
+    private var imports = 0
+    private var more = 0
+    private var asks = 0
 
     private fun show() {
         val shelf = ShelfModel(service, copies, ME)
-        val actions = BookActions(service, shelf, Notes()) { "2026-12-29" }
+        val notes = Notes()
+        val actions = BookActions(service, shelf, notes) { "2026-12-29" }
+        val next = NextReadModel(service, SuggestionParts(shelf, Adding(service, shelf, actions), Dismissals(service, notes), SeenSuggestions(copies, ME), notes))
+        val start = GettingStarted(copies, ME)
         page.setContent {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
-                    HomeScreen(shelf, me, actions, service::chapters, { finds++ }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) }, opened::add)
+                    HomeScreen(
+                        shelf, me, actions, service::chapters, start, { finds++ }, { imports++ }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
+                    )
                 }
             }
         }
@@ -174,10 +194,123 @@ class HomeScreenTest {
         assertEquals(1, finds)
     }
 
-    @Test fun `with no books at all it says the same`() {
+    private fun pick(name: String, reason: String = "Because you loved Emma", shelf: String? = null) = Suggestion(
+        name, null, FoundBook(name, authors = listOf("Ana Writer"), openLibraryId = name), reason, OutsideRating(4.16, 1204, "Open Library"), onShelf = shelf == "want_to_read", shelf = shelf,
+    )
+    private val picks = listOf(
+        SuggestionRow("picked", "Picked for you", items = listOf(pick("Lantern"), pick("Circe", shelf = "want_to_read"))),
+        SuggestionRow("friends", "Friends loved", items = listOf(pick("Lantern"), pick("Harbor"), pick("Salt"), pick("Tide"))),
+    )
+
+    @Test fun `a first day asks for a book, or for your library from elsewhere`() {
+        show()
+        appears("Getting started")
+        page.onNodeWithText("Any format: paper, e-reader or audiobook.").assertIsDisplayed()
+        isGone("NOTHING ON THE GO")
+        isGone("Up next")
+        cover("Add a book you're reading").performClick()
+        button("Or bring your library from Goodreads, StoryGraph, Hardcover or Audible").performClick()
+        assertEquals(1 to 1, finds to imports)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `Getting started stays away once it's hidden, for this person`() {
+        show()
+        appears("Getting started")
+        page.onNodeWithContentDescription("Hide getting started").performClick()
+        appears("NOTHING ON THE GO")
+        isGone("Getting started")
+        runBlocking {
+            assertEquals(true, GettingStarted(copies, ME).known())
+            assertEquals(false, GettingStarted(copies, "someone else").known())
+        }
+    }
+
+    @Test fun `with a book it's done`() {
+        service.books = listOf(row("Circe", "want_to_read"))
         show()
         appears("NOTHING ON THE GO")
-        isGone("Up next")
+        isGone("Getting started")
+    }
+
+    @Test fun `with nothing on the go three books to read next follow, before what's next`() {
+        service.books = listOf(row("Circe", "want_to_read"))
+        service.quickRows = picks
+        show()
+        appears("Find your next read")
+        val card = heading("Find your next read").place()
+        assertTrue(card.top >= page.onNodeWithText("NOTHING ON THE GO").place().bottom && card.bottom <= heading("Up next").performScrollTo().place().top)
+        for (name in listOf("Lantern", "Harbor", "Salt")) opens(name).assert(hasText("Because you loved Emma") and hasText("4.2★ · 1,204 on Open Library"))
+        isGone("Tide")
+        page.everyTargetIsBigEnough()
+        opens("Harbor").performScrollTo().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); opened.isNotEmpty() }
+        assertEquals(listOf("cat-Harbor"), opened)
+        button("See more").performScrollTo().performClick()
+        button("Let friends pick").performScrollTo().performClick()
+        assertEquals(1 to 1, more to asks)
+    }
+
+    @Test fun `one you want to read leaves the three, and no other takes its place under your finger`() {
+        service.quickRows = picks
+        show()
+        appears("Find your next read")
+        cover("Want to read Lantern").performScrollTo().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasClickAction() and hasText("Lantern")).fetchSemanticsNodes().isEmpty() }
+        isGone("Tide")
+        opens("Harbor").assertExists()
+        appears("Up next")
+        cover("Lantern by Ana Writer").assertExists()
+    }
+
+    @Test fun `one that couldn't be added stays, and says so`() {
+        service.quickRows = picks
+        show()
+        appears("Find your next read")
+        service.before = { if (it.startsWith("addToCatalog")) throw BackendError(null, "", "") }
+        cover("Want to read Lantern").performScrollTo().performClick()
+        appears("Couldn't")
+        page.onNodeWithText("OK").performClick()
+        cover("Want to read Lantern").assertExists()
+    }
+
+    @Test fun `without suggestions, or with a book on the go, there's no such card`() {
+        service.before = { if (it.startsWith("discover")) throw BackendError(500, "", "") }
+        service.books = listOf(row("Circe", "want_to_read"))
+        show()
+        appears("Up next")
+        isGone("Find your next read")
+    }
+
+    @Test fun `suggestions aren't asked for while you read`() {
+        service.books = shelf
+        service.quickRows = picks
+        show()
+        appears("Up next")
+        isGone("Find your next read")
+        assertEquals(emptyList<String>(), service.asked.filter { it.startsWith("discover") })
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `from 600 wide they run under what's next`() {
+        service.books = listOf(row("Circe", "want_to_read"))
+        service.quickRows = picks
+        show()
+        appears("Find your next read")
+        val nothing = page.onNodeWithText("NOTHING ON THE GO").place()
+        val next = heading("Up next").place()
+        assertTrue(next.left > nothing.right && heading("Find your next read").place().top > next.bottom)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `with large text the three still fit`() {
+        RuntimeEnvironment.setFontScale(2f)
+        service.quickRows = picks
+        show()
+        appears("Find your next read")
+        val pill = cover("Want to read Harbor").performScrollTo().place()
+        assertTrue((pill.top + pill.bottom) / 2 > opens("Harbor").place().bottom && pill.right - pill.left > 100.dp)
+        page.everyTargetIsBigEnough()
     }
 
     @Test fun `without a connection the last copy stays, with a line that says so`() {

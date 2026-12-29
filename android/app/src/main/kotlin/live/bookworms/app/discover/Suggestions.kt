@@ -101,9 +101,10 @@ class SeenSuggestions(private val copies: SavedCopies, private val userId: Strin
 
 /**
  * A page's rows, as [ask] answers them. One you turned down is left out until you take that back,
- * and one you've begun or read since, except on a list that stays whole.
+ * and one you've begun or read since, except on a list that stays whole. What it shows isn't
+ * "New" the next time, unless it's only a [taste].
  */
-class Suggestions(private val scope: CoroutineScope, private val parts: SuggestionParts, private val clock: () -> Long, private val ask: suspend () -> List<SuggestionRow>) {
+class Suggestions(private val scope: CoroutineScope, private val parts: SuggestionParts, private val clock: () -> Long, private val taste: Boolean = false, private val ask: suspend () -> List<SuggestionRow>) {
     private data class Rest(val rows: List<SuggestionRow>? = null, val failed: Boolean = false, val fresh: Set<String> = emptySet(), val added: Set<String> = emptySet())
 
     private val rest = MutableStateFlow(Rest())
@@ -143,7 +144,7 @@ class Suggestions(private val scope: CoroutineScope, private val parts: Suggesti
             try {
                 val rows = ask().distinctBy { it.key }.map { row -> row.copy(items = row.items.distinctBy { it.key }) }
                 // An award's list is the same for everyone: nothing on it is news.
-                val fresh = parts.seen.markNew(rows.flatMap { it.items }.filter { !it.whole }.map { it.key })
+                val fresh = if (taste) emptySet() else parts.seen.markNew(rows.flatMap { it.items }.filter { !it.whole }.map { it.key })
                 cameAt = clock()
                 rest.update { it.copy(rows = rows, failed = false, fresh = fresh) }
             } catch (_: BackendError) {

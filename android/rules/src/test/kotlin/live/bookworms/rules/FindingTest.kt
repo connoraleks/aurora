@@ -121,4 +121,11 @@ class FindingTest {
     fun `opens the page whose name you typed`() {
         for (place in SearchPlace.entries) assertEquals(place, SearchMatch.places(place.title).first())
     }
+
+    @Test
+    fun `says a rating with how many gave it, and where`() {
+        assertEquals("4.2★ · 1,204 on Open Library", OutsideRating(4.16, 1204, "Open Library").summary)
+        assertEquals("5.0★ · 2 friends", OutsideRating(5.0, 2, "Book Worms").summary)
+        assertEquals("4.0★ · 1 friend", OutsideRating(4.0, 1, "Book Worms").summary)
+    }
 }

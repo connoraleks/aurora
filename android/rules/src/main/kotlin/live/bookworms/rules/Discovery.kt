@@ -4,7 +4,10 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class OutsideRating(val average: Double, val count: Int, val source: String)
+data class OutsideRating(val average: Double, val count: Int, val source: String) {
+    /** "4.2★ · 1,204 on Open Library", or "5.0★ · 2 friends" for a book your friends rated. */
+    val summary: String get() = String.format(Locale.US, "%.1f★ · %s", average, if (source == "Book Worms") Words.counted(count, "friend") else "${Words.formatCount(count)} on $source")
+}
 
 /** One book Discover suggests, or one on an award's list (`Suggestion` in src/domain/discovery.ts). */
 @Serializable

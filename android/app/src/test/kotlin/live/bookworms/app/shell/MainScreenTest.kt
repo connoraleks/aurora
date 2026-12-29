@@ -50,6 +50,7 @@ import live.bookworms.app.library.row
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.PickVotes
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import org.junit.Assert.assertEquals
@@ -82,7 +83,7 @@ class MainScreenTest {
     @Test fun `every tab has its heading, and says what will be there`() {
         show()
         appears("Good evening, Sam.")
-        appears("NOTHING ON THE GO")
+        appears("Getting started")
         for ((name, line) in listOf(
             "Social" to "Your friends, clubs and messages will be here.",
             "Search" to "Find books, authors and comics, and your own books.",
@@ -95,6 +96,25 @@ class MainScreenTest {
         tab("Library").performClick().assertIsSelected()
         heading("Library").assertIsDisplayed()
         tab("Home").assertIsNotSelected()
+    }
+
+    @Test fun `on a first day Home leads to Search, to your old library, and to books to read next`() {
+        service.quickRows = listOf(SuggestionRow("picked", "Picked for you", items = listOf(Suggestion("Lantern", null, FoundBook("Lantern", openLibraryId = "Lantern")))))
+        show()
+        appears("Find your next read")
+        page.onNodeWithContentDescription("Add a book you're reading").performClick()
+        tab("Search").assertIsSelected()
+        for ((name, page) in listOf("Or bring your library from Goodreads, StoryGraph, Hardcover or Audible" to "Import books", "Let friends pick" to PickVotes.TITLE)) {
+            tab("Home").performClick()
+            appears(name)
+            button(name).performScrollTo().performClick()
+            appears(page)
+            tab("Home").performClick()
+        }
+        appears("See more")
+        button("See more").performScrollTo().performClick()
+        tab("Library").assertIsSelected()
+        assertTrue(places.discovering)
     }
 
     /** What TalkBack makes "Home, tab, 1 of 4, selected" of. */

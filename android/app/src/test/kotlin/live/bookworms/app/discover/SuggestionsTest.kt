@@ -122,6 +122,18 @@ class SuggestionsTest {
         assertEquals(listOf("B", "Wanted"), shown["picked"])
     }
 
+    @Test fun `Home's three are new to you, and Discover still marks them as new`() = opened {
+        service.quickRows = listOf(SuggestionRow("picked", "Picked for you", items = listOf(pick("Wanted", "want_to_read"), pick("New one"), pick("B"))), SuggestionRow("friends", "Friends loved", items = listOf(pick("New one"), pick("C"), pick("D"))))
+        val next = main.kept(NextReadModel(service, parts) { 0L })
+        next.list.shown()
+        until { next.list.now.value.rows != null }
+        assertEquals(listOf("New one", "B", "C"), next.list.now.value.rows.orEmpty().single().items.map { it.key })
+        service.rows = service.quickRows
+        list.load().join()
+        until { list.now.value.fresh.isNotEmpty() }
+        assertEquals(setOf("New one", "D"), list.now.value.fresh)
+    }
+
     @Test fun `one you want stays where it is, marked`() = opened {
         assertEquals(Outcome.Saved, list.want(one("B")))
         assertEquals(everything, shown)

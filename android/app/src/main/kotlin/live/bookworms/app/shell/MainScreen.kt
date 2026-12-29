@@ -68,11 +68,14 @@ import live.bookworms.app.discover.Dismissals
 import live.bookworms.app.discover.MoreLikeModel
 import live.bookworms.app.discover.MoreLikePage
 import live.bookworms.app.discover.MoreLikeThis
+import live.bookworms.app.discover.NextReadCard
+import live.bookworms.app.discover.NextReadModel
 import live.bookworms.app.discover.SeenSuggestions
 import live.bookworms.app.discover.SuggestionDoors
 import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
+import live.bookworms.app.home.GettingStarted
 import live.bookworms.app.home.HomeScreen
 import live.bookworms.app.importing.ImportModel
 import live.bookworms.app.importing.ImportPage
@@ -117,6 +120,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, SeenSuggestions(copies, account.userId), actions.notes) }
     val discover = viewModel(account) { DiscoverModel(backend, parts) }
     val vote = viewModel(account) { PickVoteModel(backend) }
+    val nextRead = viewModel(account) { NextReadModel(backend, parts) }
+    val gettingStarted = viewModel(account) { GettingStarted(copies, account.userId) }
     val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }
     val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
     val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
@@ -148,7 +153,10 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         CompositionLocalProvider(LocalPageRoom provides room) {
             Pages(account, places, first = { tab ->
                 when (tab) {
-                    Tab.Home -> HomeScreen(shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, places::find, places.toTop, now) { places.open(BookKey(it)) }
+                    Tab.Home -> HomeScreen(
+                        shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, places.toTop, now,
+                        next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
+                    ) { places.open(BookKey(it)) }
                     Tab.Library -> {
                         LaunchedEffect(importing) { importing.look() }
                         LibraryScreen(
