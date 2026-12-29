@@ -156,12 +156,13 @@ struct ProfileBookcaseSheet: View {
     }
 }
 
-/// Opens one stack of someone's bookcase, or one of their series, from their profile. A value,
+/// Opens one stack of someone's bookcase, or one of their series, from their profile, or with
+/// no stack the books they have open now. A value,
 /// as every page on a tab has to be: a page pushed directly isn't on the tab's path, and a book
 /// opened from it went under it instead of over it.
 struct ProfileStackRoute: Hashable, Codable {
     let username: String
-    let stack: Bookcase.StackRef
+    let stack: Bookcase.StackRef?
     /// Only books or only comics, as the bookcase was showing.
     var kind: BookcaseKind?
     var layout: BookcaseLayout = .covers
@@ -181,9 +182,10 @@ struct ProfileStackPage: View {
     var body: some View {
         Group {
             if let page = page ?? PersonPageCache.cached(route.username) {
-                let stack = Bookcase.profileStack(route.stack, entries: page.shownShelf(kind: route.kind), names: page.stacks)
+                let books = page.shownShelf(kind: route.kind)
+                let stack = route.stack.map { Bookcase.profileStack($0, entries: books, names: page.stacks) } ?? Bookcase.readingNow(books)
                 ProfileStackView(title: stack.title, sections: stack.sections, library: page.shelf, layout: route.layout, note: stack.note,
-                                 shelfLook: page.bookcase.look, giveTo: canBuyGifts ? page.giftFriend : nil, refresh: { await load() })
+                                 empty: route.stack == nil ? "Nothing open right now." : nil, shelfLook: page.bookcase.look, giveTo: canBuyGifts ? page.giftFriend : nil, refresh: { await load() })
             } else {
                 ScrollView {
                     if failed {
@@ -268,6 +270,8 @@ struct ProfileStackView: View {
     let layout: BookcaseLayout
     /// Each book's number and year ("#2 · 2025").
     var note: (FriendShelfEntry) -> BookNote = { _ in BookNote() }
+    /// What it says with no books in it, for a page that isn't a stack.
+    var empty: String?
     /// The owner's shelf style: the stack stands on the same boards as their bookcase.
     var shelfLook = ShelfLook()
     /// A friend's stack: the books in it they want to read can be given to them.
@@ -279,7 +283,7 @@ struct ProfileStackView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if sections.isEmpty {
-                    EmptyNote("This stack is empty.", detail: "Its books may have moved.")
+                    if let empty { EmptyNote(empty) } else { EmptyNote("This stack is empty.", detail: "Its books may have moved.") }
                 }
                 BookcaseSectionsView(sections: sections, layout: layout, route: { BookRoute(bookId: $0.book.id) }, library: library, eager: true, giveTo: giveTo, note: note,
                                      shelfLook: shelfLook)
@@ -299,6 +303,12 @@ struct ProfileStackView: View {
 }
 
 extension Bookcase {
+    /// The page behind the "reading now" number on someone's profile.
+    static func readingNow(_ entries: [FriendShelfEntry]) -> (title: String, sections: [Section<FriendShelfEntry>], note: (FriendShelfEntry) -> BookNote) {
+        let books = entries.filter { $0.status == "reading" }
+        return ("Reading now", books.isEmpty ? [] : [Section(id: "reading", title: "Reading now", entries: books)], { _ in BookNote() })
+    }
+
     /// The page behind a stack on someone's profile. One of their own stacks: its books in
     /// their order, numbered when they share a series and dated when read over several years.
     /// A series stacked by itself: every book of it on the bookcase, in reading order.

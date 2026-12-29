@@ -133,10 +133,12 @@ struct HeaderPictureFrame: ViewModifier {
 /// Numbers set big, each over its word or two, in one line as wide as they are.
 struct BigNumberRow: View {
     let numbers: [BigNumber]
+    /// The profile whose numbers open the books they count. Nil: they're only numbers.
+    var links: BigNumberLinks?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 22) {
-            ForEach(numbers) { BigNumberView(number: $0).fixedSize() }
+        HStack(alignment: .top, spacing: links == nil ? 22 : 18) {
+            ForEach(numbers) { BigNumberView(number: $0, links: links).fixedSize() }
         }
     }
 }
@@ -144,16 +146,17 @@ struct BigNumberRow: View {
 /// The same in one line where they fit, else two by two (large text, or a narrow phone).
 struct BigNumbers: View {
     let numbers: [BigNumber]
+    var links: BigNumberLinks?
 
     var body: some View {
         if !numbers.isEmpty {
             ViewThatFits(in: .horizontal) {
-                BigNumberRow(numbers: numbers)
+                BigNumberRow(numbers: numbers, links: links)
                 Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
                     ForEach(Array(stride(from: 0, to: numbers.count, by: 2)), id: \.self) { start in
                         GridRow {
                             ForEach(numbers[start..<min(start + 2, numbers.count)]) {
-                                BigNumberView(number: $0).frame(maxWidth: .infinity, alignment: .leading)
+                                BigNumberView(number: $0, links: links).frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
@@ -163,10 +166,43 @@ struct BigNumbers: View {
     }
 }
 
+/// Where the numbers in a profile's header lead: whose they are.
+struct BigNumberLinks {
+    let username: String
+    /// Nil on your own page.
+    let reader: NumbersRoute.Reader?
+
+    /// The books behind a number, or the trophies.
+    @ViewBuilder
+    func link(_ opens: BigNumber.Opens, @ViewBuilder label: () -> some View) -> some View {
+        switch opens {
+        case .books: NavigationLink(value: finished("all"), label: label).accessibilityHint("Opens the books")
+        case .year: NavigationLink(value: finished(String(Calendar.current.component(.year, from: .now))), label: label).accessibilityHint("Opens the books")
+        case .reading: NavigationLink(value: ProfileStackRoute(username: username, stack: nil, layout: .list), label: label).accessibilityHint("Opens the books")
+        case .trophies: NavigationLink(value: TrophiesRoute(reader: reader), label: label).accessibilityHint("Opens the trophies")
+        }
+    }
+
+    private func finished(_ scope: String) -> NumbersBooksRoute {
+        NumbersBooksRoute(numbers: NumbersRoute(reader: reader, scope: scope), chart: .all)
+    }
+}
+
 private struct BigNumberView: View {
     let number: BigNumber
+    var links: BigNumberLinks?
 
     var body: some View {
+        if let links, let opens = number.opens {
+            // Taller than the words, into the gaps around them, so it's easy to hit.
+            links.link(opens) { words.frame(minWidth: 44, minHeight: 44, alignment: .topLeading).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+        } else {
+            words
+        }
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let stars = number.stars {
                 let rating = stars.formatted(.number.precision(.fractionLength(1)))
@@ -482,41 +518,49 @@ struct TopEightView: View {
     }
 }
 
-/// The theme book: one cover shown big, with the owner's line about it.
+/// The theme book: its cover, small, with the owner's line about it. Kept low: it is the first
+/// thing under the header.
 struct ThemeBookView: View {
     let themeBook: ProfileSpace.ThemeBook
     let isMe: Bool
     let theme: PageTheme
     let filterProfanity: Bool
     var onEdit: () -> Void = {}
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .center, spacing: 14) {
             NavigationLink(value: BookRoute(bookId: themeBook.book.id)) {
                 BookCoverView(title: themeBook.book.title, author: themeBook.book.authors.first,
-                              url: themeBook.book.coverURL, width: 92, lit: true)
+                              url: themeBook.book.coverURL, width: 48, lit: true)
             }
             .zoomsFromCover(of: themeBook.book.id)
             .bookMenu(bookId: themeBook.book.id, title: themeBook.book.title, author: themeBook.book.authors.first, coverURL: themeBook.book.coverURL)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("THEME BOOK").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(theme.tint)
-                Text(themeBook.book.title).font(theme.font.font(22)).foregroundStyle(Theme.ink).lineLimit(3)
+                Text(themeBook.book.title).font(theme.font.font(18)).foregroundStyle(Theme.ink).lineLimit(2)
                 if !themeBook.book.authors.isEmpty {
-                    Text(themeBook.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    Text(themeBook.book.authors.joined(separator: ", ")).font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(1)
                 }
                 if let note = themeBook.note {
-                    Text("\u{201C}\(DiscussionCopy.display(note, filter: filterProfanity))\u{201D}").foregroundStyle(Theme.ink)
+                    Text("\u{201C}\(DiscussionCopy.display(note, filter: filterProfanity))\u{201D}").font(.subheadline).foregroundStyle(Theme.ink)
+                        .padding(.top, 2)
                 }
-                if isMe {
-                    Button("Change", action: onEdit)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.pageAccent)
-                        .frame(minHeight: 44)
-                }
+                if isMe, typeSize.isAccessibilitySize { change }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if isMe, !typeSize.isAccessibilitySize { change }
         }
-        .glassPanel()
+        .glassPanel(padding: 14)
+    }
+
+    /// Beside the words, or under them at accessibility sizes, where both wouldn't fit.
+    private var change: some View {
+        Button(action: onEdit) {
+            Text("Change").font(.footnote.weight(.semibold)).foregroundStyle(.pageAccent)
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

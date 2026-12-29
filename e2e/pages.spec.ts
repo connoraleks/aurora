@@ -28,7 +28,7 @@ test("every main page opens", async ({ reader }) => {
   const discussion = new URL(page.url()).pathname;
   const you = await yourPage(page);
   await openEach(page, [
-    "/home", "/shelf", "/shelf/discover", "/shelf/import", "/friends", "/friends/people", "/clubs", you, "/stats", "/goals", "/notifications",
+    "/home", "/shelf", "/shelf/discover", "/shelf/import", "/friends", "/friends/people", "/clubs", you, `${you}/trophies`, `${you}/reading`, "/stats", "/goals", "/notifications",
     "/settings", "/search?q=salt", "/whats-new", "/profile/customize", "/make-it-yours", book, `${book}/cover`, club, discussion,
     ...["books", "meetings", "meetings/new", "people", "polls", "settings", "vote", "wishlists", "library", "library/add", "goal"].map((part) => `${club}/${part}`),
   ]);

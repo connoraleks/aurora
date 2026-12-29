@@ -28,6 +28,9 @@ export async function pinAchievementAction(key: string, pinned: boolean): Promis
   if (error) return { error: "Couldn't pin that. Try again." };
 
   const { data: me } = await supabase.from("profiles").select("username").eq("id", viewer.id).maybeSingle();
-  if (me?.username) revalidatePath(`/people/${me.username}`);
+  if (me?.username) {
+    revalidatePath(`/people/${me.username}`);
+    revalidatePath(`/people/${me.username}/trophies`);
+  }
   return {};
 }
