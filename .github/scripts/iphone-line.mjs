@@ -20,8 +20,19 @@ const LONG_LINE = 3;
 const GIVE_UP_AFTER = 3 * 60 * MINUTE;
 const MOST_ATTEMPTS = 12;
 
-/** The job that needs a Mac, among all of a run's jobs. */
-export const macJob = (jobs) => jobs.find((job) => job.labels.some((label) => label === OURS || label === GITHUBS));
+/**
+ * The job that needs a Mac, among all of a run's jobs. The click-through has one for each part:
+ * then it's the one on a Mac now, or else one that waits for it, or else one that never got it.
+ */
+export function macJob(jobs) {
+  const all = jobs.filter((job) => job.labels.some((label) => label === OURS || label === GITHUBS));
+  return (
+    all.find((job) => job.status === "in_progress") ??
+    all.find((job) => job.status !== "completed") ??
+    all.find(neverRan) ??
+    all[0]
+  );
+}
 
 const isOurs = (job) => job.labels.includes(OURS);
 
@@ -92,7 +103,7 @@ async function github(path, method = "GET") {
 const jobsOf = async (run, attempt = run.run_attempt) =>
   macJob((await github(`/actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100`)).jobs);
 
-const WORKFLOWS = ["ios.yml", "iphone-pictures.yml"];
+const WORKFLOWS = ["ios.yml", "iphone-click.yml", "iphone-pictures.yml"];
 
 async function newestRuns(query = "") {
   const lists = await Promise.all(

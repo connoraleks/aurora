@@ -59,18 +59,7 @@ jobs:
       OUT: ${{ github.workspace }}/ios/build/check
     steps:
       - uses: actions/checkout@v4
-      - name: Xcode, and a simulator of its own on Connor's Mac
-        run: ios/scripts/check.sh prepare
-      # The saved packages hold paths of the Mac that saved them. Connor's keeps its own downloads.
-      - uses: actions/cache@v4
-        if: runner.environment == 'github-hosted'
-        with:
-          path: ios/build/check/SourcePackages
-          key: ios-packages-${{ hashFiles('ios/Aurora.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-      - name: Build
-        run: |
-          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-          ios/scripts/check.sh build
+      - uses: ./.github/actions/iphone-ready
       - name: Take the pictures
         env:
           SCREENS: ${{ inputs.screens }}

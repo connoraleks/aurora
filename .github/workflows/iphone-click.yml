@@ -1,0 +1,78 @@
+name: iPhone click-through
+
+# Uses the iPhone app by tapping and typing, and opens every screen (ios/AuroraUITests): about half
+# an hour. It runs on main after each merge that touches the app, and on a pull request only when
+# that changes these tests. "Run workflow" runs it on any branch.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - "ios/AuroraUITests/**"
+      - "ios/scripts/check.sh"
+      - ".github/workflows/iphone-click.yml"
+      - ".github/actions/iphone-ready/**"
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/iphone-click.yml"
+      - ".github/actions/iphone-ready/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+# On main the one going finishes, and only the newest waits.
+concurrency:
+  group: iphone-click-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  where:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mac: ${{ steps.pick.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/iphone-line.mjs pick
+
+  # In parts, one after the other: Connor's Mac does one job at a time, and between two parts a
+  # pull request's check gets its turn instead of waiting for the whole half hour.
+  click:
+    needs: where
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    runs-on: ${{ needs.where.outputs.mac || 'xcode-27' }}
+    timeout-minutes: 60
+    env:
+      OUT: ${{ github.workspace }}/ios/build/check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/iphone-ready
+      - name: Click through the app
+        timeout-minutes: 30
+        env:
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+        run: ios/scripts/check.sh click
+      - name: Totals
+        if: always()
+        # Without totals it was stopped halfway: what it was doing.
+        run: cat "$OUT/Clicks.json" || tail -40 "$OUT/Clicks.log" || true
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-click-${{ matrix.part }}
+          path: |
+            ios/build/check/*.log
+            ios/build/check/Clicks.xcresult
+          retention-days: 7
