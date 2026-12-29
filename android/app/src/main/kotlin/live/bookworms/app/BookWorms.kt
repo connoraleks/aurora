@@ -10,13 +10,19 @@ import java.lang.ref.WeakReference
 import live.bookworms.app.auth.PhoneKeys
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.SupabaseBackend
+import live.bookworms.app.design.AppThemeStore
 
 /** The app while it runs: one connection to the service for every screen. */
 open class BookWorms : Application() {
     val browser = Browser(this)
     private var connected: Backend? = null
     val backend: Backend get() = connected ?: connect().also { connected = it }
+
+    /** What was last loaded, and the look the app wears. Both are the signed-in account's. */
+    val copies by lazy { SavedCopies(noBackupFilesDir.resolve("copies")) }
+    val themes by lazy { AppThemeStore(backend, copies) }
 
     protected open fun connect(): Backend = SupabaseBackend(
         url = BuildConfig.SUPABASE_URL, key = BuildConfig.SUPABASE_KEY,

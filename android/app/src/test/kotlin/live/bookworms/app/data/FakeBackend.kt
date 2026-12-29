@@ -70,7 +70,11 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     }
 
     override suspend fun signOut() {
-        ask("signOut")
+        try {
+            ask("signOut")
+        } catch (_: BackendError) {
+            // The phone forgets you all the same.
+        }
         session.value = Session.SignedOut()
     }
 

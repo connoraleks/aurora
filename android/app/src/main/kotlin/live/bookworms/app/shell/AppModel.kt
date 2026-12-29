@@ -1,0 +1,125 @@
+package live.bookworms.app.shell
+
+import android.os.Bundle
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.serializer
+import live.bookworms.app.data.Backend
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.Session
+import live.bookworms.app.design.AppThemeStore
+
+/** Who is in the app, for as long as they are. Their screens' models live in it, and go with it. */
+class Account(val userId: String, val email: String?) : ViewModelStoreOwner {
+    override val viewModelStore = ViewModelStore()
+}
+
+/** What the app shows. */
+sealed interface Phase {
+    /** Not known yet, so no sign-in either. */
+    data object Loading : Phase
+    data object SignedOut : Phase
+
+    /** [needsSetup]: a new account that hasn't picked a name and username yet. */
+    data class SignedIn(val account: Account, val needsSetup: Boolean) : Phase
+}
+
+/**
+ * From the sign-in to what's on the screen. Somebody signing in gets their look and place back
+ * first. When they sign out, or the service ends it, nothing of theirs is left on the phone by the
+ * time the sign-in screen shows.
+ */
+class AppModel(
+    private val backend: Backend,
+    private val themes: AppThemeStore,
+    private val copies: SavedCopies,
+    kept: SavedStateHandle = SavedStateHandle(),
+) : ViewModel() {
+    val places = Places.of(kept.get<Bundle>(PLACES))
+
+    private val now = MutableStateFlow<Phase>(Phase.Loading)
+    val phase: StateFlow<Phase> = now.asStateFlow()
+
+    init {
+        kept.setSavedStateProvider(PLACES) { places.save() }
+        viewModelScope.launch {
+            // The same person with a password now, say, is no news.
+            backend.session.distinctUntilChangedBy { (it as? Session.SignedIn)?.userId ?: it::class }.collectLatest { session ->
+                when (session) {
+                    Session.Loading -> {}
+                    is Session.SignedOut -> withContext(NonCancellable) { leave() }
+                    is Session.SignedIn -> enter(session.userId, session.email)
+                }
+            }
+        }
+    }
+
+    private suspend fun enter(userId: String, email: String?) = coroutineScope {
+        close()
+        places.restore(userId)
+        themes.restore(userId)
+        launch { themes.refresh(userId) }
+        now.value = Phase.SignedIn(Account(userId, email), needsSetup = !isSetUp(userId))
+    }
+
+    private suspend fun leave() {
+        close()
+        places.forget()
+        themes.clear()
+        copies.clear()
+        now.value = Phase.SignedOut
+    }
+
+    /** The last person's screens go, and what they were still asking for with them. */
+    private fun close() {
+        val before = now.value as? Phase.SignedIn
+        now.value = Phase.Loading
+        before?.account?.viewModelStore?.clear()
+    }
+
+    /** Remembered once it's so. When it can't be asked the app opens all the same, and asks next time. */
+    private suspend fun isSetUp(userId: String): Boolean {
+        if (copies.read(userId, SET_UP, Boolean.serializer()) == true) return true
+        val done = try {
+            backend.isOnboarded()
+        } catch (_: BackendError) {
+            return true
+        }
+        if (done) copies.write(userId, SET_UP, Boolean.serializer(), true)
+        return done
+    }
+
+    /** They've picked a name and username. */
+    fun setUp() {
+        val before = now.value as? Phase.SignedIn ?: return
+        now.update { if (it === before) before.copy(needsSetup = false) else it }
+        viewModelScope.launch { copies.write(before.account.userId, SET_UP, Boolean.serializer(), true) }
+    }
+
+    fun signOut() {
+        viewModelScope.launch { backend.signOut() }
+    }
+
+    override fun onCleared() {
+        (now.value as? Phase.SignedIn)?.account?.viewModelStore?.clear()
+    }
+
+    private companion object {
+        const val PLACES = "places"
+        const val SET_UP = "onboarded"
+    }
+}

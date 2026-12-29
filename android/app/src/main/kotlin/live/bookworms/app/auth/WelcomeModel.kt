@@ -115,8 +115,4 @@ class WelcomeModel(
         } catch (_: Exception) {
         }
     }
-
-    fun signOut() {
-        viewModelScope.launch { backend.signOut() }
-    }
 }

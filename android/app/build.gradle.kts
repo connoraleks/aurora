@@ -41,6 +41,7 @@ android {
             it.systemProperty("robolectric.dependency.repo.id", "central")
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             it.maxHeapSize = "3g"
+            it.maxParallelForks = 2
         }
     }
 }
@@ -57,6 +58,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.navigation3.ui)
     implementation(libs.browser)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)

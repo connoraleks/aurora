@@ -218,12 +218,4 @@ class WelcomeModelTest {
         assertTrue(shown.done)
         assertEquals(listOf("completeProfile jane, Jane Doe"), saves())
     }
-
-    // Leaving
-
-    @Test fun `signing out`() {
-        model.signOut()
-        assertEquals(listOf("signOut"), saves())
-        assertEquals(Session.SignedOut(), service.session.value)
-    }
 }

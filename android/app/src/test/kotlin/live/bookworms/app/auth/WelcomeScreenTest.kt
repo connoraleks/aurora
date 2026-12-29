@@ -24,7 +24,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -32,6 +31,7 @@ import live.bookworms.app.data.Me
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.UsernameTaken
 import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.rules.HeardFrom
 import live.bookworms.rules.Usernames
 import org.junit.Assert.assertEquals
@@ -51,7 +51,9 @@ class WelcomeScreenTest {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", hasPassword = false)).apply { me = Me("sam", "sam") }
     private val model by lazy { WelcomeModel(service, ME, "sam@example.com", draw = { byteArrayOf(1) }) }
 
-    private fun show() = page.setContent { BookWormsTheme { WelcomeScreen(model) } }
+    private var signedOut = 0
+
+    private fun show() = page.setContent { BookWormsTheme { WelcomeScreen(model) { signedOut++ } } }
 
     private fun field(name: String) = page.onNode(hasSetTextAction() and hasText(name))
     private fun button(name: String) = page.onNode(hasClickAction() and !hasSetTextAction() and hasText(name))
@@ -67,6 +69,11 @@ class WelcomeScreenTest {
         val tops = inOrder.map { it.getUnclippedBoundsInRoot().top }
         assertEquals(tops.sorted(), tops)
         for (choice in HeardFrom.entries) button(choice.label).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `everything to tap is big enough`() {
+        show()
+        page.everyTargetIsBigEnough()
     }
 
     @Test fun `your starter picture is named`() {
@@ -134,16 +141,7 @@ class WelcomeScreenTest {
     @Test fun `signing out from here`() {
         show()
         button("Sign out").performScrollTo().performClick()
-        page.waitForIdle()
-        assertTrue("signOut" in service.asked)
-    }
-
-    @Test fun `everything to tap is big enough`() {
-        show()
-        for (name in HeardFrom.entries.map { it.label } + listOf("Continue", "Sign out")) {
-            val size = button(name).performScrollTo().getUnclippedBoundsInRoot().height
-            assertTrue("$name is $size high", size >= 48.dp)
-        }
+        assertEquals(1, signedOut)
     }
 
     /** A small phone, the largest text most phones have, and a keyboard over a good half of it. */

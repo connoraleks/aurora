@@ -48,7 +48,7 @@ import live.bookworms.rules.Usernames
 
 /** "Set up your profile": WelcomeView on the iPhone, word for word. Choosing another picture comes with profiles. */
 @Composable
-fun WelcomeScreen(model: WelcomeModel) {
+fun WelcomeScreen(model: WelcomeModel, signOut: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     Box(Modifier.page(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -64,7 +64,7 @@ fun WelcomeScreen(model: WelcomeModel) {
                 HowYouHeard(state.heardFrom, model::choose)
                 Error(state.error)
                 PillButton("Continue", model::save, Modifier.padding(top = 6.dp).fillMaxWidth(), enabled = state.loaded, working = state.saving)
-                TextButton("Sign out", model::signOut, Modifier.align(Alignment.CenterHorizontally), enabled = !state.saving, style = Theme.footnote)
+                TextButton("Sign out", signOut, Modifier.align(Alignment.CenterHorizontally), enabled = !state.saving, style = Theme.footnote)
             }
         }
     }

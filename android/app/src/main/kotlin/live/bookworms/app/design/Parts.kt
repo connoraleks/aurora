@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -200,4 +201,21 @@ fun GlassField(
 fun GlassPanel(modifier: Modifier = Modifier, corner: Dp = 24.dp, padding: Dp = 20.dp, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(corner)
     Box(modifier.clip(shape).background(Theme.card.surface).border(1.dp, Theme.card.line, shape).padding(padding)) { OnCard(content) }
+}
+
+/** Asks before something is done. [action] does it, and is the only way it happens. */
+@Composable
+fun Question(words: String, action: String, onYes: () -> Unit, close: () -> Unit) = OnCard {
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(words, style = Theme.display(20)) },
+        confirmButton = {
+            TextButton(action, {
+                close()
+                onYes()
+            }, Modifier.padding(start = 8.dp), color = Theme.colors.danger, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
+        },
+        dismissButton = { TextButton("Cancel", close, Modifier.padding(horizontal = 8.dp), color = Theme.colors.ink) },
+        containerColor = Theme.card.surfaceRaised, titleContentColor = Theme.card.ink,
+    )
 }

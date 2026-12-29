@@ -32,7 +32,7 @@ class WelcomePictures {
 
     @Test fun `as it opens`() {
         idleMainLooper()
-        picture("welcome") { WelcomeScreen(model) }
+        picture("welcome") { WelcomeScreen(model) {} }
     }
 
     @Test fun `filled in, with a taken username`() {
@@ -42,7 +42,7 @@ class WelcomePictures {
         model.choose(HeardFrom.Club)
         model.save()
         idleMainLooper()
-        picture("welcome-taken") { WelcomeScreen(model) }
+        picture("welcome-taken") { WelcomeScreen(model) {} }
     }
 
     /** In the order and color of the iPhone's own (docs/profile-pictures/ios-picker-iphone.jpg). */

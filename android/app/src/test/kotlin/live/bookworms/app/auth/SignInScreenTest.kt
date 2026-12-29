@@ -30,6 +30,7 @@ import live.bookworms.app.data.Providers
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.SignInMethod
 import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.rules.SignInWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -76,6 +77,22 @@ class SignInScreenTest {
         field("Email").performTextInput(SAM)
         button("Continue").assertIsEnabled()
         page.onAllNodesWithText("or").assertCountEquals(0)
+    }
+
+    @Test fun `everything to tap is big enough on every step`() {
+        service.switchedOn = Providers(google = true, apple = true)
+        show()
+        page.everyTargetIsBigEnough()
+        toPassword()
+        page.waitForIdle()
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `everything to tap is big enough on the code's step`() {
+        show()
+        toCode()
+        page.waitForIdle()
+        page.everyTargetIsBigEnough()
     }
 
     @Test fun `Apple and Google come only when they're switched on, above the address`() {
