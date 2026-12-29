@@ -64,9 +64,14 @@ describe("clubStanding", () => {
 
 describe("tile statuses", () => {
   it("vote", () => {
-    expect(voteStatus(null)).toEqual({ line: "None open", open: false });
-    expect(voteStatus({ title: "Spring", status: "voting" })).toEqual({ line: "Voting is open", open: true });
-    expect(voteStatus({ title: "Spring", status: "nominating" })).toEqual({ line: "Nominations open", open: true });
+    expect(voteStatus(null)).toEqual({ line: "None open", yourTurn: false });
+    const voting = { status: "voting", ballots: [], nominations: [{ from_overlap: false }] };
+    expect(voteStatus(voting)).toEqual({ line: "Voting is open", yourTurn: true });
+    expect(voteStatus({ ...voting, ballots: [{}] })).toEqual({ line: "Voting is open", yourTurn: false });
+    const nominating = { status: "nominating", ballots: [], nominations: [] };
+    expect(voteStatus(nominating)).toEqual({ line: "Nominations open", yourTurn: true });
+    expect(voteStatus({ ...nominating, nominations: [{ from_overlap: true }] })).toEqual({ line: "Nominations open", yourTurn: true });
+    expect(voteStatus({ ...nominating, nominations: [{ from_overlap: false }] })).toEqual({ line: "Nominations open", yourTurn: false });
   });
   it("polls", () => {
     expect(pollsStatus(0)).toBe("None open");

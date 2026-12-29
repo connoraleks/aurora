@@ -83,15 +83,20 @@ export function finishByShort(finishBy: string | null, today: string): string | 
 /** Where the date picker starts for a club that has no date yet, or one that has passed. */
 export const CLUB_FINISH_DAYS = 28;
 
-export interface RoundLike {
-  title: string;
+/** A club's open round, with the reader's part in it. */
+export interface OpenRound {
   status: string;
+  /** Their ballots in it: one, or none yet. */
+  ballots: unknown[];
+  /** The books they put forward themselves (`from_overlap` ones came from the wishlists). */
+  nominations: { from_overlap: boolean }[];
 }
 
-/** The Vote tile. `open`: there is something to do there, so the tile has a badge. */
-export function voteStatus(round: RoundLike | null | undefined): { line: string; open: boolean } {
-  if (!round) return { line: "None open", open: false };
-  return { line: round.status === "voting" ? "Voting is open" : "Nominations open", open: true };
+/** The Vote tile. `yourTurn`: you haven't voted, or put a book forward, yet, so the tile has a badge. */
+export function voteStatus(round: OpenRound | null): { line: string; yourTurn: boolean } {
+  if (!round) return { line: "None open", yourTurn: false };
+  if (round.status === "voting") return { line: "Voting is open", yourTurn: round.ballots.length === 0 };
+  return { line: "Nominations open", yourTurn: round.nominations.every((n) => n.from_overlap) };
 }
 
 export function pollsStatus(openPolls: number): string {

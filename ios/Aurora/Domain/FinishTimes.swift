@@ -5,7 +5,7 @@ import Foundation
 /// Days to finish compare people: first day to last day, the same for every format, and only on
 /// the same book. Pages an hour are the reader's own, from measured or timed time, or an estimate
 /// from an Audible screenshot's speed. Who is ranked, and what was measured, the database decides
-/// (supabase/migrations/20270407000100_finish_times.sql). This is the wording, the same as
+/// (supabase/migrations/20270409000100_finish_times.sql). This is the wording, the same as
 /// `src/domain/finish-times.ts`; change both together.
 
 /// A row of finish_times: someone who finished the book (place, days) or is reading it (day).

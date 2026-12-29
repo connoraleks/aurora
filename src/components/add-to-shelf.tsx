@@ -1,27 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { addBooksToShelfAction, addCandidateToShelfAction, takeOffShelfAction } from "@/app/(app)/shelf/actions";
+import { addBooksToShelfAction, addCandidateToShelfAction, shelfPicksAction, takeOffShelfAction } from "@/app/(app)/shelf/actions";
 import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
 import { themeRoot } from "@/components/ui/theme-root";
 import { useCatalogSearch } from "@/components/use-catalog-search";
-import { libraryPicks } from "@/domain/add-to-shelf";
+import { libraryPicks, type ShelfPick } from "@/domain/add-to-shelf";
 import { knownLabel, type BookCandidate } from "@/domain/book-search";
 import { bookKey, LIBRARY_STATUS_LABELS, MIN_QUERY, withoutShown } from "@/domain/search";
 import { DIDNT_SAVE } from "@/domain/shelve";
 import { useNoResultsSignal } from "@/lib/usage-client";
-
-/** A book in your library, as little of it as the list needs. */
-export interface ShelfPick {
-  id: string;
-  status: string;
-  book: { title: string; authors: string[]; series_name?: string | null; cover: string | null };
-}
 
 interface OpenShelf {
   id: string;
@@ -35,21 +29,44 @@ const CATALOG_SHOWN = 12;
  * "Add books" on one of your shelves: finds books in your library and new ones, puts them on the
  * shelf with one tap, and closes back to it. The iPhone's is AddToShelfSheet.
  */
-export function AddToShelfButton({ shelf, library }: { shelf: OpenShelf; library: ShelfPick[] }) {
+export function AddToShelfButton({ shelf }: { shelf: OpenShelf }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button size="sm" className="lg:h-9" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         Add books
       </Button>
-      {open && createPortal(<AddToShelfDialog shelf={shelf} library={library} onClose={() => setOpen(false)} />, themeRoot())}
+      {open && createPortal(<AddToShelfDialog shelf={shelf} onClose={() => setOpen(false)} />, themeRoot())}
     </>
   );
 }
 
 const keyOf = (b: BookCandidate) => `${b.openLibraryId ?? b.googleBooksId ?? ""}-${b.isbn13 ?? b.title}`;
 
-function AddToShelfDialog({ shelf, library, onClose }: { shelf: OpenShelf; library: ShelfPick[]; onClose: () => void }) {
+/** Your library, loaded once this opens. `null` until it's here. */
+function useLibrary() {
+  const [library, setLibrary] = useState<ShelfPick[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    shelfPicksAction().then(
+      (books) => !gone && setLibrary(books),
+      () => !gone && setFailed(true),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [turn]);
+  const retry = () => {
+    setFailed(false);
+    setTurn((n) => n + 1);
+  };
+  return { library, failed, retry };
+}
+
+function AddToShelfDialog({ shelf, onClose }: { shelf: OpenShelf; onClose: () => void }) {
+  const { library, failed, retry } = useLibrary();
   const [query, setQuery] = useState("");
   const [opened] = useState(() => new Set(shelf.entryIds));
   /** Taps here, by copy: on the shelf or off it. They show before the page has caught up. */
@@ -62,10 +79,10 @@ function AddToShelfDialog({ shelf, library, onClose }: { shelf: OpenShelf; libra
   const q = query.trim();
   const typed = q.length >= MIN_QUERY;
   const search = useCatalogSearch("books", q, { waitMs: 150, instant: true });
-  const mine = libraryPicks(query, library, { opened, fromCatalog: new Set(made.values()) });
+  const mine = libraryPicks(query, library ?? [], { opened, fromCatalog: new Set(made.values()) });
   const found = search.found?.results ?? [];
   const others = typed ? withoutShown(found, mine.map((e) => bookKey(e.book.title, e.book.authors[0]))).slice(0, CATALOG_SHOWN) : [];
-  const nothing = typed && search.status === "done" && mine.length + others.length === 0;
+  const nothing = typed && library !== null && search.status === "done" && mine.length + others.length === 0;
   useNoResultsSignal("book", typed && search.status === "done" && found.length === 0);
 
   const isOn = (entryId: string) => taps.get(entryId) ?? shelf.entryIds.includes(entryId);
@@ -122,6 +139,14 @@ function AddToShelfDialog({ shelf, library, onClose }: { shelf: OpenShelf; libra
       {error && <Alert tone="danger">{error}</Alert>}
       {/* The same height whatever it holds, so the box doesn't move under your fingers as you type. */}
       <div className="-mx-1 flex h-[60dvh] min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-1 sm:h-[26rem]">
+        {failed && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <ErrorText>Couldn&apos;t load your library.</ErrorText>
+            <Button size="sm" variant="secondary" onClick={retry}>
+              Try again
+            </Button>
+          </div>
+        )}
         {mine.length > 0 && (
           <Group title="In your library">
             {mine.map((e) => (
@@ -159,17 +184,19 @@ function AddToShelfDialog({ shelf, library, onClose }: { shelf: OpenShelf; libra
           </Group>
         )}
         <p role="status" className="text-sm text-ink-muted empty:hidden">
-          {!typed
-            ? mine.length === 0
-              ? "Every book in your library is on this shelf. Search for a new one."
-              : ""
-            : nothing
-              ? "No books match. Try fewer words."
-              : search.status === "error"
-                ? "Book search isn't responding. Try again in a moment."
-                : search.status !== "done" && others.length === 0
-                  ? "Searching…"
-                  : ""}
+          {!library && !failed
+            ? "Loading your library…"
+            : !typed
+              ? library && mine.length === 0
+                ? "Every book in your library is on this shelf. Search for a new one."
+                : ""
+              : nothing
+                ? "No books match. Try fewer words."
+                : search.status === "error"
+                  ? "Book search isn't responding. Try again in a moment."
+                  : search.status !== "done" && others.length === 0
+                    ? "Searching…"
+                    : ""}
         </p>
         {others.some((b) => b.googleBooksId) && (
           <p className="text-xs text-ink-faint">

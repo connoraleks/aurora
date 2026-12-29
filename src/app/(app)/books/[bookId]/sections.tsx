@@ -2,6 +2,7 @@ import Link from "next/link";
 import { RaceLine, type RacePerson } from "@/components/race-line";
 import { FinishTimes } from "@/components/finish-times";
 import { ReportButton } from "@/components/report-button";
+import { ReviewBody } from "@/components/review-card";
 import { ShareLinkButton } from "@/components/share-link-button";
 import { Stars } from "@/components/star-rating";
 import { Avatar } from "@/components/ui/avatar";
@@ -21,6 +22,7 @@ import {
 import { awardHref, decadeOf } from "@/domain/awards";
 import type { FinishTime } from "@/domain/finish-times";
 import { displayText } from "@/domain/moderation";
+import { reviewPart, type ReviewCard } from "@/domain/reviews";
 import type { RaceRow } from "@/domain/race";
 import { cn } from "@/lib/cn";
 import type { BookAward } from "@/lib/award-lists";
@@ -167,6 +169,7 @@ export function PeopleCard({
   times,
   finished,
   reviews,
+  cards = [],
   viewer,
   filterProfanity,
 }: {
@@ -179,15 +182,21 @@ export function PeopleCard({
   /** Whether you have finished it: the finish times are open then. */
   finished: boolean;
   reviews: BookReview[];
+  /** The same readers' copies as cards: the cheers and replies on what they made of it. */
+  cards?: ReviewCard[];
   viewer: RacePerson | null;
   filterProfanity: boolean;
 }) {
   const reviewBy = new Map(reviews.map((r) => [r.user_id, r]));
+  const cardBy = new Map(cards.map((c) => [c.user.id, c]));
+  // Your own, once friends have cheered or answered it. Its words are in "Your review" above.
+  const own = viewer ? cardBy.get(viewer.id) : undefined;
+  const mine = own && (own.cheers.length > 0 || own.reply_count > 0) ? own : null;
   const known = new Set(people.map((p) => p.user_id));
   const others = reviews.filter((r) => !known.has(r.user_id));
   const racePeople = new Map<string, RacePerson>(people.map((p) => [p.user_id, { id: p.user_id, username: p.username, display_name: p.display_name, avatar_url: p.avatar_url }]));
   if (viewer) racePeople.set(viewer.id, viewer);
-  const empty = clubs.length === 0 && people.length === 0 && others.length === 0;
+  const empty = clubs.length === 0 && people.length === 0 && others.length === 0 && !mine;
 
   // Everyone with the book, friends and clubmates first, then other readers who reviewed it.
   const rows: PersonRowProps[] = [
@@ -201,6 +210,7 @@ export function PeopleCard({
       note: personNote(p),
       rating: p.rating,
       review: reviewBy.get(p.user_id) ?? null,
+      card: cardBy.get(p.user_id) ?? null,
     })),
     ...others.map((r) => ({
       userId: r.user_id,
@@ -212,6 +222,7 @@ export function PeopleCard({
       note: null,
       rating: r.rating,
       review: r,
+      card: cardBy.get(r.user_id) ?? null,
     })),
   ];
   // One written review stays in view; everyone else folds into a single line, so the card
@@ -220,7 +231,7 @@ export function PeopleCard({
   const rest = rows.filter((r) => r !== featured);
   const shown = featured ? [featured] : rest.length === 1 ? rest : [];
   const folded = rest.length === 1 && !featured ? [] : rest;
-  const personRow = (r: PersonRowProps) => <PersonRow key={r.userId} {...r} filterProfanity={filterProfanity} />;
+  const personRow = (r: PersonRowProps) => <PersonRow key={r.userId} {...r} viewerId={viewer?.id ?? null} filterProfanity={filterProfanity} />;
 
   return (
     <Section id="people" title="With your people">
@@ -276,7 +287,20 @@ export function PeopleCard({
           </div>
         </div>
       ))}
-      {clubs.length > 0 && rows.length > 0 && <Rule />}
+      {clubs.length > 0 && (rows.length > 0 || mine) && <Rule />}
+      {mine && viewer && (
+        <div className="flex gap-3">
+          <Avatar name={viewer.display_name} src={viewer.avatar_url} size="sm" className="mt-0.5" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-ink">
+              <span className="font-semibold">Your {reviewPart(mine)}</span>
+              {mine.rating != null && <Stars rating={mine.rating} starClassName="size-3.5" />}
+            </p>
+            <ReviewBody card={mine} viewerId={viewer.id} filterProfanity={filterProfanity} words={false} />
+          </div>
+        </div>
+      )}
+      {mine && rows.length > 0 && <Rule />}
       {shown.length > 0 && <ul className="flex flex-col divide-y divide-line">{shown.map(personRow)}</ul>}
       {folded.length > 0 && (
         <details className={cn("group/people", shown.length > 0 && "border-t border-line pt-1")}>
@@ -307,10 +331,25 @@ interface PersonRowProps {
   note: string | null;
   rating: number | null;
   review: BookReview | null;
+  /** Their finished, rated or reviewed copy: brings the cheers and the replies. */
+  card: ReviewCard | null;
 }
 
-function PersonRow({ userId, name, username, avatar, line, note, rating, review, filterProfanity }: PersonRowProps & { filterProfanity: boolean }) {
-  const tags = review ? [...review.moods, review.pace && `${review.pace} pace`].filter(Boolean) : [];
+function PersonRow({
+  userId,
+  name,
+  username,
+  avatar,
+  line,
+  note,
+  rating,
+  review,
+  card,
+  viewerId,
+  filterProfanity,
+}: PersonRowProps & { viewerId: string | null; filterProfanity: boolean }) {
+  // With a card, ReviewBody shows the moods and the words itself (covered while you're partway through).
+  const tags = review && !card ? [...review.moods, review.pace && `${review.pace} pace`].filter(Boolean) : [];
   return (
     <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
       <Avatar name={name} src={avatar} size="sm" className="mt-0.5" />
@@ -331,7 +370,9 @@ function PersonRow({ userId, name, username, avatar, line, note, rating, review,
         </p>
         {note && <p className="text-xs text-ink-faint">{note}</p>}
         {tags.length > 0 && <p className="text-xs text-ink-faint first-letter:uppercase">{tags.join(" · ")}</p>}
-        {review?.review &&
+        {card && <ReviewBody card={card} viewerId={viewerId} filterProfanity={filterProfanity} />}
+        {!card &&
+          review?.review &&
           (review.review_has_spoilers ? (
             <details className="text-sm text-ink-muted">
               <summary className="cursor-pointer text-ink-faint hover:text-ink">Contains spoilers. Show review</summary>

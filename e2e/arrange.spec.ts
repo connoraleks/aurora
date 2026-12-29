@@ -24,6 +24,15 @@ async function pickUp(page: Page, tile: number) {
   await page.mouse.move(from.x + from.width / 3, from.y + from.height / 3, { steps: 5 });
 }
 
+/** Drops a tile on the heading of another section, whichever books are in it. */
+async function dropOnSection(page: Page, tile: number, name: string) {
+  await pickUp(page, tile);
+  const to = (await page.getByRole("heading", { name }).boundingBox())!;
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.move(to.x + to.width / 2 + 1, to.y + to.height / 2);
+  await page.mouse.up();
+}
+
 async function twoBooks(page: Page) {
   await addToLibrary(page, "The Lantern Keeper");
   await addToLibrary(page, "The Salt Road");
@@ -40,6 +49,30 @@ test("drag a book in front of another in the Library, and it stays there", async
   await page.waitForLoadState("networkidle");
   await page.reload();
   await expect.poll(() => names(page)).toEqual([second, first]);
+});
+
+test("drag a book onto another section, and Undo puts it back in its place", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  await addToLibrary(page, "The Lantern Keeper");
+  await page.goto("/books/add");
+  await page.getByLabel(/Search by title/).fill("The Salt Road");
+  const found = page.getByRole("listitem").filter({ hasText: "The Salt Road" });
+  await found.getByLabel("Shelf").selectOption("want_to_read");
+  await found.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "The Salt Road" })).toBeVisible();
+  await page.goto("/shelf");
+  const wanted = page.locator("section").filter({ has: page.getByRole("heading", { name: "Want to read" }) }).locator("[data-tile]");
+  await expect(wanted).toHaveCount(1);
+  await expect.poll(() => names(page)).toEqual(["Lantern", "Salt"]);
+
+  await dropOnSection(page, 0, "Want to read");
+  await expect(page.getByText("Moved to Want to read")).toBeVisible();
+  await expect(wanted).toHaveCount(2);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(wanted).toHaveCount(1);
+  await page.reload();
+  await expect.poll(() => names(page)).toEqual(["Lantern", "Salt"]);
+  await expect(wanted).toHaveCount(1);
 });
 
 test("a book dropped under another sort goes back and says why, and one tap puts it there in My order", async ({ reader }) => {

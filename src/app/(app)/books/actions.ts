@@ -174,6 +174,7 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
       };
     }
     revalidatePath(`/clubs/${place.data.clubId}/vote`);
+    revalidatePath(`/clubs/${place.data.clubId}`);
     redirect(`/clubs/${place.data.clubId}/vote`);
   }
 

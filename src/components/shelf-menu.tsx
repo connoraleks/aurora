@@ -8,6 +8,7 @@ import { MakeShelfForm, RenameShelfForm } from "@/components/shelf-forms";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/error-text";
 import { menuItem } from "@/components/ui/menu";
+import { shelfPath } from "@/domain/shelves";
 import { Books, Check, PickOne } from "@/components/ui/menu-icons";
 import { MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
 import { Popover } from "@/components/ui/popover";
@@ -16,8 +17,8 @@ import { useDialogFocus } from "@/components/ui/use-dialog-focus";
 
 /**
  * The open shelf's name at the top of a bookcase, a pill that is also the way to the others: every
- * shelf with its count, and in your own Library making, ordering, renaming and deleting them
- * (each opens a small dialog). On a profile with no shelves it's only a name. Matches the
+ * shelf with its count, the way to the open shelf's own page (sharing, replies), and in your
+ * own Library making, ordering, renaming and deleting them (each opens a small dialog). On a profile with no shelves it's only a name. Matches the
  * iPhone Library's shelf menu.
  */
 export function ShelfMenu({
@@ -90,9 +91,18 @@ export function ShelfMenu({
             {loans.map(row)}
           </>
         )}
-        {own && (
+        {open && (
           <>
             <MoreMenuDivider />
+            {/* The shelf's own page: who can see it, its link, its order and notes; on a friend's, cheers, replies and a copy. */}
+            <Link role="menuitem" href={shelfPath(open.id)} className={menuItem}>
+              {own ? "Share this shelf" : "Open this shelf's page"}
+            </Link>
+          </>
+        )}
+        {own && (
+          <>
+            {!open && <MoreMenuDivider />}
             <MoreMenuItem onSelect={() => setDialog("new")}>New shelf</MoreMenuItem>
             {shelves.length > 1 && <MoreMenuItem onSelect={() => setDialog("reorder")}>Reorder shelves</MoreMenuItem>}
             {open && (

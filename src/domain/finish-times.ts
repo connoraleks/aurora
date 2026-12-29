@@ -8,7 +8,7 @@ import { counted, firstName, formatCount, listed } from "./words";
  * Days to finish compare people: first day to last day, the same for every format, and only on
  * the same book. Pages an hour are the reader's own, from measured or timed time, or an estimate
  * from an Audible screenshot's speed. Who is ranked, and what was measured, the database decides
- * (supabase/migrations/20270407000100_finish_times.sql). This is the wording, the same as
+ * (supabase/migrations/20270409000100_finish_times.sql). This is the wording, the same as
  * ios/Aurora/Domain/FinishTimes.swift; change both together.
  */
 

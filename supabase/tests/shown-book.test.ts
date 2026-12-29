@@ -217,6 +217,9 @@ describe("every function that touches a cover is accounted for", () => {
     "public.club_book_files(p_club uuid)": ASKS,
     "public.my_quickest_reads(p_limit integer)": ASKS,
     "public.my_reading_speeds(p_book uuid)": ASKS,
+    "app.review_card(c user_books)": ASKS,
+    "app.shelf_json(p_shelf uuid, p_limit integer, p_people boolean)": ASKS, // the shelf owner's cover; private copies are left out before it asks
+    "public.shelf_page(p_shelf uuid)": ASKS, // a suggested book, with the cover of whoever is looking
 
     "app.profile_book_json(p_user uuid, p_book uuid)": OWN_JOIN,
     "public.reader_quotes(p_user uuid, p_limit integer)": OWN_JOIN,

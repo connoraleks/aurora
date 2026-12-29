@@ -50,6 +50,10 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Log progress"].waitForNonExistence(timeout: 20), "the log sheet stayed open")
         // Page 161 of 384 and twenty more.
         XCTAssertTrue(text("47%").waitForExistence(timeout: 20), "the book page doesn't show the new place")
+        // Half way in, nothing is finished and there's nothing to take back.
+        XCTAssertFalse(text("Finished. Nice one!").exists, "an ordinary log says the book is finished")
+        XCTAssertFalse(text("Undo").exists, "an ordinary log offers an Undo")
+        keepPicture("log-pages")
     }
 
     func testTakeBackABookFinishedByMistake() {
@@ -378,6 +382,34 @@ final class ClickThroughTests: XCTestCase {
         name.typeText("Far future")
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(text("Added 2 books to Far future").waitForExistence(timeout: 20), "the picked books didn't go on the new shelf")
+    }
+
+    func testMoveSeveralBooksAndUndo() {
+        open("library")
+        func section(_ name: String, _ count: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", name, count)).firstMatch
+        }
+        XCTAssertTrue(section("Reading now", "2 books").waitForExistence(timeout: 40))
+        app.buttons["Filter and view"].firstMatch.tap()
+        let select = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Select books")).firstMatch
+        reach(select)
+        select.tap()
+        XCTAssertTrue(app.navigationBars["Select books"].waitForExistence(timeout: 20))
+        for title in ["The Lantern Keeper", "The Glass Orchard"] {
+            let book = app.button(title)
+            reach(book)
+            book.tap()
+        }
+        XCTAssertTrue(app.navigationBars["2 selected"].waitForExistence(timeout: 20))
+        app.button("Move to").tap()
+        let didnt = app.button("Didn't finish")
+        XCTAssertTrue(didnt.waitForExistence(timeout: 20))
+        didnt.tap()
+        XCTAssertTrue(text("Moved 2 books to Didn't finish").waitForExistence(timeout: 20), "the books weren't moved")
+        XCTAssertTrue(section("Reading now", "2 books").waitForNonExistence(timeout: 20), "they still say Reading now")
+        keepPicture("select-moved")
+        tapUndo()
+        XCTAssertTrue(section("Reading now", "2 books").waitForExistence(timeout: 20), "Undo didn't put them back")
     }
 
     func testSetHowSeveralBooksWereRead() {
@@ -904,6 +936,96 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("make-it-yours-picture-saved")
     }
 
+    // MARK: Reviews
+
+    /// A reply under a friend's review goes up and shows, and can be taken back.
+    func testReplyToAFriendsReviewAndTakeItBack() {
+        open("review")
+        XCTAssertTrue(text("Right? I burned the rice.").waitForExistence(timeout: 40), "the review's replies didn't open")
+        // The reviewer is marked on their own reply.
+        XCTAssertTrue(text("Reviewer").exists)
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "Reply to Priya")).firstMatch
+        reach(box)
+        box.tap()
+        box.typeText("Reading it again this winter.")
+        let send = app.buttons["Reply"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        send.tap()
+        let posted = text("Reading it again this winter.")
+        reach(posted)
+        keepPicture("review-replied")
+
+        // Sam's two replies each have Delete; the newest is the one just written.
+        let deletes = app.buttons.matching(NSPredicate(format: "label == 'Delete'"))
+        XCTAssertEqual(deletes.count, 2, "your own replies should each offer Delete")
+        let last = deletes.element(boundBy: 1)
+        reach(last)
+        last.tap()
+        XCTAssertTrue(text("Delete this reply?").waitForExistence(timeout: 10), "deleting doesn't ask first")
+        // The question's own Delete comes after the rows' in the page.
+        XCTAssertEqual(deletes.count, 3, "no Delete to confirm with")
+        deletes.element(boundBy: 2).tap()
+        XCTAssertTrue(posted.waitForNonExistence(timeout: 20), "the reply stayed")
+        XCTAssertTrue(text("Standing up is the only way to read that ending.").exists, "the other reply went too")
+    }
+
+    // MARK: Shelves
+
+    /// On a friend's shared shelf: a reply goes up under it, a suggestion comes back, and a copy
+    /// of the shelf opens as your own.
+    func testAnswerAFriendsShelfAndSaveACopy() {
+        open("shelf")
+        XCTAssertTrue(text("The Tidewater Almanac first, Leo.").waitForExistence(timeout: 40), "the shelf's replies didn't open")
+        // The owner is marked on her own reply, and every book says where it stands with you.
+        XCTAssertTrue(text("Shelf owner").exists)
+        XCTAssertTrue(text("You've read 2 of 5").exists, "it doesn't say how much of the shelf you've read")
+        keepPicture("shelf-friend")
+
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "Reply to Priya")).firstMatch
+        reach(box)
+        box.tap()
+        box.typeText("Starting with the almanac.")
+        let send = app.buttons["Reply"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        send.tap()
+        reach(text("Starting with the almanac."))
+        keepPicture("shelf-replied")
+
+        // The book Sam suggested still waits for Priya, and can be taken back.
+        let takeBack = app.buttons["Take back"].firstMatch
+        reach(takeBack)
+        takeBack.tap()
+        XCTAssertTrue(takeBack.waitForNonExistence(timeout: 20), "the suggestion stayed")
+
+        let save = app.buttons["Save a copy"].firstMatch
+        reach(save)
+        save.tap()
+        // The copy is Sam's own shelf: its Sharing card, and where it came from.
+        XCTAssertTrue(text("Who can see it").waitForExistence(timeout: 30), "the copy didn't open")
+        XCTAssertTrue(text("Saved from Priya's shelf").exists, "the copy doesn't say whose shelf it was")
+        keepPicture("shelf-copy")
+    }
+
+    /// On your own shelf: a friend's suggestion goes on, and the shelf is shared once.
+    func testAddASuggestionAndShareYourShelf() {
+        open("shelf-own")
+        XCTAssertTrue(text("Who can see it").waitForExistence(timeout: 40), "your shelf's page didn't open")
+        keepPicture("shelf-own")
+        let add = app.buttons["Add to shelf"].firstMatch
+        reach(add)
+        add.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 20), "the suggestion stayed")
+        XCTAssertTrue(text("Suggested by Ana").waitForExistence(timeout: 20), "the suggested book isn't on the shelf")
+
+        let share = app.buttons["Share with friends"].firstMatch
+        reach(share)
+        share.tap()
+        XCTAssertTrue(text("Share this shelf with friends?").waitForExistence(timeout: 10), "sharing doesn't ask first")
+        app.buttons["Share"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Shared with friends"].firstMatch.waitForExistence(timeout: 20), "the shelf doesn't say it's shared")
+        keepPicture("shelf-shared")
+    }
+
     // MARK: Clubs
 
     func testCommentInAClubDiscussion() {
@@ -925,6 +1047,7 @@ final class ClickThroughTests: XCTestCase {
         open("club")
         let vote = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Vote, ")).firstMatch
         reach(vote)
+        XCTAssertTrue(vote.label.contains("Your turn"), "the tile doesn't ask for a vote: \(vote.label)")
         vote.tap()
         let up = app.buttons["Move Salt and Starlight up"].firstMatch
         reach(up)
@@ -950,6 +1073,11 @@ final class ClickThroughTests: XCTestCase {
         cast.tap()
         XCTAssertTrue(text("Vote saved.").waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Update my vote"].waitForExistence(timeout: 20))
+        // The club has your vote, so its page stops asking.
+        goBack()
+        let voted = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT label CONTAINS %@", "Vote, ", "Your turn")).firstMatch
+        XCTAssertTrue(voted.waitForExistence(timeout: 20), "the tile still asks for a vote")
+        keepPicture("club-voted")
     }
 
     func testTakeBackADeclinedClubInvite() {

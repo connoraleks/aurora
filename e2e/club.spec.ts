@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import { addToLibrary, befriend, chooseBook, expect, joinByLink, logPage, pickBook, startClub, test } from "./readers";
 
+/** The club page's Vote tile asks, with a badge, only the ones who haven't answered. */
+async function voteTile(page: Page, club: string, status: string, yourTurn: boolean) {
+  await page.goto(club);
+  const tile = page.getByRole("navigation", { name: "More in this club" }).getByRole("link", { name: /^Vote/ });
+  await expect(tile).toContainText(status);
+  await expect(tile.getByText("Your turn")).toHaveCount(yourTurn ? 1 : 0);
+}
+
 /** With two books nominated: opening voting asks first. */
 async function openVoting(admin: Page) {
   await admin.getByRole("button", { name: "Open voting" }).click();
@@ -93,6 +101,8 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await pickBook(robin, "The Lantern Keeper", "Nominate");
   await robin.waitForURL(`**${club}/vote**`);
   await expect(robin.getByRole("link", { name: "The Lantern Keeper", exact: true })).toBeVisible();
+  await voteTile(robin, club, "Nominations open", false);
+  await voteTile(sage, club, "Nominations open", true);
   // The search has the club's wishlists to choose from until you type.
   await sage.goto(`${club}/vote`);
   await sage.getByRole("link", { name: "Nominate a book" }).click();
@@ -153,12 +163,15 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
 
   // Both put The Salt Road first, by leaving the other one out.
   for (const [page, count] of [[robin, "1 of 2 has voted."], [sage, "Everyone has voted."]] as const) {
+    await voteTile(page, club, "Voting is open", true);
     await page.goto(`${club}/vote`);
     await page.getByRole("button", { name: "Don't rank The Lantern Keeper" }).click();
     await page.getByRole("button", { name: "Cast my vote" }).click();
     await expect(page.getByText("Vote saved.")).toBeVisible();
     await expect(page.getByText(count)).toBeVisible();
   }
+  await voteTile(sage, club, "Voting is open", false);
+  await robin.goto(`${club}/vote`);
   await closeVoting();
   await expect(robin.getByRole("heading", { name: "The Salt Road won" })).toBeVisible();
   await expect(robin.getByText("2 people voted. The club is reading it now.")).toBeVisible();

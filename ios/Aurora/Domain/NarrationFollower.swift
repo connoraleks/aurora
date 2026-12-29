@@ -260,6 +260,8 @@ struct NarrationFollower {
         var word: [Int] = []
         var ends: [Double] = []
         var seconds: [Double] = []
+        /// The "he said"s, by the moment of silence before each: the first moment past it.
+        var leaps: [Int: Int] = [:]
 
         /// The silence after a word.
         func silence(after word: Int) -> Int { starts[word + 1] - 1 }
@@ -295,9 +297,17 @@ struct NarrationFollower {
     /// How fast they speak, 1 for an ordinary pace, and what that was learned from.
     private(set) var pace = 1.0
     private var milestones: [(seconds: Double, voiced: TimeInterval)] = []
+    /// How likely this narrator is to leave out a "he said", from what became of the others.
+    private(set) var leavesOut = Self.usuallyLeavesOut
+    private var lastTag: Range<Int>?
     /// The word last pointed at.
     private(set) var shown: Int?
 
+    /// Most narrators read them all; a cast reads hardly any. Each one says a little about the
+    /// next, and none makes it certain: a glow that skips words being said is as wrong as one
+    /// that waits for words that aren't. Measured on the recordings the sounds come from.
+    private static let usuallyLeavesOut = 0.1
+    private static let sureOfALeap = 0.7
     /// Speech-to-text can be a few seconds late.
     private static let keeps = 600
     private static let moment = 0.03
@@ -341,13 +351,24 @@ struct NarrationFollower {
         // It sends a second's words one after another, all dated the same: the last one counts.
         let before = frame >= 0 ? recent[frame].unaided ?? recent[frame].belief : Belief()
         let near = max(0, end - 60) ... min(text.sounds.count - 1, end + 90)
+        let leaps = near.compactMap { from in
+            text.leaps[from].map { (from: from, to: $0, seconds: text.seconds[$0] - text.seconds[from]) }
+        }
         belief = Belief(start: near.lowerBound, odds: near.map { moment in
             let known = before.odds(at: moment)
             var fit = 0.7
             if moment != end {
-                let past = (text.seconds[moment] - text.seconds[end]) / pace - 0.14
-                let off = past / (past < 0 ? 0.06 : 0.25)
-                fit = exp(-off * off / 2)
+                func fits(_ seconds: Double) -> Double {
+                    let past = seconds / pace - 0.14
+                    let off = past / (past < 0 ? 0.06 : 0.25)
+                    return exp(-off * off / 2)
+                }
+                let away = text.seconds[moment] - text.seconds[end]
+                fit = fits(away)
+                // Nearer than it looks when a "he said" in between was left out.
+                for leap in leaps where min(moment, end) <= leap.from && leap.to <= max(moment, end) {
+                    fit = max(fit, fits(away + (away < 0 ? leap.seconds : -leap.seconds)))
+                }
             }
             return (known + 7e-6) * (fit + (known > 0 ? 0.001 : 0))
         })
@@ -362,12 +383,24 @@ struct NarrationFollower {
         }
     }
 
+    /// A "he said" was read out, or wasn't: what to expect of the next one.
+    mutating func hear(tag: Range<Int>, wasSaid: Bool) {
+        guard tag != lastTag else { return }
+        lastTag = tag
+        leavesOut += ((wasSaid ? 0.02 : 0.8) - leavesOut) * 0.15
+        // Words nobody said took no time.
+        guard !wasSaid, text.words.contains(tag.lowerBound), text.words.contains(tag.upperBound) else { return }
+        let start = text.seconds[text.starts[tag.lowerBound - text.words.lowerBound]]
+        let length = text.seconds[text.starts[tag.upperBound - text.words.lowerBound]] - start
+        for i in milestones.indices where milestones[i].seconds <= start { milestones[i].seconds += length }
+    }
+
     /// The word being spoken now, `ago` seconds back, or that much further on when it's below
     /// zero. It never steps back unless the narrator did.
     mutating func word(ago: TimeInterval = 0) -> Int? {
         let frames = Int((max(0, ago) / VoiceFrame.seconds).rounded())
         let belief = frames == 0 || recent.isEmpty ? belief : recent[max(0, recent.count - 1 - frames)].belief
-        guard var moment = middle(of: belief) else { return shown }
+        guard var moment = likeliest(in: belief) else { return shown }
         if ago < 0 {
             // Not past a pause, coming or begun: there's no telling how long it takes.
             let now = moment
@@ -380,6 +413,17 @@ struct NarrationFollower {
         let word = text.words.lowerBound + text.word[moment]
         if shown.map({ word > $0 || $0 - word > Self.skip }) ?? true { shown = word }
         return shown
+    }
+
+    /// Where the voice is. Past a "he said" that may have been left out only once that's fairly
+    /// sure: until then, it's where it would be if it wasn't.
+    private func likeliest(in belief: Belief) -> Int? {
+        guard let middle = middle(of: belief) else { return nil }
+        guard let shown, let past = text.leaps.values.filter({ $0 <= middle && text.words.lowerBound + text.word[$0] > shown }).max(),
+              past > belief.start else { return middle }
+        let short = Belief(start: belief.start, odds: Array(belief.odds.prefix(past - belief.start)))
+        let odds = short.odds.reduce(0, +)
+        return odds > 1 - Self.sureOfALeap ? self.middle(of: Belief(start: short.start, odds: short.odds.map { $0 / odds })) : middle
     }
 
     /// As likely to be before this as after it.
@@ -400,6 +444,16 @@ struct NarrationFollower {
         let start = belief.start
         let last = text.sounds.count - 1
         var odds = [Double](repeating: 0, count: min(belief.odds.count + 4, last - start + 1))
+        /// On to the word after a silence, or to the one after the "he said" that comes next.
+        func goOn(from silence: Int, _ share: Double) {
+            guard let to = text.leaps[silence] else {
+                odds[silence + 1 - start] += share
+                return
+            }
+            if to - start >= odds.count { odds += [Double](repeating: 0, count: to - start + 1 - odds.count) }
+            odds[silence + 1 - start] += share * (1 - leavesOut)
+            odds[to - start] += share * leavesOut
+        }
         for (i, here) in belief.odds.enumerated() where here > 0 {
             let moment = start + i
             let word = text.word[moment]
@@ -407,7 +461,7 @@ struct NarrationFollower {
             if moment == silence {
                 let leaves = moment < last ? text.ends[moment] : 0
                 odds[i] += here * (1 - leaves)
-                if leaves > 0 { odds[i + 1] += here * leaves }
+                if leaves > 0 { goOn(from: moment, here * leaves) }
                 continue
             }
             let leaves = min(0.95, text.ends[moment] * pace)
@@ -418,7 +472,7 @@ struct NarrationFollower {
                 if moment + step == silence {
                     let pause = silence < last ? text.pauses[word] : 1
                     odds[i + step] += rest * pause
-                    if silence < last { odds[i + step + 1] += rest * (1 - pause) }
+                    if silence < last { goOn(from: silence, rest * (1 - pause)) }
                     break
                 }
                 let onward = step == 3 ? 0 : leaves * 0.35
@@ -486,6 +540,10 @@ struct NarrationFollower {
             text.seconds.append(seconds)
             text.pauses.append(isPause ? 0.95 : 0.08)
             text.starts.append(text.sounds.count)
+        }
+        for word in text.words {
+            guard let tag = book.tag(after: word), text.words.contains(tag.upperBound) else { continue }
+            text.leaps[text.silence(after: word - text.words.lowerBound)] = text.starts[tag.upperBound - text.words.lowerBound]
         }
         // What was worked out so far, in the new numbers.
         guard !old.words.isEmpty, old.words.overlaps(text.words) else {

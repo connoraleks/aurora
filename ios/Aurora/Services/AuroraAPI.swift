@@ -369,6 +369,35 @@ struct AuroraAPI {
             .execute()
     }
 
+    /// Moves several books in one request (or one per `MovedBook.atOnce`), and answers with how each
+    /// stood, for `undoMoves`. "finished" is read before, date unknown, as after an import: each
+    /// book's page can set the real date.
+    func moveBooks(_ shelfEntryIds: [UUID], to status: String) async throws -> [MovedBook] {
+        struct Params: Encodable {
+            let p_user_books: [UUID]
+            let p_status: String
+        }
+        var moves: [MovedBook] = []
+        for ids in shelfEntryIds.chunked(MovedBook.atOnce) {
+            let moved: [MovedBook] = try await client
+                .rpc("move_books", params: Params(p_user_books: ids, p_status: status))
+                .execute()
+                .value
+            moves += moved
+        }
+        // Books that are all gone (removed on the website since) moved nowhere.
+        if moves.isEmpty, !shelfEntryIds.isEmpty { throw SocialError.message("Something went wrong. Try again.") }
+        return moves
+    }
+
+    /// Takes a move of several books back: last moved, first back, so each finds the shelf as it left it.
+    func undoMoves(_ moves: [MovedBook]) async throws {
+        struct Params: Encodable { let p_moves: [MovedBook] }
+        for part in moves.chunked(MovedBook.atOnce).reversed() {
+            try await client.rpc("undo_move_books", params: Params(p_moves: part)).execute()
+        }
+    }
+
     /// The reader's whole shelf, most recently touched first.
     func shelf() async throws -> [ShelfEntry] {
         let userId = try await currentUserId()

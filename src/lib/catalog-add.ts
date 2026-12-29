@@ -46,3 +46,21 @@ export async function upsertCandidate(supabase: SupabaseClient, c: Candidate): P
   });
   return error || !data ? null : (data as string);
 }
+
+/**
+ * The catalog id a form names: the one it came with (`bookId`), else found or created from
+ * the details of a search result (`candidate`, as JSON). Null when it names neither.
+ */
+export async function bookIdFromForm(supabase: SupabaseClient, formData: FormData): Promise<string | null> {
+  const id = z.uuid().safeParse(formData.get("bookId"));
+  if (id.success) return id.data;
+  let json: unknown;
+  try {
+    json = JSON.parse(String(formData.get("candidate") ?? ""));
+  } catch {
+    return null;
+  }
+  const c = candidateSchema.safeParse(json);
+  if (!c.success) return null;
+  return upsertCandidate(supabase, c.data);
+}

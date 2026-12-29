@@ -196,6 +196,22 @@ struct CheerReceived: Decodable, Identifiable {
     var event: Event?
     /// Set instead of event when the cheer is on one of your achievements.
     let achievement: Achievement?
+    /// Set instead of event when the cheer is on a book you finished, rated or reviewed.
+    var copy: Copy?
+    /// Set instead of event when the cheer is on a shelf you shared.
+    var shelf: Shelf?
+
+    struct Shelf: Decodable {
+        let id: UUID
+        let name: String
+    }
+
+    struct Copy: Decodable {
+        let id: UUID
+        let rating: Int?
+        let review: String?
+        var book: BookSummary?
+    }
 
     struct Achievement: Decodable {
         let id: Int
@@ -210,7 +226,7 @@ struct CheerReceived: Decodable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, emoji, from, event, achievement
+        case id, emoji, from, event, achievement, copy, shelf
         case createdAt = "created_at"
     }
 
@@ -969,6 +985,11 @@ enum ReportSubject: String {
     case user, comment, club, meeting, quote, guestbook, message
     /// A recommendation or a note at a spot between friends.
     case friendNote = "friend_note"
+    /// An answer under a friend's review.
+    case reviewReply = "review_reply"
+    /// A shelf somebody shared, and an answer under one.
+    case shelf
+    case shelfReply = "shelf_reply"
 }
 
 enum ReportReason: String, CaseIterable, Identifiable {
@@ -2143,6 +2164,15 @@ extension AuroraAPI {
     func rounds(clubId: UUID) async throws -> [BookRound] {
         try await client.from("book_rounds").select(Reads.roundColumns).eq("club_id", value: clubId.uuidString)
             .order("created_at", ascending: false).limit(20).execute().value
+    }
+
+    /// The round open in a club, with your ballot and nominations in it: the Vote tile.
+    func openRound(clubId: UUID) async throws -> ClubHub.Round? {
+        let me = try await currentUserId()
+        let rounds: [ClubHub.Round] = try await client.from("book_rounds").select(Reads.roundTurnColumns)
+            .eq("club_id", value: clubId.uuidString).neq("status", value: "closed").eq("nominations.nominated_by", value: me.uuidString)
+            .order("created_at", ascending: false).limit(1).execute().value
+        return rounds.first
     }
 
     /// What's in one of `rounds`: its books, your ballot, and the count once it's closed.

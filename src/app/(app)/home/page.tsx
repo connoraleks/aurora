@@ -35,6 +35,7 @@ import { InvitePrompt } from "@/components/invite-prompt";
 import { MAKE_IT_YOURS_START } from "@/domain/make-it-yours";
 import { inviteClubTarget, showsInvitePrompt } from "@/domain/signup-answers";
 import { ReadingNowStrip } from "@/components/reading-now";
+import { reviewPart } from "@/domain/reviews";
 import { CHEER_EMOJI } from "@/domain/social";
 import { CHEERS_PATH } from "@/domain/notifications";
 import { AchievementStamp } from "@/components/achievement-stamp";
@@ -386,6 +387,14 @@ export default async function HomePage() {
                 <>
                   your {c.event.percent >= 100 ? "finish of" : "progress in"}{" "}
                   <span className="font-medium text-ink">{c.event.book.title}</span>
+                </>
+              ) : c.copy?.book ? (
+                <>
+                  your {reviewPart(c.copy)} of <span className="font-medium text-ink">{c.copy.book.title}</span>
+                </>
+              ) : c.shelf ? (
+                <>
+                  your shelf <span className="font-medium text-ink">{c.shelf.name}</span>
                 </>
               ) : c.achievement ? (
                 <>

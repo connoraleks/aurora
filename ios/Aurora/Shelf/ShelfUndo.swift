@@ -2,6 +2,16 @@ import Foundation
 import Observation
 import Supabase
 
+/// One book of a move that took several, as `move_books` in the database answers it and
+/// `undo_move_books` takes it back. The website's is in src/domain/shelve.ts.
+struct MovedBook: Codable, Sendable {
+    let id: UUID
+    let point: AnyJSON
+
+    /// How many books one request names: the website's MOVE_AT_ONCE, which says why.
+    static let atOnce = 100
+}
+
 /// "Finished. Nice one! · Undo": the note after a book moves to another status, wherever that
 /// was done (a menu, its own page, a log that reached the end). One for the whole app, because
 /// the sheet or menu that moved the book is usually gone by then: every screen with
@@ -46,6 +56,12 @@ final class ShelfUndo {
     /// The same words as `movedNotice` in src/domain/shelve.ts.
     nonisolated static func text(movedTo status: String) -> String {
         status == "finished" ? "Finished. Nice one!" : "Moved to \(Bookcase.statusTitles[status] ?? status)"
+    }
+
+    /// A log finishes its book, and says so, only when it reaches the end of one that wasn't finished
+    /// already. Any other log says nothing here.
+    nonisolated static func finishes(logged percent: Double, from status: String) -> Bool {
+        percent >= 100 && status != "finished"
     }
 
     /// Call once a move is saved, with what `shelfUndoPoint` answered before it.

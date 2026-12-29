@@ -293,6 +293,7 @@ struct BookPeopleCard: View {
     @Binding var timesOpen: Bool
     @State private var reporting: ReportTarget?
     @State private var showsEveryone = false
+    @State private var error: String?
 
     private struct ReportTarget: Identifiable {
         let id: UUID
@@ -309,9 +310,22 @@ struct BookPeopleCard: View {
         let note: String?
         let rating: Int?
         let review: FriendReview?
+        /// Their finished, rated or reviewed copy: brings the cheers and the replies.
+        let card: ReviewCard?
+    }
+
+    private var cardBy: [UUID: ReviewCard] {
+        Dictionary(model.cards.map { ($0.user.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Your own, once friends have cheered or answered it. Its words are in "Your review" above.
+    private var mine: ReviewCard? {
+        guard let me = model.me, let own = cardBy[me], !own.cheers.isEmpty || own.replyCount > 0 else { return nil }
+        return own
     }
 
     private var rows: [Row] {
+        let cardBy = self.cardBy
         let reviewBy = Dictionary(model.reviews.map { ($0.userId, $0) }, uniquingKeysWith: { first, _ in first })
         let known = Set(model.people.map(\.userId))
         var rows: [Row] = model.people.map { person in
@@ -324,7 +338,8 @@ struct BookPeopleCard: View {
                 line: BookPageCopy.personLine(status: person.status, percent: person.progressPercent),
                 note: BookPageCopy.personNote(status: person.status, format: person.format),
                 rating: person.rating,
-                review: reviewBy[person.userId]
+                review: reviewBy[person.userId],
+                card: cardBy[person.userId]
             )
         }
         // Readers with public shelves who reviewed it, as before.
@@ -338,7 +353,8 @@ struct BookPeopleCard: View {
                 line: review.status == "did_not_finish" ? "didn't finish it" : "reviewed it",
                 note: nil,
                 rating: review.rating,
-                review: review
+                review: review,
+                card: cardBy[review.userId]
             ))
         }
         return rows
@@ -364,17 +380,22 @@ struct BookPeopleCard: View {
         let lone = featured == nil && rest.count == 1
         let shown = featured.map { [$0] } ?? (lone ? rest : [])
         let folded = lone ? [] : rest
+        let mine = self.mine
         BookPageCard(title: "With your people") {
             if !model.peopleLoaded {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 6)
-            } else if model.clubs.isEmpty && rows.isEmpty && model.finishTimes.isEmpty {
+            } else if model.clubs.isEmpty && rows.isEmpty && mine == nil && model.finishTimes.isEmpty {
                 empty
             } else {
                 ForEach(Array(model.clubs.enumerated()), id: \.element.id) { index, club in
                     if index > 0 { RowDivider() }
                     clubBlock(club)
                 }
-                if !model.clubs.isEmpty && !rows.isEmpty { RowDivider() }
+                if !model.clubs.isEmpty && (!rows.isEmpty || mine != nil) { RowDivider() }
+                if let mine {
+                    ownRow(mine)
+                    if !rows.isEmpty { RowDivider() }
+                }
                 if !shown.isEmpty { people(shown) }
                 if !folded.isEmpty {
                     if !shown.isEmpty { RowDivider() }
@@ -382,7 +403,7 @@ struct BookPeopleCard: View {
                     if showsEveryone { people(folded) }
                 }
                 if !model.finishTimes.isEmpty {
-                    if !model.clubs.isEmpty || !rows.isEmpty { RowDivider() }
+                    if !model.clubs.isEmpty || !rows.isEmpty || mine != nil { RowDivider() }
                     FinishTimesFold(times: model.finishTimes, me: model.me, isOpen: $timesOpen)
                         .id("finish-times")
                         .boxed()
@@ -392,12 +413,40 @@ struct BookPeopleCard: View {
         .sheet(item: $reporting) { target in
             ReportSheet(api: api, subject: .user, subjectId: target.id, title: "Report review")
         }
+        .errorAlert($error)
+    }
+
+    /// "Your review ★★★★★" with the cheers friends gave it and the way to their replies.
+    private func ownRow(_ card: ReviewCard) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            SmallAvatar(url: viewerAvatar, name: viewerName ?? "You")
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Your \(ReviewAnswers.part(review: card.review, rating: card.rating).rawValue)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                    Spacer(minLength: 0)
+                    if let rating = card.rating { Stars(rating: rating, size: 12) }
+                }
+                ReviewBody(card: card, me: model.me, filterProfanity: model.filterProfanity, words: false, shown: .constant(true)) { _, _ in }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 10)
+    }
+
+    private func cheer(_ cheer: Cheer, on card: ReviewCard, give: Bool) {
+        Task {
+            if await !model.cheer(cheer, on: card, give: give, api: api) { error = "Couldn't send that cheer." }
+        }
     }
 
     private func people(_ rows: [Row]) -> some View {
         VStack(spacing: 0) {
             ForEach(rows) { row in
-                BookPersonRow(row: row, filterProfanity: model.filterProfanity) {
+                BookPersonRow(row: row, me: model.me, filterProfanity: model.filterProfanity, onCheer: { kind, give in
+                    if let card = row.card { cheer(kind, on: card, give: give) }
+                }) {
                     reporting = ReportTarget(id: row.id)
                 }
                 if row.id != rows.last?.id { RowDivider() }
@@ -513,12 +562,18 @@ struct BookPeopleCard: View {
 /// One friend or clubmate: where they are, their stars, and their review if they wrote one.
 private struct BookPersonRow: View {
     let row: BookPeopleCard.Row
+    var me: UUID?
     var filterProfanity = true
+    var onCheer: (Cheer, Bool) -> Void = { _, _ in }
     var onReport: () -> Void
     @State private var revealed = false
+    /// The reader asked to see the review past the spoiler shield.
+    @State private var shown = false
 
+    /// With a card, ReviewBody shows the moods and the words itself (covered while you're
+    /// partway through the book).
     private var tags: [String] {
-        guard let review = row.review else { return [] }
+        guard let review = row.review, row.card == nil else { return [] }
         return review.moods + [review.pace.map { "\($0) pace" }].compactMap { $0 }
     }
 
@@ -540,8 +595,14 @@ private struct BookPersonRow: View {
                 if !tags.isEmpty {
                     Text(tags.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkFaint)
                 }
+                if let card = row.card {
+                    ReviewBody(card: card, me: me, filterProfanity: filterProfanity, shown: $shown, onCheer: onCheer)
+                        .padding(.top, 2)
+                }
                 if let review = row.review, let text = review.review, !text.isEmpty {
-                    if review.reviewHasSpoilers, !revealed {
+                    if row.card != nil {
+                        EmptyView()
+                    } else if review.reviewHasSpoilers, !revealed {
                         Button("Contains spoilers. Show review") { revealed = true }
                             .font(.footnote)
                             .foregroundStyle(Theme.inkFaint)

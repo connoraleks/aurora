@@ -937,6 +937,8 @@ struct HomeView: View {
         // On this stack, over the list or Home, so Back returns to where you tapped.
         case .club(let route): path.append(route)
         case .buddyRead(let id): path.append(BuddyReadRoute(id: id))
+        case .review(let id): path.append(ReviewRoute(id: id))
+        case .shelf(let id, let replies): path.append(ShelfRoute(id: id, replies: replies))
         case .person(let username): path.append(PersonRoute(username: username))
         case .book(let bookId):
             if let entry = shelf.entry(bookId: bookId) { path.append(entry) } else { path.append(BookRoute(bookId: bookId)) }
@@ -1474,9 +1476,14 @@ enum HomeCheers {
         return order.map { Group(subject: $0, cheers: bySubject[$0] ?? []) }
     }
 
-    /// "your progress in Dune", "your finish of Dune", "your Doorstopper stamp".
+    /// "your progress in Dune", "your finish of Dune", "your review of Dune", "your shelf Cozy
+    /// fantasy", "your Doorstopper stamp".
     static func subject(_ c: CheerReceived) -> String {
         if let achievement = c.achievement { return "your \(Achievements.copy(for: achievement.key).name) stamp" }
+        if let shelf = c.shelf { return "your shelf \(shelf.name)" }
+        if let copy = c.copy, let book = copy.book {
+            return "your \(ReviewAnswers.part(review: copy.review, rating: copy.rating).rawValue) of \(book.title)"
+        }
         guard let event = c.event, let book = event.book else { return "your reading" }
         return event.percent >= 100 ? "your finish of \(book.title)" : "your progress in \(book.title)"
     }

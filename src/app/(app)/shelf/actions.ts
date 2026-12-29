@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Saved } from "@/components/ui/save-form";
-import { DIDNT_SAVE } from "@/domain/shelve";
+import type { ShelfPick } from "@/domain/add-to-shelf";
+import { DIDNT_SAVE, MOVE_AT_ONCE, type MovedBook } from "@/domain/shelve";
 import { stackName, validateShelfName, type BookcaseEntry } from "@/domain/bookcase";
 import { FORMATS } from "@/domain/settings";
+import { getMyShelf } from "@/lib/data";
 import { fillLibraryGenres } from "@/lib/genre-catch-up";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { addToWantToReadAction } from "./discover/actions";
@@ -21,6 +23,8 @@ export interface ShelfFormState {
 function refresh(bookId?: string | null) {
   revalidatePath("/shelf");
   revalidatePath("/people/[username]", "page");
+  // A shelf's own page shows its name, books and order too.
+  revalidatePath("/shelves/[id]", "page");
   if (bookId) revalidatePath(`/books/${bookId}`);
 }
 
@@ -102,32 +106,53 @@ function ids(formData: FormData, key = "entryIds"): string[] {
   return idList.parse(JSON.parse(String(formData.get(key) ?? "[]")));
 }
 
+/** Your books for "Add books" on an open shelf, asked for when it opens: a library can hold thousands. */
+export async function shelfPicksAction(): Promise<ShelfPick[]> {
+  return (await getMyShelf()).map((e) => ({
+    id: e.id,
+    status: e.status,
+    book: { title: e.book.title, authors: e.book.authors, series_name: e.series_name ?? e.book.series_name, cover: e.book.cover_url },
+  }));
+}
+
 /**
  * Move books to another status (drag onto a section, or several selected at once). Several
  * books moved to Read count as read before, date unknown, as after an import; one book's
- * page can set the real date. RLS keeps this to the reader's own books.
+ * page can set the real date. RLS keeps this to the reader's own books. Answers with how each
+ * stood, for undoMovesAction.
  */
-export async function moveBooksAction(formData: FormData): Promise<{ ok: boolean }> {
+export async function moveBooksAction(formData: FormData): Promise<{ ok: boolean; moves: MovedBook[] }> {
   const entryIds = ids(formData);
   const status = z.enum(["want_to_read", "reading", "finished", "did_not_finish"]).parse(formData.get("status"));
   // Read on this day (a book dropped on a year); none = date unknown.
   const finishedOn = z.union([z.literal(""), z.iso.date()]).parse(formData.get("finishedOn") ?? "") || null;
   const supabase = await createClient();
-  if (status === "finished") {
-    for (const id of entryIds) {
-      const { error } = await supabase.rpc("finish_book_earlier", { p_user_book: id, p_finished_on: finishedOn });
-      if (error) return { ok: false };
-    }
-  } else {
-    const { error } = await supabase
-      .from("user_books")
-      .update({ status, ...(status === "want_to_read" ? { finished_on: null } : {}) })
-      .in("id", entryIds);
-    if (error) return { ok: false };
+  const moves: MovedBook[] = [];
+  let ok = true;
+  for (let from = 0; ok && from < entryIds.length; from += MOVE_AT_ONCE) {
+    const { data, error } = await supabase.rpc("move_books", {
+      p_user_books: entryIds.slice(from, from + MOVE_AT_ONCE),
+      p_status: status,
+      p_finished_on: finishedOn,
+    });
+    ok = !error;
+    moves.push(...((data ?? []) as MovedBook[]));
   }
   refresh();
   revalidatePath("/home");
-  return { ok: true };
+  // Books that are all gone (removed on the phone since) moved nowhere.
+  return { ok: ok && moves.length > 0, moves };
+}
+
+const movedBooks = z.array(z.object({ id: z.uuid(), point: z.record(z.string(), z.unknown()) })).min(1).max(MOVE_AT_ONCE);
+
+/** Undo for moveBooksAction: at most MOVE_AT_ONCE of its books, each back where it stood. */
+export async function undoMovesAction(moves: MovedBook[]): Promise<{ ok: boolean }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("undo_move_books", { p_moves: movedBooks.parse(moves) });
+  refresh();
+  revalidatePath("/home");
+  return { ok: !error };
 }
 
 /** How many books one request names: their ids go in its address. */

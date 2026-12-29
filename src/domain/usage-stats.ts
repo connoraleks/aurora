@@ -97,6 +97,8 @@ export const SCREENS = [
   "League",
   "Lending shelf",
   "Buddy read",
+  "Review",
+  "Shelf",
   "Messages",
   "Chat",
   "People",
@@ -366,6 +368,12 @@ export function screenName(pathname: string): ScreenName {
       return second === "people" ? "People" : "Friends";
     case "buddy-reads":
       return second ? "Buddy read" : "Friends";
+    // A friend's review with the replies under it.
+    case "reviews":
+      return second ? "Review" : "Friends";
+    // A shelf's own page: its owner's sharing, or a friend's with cheers and replies.
+    case "shelves":
+      return second ? "Shelf" : "Library";
     case "messages":
       return second && second !== "new" ? "Chat" : "Messages";
     case "people":

@@ -36,12 +36,21 @@ final class ClubHubTests: XCTestCase {
         XCTAssertEqual(ClubHub.reports(open: 1), "1 report to look at")
         XCTAssertEqual(ClubHub.reports(open: 2), "2 reports to look at")
 
-        XCTAssertEqual(ClubHub.vote(status: nil).line, "None open")
-        XCTAssertFalse(ClubHub.vote(status: nil).open)
-        XCTAssertEqual(ClubHub.vote(status: "voting").line, "Voting is open")
-        XCTAssertTrue(ClubHub.vote(status: "voting").open)
-        XCTAssertEqual(ClubHub.vote(status: "nominating").line, "Nominations open")
-        XCTAssertTrue(ClubHub.vote(status: "nominating").open)
+        XCTAssertEqual(ClubHub.vote(nil).line, "None open")
+        XCTAssertFalse(ClubHub.vote(nil).yourTurn)
+        var voting = ClubHub.Round(status: "voting", nominations: [.init(fromOverlap: false)])
+        XCTAssertEqual(ClubHub.vote(voting).line, "Voting is open")
+        XCTAssertTrue(ClubHub.vote(voting).yourTurn)
+        voting.ballots = [.init()]
+        XCTAssertEqual(ClubHub.vote(voting).line, "Voting is open")
+        XCTAssertFalse(ClubHub.vote(voting).yourTurn)
+        var nominating = ClubHub.Round(status: "nominating")
+        XCTAssertEqual(ClubHub.vote(nominating).line, "Nominations open")
+        XCTAssertTrue(ClubHub.vote(nominating).yourTurn)
+        nominating.nominations = [.init(fromOverlap: true)]
+        XCTAssertTrue(ClubHub.vote(nominating).yourTurn, "a book from the wishlists isn't one you put forward")
+        nominating.nominations.append(.init(fromOverlap: false))
+        XCTAssertFalse(ClubHub.vote(nominating).yourTurn)
 
         XCTAssertEqual(ClubHub.polls(open: 0), "None open")
         XCTAssertEqual(ClubHub.polls(open: 2), "2 open")

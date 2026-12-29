@@ -144,6 +144,10 @@ final class BookPageModel {
     private(set) var ratings: BookRatings?
     private(set) var people: [BookPerson] = []
     private(set) var reviews: [FriendReview] = []
+    /// The same readers' copies (and yours) as cards: the cheers and replies on what each made
+    /// of it. Without them the reviews still show.
+    private var reviewCards: [ReviewCard] = []
+    private var reviewCardsLoaded: Date?
     private(set) var clubs: [BookClubContext] = []
     /// Who finished it in how many days and who is reading it now, and your own pages an hour.
     private var times: [FinishTime] = []
@@ -171,6 +175,36 @@ final class BookPageModel {
 
     /// The "Get a copy" card this phone may show, or nil.
     var copies: GetACopy? { allCopies?.shown(purchaseLinks: purchaseLinks) }
+
+    /// The review cards as they show now: a cheer or reply made since they loaded, here or on
+    /// the review's own page, is already counted (ReviewNews).
+    var cards: [ReviewCard] {
+        reviewCards.map { ReviewNews.shared.current($0, loadedAt: reviewCardsLoaded) }
+    }
+
+    /// Shows the cheer at once, then saves. False when saving failed (the cards are loaded again).
+    func cheer(_ cheer: Cheer, on card: ReviewCard, give: Bool, api: AuroraAPI) async -> Bool {
+        guard let me else { return true }
+        ReviewNews.shared.note(card.cheered(cheer, by: me, given: give))
+        do {
+            try await api.setReviewCheer(cheer, on: card.id, given: give)
+            AchievementCenter.shared.somethingSaved()
+            return true
+        } catch {
+            ReviewNews.shared.note(card)
+            if let fresh = try? await api.bookReviewCards(bookId: card.book.id) { setCards(fresh, hidden: hiddenBuddies) }
+            return false
+        }
+    }
+
+    /// Buddies whose review waits until you finish too: their card waits with it.
+    private var hiddenBuddies: Set<UUID> = []
+
+    private func setCards(_ cards: [ReviewCard], hidden: Set<UUID>) {
+        hiddenBuddies = hidden
+        reviewCards = cards.filter { !$0.waits && !hidden.contains($0.user.id) }
+        reviewCardsLoaded = .now
+    }
 
     /// The next meeting about this book in any of the reader's clubs.
     var nextMeeting: BookMeeting? {
@@ -218,11 +252,13 @@ final class BookPageModel {
         async let reviews = api.friendsReviews(bookId: bookId)
         async let clubs = api.bookClubs(bookId: bookId)
         async let reads = api.myBuddyReads()
+        async let cards = api.bookReviewCards(bookId: bookId)
         self.people = (try? await people) ?? []
         // Buddies' reviews stay hidden until the reader finishes too (book_people() already
         // hides their ratings the same way).
         let hidden = FriendNoteCopy.buddiesHidingReviews(await reads, bookId: bookId, me: try? await api.currentUserId())
         self.reviews = ((try? await reviews) ?? []).filter { !hidden.contains($0.userId) }
+        setCards((try? await cards) ?? [], hidden: hidden)
         self.clubs = await clubs
         peopleLoaded = true
     }
