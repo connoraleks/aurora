@@ -16,7 +16,7 @@ object Reads {
     const val CHEER_RECEIVED_COLUMNS = "id, emoji, created_at, from:profiles!cheers_from_user_fkey(id, username, display_name, avatar_url), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)"
     const val CLUB_BOOK_COLUMNS = "id, status, book_id, started_at, finish_by, book:shown_book(id, title, authors, cover_url)"
     const val CLUB_INVITE_COLUMNS = "id, code, role, expires_at, max_uses, use_count, for_share"
-    const val CLUB_LIBRARY_COLUMNS = "book_id, added_by, created_at, book:shown_book(id, title, authors, cover_url, published_year, standard_ebooks_id, librivox_id)"
+    const val CLUB_LIBRARY_COLUMNS = "book_id, added_by, created_at, book:shown_book(id, title, authors, cover_url, published_year, standard_ebooks_id, gutenberg_id, librivox_id)"
     const val CLUB_LIBRARY_COPY_COLUMNS = "user_id, book_id, status, progress_percent, rating"
     const val CLUB_LIBRARY_LATEST_COLUMNS = "added_by, book:shown_book(title)"
     const val CLUB_MEMBER_COLUMNS = "user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)"
