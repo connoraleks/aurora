@@ -1,0 +1,23 @@
+name: Migration order
+
+# main got a migration, so an open pull request's may have to come after it now. This looks at those
+# again, before one merges by itself with a number that is too low (scripts/merge-order.mjs).
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/merge-order.mjs recheck

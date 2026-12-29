@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { releasesFor, type WhatsNewPlatform } from "@/domain/whats-new";
+import { WHATS_NEW } from "@/domain/whats-new-list";
 import { authenticateRequest } from "@/lib/supabase/request";
 
 /**
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
     joinedAt = onboarded ? new Date(onboarded).toISOString() : null;
   }
   return NextResponse.json(
-    { releases: releasesFor(platform), joinedAt },
+    { releases: releasesFor(platform, WHATS_NEW), joinedAt },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

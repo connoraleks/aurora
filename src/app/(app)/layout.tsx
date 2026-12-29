@@ -8,6 +8,7 @@ import { MakeItYoursSeen } from "@/components/make-it-yours-seen";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { WhatsNewPopup } from "@/components/whats-new";
 import { releasesFor } from "@/domain/whats-new";
+import { WHATS_NEW } from "@/domain/whats-new-list";
 import { backdropScale } from "@/domain/settings";
 import { getMyProfile, getMySettings } from "@/lib/data";
 import { NotificationBadgesProvider, NotificationBell } from "@/components/notification-badges";
@@ -76,7 +77,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <AchievementUnlocks drawnAt={drawnAt} />
       {makeItYours === "seen" && <MakeItYoursSeen me={profile.id} />}
       {/* One thing at a time: Make it yours opens first, and What's new waits for a later visit. */}
-      {makeItYours !== "due" && <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />}
+      {makeItYours !== "due" && <WhatsNewPopup releases={releasesFor("web", WHATS_NEW)} joinedAt={profile.onboarded_at} />}
       <UpdateReady />
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />
       {/* Before <main>, so it covers the app's plain glow but a page's own cover glow paints over
