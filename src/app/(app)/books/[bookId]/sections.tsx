@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RaceLine, type RacePerson } from "@/components/race-line";
+import { FinishTimes } from "@/components/finish-times";
 import { ReportButton } from "@/components/report-button";
 import { ReviewBody } from "@/components/review-card";
 import { ShareLinkButton } from "@/components/share-link-button";
@@ -19,6 +20,7 @@ import {
   type PersonStatus,
 } from "@/domain/book-page";
 import { awardHref, decadeOf } from "@/domain/awards";
+import type { FinishTime } from "@/domain/finish-times";
 import { displayText } from "@/domain/moderation";
 import { reviewPart, type ReviewCard } from "@/domain/reviews";
 import type { RaceRow } from "@/domain/race";
@@ -164,6 +166,8 @@ export function PeopleCard({
   title,
   clubs,
   people,
+  times,
+  finished,
   reviews,
   cards = [],
   viewer,
@@ -173,6 +177,10 @@ export function PeopleCard({
   title: string;
   clubs: ClubContext[];
   people: BookPerson[];
+  /** Who finished it in how many days, and who is reading it now. */
+  times: FinishTime[];
+  /** Whether you have finished it: the finish times are open then. */
+  finished: boolean;
   reviews: BookReview[];
   /** The same readers' copies as cards: the cheers and replies on what they made of it. */
   cards?: ReviewCard[];
@@ -308,6 +316,7 @@ export function PeopleCard({
           <ul className="flex flex-col divide-y divide-line pt-2">{folded.map(personRow)}</ul>
         </details>
       )}
+      <FinishTimes times={times} viewerId={viewer?.id ?? null} open={finished} />
     </Section>
   );
 }

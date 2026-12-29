@@ -232,20 +232,6 @@ enum BookPageCopy {
         return chips
     }
 
-    /// "Read in 11 days · 6 sittings" for a finished book. Days come from the start and finish
-    /// dates (both needed); sittings are the distinct days with a log entry.
-    static func readingSpan(startedOn: String?, finishedOn: String?, eventDays: [String]) -> String? {
-        var parts: [String] = []
-        if let startedOn, let finishedOn,
-           let start = DateFormatting.day.date(from: startedOn), let end = DateFormatting.day.date(from: finishedOn) {
-            let days = Int((end.timeIntervalSince(start) / 86_400).rounded()) + 1
-            if days >= 1, days < 3650 { parts.append(days == 1 ? "Read in a day" : "Read in \(days) days") }
-        }
-        let sittings = Set(eventDays).count
-        if sittings > 1 { parts.append("\(sittings) sittings") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
     /// "+22 pages" between a log entry and the one before it; nil when this one has no page.
     static func pagesDelta(page: Int?, previousPage: Int?) -> String? {
         guard let page else { return nil }

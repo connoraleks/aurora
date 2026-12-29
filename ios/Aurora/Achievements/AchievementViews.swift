@@ -278,7 +278,7 @@ struct AchievementDetails: View {
                 Text(text).font(.subheadline).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
             }
             if let date = entry.earnedDate {
-                Text("Earned \(date.formatted(date: .long, time: .omitted))").font(.caption).foregroundStyle(Theme.inkFaint)
+                Text("Earned \(date.formatted(date: .long, time: .omitted))").font(.caption).foregroundStyle(Theme.inkFaint).multilineTextAlignment(.center)
             }
             if let next = entry.next {
                 VStack(spacing: 6) {

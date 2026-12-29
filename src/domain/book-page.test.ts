@@ -8,7 +8,6 @@ import {
   peopleFoldLine,
   peopleSummary,
   personLine,
-  readingSpan,
   sortPeople,
   type BookPerson,
 } from "./book-page";
@@ -126,18 +125,6 @@ describe("people", () => {
     expect(peopleSummary([{ is_friend: true }])).toBe("1 friend");
     expect(peopleSummary([{ is_friend: true }, { is_friend: true }, { is_friend: false }])).toBe("2 friends and 1 clubmate");
     expect(peopleSummary([{ is_friend: false }, { is_friend: false }])).toBe("2 clubmates");
-  });
-});
-
-describe("readingSpan", () => {
-  it("counts days inclusive and distinct sittings", () => {
-    expect(readingSpan("2026-12-03", "2026-12-13", ["2026-12-03", "2026-12-03", "2026-12-08", "2026-12-13"])).toBe("Read in 11 days · 3 sittings");
-    expect(readingSpan("2026-12-13", "2026-12-13", ["2026-12-13"])).toBe("Read in a day");
-  });
-
-  it("says nothing without dates or entries", () => {
-    expect(readingSpan(null, "2026-12-13", [])).toBeNull();
-    expect(readingSpan("2026-12-14", "2026-12-13", [])).toBeNull();
   });
 });
 

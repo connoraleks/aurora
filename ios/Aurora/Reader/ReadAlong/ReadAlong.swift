@@ -144,6 +144,8 @@ final class ReadAlong {
     @ObservationIgnored var onActiveChange: ((Bool) -> Void)?
     /// Whether another app is playing sound (the only thing iOS says about it).
     @ObservationIgnored var isAudioPlaying: () -> Bool = { false }
+    /// Where the narrator is, all the while they read, with or without the page.
+    @ObservationIgnored var onNarrated: ((Position) -> Void)?
     /// Where the narration is while there's no page to turn (`pageClosed`).
     @ObservationIgnored var onNarratedWithoutPage: ((Position) -> Void)?
 
@@ -204,6 +206,7 @@ final class ReadAlong {
     static let elsewhereLimit: TimeInterval = 30 * 60
     /// Quiet for longer than this is a pause. Narrators take a few seconds between chapters.
     static let pauseStarts: TimeInterval = 30
+    private static let keepsPauses: TimeInterval = 12 * 60 * 60
     /// Known longer ago than this, the narration could be anywhere: ask for the line again.
     private static let carryOver: TimeInterval = 30
 
@@ -466,7 +469,8 @@ final class ReadAlong {
     /// still going on counts only when asked for: until it ends, a page the reader turns
     /// themselves says they are reading on without the narrator.
     func paused(since start: Date, until end: Date, withCurrent: Bool = false) -> TimeInterval {
-        pauses.removeAll { $0.end <= start }
+        // Asked about different stretches by the sitting and by the narrator's timer.
+        pauses.removeAll { end.timeIntervalSince($0.end) > Self.keepsPauses }
         return (pauses + (withCurrent ? [currentPause].compactMap { $0 } : [])).reduce(0) { sum, pause in
             sum + max(0, min(end, pause.end).timeIntervalSince(max(start, pause.start)))
         }
@@ -876,6 +880,7 @@ final class ReadAlong {
             return
         }
         narrated = (position, now())
+        if version != .pace, phase == .running { onNarrated?(position) }
         if isPageClosed {
             onNarratedWithoutPage?(position)
             return

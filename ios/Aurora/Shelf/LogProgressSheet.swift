@@ -63,6 +63,8 @@ struct LogProgressSheet: View {
     @State private var photoNote: String?
     /// A screenshot filled the fields in, so the log counts as made that way.
     @State private var filledFromScreenshot = false
+    /// The speed it showed, for your own pages an hour.
+    @State private var shownSpeed: Double?
     @State private var isSaving = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var error: FormError?
@@ -355,6 +357,7 @@ struct LogProgressSheet: View {
         }
         let text = await ScreenText.recognize(in: image)
         let r = PlayerScreenshot.read(text, chapters: chapters)
+        shownSpeed = r.speed
         var parts: [String] = []
         if let t = r.chapterTitle { parts.append(t) }
         if let e = r.chapterElapsed { parts.append("\(Self.mss(e)) in") }
@@ -490,7 +493,8 @@ struct LogProgressSheet: View {
                         positionSeconds: r.positionSeconds, totalPages: r.totalPages, totalSeconds: r.totalSeconds, chapter: r.chapter,
                         note: noteText,
                         minutes: minutes,
-                        mode: mode.usageMode, via: filledFromScreenshot ? .screenshot : via
+                        mode: mode.usageMode, via: filledFromScreenshot ? .screenshot : via,
+                        shownSpeed: format == .audiobook ? shownSpeed : nil
                     )
                     // Saved: close now; the shelf catches up behind the sheet.
                     Perf.mark("log.saved")

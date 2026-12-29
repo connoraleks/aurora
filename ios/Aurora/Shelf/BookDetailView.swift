@@ -38,6 +38,10 @@ struct BookDetailView: View {
     @State private var width: CGFloat = 0
     /// The ratings line in "About this book": a tap on the header's rating opens it.
     @State private var readersOpen = false
+    /// Finish times in "With your people": open once you've finished it, until you say otherwise.
+    @State private var timesOpen: Bool?
+    /// Counts the taps on the pace note, which goes there.
+    @State private var showsTimes = 0
     @State private var sheet: Sheet?
     @State private var openBook: LocalBook?
     @State private var confirmRemove = false
@@ -197,6 +201,11 @@ struct BookDetailView: View {
                 return
             }
             events = (try? await api.progressEvents(shelfEntryId: entryId)) ?? events
+        }
+        // Finishing it, or starting it again, changes the finish times and your speed.
+        .task(id: "\(shelf.version)|\(bookId?.uuidString ?? "")|\(entry?.status ?? "")") {
+            guard let bookId else { return }
+            await model.loadTimes(api: api, bookId: bookId, finished: entry?.status == "finished")
         }
         // A move taken back changes where you are among the readers of this book.
         .onChange(of: ShelfUndo.shared.undone) {
@@ -404,6 +413,8 @@ struct BookDetailView: View {
             isPrivate: book.entry.map { shelf.privateCopies.contains($0.id) } ?? false
         )
         .padding(.bottom, 4)
+        // From the pace note under your progress.
+        .onChange(of: showsTimes) { Motion.run { proxy.scrollTo("finish-times", anchor: .top) } }
     }
 
     private var webURL: URL {
@@ -539,6 +550,11 @@ struct BookDetailView: View {
             case "want_to_read": wantState(entry).boxed()
             default: doneState(entry).boxed()
             }
+            // Your own pages an hour: nobody else sees it, and a comic's pages don't compare.
+            if entry.status == "finished", comic == nil, !model.speeds.isEmpty {
+                RowDivider()
+                BookSpeedLines(speeds: model.speeds).boxed()
+            }
             if showsReview(entry) {
                 RowDivider()
                 reviewPanel(entry).boxed()
@@ -591,10 +607,34 @@ struct BookDetailView: View {
                 }
             }
             AuroraProgressBar(fraction: entry.progressPercent / 100, height: 7)
-            if let estimate {
-                Text(estimateLine(estimate, entry)).font(.footnote).foregroundStyle(Theme.inkMuted)
+            courseLines(entry, estimate)
+            if let note = FinishTimes.paceNote(model.finishTimes, me: model.me) {
+                PaceNoteRow(text: note.text, who: note.who) {
+                    timesOpen = true
+                    showsTimes += 1
+                }
             }
             // The next club meeting, and where you'll be by then, is in "With your people".
+        }
+    }
+
+    /// "Day 5, on course for 9 days", over what's left and when you'd be done.
+    @ViewBuilder
+    private func courseLines(_ entry: ShelfEntry, _ estimate: ReadingStats.FinishEstimate?) -> some View {
+        let course = isIssue ? nil : FinishTimes.courseLine(startedOn: entry.startedOn, finishOn: estimate?.finishDate, today: today)
+        let left = estimate.map { Text(estimateLine($0, entry)).font(.footnote).foregroundStyle(Theme.inkMuted) }
+        if let course {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                FinishFlag()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(course).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    left
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 2)
+        } else {
+            left
         }
     }
 
@@ -653,12 +693,12 @@ struct BookDetailView: View {
         let finished = entry.status == "finished"
         let percent = Percent.whole(entry.progressPercent)
         let days = events.compactMap { Timestamp.date($0.createdAt) }.map { FinishDateSheet.localDay.string(from: $0) }
-        let span = BookPageCopy.readingSpan(startedOn: entry.startedOn, finishedOn: entry.finishedOn, eventDays: days)
+        let lines = FinishTimes.finishedLines(startedOn: entry.startedOn, finishedOn: entry.finishedOn, eventDays: days, today: today)
         let title = finished
-            ? (entry.finishedOn.map { "\(isIssue ? "Read" : "Finished") \(BookPageCopy.shortDay($0, today: today))" } ?? (isIssue ? "Read" : "Finished"))
+            ? (isIssue ? lines.title.replacingOccurrences(of: "Finished", with: "Read") : lines.title)
             : "Didn't finish"
         let detail = finished
-            ? (span ?? (isIssue ? "In your read comics" : "In your read books"))
+            ? (lines.detail ?? (isIssue ? "In your read comics" : "In your read books"))
             : (percent > 0 ? "Stopped at \(percent)%" : "Set aside")
         // The detail line sits under the whole row, so the status menu never squeezes it onto two lines.
         let ax = typeSize.isAccessibilitySize
@@ -901,7 +941,8 @@ struct BookDetailView: View {
         BookPeopleCard(
             api: api, bookId: book.id, model: model,
             viewerName: shelf.displayName, viewerAvatar: shelf.avatarUrl,
-            meetingNote: book.entry.flatMap(meetingNote)
+            meetingNote: book.entry.flatMap(meetingNote),
+            timesOpen: Binding { timesOpen ?? (book.entry?.status == "finished") } set: { timesOpen = $0 }
         )
         .id("people")
     }
