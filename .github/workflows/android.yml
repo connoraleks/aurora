@@ -1,37 +1,46 @@
 name: Android
 
 # Builds the Android app and runs its tests, when it or something it is made from changed.
-# Nothing here runs on a Mac.
+# Nothing here runs on a Mac. ci.yml runs it on every pull request and on main.
 #
 # Until the Android app is public (ANDROID_PUBLIC in src/domain/app-features.ts), a change to the
 # website or iPhone app is never held up by it: the run ends green with a warning that says Android
 # has to catch up. A change to android/ itself has to pass.
 
 on:
-  pull_request:
-    paths: &made_from
-      - "android/**"
-      - "shared/cases/**"
-      - "src/design/tokens.ts"
-      - "src/lib/reads.ts"
-      - "src/domain/app-features.ts"
-      - "ios/Aurora/Auth/SignInErrors.swift"
-      - "ios/Aurora/Auth/WelcomeView.swift"
-      - ".github/workflows/android.yml"
-      - "scripts/android-verdict.mjs"
-  push:
-    branches: [main]
-    paths: *made_from
+  workflow_call:
 
 permissions:
   contents: read
 
-concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
+  touched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.diff.outputs.android }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # The app, and what it is made from.
+      - id: diff
+        run: |
+          git diff --quiet HEAD^1 HEAD -- \
+            android \
+            shared/cases \
+            src/design/tokens.ts \
+            src/lib/reads.ts \
+            src/domain/app-features.ts \
+            ios/Aurora/Auth/SignInErrors.swift \
+            ios/Aurora/Auth/WelcomeView.swift \
+            .github/workflows/android.yml \
+            scripts/android-verdict.mjs \
+            || echo "android=true" >>"$GITHUB_OUTPUT"
+
   build:
+    needs: touched
+    if: needs.touched.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -77,6 +86,8 @@ jobs:
   # The app on a simulated phone against a local Supabase, doing what everybody does with it
   # (android/phone-test.sh).
   phone:
+    needs: touched
+    if: needs.touched.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 32
     env:

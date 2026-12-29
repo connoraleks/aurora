@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GITHUBS, OURS, macJob, neverRan, pick, tend } from "./iphone-line.mjs";
+import { GITHUBS, OURS, macJob, neverRan, pick, startsAgain, tend } from "./iphone-line.mjs";
 
 const now = Date.parse("2026-12-27T04:00:00Z");
 const ago = (minutes) => new Date(now - minutes * 60_000).toISOString();
@@ -125,5 +125,16 @@ describe("keeping the line moving", () => {
     const fork = failed(1, { head_repository: { full_name: "someone/aurora" } });
     expect(todo([{ run: fork, job: ran(OURS, ["Set up runner", null]) }])).toEqual([]);
     expect(todo([{ run: fork, job: noMac }])).toEqual(["again 1"]);
+  });
+});
+
+describe("starting again", () => {
+  const passed = (label) => ({ ...ran(label), conclusion: "success" });
+  it("keeps the parts that passed on GitHub's Macs", () => {
+    expect(startsAgain([passed(GITHUBS), noMac])).toBe("rerun-failed-jobs");
+  });
+  it("starts all of it when the Mac has to change", () => {
+    expect(startsAgain([passed("ubuntu-latest"), noMac])).toBe("rerun");
+    expect(startsAgain([passed(OURS), stopped])).toBe("rerun");
   });
 });
