@@ -396,6 +396,19 @@ export function seriesKey(name: string): string {
 }
 
 /**
+ * What to look for in the catalog's `series_name` (ilike) to find a series however it's written
+ * ("Red Rising", "Red Rising Saga", either apostrophe). It finds too much: seriesKey decides.
+ */
+export function seriesLike(name: string): string {
+  const core = name
+    .replace(/^(the|a|an)\s+/i, "")
+    .replace(/\s+(series|saga|trilogy|cycle|chronicles?|sequence|duology|quartet)$/i, "")
+    .replace(/[%_\\]/g, "")
+    .replace(/['’‘ʼ]/g, "_");
+  return `%${core}%`;
+}
+
+/**
  * True for a later book in a series the reader hasn't reached: book 3 when they haven't
  * read book 2. `progress` maps seriesKey -> the highest position they've finished or started.
  */

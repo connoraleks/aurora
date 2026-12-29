@@ -85,7 +85,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const loans = loanShelves(lending, borrowing, shelf, dayKey(new Date(), timeZone));
   const openShelf = selected?.id ?? loans.find((l) => l.id === shelfId)?.id ?? null;
-  const addButton = <ButtonLink href="/search?type=books">Add a book</ButtonLink>;
+  const addButton = <ButtonLink href="/search">Add a book</ButtonLink>;
   // Importing (Goodreads, StoryGraph, Hardcover, Audible) is a one-time job: it's on an empty Library, in Settings, and Search finds it.
   const importButton = (
     <ButtonLink href="/shelf/import" variant="secondary">

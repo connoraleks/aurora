@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PersonRow } from "@/components/person-row";
 import { ShareLinkButton } from "@/components/share-link-button";
-import { Button } from "@/components/ui/button";
+import { LibraryRow } from "@/components/candidate-list";
 import { MorphCover } from "@/components/cover-morph";
+import { ResultLink, ResultList } from "@/components/result-row";
+import { Avatar } from "@/components/ui/avatar";
+import { Forward } from "@/components/ui/menu-icons";
 import { SectionCard } from "@/components/ui/section-card";
 import { NoResultsSignal } from "@/components/usage-stats";
 import { matchFriends } from "@/domain/friend-status";
-import { libraryAuthors } from "@/domain/author-search";
+import { authorKey, booksByAuthor, libraryAuthors } from "@/domain/author-search";
 import {
   bookKey,
   byHandHref,
@@ -22,15 +25,17 @@ import {
   searchScope,
   type SearchScope,
 } from "@/domain/search";
+import { librarySeries } from "@/domain/series-search";
+import { counted } from "@/domain/words";
 import { cn } from "@/lib/cn";
 import { getFriendActivity, getFriendsOverview, getMyClubs, getMyProfile, getMyShelf, searchPeople } from "@/lib/data";
-import { respondFriendAction, sendFriendRequestAction } from "../friends/actions";
 import { ComicSearch } from "../books/add/comic-search";
+import { FriendButton, standingNote, type FriendStanding } from "../friends/friend-button";
 import { AuthorResults } from "./author-results";
 import { CatalogBooks } from "./catalog-books";
-import { ComicsInAll } from "./comics-in-all";
 import { RecentSearches, SearchBox } from "./search-box";
-import { SearchTally } from "./tally";
+import { SeriesResults } from "./series-results";
+import { TopResults, type TopMine } from "./top-results";
 import { BookMenu } from "@/components/book-menu";
 
 export const metadata: Metadata = { title: "Search" };
@@ -49,21 +54,12 @@ const href = (q: string, scope: SearchScope) => {
   return s ? `/search?${s}` : "/search";
 };
 
-const count = (n: number) => <span className="text-sm text-ink-faint tabular-nums">{n}</span>;
-
-function SeeAll({ q, scope, label }: { q: string; scope: SearchScope; label: string }) {
-  return (
-    <Link href={href(q, scope)} replace className="tap-target self-start text-sm font-medium text-ink-muted hover:text-ink">
-      {label}
-    </Link>
-  );
-}
-
 /**
- * The Search tab: one box for everything. Your own library and clubs match as you type
- * (src/domain/search.ts); books, authors and comics come from the catalogs; people from Book
- * Worms; "Go to" finds pages of the app itself. Tapping a book opens its page, so you can look
- * before you add. The iPhone app has the same screen as its Search tab (Search/SearchView.swift).
+ * The Search tab: one box for everything, and the way to add a book. It answers with Top
+ * Results, the best of every kind in one list; the pills narrow it to one kind. Your own library
+ * and clubs match as you type (src/domain/search.ts); books, series, authors and comics come from
+ * the catalogs; people from Book Worms. Tapping a book opens its page, so you can look before you
+ * add. The iPhone app has the same screen as its Search tab (Search/SearchView.swift).
  */
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   const { q: rawQ, type, series } = await searchParams;
@@ -85,7 +81,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       <div data-search-results className="flex flex-col gap-5">
         {searching ? (
           <Results q={q} scope={scope} series={typeof series === "string" ? series.slice(0, 40) : undefined} />
-        ) : scope === "comics" || scope === "books" || scope === "authors" ? (
+        ) : scope === "comics" || scope === "books" || scope === "authors" || scope === "series" ? (
           <Hint scope={scope} />
         ) : (
           <BeforeTyping />
@@ -95,16 +91,17 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   );
 }
 
-function Hint({ scope }: { scope: "books" | "authors" | "comics" }) {
+const HINTS = {
+  books: "Search by title, author or ISBN. Tap a book to see its page before you add it.",
+  series: "Search series by name. Tap one to see every book in order, yours marked.",
+  authors: "Search authors by name. Tap one to see their books, yours first.",
+  comics: "Search comics by series, or series and issue: Saga, Saga 12, Batman 2016.",
+};
+
+function Hint({ scope }: { scope: keyof typeof HINTS }) {
   return (
     <>
-      <p className="text-sm text-ink-muted">
-        {scope === "books"
-          ? "Search by title, author or ISBN. Tap a book to see its page before you add it."
-          : scope === "authors"
-            ? "Search authors by name. Tap one to see their books, yours first."
-            : "Search comics by series, or series and issue: Saga, Saga 12, Batman 2016."}
-      </p>
+      <p className="text-sm text-ink-muted">{HINTS[scope]}</p>
       {scope === "books" && (
         <Link href={byHandHref("")} className="tap-target self-start text-sm font-medium text-ink-muted hover:text-ink">
           Can&apos;t find it? Add it by hand
@@ -114,7 +111,7 @@ function Hint({ scope }: { scope: "books" | "authors" | "comics" }) {
   );
 }
 
-/** Before you type: your recent searches, and what your friends are reading lately. */
+/** Before you type: your recent searches, the other ways to add a book, and what your friends are reading lately. */
 async function BeforeTyping() {
   const overview = await getFriendsOverview();
   const activity = overview.friends.length ? await getFriendActivity(overview.friends.map((f) => f.id), 40) : [];
@@ -125,6 +122,12 @@ async function BeforeTyping() {
   return (
     <>
       <RecentSearches />
+      <SectionCard title="Add another way">
+        <ul className="-my-3 flex flex-col divide-y divide-line">
+          <OtherWay href="/shelf/import" title="Import from Goodreads and more" detail="StoryGraph, Hardcover, Audible" icon="M12 4v10.5M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
+          <OtherWay href={byHandHref("")} title="Add a book by hand" icon="M4.5 19.5 5.5 15 16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5" />
+        </ul>
+      </SectionCard>
       {friendBooks.length > 0 && (
         <SectionCard title="Your friends are reading">
           <ul className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
@@ -146,98 +149,103 @@ async function BeforeTyping() {
   );
 }
 
+function OtherWay({ href, title, detail, icon }: { href: string; title: string; detail?: string; icon: string }) {
+  return (
+    <li>
+      <Link href={href} className="flex min-h-14 items-center gap-3.5 py-3 hover:text-accent">
+        <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d={icon} />
+        </svg>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-medium">{title}</span>
+          {detail && <span className="text-sm text-ink-muted">{detail}</span>}
+        </span>
+        <Forward className="size-5" />
+      </Link>
+    </li>
+  );
+}
+
 async function Results({ q, scope, series }: { q: string; scope: SearchScope; series?: string }) {
   const all = scope === "all";
-  const wantsLibrary = all || scope === "books" || scope === "authors";
+  const wantsLibrary = all || scope === "books" || scope === "authors" || scope === "series";
   const wantsPeople = all || scope === "people";
-  const wantsClubs = all || scope === "clubs";
   const [shelf, clubs, overview, people, me] = await Promise.all([
     wantsLibrary ? getMyShelf() : [],
-    wantsClubs ? getMyClubs() : [],
+    all || scope === "clubs" ? getMyClubs() : [],
     wantsPeople ? getFriendsOverview() : null,
     wantsPeople ? searchPeople(q) : [],
     scope === "people" ? getMyProfile() : null,
   ]);
 
-  const library = scope === "authors" ? [] : matchLibrary(q, shelf, all ? 4 : 20);
-  const libraryTotal = all ? matchLibrary(q, shelf, 100).length : library.length;
-  const myAuthors = all || scope === "authors" ? libraryAuthors(q, shelf) : [];
-  const places = all ? matchPlaces(q, SEARCH_PLACES) : [];
-  const clubMatches = matchClubs(q, clubs, all ? 3 : 20);
+  const library = all || scope === "books" ? matchLibrary(q, shelf, 20) : [];
+  const clubMatches = matchClubs(q, clubs, 20);
   const friendIds = new Set(overview?.friends.map((f) => f.id));
   const sent = new Set(overview?.outgoing.map((p) => p.id));
   // Someone who already asked you: the button accepts, as on the Friends page.
   const asked = new Map(overview?.incoming.map((p) => [p.id, p.friendshipId]));
-  const friendMatches = overview ? matchFriends(overview.friends, q) : [];
-  const peopleMatches = [...friendMatches, ...people.filter((p) => !friendIds.has(p.id))].slice(0, all ? 3 : 20);
+  const standing = (id: string): FriendStanding => {
+    const friendshipId = asked.get(id);
+    return friendIds.has(id) ? { is: "friend" } : friendshipId ? { is: "asked", friendshipId } : { is: sent.has(id) ? "sent" : "none" };
+  };
+  const peopleMatches = [...(overview ? matchFriends(overview.friends, q) : []), ...people.filter((p) => !friendIds.has(p.id))]
+    .slice(0, 20)
+    .map((person) => ({ person, standing: standing(person.id) }));
+
+  if (all) {
+    const mySeries = librarySeries(q, shelf);
+    const writers = new Set([...library.map((e) => e.book.authors[0]), ...mySeries.map((s) => s.author)].filter((a) => !!a) as string[]);
+    const mine: TopMine = {
+      library: library.map((e) => ({
+        bookId: e.book_id,
+        title: e.book.title,
+        authors: e.book.authors,
+        coverUrl: e.book.cover_url,
+        series: e.book.series_name ?? null,
+        comic: !!e.book.comic_kind,
+      })),
+      series: mySeries,
+      authors: libraryAuthors(q, shelf),
+      authorCounts: Object.fromEntries([...writers].map((name) => [authorKey(name), booksByAuthor(shelf, name).length])),
+      clubs: clubMatches.map((c) => ({ id: c.id, name: c.name, description: c.description, members: c.member_count })),
+      people: peopleMatches,
+      places: matchPlaces(q, SEARCH_PLACES),
+    };
+    return <TopResults q={q} mine={mine} />;
+  }
 
   return (
-    <SearchTally q={q} settled={library.length + peopleMatches.length + clubMatches.length + places.length} sayNothing={all}>
+    <>
       {library.length > 0 && (
-        <SectionCard title="In your library" aside={count(libraryTotal)}>
-          <ul className="-my-3 flex flex-col divide-y divide-line">
+        <SectionCard title="In your library" aside={<span className="text-sm text-ink-faint tabular-nums">{library.length}</span>}>
+          <ResultList>
             {library.map((e) => (
-              <li key={e.id}>
-                <BookMenu bookId={e.book_id} title={e.book.title} compact>
-                  <Link href={`/books/${e.book_id}`} className="flex items-center gap-3 py-3 hover:text-accent">
-                    <MorphCover bookId={e.book_id} title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-10" />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-medium">{e.book.title}</span>
-                      <span className="truncate text-sm text-ink-muted">
-                        {[e.book.authors.join(", "), LIBRARY_STATUS_LABELS[e.status]].filter(Boolean).join(" · ")}
-                      </span>
-                    </span>
-                  </Link>
-                </BookMenu>
-              </li>
+              <LibraryRow
+                key={e.id}
+                bookId={e.book_id}
+                title={e.book.title}
+                authors={e.book.authors}
+                coverUrl={e.book.cover_url}
+                line={[e.book.authors.join(", "), LIBRARY_STATUS_LABELS[e.status]].filter(Boolean).join(" · ")}
+              />
             ))}
-          </ul>
-          {all && libraryTotal > library.length && <SeeAll q={q} scope="books" label={`See all ${libraryTotal}`} />}
+          </ResultList>
         </SectionCard>
       )}
-
-      {(all || scope === "authors") && <AuthorResults q={q} mine={myAuthors} limit={all ? 3 : 12} more={all ? href(q, "authors") : undefined} quiet={all} />}
-
-      {(all || scope === "books") && (
-        <CatalogBooks
-          q={q}
-          limit={all ? 5 : 12}
-          more={all ? href(q, "books") : undefined}
-          shown={library.map((e) => bookKey(e.book.title, e.book.authors[0]))}
-          quiet={all}
-        />
-      )}
-
-      {all && <ComicsInAll q={q} comicsHref={href(q, "comics")} />}
+      {scope === "books" && <CatalogBooks q={q} limit={12} shown={library.map((e) => bookKey(e.book.title, e.book.authors[0]))} />}
+      {scope === "series" && <SeriesResults q={q} mine={librarySeries(q, shelf)} limit={12} />}
+      {scope === "authors" && <AuthorResults q={q} mine={libraryAuthors(q, shelf)} limit={12} />}
       {scope === "comics" && <ComicSearch query={q} openSeriesId={series} />}
 
-      {wantsPeople && peopleMatches.length > 0 && (
+      {scope === "people" && peopleMatches.length > 0 && (
         <SectionCard title="People">
           <ul className="-my-3 flex flex-col divide-y divide-line">
-            {peopleMatches.map((p) => (
-              <PersonRow key={p.id} person={p} note={friendIds.has(p.id) ? "Friend" : asked.has(p.id) ? "Friend request" : undefined}>
-                {friendIds.has(p.id) ? null : asked.has(p.id) ? (
-                  <form action={respondFriendAction}>
-                    <input type="hidden" name="friendshipId" value={asked.get(p.id)} />
-                    <input type="hidden" name="op" value="accept" />
-                    <Button type="submit" size="sm">
-                      Accept
-                    </Button>
-                  </form>
-                ) : sent.has(p.id) ? (
-                  <span className="self-center text-xs text-ink-faint">Requested</span>
-                ) : (
-                  <form action={sendFriendRequestAction}>
-                    <input type="hidden" name="userId" value={p.id} />
-                    <Button type="submit" size="sm" variant="secondary">
-                      Add
-                    </Button>
-                  </form>
-                )}
+            {peopleMatches.map(({ person, standing }) => (
+              <PersonRow key={person.id} person={person} note={standingNote(standing)}>
+                {standing.is === "friend" ? null : <FriendButton userId={person.id} standing={standing} />}
               </PersonRow>
             ))}
           </ul>
-          {all && peopleMatches.length >= 3 && <SeeAll q={q} scope="people" label="More people" />}
         </SectionCard>
       )}
       {scope === "people" && peopleMatches.length === 0 && (
@@ -252,42 +260,18 @@ async function Results({ q, scope, series }: { q: string; scope: SearchScope; se
         </>
       )}
 
-      {wantsClubs && clubMatches.length > 0 && (
+      {scope === "clubs" && clubMatches.length > 0 && (
         <SectionCard title="Your clubs">
-          <ul className="-my-3 flex flex-col divide-y divide-line">
+          <ResultList>
             {clubMatches.map((c) => (
-              <li key={c.id}>
-                <Link href={`/clubs/${c.id}`} className="flex flex-col py-3 hover:text-accent">
-                  <span className="font-medium">{c.name}</span>
-                  <span className="text-sm text-ink-muted">
-                    {c.member_count} {c.member_count === 1 ? "member" : "members"}
-                  </span>
-                </Link>
-              </li>
+              <ResultLink key={c.id} href={`/clubs/${c.id}`} lead={<Avatar name={c.name} />} title={c.name} line={counted(c.member_count, "member")} />
             ))}
-          </ul>
+          </ResultList>
         </SectionCard>
       )}
       {scope === "clubs" && clubMatches.length === 0 && (
         <p className="text-sm text-ink-muted">None of your clubs match. Clubs are private, so search shows only the ones you&apos;re in.</p>
       )}
-
-      {places.length > 0 && (
-        <SectionCard title="Go to">
-          <ul className="-my-3 flex flex-col divide-y divide-line">
-            {places.map((p) => (
-              <li key={p.id}>
-                <Link href={p.href} className="flex items-center justify-between gap-3 py-3 font-medium hover:text-accent">
-                  <span>{p.title}</span>
-                  <span aria-hidden className="text-ink-faint">
-                    →
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      )}
-    </SearchTally>
+    </>
   );
 }
