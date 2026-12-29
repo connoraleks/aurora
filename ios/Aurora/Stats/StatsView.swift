@@ -6,6 +6,9 @@ struct StatsView: View {
     @Environment(SessionLog.self) private var sessions
     @State private var picture: ShareCard.Request?
     @State private var showsMonthWrap = false
+    /// Your pages an hour and your quickest books; nil until they've loaded.
+    @State private var speeds: [BookSpeed]?
+    @State private var quickest: [QuickRead] = []
     /// The few lines of Your books in numbers, once the website has answered. The card is a way
     /// in, so without them the page shows without it.
     @State private var numbers: NumbersTeaser?
@@ -43,7 +46,11 @@ struct StatsView: View {
         .task { await shelf.load() }
         // Again when a book is finished or rated, and each time the page comes back.
         .task(id: shelf.version) {
-            if let card = try? await api.numbersCard(reader: nil) { numbers = card.teaser }
+            async let card = api.numbersCard(reader: nil)
+            async let quickest = api.myQuickestReads()
+            if let fresh = try? await api.myReadingSpeeds() { speeds = fresh }
+            if let fresh = try? await quickest { self.quickest = fresh }
+            if let fresh = try? await card { numbers = fresh.teaser }
         }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $showsMonthWrap) { MonthWrapSheet(api: api) }
@@ -190,6 +197,9 @@ struct StatsView: View {
             }
         }
         .glassPanel()
+
+        if let speeds { YourSpeedCard(speeds: speeds).boxed() }
+        if !quickest.isEmpty { QuickestReadsCard(reads: quickest).boxed() }
 
         VStack(alignment: .leading, spacing: 14) {
             headerRow {

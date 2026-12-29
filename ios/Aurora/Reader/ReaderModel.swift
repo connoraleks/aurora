@@ -97,6 +97,9 @@ final class ReaderModel {
     @ObservationIgnored private var lastPosition: Position?
     @ObservationIgnored private var lastInfo: PageInfo?
     @ObservationIgnored private var pace: PaceTracker
+    /// Time each page read and what a narrator reads, for the reader's own pages an hour.
+    @ObservationIgnored private var pageTimer = PageTimer()
+    @ObservationIgnored private var narratorTimer = NarratorTimer()
     @ObservationIgnored private var browsing = BrowsingGuard()
     @ObservationIgnored private var reading: ReadingSession?
     @ObservationIgnored private var lastActivity = Date()
@@ -137,7 +140,11 @@ final class ReaderModel {
     /// The book is closed on its cover (book mode): page changes from re-layouts under the
     /// cover don't start a sitting. Opening it starts one.
     var isBookClosed = false {
-        didSet { if oldValue, !isBookClosed, case .ready = loadState { touchSession(at: Date()) } }
+        didSet {
+            guard oldValue, !isBookClosed, case .ready = loadState else { return }
+            touchSession(at: Date())
+            pageTimer.start(at: percent, Date())
+        }
     }
 
     var coverImage: UIImage? { library.book(id: bookId).flatMap { library.coverImage(for: $0) } }
@@ -257,6 +264,7 @@ final class ReaderModel {
     func positionChanged(_ position: Position, info: PageInfo) {
         let now = Date()
         // Opening a book reports its page too, and that isn't reading on.
+        let isOpening = lastPosition == nil
         let moved = lastPosition.map { $0 != position } ?? false
         lastPosition = position
         lastInfo = info
@@ -277,7 +285,7 @@ final class ReaderModel {
         let readingPercent = library.book(id: bookId)?.percent ?? percent
         let isReading = browsing.record(percent: percent, readingPercent: readingPercent, isJump: info.isJump)
         clubMarks.pageChanged(clubPage(info))
-        guard isReading else { return }
+        guard isReading else { return pageTimer.stop() }
         let json = PositionCodec.encode(position)
         let percent = percent
         let chapter = chapter
@@ -288,7 +296,13 @@ final class ReaderModel {
             if moved { $0.placeMoved(now: now) }
         }
         if moved { PlaceSync.shared.changed() }
-        pace.record(position: info.bookPage ?? info.pageInChapter, at: now)
+        let isPageRead = pace.record(position: info.bookPage ?? info.pageInChapter, at: now)
+        // A page laid out again (a new text size) isn't a move.
+        if isOpening { pageTimer.start(at: percent, now) }
+        // Pages a narrator turns are timed by what they read (`heard`).
+        if moved, let read = pageTimer.turned(to: percent, at: now, reading: isPageRead && !info.isJump && !readAlong.isWithAudiobook) {
+            syncer?.read(percent: read.percent, seconds: read.seconds, listening: false)
+        }
         if let spp = pace.secondsPerPosition { UserDefaults.standard.set(spp, forKey: Self.paceKey) }
         syncer?.positionChanged()
         // A new chapter, or a few pages further on: bring the recaps up to the new place.
@@ -305,7 +319,19 @@ final class ReaderModel {
         percent = progress.percent(at: position)
         guard !browsing.isBrowsing else { return }
         let percent = percent
+        pageTimer.correct(to: percent)
         library.update(bookId) { $0.percent = percent }
+    }
+
+    /// The narrator read on: with the page, or without it while the phone is locked or the book
+    /// closed. Not while the reader is reading somewhere else by eye.
+    private func heard(_ place: Position) {
+        guard let progress = session?.progress, progress.total > 0, readAlong.isAway || readAlong.isWithAudiobook else { return narratorTimer.stop() }
+        let now = Date()
+        guard let read = narratorTimer.heard(to: progress.characters(at: place), at: now, paused: { readAlong.paused(since: $0, until: now) }) else { return }
+        // Listening doesn't know the speed: the database works it out from the audiobook's length.
+        syncer?.read(percent: Double(read.characters) / Double(progress.total) * 100, seconds: read.seconds, listening: true,
+                     speed: readAlong.version == .follow ? readAlong.speed : nil)
     }
 
     /// Shares where each contents entry starts (as a percent of the text) with the book's
@@ -388,6 +414,7 @@ final class ReaderModel {
             }
             if !isActive { listeningEnded() }
         }
+        readAlong.onNarrated = { [weak self] in self?.heard($0) }
         readAlong.onNarratedWithoutPage = { [weak self] in self?.narrated($0) }
         readAlong.book = ReadAlong.Book(
             key: library.book(id: bookId)?.bookKey ?? bookId.uuidString,
@@ -506,7 +533,7 @@ final class ReaderModel {
     }
 
     /// About a page of a phone, in characters.
-    private static let narratedPage = 800
+    private static let narratedPage = NarratorTimer.page
 
     private func listeningEnded() {
         flush()
@@ -545,6 +572,7 @@ final class ReaderModel {
     @discardableResult
     func flush() -> ReadingSession? {
         sendPlace()
+        pageTimer.stop()
         let sitting = endSession()
         endPresence()
         recaps.pause()
@@ -567,6 +595,7 @@ final class ReaderModel {
     /// Resumes keep-awake when the app comes back to the foreground.
     func resume() {
         if case .ready = loadState {
+            if !browsing.isBrowsing { pageTimer.start(at: percent, Date()) }
             keepAwakeIfNeeded()
             Task { await checkListening() }
         }

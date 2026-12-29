@@ -73,7 +73,7 @@ final class AudibleShareTests: XCTestCase {
         let other = book("Other", percent: 10, chapters: false)
         let listening = book("Listening", percent: 45)
         var snapshot = WidgetSnapshot(reading: [other, listening], goal: nil, streak: nil, updatedAt: .distantPast)
-        let place = AudibleLog.Place(percent: 50, positionSeconds: 18000, totalSeconds: 36000, chapter: "Chapter 2", byChapter: false)
+        let place = AudibleLog.Place(percent: 50, positionSeconds: 18000, totalSeconds: 36000, chapter: "Chapter 2", byChapter: false, speed: 1.2)
         let now = Date(timeIntervalSince1970: 1_800_000_000.7)
         let log = AudibleShare.apply(place, to: listening.id, in: &snapshot, now: now)
         XCTAssertEqual(log?.shelfEntryId, listening.id)
@@ -81,6 +81,7 @@ final class AudibleShareTests: XCTestCase {
         XCTAssertEqual(log?.percent, 50)
         XCTAssertEqual(log?.positionSeconds, 18000)
         XCTAssertEqual(log?.chapterLabel, "Chapter 2")
+        XCTAssertEqual(log?.speed, 1.2)
         // Whole seconds, so the save can be found again by its time.
         XCTAssertEqual(log?.createdAt, Date(timeIntervalSince1970: 1_800_000_000))
         // The book moves to the front at its new place, with its stale "time left" dropped.

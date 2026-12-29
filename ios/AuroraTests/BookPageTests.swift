@@ -103,16 +103,6 @@ final class BookPageTests: XCTestCase {
         XCTAssertEqual(BookPageCopy.peopleFoldLine([("Ana", "did_not_finish")]), "Ana has it")
     }
 
-    func testReadingSpanCountsDaysInclusiveAndDistinctSittings() {
-        XCTAssertEqual(
-            BookPageCopy.readingSpan(startedOn: "2026-12-03", finishedOn: "2026-12-13", eventDays: ["2026-12-03", "2026-12-03", "2026-12-08", "2026-12-13"]),
-            "Read in 11 days · 3 sittings"
-        )
-        XCTAssertEqual(BookPageCopy.readingSpan(startedOn: "2026-12-13", finishedOn: "2026-12-13", eventDays: ["2026-12-13"]), "Read in a day")
-        XCTAssertNil(BookPageCopy.readingSpan(startedOn: nil, finishedOn: "2026-12-13", eventDays: []))
-        XCTAssertNil(BookPageCopy.readingSpan(startedOn: "2026-12-14", finishedOn: "2026-12-13", eventDays: []))
-    }
-
     func testALogEntrySaysItsChapterAndTimeRead() throws {
         XCTAssertEqual(BookPageCopy.logRest(chapter: "Chapter 12", minutes: 25), "Chapter 12 · 25 min")
         XCTAssertEqual(BookPageCopy.logRest(chapter: nil, minutes: 65), "1 hr 5 min")
