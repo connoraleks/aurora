@@ -51,7 +51,7 @@ test("a club's page opens on this week's book, then what it has in common, and a
   await expect(seen.getByRole("img", { name: "Candle" })).toBeVisible();
   await expect(seen.getByRole("img", { name: "Plant" })).toHaveCount(0);
   await expect(seen.getByRole("link", { name: "Decorate" })).toHaveCount(0);
-  await expect(sage.locator("[data-theme-root]")).toHaveAttribute("style", /#1f3a68/);
+  await expect(sage.locator("[data-theme-root].page-themed")).toHaveAttribute("style", /#1f3a68/);
 
   // The club card is a picture of all this, for any member to share.
   await seen.getByRole("button", { name: "Club card" }).click();
