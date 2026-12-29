@@ -1,0 +1,22 @@
+{"from": "src/domain/comics.ts", "cases": [
+  {"in":{"kind":"issue","number":"12"},"out":"#12"},
+  {"in":{"kind":"issue","number":"#1/2"},"out":"#1/2"},
+  {"in":{"kind":"issue","number":null},"out":"Issue"},
+  {"in":{"kind":"issue","number":" "},"out":"Issue"},
+  {"in":{"kind":"collected","number":"12"},"out":"Vol. 12"},
+  {"in":{"kind":"collected","number":"#1/2"},"out":"Vol. #1/2"},
+  {"in":{"kind":"collected","number":null},"out":"TPB"},
+  {"in":{"kind":"collected","number":" "},"out":"TPB"},
+  {"in":{"kind":"graphic_novel","number":"12"},"out":"GN"},
+  {"in":{"kind":"graphic_novel","number":"#1/2"},"out":"GN"},
+  {"in":{"kind":"graphic_novel","number":null},"out":"GN"},
+  {"in":{"kind":"graphic_novel","number":" "},"out":"GN"},
+  {"in":{"kind":"manga","number":"12"},"out":"Vol. 12"},
+  {"in":{"kind":"manga","number":"#1/2"},"out":"Vol. #1/2"},
+  {"in":{"kind":"manga","number":null},"out":"Manga"},
+  {"in":{"kind":"manga","number":" "},"out":"Manga"},
+  {"in":{"kind":null,"number":"12"},"out":null},
+  {"in":{"kind":null,"number":"#1/2"},"out":null},
+  {"in":{"kind":null,"number":null},"out":null},
+  {"in":{"kind":null,"number":" "},"out":null}
+]}

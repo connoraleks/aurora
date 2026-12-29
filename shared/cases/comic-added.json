@@ -1,0 +1,14 @@
+{"from": "src/domain/comics.ts", "cases": [
+  {"in":{"added":0,"status":"finished","kind":"issue"},"out":"You'd already read all of these."},
+  {"in":{"added":1,"status":"finished","kind":"issue"},"out":"Marked 1 issue read."},
+  {"in":{"added":5,"status":"finished","kind":"issue"},"out":"Marked 5 issues read."},
+  {"in":{"added":0,"status":"finished","kind":"collected"},"out":"You'd already read all of these."},
+  {"in":{"added":1,"status":"finished","kind":"collected"},"out":"Marked 1 volume read."},
+  {"in":{"added":5,"status":"finished","kind":"collected"},"out":"Marked 5 volumes read."},
+  {"in":{"added":0,"status":"want_to_read","kind":"issue"},"out":"These are all in your library already."},
+  {"in":{"added":1,"status":"want_to_read","kind":"issue"},"out":"Added 1 issue to Want to read."},
+  {"in":{"added":5,"status":"want_to_read","kind":"issue"},"out":"Added 5 issues to Want to read."},
+  {"in":{"added":0,"status":"want_to_read","kind":"collected"},"out":"These are all in your library already."},
+  {"in":{"added":1,"status":"want_to_read","kind":"collected"},"out":"Added 1 volume to Want to read."},
+  {"in":{"added":5,"status":"want_to_read","kind":"collected"},"out":"Added 5 volumes to Want to read."}
+]}

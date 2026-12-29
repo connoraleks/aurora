@@ -1,6 +1,6 @@
-// Makes two readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
-// to a picture, the Rainy window theme and a book on each shelf, the other reads on in a book with
-// pages and chapters and an audiobook. Prints what the tests are told, as Gradle properties.
+// Makes three readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
+// chapters and an audiobook, and one has no books yet. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -67,8 +67,11 @@ await addCopies(booked.id, theirs, {
   "Salt Road": { status: "reading", format: "audiobook", total_seconds: 45_000, started_on: "2026-12-02" },
 });
 
+const finding = await signUp("Finding Reader");
+
 const args = {
   key: publishable, email: back.email, password: back.password, userId: back.id,
   bookedEmail: booked.email, bookedPassword: booked.password, bookedUserId: booked.id,
+  findingEmail: finding.email, findingPassword: finding.password, findingUserId: finding.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

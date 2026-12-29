@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.launch
 import live.bookworms.app.R
 import live.bookworms.app.data.AudibleEdition

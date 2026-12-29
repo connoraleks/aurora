@@ -3,6 +3,8 @@ package live.bookworms.app.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -35,7 +37,21 @@ sealed interface Outcome {
 }
 
 /**
- * The only thing that changes your books. What you pick shows at once and goes back when it didn't
+ * What came of [work], which goes on when the page that asked for it goes away. If it fails then,
+ * [notes] say so, because that page can't.
+ */
+internal suspend fun CoroutineScope.outlasting(notes: Notes?, work: suspend () -> Outcome): Outcome {
+    val going = async { work() }
+    try {
+        return going.await()
+    } catch (left: CancellationException) {
+        if (notes != null) launch { (going.await() as? Outcome.Failed)?.let { notes.show(it.words) } }
+        throw left
+    }
+}
+
+/**
+ * The only thing that changes the books you have; [Adding] brings in new ones. What you pick shows at once and goes back when it didn't
  * save. Changes to one book are saved one after the other, in the order you made them. When an
  * answer gets lost, the database is asked what it has before anything is said or written again.
  *
@@ -68,10 +84,11 @@ class BookActions(
 
     // Moving a book
 
-    suspend fun setStatus(row: ShelfRow, status: String): Outcome {
+    /** [words] are told instead of the usual ones. */
+    suspend fun setStatus(row: ShelfRow, status: String, words: String? = null): Outcome {
         var point: JsonElement? = null
         // Picked again meanwhile: the last pick is the one to tell.
-        val told = { if (shelf.waiting(row.id) > 0) again() else moved(row, status, point) }
+        val told = { if (shelf.waiting(row.id) > 0) again() else moved(row, status, point, words) }
         return change(row, "status $status", { it.copy(status = status) }, told) {
             point = pointBefore(row)
             save(row, { DIDNT_SAVE.unlessOffline(it) }, done = { it.status == status }) { backend.setStatus(row.id, status) }
@@ -86,13 +103,13 @@ class BookActions(
         log(row, NewLog(format?.key ?: row.format ?: Format.Physical.key, 100.0, note = note, minutes = minutes, copy = format?.let { NewLog.Copy() }), ends)
 
     /** Read before, on [day] (YYYY-MM-DD) or on one you don't remember. Also changes the day of a finished book. */
-    suspend fun finishEarlier(row: ShelfRow, day: String?): Outcome = change(row, "earlier") {
+    suspend fun finishEarlier(row: ShelfRow, day: String?, words: String? = null): Outcome = change(row, "earlier") {
         val point = if (row.status == FINISHED) null else pointBefore(row)
         val finished = { it: ShelfRow -> it.copy(status = FINISHED, percent = 100.0, finishedOn = day) }
         save(row, { "Couldn't save. ${reason(it)}" }, done = { it.status == FINISHED && it.finishedOn == day }) { backend.finishEarlier(row.id, day) }.then {
             shelf.changed(row.id, finished)
             // Another day for a finished book is no news.
-            if (row.status == FINISHED) again() else moved(row, FINISHED, point)
+            if (row.status == FINISHED) again() else moved(row, FINISHED, point, words)
             if (day == today()) celebrate(row)
         }
     }
@@ -239,7 +256,7 @@ class BookActions(
         val again = shown == null || shelf.row(row.id)?.let { it == shown(it) } == true
         if (key in saving && again) return Outcome.Busy
         saving += key
-        return viewModelScope.async {
+        return viewModelScope.outlasting(notes) {
             val pending = shown?.let { shelf.show(row.id, it) }
             try {
                 turns.getOrPut(row.id) { Mutex() }.withLock {
@@ -252,7 +269,7 @@ class BookActions(
                 pending?.let(shelf::drop)
                 saving -= key
             }
-        }.await()
+        }
     }
 
     /** Asks the database. When the answer gets lost, what it has now decides: [done] looks at the copy. */
@@ -294,7 +311,7 @@ class BookActions(
     suspend fun saveChapters(bookId: String, kind: ChapterKind, lines: String, pages: Int?, length: String?, count: (Int) -> Unit): Outcome =
         chapters(bookId, { it.forReader ?: "Couldn't save the chapters. Try again.".unlessOffline(it) }) { count(backend.saveChapters(bookId, kind, lines, pages, length)) }
 
-    private suspend fun chapters(bookId: String, words: (BackendError) -> String, ask: suspend () -> Unit): Outcome = viewModelScope.async {
+    private suspend fun chapters(bookId: String, words: (BackendError) -> String, ask: suspend () -> Unit): Outcome = viewModelScope.outlasting(notes) {
         try {
             ask()
             shelf.chaptersChanged(bookId)
@@ -302,7 +319,7 @@ class BookActions(
         } catch (e: BackendError) {
             Outcome.Failed(words(e))
         }
-    }.await()
+    }
 
     // Undo and the finish moment
 
@@ -313,9 +330,9 @@ class BookActions(
         null
     }
 
-    private fun moved(row: ShelfRow, status: String, point: JsonElement?) {
+    private fun moved(row: ShelfRow, status: String, point: JsonElement?, words: String? = null) {
         again()
-        notes.show(if (status == FINISHED) "Finished. Nice one!" else "Moved to ${Bookcase.title(status)}", undo = point?.let { { takeBack(row, it) } })
+        notes.show(words ?: if (status == FINISHED) "Finished. Nice one!" else "Moved to ${Bookcase.title(status)}", undo = point?.let { { takeBack(row, it) } })
     }
 
     private fun takeBack(row: ShelfRow, point: JsonElement) {

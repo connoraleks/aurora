@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import live.bookworms.app.R
 import live.bookworms.app.library.Outcome
 
@@ -52,13 +54,14 @@ class SheetAction(val label: String, val working: Boolean = false, val run: () -
 /**
  * A sheet over the page. Its top line stays while the rest scrolls, also over the keyboard. With
  * something [unsaved] every way out asks first: the ✕, a swipe, Back and a tap beside it. Once
- * it's [done] it goes by itself. [close] is called when it's off the screen.
+ * it's [done] it goes by itself. [close] is called when it's off the screen. [way] is what TalkBack calls
+ * the ✕, for a sheet with nothing to cancel.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSheet(
     title: String, close: () -> Unit, unsaved: Boolean = false, done: Boolean = false, action: SheetAction? = null,
-    scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit,
+    scroll: ScrollState = rememberScrollState(), way: String = "Cancel", content: @Composable ColumnScope.() -> Unit,
 ) = OnCard {
     var asking by remember { mutableStateOf(false) }
     var going by remember { mutableStateOf(false) }
@@ -90,7 +93,7 @@ fun AppSheet(
     ) {
         Column(Modifier.fillMaxWidth().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(::leave, Modifier.size(48.dp).semantics { contentDescription = "Cancel" }) { Icon(painterResource(R.drawable.close), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
+                IconButton(::leave, Modifier.size(48.dp).semantics { contentDescription = way }) { Icon(painterResource(R.drawable.close), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
                 Text(title, Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(20, most = 1.3f))
                 if (action == null) Box(Modifier.size(48.dp)) else Action(action)
             }
@@ -173,3 +176,6 @@ class Saving : ViewModel() {
         answer = null
     }
 }
+
+/** Keeps what a page holds while the phone turns, as the text it's sent in. */
+inline fun <reified T> keptAsText(): Saver<T, String> = Saver({ Json.encodeToString(it) }, { Json.decodeFromString(it) })

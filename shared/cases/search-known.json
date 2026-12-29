@@ -1,0 +1,6 @@
+{"from": "src/domain/book-search.ts", "cases": [
+  {"in":{"shelf":"reading","knownReaders":3},"out":"In your Library"},
+  {"in":{"shelf":null,"knownReaders":0},"out":null},
+  {"in":{"shelf":null,"knownReaders":1},"out":"1 person you know has this"},
+  {"in":{"shelf":null,"knownReaders":4},"out":"4 people you know have this"}
+]}

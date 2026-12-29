@@ -1,10 +1,5 @@
 package live.bookworms.app.library
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -25,14 +20,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -43,13 +32,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookCover
-import live.bookworms.app.design.CoverShape
+import live.bookworms.app.design.CoverTap
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.shell.LocalPageRoom
-
-/** Until books can be added here. */
-internal const val ELSEWHERE = "Books you add on the website or iPhone app show up here."
 
 /**
  * A page of your books. It asks for them each time it comes up, and again when it's pulled down or
@@ -124,19 +110,7 @@ internal val ShelfRow.named: String get() = book.authors.firstOrNull()?.let { "$
 
 /** A cover to tap. What's [under] it belongs to it, so a tap there opens the book too. TalkBack [says] it all at once. */
 @Composable
-internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, under: @Composable () -> Unit) {
-    val touches = remember { MutableInteractionSource() }
-    val pressed by touches.collectIsPressedAsState()
-    val focused by touches.collectIsFocusedAsState()
-    Column(
-        modifier.alpha(if (pressed) 0.7f else 1f).clickable(touches, null, onClick = open)
-            .clearAndSetSemantics {
-                contentDescription = says
-                role = Role.Button
-                onClick { open(); true }
-            },
-    ) {
-        BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl, if (focused) Modifier.border(3.dp, Theme.colors.focus, CoverShape) else Modifier)
-        under()
-    }
+internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, under: @Composable () -> Unit) = CoverTap(says, open, modifier) {
+    BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl)
+    under()
 }

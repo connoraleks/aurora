@@ -11,6 +11,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
@@ -32,11 +34,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,16 +59,20 @@ import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
+import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.GetACopy
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -107,9 +116,10 @@ class BookPageTest {
         val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME).also(with)
         val timer = TimerModel(service, notes) { Instant.parse(service.now) }
         val actions = BookActions(service, shelf, notes, timed = timer::logged) { "2026-12-29" }
+        val adding = Adding(service, shelf, actions) { "2026-12-29" }
         val model = BookModel(service, shelf, bookId)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, timer, opened::add, back = { left++ }, leave = { left++ }) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, opened::add, back = { left++ }, leave = { left++ }) } }
         }
         appears(waitFor)
     }
@@ -142,12 +152,42 @@ class BookPageTest {
         page.waitForIdle()
     }
 
+    // Where to have it
+
+    private val library = GetACopy(groups = listOf(GetACopy.Group("library", "Borrow from your library", purchase = false, links = listOf(GetACopy.Link("libby", "Libby", "Li", "Searches OverDrive's site", "https://share.libbyapp.com/", "Library card")))))
+
+    @Test fun `a book you want has a card for where to get it`() {
+        have(copy("want_to_read", 0.0))
+        service.copies = library
+        show()
+        appears("Get a copy")
+        says("Libby")
+        assertEquals(1, page.onAllNodes(hasText("Get a copy")).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `once you read it, that's a row of More`() {
+        service.copies = library
+        show()
+        appears("Libraries")
+        isGone("Libby")
+        page.onNode(hasClickAction() and hasText("Get a copy")).inView().performClick()
+        says("Libby")
+    }
+
+    @Test fun `not knowing where to get it isn't a failure`() {
+        service.before = { if (it.startsWith("copies ")) throw BackendError(500, "", "") }
+        show()
+        appears("2020 ·\u00a0272\u00a0pages")
+        isGone("Get a copy")
+        isGone("Couldn't load the rest of this book.")
+    }
+
     // The heading
 
     @Test fun `the heading says what the book is`() {
         show()
         appears("2020 ·\u00a0272\u00a0pages")
-        says("Susanna Clarke")
+        named("Susanna Clarke").assertIsDisplayed()
         for (genre in listOf("Fantasy", "Mystery", "Literary fiction")) says(genre)
         isGone("Classics")
         page.onNodeWithContentDescription("4.1 stars from 12,431 ratings on Open Library").assertIsDisplayed()
@@ -383,6 +423,50 @@ class BookPageTest {
 
     // More
 
+    private fun issue(position: Double? = 12.0) {
+        have(copy("reading", 0.0, kind = Comics.ISSUE))
+        service.book = BookRow("book-c1", "Saga (2012) #12", comicKind = Comics.ISSUE, metronSeriesId = "33", seriesName = "Saga (2012)", seriesPosition = position)
+    }
+    private val through get() = page.onNode(hasSetTextAction() and hasText("Read through issue"))
+
+    @Test fun `the issues before this one can be marked read`() {
+        issue()
+        service.marked = 11
+        show(waitFor = "Catch up on the run")
+        through.inView().assert(hasText("11"))
+        page.everyTargetIsBigEnough()
+        button("Mark read").inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); notes.now.value != null }
+        assertTrue("addSeries 33 finished 11.0 null" in service.asked)
+        assertEquals("Marked 11 issues read.", notes.now.value?.text)
+    }
+
+    @Test fun `through any issue, on a day`() {
+        issue(1.0)
+        show(waitFor = "Catch up on the run")
+        page.onNode(hasText("Mark read")).inView().assertIsNotEnabled()
+        through.inView().performTextReplacement("7,5")
+        switch("On a date").inView().performClick()
+        button("Mark read").inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "addSeries 33 finished 7.5 ${LocalDate.now()}" in service.asked }
+    }
+
+    @Test fun `issues that weren't marked say so`() {
+        issue()
+        service.before = { if (it.startsWith("addSeries")) throw BackendError(500, "", "") }
+        show(waitFor = "Catch up on the run")
+        button("Mark read").inView().performClick()
+        appears("Couldn't mark those issues read.", inside = true)
+    }
+
+    @Test fun `only an issue of a series that's yours has a run to catch up on`() {
+        issue()
+        service.book = service.book!!.copy(metronSeriesId = null)
+        show()
+        page.waitUntil(5_000) { page.waitForIdle(); service.asked.any { it.startsWith("book ") } }
+        isGone("Catch up on the run")
+    }
+
     @Test fun `private and the spoiler shield are switches that say what they do`() {
         show()
         appears("Off. Friends and clubmates who can see your library see this book.")
@@ -426,12 +510,109 @@ class BookPageTest {
         assertEquals(1, left)
     }
 
-    @Test fun `a book that isn't in your library says so`() {
+    // Adding it
+
+    private fun notMine() {
         have(null)
-        show(waitFor = "This book isn't in your library.")
+        service.log = emptyList()
+        show(waitFor = "Already read")
+    }
+
+    @Test fun `a book that isn't in your library can be added`() {
+        notMine()
         says("Piranesi")
+        button("Want to read").assertIsEnabled()
+        button("Reading now").assertIsEnabled()
+        says("Add it to log your progress, however you're reading it, or to your history if you've already read it.")
         page.onNodeWithContentDescription("More").assertDoesNotExist()
         isGone("Reading log")
+    }
+
+    @Test fun `added to your list, the page is your copy's`() {
+        notMine()
+        button("Want to read").performClick()
+        appears("On your list")
+        isGone("Already read")
+        assertEquals("want_to_read", service.books.single().status)
+    }
+
+    @Test fun `added as what you're reading`() {
+        notMine()
+        button("Reading now").performClick()
+        appears("Log progress")
+        assertEquals("reading", service.books.single().status)
+    }
+
+    @Test fun `while it's being added a second tap does nothing`() {
+        val gate = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("shelve")) gate.await() }
+        notMine()
+        button("Want to read").performClick()
+        page.waitForIdle()
+        button("Reading now").assertIsNotEnabled()
+        button("Already read").assertIsNotEnabled()
+        gate.complete(Unit)
+        appears("On your list")
+        assertEquals(1, service.asked.count { it.startsWith("shelve") })
+    }
+
+    @Test fun `a book that couldn't be added isn't there, and says why`() {
+        service.before = { if (it.startsWith("shelve")) throw BackendError(503, "down", "") }
+        notMine()
+        button("Want to read").performClick()
+        appears("Couldn't add Piranesi.", inside = true)
+        assertTrue(service.books.isEmpty())
+        button("Cancel").assertDoesNotExist()
+        button("OK").performClick()
+        button("Want to read").assertIsEnabled()
+    }
+
+    private fun gave(words: String) = page.onNodeWithContentDescription("Your rating").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, words))
+
+    private fun alreadyRead() {
+        notMine()
+        button("Already read").performClick()
+        appears("I remember when I finished")
+    }
+
+    @Test fun `read before, on a day you don't remember`() {
+        alreadyRead()
+        says("It goes in your history as read, without counting toward any year or your time read.")
+        gave("Not rated")
+        button("Add").performClick()
+        goes("I remember when I finished")
+        appears("In your read books")
+        assertEquals("finished", service.books.single().status)
+        assertNull(service.books.single().finishedOn)
+    }
+
+    @Test fun `read before, on a day and with stars`() {
+        alreadyRead()
+        switch("I remember when I finished").performClick()
+        page.onNodeWithText("Counts toward that year's books. Books you read before adding them don't add to your time read.").assertExists()
+        page.onNodeWithContentDescription("Finished on", substring = true).assertExists()
+        page.onNodeWithContentDescription("Your rating").performTouchInput { click(Offset(width * 0.75f, centerY)) }
+        page.waitForIdle()
+        gave("4 stars")
+        button("Clear").performClick()
+        gave("Not rated")
+        page.onNodeWithContentDescription("Your rating").performTouchInput { click(Offset(width * 0.75f, centerY)) }
+        button("Add").performClick()
+        goes("I remember when I finished")
+        assertEquals(LocalDate.now().toString() to 8, service.books.single().run { finishedOn to rating })
+    }
+
+    @Test fun `when half of it is saved the sheet stays, and Add does the rest`() {
+        service.before = { if (it.startsWith("finishEarlier")) throw BackendError(503, "down", "") }
+        alreadyRead()
+        button("Add").performClick()
+        appears("Couldn't add Piranesi.", inside = true)
+        page.onNodeWithText("I remember when I finished").assertExists()
+        service.before = {}
+        button("Add").performClick()
+        goes("I remember when I finished")
+        appears("In your read books")
+        assertEquals(1, service.asked.count { it.startsWith("shelve") })
     }
 
     // How it stands
@@ -569,6 +750,12 @@ class BookPageTest {
     }
 
     // Its details
+
+    @Test fun `each author's name opens their page`() {
+        show()
+        named("Susanna Clarke").performClick()
+        assertEquals(listOf(AuthorKey("Susanna Clarke")), opened)
+    }
 
     @Test fun `edit details is in the menu`() {
         show()

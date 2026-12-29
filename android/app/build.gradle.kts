@@ -10,8 +10,8 @@ plugins {
 }
 
 /** From the environment or a Gradle property, never from a file here: the repository is public. */
-fun setting(name: String): String =
-    providers.environmentVariable(name).orElse(providers.gradleProperty(name)).getOrElse("")
+fun setting(name: String, otherwise: String = ""): String =
+    providers.environmentVariable(name).orElse(providers.gradleProperty(name)).getOrElse(otherwise)
 
 android {
     namespace = "live.bookworms.app"
@@ -26,6 +26,8 @@ android {
         versionName = "0.1"
         buildConfigField("String", "SUPABASE_URL", "\"${setting("AURORA_SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_KEY", "\"${setting("AURORA_SUPABASE_KEY")}\"")
+        // Only the phone tests ask another one: a copy on the computer (android/phone-test.sh).
+        buildConfigField("String", "WEBSITE", "\"${setting("AURORA_WEBSITE", "https://bookworms.live")}\"")
     }
 
     buildFeatures { buildConfig = true }

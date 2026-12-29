@@ -1,0 +1,5 @@
+{"from": "src/domain/awards.ts", "cases": [
+  {"in":{"read":12,"total":98},"out":"You've read 12 of 98 winners"},
+  {"in":{"read":1,"total":1},"out":"You've read 1 of 1 winner"},
+  {"in":{"read":0,"total":1200},"out":"You've read 0 of 1,200 winners"}
+]}

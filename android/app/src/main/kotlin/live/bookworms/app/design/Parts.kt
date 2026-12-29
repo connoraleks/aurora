@@ -136,7 +136,7 @@ fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modi
             .clickable(touches, ripple(color = ink), enabled, role = Role.Button, onClick = onClick)
             .semantics { selected = picked }
             .alpha(if (enabled) 1f else 0.6f)
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(48.dp, 48.dp)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = ink, style = Theme.callout) }
@@ -146,7 +146,7 @@ fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modi
  * A text field in a glass well. [label] stands in it while it's empty; [name] is what TalkBack
  * calls it, also once something is typed. [before] always stands in front of what's typed.
  * [onSubmit] is the keyboard's own button, [secret] hides what's typed, and one with [lines] grows
- * with it, up to so many. The edge is red while it's [wrong].
+ * with it, up to so many. The edge is red while it's [wrong]. [start] and [end] stand in the well.
  */
 @Composable
 fun GlassField(
@@ -165,6 +165,10 @@ fun GlassField(
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     onChange: () -> Unit = {},
     onSubmit: () -> Unit = {},
+    start: (@Composable () -> Unit)? = null,
+    end: (@Composable () -> Unit)? = null,
+    /** Outside the well, such as its margins. */
+    around: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(16.dp)
     val touches = remember { MutableInteractionSource() }
@@ -180,6 +184,7 @@ fun GlassField(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = if (lines > 1) Alignment.Top else Alignment.CenterVertically,
         ) {
+            start?.invoke()
             if (before != null) Text(before, Modifier.padding(end = 2.dp).clearAndSetSemantics {}, color = colors.inkFaint, style = style)
             Box(Modifier.weight(1f), contentAlignment = if (lines > 1) Alignment.TopStart else Alignment.CenterStart) {
                 if (text.text.isEmpty()) Text(label, color = colors.inkFaint, style = style, modifier = Modifier.clearAndSetSemantics {})
@@ -187,18 +192,19 @@ fun GlassField(
                 // The phone only tells TalkBack about what has a size and nothing on top.
                 Box(Modifier.matchParentSize().semantics { this.text = AnnotatedString(name) })
             }
+            end?.invoke()
         }
     }
     val ink = style.copy(color = if (enabled) colors.ink else colors.inkMuted)
     val submit = KeyboardActionHandler { onSubmit() }
     if (secret) {
         BasicSecureTextField(
-            text, modifier.fillMaxWidth(), enabled = enabled, textStyle = ink, keyboardOptions = keyboard, onKeyboardAction = submit,
+            text, around.then(modifier).fillMaxWidth(), enabled = enabled, textStyle = ink, keyboardOptions = keyboard, onKeyboardAction = submit,
             interactionSource = touches, cursorBrush = SolidColor(colors.accent), decorator = well,
         )
     } else {
         BasicTextField(
-            text, modifier.fillMaxWidth(), enabled = enabled, textStyle = ink, keyboardOptions = keyboard, onKeyboardAction = submit,
+            text, around.then(modifier).fillMaxWidth(), enabled = enabled, textStyle = ink, keyboardOptions = keyboard, onKeyboardAction = submit,
             lineLimits = if (lines > 1) TextFieldLineLimits.MultiLine(least, lines) else TextFieldLineLimits.SingleLine, interactionSource = touches, cursorBrush = SolidColor(colors.accent), decorator = well,
         )
     }

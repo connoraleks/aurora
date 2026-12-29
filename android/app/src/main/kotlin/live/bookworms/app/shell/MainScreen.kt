@@ -49,6 +49,12 @@ import androidx.navigation3.ui.NavDisplay
 import java.io.Serializable
 import java.time.LocalDateTime
 import kotlinx.coroutines.launch
+import live.bookworms.app.author.AuthorModel
+import live.bookworms.app.author.AuthorScreen
+import live.bookworms.app.awards.AwardModel
+import live.bookworms.app.awards.AwardPage
+import live.bookworms.app.awards.AwardsModel
+import live.bookworms.app.awards.AwardsPage
 import live.bookworms.app.book.BookModel
 import live.bookworms.app.book.BookPage
 import live.bookworms.app.book.ChaptersModel
@@ -56,16 +62,42 @@ import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.page
+import live.bookworms.app.discover.DiscoverModel
+import live.bookworms.app.discover.DiscoverPage
+import live.bookworms.app.discover.Dismissals
+import live.bookworms.app.discover.MoreLikeModel
+import live.bookworms.app.discover.MoreLikePage
+import live.bookworms.app.discover.MoreLikeThis
+import live.bookworms.app.discover.NextReadCard
+import live.bookworms.app.discover.NextReadModel
+import live.bookworms.app.discover.SeenSuggestions
+import live.bookworms.app.discover.SuggestionDoors
+import live.bookworms.app.discover.SuggestionParts
+import live.bookworms.app.discover.Tastes
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
+import live.bookworms.app.home.GettingStarted
 import live.bookworms.app.home.HomeScreen
+import live.bookworms.app.importing.ImportModel
+import live.bookworms.app.importing.ImportPage
+import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.pick.PickVoteModel
+import live.bookworms.app.pick.PickVotePage
+import live.bookworms.app.search.ComicSheet
+import live.bookworms.app.search.IssueSaver
+import live.bookworms.app.search.SearchDoors
+import live.bookworms.app.search.SearchModel
+import live.bookworms.app.search.SearchScreen
+import live.bookworms.app.search.SeriesModel
+import live.bookworms.app.search.SeriesPage
 import live.bookworms.app.timer.StoppedLog
 import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
+import live.bookworms.rules.SearchPlace
 
 /** From this wide the tabs stand at the side: an open foldable, a tablet, a phone on its side. */
 private val Wide = 600.dp
@@ -84,6 +116,17 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val you = viewModel(account) { YouModel(backend, copies, account.userId) }
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
+    val adding = viewModel(account) { Adding(backend, shelf, actions) }
+    val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
+    val tastes = viewModel(account) { Tastes(backend, actions.notes) }
+    val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes) }
+    val discover = viewModel(account) { DiscoverModel(backend, parts) }
+    val vote = viewModel(account) { PickVoteModel(backend, actions.notes) }
+    val nextRead = viewModel(account) { NextReadModel(backend, parts) }
+    val gettingStarted = viewModel(account) { GettingStarted(copies, account.userId) }
+    val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }
+    val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
+    val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
     val life = LocalLifecycleOwner.current
     LaunchedEffect(timer, life) {
@@ -95,6 +138,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     }
     val timed by timer.now.collectAsStateWithLifecycle()
     var stopped by rememberSaveable { mutableStateOf<Stopped?>(null) }
+    /** An issue that was found by its number. */
+    var comic by rememberSaveable(stateSaver = IssueSaver) { mutableStateOf(null) }
 
     val foot = bars.calculateBottomPadding() + if (wide) 0.dp else BarHeight + 6.dp
     // The timer's height grows with the text.
@@ -110,16 +155,45 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         CompositionLocalProvider(LocalPageRoom provides room) {
             Pages(account, places, first = { tab ->
                 when (tab) {
-                    Tab.Home -> HomeScreen(shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, places.toTop, now) { places.open(BookKey(it)) }
-                    Tab.Library -> LibraryScreen(shelf, places.toTop) { places.open(BookKey(it)) }
+                    Tab.Home -> HomeScreen(
+                        shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, places.toTop, now,
+                        next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
+                    ) { places.open(BookKey(it)) }
+                    Tab.Library -> {
+                        LaunchedEffect(importing) { importing.look() }
+                        LibraryScreen(
+                            shelf, places.discovering, places::turn, places::find, { places.open(ImportKey) }, importing.state.collectAsStateWithLifecycle().value.overview.checks.size, places.toTop,
+                            discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
+                        ) { places.open(BookKey(it)) }
+                    }
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
-                    Tab.Search -> ComingPage("Search", "Finding books, people and clubs will be here.")
+                    Tab.Search -> SearchScreen(
+                        search, shelf, adding, actions.notes,
+                        SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
+                            when (it) {
+                                SearchPlace.Discover -> places.discover()
+                                SearchPlace.Awards -> places.open(AwardsKey)
+                                SearchPlace.Import -> places.open(ImportKey)
+                            }
+                        }),
+                        places.toTop, places.finding, places::found,
+                    )
                     Tab.You -> YouPage(you, account.email, signOut)
                 }
             }) { opened ->
                 when (opened) {
-                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) })
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, adding, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) }) { like ->
+                        MoreLikeThis(viewModel(key = "alike") { MoreLikeModel(backend, parts, like) }, suggested)
+                    }
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
+                    is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
+                    ImportKey -> ImportPage(importing) { places.back() }
+                    PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
+                    is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
+                    is SeriesKey -> SeriesPage(viewModel { SeriesModel(backend, opened.series) }, adding, actions.notes) { places.back() }
+                    AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
+                    is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
+                    is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
                 }
             }
         }
@@ -134,6 +208,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))
         FinishOverlay(actions.notes)
     }
+    comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
     stopped?.let { (id, minutes) ->
         CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }
@@ -143,9 +218,9 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
 private data class Stopped(val shelfId: String, val minutes: Int?) : Serializable
 
 /**
- * The open tab's pages lie on Home's, because that's where Back leads. So a swipe back shows Home
- * under the page before it's let go. What a page knows stays with it until it's closed, also while
- * another tab is open.
+ * The open tab's pages lie on the first one of the tab Back leads to: Home's, or the Library's from
+ * a search it asked for. So a swipe back shows that one under the page before it's let go. What a
+ * page knows stays with it until it's closed, also while another tab is open.
  */
 @Composable
 private fun Pages(account: Account, places: Places, first: @Composable (Tab) -> Unit, opened: @Composable (OpenedPage) -> Unit) {
@@ -160,8 +235,8 @@ private fun Pages(account: Account, places: Places, first: @Composable (Tab) -> 
             }
         }
     }
-    val home = pages.getValue(Tab.Home)
-    NavDisplay<NavKey>(if (places.tab == Tab.Home) home else home.take(1) + pages.getValue(places.tab), onBack = { places.back() })
+    val open = pages.getValue(places.tab)
+    NavDisplay<NavKey>(if (places.tab == Tab.Home) open else pages.getValue(places.under).take(1) + open, onBack = { places.back() })
 }
 
 /** What a page is known by. */

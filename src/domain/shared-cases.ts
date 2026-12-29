@@ -9,6 +9,7 @@ import { amountPercent, percentText, reachPercent, wholePercent } from "./progre
 import { formatStars } from "./reviews";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { BOOK_CASES } from "./shared-cases-book";
+import { FIND_CASES } from "./shared-cases-find";
 import { bookShelfLabel } from "./shelf-label";
 import { HEARD_FROM } from "./signup-answers";
 import { displayNameSchema, usernameSchema } from "./usernames";
@@ -284,4 +285,5 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   "app-theme": ask("src/domain/app-theme.ts", THEMES, themeColors),
 
   ...BOOK_CASES,
+  ...FIND_CASES,
 };

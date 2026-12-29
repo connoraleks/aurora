@@ -1,0 +1,12 @@
+{"from": "src/domain/pick-vote.ts", "cases": [
+  {"in":{"now":"2026-12-29T12:00:00.000Z","closesAt":"2027-01-01T11:54:00.000Z"},"out":"Closes in 3 days"},
+  {"in":{"now":"2026-12-29T12:00:00.000Z","closesAt":"2026-12-30T12:00:00.000Z"},"out":"Closes in 1 day"},
+  {"in":{"now":"2026-12-29T12:00:00.000Z","closesAt":"2026-12-30T11:36:00.000Z"},"out":"Closes in 1 day"},
+  {"in":{"now":"2026-12-29T12:00:00.000Z","closesAt":"2026-12-30T11:00:00.000Z"},"out":"Closes in 23 hours"},
+  {"in":{"now":"2026-12-29T12:00:00.000Z","closesAt":"2026-12-29T13:24:00.000Z"},"out":"Closes in 1 hour"},
+  {"in":{"now":"2026-12-29T12:00:00.000Z","closesAt":"2026-12-29T13:00:00.000Z"},"out":"Closes in 1 hour"},
+  {"in":{"now":"2026-12-29T12:00:00.000Z","closesAt":"2026-12-29T12:30:00.000Z"},"out":"Closes in less than an hour"},
+  {"in":{"now":"2026-12-29T12:00:00.000Z","closesAt":"2026-12-29T12:00:00.000Z"},"out":"Voting has closed"},
+  {"in":{"now":"2026-12-29T12:00:00.000Z","closesAt":"2026-12-29T09:00:00.000Z"},"out":"Voting has closed"},
+  {"in":{"now":"2026-12-29T12:00:00.000Z","closesAt":"2027-01-05T12:00:00.000Z"},"out":"Closes in 7 days"}
+]}

@@ -12,6 +12,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import live.bookworms.app.data.BookDetails
+import live.bookworms.app.data.MoreLike
+import live.bookworms.rules.Author
+import live.bookworms.rules.ComicSeries
 
 enum class Tab { Home, Library, Social, You, Search }
 
@@ -21,8 +25,8 @@ data class FirstPage(val tab: Tab) : NavKey
 /** A page that lies on a tab's first one. They are kept, so each has a name that never changes. */
 @Serializable
 sealed interface OpenedPage : NavKey {
-    /** The book it's about. */
-    val bookId: String
+    /** The book it's about, if it's about one of yours. */
+    val bookId: String? get() = null
 }
 
 @Serializable
@@ -33,6 +37,54 @@ data class BookKey(override val bookId: String) : OpenedPage
 @Serializable
 @SerialName("chapters")
 data class ChaptersKey(override val bookId: String) : OpenedPage
+
+/** An author, with what's known of them where their name was tapped. */
+@Serializable
+@SerialName("author")
+data class AuthorKey(val name: String, val openLibraryKey: String? = null, val years: String? = null, val photoUrl: String? = null) : OpenedPage {
+    constructor(author: Author) : this(author.name, author.openLibraryKey, author.years, author.photoUrl)
+}
+
+/** Discover narrowed to a [genre], from a book that has it. */
+@Serializable
+@SerialName("discover")
+data class DiscoverKey(val genre: String) : OpenedPage
+
+/** Books like one. It isn't gone with your copy of it. */
+@Serializable
+@SerialName("more like")
+data class MoreLikeKey(val title: String, val authors: List<String>, val likeId: String? = null, val openLibraryId: String? = null) : OpenedPage {
+    constructor(like: MoreLike) : this(like.title, like.authors, like.bookId, like.openLibraryId)
+
+    val like get() = MoreLike(title, authors, likeId, openLibraryId)
+}
+
+/** A comic's run, as the search found it. */
+@Serializable
+@SerialName("series")
+data class SeriesKey(val series: ComicSeries) : OpenedPage
+
+/** Every book award. */
+@Serializable
+@SerialName("awards")
+data object AwardsKey : OpenedPage
+
+/** One award, open at a prize and a decade if a book led there. */
+@Serializable
+@SerialName("award")
+data class AwardKey(val slug: String, val name: String, val category: String? = null, val decade: Int? = null) : OpenedPage {
+    constructor(award: BookDetails.Award) : this(award.award, award.name, award.category, award.year / 10 * 10)
+}
+
+/** Bringing your books in from another app. */
+@Serializable
+@SerialName("import")
+data object ImportKey : OpenedPage
+
+/** The vote on what you read next. */
+@Serializable
+@SerialName("pick")
+data object PickVoteKey : OpenedPage
 
 /**
  * Where you are in the app: the open tab, and the pages opened on each. They come back after the
@@ -46,6 +98,20 @@ class Places {
     var toTop by mutableIntStateOf(0)
         private set
 
+    /** Search was opened to find a book to add, and hasn't begun yet. */
+    var finding by mutableStateOf(false)
+        private set
+
+    /** The Library is open at Discover, not at your own books. */
+    var discovering by mutableStateOf(false)
+        private set
+
+    /** The tab that sent you to Search. */
+    private var from by mutableStateOf<Tab?>(null)
+
+    /** Where Back leads from the open tab's first page. */
+    val under: Tab get() = from?.takeIf { tab == Tab.Search } ?: Tab.Home
+
     private val stacks = Tab.entries.associateWith { mutableStateListOf<NavKey>(FirstPage(it)) }
     private var owner: String? = null
 
@@ -53,6 +119,7 @@ class Places {
 
     /** A tap on a tab. On the open one it goes back to its first page, and from there to that one's top. */
     fun select(tab: Tab) {
+        from = null
         when {
             tab != this.tab -> this.tab = tab
             stack(tab).size > 1 -> toFirstPage(tab)
@@ -60,10 +127,38 @@ class Places {
         }
     }
 
-    /** Puts a page on the open tab. A second tap on the same cover does nothing. */
+    /** Puts a page on the open tab. A second tap on the same cover does nothing, and one that's open further down comes up. */
     fun open(page: OpenedPage) {
         val pages = stack(tab)
-        if (pages.last() != page) pages += page
+        if (pages.last() == page) return
+        pages -= page
+        pages += page
+    }
+
+    /** To Search, ready to look for a book, with the way back to this tab. */
+    fun find() {
+        val here = tab
+        tab = Tab.Search
+        toFirstPage(tab)
+        from = here
+        finding = true
+    }
+
+    fun found() {
+        finding = false
+    }
+
+    /** The Library's other half. */
+    fun turn(discovering: Boolean) {
+        this.discovering = discovering
+    }
+
+    /** To the Library, at Discover. */
+    fun discover() {
+        tab = Tab.Library
+        from = null
+        toFirstPage(tab)
+        discovering = true
     }
 
     /** A book left your library, and its pages go wherever they're open. */
@@ -74,7 +169,10 @@ class Places {
         val pages = stack(tab)
         when {
             pages.size > 1 -> pages.removeAt(pages.lastIndex)
-            tab != Tab.Home -> tab = Tab.Home
+            tab != Tab.Home -> {
+                tab = under
+                from = null
+            }
             else -> return false
         }
         return true
@@ -89,6 +187,9 @@ class Places {
     fun forget() {
         owner = null
         tab = Tab.Home
+        from = null
+        finding = false
+        discovering = false
         Tab.entries.forEach(::toFirstPage)
     }
 
@@ -97,6 +198,8 @@ class Places {
     fun save() = Bundle().apply {
         putString(OWNER, owner)
         putString(TAB, tab.name)
+        putString(FROM, from?.name)
+        putBoolean(DISCOVERING, discovering)
         for (tab in Tab.entries) {
             putStringArrayList(PAGES + tab.name, ArrayList(stack(tab).filterIsInstance<OpenedPage>().map { Json.encodeToString(it) }))
         }
@@ -105,11 +208,15 @@ class Places {
     companion object {
         private const val OWNER = "owner"
         private const val TAB = "tab"
+        private const val FROM = "from"
+        private const val DISCOVERING = "discovering"
         private const val PAGES = "pages "
 
         fun of(saved: Bundle?) = Places().apply {
             owner = saved?.getString(OWNER)
             tab = Tab.entries.find { it.name == saved?.getString(TAB) } ?: Tab.Home
+            from = Tab.entries.find { it.name == saved?.getString(FROM) }
+            discovering = saved?.getBoolean(DISCOVERING) == true
             for (tab in Tab.entries) stack(tab) += saved?.getStringArrayList(PAGES + tab.name).orEmpty().mapNotNull(::page)
         }
 

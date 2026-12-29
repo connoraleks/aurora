@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -17,7 +16,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -31,8 +32,13 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 import java.time.LocalDateTime
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.ComicPage
 import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.FoundComics
+import live.bookworms.app.data.ImportCheck
+import live.bookworms.app.data.Imports
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.SavedCopies
@@ -40,6 +46,12 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
+import live.bookworms.rules.ComicIssue
+import live.bookworms.rules.ComicSeries
+import live.bookworms.rules.FoundBook
+import live.bookworms.rules.PickVotes
+import live.bookworms.rules.Suggestion
+import live.bookworms.rules.SuggestionRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -65,15 +77,15 @@ class MainScreenTest {
     private fun tab(name: String) = page.onNode(isTab and (hasText(name) or hasContentDescription(name)))
     private fun heading(name: String) = page.onNode(isHeading() and hasText(name))
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name) and !isTab)
-    private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
+    private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words) or hasContentDescription(words)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun `every tab has its heading, and says what will be there`() {
         show()
         appears("Good evening, Sam.")
-        appears("NOTHING ON THE GO")
+        appears("Getting started")
         for ((name, line) in listOf(
             "Social" to "Your friends, clubs and messages will be here.",
-            "Search" to "Finding books, people and clubs will be here.",
+            "Search" to "Find books, authors and comics, and your own books.",
             "You" to "Your page will be here.",
         )) {
             tab(name).performClick().assertIsSelected()
@@ -83,6 +95,25 @@ class MainScreenTest {
         tab("Library").performClick().assertIsSelected()
         heading("Library").assertIsDisplayed()
         tab("Home").assertIsNotSelected()
+    }
+
+    @Test fun `on a first day Home leads to Search, to your old library, and to books to read next`() {
+        service.quickRows = listOf(SuggestionRow("picked", "Picked for you", items = listOf(Suggestion("Lantern", null, FoundBook("Lantern", openLibraryId = "Lantern")))))
+        show()
+        appears("Find your next read")
+        page.onNodeWithContentDescription("Add a book you're reading").performClick()
+        tab("Search").assertIsSelected()
+        for ((name, page) in listOf("Or bring your library from Goodreads, StoryGraph, Hardcover or Audible" to "Import books", "Let friends pick" to PickVotes.TITLE)) {
+            tab("Home").performClick()
+            appears(name)
+            button(name).performScrollTo().performClick()
+            appears(page)
+            tab("Home").performClick()
+        }
+        appears("See more")
+        button("See more").performScrollTo().performClick()
+        tab("Library").assertIsSelected()
+        assertTrue(places.discovering)
     }
 
     /** What TalkBack makes "Home, tab, 1 of 4, selected" of. */
@@ -183,6 +214,137 @@ class MainScreenTest {
         tab("Library").performClick()
         appears("I finished it")
         assertEquals("It was asked for once", 1, service.asked.count { it == "details book-c1" })
+    }
+
+    @Test fun `a book found in Search opens there, and its page can be left`() {
+        service.found = { listOf(FoundBook("Emma", authors = listOf("Jane Austen"), openLibraryId = "OL1W")) }
+        service.book = BookRow("cat-Emma", "Emma")
+        show()
+        tab("Search").performClick()
+        page.onNode(hasSetTextAction()).performTextInput("emma")
+        page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText("Jane Austen")).fetchSemanticsNodes().isNotEmpty() }
+        page.onNode(hasClickAction() and hasText("Jane Austen")).performClick()
+        appears("Already read")
+        assertEquals(BookKey("cat-Emma"), places.stack(Tab.Search).last())
+        back()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasSetTextAction() and hasText("emma")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `a comic's series opens its page, and an issue you name its sheet`() {
+        val issue = ComicIssue("m12", "33", "Saga (2012)", "12", 12.0, "Saga (2012) #12", kind = "issue")
+        service.foundComics = { FoundComics(listOf(ComicSeries("33", "Saga (2012)", kind = "issue")), listOf(issue)) }
+        service.issues = listOf(ComicPage(listOf(issue, issue.copy(metronId = "m13", title = "Saga (2012) #13"))))
+        show()
+        tab("Search").performClick()
+        page.onNode(hasSetTextAction()).performTextInput("saga 12")
+        page.onNode(isSelectable() and hasText("Comics")).performClick()
+        page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText("Saga (2012) #12")).fetchSemanticsNodes().isNotEmpty() }
+        button("Saga (2012) #12").performClick()
+        appears("Single issue")
+        button("Add").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "addComic m12" in service.asked }
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("Single issue")).fetchSemanticsNodes().isEmpty() }
+        appears("Added to Reading now")
+        page.onNode(hasClickAction() and hasTextExactly("Saga (2012)")).performClick()
+        appears("Add the whole series")
+        back()
+        appears("saga 12")
+    }
+
+    private fun suggested(title: String, id: String? = null) = Suggestion(title, id, FoundBook(title, authors = listOf("Ana Writer"), openLibraryId = title), "Because")
+
+    @Test fun `Discover in the Library, more like one of its books, and Undo above the tabs`() {
+        service.rows = listOf(SuggestionRow("x", "New for you", items = listOf(suggested("Salt"))))
+        service.alike = listOf(SuggestionRow("y", "More about the sea", items = listOf(suggested("Drift"))))
+        show()
+        tab("Library").performClick()
+        button("Discover").performClick()
+        appears("New for you")
+        page.onNodeWithContentDescription("More options for Salt").performClick()
+        button("More like this").performClick()
+        appears("More about the sea")
+        back()
+        appears("New for you")
+        page.onNodeWithContentDescription("More options for Salt").performClick()
+        button("Not now").performClick()
+        appears("Undo")
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("New for you")).fetchSemanticsNodes().isEmpty() }
+        button("Undo").performClick()
+        appears("New for you")
+    }
+
+    @Test fun `a book's genres lead to Discover, and more like it stand at its foot`() {
+        service.alike = listOf(SuggestionRow("y", "More about the sea", items = listOf(suggested("Drift"))))
+        service.details = BookDetails(genres = listOf(BookDetails.Genre("fantasy", "Fantasy")))
+        openPiranesi()
+        appears("More like this")
+        assertTrue("moreLike Piranesi" in service.asked)
+        button("Fantasy").performScrollTo().performClick()
+        appears("Tune your picks")
+        page.onNodeWithContentDescription("Remove filter: Fantasy").assertIsDisplayed()
+        assertEquals(DiscoverKey("fantasy"), places.stack(Tab.Library).last())
+        back()
+        appears("I finished it")
+    }
+
+    @Test fun `a book's award opens that prize and decade`() {
+        service.details = BookDetails(awards = listOf(BookDetails.Award("Won the Pulitzer Prize for Fiction, 2025", true, "pulitzer", "Pulitzer Prize", "fiction", 2025)))
+        openPiranesi()
+        appears("Won the Pulitzer Prize for Fiction, 2025")
+        button("Won the Pulitzer Prize for Fiction, 2025").performScrollTo().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "award pulitzer fiction years 2020" in service.asked }
+        heading("Pulitzer Prize").assertIsDisplayed()
+    }
+
+    @Test fun `a vote started from Discover is told of there`() {
+        service.books = listOf(row("Salt", "want_to_read"), row("Harbor", "want_to_read"))
+        service.rows = listOf(SuggestionRow("x", "New for you", items = listOf(suggested("Reef"))))
+        show()
+        tab("Library").performClick()
+        button("Discover").performClick()
+        appears("Ask friends")
+        button("Ask friends").performClick()
+        for (title in listOf("Salt", "Harbor")) {
+            appears("Add a book")
+            page.onNodeWithContentDescription("Add a book").performClick()
+            appears("$title, Ana Writer")
+            page.onNodeWithContentDescription("$title, Ana Writer").performClick()
+            appears("Remove $title")
+        }
+        button("Get the link").performScrollTo().performClick()
+        appears("Share the link")
+        page.onNodeWithContentDescription("Back").performClick()
+        appears("See the vote")
+    }
+
+    @Test fun `books come in from another app while you look around`() {
+        service.imports = Imports(checks = listOf(ImportCheck("c1", null, ImportCheck.Book("b1", "Emma"))))
+        show()
+        tab("Library").performClick()
+        appears("1 imported book to check")
+        button("1 imported book to check").performClick()
+        appears("Check these matches")
+        assertEquals(ImportKey, places.stack(Tab.Library).last())
+        button("Looks right").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "resolveCheck c1 true" in service.asked }
+        back()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("1 imported book to check")).fetchSemanticsNodes().isEmpty() }
+        tab("Search").performClick()
+        page.onNode(hasSetTextAction()).performTextInput("goodreads")
+        page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText("Import from Goodreads and more")).fetchSemanticsNodes().isNotEmpty() }
+        button("Import from Goodreads and more").performClick()
+        appears("Import books")
+    }
+
+    @Test fun `Search's way to Discover`() {
+        service.rows = listOf(SuggestionRow("x", "New for you", items = listOf(suggested("Salt"))))
+        show()
+        tab("Search").performClick()
+        page.onNode(hasSetTextAction()).performTextInput("discover")
+        page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasClickAction() and hasText("Discover", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        page.onAllNodes(hasClickAction() and hasText("Discover", substring = true))[0].performClick()
+        appears("New for you")
+        tab("Library").assertIsSelected()
     }
 
     @Test fun `finishing a book can be undone from the note above the tabs`() {

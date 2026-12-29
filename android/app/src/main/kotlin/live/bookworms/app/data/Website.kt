@@ -5,6 +5,7 @@ import io.github.jan.supabase.auth.auth
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.request
@@ -14,11 +15,13 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
-import io.ktor.http.contentType
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.isSuccess
+import kotlin.time.Duration
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import live.bookworms.app.BuildConfig
 
 /** Up to three of the phone's languages, best first. */
 internal fun phoneLanguages(): String = LocaleList.getDefault().let { all -> (0 until minOf(all.size(), 3)).joinToString(", ") { all[it].toLanguageTag() } }
@@ -45,20 +48,26 @@ internal class Website(private val door: SupabaseDoor, engine: HttpClientEngine,
         if (e.status == 404) null else throw e
     }
 
-    suspend fun get(path: String, vararg query: Pair<String, String>): JsonElement = ask(HttpMethod.Get, path, query)
+    /** [within] is how long an answer is worth waiting for, when that isn't the usual minute. */
+    suspend fun get(path: String, vararg query: Pair<String, String>, within: Duration? = null): JsonElement = ask(HttpMethod.Get, path, query, within = within)
 
-    suspend fun post(path: String, body: JsonObject): JsonElement = ask(HttpMethod.Post, path, emptyArray(), body)
+    suspend fun post(path: String, body: JsonObject, within: Duration? = null): JsonElement =
+        ask(HttpMethod.Post, path, emptyArray(), body.toString().encodeToByteArray(), ContentType.Application.Json, within)
 
-    private suspend fun ask(method: HttpMethod, path: String, query: Array<out Pair<String, String>>, body: JsonObject? = null): JsonElement = door.signedIn {
-        suspend fun once() = client.request("$ADDRESS/api/v1/$path") {
+    /** A file, as it is. */
+    suspend fun post(path: String, file: ByteArray, vararg query: Pair<String, String>, within: Duration? = null): JsonElement =
+        ask(HttpMethod.Post, path, query, file, ContentType.Application.OctetStream, within)
+
+    private suspend fun ask(
+        method: HttpMethod, path: String, query: Array<out Pair<String, String>>, body: ByteArray? = null, type: ContentType? = null, within: Duration? = null,
+    ): JsonElement = door.signedIn {
+        suspend fun once() = client.request("${BuildConfig.WEBSITE}/api/v1/$path") {
             this.method = method
             query.forEach { (name, value) -> parameter(name, value) }
             header(HttpHeaders.Authorization, "Bearer ${token()}")
             header(HttpHeaders.AcceptLanguage, languages())
-            if (body != null) {
-                contentType(ContentType.Application.Json)
-                setBody(body.toString())
-            }
+            if (within != null) timeout { requestTimeoutMillis = within.inWholeMilliseconds }
+            if (body != null) setBody(ByteArrayContent(body, type))
         }
         var answer = once()
         if (answer.status.value == 401) {
@@ -76,9 +85,5 @@ internal class Website(private val door: SupabaseDoor, engine: HttpClientEngine,
     private suspend fun refused(answer: HttpResponse): BackendError {
         val said = runCatching { ((door.json.parseToJsonElement(answer.bodyAsText()) as JsonObject)["error"] as JsonPrimitive).content }.getOrNull()
         return BackendError(answer.status.value, "website", "The website said ${answer.status.value}", forReader = said?.takeIf { ' ' in it })
-    }
-
-    companion object {
-        const val ADDRESS = "https://bookworms.live"
     }
 }

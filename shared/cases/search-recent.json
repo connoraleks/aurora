@@ -1,0 +1,7 @@
+{"from": "src/domain/search.ts", "cases": [
+  {"in":{"recent":["dune","piranesi"],"query":"  Piranesi "},"out":["Piranesi","dune"]},
+  {"in":{"recent":["dune"],"query":"a"},"out":["dune"]},
+  {"in":{"recent":["dune"],"query":"the   way of\tkings"},"out":["the way of kings","dune"]},
+  {"in":{"recent":["book 0","book 1","book 2","book 3","book 4","book 5","book 6","book 7"],"query":"new"},"out":["new","book 0","book 1","book 2","book 3","book 4","book 5","book 6"]},
+  {"in":{"recent":[],"query":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}
+]}

@@ -19,6 +19,10 @@ import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.FoundBook
+import live.bookworms.rules.OutsideRating
+import live.bookworms.rules.Suggestion
+import live.bookworms.rules.SuggestionRow
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,8 +58,26 @@ class HomePictures {
         draw("home-one", hasText("The Lantern Keeper"))
     }
 
+    private fun pick(name: String, author: String, reason: String, average: Double, count: Int) =
+        Suggestion(name, null, FoundBook(name, authors = listOf(author), openLibraryId = name), reason, OutsideRating(average, count, "Open Library"))
+    private val picks = listOf(
+        SuggestionRow(
+            "picked", "Picked for you",
+            items = listOf(
+                pick("Salt and Lanterns", "Mara Ellison", "More by Mara Ellison", 4.2, 1204), pick("The Harbor at the End of Every Map", "Ines Moreau", "Because you loved The Glass Orchard", 4.0, 389),
+                pick("Slow Weather", "Theo Vance", "Friends loved it", 3.9, 57),
+            ),
+        ),
+    )
+
     @Test fun `home, nothing on the go`() {
         service.books = listOf(row("The Quiet Tide", "want_to_read", author = "Ines Moreau"), row("Violet Hour", "want_to_read", author = "A. K. Lindqvist"))
-        draw("home-empty", hasText("Up next"))
+        service.quickRows = picks
+        draw("home-empty", hasText("Find your next read"))
+    }
+
+    @Test fun `home, the first day`() {
+        service.quickRows = picks
+        draw("home-first", hasText("Find your next read"))
     }
 }

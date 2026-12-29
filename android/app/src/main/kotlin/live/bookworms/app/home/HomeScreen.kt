@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -47,11 +46,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDateTime
-import java.util.Locale
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.ReadingStats
@@ -61,6 +58,7 @@ import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.Chevron
 import live.bookworms.app.design.CoverShape
 import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.Overline
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.ProgressLine
 import live.bookworms.app.design.RowDivider
@@ -69,7 +67,6 @@ import live.bookworms.app.design.Wordmark
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.BooksPage
 import live.bookworms.app.library.CoverButton
-import live.bookworms.app.library.ELSEWHERE
 import live.bookworms.app.library.NoBooks
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.ShelfModel
@@ -87,14 +84,19 @@ import live.bookworms.rules.Words
 
 /**
  * Home (HomeView on the iPhone): the book you're in, what else you're reading and what's next. A
- * tap on one [open]s its page. [toTop] goes up with each tap on the open tab, which brings the page
- * back to its top.
+ * tap on one [open]s its page, [find] leads to Search and [import] to bringing your library. With
+ * nothing on the go [next] offers some to read. [toTop] goes up with each tap on the open tab, which
+ * brings the page back to its top.
  */
 @Composable
-fun HomeScreen(shelf: ShelfModel, me: Me?, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, open: (bookId: String) -> Unit) {
+fun HomeScreen(
+    shelf: ShelfModel, me: Me?, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit,
+    toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, next: @Composable (Modifier) -> Unit, open: (bookId: String) -> Unit,
+) {
     var logging by rememberSaveable { mutableStateOf<String?>(null) }
     val books by shelf.books.collectAsStateWithLifecycle()
     val stats by shelf.stats.collectAsStateWithLifecycle()
+    val hidden by start.hidden.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val seen = remember { toTop }
     LaunchedEffect(toTop) { if (toTop != seen) scroll.animateScrollTo(0) }
@@ -118,7 +120,18 @@ fun HomeScreen(shelf: ShelfModel, me: Me?, actions: BookActions, chapters: suspe
                 when (state) {
                     ShelfState.Loading -> WhenSlow { Waiting(Modifier.padding(sides)) }
                     is ShelfState.Failed -> NoBooks(state.offline, trying, Modifier.padding(sides), again)
-                    is ShelfState.Books, ShelfState.Empty -> Books(books.orEmpty(), stats, twoColumns(width, Theme.largeText), sides, { logging = it.id }) { open(it.bookId) }
+                    is ShelfState.Books, ShelfState.Empty -> Books(
+                        books.orEmpty(), stats, twoColumns(width, Theme.largeText), sides, { logging = it.id },
+                        between = {
+                            if (state == ShelfState.Empty && hidden != true) {
+                                // Nothing until it's known whether you hid it.
+                                if (hidden == false) FirstBook(find, import, start::hide, it)
+                            } else {
+                                NothingOnTheGo(find, it)
+                            }
+                        },
+                        suggested = next,
+                    ) { open(it.bookId) }
                 }
             }
         }
@@ -154,34 +167,40 @@ private fun Hello(me: Me?, now: () -> LocalDateTime) {
     )
 }
 
-/** Small capitals over what they name. */
-@Composable
-private fun Overline(words: String, color: Color = Theme.colors.inkMuted) =
-    Text(words.uppercase(Locale.US), color = color, style = Theme.footnote.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp))
-
 /**
- * What's on Home of your [books]. With [twoColumns] the first list stands beside the book you're
- * in, and what's next runs the width of the page.
+ * What's on Home of your [books]. With none on the go it's what's said [between] books, and some that
+ * are [suggested]. With [twoColumns] the first list stands beside the book you're in, and what's next
+ * runs the width of the page.
  */
 @Composable
-private fun Books(books: List<ShelfRow>, stats: ReadingStats?, twoColumns: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, open: (ShelfRow) -> Unit) {
+private fun Books(
+    books: List<ShelfRow>, stats: ReadingStats?, twoColumns: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit,
+    between: @Composable (Modifier) -> Unit, suggested: @Composable (Modifier) -> Unit, open: (ShelfRow) -> Unit,
+) {
     val reading = remember(books) { books.reading() }
     val next = remember(books) { books.upNext().take(NEXT) }
     val also = reading.drop(1)
-    val lead = @Composable { modifier: Modifier -> reading.firstOrNull()?.let { Current(it, stats, { log(it) }, { open(it) }, modifier) } ?: NothingOnTheGo(modifier) }
+    val lead = @Composable { modifier: Modifier -> reading.firstOrNull()?.let { Current(it, stats, { log(it) }, { open(it) }, modifier) } ?: between(modifier) }
     val inner = Modifier.padding(sides)
     if (!twoColumns) {
         lead(inner)
+        if (reading.isEmpty()) suggested(inner)
         if (also.isNotEmpty()) AlsoReading(also, stats, open, inner)
         if (next.isNotEmpty()) UpNext(next, sides, open)
         return
     }
-    if (also.isEmpty() && next.isEmpty()) return lead(inner.widthIn(max = 640.dp))
+    val alone = inner.widthIn(max = 640.dp)
+    if (also.isEmpty() && next.isEmpty()) {
+        lead(alone)
+        if (reading.isEmpty()) suggested(alone)
+        return
+    }
     Row(inner, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         lead(Modifier.weight(1f))
         Box(Modifier.weight(1f)) { if (also.isNotEmpty()) AlsoReading(also, stats, open) else UpNext(next, PaddingValues(), open) }
     }
     if (also.isNotEmpty() && next.isNotEmpty()) UpNext(next, sides, open)
+    if (reading.isEmpty()) suggested(alone)
 }
 
 /** How many of what's next stand on Home. The Library has them all. */
@@ -246,11 +265,11 @@ private fun Authors(row: ShelfRow, style: TextStyle) {
 }
 
 @Composable
-private fun NothingOnTheGo(modifier: Modifier) = GlassPanel(modifier.fillMaxWidth()) {
+private fun NothingOnTheGo(find: () -> Unit, modifier: Modifier) = GlassPanel(modifier.fillMaxWidth()) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Overline("Nothing on the go")
         Text("Add what you're reading now. Paper, Kindle and audiobooks all count; you log progress as you go.", color = Theme.colors.inkMuted)
-        Text(ELSEWHERE, color = Theme.colors.inkMuted)
+        PillButton("Add a book", find)
     }
 }
 

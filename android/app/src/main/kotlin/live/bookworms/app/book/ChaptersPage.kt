@@ -53,11 +53,12 @@ import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.TitledCard
+import live.bookworms.app.design.page
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.Tab.Search
-import live.bookworms.app.design.page
 import live.bookworms.rules.ChapterWords
 
 /** One book's chapter lists, for as long as their page is open. */
@@ -107,7 +108,7 @@ fun ChaptersPage(model: ChaptersModel, actions: BookActions, back: () -> Unit) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 60.dp), contentAlignment = Alignment.Center) {
                     Text(copy?.book?.title.orEmpty(), Modifier.semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(18, most = 1.3f))
                 }
-                BookCard("Chapters") {
+                TitledCard("Chapters") {
                     Text(
                         "Chapters line up everyone's progress, whatever they're reading on: a listener on “Chapter 12, 14:03” lands on the same spot as a reader on page 210.",
                         color = Theme.colors.inkMuted, style = Theme.footnote,

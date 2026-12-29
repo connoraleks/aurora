@@ -53,12 +53,13 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import live.bookworms.app.R
+import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.GlowBook
+import live.bookworms.app.data.MoreLike
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.Choice
 import live.bookworms.app.design.ChoiceMenu
-import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
@@ -67,20 +68,26 @@ import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
+import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Outcome
+import live.bookworms.app.library.key
 import live.bookworms.app.log.LogSheet
 import live.bookworms.app.log.Timed
+import live.bookworms.app.shell.AuthorKey
+import live.bookworms.app.shell.AwardKey
 import live.bookworms.app.shell.ChaptersKey
+import live.bookworms.app.shell.DiscoverKey
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.timer.TimerModel
+import live.bookworms.rules.FoundBook
 
 /** What lies over a book's page. */
 private enum class Over { Log, FinishDate, Review, Details, Remove }
 
 /** Runs a change, and says when it didn't happen. */
-private class Doing(private val scope: CoroutineScope, private val say: (String) -> Unit) {
+private class Doing(private val scope: CoroutineScope, val say: (String) -> Unit) {
     var finishing by mutableStateOf(false)
         private set
 
@@ -100,11 +107,12 @@ private class Doing(private val scope: CoroutineScope, private val say: (String)
 
 /**
  * A book: what it is, where you are with it, what it's about, and your copy's switches. [leave]
- * closes the page because the book left your library, and [back] because you want to.
+ * closes the page because the book left your library, and [back] because you want to. Books [alike]
+ * stand at its foot.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (OpenedPage) -> Unit, back: () -> Unit, leave: () -> Unit) {
+fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: TimerModel, open: (OpenedPage) -> Unit, back: () -> Unit, leave: () -> Unit, alike: @Composable (MoreLike) -> Unit = {}) {
     val now by model.state.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.shown() } }
@@ -120,10 +128,16 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
 
     var over by rememberSaveable { mutableStateOf<Over?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    /** A sheet of its own: your copy comes while it's still open. */
+    var alreadyRead by rememberSaveable { mutableStateOf(false) }
     /** Whose review you're reporting. */
     var reporting by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val doing = remember { Doing(scope) { problem = it } }
+
+    val found = FoundBook(state.title, authors = state.authors, bookId = model.bookId)
+    val busy by adding.busy.collectAsStateWithLifecycle()
+    val add = @Composable { AddCard(found.key in busy, { doing.run { adding.add(found, it) } }) { alreadyRead = true } }
 
     val room = LocalPageRoom.current
     val direction = LocalLayoutDirection.current
@@ -164,7 +178,11 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
                             BookState.Page.Loading -> CircularProgressIndicator(Modifier.padding(top = 60.dp).size(32.dp).semantics { contentDescription = "Looking for it in your library" }, color = Theme.colors.inkMuted)
                             BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
                             BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
-                            BookState.Page.Shown -> Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, timer, doing, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }) { scope.launch { model.reload() } }
+                            BookState.Page.Shown -> Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
+                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, adding, timer, doing, add, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) { scope.launch { model.reload() } }
+                                // Comics have their series.
+                                if (state.title.isNotEmpty() && state.comicKind == null) alike(MoreLike(state.title, state.authors, model.bookId))
+                            }
                         }
                     }
                 }
@@ -191,6 +209,7 @@ fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (O
             null -> {}
         }
     }
+    if (alreadyRead) AlreadyReadSheet(found, adding, actions.notes) { alreadyRead = false }
     reporting?.let { whose -> ReportSheet("Report review", { reason, details -> model.report(whose, reason, details) }) { reporting = null } }
     problem?.let { Problem(it) { problem = null } }
 }
@@ -202,7 +221,7 @@ private val BAR = 56.dp
 @Composable
 private fun Cards(
     state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
-    actions: BookActions, timer: TimerModel, doing: Doing, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, again: () -> Unit,
+    actions: BookActions, adding: Adding, timer: TimerModel, doing: Doing, add: @Composable () -> Unit, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
 ) {
     var summary by rememberSaveable { mutableStateOf(false) }
     var readers by rememberSaveable { mutableStateOf(false) }
@@ -223,7 +242,7 @@ private fun Cards(
         }
     }
 
-    val hero = @Composable { BookHero(state, wide = layout == BookPageLayout.TwoCards, onRating = ::showReaders) }
+    val hero = @Composable { BookHero(state, wide = layout == BookPageLayout.TwoCards, onRating = ::showReaders, author, genre) }
     val standing = @Composable {
         state.copy?.let { copy ->
             StateCard(
@@ -239,14 +258,29 @@ private fun Cards(
                 ),
                 doing.finishing,
             )
-        } ?: GlassPanel(Modifier.fillMaxWidth()) { Text("This book isn't in your library.") }
+        } ?: add()
         if (state.failed) Unloaded(state.loading, again)
     }
-    val about = @Composable { modifier: Modifier -> AboutBook(state, folds, modifier, Modifier.onGloballyPositioned { readersAt = it.positionInRoot().y }) }
-    val more = @Composable { modifier: Modifier ->
-        state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, modifier) } ?: Unit
+    // Once you've begun it, that's a row of "More".
+    val copies = state.copies.takeIf { state.copy == null || state.copy.status == "want_to_read" }
+    val about = @Composable { modifier: Modifier ->
+        val it = @Composable { within: Modifier -> AboutBook(state, folds, award, within, Modifier.onGloballyPositioned { at -> readersAt = at.positionInRoot().y }) }
+        if (copies == null) it(modifier) else Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            it(Modifier)
+            GetACopyCard(copies, doing.say)
+        }
     }
-    val people: (@Composable () -> Unit)? = if (state.reviews.isEmpty()) null else ({ ReaderReviews(state.reviews, { report(it.user.id) }) })
+    val more = @Composable { modifier: Modifier ->
+        state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, doing.say, modifier) } ?: Unit
+    }
+    val run = state.run
+    // What others say, and an issue's series.
+    val people: (@Composable () -> Unit)? = if (state.reviews.isEmpty() && run == null) null else ({
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (state.reviews.isNotEmpty()) ReaderReviews(state.reviews, { report(it.user.id) })
+            if (run != null) ComicCard(run, state.book?.seriesPosition, adding)
+        }
+    })
     val gap = Arrangement.spacedBy(16.dp)
     when (layout) {
         BookPageLayout.Single -> Column(verticalArrangement = gap) {

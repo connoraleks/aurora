@@ -1,0 +1,12 @@
+{"from": "src/domain/search.ts", "cases": [
+  {"in":"import","out":[{"id":"import","title":"Import from Goodreads and more"}]},
+  {"in":"goodreads","out":[{"id":"import","title":"Import from Goodreads and more"}]},
+  {"in":"storygraph csv","out":[{"id":"import","title":"Import from Goodreads and more"}]},
+  {"in":"pulitzer","out":[{"id":"awards","title":"Book awards"}]},
+  {"in":"disc","out":[{"id":"discover","title":"Discover"}]},
+  {"in":"recomm","out":[{"id":"discover","title":"Discover"}]},
+  {"in":"re","out":[{"id":"discover","title":"Discover"}]},
+  {"in":"book","out":[{"id":"awards","title":"Book awards"}]},
+  {"in":"settings","out":[]},
+  {"in":"","out":[]}
+]}

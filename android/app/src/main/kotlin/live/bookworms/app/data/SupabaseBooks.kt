@@ -2,7 +2,6 @@ package live.bookworms.app.data
 
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import java.time.ZoneId
@@ -98,7 +97,7 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
     }
 
     override suspend fun readerReviews(bookId: String): List<ReaderReview> = door.signedIn { me ->
-        door.rows(call("book_reviews", "p_book" to JsonPrimitive(bookId))).mapNotNull { door.orNothing<ReaderReview>(it) }.filter { it.user.id != me && it.saysSomething }
+        door.rows(door.call("book_reviews", "p_book" to JsonPrimitive(bookId))).mapNotNull { door.orNothing<ReaderReview>(it) }.filter { it.user.id != me && it.saysSomething }
     }
 
     override suspend fun report(userId: String, reason: ReportReason, details: String?) = door.signedIn {
@@ -168,11 +167,11 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
     }
 
     override suspend fun undoPoint(shelfId: String): JsonElement? = door.signedIn {
-        json.parseToJsonElement(call("shelf_undo_point", "p_user_book" to JsonPrimitive(shelfId))).takeIf { it != JsonNull }
+        json.parseToJsonElement(door.call("shelf_undo_point", "p_user_book" to JsonPrimitive(shelfId))).takeIf { it != JsonNull }
     }
 
     override suspend fun undo(shelfId: String, point: JsonElement) = door.signedIn {
-        call("undo_shelf_move", "p_user_book" to JsonPrimitive(shelfId), "p_point" to point)
+        door.call("undo_shelf_move", "p_user_book" to JsonPrimitive(shelfId), "p_point" to point)
         Unit
     }
 
@@ -185,7 +184,7 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
     }
 
     override suspend fun finishEarlier(shelfId: String, day: String?) = door.signedIn {
-        call("finish_book_earlier", "p_user_book" to JsonPrimitive(shelfId), "p_finished_on" to JsonPrimitive(day))
+        door.call("finish_book_earlier", "p_user_book" to JsonPrimitive(shelfId), "p_finished_on" to JsonPrimitive(day))
         Unit
     }
 
@@ -211,10 +210,10 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
 
     // The kind of comic, and chapters
 
-    override suspend fun addedByMe(bookId: String): Boolean = door.signedIn { call("book_added_by_me", "p_book" to JsonPrimitive(bookId)).trim() == "true" }
+    override suspend fun addedByMe(bookId: String): Boolean = door.signedIn { door.call("book_added_by_me", "p_book" to JsonPrimitive(bookId)).trim() == "true" }
 
     override suspend fun setComicKind(bookId: String, kind: String) = door.signedIn {
-        call("set_book_comic_kind", "p_book" to JsonPrimitive(bookId), "p_kind" to JsonPrimitive(kind))
+        door.call("set_book_comic_kind", "p_book" to JsonPrimitive(bookId), "p_kind" to JsonPrimitive(kind))
         Unit
     }
 
@@ -264,17 +263,17 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
     }
 
     override suspend fun startTimer(shelfId: String) = door.signedIn {
-        call("start_reading_timer", "p_user_book" to JsonPrimitive(shelfId))
+        door.call("start_reading_timer", "p_user_book" to JsonPrimitive(shelfId))
         Unit
     }
 
     override suspend fun pauseTimer() = door.signedIn {
-        call("pause_reading_timer")
+        door.call("pause_reading_timer")
         Unit
     }
 
     override suspend fun resumeTimer() = door.signedIn {
-        call("resume_reading_timer")
+        door.call("resume_reading_timer")
         Unit
     }
 
@@ -297,7 +296,4 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
         }) { onConflict = "user_id" }
         Unit
     }
-
-    /** One of the database's functions. They check for themselves that the book is yours. */
-    private suspend fun call(name: String, vararg params: Pair<String, JsonElement>): String = client.postgrest.rpc(name, JsonObject(mapOf(*params))).data
 }

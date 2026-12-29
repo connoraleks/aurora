@@ -1,0 +1,7 @@
+{"from": "src/domain/author-page.ts", "cases": [
+  {"in":"1947–","out":"Born 1947"},
+  {"in":"1835–1910","out":"1835–1910"},
+  {"in":" 1947 – ","out":"Born 1947"},
+  {"in":"","out":null},
+  {"in":null,"out":null}
+]}

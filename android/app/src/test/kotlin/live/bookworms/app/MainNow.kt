@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -19,10 +20,17 @@ import org.junit.rules.ExternalResource
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainNow : ExternalResource() {
     private val models = mutableListOf<ViewModel>()
+    private val clock = TestCoroutineScheduler()
 
     fun <T : ViewModel> kept(model: T): T = model.also { models += it }
 
-    override fun before() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    override fun before() = Dispatchers.setMain(UnconfinedTestDispatcher(clock))
+
+    /** Lets so many milliseconds go by for whoever waits on the main thread. */
+    fun after(ms: Long) {
+        clock.advanceTimeBy(ms)
+        clock.runCurrent()
+    }
 
     override fun after() {
         runBlocking { for (model in models) model.viewModelScope.coroutineContext.job.cancelAndJoin() }

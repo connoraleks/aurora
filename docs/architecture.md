@@ -107,6 +107,11 @@ lists that and says how far it is. The design is
 - **Logging** keeps what was typed until the service has it. There is no queue for logs without a connection.
 - **A screenshot of Audible** is read by the website's reader (tesseract.js) in a hidden page that has
   only the app's own files and no network (`log/PlayerPicture.kt`). The build gets it from npm, by checksum.
+- **Finding and adding:** searches, Discover, awards, comics, copies and imports are the website's own
+  answers (`/api/v1/*`, `data/Website.kt`), so the phone asks no catalog itself. Every page adds a book
+  through `Adding`, which knows what's in your library, says where a book went, and gives one copy for
+  two taps. `Dismissals` holds what you turned down on every page at once. An import goes on when you
+  leave its page (`ImportModel`), twenty rows at a time, and stops where it is without a connection.
 - **Your theme** is worked out once, in `AppThemeStore`, and worn by the whole app through `Theme`.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 

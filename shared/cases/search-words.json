@@ -1,0 +1,10 @@
+{"from": "src/domain/search.ts", "cases": [
+  {"in":"Don't Panic!","out":["dont","panic"]},
+  {"in":"Éowyn’s Song","out":["eowyns","song"]},
+  {"in":"  ","out":[]},
+  {"in":"J.R.R. Tolkien","out":["j","r","r","tolkien"]},
+  {"in":"百年の孤独","out":["百年の孤独"]},
+  {"in":"1984: a novel","out":["1984","a","novel"]},
+  {"in":"naïve–café","out":["naive","cafe"]},
+  {"in":"C++","out":["c"]}
+]}

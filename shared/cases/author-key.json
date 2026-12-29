@@ -1,0 +1,7 @@
+{"from": "src/domain/author-search.ts", "cases": [
+  {"in":"J.R.R. Tolkien","out":"j r r tolkien"},
+  {"in":"j r r tolkien","out":"j r r tolkien"},
+  {"in":"Gabriel García Márquez","out":"gabriel garcia marquez"},
+  {"in":"Flann O'Brien","out":"flann obrien"},
+  {"in":"…","out":""}
+]}

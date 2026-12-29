@@ -1,0 +1,11 @@
+{"from": "src/domain/pick-vote.ts", "cases": [
+  {"in":"ERROR: pick_vote_needs_two_to_four","out":"Pick two to four books."},
+  {"in":"ERROR: pick_vote_not_your_book","out":"One of those books isn't in your library anymore, or is private. Pick another."},
+  {"in":"ERROR: pick_vote_already_open","out":"You already have a vote open. End it before you start another."},
+  {"in":"ERROR: pick_vote_rate_limit","out":"That's a lot of votes for one day. Try again tomorrow."},
+  {"in":"ERROR: pick_vote_not_found","out":"This vote isn't here anymore."},
+  {"in":"ERROR: pick_vote_is_yours","out":"This is your own vote. Send the link to a friend."},
+  {"in":"ERROR: pick_vote_closed","out":"Voting has closed."},
+  {"in":"ERROR: pick_vote_no_such_book","out":"That book isn't up for the vote anymore. Pick another."},
+  {"in":"ERROR: pick_vote_full","out":"This vote is full."}
+]}

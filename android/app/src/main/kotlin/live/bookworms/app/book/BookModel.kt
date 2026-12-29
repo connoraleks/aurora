@@ -31,8 +31,10 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.ShelfState
+import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.GetACopy
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.Series
 import live.bookworms.rules.TitleSeries
@@ -47,6 +49,8 @@ data class BookState(
     val details: BookDetails? = null,
     val ratings: BookRatings? = null,
     val collects: Collects? = null,
+    /** Where else to have it. Nothing until it's known, and nothing for a comic. */
+    val copies: GetACopy? = null,
     /** What others made of it, the latest first. */
     val reviews: List<ReaderReview> = emptyList(),
     /** Nobody but the one who added a comic changes what kind it is, and nobody at all when a catalog said so. */
@@ -72,18 +76,22 @@ data class BookState(
     val coverUrl: String? get() = copy?.coverUrl ?: book?.coverUrl
     val comicKind: String? get() = copy?.book?.comicKind ?: book?.comicKind
 
+    /** The run an issue of yours is from. */
+    val run: ComicSeries? get() = book?.run { if (copy != null && isIssue && metronSeriesId != null && seriesName != null) ComicSeries(metronSeriesId, seriesName, kind = Comics.ISSUE) else null }
+
     /** A single comic issue is read, not finished, and nobody times it. */
     val isIssue: Boolean get() = comicKind == Comics.ISSUE
 }
 
 /** One book's page, for as long as it's open. Your copy is the shelf's; the rest is asked for here. */
-class BookModel(private val backend: Backend, private val shelf: ShelfModel, val bookId: String) : ViewModel() {
+class BookModel(private val backend: Backend, private val shelf: ShelfModel, val bookId: String, private val shops: Boolean = Shops.SHOWN) : ViewModel() {
     /** What was asked for here. [asked] once an answer was in, good or bad. */
     private data class Rest(
         val book: BookRow? = null,
         val details: BookDetails? = null,
         val ratings: BookRatings? = null,
         val collects: Collects? = null,
+        val copies: GetACopy? = null,
         val reviews: List<ReaderReview> = emptyList(),
         val addedByMe: Boolean = false,
         val log: List<LogEvent>? = null,
@@ -135,7 +143,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         val known = rest.value
         val stats = shelf.stats.value
         return BookState(
-            copy, known.book, known.details, known.ratings, known.collects, known.reviews,
+            copy, known.book, known.details, known.ratings, known.collects, known.copies, known.reviews,
             canSetKind = known.book?.let { it.metronSeriesId == null && (it.comicKind == null || known.addedByMe) } ?: false,
             log = known.log,
             estimate = copy?.let { stats?.estimates?.get(it.id) },
@@ -189,6 +197,11 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
                     rest.update { it.copy(collects = collects) }
                 }
                 part({ failed = true }) { readReviews() }
+                // Beside the point of the page, so it says nothing when these don't come.
+                part({}) {
+                    val copies = backend.copies(bookId)?.shown(shops)
+                    rest.update { it.copy(copies = copies) }
+                }
             }
             rest.update { it.copy(asked = true, loading = false, failed = failed) }
         }.also { asking = it }
