@@ -1749,13 +1749,15 @@ extension AuroraAPI {
         try await client.from("club_invites").update(Revoke(revoked_at: Timestamp.string(Date())), returning: .minimal).eq("id", value: inviteId.uuidString).execute()
     }
 
-    /// A club's finished books, newest first, so their discussions stay reachable from the club page.
+    /// A club's finished books, the last one read first, so their discussions stay reachable from the club page.
     func finishedClubBooks(clubId: UUID, limit: Int = 20) async throws -> [ClubBook] {
         try await client
             .from("club_books")
             .select(Reads.clubBookColumns)
             .eq("club_id", value: clubId.uuidString)
             .eq("status", value: "finished")
+            // The last one read, not the last one added: a book can wait in Up next for months.
+            .order("started_at", ascending: false, nullsFirst: false)
             .order("created_at", ascending: false)
             .limit(limit)
             .execute()

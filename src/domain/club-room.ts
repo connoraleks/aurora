@@ -155,18 +155,21 @@ export function roomStats(room: ClubRoom, today: string, timeZone: string): Room
 
 /**
  * The books on the room's top shelf: this week's in the middle, large, and one on each side of
- * it. The sides are books the club has in common, then what is up next, then what it finished.
- * With no book picked, those fill the shelf by themselves.
+ * it. Before it stands the one the club finished last (`finished` is latest first), whoever
+ * logged it. The rest are books members have in common, then what is up next, then older ones it
+ * finished. With no book picked, those fill the shelf by themselves, the last one in the middle.
  */
 export function roomShelf<T extends SpaceBook>(
   current: T | null,
   { shared, upNext, finished }: { shared: readonly T[]; upNext: readonly T[]; finished: readonly T[] },
 ): { before: T | null; current: T | null; after: T | null; middle: T | null } {
   const taken = new Set(current ? [current.id, titleKey(current.title)] : []);
+  // Another edition of a book already there is the same book to look at.
+  const isTaken = (book: T) => taken.has(book.id) || taken.has(titleKey(book.title));
+  const last = finished.find((book) => !isTaken(book));
   const others: T[] = [];
-  for (const book of [...shared, ...upNext, ...finished]) {
-    // Another edition of a book already there is the same book to look at.
-    if (taken.has(book.id) || taken.has(titleKey(book.title))) continue;
+  for (const book of [...(last ? [last] : []), ...shared, ...upNext, ...finished]) {
+    if (isTaken(book)) continue;
     taken.add(book.id).add(titleKey(book.title));
     others.push(book);
   }

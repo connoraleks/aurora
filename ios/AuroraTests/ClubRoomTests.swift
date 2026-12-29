@@ -94,15 +94,24 @@ final class ClubRoomTests: XCTestCase {
 
     func testThisWeeksBookStandsBetweenTwoOthers() {
         let now = book("Now"), one = book("One"), two = book("Two"), three = book("Three")
-        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [now, one], upNext: [two], finished: [three]), .init(before: one, current: now, after: two))
+        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [now, one], upNext: [two], finished: [three]), .init(before: three, current: now, after: one))
+        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [now, one], upNext: [two], finished: []), .init(before: one, current: now, after: two))
         // The same title in another edition is the same book to look at.
         let shelf = ClubRoom.shelf(current: book("Dune"), shared: [book("Dune")], upNext: [], finished: [three])
         XCTAssertEqual(shelf.before, three)
         XCTAssertNil(shelf.after)
     }
 
+    func testTheBookFinishedLastStaysHoweverFewHaveReadIt() {
+        let now = book("Now"), top = book("Top"), second = book("Second"), last = book("Last"), older = book("Older")
+        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [top, second, last], upNext: [], finished: [last, older]), .init(before: last, current: now, after: top))
+        // A book read again isn't on both places: the one finished before it stands there.
+        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [top], upNext: [], finished: [book("Now"), older]), .init(before: older, current: now, after: top))
+    }
+
     func testTheShelfFillsWithoutABookForThisWeekMiddleFirst() {
-        let one = book("One"), two = book("Two"), three = book("Three")
+        let one = book("One"), two = book("Two"), three = book("Three"), last = book("Last")
+        XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [one, two, three], upNext: [], finished: [last]), .init(before: one, after: two, middle: last))
         XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [one, two, three], upNext: [], finished: []), .init(before: two, after: three, middle: one))
         XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [], upNext: [], finished: []), .init())
     }
