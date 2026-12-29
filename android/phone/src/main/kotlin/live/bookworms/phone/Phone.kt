@@ -3,6 +3,7 @@ package live.bookworms.phone
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityWindowInfo
@@ -93,15 +94,22 @@ class Phone {
     /** A button or tab that says this and can be pressed. */
     fun button(words: String): BySelector = By.text(words).hasAncestor(By.clickable(true).enabled(true))
 
-    /** Once it stands still: the keyboard moves things as it comes and goes. */
+    /**
+     * Once it stands still and nothing lies over it: the keyboard moves things as it comes and goes,
+     * and what's under it can be found all the same, but a tap there is a tap on the keyboard.
+     */
     fun tap(what: BySelector) = trying {
         var found = reaches(what)
-        until("$what never stood still") {
+        var covered = false
+        until({ if (covered) "$what stayed under the keyboard" else "$what never stood still" }) {
             val before = found.visibleBounds
             SystemClock.sleep(300)
             found = reaches(what)
-            found.visibleBounds == before
+            covered = keyboard()?.contains(found.visibleCenter.x, found.visibleCenter.y) == true
+            if (covered) Log.i("phone", "$what is under the keyboard")
+            found.visibleBounds == before && !covered
         }
+        Log.i("phone", "Taps $what at ${found.visibleBounds.toShortString()}")
         found.click()
     }
 
@@ -113,13 +121,14 @@ class Phone {
         tap(box)
         // Everything moves once the keyboard is up. It isn't what's tested, so without one it goes on.
         val end = SystemClock.uptimeMillis() + 20_000
-        while (!keyboardIsUp() && SystemClock.uptimeMillis() < end) SystemClock.sleep(300)
+        while (keyboard() == null && SystemClock.uptimeMillis() < end) SystemClock.sleep(300)
         trying { reaches(box).text = words }
     }
 
-    private fun keyboardIsUp(): Boolean = instrumentation.uiAutomation.run {
+    /** Where the keyboard is, when it's up. */
+    private fun keyboard(): Rect? = instrumentation.uiAutomation.run {
         clearCache() // What it knows of the windows can be old.
-        windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        windows.find { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.let { Rect().apply(it::getBoundsInScreen) }
     }
 
     /** What was found can be drawn anew before it is used. */
@@ -134,10 +143,12 @@ class Phone {
         work()
     }
 
-    fun until(problem: String, within: Long = 15_000, done: () -> Boolean) {
+    fun until(problem: String, within: Long = 15_000, done: () -> Boolean) = until({ problem }, within, done)
+
+    private fun until(problem: () -> String, within: Long = 15_000, done: () -> Boolean) {
         val end = SystemClock.uptimeMillis() + within
         while (!done()) {
-            if (SystemClock.uptimeMillis() > end) throw AssertionError(problem)
+            if (SystemClock.uptimeMillis() > end) throw AssertionError(problem())
             SystemClock.sleep(150)
         }
     }

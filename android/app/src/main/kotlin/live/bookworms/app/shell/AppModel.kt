@@ -26,6 +26,10 @@ import live.bookworms.app.design.AppThemeStore
 /** Who is in the app, for as long as they are. Their screens' models live in it, and go with it. */
 class Account(val userId: String, val email: String?) : ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
+
+    /** Compose finds what a screen saved by this, also after Android closed the app and made another account of it. */
+    override fun hashCode() = userId.hashCode()
+    override fun equals(other: Any?) = this === other
 }
 
 /** What the app shows. */

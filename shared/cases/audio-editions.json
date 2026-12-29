@@ -1,0 +1,10 @@
+{"from": "src/domain/chapters.ts", "cases": [
+  {"in":[null,36000],"out":false},
+  {"in":[36000,null],"out":true},
+  {"in":[36000,0],"out":true},
+  {"in":[0,36000],"out":false},
+  {"in":[36000,37080],"out":true},
+  {"in":[36000,37081],"out":false},
+  {"in":[36000,34920],"out":true},
+  {"in":[36000,42000],"out":false}
+]}

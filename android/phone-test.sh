@@ -22,5 +22,7 @@ for scale in window_animation_scale transition_animation_scale animator_duration
 adb shell settings put secure autofill_service null
 adb shell settings put global hide_error_dialogs 1
 
-read -ra reader <<<"$(node android/phone/reader.mjs)"
+# On a line of its own, so it stops here when they couldn't be made.
+readers=$(node android/phone/reader.mjs)
+read -ra reader <<<"$readers"
 android/gradlew -p android --console=plain :phone:connectedDebugAndroidTest "${reader[@]}" "$@"

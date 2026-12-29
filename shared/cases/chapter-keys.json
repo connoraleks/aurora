@@ -1,0 +1,22 @@
+{"from": "src/domain/chapters.ts", "cases": [
+  {"in":"Chapter 12","out":"ch:12"},
+  {"in":"CHAPTER TWELVE","out":"ch:12"},
+  {"in":"12","out":"ch:12"},
+  {"in":"12. The Storm","out":"ch:12"},
+  {"in":"Chapter 12: The Storm","out":"ch:12"},
+  {"in":"Ch. 12","out":"ch:12"},
+  {"in":"Chapter XII","out":"ch:12"},
+  {"in":"Twelve","out":"ch:12"},
+  {"in":"Chapter Twenty-One","out":"ch:21"},
+  {"in":"Twenty One Pilots","out":"twenty one pilots"},
+  {"in":"Chapter One Hundred","out":"ch:1"},
+  {"in":"Chapter IIII Kings","out":"ch:4"},
+  {"in":"Chapter Mixed","out":"chapter mixed"},
+  {"in":"Opening Credits","out":"opening credits"},
+  {"in":"Épilogue","out":"epilogue"},
+  {"in":"","out":""},
+  {"in":"—","out":""},
+  {"in":"Chapter","out":"chapter"},
+  {"in":"007","out":"ch:7"},
+  {"in":"Chapter 1: Chapter 2","out":"ch:1"}
+]}

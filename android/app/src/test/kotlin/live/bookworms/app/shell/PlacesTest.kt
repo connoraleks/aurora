@@ -98,6 +98,54 @@ class PlacesTest {
         assertEquals(Home, places.tab)
     }
 
+    @Test fun `the pages open on each tab come back too, for the same account`() {
+        places.open(BookKey("b1"))
+        places.select(Library)
+        places.open(BookKey("b2"))
+        places.open(ChaptersKey("b2"))
+        val back = reopened().apply { restore("ana") }
+        assertEquals(Library to first(Library) + BookKey("b2") + ChaptersKey("b2"), back.tab to back.stack(Library).toList())
+        assertEquals(first(Home) + BookKey("b1"), back.stack(Home).toList())
+    }
+
+    @Test fun `but not for another one, whose tabs all start at their first page`() {
+        places.open(BookKey("b1"))
+        val back = reopened().apply { restore("ben") }
+        assertEquals(first(Home), back.stack(Home).toList())
+        // Nor is it left lying there for the next time the app closes.
+        assertEquals(first(Home), Places.of(back.save()).apply { restore("ben") }.stack(Home).toList())
+    }
+
+    @Test fun `a page this version doesn't know is left out`() {
+        places.open(BookKey("b1"))
+        val saved = places.save()
+        val pages = saved.getStringArrayList("pages Home")!!
+        pages.add(0, """{"type":"moonbase","name":"x"}""")
+        pages.add("not a page")
+        assertEquals(first(Home) + BookKey("b1"), Places.of(saved).apply { restore("ana") }.stack(Home).toList())
+    }
+
+    // Opening and leaving
+
+    @Test fun `two taps on a cover open its page once`() {
+        places.open(BookKey("b1"))
+        places.open(BookKey("b1"))
+        assertEquals(first(Home) + BookKey("b1"), places.stack(Home).toList())
+        places.open(ChaptersKey("b1"))
+        assertEquals(3, places.stack(Home).size)
+    }
+
+    @Test fun `a removed book's pages go from every tab`() {
+        places.open(BookKey("b1"))
+        places.open(ChaptersKey("b1"))
+        places.select(Library)
+        places.open(BookKey("b2"))
+        places.open(BookKey("b1"))
+        places.leave("b1")
+        assertEquals(first(Home), places.stack(Home).toList())
+        assertEquals(first(Library) + BookKey("b2"), places.stack(Library).toList())
+    }
+
     @Test fun `nothing saved, or a tab that is gone, is Home`() {
         assertEquals(Home, Places.of(null).tab)
         val saved = places.save().apply { putString("tab", "Clubs") }

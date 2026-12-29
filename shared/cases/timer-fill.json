@@ -1,0 +1,10 @@
+{"from": "src/domain/reading-timer.ts", "cases": [
+  {"in":null,"out":{"minutes":null,"note":"Saving ends the timer. Change the time if you stepped away."}},
+  {"in":1,"out":{"minutes":1,"note":"Saving ends the timer. Change the time if you stepped away."}},
+  {"in":45,"out":{"minutes":45,"note":"Saving ends the timer. Change the time if you stepped away."}},
+  {"in":240,"out":{"minutes":240,"note":"Saving ends the timer. Change the time if you stepped away."}},
+  {"in":241,"out":{"minutes":null,"note":"Your timer ran for 4 hr 1 min, so it may have been left on. Enter the minutes you read, or leave it empty. Saving ends the timer."}},
+  {"in":555,"out":{"minutes":null,"note":"Your timer ran for 9 hr 15 min, so it may have been left on. Enter the minutes you read, or leave it empty. Saving ends the timer."}},
+  {"in":1439,"out":{"minutes":null,"note":"Your timer ran for 23 hr 59 min, so it may have been left on. Enter the minutes you read, or leave it empty. Saving ends the timer."}},
+  {"in":1440,"out":{"minutes":null,"note":"Your timer ran for a day or more, so it may have been left on. Enter the minutes you read, or leave it empty. Saving ends the timer."}}
+]}

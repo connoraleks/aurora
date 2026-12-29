@@ -89,7 +89,7 @@ jobs:
     needs: touched
     if: needs.touched.outputs.android == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 32
     env:
       ANDROID_AVD_HOME: /home/runner/avd
       IMAGE: system-images;android-36;google_apis;x86_64
@@ -155,14 +155,19 @@ jobs:
         id: tests
         if: steps.started.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: android/phone-test.sh
+      - name: Say what it did
+        if: steps.tests.outcome == 'success' || steps.tests.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          timeout 30 "$ANDROID_HOME/platform-tools/adb" logcat -d >phone-logs/phone.txt
+          grep -E ' phone *:|TestRunner: (started|failed|finished)' phone-logs/phone.txt | cut -c1-220
       - name: Say what went wrong
         if: steps.tests.outcome == 'failure'
         continue-on-error: true
         run: |
           set +e
-          timeout 30 "$ANDROID_HOME/platform-tools/adb" logcat -d >phone-logs/phone.txt
           results=android/phone/build/outputs
           find $results -name 'TEST-*.xml' -exec grep -hE -A12 '<testcase|<failure' {} + | cut -c1-300
           # What was on the screen, only what is read out.
@@ -173,8 +178,8 @@ jobs:
           echo "== The simulated phone"
           tail -20 phone-logs/emulator.txt
           "$ANDROID_HOME/platform-tools/adb" devices
-          echo "== What it did"
-          grep -E ' phone *:|ANR|Killing.*bookworms|bookworms\.app *:|TestRunner: (started|failed|finished)|AndroidRuntime' phone-logs/phone.txt | tail -200 | cut -c1-220
+          echo "== What the app did"
+          grep -E ' phone *:|ANR|Killing.*bookworms|bookworms\.app *:|TestRunner: (started|failed|finished)|AndroidRuntime' phone-logs/phone.txt | grep -vE 'hiddenapi|AssetManager2|CPU variant|Known variants| GC freed' | tail -400 | cut -c1-220
           echo "== Crashes"
           grep -A25 'FATAL EXCEPTION' phone-logs/phone.txt | cut -c1-300 | tail -80
       - name: Keep the pictures

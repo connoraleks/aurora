@@ -1,0 +1,5 @@
+{"from": "src/domain/reviews.ts", "cases": [
+  {"in":{"percent":"42%","name":"Mara","words":true,"buddy":false},"out":"You're 42% through this one. Mara's review and its replies wait until you finish."},
+  {"in":{"percent":"42%","name":"Mara","words":false,"buddy":false},"out":"You're 42% through this one. The replies wait until you finish."},
+  {"in":{"percent":"42%","name":"Mara","words":false,"buddy":true},"out":"You're reading this together. What Mara thought opens when you finish too."}
+]}

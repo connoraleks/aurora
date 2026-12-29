@@ -1,5 +1,6 @@
 package live.bookworms.rules
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -17,6 +18,9 @@ object Days {
     /** A day, also when a time follows it. */
     private fun day(text: String): LocalDate = LocalDate.parse(text.take(10))
 
+    /** A moment as the database writes it ("2026-12-24T03:30:00.5+00:00"). */
+    fun instant(text: String): Instant = OffsetDateTime.parse(text).toInstant()
+
     /** The calendar day of an instant ("2026-12-24T03:30:00Z") in a time zone. */
     fun dayKey(instant: String, zone: String): String =
         OffsetDateTime.parse(instant).atZoneSameInstant(ZoneId.of(zone)).toLocalDate().toString()
@@ -28,6 +32,9 @@ object Days {
 
     /** 0 = Monday … 6 = Sunday. */
     fun weekday(day: String): Int = day(day).dayOfWeek.value - 1
+
+    /** A day in US English by a pattern: "EEEE" is "Friday". */
+    fun text(day: String, pattern: String): String = DateTimeFormatter.ofPattern(pattern, Locale.US).format(day(day))
 
     /** "Dec 24" */
     fun shortDay(day: String): String = short.format(day(day))

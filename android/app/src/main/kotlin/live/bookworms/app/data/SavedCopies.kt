@@ -39,6 +39,12 @@ class SavedCopies(private val root: File) {
         Unit
     }
 
+    /** For what turned out not to be known anymore. */
+    suspend fun remove(userId: String, name: String) = locked {
+        file(userId, name).delete()
+        Unit
+    }
+
     suspend fun clear() = locked {
         root.deleteRecursively()
         Unit

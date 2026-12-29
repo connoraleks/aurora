@@ -1,0 +1,337 @@
+package live.bookworms.app.book
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import live.bookworms.app.R
+import live.bookworms.app.data.GlowBook
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.design.Beside
+import live.bookworms.app.design.Choice
+import live.bookworms.app.design.ChoiceMenu
+import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.PillButton
+import live.bookworms.app.design.Problem
+import live.bookworms.app.design.Question
+import live.bookworms.app.design.RoundButton
+import live.bookworms.app.design.TextButton
+import live.bookworms.app.design.Theme
+import live.bookworms.app.design.page
+import live.bookworms.app.design.rememberGlow
+import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.Outcome
+import live.bookworms.app.log.LogSheet
+import live.bookworms.app.log.Timed
+import live.bookworms.app.shell.ChaptersKey
+import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.app.shell.OpenedPage
+import live.bookworms.app.timer.TimerModel
+
+/** What lies over a book's page. */
+private enum class Over { Log, FinishDate, Review, Details, Remove }
+
+/** Runs a change, and says when it didn't happen. */
+private class Doing(private val scope: CoroutineScope, private val say: (String) -> Unit) {
+    var finishing by mutableStateOf(false)
+        private set
+
+    fun run(change: suspend () -> Outcome) {
+        scope.launch { (change() as? Outcome.Failed)?.let { say(it.words) } }
+    }
+
+    fun finish(change: suspend () -> Outcome) = run {
+        finishing = true
+        try {
+            change()
+        } finally {
+            finishing = false
+        }
+    }
+}
+
+/**
+ * A book: what it is, where you are with it, what it's about, and your copy's switches. [leave]
+ * closes the page because the book left your library, and [back] because you want to.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BookPage(model: BookModel, actions: BookActions, timer: TimerModel, open: (OpenedPage) -> Unit, back: () -> Unit, leave: () -> Unit) {
+    val now by model.state.collectAsStateWithLifecycle()
+    val life = LocalLifecycleOwner.current
+    LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.shown() } }
+    // While the page goes, it still shows the book that went.
+    val last = remember { arrayOf(now) }
+    val state = if (now.gone) last[0] else now.also { last[0] = it }
+    LaunchedEffect(now.gone) {
+        if (now.gone) {
+            last[0].copy?.let { actions.tellGone(it.id) }
+            leave()
+        }
+    }
+
+    var over by rememberSaveable { mutableStateOf<Over?>(null) }
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Whose review you're reporting. */
+    var reporting by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val doing = remember { Doing(scope) { problem = it } }
+
+    val room = LocalPageRoom.current
+    val direction = LocalLayoutDirection.current
+    val start = room.calculateStartPadding(direction)
+    val end = room.calculateEndPadding(direction)
+    val top = room.calculateTopPadding()
+    val pull = rememberPullToRefreshState()
+    var asked by remember { mutableStateOf(false) }
+    val light = state.coverUrl?.let { rememberGlow(remember(it, state.title) { listOf(GlowBook(model.bookId, state.title, it)) }) }
+    Box(Modifier.page(light)) {
+        PullToRefreshBox(
+            asked,
+            {
+                scope.launch {
+                    asked = true
+                    try {
+                        model.reload()
+                    } finally {
+                        asked = false
+                    }
+                }
+            },
+            Modifier.fillMaxSize(), pull,
+            indicator = {
+                PullToRefreshDefaults.Indicator(pull, asked, Modifier.align(Alignment.TopCenter).padding(top = top), containerColor = Theme.card.surfaceRaised, color = Theme.card.accent)
+            },
+        ) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                // The page's width with its margins, as the iPhone measures it.
+                val width = maxWidth - start - end + 40.dp
+                val scroll = rememberScrollState()
+                Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
+                    Box(
+                        Modifier.padding(start = start, end = end, top = top + BAR + 8.dp, bottom = room.calculateBottomPadding() + 40.dp).widthIn(max = 1180.dp).fillMaxWidth(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        when (state.page) {
+                            BookState.Page.Loading -> CircularProgressIndicator(Modifier.padding(top = 60.dp).size(32.dp).semantics { contentDescription = "Looking for it in your library" }, color = Theme.colors.inkMuted)
+                            BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
+                            BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
+                            BookState.Page.Shown -> Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, timer, doing, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }) { scope.launch { model.reload() } }
+                        }
+                    }
+                }
+            }
+        }
+        RoundButton(R.drawable.back, "Back", back, Modifier.align(Alignment.TopStart).padding(start = start, top = top + 4.dp))
+        state.copy?.let { copy -> MoreMenu(copy, Modifier.align(Alignment.TopEnd).padding(end = end, top = top + 4.dp)) { over = it } }
+    }
+
+    state.copy?.let { copy ->
+        when (over) {
+            Over.Log -> {
+                // As it was when the sheet opened.
+                val timed by rememberSaveable { mutableStateOf(timer.now.value?.takeIf { it.shelfId == copy.id }?.let { Timed(timer.minutes(copy.id)) }) }
+                LogSheet(copy, { model.chapters() }, actions, { over = null }, timed)
+            }
+            Over.FinishDate -> FinishDateSheet(copy, actions) { over = null }
+            Over.Review -> ReviewSheet(copy, actions, { if (over == Over.Review) over = null }, removeBook = if (copy.status == "finished") ({ over = Over.Remove }) else null)
+            Over.Details -> EditDetailsSheet(copy, remember { model.titleSeries(copy.id) }, state.canSetKind, actions) { over = null }
+            Over.Remove -> Question(
+                "Remove this book from your library?", "Remove", { doing.run { actions.remove(copy) } },
+                message = "Its progress history, rating and review go too.",
+            ) { over = null }
+            null -> {}
+        }
+    }
+    reporting?.let { whose -> ReportSheet("Report review", { reason, details -> model.report(whose, reason, details) }) { reporting = null } }
+    problem?.let { Problem(it) { problem = null } }
+}
+
+/** How much of the top the round buttons take. */
+private val BAR = 56.dp
+
+/** The cards, one under the other or beside each other. */
+@Composable
+private fun Cards(
+    state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
+    actions: BookActions, timer: TimerModel, doing: Doing, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, again: () -> Unit,
+) {
+    var summary by rememberSaveable { mutableStateOf(false) }
+    var readers by rememberSaveable { mutableStateOf(false) }
+    val folds = Folds(summary, readers, { summary = !summary }, { readers = !readers })
+
+    val timed by timer.now.collectAsStateWithLifecycle()
+
+    // The rating beside the title leads to what readers say, further down.
+    val scope = rememberCoroutineScope()
+    val clear = with(LocalDensity.current) { bar.toPx() }
+    var readersAt by remember { mutableFloatStateOf(0f) }
+    fun showReaders() {
+        readers = true
+        scope.launch {
+            withFrameNanos {} // Open first, so there is room to scroll.
+            withFrameNanos {}
+            scrollTo((scrolled() + readersAt - clear).roundToInt().coerceAtLeast(0))
+        }
+    }
+
+    val hero = @Composable { BookHero(state, wide = layout == BookPageLayout.TwoCards, onRating = ::showReaders) }
+    val standing = @Composable {
+        state.copy?.let { copy ->
+            StateCard(
+                state, copy,
+                BookMoves(
+                    setStatus = { doing.run { actions.setStatus(copy, it) } },
+                    finishToday = { doing.finish { actions.finishToday(copy) } },
+                    log = { open(Over.Log) },
+                    finishEarlier = { open(Over.FinishDate) },
+                    startTimer = if (timed?.shelfId == copy.id) null else ({ scope.launch { timer.start(copy) } }),
+                    rate = { doing.run { actions.rate(copy, it) } },
+                    review = { open(Over.Review) },
+                ),
+                doing.finishing,
+            )
+        } ?: GlassPanel(Modifier.fillMaxWidth()) { Text("This book isn't in your library.") }
+        if (state.failed) Unloaded(state.loading, again)
+    }
+    val about = @Composable { modifier: Modifier -> AboutBook(state, folds, modifier, Modifier.onGloballyPositioned { readersAt = it.positionInRoot().y }) }
+    val more = @Composable { modifier: Modifier ->
+        state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, modifier) } ?: Unit
+    }
+    val people: (@Composable () -> Unit)? = if (state.reviews.isEmpty()) null else ({ ReaderReviews(state.reviews, { report(it.user.id) }) })
+    val gap = Arrangement.spacedBy(16.dp)
+    when (layout) {
+        BookPageLayout.Single -> Column(verticalArrangement = gap) {
+            hero()
+            standing()
+            about(Modifier)
+            people?.invoke()
+            more(Modifier)
+        }
+        BookPageLayout.TwoCards -> Column(verticalArrangement = gap) {
+            hero()
+            standing()
+            TwoCards(Modifier, about, people, more)
+        }
+        BookPageLayout.SideBySide -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(Modifier.width(LEADING), verticalArrangement = gap) {
+                hero()
+                standing()
+                more(Modifier)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = gap) {
+                about(Modifier)
+                people?.invoke()
+            }
+        }
+        BookPageLayout.SideBySideTwoCards -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(Modifier.width(LEADING), verticalArrangement = gap) {
+                hero()
+                standing()
+            }
+            TwoCards(Modifier.weight(1f), about, people, more)
+        }
+    }
+}
+
+/** The cards in two columns. What others say stands beside what it's about, with yours under it. */
+@Composable
+private fun TwoCards(modifier: Modifier, about: @Composable (Modifier) -> Unit, people: (@Composable () -> Unit)?, more: @Composable (Modifier) -> Unit) =
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (people == null) {
+            about(Modifier.weight(1f))
+            more(Modifier.weight(1f))
+        } else {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                about(Modifier)
+                more(Modifier)
+            }
+            Column(Modifier.weight(1f)) { people() }
+        }
+    }
+
+/** How wide the heading's column is, with the cards beside it (PageColumns on the iPhone). */
+private val LEADING = 360.dp
+
+/** Something didn't come. What the phone knows is still there. */
+@Composable
+private fun Unloaded(trying: Boolean, again: () -> Unit) = Beside(Modifier.fillMaxWidth()) {
+    Text("Couldn't load the rest of this book.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
+    TextButton("Try again", again, enabled = !trying, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+}
+
+@Composable
+private fun Failed(modifier: Modifier, again: () -> Unit) = Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Text("Couldn't load this book.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, textAlign = TextAlign.Center)
+    PillButton("Try again", again, Modifier.widthIn(min = 160.dp))
+}
+
+/** What's left to do with your copy. Its status is changed on the page. */
+@Composable
+private fun MoreMenu(copy: ShelfRow, modifier: Modifier, open: (Over) -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    val done = copy.status == "finished" || copy.status == "did_not_finish"
+    Box(modifier) {
+        RoundButton(R.drawable.more, "More", { shown = true })
+        ChoiceMenu(
+            shown, { shown = false },
+            listOfNotNull(
+                if (done) Choice("Log progress", R.drawable.plus) { open(Over.Log) } else null,
+                if (!copy.showsReview) Choice("Rate or review", R.drawable.star) { open(Over.Review) } else null,
+                Choice("Edit details", R.drawable.edit) { open(Over.Details) },
+                Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { open(Over.Remove) },
+            ),
+        )
+    }
+}
+
+/** Your rating and review have their place on the page once you're done with the book, or have begun one. */
+internal val ShelfRow.showsReview: Boolean get() = status == "finished" || status == "did_not_finish" || rating != null || review != null
