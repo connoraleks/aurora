@@ -3,7 +3,6 @@ import { BorrowOffers, getBorrowOffers } from "@/components/lending-sections";
 import { StoreRow } from "@/components/store-row";
 import { StoreLink } from "@/components/usage-stats";
 import { Badge } from "@/components/ui/badge";
-import { buttonClasses } from "@/components/ui/button";
 import type { CopyGroup, CopyLink, CopyNote, CopyTone, GetACopy } from "@/domain/get-a-copy";
 import { STORE_NAMES, fromList } from "@/domain/usage-stats";
 import { getBookCopies } from "@/lib/book-sources";
@@ -107,10 +106,9 @@ export async function GetACopyCard({ bookId, as, stores, today }: { bookId: stri
   );
 }
 
-/** What the "Get a copy" row holds: "Free ebook and stores", "Stores and free copies", "Libraries and stores", and so on. Matches the iPhone row. */
+/** What the "Get a copy" row holds: "Stores and free copies", "Libraries and stores", and so on. Matches the iPhone row, which can also say "Free ebook and stores". */
 function copyRowValue(card: GetACopy): string {
   const stores = card.groups.some((g) => g.purchase && g.links.length > 0);
-  if (card.freeEbook) return stores ? "Free ebook and stores" : "Free ebook";
   const free = card.groups.some((g) => g.key === "free" && g.links.length > 0);
   if (free) return stores ? "Stores and free copies" : "Free copies";
   const library = card.groups.some((g) => g.key === "library" && g.links.length > 0);
@@ -154,20 +152,6 @@ function GetACopyBody({ card, short }: { card: GetACopy; short: boolean }) {
   return (
     <>
       {card.note && <Note note={card.note} />}
-      {card.freeEbook && (
-        <div className="flex flex-col gap-1.5">
-          <StoreLink store={card.freeEbook.source} href={card.freeEbook.downloadUrl} rel="noopener noreferrer" className={buttonClasses({ className: "w-full" })}>
-            Download the free ebook
-          </StoreLink>
-          <p className="text-center text-xs text-ink-muted">
-            From{" "}
-            <StoreLink store={card.freeEbook.source} href={card.freeEbook.pageUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-              {card.freeEbook.name}
-            </StoreLink>
-            . On your iPhone, open the file with Book Worms.
-          </p>
-        </div>
-      )}
       {free.map((group) => (
         <Group key={group.key} group={group} />
       ))}

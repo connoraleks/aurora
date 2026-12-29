@@ -1,0 +1,16 @@
+{"from": "src/domain/auth.ts", "cases": [
+  {"in":"ana@example.com","out":true},
+  {"in":"ana+books@example.co.uk","out":true},
+  {"in":"ana..b@example.com","out":false},
+  {"in":".ana@example.com","out":false},
+  {"in":"ana.@example.com","out":false},
+  {"in":"ana@example","out":false},
+  {"in":"ana b@example.com","out":false},
+  {"in":"a@b","out":false},
+  {"in":"ana@example.c","out":false},
+  {"in":"","out":false},
+  {"in":"@example.com","out":false},
+  {"in":"ana@-example.com","out":false},
+  {"in":"o'neil@example.com","out":true},
+  {"in":"ana@exam_ple.com","out":false}
+]}

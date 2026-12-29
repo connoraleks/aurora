@@ -1,0 +1,362 @@
+import type { ScreenName } from "./usage-stats";
+import type { WhatsNewRelease } from "./whats-new";
+
+/**
+ * Everything a reader can do in the iPhone app, one line each, and whether the Android app
+ * can do it yet.
+ *
+ * The rule (Connor, 2026-12-28): nothing can be done in one app that can't be done in the
+ * other. The website is not held to it. So Android goes public when every line here says
+ * `android: true`, and from then on a new feature needs both.
+ *
+ * Adding a feature: one line, in the words a reader would use for what they can do, in its
+ * area. A new button inside something already here needs no line of its own. Then name it in
+ * its What's new entry (`feature`). app-features.test.ts says when one is missing.
+ *
+ * It can't see everything: one missing button passes. So each stage of the Android app also
+ * ends with the two apps compared screen by screen.
+ */
+
+/** True from the day anyone can get the Android app. From then on Android can't fall behind. */
+export const ANDROID_PUBLIC = false;
+
+/** The order Android is built in. */
+export const FEATURE_STAGES = ["base", "books", "people", "reader", "comics", "sound", "surfaces", "release"] as const;
+export type FeatureStage = (typeof FEATURE_STAGES)[number];
+
+export type FeatureArea =
+  | "Account"
+  | "Home"
+  | "Library"
+  | "Books"
+  | "Find books"
+  | "Reader"
+  | "Comics"
+  | "Audiobooks"
+  | "Friends"
+  | "Clubs"
+  | "Messages"
+  | "Your page"
+  | "Stats and goals"
+  | "Settings"
+  | "Outside the app";
+
+export interface AppFeature {
+  /** Lowercase with dashes, and never changed later: What's new entries point at it. */
+  id: string;
+  /** What a reader can do. */
+  name: string;
+  area: FeatureArea;
+  /** The stage that brings it to Android. */
+  stage: FeatureStage;
+  /** Android has it. */
+  android: boolean;
+  /** Android's closest match, where it can't do the same. */
+  instead?: string;
+  /** The screens (usage-stats.ts) that are part of it. */
+  screens?: readonly ScreenName[];
+}
+
+type Line = Omit<AppFeature, "area" | "stage" | "android"> & { stage?: FeatureStage; android?: true };
+
+/** The features of one area. They come to Android in `stage`, unless a line says another. */
+function area(name: FeatureArea, stage: FeatureStage, lines: Line[]): AppFeature[] {
+  return lines.map((line) => ({ stage, ...line, area: name, android: line.android ?? false }));
+}
+
+const OPEN = "Open: decided in its stage.";
+
+export const APP_FEATURES: readonly AppFeature[] = [
+  ...area("Account", "base", [
+    { id: "sign-in-email", name: "Sign in or join with your email, by password or a 6-digit code", screens: ["Sign in"] },
+    { id: "sign-in-google", name: "Sign in with Google" },
+    { id: "sign-in-apple", name: "Sign in with Apple", instead: "Apple's sign-in on a secure web page, for the same account." },
+    { id: "set-password", name: "Set a password after signing in with a code" },
+    { id: "welcome", name: "Set up a new account: your name, username and how you heard about us", screens: ["Welcome"] },
+    { id: "sign-out", name: "Sign out, which takes everything of yours off the phone" },
+    { id: "change-password", name: "Change your password later on", stage: "people" },
+    { id: "download-my-data", name: "Download everything Book Worms has about you", stage: "people" },
+    { id: "delete-account", name: "Delete your account", stage: "people" },
+  ]),
+
+  ...area("Home", "books", [
+    { id: "tabs", name: "Move between Home, Library, Social and You, and come back to where you were", stage: "base" },
+    { id: "home-continue", name: "See the book you're in on Home and pick it up again", screens: ["Home"] },
+    { id: "home-also-up-next", name: "See the other books you have going and what's next on your list" },
+    { id: "home-week", name: "See your week, your streak and your goal on Home" },
+    { id: "home-clubs", name: "See your clubs and their next meetings on Home", stage: "people" },
+    { id: "home-friends-now", name: "See friends who are reading right now, and cheer them on", stage: "people" },
+    { id: "arrange-home", name: "Put Home's cards in your own order or hide some" },
+    { id: "getting-started", name: "Follow the first steps on Home when you're new" },
+    { id: "listening-nudge", name: "Update your audiobook's place from Home when you've been listening", stage: "sound" },
+  ]),
+
+  ...area("Library", "books", [
+    { id: "library-covers", name: "See your books by status, with their covers and how far you are", stage: "base", screens: ["Library"] },
+    { id: "library-search", name: "Search your own books by title, author or series" },
+    { id: "library-group", name: "Group your Library by status, year, series, author, genre or your shelves" },
+    { id: "library-sort", name: "Sort a shelf by your own order, title, rating or what's recent" },
+    { id: "library-filter", name: "Show only one status, only books, only comics or only one of your tags" },
+    { id: "library-views", name: "See your Library as covers, spines or a list" },
+    { id: "library-fold", name: "Fold a section of your Library closed" },
+    { id: "own-shelves", name: "Make your own shelves, rename, reorder and delete them" },
+    { id: "shelf-add-books", name: "Fill a shelf with Add books, from your library and new ones together" },
+    { id: "own-order", name: "Drag books into your own order, or to another shelf" },
+    { id: "stacks", name: "Stack books, name the stack and take it apart" },
+    { id: "stack-series", name: "Stack every series by itself" },
+    { id: "series-shelf", name: "See a series in reading order, with the books you don't have yet" },
+    { id: "bookcase-look", name: "Pick your shelves' style, back and edge" },
+    { id: "keepsakes", name: "Set out keepsakes you've earned on your shelves, and move them" },
+    { id: "library-select", name: "Select several books and change them together: shelf, status or format" },
+    { id: "library-undo", name: "Undo a move or a change you just made" },
+    { id: "book-menu", name: "Hold a book for its menu: log, move, stack, share or remove it" },
+    { id: "import-library", name: "Bring your books from Goodreads, StoryGraph, Hardcover or Audible, and undo it", screens: ["Import"] },
+    { id: "export-library", name: "Take your library with you as a file Goodreads can read" },
+  ]),
+
+  ...area("Books", "books", [
+    { id: "book-page", name: "Open a book's page: where you are, what it's about, your people and more", screens: ["Book"] },
+    { id: "log-progress", name: "Log where you are by page, percent, chapter, time or time left, in any format" },
+    { id: "log-note", name: "Add a note to an update" },
+    { id: "audible-screenshot", name: "Fill in your place from a screenshot of Audible", instead: "The same, with text read from the picture by Google's on-phone library." },
+    { id: "book-status", name: "Set a book to want to read, reading, read or didn't finish" },
+    { id: "finish-date", name: "Set or change the day you finished, or leave it unknown" },
+    { id: "already-read", name: "Add a book you read before Book Worms, with no progress needed" },
+    { id: "finish-moment", name: "See a moment on the screen when you finish a book" },
+    { id: "rate-review", name: "Rate and review a book, with moods, pace and a spoiler warning" },
+    { id: "reader-reviews", name: "Read what other readers say about a book, and report a review" },
+    { id: "chapters", name: "See a book's chapters with their Audible times, or type them in" },
+    { id: "reading-log", name: "See a book's reading log and delete an entry" },
+    { id: "edit-details", name: "Fix a book's details: how you read it, its series, genre and kind of comic" },
+    { id: "tags", name: "Tag your books" },
+    { id: "cover-art", name: "Choose a book's cover art, from any edition or your own picture" },
+    { id: "private-book", name: "Keep a book private" },
+    { id: "spoiler-shield", name: "Turn the spoiler shield on or off for a book" },
+    { id: "save-quotes", name: "Save quotes from a book, choose who sees them and post one to a club" },
+    { id: "share-quote", name: "Share a quote as a picture, with a link to the book" },
+    { id: "share-book", name: "Share a link to a book, or a picture of one you finished" },
+    { id: "get-a-copy", name: "See where to buy a book or get it free" },
+    { id: "library-card-borrow", name: "Borrow a book with your library card, through Libby or hoopla" },
+    { id: "give-a-book", name: "Give a friend a book they want", stage: "people", screens: ["Give a book"] },
+    { id: "book-awards", name: "See what a book won and what else was up for it" },
+    { id: "highlights-on-book-page", name: "See your highlights on a book's page, and add a note to one", stage: "reader" },
+    { id: "comic-details", name: "See a comic's issues and what a volume collects, and mark earlier issues read" },
+    { id: "reading-timer", name: "Time your reading, and log it when you stop" },
+    { id: "remove-book", name: "Remove a book from your library" },
+  ]),
+
+  ...area("Find books", "books", [
+    { id: "search", name: "Search books, authors, comics, people, clubs and pages of the app from one box", screens: ["Search", "Find a book"] },
+    { id: "add-from-search", name: "Add a book from search in one tap" },
+    { id: "add-by-hand", name: "Add a book by hand when search can't find it" },
+    { id: "author-page", name: "Open an author's page: their series in order and what's next for you", screens: ["Author"] },
+    { id: "favorite-author", name: "Make an author one of your favorites" },
+    { id: "discover", name: "Browse picks made for you in Discover, and tune them", screens: ["Discover"] },
+    { id: "more-like-this", name: "Ask for more like a book, or say it's not for you" },
+    { id: "awards", name: "Browse award winners and nominees by year", screens: ["Awards"] },
+    { id: "ask-friends-to-pick", name: "Let friends vote on your next read from a link", screens: ["Help me pick"] },
+  ]),
+
+  ...area("Stats and goals", "books", [
+    { id: "stats", name: "See your streak, your week, your year and your reading time", screens: ["Stats"] },
+    { id: "history", name: "See what you read on any day, and delete an entry", screens: ["Reading history"] },
+    { id: "streak-fix", name: "Fix a day you read but forgot to log" },
+    { id: "goal-year", name: "Set a goal for the year in books, pages or hours", screens: ["Goals"] },
+    { id: "goal-daily", name: "Set a goal for the day and how many days make a week" },
+    { id: "goal-books", name: "Pick books or a shelf to finish, by a day if you like" },
+    { id: "goal-more", name: "Aim to read a little more than you do now" },
+    { id: "finish-by", name: "Finish a book by a date, and see the pages a day it takes" },
+    { id: "share-stats", name: "Share your reading as a picture: streak, month, year, stack, top shelf or bookmark" },
+    { id: "saved-words", name: "Look back at the words you saved while reading", stage: "reader" },
+    { id: "achievements", name: "Earn achievements, and see how close the next one is", stage: "people" },
+  ]),
+
+  ...area("Friends", "people", [
+    { id: "find-friends", name: "Find people, and send, accept or decline friend requests", screens: ["Friends", "People"] },
+    { id: "invite-friend", name: "Invite a friend with a link" },
+    { id: "friend-feed", name: "See what friends are reading, and cheer it" },
+    { id: "view-profile", name: "Open someone's page and their bookcase", screens: ["Profile"] },
+    { id: "reading-match", name: "See how well your reading matches a friend's" },
+    { id: "guestbook", name: "Sign a friend's guestbook" },
+    { id: "recommend", name: "Recommend a book to a friend, with a note" },
+    { id: "spot-notes", name: "Leave a friend a note that waits at a place in a book" },
+    { id: "buddy-reads", name: "Read a book with friends on a schedule", screens: ["Buddy read"] },
+    { id: "league", name: "Join the weekly league with your friends", screens: ["League"] },
+    { id: "duels", name: "Challenge a friend to a reading duel" },
+    { id: "lending-shelf", name: "Borrow a paper book from a friend, or join its waitlist", screens: ["Lending shelf"] },
+    { id: "lend-a-copy", name: "Lend your own copy, and ask for it back" },
+    { id: "block-report", name: "Block, unblock or report someone" },
+    { id: "unfriend", name: "Unfriend someone" },
+  ]),
+
+  ...area("Clubs", "people", [
+    { id: "clubs-list", name: "See your clubs, and start one", screens: ["Clubs"] },
+    { id: "join-club", name: "Join a club from a link or a code", screens: ["Join a club"] },
+    { id: "club-page", name: "Open a club's page: its book, its room, its next meeting and its people", screens: ["Club"] },
+    { id: "club-invite", name: "Invite people to a club, by link or in the app" },
+    { id: "club-discussion", name: "Discuss the book without spoilers, with replies and reactions", screens: ["Club discussion"] },
+    { id: "club-comment-place", name: "Say which page, pages or chapter a comment is about" },
+    { id: "club-meetings", name: "Plan meetings, say if you're coming and add them to your calendar", screens: ["Club meetings"] },
+    { id: "club-vote", name: "Nominate books and vote on the next one", screens: ["Club vote"] },
+    { id: "club-polls", name: "Ask the club a question with a poll", screens: ["Club polls"] },
+    { id: "club-books", name: "See a club's books, start the next one and mark one finished", screens: ["Club books"] },
+    { id: "club-finish-by", name: "Set the day your club finishes its book" },
+    { id: "club-showing", name: "Share how your club rated a book, naming nobody" },
+    { id: "club-superlatives", name: "Hand out superlatives when a book is done" },
+    { id: "club-wishlists", name: "Share your wishlist with a club and see what you all want", screens: ["Club wishlists"] },
+    { id: "club-library", name: "Add free classics to a club's library, and see who's reading them", screens: ["Club library"] },
+    { id: "club-lending", name: "Read a clubmate's book straight from where they keep it, or take it offline", stage: "reader", instead: OPEN },
+    { id: "club-share-file", name: "Share one of your own book files with a club", stage: "reader", instead: OPEN },
+    { id: "club-goal", name: "Set a goal for the year for the whole club", screens: ["Club goal"] },
+    { id: "club-quests", name: "Read toward the club's monthly quest" },
+    { id: "club-members", name: "See who's in a club, how far they are and its leaderboard", screens: ["Club members"] },
+    { id: "club-room", name: "Decorate your club's room: its shelf, keepsakes, emblem and motto" },
+    { id: "club-card", name: "Share your club card as a picture" },
+    { id: "club-settings", name: "Run a club: its details, cover art, admins, owner and reports", screens: ["Club settings"] },
+    { id: "club-leave", name: "Leave a club, or delete one you own" },
+    { id: "club-report", name: "Report a club, a comment or a meeting" },
+  ]),
+
+  ...area("Messages", "people", [
+    { id: "message-friend", name: "Message a friend", screens: ["Messages", "Chat"] },
+    { id: "club-chat", name: "Chat with your whole club, and mute it" },
+    { id: "message-about-book", name: "Say which book a message is about, so nobody is spoiled" },
+    { id: "message-actions", name: "Reply to, react to, edit, delete or report a message" },
+  ]),
+
+  ...area("Your page", "people", [
+    { id: "own-theme-shown", name: "Have your colors, heading font and theme book across the whole app", stage: "base" },
+    { id: "your-page", name: "See your own page as your friends do" },
+    { id: "customize-page", name: "Customize your page: panels, status, theme book and questions you answer", screens: ["Customize page"] },
+    { id: "theme-choices", name: "Pick your theme: Night or Paper, background, accent, cards and font" },
+    { id: "top-8", name: "Pick your Top 8, favorite authors and favorite series" },
+    { id: "featured", name: "Feature a review and a shelf on your page" },
+    { id: "bookplate", name: "Make a bookplate" },
+    { id: "profile-picture", name: "Pick a drawn profile picture, a photo or your bookplate" },
+    { id: "edit-profile", name: "Change your name, username, bio and favorite genres" },
+    { id: "page-bookcase", name: "Choose how others see your bookcase, and what stays hidden" },
+    { id: "library-card", name: "Open your library card, turn it over and share it" },
+    { id: "public-page", name: "Let anyone open your page from a link" },
+    { id: "reader-portrait", name: "Read your reader portrait and share it" },
+    { id: "make-it-yours", name: "Set the whole look in one place with Make it yours", screens: ["Make it yours"] },
+  ]),
+
+  ...area("Settings", "people", [
+    { id: "settings", name: "Change how you log, what you usually read and other reading settings", screens: ["Settings"] },
+    { id: "privacy", name: "Choose who sees your reading, who can ask to be friends and who can message you" },
+    { id: "strong-language", name: "Filter strong language" },
+    { id: "notifications-list", name: "See what's new for you, and mark it read or clear it", screens: ["Notifications"] },
+    { id: "push", name: "Get notifications on the phone, and choose which" },
+    { id: "notification-email", name: "Choose which notifications come by email" },
+    { id: "finish-moment-choice", name: "Choose how the app celebrates a finished book" },
+    { id: "icon-size", name: "Make the icons bigger or smaller" },
+    { id: "feedback", name: "Send feedback from inside the app", screens: ["Send feedback"] },
+    { id: "whats-new", name: "See what's new after an update", screens: ["What's new"] },
+    { id: "update-notice", name: "Hear when a newer version is ready" },
+    { id: "usage-choice", name: "Choose whether to share anonymous usage stats and crash reports" },
+    { id: "help", name: "Get help, write to us, and read the terms and privacy policy" },
+    { id: "credits", name: "See whose data and work the app uses", screens: ["Acknowledgements"] },
+  ]),
+
+  ...area("Reader", "reader", [
+    { id: "read-ebook", name: "Read your own EPUB books in the app, and log as you go", screens: ["Reader"] },
+    { id: "import-file", name: "Add an ebook, comic or audiobook file from the phone" },
+    { id: "add-free-ebook", name: "Add a classic's free ebook straight from the book's page" },
+    { id: "add-own-file", name: "Add your file to a book you already track" },
+    { id: "page-turn", name: "Turn pages with a curl or a slide, by swipe or tap" },
+    { id: "reader-look", name: "Keep the book's own look, or set color, typeface, size, spacing and margins and save them" },
+    { id: "reader-theme", name: "Have the reader's buttons and bar in your own colors" },
+    { id: "reader-awake", name: "Keep the screen awake while you read" },
+    { id: "two-pages", name: "See two pages side by side when there's room" },
+    { id: "contents", name: "Jump by the contents, a page number or the bar, and come back" },
+    { id: "reader-search", name: "Search inside a book" },
+    { id: "bookmarks", name: "Bookmark a page" },
+    { id: "highlights", name: "Highlight in colors, and add notes" },
+    { id: "highlights-sync", name: "Keep highlights, notes, bookmarks and words with your account" },
+    { id: "quote-from-reader", name: "Save or share a quote from the page" },
+    { id: "look-up", name: "Look up a word and save it", instead: "The dictionary app on the phone, since Android has none built in." },
+    { id: "club-marks", name: "React and comment on a line, and see your club's marks once you're there" },
+    { id: "exact-page-sync", name: "Pick up on the exact page on another device" },
+    { id: "reading-now", name: "Let friends see that you're reading" },
+    { id: "story-so-far", name: "Get a recap of what you've read, and ask about it", screens: ["Story so far"], instead: "Google's on-phone AI on the phones that have it. For older phones, open: decided in its stage." },
+    { id: "set-pace", name: "Read along at a pace you set", stage: "sound" },
+    { id: "book-places", name: "Keep your book files in your own cloud, on every device", screens: ["Book places"], instead: "Google Drive, since Android has no iCloud. The two don't share files." },
+    { id: "dropbox", name: "Open books from your Dropbox" },
+    { id: "home-server", name: "Open books from your Audiobookshelf server" },
+    { id: "linked-folders", name: "Open books from a folder of another app, such as Google Drive or OneDrive" },
+    { id: "download-remove", name: "Download a place's books at once, or remove a download" },
+  ]),
+
+  ...area("Comics", "comics", [
+    { id: "read-comic", name: "Read your own comic files, and log as you go" },
+    { id: "panel-view", name: "Read a comic one panel at a time" },
+    { id: "comic-layout", name: "Read right to left, scroll down, crop borders or keep the cover on its own" },
+    { id: "comic-zoom", name: "Zoom into a comic's page" },
+    { id: "comic-bookmarks", name: "See a comic's pages and bookmark them" },
+    { id: "comic-next", name: "Go straight on to the next issue" },
+  ]),
+
+  ...area("Audiobooks", "sound", [
+    { id: "play-audiobook", name: "Play your own audiobook files, and log as you go" },
+    { id: "audio-controls", name: "Change speed, skip, jump by chapter and set a sleep timer" },
+    { id: "mini-player", name: "Keep listening while you use the rest of the app" },
+    { id: "lock-screen-player", name: "Control an audiobook from the lock screen and headphones" },
+    { id: "audio-comment", name: "Comment for your club at the moment you're hearing" },
+    { id: "follow-along", name: "Read along with an audiobook by tapping the line you hear" },
+    { id: "listening", name: "Let the page follow your audiobook by listening to it", instead: OPEN },
+  ]),
+
+  ...area("Outside the app", "surfaces", [
+    { id: "widget-continue", name: "See your book on the Home Screen with a widget", screens: ["Widgets"] },
+    { id: "widget-cover", name: "See your book's cover as a widget, and log from it" },
+    { id: "widget-stats", name: "See your rings, streak, goal or stats as a widget" },
+    { id: "widget-shelf", name: "Put a bookshelf on the Home Screen, with the books you choose" },
+    { id: "widget-sky", name: "Have a sky on the Home Screen that brightens as you read" },
+    { id: "widget-style", name: "Give a widget your theme or a color of its own" },
+    { id: "widget-lock-screen", name: "See your reading on the Lock Screen with a widget", instead: "Lock screen widgets where the phone has them. Otherwise only on the Home Screen." },
+    { id: "timer-lock-screen", name: "See and pause the reading timer on the Lock Screen", instead: "A Live Update on Android 16 and later, and an ordinary notification before that." },
+    { id: "share-screenshot", name: "Share an Audible screenshot to Book Worms to save your place" },
+    { id: "shortcuts", name: "Log an Audible screenshot from the Shortcuts app", instead: "Android's share menu, since it has no Shortcuts app." },
+    { id: "icon-actions", name: "Hold the app's icon to log, keep reading, search or start the timer" },
+    { id: "app-icon", name: "Pick the app's icon" },
+    { id: "links-open-app", name: "Open Book Worms links in the app", stage: "people" },
+    { id: "open-with", name: "Open a downloaded book in Book Worms from the phone's files", stage: "reader" },
+    { id: "save-share-picture", name: "Save or share any share picture", stage: "books" },
+    { id: "wallet", name: "Keep your library card in Apple Wallet", instead: "Google Wallet." },
+    { id: "fold-book-mode", name: "Read across a folding phone like a book, or see the cover when it's folded", instead: "The same on Android's folding phones. Their sizes differ." },
+    { id: "big-screens", name: "Use the app on a tablet, laid out for the bigger screen" },
+  ]),
+];
+
+/** Screens the website has and the apps don't. */
+export const WEBSITE_ONLY_SCREENS: readonly ScreenName[] = ["Landing", "Reports inbox", "Other"];
+
+/** What's new entries up to this id were written before the list existed. */
+const FIRST_NAMED_AFTER = "2026-12-28z";
+
+/** What's new entries, on the iPhone, that don't say which feature they are about, or name one that isn't listed. */
+export function unnamedNews(news: readonly WhatsNewRelease[], features: readonly AppFeature[]): string[] {
+  const known = new Set(features.map((f) => f.id));
+  return news
+    .filter((release) => release.id > FIRST_NAMED_AFTER)
+    .flatMap((release) =>
+      release.items
+        .filter((item) => !item.platforms || item.platforms.includes("ios"))
+        .flatMap((item) => {
+          const named = [item.feature ?? []].flat();
+          if (!named.length) return [`${release.id} ${item.title}`];
+          return named.filter((id) => !known.has(id)).map((id) => `${release.id} ${item.title}: ${id}`);
+        }),
+    );
+}
+
+/** Features Android claims before every stage ahead of theirs is done. */
+export function outOfOrder(features: readonly AppFeature[]): string[] {
+  const at = (f: AppFeature) => FEATURE_STAGES.indexOf(f.stage);
+  return features.filter((f) => f.android && features.some((other) => !other.android && at(other) < at(f))).map((f) => f.id);
+}
+
+/** What Android is missing, once anyone can get it. Before that, nothing counts as missing. */
+export function missingOnAndroid(features: readonly AppFeature[], isPublic: boolean): string[] {
+  return isPublic ? features.filter((f) => !f.android).map((f) => f.id) : [];
+}

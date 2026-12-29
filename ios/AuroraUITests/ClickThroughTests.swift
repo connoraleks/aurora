@@ -182,7 +182,7 @@ final class ClickThroughTests: XCTestCase {
         let pines = cover("Hollow Pines"), salt = cover("Salt and Starlight")
         // By title Hollow Pines comes first; it is let go after Salt and Starlight.
         drag(pines, onto: salt, across: 0.9)
-        XCTAssertTrue(text("so it went back").waitForExistence(timeout: 20), "it went back without a word")
+        XCTAssertTrue(text("so it went back").waitForExistence(timeout: 20), "it went back without a word\(insteadOfADrag)")
         XCTAssertLessThan(pines.frame.minX, salt.frame.minX)
         keepPicture("library-went-back")
         pressToast("so it went back")
@@ -197,7 +197,7 @@ final class ClickThroughTests: XCTestCase {
         openWithDrags(["-library.arrange", "status.mine.0"])
         let pines = cover("Hollow Pines"), salt = cover("Salt and Starlight")
         drag(pines, onto: salt, across: 0.5)
-        XCTAssertTrue(text("Stacked 2 books").waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Stacked 2 books").waitForExistence(timeout: 20), "no note about the stack\(insteadOfADrag)")
         keepPicture("library-stacked")
         pressToast("Stacked 2 books")
         XCTAssertTrue(pines.waitForExistence(timeout: 20), "Undo left them stacked")
@@ -247,6 +247,11 @@ final class ClickThroughTests: XCTestCase {
         book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.5, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: across, dy: 0.5)),
                    withVelocity: .slow, thenHoldForDuration: 1.5)
+    }
+
+    /// For a failed drag's message: held too long on a slow Mac, a book opens its menu and stays put.
+    private var insteadOfADrag: String {
+        app.button("Recommend to a friend").exists ? ": the hold menu opened instead" : ", and no hold menu is open"
     }
 
     /// The button at the end of the note along the bottom; VoiceOver reads the two as one.

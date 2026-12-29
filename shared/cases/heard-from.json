@@ -1,0 +1,3 @@
+{"from": "src/domain/signup-answers.ts", "cases": [
+  {"in":"choices","out":[{"key":"friend","label":"A friend"},{"key":"club","label":"My book club"},{"key":"app_store","label":"App Store"},{"key":"social","label":"Social media"},{"key":"reddit","label":"Reddit"},{"key":"search","label":"Web search"},{"key":"other","label":"Somewhere else"}]}
+]}

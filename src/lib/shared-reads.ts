@@ -2,14 +2,14 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Reads the website's and the iPhone app's source and says what each one asks the database
- * for: which columns of which table, and which database functions. Nothing here runs in the
- * app; `shared-reads.test.ts` uses it to notice when the two apps start asking for different
- * things.
+ * Reads the website's, the iPhone app's and the Android app's source and says what each one
+ * asks the database for: which columns of which table, and which database functions. Nothing
+ * here runs in the app; `shared-reads.test.ts` uses it to notice when they start asking for
+ * different things.
  *
  * It follows a column list through the ways this codebase writes one: typed in place, kept in
  * a constant (`SHELF_COLUMNS`, `Self.shelfColumns`), put together from pieces
- * (`${A}, ${B}`, `"\(a), \(b)"`, `a + b`, `x ? a : b`), or handed to a small local helper
+ * (`${A}, ${B}`, `"\(a), \(b)"`, `"$A, b"`, `a + b`, `x ? a : b`), or handed to a small local helper
  * (`const read = (columns: string) => ...`) that is then called with each list.
  */
 
@@ -113,7 +113,7 @@ class Reader {
 
   constructor(private files: File[]) {
     for (const file of files) {
-      for (const m of file.text.matchAll(/\b(?:export const|static let)\s+(\w+)\b[^=\n]*=/g)) {
+      for (const m of file.text.matchAll(/\b(?:export const|static let|const val)\s+(\w+)\b[^=\n]*=/g)) {
         this.shared.set(m[1], [...(this.shared.get(m[1]) ?? []), { file, at: m.index + m[0].length }]);
       }
     }
@@ -125,7 +125,7 @@ class Reader {
     // `Reads.person` names the type that holds it: look there, not at a `person` of this file.
     if (owner) {
       const declared = this.shared.get(name) ?? [];
-      const theirs = declared.find((d) => new RegExp(`\\b(?:enum|struct|class|extension)\\s+${owner}\\b`).test(d.file.text)) ?? declared[0];
+      const theirs = declared.find((d) => new RegExp(`\\b(?:enum|struct|class|extension|object)\\s+${owner}\\b`).test(d.file.text)) ?? declared[0];
       return theirs ? this.resolve(theirs.file, statement(theirs.file.text, theirs.at), theirs.at, depth + 1) : null;
     }
     let best: { at: number; value: () => string | null } | null = null;
@@ -133,7 +133,7 @@ class Reader {
       if (index < at && (!best || index > best.at)) best = { at: index, value };
     };
 
-    for (const m of text.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${name}\\b[^=\\n]*=`, "g"))) {
+    for (const m of text.matchAll(new RegExp(`\\b(?:const|let|var|val)\\s+${name}\\b[^=\\n]*=`, "g"))) {
       const end = m.index + m[0].length;
       offer(m.index, () => this.resolve(file, statement(text, end), m.index, depth + 1));
     }
@@ -187,7 +187,7 @@ class Reader {
     // What a condition compares with (`source === "goodreads" ? a : b`) is not a list.
     expression = expression.replace(/(?:===?|!==?)\s*"[^"\n]*"/g, " ");
     const pieces = [...expression.matchAll(LITERAL)].map((m) =>
-      (m[1] ?? m[2] ?? "").replace(/\$\{([^}]*)\}|\\\(([^)]*)\)/g, (_, ts, swift) => named(ts ?? swift)),
+      (m[1] ?? m[2] ?? "").replace(/\$\{([^}]*)\}|\$([A-Za-z_]\w*)|\\\(([^)]*)\)/g, (_, braces, kotlin, swift) => named(braces ?? kotlin ?? swift)),
     );
     const outside = expression.replace(LITERAL, " ").replace(/\/\/[^\n]*/g, " ");
     for (const m of outside.matchAll(/(?<![\w.])(?:[A-Z]\w*\.)?([A-Za-z_]\w*)\b(?!\s*[(:])/g)) {
@@ -229,9 +229,14 @@ export function readsOf(root: string, extensions: string[], skip: RegExp[] = [])
   const unread: string[] = [];
   const sites: Reads["sites"] = [];
   for (const file of files) {
-    for (const m of file.text.matchAll(/\.from\("(\w+)"\)\s*\.select\(/g)) {
+    for (const m of file.text.matchAll(/\.from\("(\w+)"\)\s*\.select\s*([({])/g)) {
       const where = `${file.path}:${file.text.slice(0, m.index).split("\n").length}`;
-      const argument = topLevel(callArguments(file.text, m.index + m[0].length))[0] ?? "";
+      const argument = m[2] === "(" ? (topLevel(callArguments(file.text, m.index + m[0].length))[0] ?? "") : "";
+      // Asked without a list (`select()`, Kotlin's `select { ... }`), the answer is every column.
+      if (!argument) {
+        record(tables, m[1], "*", where);
+        continue;
+      }
       const list = reader.resolve(file, argument, m.index);
       if (list === null) unread.push(`${where} ${argument.replace(/\s+/g, " ").slice(0, 60)}`);
       else {
@@ -291,4 +296,48 @@ export function sameOrder(list: string): string {
     })
     .sort()
     .join(", ");
+}
+
+export type Missing = {
+  columns: string[];
+  functions: string[];
+  /** Android's column lists that couldn't be followed, such as one renamed in reads.ts. */
+  unread: string[];
+};
+
+/**
+ * What the iPhone app asks the database for and the Android app doesn't yet. Android has to
+ * do everything the iPhone does, so each of these is something it can't show or change.
+ */
+export function notYetOnAndroid(iphone: Reads, android: Reads): Missing {
+  const columns: string[] = [];
+  for (const [table, asked] of iphone.tables) {
+    const has = android.tables.get(table);
+    if (has?.has("*")) continue;
+    for (const column of asked.keys()) if (!has?.has(column)) columns.push(`${table}.${column}`);
+  }
+  return {
+    columns: columns.sort(),
+    functions: [...iphone.functions.keys()].filter((name) => !android.text.includes(`"${name}"`)).sort(),
+    unread: android.unread,
+  };
+}
+
+/**
+ * What to say about it. Until anyone can get the Android app, how much is missing (`line`).
+ * From that day on, each missing thing by name (`failures`), and the check fails.
+ */
+export function androidReport(
+  missing: Missing,
+  isPublic: boolean,
+): { line: string | null; failures: string[] } {
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const { columns, functions, unread } = missing;
+  const lines: string[] = [];
+  if (columns.length || functions.length) lines.push(`Android doesn't yet read ${count(columns.length, "column")} or call ${count(functions.length, "function")} that the iPhone does.`);
+  if (unread.length) lines.push(`Android has ${count(unread.length, "column list")} this can't follow: ${unread.join("; ")}.`);
+  return {
+    line: lines.join(" ") || null,
+    failures: isPublic ? [...columns, ...functions.map((name) => `${name}()`), ...unread] : [],
+  };
 }

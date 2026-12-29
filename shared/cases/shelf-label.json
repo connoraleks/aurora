@@ -1,0 +1,10 @@
+{"from": "src/domain/shelf-label.ts", "cases": [
+  {"in":{"status":"reading","percent":0,"rating":7,"author":"Ana Writer"},"out":{"stars":null,"progress":"0%","text":null}},
+  {"in":{"status":"reading","percent":41.2,"rating":7,"author":"Ana Writer"},"out":{"stars":null,"progress":"41%","text":null}},
+  {"in":{"status":"reading","percent":99.6,"rating":7,"author":"Ana Writer"},"out":{"stars":null,"progress":"99%","text":null}},
+  {"in":{"status":"finished","percent":100,"rating":7,"author":"Ana Writer"},"out":{"stars":7,"progress":null,"text":null}},
+  {"in":{"status":"finished","percent":100,"rating":null,"author":"Ana Writer"},"out":{"stars":null,"progress":null,"text":"Ana Writer"}},
+  {"in":{"status":"finished","percent":100,"rating":null,"author":null},"out":{"stars":null,"progress":null,"text":""}},
+  {"in":{"status":"want_to_read","percent":0,"rating":null,"author":"Ana Writer"},"out":{"stars":null,"progress":null,"text":"Ana Writer"}},
+  {"in":{"status":"did_not_finish","percent":30,"rating":2,"author":"Ana Writer"},"out":{"stars":2,"progress":null,"text":null}}
+]}

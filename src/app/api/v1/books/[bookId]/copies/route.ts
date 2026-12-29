@@ -10,7 +10,9 @@ import { authenticateRequest } from "@/lib/supabase/request";
  * The first request for a book looks its free editions and publisher up and saves them.
  * The app hides groups marked `purchase` outside the US App Store. Newer apps send
  * `?storefront=USA` on the US store; store links carry referral codes only then, because
- * elsewhere the app hides the note that says so.
+ * elsewhere the app hides the note that says so. An app that downloads a free ebook through
+ * Project Gutenberg's catalog sends `?downloads=gutenberg`; the rest (1.3 and older, which would
+ * fetch the file without it) get a link to the book's page.
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/v1/books/[bookId]/copies">) {
   const auth = await authenticateRequest(request);
@@ -18,8 +20,10 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/books/[bo
   const { bookId } = await ctx.params;
   if (!z.uuid().safeParse(bookId).success) return NextResponse.json({ error: "bad request" }, { status: 400 });
 
-  const storefront = new URL(request.url).searchParams.get("storefront");
-  const result = await loadGetACopy(auth.supabase, bookId, storefront === "USA" ? "app_us" : "app");
+  const params = new URL(request.url).searchParams;
+  const result = await loadGetACopy(auth.supabase, bookId, params.get("storefront") === "USA" ? "app_us" : "app", {
+    catalogDownloads: params.get("downloads") === "gutenberg",
+  });
   if (!result) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json(
     { card: result.card },

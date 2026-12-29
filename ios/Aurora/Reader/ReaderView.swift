@@ -165,6 +165,8 @@ struct ReaderView: View {
         .onAppear(perform: appeared)
         .onChange(of: appTheme) { followApp() }
         .onChange(of: scenePhase) { _, phase in
+            // Not for a glance at Control Center, which only makes it inactive.
+            if phase != .inactive { model.readAlong.appIsAway(phase == .background) }
             if phase == .active {
                 // The phone's light or dark setting may have changed while the app was away.
                 followApp()

@@ -1,0 +1,29 @@
+package live.bookworms.rules
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Sentences the iPhone app has and the website doesn't share: Android says them letter for letter. */
+class IPhoneWordsTest {
+    /** Every whole sentence in quotes in [file], after [from]. */
+    private fun sentences(file: String, from: String): List<String> {
+        val repository = File(checkNotNull(System.getProperty("shared.cases"))).parentFile.parentFile
+        val text = File(repository, file).readText()
+        check(from in text) { "$file has no $from" }
+        val code = text.substringAfter(from).lines().filterNot { it.trim().startsWith("//") }.joinToString("\n")
+        return Regex("\"([A-Z0-9][^\"\\\\\n]* [^\"\\\\\n]*\\.)\"").findAll(code).map { it.groupValues[1] }.toList()
+    }
+
+    @Test
+    fun `explains a sign-in error in the iPhone app's words`() = assertEquals(
+        sentences("ios/Aurora/Auth/SignInErrors.swift", "enum SignInErrors").toSet(),
+        with(SignInWords) { setOf(OFFLINE, TOO_MANY, BAD_EMAIL, EMAIL_NOT_SENT, BAD_CODE, BAD_PASSWORD, SERVER_DOWN, CANCELED) },
+    )
+
+    @Test
+    fun `says the same about a name and username`() = assertEquals(
+        sentences("ios/Aurora/Auth/WelcomeView.swift", "enum WelcomeRules").toSet(),
+        setOf(Usernames.HINT, Usernames.problem("", "ana"), Usernames.problem("a".repeat(61), "ana"), Usernames.problem("Ana", "a")),
+    )
+}

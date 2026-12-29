@@ -79,6 +79,7 @@ struct ChatView: View {
 
     private var chat: some View {
         MessageList(model: model, perform: perform)
+            .topBar { askForAlerts }
             .bottomActionBar { foot }
             .coverBackdrop(model.conversation?.club?.book?.coverURL)
             .scrollContentBackground(.hidden)
@@ -104,6 +105,15 @@ struct ChatView: View {
                 Text("You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.")
             }
             .settingsSheet(isPresented: $showsSettings, api: api)
+    }
+
+    /// With a friend, once something has been said and while there can be more. A club's own page
+    /// asks for its chat.
+    @ViewBuilder private var askForAlerts: some View {
+        if let conversation = model.conversation, conversation.friend != nil, !model.items.isEmpty, Chat.writingNote(conversation.writing, name: model.name) == nil {
+            PushAskBanner(name: model.name)
+                .padding(.horizontal, Self.margin)
+        }
     }
 
     /// The box to write in, or why there isn't one.
@@ -171,6 +181,15 @@ private extension View {
     /// Who is in it and what the club is reading, under the chat's name where the system has a line for it.
     @ViewBuilder func chatSubtitle(_ text: String) -> some View {
         if #available(iOS 26.0, *) { navigationSubtitle(text) } else { self }
+    }
+
+    /// A line under the navigation bar that the messages start below, on the bar's own ground.
+    @ViewBuilder func topBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .top, spacing: 0) { bar().readableColumn(720) }
+        } else {
+            safeAreaInset(edge: .top, spacing: 0) { bar().readableColumn(720).background(Theme.frost).onCard() }
+        }
     }
 
     /// Messages stop at the bar: the soft edge other pages have let them show through the line

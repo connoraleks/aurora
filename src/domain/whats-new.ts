@@ -34,6 +34,8 @@ export type WhatsNewItem = {
   platforms?: WhatsNewPlatform[];
   /** Listed first when the pop-up has more highlights than it shows at once (`popupOrder`). */
   headline?: boolean;
+  /** Which feature it is about: its id in app-features.ts, or several. Every entry on iPhone needs it. */
+  feature?: string | readonly string[];
 };
 
 export type WhatsNewRelease = {

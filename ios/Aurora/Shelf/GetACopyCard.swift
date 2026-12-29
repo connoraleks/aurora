@@ -134,7 +134,7 @@ private struct GetACopyList: View {
         }
     }
 
-    /// "From Standard Ebooks. It opens in the reader on this phone.", with the name linked.
+    /// "From Project Gutenberg. It opens in the reader on this phone.", with the name linked.
     private func source(_ ebook: GetACopy.FreeEbook) -> AttributedString {
         var name = AttributedString(ebook.name)
         if let page = URL(string: ebook.pageUrl), page.scheme == "https" {
