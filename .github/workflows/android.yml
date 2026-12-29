@@ -145,9 +145,22 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: android/phone-test.sh
-      - name: Keep what the phone said
+      - name: Say what went wrong
         if: steps.tests.outcome == 'failure'
-        run: timeout 30 "$ANDROID_HOME/platform-tools/adb" logcat -d >phone-logs/phone.txt || true
+        continue-on-error: true
+        run: |
+          timeout 30 "$ANDROID_HOME/platform-tools/adb" logcat -d >phone-logs/phone.txt || true
+          results=android/phone/build/outputs
+          find $results -name 'TEST-*.xml' -exec grep -hE -A12 '<testcase|<failure' {} + | cut -c1-300 || true
+          # What was on the screen, only what is read out.
+          for screen in $(find $results -path '*additional_output*' -name '*.xml'); do
+            echo "== $screen"
+            grep -oE '(text|content-desc)="[^"]+"' "$screen" || true
+          done
+          echo "== The simulated phone"
+          tail -20 phone-logs/emulator.txt
+          echo "== Crashes"
+          grep -A25 'FATAL EXCEPTION' phone-logs/phone.txt | cut -c1-300 | tail -80 || true
       - name: Keep the pictures
         if: steps.tests.outcome != 'success'
         continue-on-error: true
