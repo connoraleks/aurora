@@ -89,18 +89,26 @@ struct StartQuestion: View {
         Text("Finish \(book.book.title) by").font(.subheadline).foregroundStyle(Theme.ink)
     }
 
-    @ViewBuilder private var finishDay: some View {
-        HStack(spacing: 8) {
-            if dated {
-                DatePicker("Finish \(book.book.title) by", selection: $day, in: days, displayedComponents: .date)
-                    .labelsHidden()
-                    .fixedSize()
-                Button("No date") { Motion.run { dated = false } }.buttonStyle(.smallPill)
-            } else {
-                Text("No date").font(.subheadline).foregroundStyle(Theme.inkMuted)
-                Button("Set a date") { Motion.run { dated = true } }.buttonStyle(.smallPill)
-                    .accessibilityLabel("Set a day to finish \(book.book.title) by")
-            }
+    /// Side by side, or one under the other where the largest text leaves no room for both.
+    private var finishDay: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { finishChoices }
+            VStack(alignment: .leading, spacing: 8) { finishChoices }
+        }
+    }
+
+    @ViewBuilder private var finishChoices: some View {
+        if dated {
+            DatePicker("Finish \(book.book.title) by", selection: $day, in: days, displayedComponents: .date)
+                .labelsHidden()
+                .fixedSize()
+                // It can't wrap: any larger and it's wider than the folded page.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            Button("No date") { Motion.run { dated = false } }.buttonStyle(.smallPill)
+        } else {
+            Text("No date").font(.subheadline).foregroundStyle(Theme.inkMuted)
+            Button("Set a date") { Motion.run { dated = true } }.buttonStyle(.smallPill)
+                .accessibilityLabel("Set a day to finish \(book.book.title) by")
         }
     }
 
