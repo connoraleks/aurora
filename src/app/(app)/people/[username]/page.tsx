@@ -42,6 +42,9 @@ import { bookcasePalettes } from "@/lib/spine-colors";
 import { PersonMenu } from "./person-menu";
 import { wholePercent } from "@/domain/progress";
 import { firstName } from "@/domain/words";
+import { NumbersTeaserRows } from "@/components/book-numbers";
+import { shelfTeaser } from "@/domain/book-numbers";
+import { dayKey } from "@/domain/days";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -85,6 +88,9 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const read = shelf.filter((e) => e.status === "finished").length;
   const achievements = page.achievements.map(describe);
   const numbers = headerNumbers(page.summary, shelf);
+  // What they read most, from the shelf this page already has: private books never reach it,
+  // and a reader who hides their reading days gets all time.
+  const teaser = canSeeShelf ? shelfTeaser(shelf, Number(dayKey(new Date(), timeZone).slice(0, 4))) : null;
   // Sections of this profile folded shut on this device (SectionFold keeps the cookie).
   const collapsed = profileFolds(parseCollapsed(cookieStore.get(PROFILE_COLLAPSED_COOKIE)?.value), person.id);
 
@@ -110,7 +116,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
       />
     ),
     prompts: <PromptsPanel prompts={space.prompts} filterProfanity={filterProfanity} />,
-    reading: (page.summary || page.goal) && (
+    reading: (page.summary || page.goal || teaser) && (
         <section aria-labelledby="reading-title">
           <Card>
             <CardBody className="flex flex-col gap-4">
@@ -129,6 +135,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                   </div>
                 )}
               </div>
+              {(page.goal || page.summary) && (
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 {page.goal && (
                   <div className="flex items-center gap-3 sm:min-w-64">
@@ -153,6 +160,14 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                   </dl>
                 )}
               </div>
+              )}
+              {teaser && (
+                <NumbersTeaserRows
+                  teaser={teaser}
+                  href={`/people/${person.username}/numbers`}
+                  whose={isMe ? { mine: true } : { mine: false, name: first }}
+                />
+              )}
             </CardBody>
           </Card>
         </section>

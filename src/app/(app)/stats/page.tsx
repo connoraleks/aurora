@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ActivityHeatmap, MonthBars, StatTile, WeekBars, streakText } from "@/components/stats";
+import { NumbersTeaserRows } from "@/components/book-numbers";
 import { DailyRings } from "@/components/daily-rings";
 import { SharePictureButton } from "@/components/share-picture";
 import { MonthWrapPicker } from "@/components/month-wrap-picker";
@@ -14,6 +15,7 @@ import { READING_PICTURES, readingPicturesFor } from "@/domain/reading-pictures"
 import { shareCardFileName } from "@/domain/share-card";
 import { describeAmount, formatCount, formatHours } from "@/domain/stats";
 import { YEAR_COLOR, yearColorTitle, yearColorYears } from "@/domain/year-color";
+import { loadBookNumbers } from "@/lib/book-numbers";
 import { loadMonthWraps } from "@/lib/share-cards";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -28,9 +30,14 @@ export default async function StatsPage() {
   if (!viewer) return null;
   const [supabase, timeZone] = await Promise.all([createClient(), getViewerTimeZone()]);
   // The months for the monthly wrap load beside the stats; without them the page still shows.
-  const [stats, wraps] = await Promise.all([
+  // So do your books in numbers: its card is a way in, so it is left out if that read fails.
+  const [stats, wraps, numbers] = await Promise.all([
     loadReadingStats(supabase, viewer.id, timeZone),
     loadMonthWraps(supabase, viewer.id, timeZone).catch(() => []),
+    loadBookNumbers(supabase, viewer.id, viewer.id, null, timeZone).catch((error) => {
+      console.warn("book numbers failed", error);
+      return null;
+    }),
   ]);
   const { year, streaks } = stats;
 
@@ -187,6 +194,18 @@ export default async function StatsPage() {
                 />
               ))}
               {wraps.length > 0 && <MonthWrapPicker months={wraps} today={stats.today} timeZone={timeZone} />}
+            </CardBody>
+          </Card>
+        )}
+
+        {numbers?.teaser && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Your books in numbers</CardTitle>
+              <span className="text-sm text-ink-muted">By rating, genre, author, decade and length</span>
+            </CardHeader>
+            <CardBody>
+              <NumbersTeaserRows teaser={numbers.teaser} href="/stats/numbers" whose={{ mine: true }} />
             </CardBody>
           </Card>
         )}

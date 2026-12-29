@@ -664,7 +664,7 @@ extension ActivityRow where Below == EmptyView {
 /// Your own reading pages, which any stack can push. Always open them with a link to one of
 /// these: a screen pushed directly (`NavigationLink { … }`) leaves the stack's path behind, and
 /// links on it, like a club's goal on Goals, then do nothing or open underneath. (Your reading history is one
-/// more, with a day to open on: `HistoryRoute`.)
+/// more, with a day to open on: `HistoryRoute`; your books in numbers, or a friend's, another: `NumbersRoute`.)
 enum ReadingRoute: String, Hashable, Codable { case stats, goals }
 
 extension View {
@@ -720,6 +720,12 @@ extension View {
         }
         .navigationDestination(for: HistoryRoute.self) { route in
             HistoryView(api: api, startDay: route.day)
+        }
+        .navigationDestination(for: NumbersRoute.self) { route in
+            BookNumbersView(api: api, route: route)
+        }
+        .navigationDestination(for: NumbersBooksRoute.self) { route in
+            NumbersBooksView(api: api, route: route)
         }
         .navigationDestination(for: ChatRoute.self) { route in
             // A link from one chat to another starts afresh instead of keeping the first one's words.
