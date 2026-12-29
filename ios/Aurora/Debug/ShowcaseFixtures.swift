@@ -477,7 +477,8 @@ enum ShowcaseFixtures {
                 ] as [String: Any]
             }
         }
-        // `-showcaseHome sociable,winner`: voting closed an hour ago, and what won is up next.
+        // `-showcaseHome sociable,winner`: voting closed an hour ago, and what won is up next
+        // (with `clubadmin`, to start it).
         if Showcase.homeState.contains("winner"), var closed = t["book_rounds"]?.first {
             closed.merge(["status": "closed", "winner_book_id": s(ember), "closed_at": ago(minutes: 60)]) { _, new in new }
             t["book_rounds"] = [closed]
@@ -1747,6 +1748,16 @@ enum ShowcaseFixtures {
     /// invited`: a club invite waits.
     static func answer(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> Any? {
         switch name {
+        // The club's next book starts, and the one it was reading ends.
+        case "start_club_book":
+            let next = (params["p_club_book"] as? String)?.lowercased()
+            store["club_books"] = (store["club_books"] ?? []).map { row in
+                if row["id"] as? String == next {
+                    return row.merging(["status": "current", "started_at": ago(minutes: 0), "finish_by": params["p_finish_by"] ?? NSNull()]) { $1 }
+                }
+                return row["status"] as? String == "current" ? row.merging(["status": "finished"]) { $1 } : row
+            }
+            return NSNull()
         // Shelves worth sharing (ShowcaseShelves).
         case "shelf_page", "shelf_feed", "add_shelf_to_list", "save_shelf_copy", "decide_shelf_suggestion", "reorder_collection_books":
             return sharedShelves(name, params: params, store: &store)
@@ -1854,6 +1865,12 @@ enum ShowcaseFixtures {
             "ballots": inside("round_ballots"),
             "nominations": inside("round_nominations").filter { $0["nominated_by"] as? String == s(me) },
         ]) { _, new in new }
+    }
+
+    /// A round with every book that was in it, as the club page asks for the last one.
+    static func withNominations(_ round: [String: Any], store: [String: [[String: Any]]]) -> [String: Any] {
+        let books = (store["round_nominations"] ?? []).filter { ($0["round_id"] as? String)?.lowercased() == (round["id"] as? String)?.lowercased() }
+        return round.merging(["nominations": books.map { ["id": $0["id"] ?? NSNull()] }]) { $1 }
     }
 
     /// start_, pause_ and resume_reading_timer, on the one row of `reading_timers`.

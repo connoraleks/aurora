@@ -235,6 +235,12 @@ enum ShowcaseDriver {
             return [.wait(2.5), .tap("Step 1, Nominate"), .wait(1.5)]
         case "vote-mine":
             return [.wait(2.5), .tap("Step 2, Vote"), .wait(1.5)]
+        // What won, started by an admin (`-showcaseHome sociable,winner,clubadmin`), from `club-vote`
+        // or `club`; then what the page says once it is.
+        case "winner-start":
+            return [.wait(3), .tap("Start Ember Season"), .wait(1.5)]
+        case "winner-started":
+            return [.wait(3), .tap("Start Ember Season"), .wait(1.5), .tap("Start Ember Season"), .wait(2.5)]
         case "club-discussion":
             return [.wait(2), .tap("Discussion…"), .wait(2.5)]
         case "club-discussion-book":

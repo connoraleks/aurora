@@ -29,6 +29,8 @@ struct ClubView: View {
     @State private var superlatives = ClubSuperlatives.none
     @State private var polls: [Poll] = []
     @State private var openRound: ClubHub.Round?
+    /// What the last vote picked: on the room's card while it waits in Up next.
+    @State private var pick: LastPick?
     @State private var pastBooks: [ClubBook] = []
     /// Unread comments and replies per club book (what keeps the Clubs badge lit).
     @State private var unread: [UUID: Int] = [:]
@@ -79,6 +81,7 @@ struct ClubView: View {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
+        .showsStartQuestion()
         .clubPage(club.flatMap { ClubRoom.theme($0.look) }, cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
@@ -154,21 +157,22 @@ struct ClubView: View {
     private func roomCard(_ club: AuroraAPI.ClubDetail) -> some View {
         let mine = club.current.flatMap { shelf.entry(bookId: $0.bookId) }
         return ClubRoomCard(
-            club: club, look: roomLook, room: room, quests: quests, finished: pastBooks, progress: progress, unread: unread, me: me,
+            api: api, club: club, look: roomLook, room: room, quests: quests, finished: pastBooks, progress: progress, unread: unread, me: me,
             // Your place says so too, before your library has loaded.
             isReading: mine != nil || progress.contains { $0.userId == me && $0.status != "want_to_read" },
+            waiting: club.upNext.first { $0.bookId == pick?.winnerBookId }.map { ($0, pick?.nominations.count ?? 0) },
+            onStarted: {
+                // The page is lit by the new book, or by nothing until its cover is here.
+                backdrop = nil
+                await load()
+            },
             onChoose: { choosingBook = true },
             onDate: { datingBook = $0 },
             onRead: {
                 if let mine {
                     logging = mine
                 } else if let current = club.current {
-                    act {
-                        await shelf.refresh()
-                        if let entry = shelf.entry(bookId: current.bookId) { logging = entry; return }
-                        try await api.shelve(bookId: current.bookId, via: .club)
-                        await shelf.refresh()
-                    }
+                    act { logging = try await shelf.takeUp(current.bookId, api: api) }
                 }
             },
             onDecorate: { (decorating, showsSettings) = (true, true) },
@@ -249,6 +253,7 @@ struct ClubView: View {
             async let roomLookTask: RoomLook = api.roomLook(clubId)
             async let questsTask: [QuestRow] = api.clubQuests(clubId: clubId)
             async let pastTask: [ClubBook] = api.finishedClubBooks(clubId: clubId)
+            async let pickTask: LastPick? = api.lastPick(clubId: clubId)
             guard let detail = try await api.club(clubId) else {
                 // Left or deleted from somewhere else (its People page): close, as settings does.
                 if club != nil { dismiss() }
@@ -258,7 +263,8 @@ struct ClubView: View {
             }
             let (newRoom, newLook) = await (roomTask, roomLookTask)
             let (newQuests, newPast) = await ((try? questsTask) ?? [], (try? pastTask) ?? [])
-            (room, roomLook, quests, pastBooks, club) = (newRoom, newLook, newQuests, newPast, detail)
+            let newPick = (try? await pickTask) ?? nil
+            (room, roomLook, quests, pastBooks, pick, club) = (newRoom, newLook, newQuests, newPast, newPick, detail)
             if opensInvites, !openedInvites, detail.myRole.isAdmin {
                 openedInvites = true
                 showsInvites = true

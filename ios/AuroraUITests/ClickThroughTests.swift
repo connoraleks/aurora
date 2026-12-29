@@ -1293,10 +1293,45 @@ final class ClickThroughTests: XCTestCase {
         let start = app.buttons["Start reading it now"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         start.tap()
-        XCTAssertTrue(text("The Lantern Keeper ends for everyone").waitForExistence(timeout: 20), "it doesn't ask first")
+        let asks = text("The Lantern Keeper moves to the club's finished books")
+        XCTAssertTrue(asks.waitForExistence(timeout: 20), "it doesn't ask first")
         keepPicture("club-start-asks")
-        app.buttons["Start"].firstMatch.tap()
-        XCTAssertTrue(text("The Lantern Keeper ends for everyone").waitForNonExistence(timeout: 20))
+        let yes = app.buttons["Start A Map of Quiet Rivers"].firstMatch
+        reach(yes)
+        yes.tap()
+        XCTAssertTrue(asks.waitForNonExistence(timeout: 20))
+        // Its label goes on to say how many comments are new.
+        let discussion = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Discussion for The Lantern Keeper")).firstMatch
+        XCTAssertTrue(discussion.waitForExistence(timeout: 20), "the last book isn't finished")
+    }
+
+    /// What won waits until an admin starts it, on the Winner step or the club's page.
+    func testStartTheVotesWinner() {
+        open("club", ["-showcaseHome", "clubadmin,winner"])
+        let start = app.buttons["Start Ember Season"].firstMatch
+        reach(start)
+        XCTAssertTrue(text("Ember Season won the vote").exists)
+        start.tap()
+        let asks = text("Start Ember Season now?")
+        XCTAssertTrue(asks.waitForExistence(timeout: 20), "it doesn't ask first")
+        let notYet = app.buttons["Not yet"].firstMatch
+        reach(notYet)
+        notYet.tap()
+        XCTAssertTrue(asks.waitForNonExistence(timeout: 20))
+
+        open("club-vote", ["-showcaseHome", "clubadmin,winner"])
+        reach(start)
+        XCTAssertTrue(text("You're still reading The Lantern Keeper").exists)
+        start.tap()
+        XCTAssertTrue(asks.waitForExistence(timeout: 20))
+        reach(app.buttons["No date"].firstMatch)
+        app.buttons["No date"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Set a day to finish Ember Season by"].firstMatch.waitForExistence(timeout: 20))
+        keepPicture("vote-start-asks")
+        reach(start)
+        start.tap()
+        XCTAssertTrue(text("You're all reading Ember Season").waitForExistence(timeout: 20), "it didn't start")
+        XCTAssertTrue(text("Started today.").exists)
     }
 
     /// The room's shelf: another board, saved, and still there when settings open again.

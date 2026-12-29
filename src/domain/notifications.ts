@@ -463,7 +463,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         : d.status === "current"
           ? `${club} is now reading ${book}`
           : `${club} added ${book} to its reading list`;
-      return { title, body: null, href: discussionPath };
+      return { title, body: d.status === "current" && d.finish_by ? `Finish by ${longDay(d.finish_by)}` : null, href: discussionPath };
     }
     case "member_joined": {
       const who = people(d);

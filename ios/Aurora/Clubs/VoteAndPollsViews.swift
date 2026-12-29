@@ -7,6 +7,8 @@ struct VoteView: View {
     let api: AuroraAPI
     let clubId: UUID
     @State private var club: AuroraAPI.ClubDetail?
+    /// Everyone's place in the book the club is reading, while the winner is news.
+    @State private var progress: [MemberProgress] = []
     @State private var open: RoundDetail?
     @State private var last: RoundDetail?
     @State private var me: UUID?
@@ -46,8 +48,12 @@ struct VoteView: View {
 
     private var isAdmin: Bool { club?.myRole.isAdmin == true }
     private var voters: [BookVote.Member] { club?.members.map(\.voter) ?? [] }
-    /// What won is news for a week, unless the next round is already open.
-    private var winnerLeads: Bool { loaded && open == nil && last?.round.winnerBookId != nil && BookVote.justClosed(last?.round.closedAt) }
+    /// What won is news for a week and until it's started, unless the next round is already open.
+    private var winnerLeads: Bool { loaded && open == nil && isNews(last, in: club) }
+    private func isNews(_ last: RoundDetail?, in club: AuroraAPI.ClubDetail?) -> Bool {
+        guard let last, let winner = last.round.winnerBookId else { return false }
+        return BookVote.winnerIsNews(last.round.closedAt, place: club?.books.first { $0.bookId == winner }?.status)
+    }
 
     /// The page, with everything it asks before it does.
     var body: some View {
@@ -81,7 +87,9 @@ struct VoteView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Nominate, rank, and let the count decide.").font(.subheadline).foregroundStyle(Theme.inkMuted)
-                    if let last, winnerLeads { LastRound(detail: last, club: club, isNew: true) }
+                    if let last, let club, winnerLeads {
+                        NewWinner(api: api, detail: last, club: club, progress: progress, me: me) { await load() }.boxed()
+                    }
                     if let open {
                         openRound(open).id(open.round.id)
                         PushAskCard(place: .vote)
@@ -91,7 +99,7 @@ struct VoteView: View {
                     } else {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                     }
-                    if let last, !winnerLeads { LastRound(detail: last, club: club, isNew: false) }
+                    if let last, !winnerLeads { LastRound(detail: last, club: club) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
@@ -102,6 +110,7 @@ struct VoteView: View {
                 if let open { Motion.run { proxy.scrollTo(open.round.id, anchor: .top) } }
             }
         }
+        .showsStartQuestion()
         .onChange(of: open?.round.status) {
             looking = nil
             changing = false
@@ -385,7 +394,13 @@ struct VoteView: View {
             // Until voting opens there are books to choose, loaded beside the last result.
             if running?.status != "voting" { await loadWishlists() }
             let (current, previous) = try await (currentTask, previousTask)
+            let newClub = (try? await clubTask) ?? club
+            var newProgress: [MemberProgress] = []
+            if let newClub, let reading = newClub.current, current == nil, isNews(previous, in: newClub) {
+                newProgress = (try? await api.membersProgress(bookId: reading.bookId, userIds: newClub.members.map(\.userId))) ?? []
+            }
             let show = {
+                (club, progress) = (newClub, newProgress)
                 open = current
                 last = previous
                 if let current, current.round.status == "voting" { showBallot(current) }
@@ -393,9 +408,9 @@ struct VoteView: View {
             // The page opens as it is; what changes on it after that moves there.
             if loaded { Motion.run(show) } else { show() }
         } catch {
+            club = (try? await clubTask) ?? club
             if !loaded { self.error = "Couldn't load the vote. Pull to try again." }
         }
-        club = (try? await clubTask) ?? club
         showing = await showingTask
         loaded = true
     }
@@ -501,40 +516,53 @@ private struct VotedBefore: View {
     }
 }
 
-/// The round that ended last: what won, how, and where it went. While it's news it's the last of
-/// the three steps, and the other two can be looked back at.
+/// The round that ended last, while it's news: the last of the three steps, with what the club
+/// does next (VoteWinner), and the other two to look back at.
+private struct NewWinner: View {
+    let api: AuroraAPI
+    let detail: RoundDetail
+    let club: AuroraAPI.ClubDetail
+    let progress: [MemberProgress]
+    let me: UUID?
+    let onChange: () async -> Void
+    @State private var looking: Int?
+
+    var body: some View {
+        let steps = AnyView(VoteSteps(status: "closed", looking: $looking))
+        if let chosen = detail.nominations.first(where: { $0.bookId == detail.round.winnerBookId }) {
+            if looking == 0 {
+                NominatedBefore(detail: detail, steps: steps)
+            } else if looking == 1 {
+                VotedBefore(detail: detail, steps: steps)
+            } else {
+                VoteWinner(api: api, detail: detail, chosen: chosen, club: club, progress: progress, me: me, steps: steps, onChange: onChange)
+            }
+        }
+    }
+}
+
+/// The round that ended last: what won, how, and where it went.
 private struct LastRound: View {
     let detail: RoundDetail
     let club: AuroraAPI.ClubDetail?
-    let isNew: Bool
-    @State private var looking: Int?
 
     var body: some View {
         let round = detail.round
         let ballots = detail.results.first?.ballots ?? 0
-        let steps = AnyView(VoteSteps(status: "closed", looking: $looking))
         if let chosen = detail.nominations.first(where: { $0.bookId == round.winnerBookId }) {
-            if isNew, looking == 0 {
-                NominatedBefore(detail: detail, steps: steps)
-            } else if isNew, looking == 1 {
-                VotedBefore(detail: detail, steps: steps)
-            } else {
-                let line = BookVote.winnerLine(ballots: ballots, nominations: detail.nominations.count, place: club?.books.first { $0.bookId == chosen.bookId }?.status)
-                SectionCard(
-                    title: !isNew ? "Last round: \(round.title)" : ballots > 0 ? "\(chosen.book.title) won" : "\(chosen.book.title) is next",
-                    subtitle: isNew ? "\(round.title). \(line)" : line,
-                    above: isNew ? steps : nil
-                ) {
-                    if ballots > 0 {
-                        RoundResults(detail: detail)
-                    } else {
-                        HStack(spacing: 12) {
-                            BookCoverLink(bookId: chosen.bookId, book: chosen.book, width: 40)
-                            BookPageLink(bookId: chosen.bookId) {
-                                Text(chosen.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                                    .lineLimit(2).multilineTextAlignment(.leading)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
+            SectionCard(
+                title: "Last round: \(round.title)",
+                subtitle: BookVote.winnerLine(ballots: ballots, nominations: detail.nominations.count, place: club?.books.first { $0.bookId == chosen.bookId }?.status)
+            ) {
+                if ballots > 0 {
+                    RoundResults(detail: detail)
+                } else {
+                    HStack(spacing: 12) {
+                        BookCoverLink(bookId: chosen.bookId, book: chosen.book, width: 40)
+                        BookPageLink(bookId: chosen.bookId) {
+                            Text(chosen.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                .lineLimit(2).multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
@@ -547,8 +575,10 @@ private struct LastRound: View {
     }
 }
 
-private struct RoundResults: View {
+/// How the count went. `named` when the winner is already over it, so its row needn't say so.
+struct RoundResults: View {
     let detail: RoundDetail
+    var named = false
 
     var body: some View {
         let byId = Dictionary(detail.nominations.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -570,8 +600,8 @@ private struct RoundResults: View {
                                         .lineLimit(2).multilineTextAlignment(.leading)
                                     AuroraProgressBar(fraction: r.points / top, height: 5)
                                     HStack(spacing: 6) {
-                                        if i == 0 { TagBadge(text: "Winner", accent: true) }
-                                        Text("\(Int(r.points)) pts · \(r.firstPlace) first")
+                                        if i == 0, !named { TagBadge(text: "Winner", accent: true) }
+                                        Text(BookVote.pointsLine(Int(r.points), firsts: r.firstPlace))
                                             .font(.caption2.monospacedDigit()).foregroundStyle(Theme.inkMuted)
                                     }
                                 }

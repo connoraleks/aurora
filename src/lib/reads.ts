@@ -169,6 +169,9 @@ export const ROUND_COLUMNS = "id, club_id, title, status, nominations_per_member
 /** The Vote tile's read of the open round: its step, your ballot (the database shows you no other) and, narrowed to yours by the query, the nominations. */
 export const ROUND_TURN_COLUMNS = "status, ballots:round_ballots(user_id), nominations:round_nominations(from_overlap)";
 
+/** What the club's last vote picked, and how many books were in it: the winner on the club page while it waits. */
+export const ROUND_PICK_COLUMNS = "winner_book_id, nominations:round_nominations(id)";
+
 /** A round that is open for votes, with its club's name: the nudge in Discover. */
 export const OPEN_ROUND_COLUMNS = "id, club_id, title, club:clubs!inner(name)";
 

@@ -14,6 +14,14 @@ describe("describeNotification", () => {
     expect(describeNotification({ ...base, club_id: null, kind: "finish_behind", data }).title).toBe("You're a little behind in Kite Season");
     expect(describeNotification({ ...base, club_id: null, kind: "finish_behind", data: { ...data, started: false } }).title).toBe("Time to start Kite Season");
   });
+  it("a club's book says when to finish it by once it starts", () => {
+    const data = { club_name: "Inklings", book_id: "b1", club_book_id: "cb1", book_title: "Dune", from_vote: false, finish_by: "2027-01-31" };
+    expect(describeNotification({ ...base, kind: "club_read", data: { ...data, status: "current" } })).toMatchObject({
+      title: "Inklings is now reading Dune",
+      body: "Finish by January 31",
+    });
+    expect(describeNotification({ ...base, kind: "club_read", data: { ...data, status: "upcoming" } }).body).toBeNull();
+  });
   it("describes replies and cheers on a review, and a friend's new review", () => {
     const base = { club_id: null, subject_id: "ub1" };
     const data = { actor_name: "Sam", actor_ids: ["sam"], user_book_id: "ub1", book_title: "Piranesi", part: "review", reviewer_id: "maya", reviewer_name: "Maya", snippet: "Same here" };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/error-text";
 
@@ -18,6 +18,9 @@ export function AskFirst({
   action,
   fields,
   onCancel,
+  cancelLabel = "Cancel",
+  big = false,
+  children,
 }: {
   question: string;
   detail?: string;
@@ -27,7 +30,13 @@ export function AskFirst({
   /** The hidden inputs the action reads. */
   fields: Record<string, string>;
   onCancel: () => void;
+  cancelLabel?: string;
+  /** For a page's one big step: the question is a heading and the buttons are full size. */
+  big?: boolean;
+  /** Something to choose before saying yes, over the buttons. Its inputs go to the action too. */
+  children?: ReactNode;
 }) {
+  const size = big ? "md" : "sm";
   const box = useRef<HTMLDivElement>(null);
   const [problem, submit] = useActionState(async (_before: string | null, form: FormData) => {
     const result = await action(form);
@@ -48,19 +57,27 @@ export function AskFirst({
       onKeyDown={(e) => e.key === "Escape" && onCancel()}
       className="flex basis-full animate-settle-in scroll-mt-24 scroll-mb-28 flex-col gap-3 rounded-xl border border-line bg-surface-sunken p-4 sm:scroll-mb-6"
     >
-      <p className="text-sm text-ink-muted">
-        <span className="font-medium text-ink">{question}</span>
-        {detail && ` ${detail}`}
-      </p>
+      {big ? (
+        <>
+          <p className="font-display text-xl font-semibold tracking-tight text-ink">{question}</p>
+          {detail && <p className="text-sm text-ink-muted">{detail}</p>}
+        </>
+      ) : (
+        <p className="text-sm text-ink-muted">
+          <span className="font-medium text-ink">{question}</span>
+          {detail && ` ${detail}`}
+        </p>
+      )}
       <form action={submit} className="flex flex-wrap items-center gap-2">
+        {children && <div className="flex basis-full flex-col gap-3 pb-1">{children}</div>}
         {Object.entries(fields).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
-        <Button type="submit" size="sm" variant={danger ? "danger" : "primary"}>
+        <Button type="submit" size={size} variant={danger ? "danger" : "primary"}>
           {confirmLabel}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
+        <Button size={size} variant="ghost" onClick={onCancel}>
+          {cancelLabel}
         </Button>
       </form>
       {problem && <ErrorText>{problem}</ErrorText>}
