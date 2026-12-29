@@ -131,6 +131,8 @@ struct ClubView: View {
             VStack(alignment: .leading, spacing: 16) {
                 roomCard(club).boxed()
                 if let next = club.meetings.first { nextMeeting(next, club: club).boxed() }
+                // Where joining a club leads.
+                PushAskCard(place: .club).boxed()
             }
         } trailing: {
             VStack(alignment: .leading, spacing: 16) {

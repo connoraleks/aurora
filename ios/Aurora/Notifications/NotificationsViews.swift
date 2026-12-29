@@ -245,26 +245,44 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
     }
 }
 
-/// Asks once, in context, before the system prompt.
-struct PushPromptCard: View {
-    @AppStorage("aurora.push.promptDismissed") private var dismissed = false
+/// Asks in context, before the system prompt, which iOS shows only once. When and where: PushAsk.
+struct PushAskCard: View {
+    let place: PushAsk.Place
+    /// Home, for someone with friends but no club yet.
+    var friendsOnly = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private var push = PushRegistration.shared
 
+    init(place: PushAsk.Place, friendsOnly: Bool = false) {
+        self.place = place
+        self.friendsOnly = friendsOnly
+    }
+
+    private var title: String { friendsOnly ? "Know when a friend writes" : "Know when your club votes or posts" }
+
+    private var detail: String {
+        // What an alert is for, and no more than is so: a club's chat sends one until it's opened.
+        (friendsOnly ? "Messages and friend requests." : "Votes, meetings, replies, and the first new message in the chat.")
+            + " You can choose which in Settings."
+    }
+
     var body: some View {
-        if !dismissed && push.status == .notDetermined {
+        if push.asks(at: place) {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Hear about replies, meetings and friend requests", systemImage: "bell.badge")
+                Label(title, systemImage: "bell.badge")
                     .font(.headline)
                     .foregroundStyle(Theme.ink)
-                Text("Club posts never include anything past where you are.")
+                Text(detail)
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
                 // At the largest text sizes the two pills side by side squeeze into circles and cut the label.
                 AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout())) {
-                    Button("Turn on notifications") { Task { await push.request() } }
+                    // Short, so it's whole beside "Don't ask again" on the folded Duo.
+                    Button("Turn on") { Task { await push.request() } }
                         .buttonStyle(PillButtonStyle(fullWidth: typeSize.isAccessibilitySize))
-                    Button("Not now") { Motion.run { dismissed = true } }
+                        .accessibilityLabel("Turn on notifications")
+                    // The second time is the last, and its way out says so.
+                    Button(push.asksForTheLastTime ? "Don't ask again" : "Not now") { Motion.run { push.notNow() } }
                         .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: typeSize.isAccessibilitySize))
                 }
             }
@@ -272,6 +290,50 @@ struct PushPromptCard: View {
             // hug its text, so on a wide screen it was narrower than the card below.
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel()
+            .onceOnScreen { push.seen(at: place) }
+        }
+    }
+}
+
+/// The same question in a conversation with a friend, as one slim line at its top. It takes room of
+/// its own there: the messages start under it, and the box you write in is at the other end.
+struct PushAskBanner: View {
+    let name: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var push = PushRegistration.shared
+
+    init(name: String) { self.name = name }
+
+    var body: some View {
+        if push.asks(at: .chat) {
+            // The words over the button at the largest text sizes, where one line has no room for both.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 10) {
+                layout {
+                    Label("Know when \(Words.firstName(name)) writes", systemImage: "bell.badge")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Theme.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Turn on") { Task { await push.request() } }
+                        .buttonStyle(.smallPill)
+                        .accessibilityLabel("Turn on notifications")
+                }
+                CardCloseButton(label: push.asksForTheLastTime ? "Don't ask again" : "Not now") { Motion.run { push.notNow() } }
+            }
+            .padding(.vertical, 8)
+            .onAppear { push.seen(at: .chat) }
+        }
+    }
+}
+
+private extension View {
+    /// Runs when half of this is in view, not when the page it's far down on is built, so a card
+    /// nobody scrolled to isn't counted as one they left alone. iOS 17 can't tell the two apart.
+    @ViewBuilder func onceOnScreen(_ action: @escaping () -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            onScrollVisibilityChange(threshold: 0.5) { if $0 { action() } }
+        } else {
+            onAppear(perform: action)
         }
     }
 }
