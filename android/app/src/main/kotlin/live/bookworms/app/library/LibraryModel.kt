@@ -76,14 +76,18 @@ class LibraryModel(
             }
             launch { shelf.books.collect { rows -> asked.update { it.copy(rows = rows) } } }
             launch { tags.index.collect { index -> asked.update { it.copy(tags = index) } } }
-            launch { mine.collect { shelves -> asked.update { it.copy(shelves = shelves) } } }
+            launch {
+                mine.collect { shelves ->
+                    // One that isn't yours anymore closes. A new one may be asked for before it's here.
+                    asked.update { it.copy(shelves = shelves, shelf = it.shelf?.takeIf { id -> shelves == null || shelves.any { shelf -> shelf.id == id } }) }
+                }
+            }
             val layouter = Layouter()
             asked.collect { all ->
                 val view = all.rows?.let { rows -> withContext(aside) { layouter.view(all, rows) } }
                 now.value = view
                 // No book has that tag anymore, and it doesn't come back with the next one that does.
                 if (view != null && all.tags != null && all.tag != null && view.tag == null) tag(null)
-                if (view != null && all.shelves != null && all.shelf != null && view.shelf == null) openShelf(null)
             }
         }
     }
@@ -121,6 +125,9 @@ class LibraryModel(
 
     /** One of your own shelves alone, or your whole library again. */
     fun openShelf(id: String?) = asked.update { it.copy(shelf = id) }
+
+    /** The one that was open before, unless you went on to another. */
+    fun reopenShelf(id: String) = asked.update { if (it.shelf == null) it.copy(shelf = id) else it }
 
     /** Every book of yours with this tag, and nothing else in the way. */
     fun openTag(tag: String) {

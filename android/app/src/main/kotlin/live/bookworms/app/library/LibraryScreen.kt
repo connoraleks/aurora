@@ -54,11 +54,11 @@ import live.bookworms.app.shell.Tab.Search
  * [import] to bringing books in from another app. [checks] of those wait for you to look at. [toTop]
  * goes up with each tap on the open tab, which brings the page back to its top.
  *
- * [model] knows how your books came, and [library] how they stand. [adding] brings in the ones your series still miss.
+ * [model] knows how your books came, [library] how they stand, and [mine] the shelves you made. [adding] brings in the ones your series still miss.
  */
 @Composable
 fun LibraryScreen(
-    model: ShelfModel, library: LibraryModel, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
+    model: ShelfModel, library: LibraryModel, mine: MyShelves, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
     discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, open: (bookId: String) -> Unit,
 ) {
     // Each half keeps its place while the other one shows.
@@ -74,6 +74,8 @@ fun LibraryScreen(
 
     val words by library.words.collectAsStateWithLifecycle()
     var options by rememberSaveable { mutableStateOf(false) }
+    var task by rememberSaveable { mutableStateOf<ShelfTask?>(null) }
+    BackHandler(view?.shelf != null) { library.openShelf(null) }
     BackHandler(words != null, library::closeSearch)
     BackHandler(picking, library::done)
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
@@ -116,10 +118,11 @@ fun LibraryScreen(
                         }
                     }
                     state is ShelfState.Books && now != null -> {
-                        line("tools") { Tools(now, words, library, { options = true }) { if (now.sections.isEmpty()) find(now.query) } }
+                        line("tools") { Tools(now, words, library, { options = true }, { task = it }) { if (now.sections.isEmpty()) find(now.query) } }
                         state.old?.let { old -> line("old") { OutOfDate(old, Modifier.padding(top = 6.dp)) } }
                         line("note") { Narrowing(now, library) }
-                        if (now.sections.isEmpty() && now.narrowed) line("nothing") { NothingMatches(now, find) }
+                        now.shelf?.let { shelf -> line("about") { Box(Modifier.padding(top = 10.dp, bottom = 10.dp)) { shelf.description?.let { Hint(it) } } } }
+                        if (now.sections.isEmpty() && (now.narrowed || now.shelf != null)) line("nothing") { NothingMatches(now, find) }
                         now.genreNote?.let { words -> line("genres") { Hint(words, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) } }
                         shelves(now, library::fold, moves, library::pick, open)
                     }
@@ -130,6 +133,7 @@ fun LibraryScreen(
     }
     val now = view
     if (options && now != null) LibraryOptions(now, library) { options = false }
+    if (now != null) ShelfTasks(task, now, library, mine) { task = null }
     problem?.let { Problem(it) { problem = null } }
 }
 

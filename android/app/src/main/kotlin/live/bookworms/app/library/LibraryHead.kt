@@ -51,6 +51,8 @@ import live.bookworms.app.shell.PageTitle
 import live.bookworms.app.shell.Tab.Search
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.Comics
+import live.bookworms.rules.OwnShelves
+import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.Words
 
 /** The Library's name, the way to add to it, and its two halves. None of it is for now while you're [picking] books. */
@@ -77,34 +79,31 @@ internal fun ToCheck(count: Int, open: () -> Unit) {
     }
 }
 
-/** How many books you have, or the search box in its place while there are [words], and the options. */
+/** Which shelf is open and how many books it holds, or the search box in its place while there are [words], and the options. */
 @Composable
-internal fun Tools(now: LibraryView, words: String?, model: LibraryModel, options: () -> Unit, submit: () -> Unit) {
+internal fun Tools(now: LibraryView, words: String?, model: LibraryModel, options: () -> Unit, shelf: (ShelfTask) -> Unit, submit: () -> Unit) {
     // Ready to type once you open it, and not when it only comes back.
     var opened by remember { mutableStateOf(false) }
     Row(Modifier.padding(top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (words == null) {
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                Text("All books", style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
-                Text(Words.counted(now.total, "book"), color = Theme.colors.inkMuted, style = Theme.footnote)
-            }
+            ShelfMenu(now, model::openShelf, shelf, Modifier.weight(1f))
             RoundButton(R.drawable.tab_search, "Search your library", {
                 opened = true
                 model.search("")
             })
         } else {
-            SearchBox(words, model::search, focused = opened, { opened = false }, submit, Modifier.weight(1f))
+            SearchBox(words, now.shelf?.name?.let { "Search $it" } ?: "Search your books", model::search, focused = opened, { opened = false }, submit, Modifier.weight(1f))
             RoundButton(R.drawable.close, "Close search", model::closeSearch)
         }
         val filter = now.filterName
         RoundButton(
-            R.drawable.tune, "Filter and view", options, value = listOfNotNull(filter?.let { "Showing $it" }, "${now.layout.label}, grouped by ${now.arrangement.by.label.lowercase()}").joinToString(". "), filled = filter != null,
+            R.drawable.tune, "Filter and view", options, value = listOfNotNull(filter?.let { "Showing $it" }, "${now.layout.label}, ${now.shelf?.order?.label?.lowercase() ?: "grouped by ${now.arrangement.by.label.lowercase()}"}").joinToString(". "), filled = filter != null,
         )
     }
 }
 
 @Composable
-private fun SearchBox(words: String, search: (String) -> Unit, focused: Boolean, began: () -> Unit, submit: () -> Unit, modifier: Modifier) {
+private fun SearchBox(words: String, label: String, search: (String) -> Unit, focused: Boolean, began: () -> Unit, submit: () -> Unit, modifier: Modifier) {
     val text = rememberTextFieldState(words)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -112,7 +111,7 @@ private fun SearchBox(words: String, search: (String) -> Unit, focused: Boolean,
         began()
     }
     GlassField(
-        text, "Search your books", Modifier.focusRequester(focus), name = "Search your books by title, author or series",
+        text, label, Modifier.focusRequester(focus), name = "$label by title, author or series",
         keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
         onChange = { search(text.text.toString()) }, onSubmit = submit,
         end = {
@@ -131,9 +130,11 @@ private fun SearchBox(words: String, search: (String) -> Unit, focused: Boolean,
 @Composable
 internal fun Narrowing(now: LibraryView, model: LibraryModel) {
     val offer = now.offer
+    val order = now.shelf?.order?.note?.takeIf { now.total > 1 }
     when {
         now.narrowed -> Way(now.note, "Clear", model::clear)
         offer != null -> Way(offer.why, offer.button) { model.arrange(offer.arrangement) }
+        order != null -> Way(order, OwnShelves.USE_MINE) { model.sortShelf(ShelfOrder.Mine) }
     }
 }
 
@@ -146,9 +147,11 @@ private fun Way(words: String, button: String, back: () -> Unit) = FlowRow(Modif
 /** None of your books are what you asked for. */
 @Composable
 internal fun NothingMatches(now: LibraryView, find: (String) -> Unit) = Box(Modifier.padding(top = 10.dp)) {
-    if (now.query.isEmpty() && now.status == null && now.tag == null) {
+    if (now.shelf != null && now.total == 0) {
+        EmptyNote("No books on this shelf yet.")
+    } else if (now.shelf == null && now.query.isEmpty() && now.status == null && now.tag == null) {
         EmptyNote("No ${if (now.kind == BookKind.Comics) "comics" else "books"} here yet.")
     } else {
-        EmptyNote("Nothing in your library matches.", "Try clearing the filter.".takeIf { now.filterName != null }, now.query.ifEmpty { null }?.let { words -> { PillButton("Search everything for “$words”", { find(words) }, kind = PillKind.Secondary) } })
+        EmptyNote("Nothing ${if (now.shelf == null) "in your library" else "on this shelf"} matches.", "Try clearing the filter.".takeIf { now.filterName != null }, now.query.ifEmpty { null }?.let { words -> { PillButton("Search everything for “$words”", { find(words) }, kind = PillKind.Secondary) } })
     }
 }

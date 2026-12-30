@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -61,6 +62,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -262,8 +265,11 @@ fun SwitchRow(label: String, note: String?, on: Boolean, change: (Boolean) -> Un
     }
 }
 
-/** One thing a menu offers. [apart] draws a line over it, and [under] is what it and those after it are about. */
-class Choice(val label: String, @param:DrawableRes val icon: Int? = null, val danger: Boolean = false, val apart: Boolean = false, val under: String? = null, val pick: () -> Unit)
+/**
+ * One thing a menu offers. [apart] draws a line over it, and [under] is what it and those after it
+ * are about. Of several where one is on, each says whether it's the [picked] one.
+ */
+class Choice(val label: String, @param:DrawableRes val icon: Int? = null, val danger: Boolean = false, val apart: Boolean = false, val under: String? = null, val picked: Boolean? = null, val pick: () -> Unit)
 
 /** The menu that opens from what it stands in a Box with. It closes before the pick is carried out. */
 @Composable
@@ -279,7 +285,17 @@ fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard
                     close()
                     choice.pick()
                 },
-                leadingIcon = choice.icon?.let { { TextIcon(it, 22.dp, ink) } },
+                if (choice.picked == null) Modifier else Modifier.semantics {
+                    selected = choice.picked
+                    role = Role.RadioButton
+                },
+                leadingIcon = when {
+                    choice.icon != null -> ({ TextIcon(choice.icon, 22.dp, ink) })
+                    choice.picked == true -> ({ TextIcon(R.drawable.check, 22.dp, Theme.colors.accent) })
+                    // As far in as the one with the check.
+                    choice.picked == false -> ({ Spacer(Modifier.size(22.dp * LocalDensity.current.fontScale)) })
+                    else -> null
+                },
             )
         }
     }

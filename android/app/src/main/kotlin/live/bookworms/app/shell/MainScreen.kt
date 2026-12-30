@@ -185,7 +185,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     Tab.Library -> {
                         LaunchedEffect(importing) { importing.look() }
                         LibraryScreen(
-                            shelf, library, adding, places.discovering, places::turn, places::find, { places.open(ImportKey) }, importing.state.collectAsStateWithLifecycle().value.overview.checks.size, places.toTop,
+                            shelf, library, mine, adding, places.discovering, places::turn, places::find, { places.open(ImportKey) }, importing.state.collectAsStateWithLifecycle().value.overview.checks.size, places.toTop,
                             discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
                         ) { places.open(BookKey(it)) }
                     }

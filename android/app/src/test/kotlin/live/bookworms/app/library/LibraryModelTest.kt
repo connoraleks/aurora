@@ -233,7 +233,7 @@ class LibraryModelTest {
     @Test fun `when the open one isn't there anymore it's your whole Library again`() = runBlocking {
         shelves()
         val model = open("s2")
-        mine.remove(mine.all.value!!.single { it.id == "s2" })
+        mine.remove(mine.all.value!!.single { it.id == "s2" }.id)
         until { model.now.shelf == null && model.now.shown == 5 }
         assertNull("and it isn't remembered", model(model.left()).now.shelf)
     }

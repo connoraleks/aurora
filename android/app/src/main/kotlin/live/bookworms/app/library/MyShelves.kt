@@ -33,7 +33,7 @@ class MyShelves(
     books: StateFlow<List<ShelfRow>?>,
     private val copies: SavedCopies,
     private val userId: String,
-    private val notes: Notes,
+    val notes: Notes,
 ) : ViewModel() {
     /** [what] tells a second tap from another change. [show] does to the shelves what it will do to the database's. */
     private class Change(val what: Any, val show: (List<MyShelf>) -> List<MyShelf>)
@@ -104,17 +104,17 @@ class MyShelves(
             made(shelf)
             if (on == null) told { notes.show("The shelf is made, but the books aren't on it yet. Pick it under “Add to shelf…”.") } else if (tell && on.isNotEmpty()) told { added(shelf, on, with.size) }
             // Where it stands among the others is the database's to say.
-            again()
+            viewModelScope.launch { load() }
         }
 
-    suspend fun change(shelf: MyShelf, name: String, description: String?): Outcome {
-        val change = Change(Triple(shelf.id, name, description)) { all -> all.map { if (it.id == shelf.id) it.copy(name = name, description = description) else it } }
-        return saving(change, { all -> all.any { it.id == shelf.id && it.name == name && it.description == description } }) { backend.changeShelf(shelf.id, name, description) }
+    suspend fun change(id: String, name: String, description: String?): Outcome {
+        val change = Change(Triple(id, name, description)) { all -> all.map { if (it.id == id) it.copy(name = name, description = description) else it } }
+        return saving(change, { all -> all.any { it.id == id && it.name == name && it.description == description } }) { backend.changeShelf(id, name, description) }
     }
 
     /** Only the shelf goes. Its books stay in your library. */
-    suspend fun remove(shelf: MyShelf): Outcome =
-        saving(Change("remove" to shelf.id) { all -> all.filter { it.id != shelf.id } }, { all -> all.none { it.id == shelf.id } }) { backend.removeShelf(shelf.id) }
+    suspend fun remove(id: String): Outcome =
+        saving(Change("remove" to id) { all -> all.filter { it.id != id } }, { all -> all.none { it.id == id } }) { backend.removeShelf(id) }
 
     /** Puts these copies on it, before the others. */
     suspend fun put(shelf: MyShelf, shelfIds: List<String>, tell: Boolean): Outcome {

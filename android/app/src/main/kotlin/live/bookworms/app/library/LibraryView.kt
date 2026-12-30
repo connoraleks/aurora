@@ -61,6 +61,8 @@ data class LibraryView(
     val folds: Boolean,
     val total: Int,
     val shown: Int,
+    /** In your whole library. */
+    val books: Int,
     /** The picked books among those that show. Null when you aren't picking. */
     val picked: Set<String>? = null,
     /** How many books have no genre yet, while they're looked up. */
@@ -157,6 +159,7 @@ internal class Layouter {
             folds = folds,
             total = if (open == null) rows.size else from.size,
             shown = shown.size,
+            books = rows.size,
             picked = asked.picked?.filterTo(LinkedHashSet()) { it in ids!! },
             findingGenres = if (asked.findingGenres && !narrowed && open == null && asked.arrangement.by == GroupBy.Genre) rows.count { it.book.needsGenre }.takeIf { it > 0 } else null,
             offer = asked.arrangement.offer()?.takeIf { it.places && !narrowed && open == null && rows.size > 1 },

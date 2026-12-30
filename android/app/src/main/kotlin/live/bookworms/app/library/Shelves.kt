@@ -65,7 +65,8 @@ internal fun LazyGridScope.shelves(now: LibraryView, fold: (key: String) -> Unit
     val picked = { standing: Standing -> now.picked?.let { standing.row.id in it } }
     val tap = { standing: Standing -> if (picking) pick(standing.row.id) else open(standing.row.bookId) }
     for (shelf in now.sections) {
-        item("shelf ${shelf.key}", { GridItemSpan(maxLineSpan) }, "shelf") { ShelfName(shelf, if (now.folds) ({ fold(shelf.key) }) else null) }
+        // An open one has its name over all of it.
+        if (now.shelf == null) item("shelf ${shelf.key}", { GridItemSpan(maxLineSpan) }, "shelf") { ShelfName(shelf, if (now.folds) ({ fold(shelf.key) }) else null) }
         if (shelf.folded) continue
         // A book can stand on more than one shelf.
         val key = { standing: Standing -> "${shelf.key} ${standing.row.id}" }

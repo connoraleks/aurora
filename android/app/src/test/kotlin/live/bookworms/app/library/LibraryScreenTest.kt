@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
@@ -85,10 +84,12 @@ class LibraryScreenTest {
     private fun show() {
         val model = ShelfModel(service, copies, ME)
         val tags = TagStore(service, copies, ME)
-        library = LibraryModel(service, model, tags, MutableStateFlow(null), copies, ME)
+        val notes = Notes()
+        val mine = MyShelves(service, model.books, copies, ME, notes)
+        library = LibraryModel(service, model, tags, mine.all, copies, ME)
         page.setContent {
             LaunchedEffect(Unit) { tags.load() }
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, library, Adding(service, model, BookActions(service, model, Notes())), discovering, { discovering = it }, finds::add, { imports++ }, checks, toTop.intValue, { list, head -> LongPage(null, list = list) { item("head") { head() }; item("rows") { Text("Books for you") } } }, opened::add) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, library, mine, Adding(service, model, BookActions(service, model, notes)), discovering, { discovering = it }, finds::add, { imports++ }, checks, toTop.intValue, { list, head -> LongPage(null, list = list) { item("head") { head() }; item("rows") { Text("Books for you") } } }, opened::add) } }
         }
     }
 
@@ -444,7 +445,6 @@ class LibraryScreenTest {
         within("Sort by", "Title").assertIsSelected()
         within("Group by", "Series").performClick()
         appears("Each series is in reading order.")
-        page.onNodeWithText("My shelves").assertDoesNotExist()
         page.everyTargetIsBigEnough()
         page.onNodeWithContentDescription("Close").performClick()
         gone("Group by")

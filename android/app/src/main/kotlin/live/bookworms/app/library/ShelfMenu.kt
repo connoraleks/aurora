@@ -1,0 +1,112 @@
+package live.bookworms.app.library
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import live.bookworms.app.R
+import live.bookworms.app.design.Choice
+import live.bookworms.app.design.ChoiceMenu
+import live.bookworms.app.design.OnCard
+import live.bookworms.app.design.Problem
+import live.bookworms.app.design.Question
+import live.bookworms.app.design.TextIcon
+import live.bookworms.app.design.Theme
+import live.bookworms.app.design.floating
+import live.bookworms.rules.Words
+
+/** What a shelf's menu opens. */
+internal enum class ShelfTask { New, Order, Rename, Delete }
+
+/**
+ * The name of the shelf that's open and how many books it holds: a pill that leads to your other
+ * shelves, and to making, ordering, renaming and deleting them (ShelfNameMenu on the iPhone).
+ */
+@Composable
+internal fun ShelfMenu(now: LibraryView, show: (shelfId: String?) -> Unit, start: (ShelfTask) -> Unit, modifier: Modifier = Modifier) = OnCard {
+    var open by remember { mutableStateOf(false) }
+    val name = now.shelf?.name ?: "All books"
+    val count = Words.counted(now.total, "book")
+    val shape = RoundedCornerShape(24.dp)
+    val picking = now.picked != null
+    Box(modifier) {
+        Row(
+            Modifier.floating(shape).clip(shape).clickable(enabled = !picking, role = Role.Button) { open = true }
+                .semantics {
+                    contentDescription = "Shelf"
+                    stateDescription = "$name, $count"
+                }
+                .alpha(if (picking) 0.6f else 1f).heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(name, color = Theme.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
+                Text(count, color = Theme.colors.inkMuted, maxLines = 1, style = Theme.footnote)
+            }
+            TextIcon(R.drawable.unfold, 20.dp, Theme.colors.inkMuted)
+        }
+        val shelves = now.shelves.map { shelf -> Choice("${shelf.name} (${Words.formatCount(shelf.books)})", picked = shelf.id == now.shelf?.id) { show(shelf.id) } }
+        val ways = listOfNotNull(
+            Choice("New shelf", R.drawable.plus, apart = true) { start(ShelfTask.New) },
+            if (shelves.size > 1) Choice("Reorder shelves", R.drawable.sort) { start(ShelfTask.Order) } else null,
+            if (now.shelf != null) Choice("Rename this shelf", R.drawable.edit, apart = true) { start(ShelfTask.Rename) } else null,
+            if (now.shelf != null) Choice("Delete this shelf", R.drawable.remove, danger = true) { start(ShelfTask.Delete) } else null,
+        )
+        ChoiceMenu(open, { open = false }, listOf(Choice("All books (${Words.formatCount(now.books)})", picked = now.shelf == null) { show(null) }) + shelves + ways)
+    }
+}
+
+/** What [task] shows. [close] ends it. */
+@Composable
+internal fun ShelfTasks(task: ShelfTask?, now: LibraryView, library: LibraryModel, mine: MyShelves, close: () -> Unit) {
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val open = now.shelf
+    // It went while this was open.
+    LaunchedEffect(task, open == null) { if (open == null && (task == ShelfTask.Rename || task == ShelfTask.Delete)) close() }
+    when (task) {
+        ShelfTask.New -> ShelfNameSheet(null, now.shelves.map { it.name }, mine.notes, close) { name, _ -> mine.make(name) { library.openShelf(it.id) } }
+        ShelfTask.Rename -> if (open != null) {
+            ShelfNameSheet(open, now.shelves.filter { it.id != open.id }.map { it.name }, mine.notes, close) { name, description -> mine.change(open.id, name, description) }
+        }
+        ShelfTask.Delete -> if (open != null) {
+            Question("Delete “${open.name}”?", "Delete shelf", {
+                library.openShelf(null)
+                scope.launch {
+                    val failed = mine.remove(open.id) as? Outcome.Failed ?: return@launch
+                    problem = failed.words
+                    library.reopenShelf(open.id)
+                }
+            }, message = "Its books stay in your library.", close = close)
+        }
+        ShelfTask.Order -> ArrangeShelves(now.shelves, mine, close)
+        null -> {}
+    }
+    problem?.let { Problem(it) { problem = null } }
+}

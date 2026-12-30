@@ -119,8 +119,8 @@ class MyShelvesTest {
                 val outcome = when (what) {
                     "put" -> store.put(cozy, listOf("c"), tell = true)
                     "take" -> store.take(cozy, listOf("a"), tell = true)
-                    "change" -> store.change(cozy, "Cosy", null)
-                    "remove" -> store.remove(cozy)
+                    "change" -> store.change(cozy.id, "Cosy", null)
+                    "remove" -> store.remove(cozy.id)
                     "order" -> store.order(listOf("s2", "s1"))
                     else -> store.make("New")
                 }
@@ -136,9 +136,9 @@ class MyShelvesTest {
             val outcome = when (part) {
                 "put" -> store.put(store.named("Cozy"), listOf("c", "d"), tell = true).also { assertEquals("Added 2 books to Cozy", notes.now.value?.text) }
                 "take" -> store.take(store.named("Cozy"), listOf("a"), tell = true)
-                "change" -> store.change(store.named("Cozy"), "Cosy", null)
+                "change" -> store.change(store.named("Cozy").id, "Cosy", null)
                 "order" -> store.order(listOf("s2", "s1"))
-                "remove" -> store.remove(store.named("Loaned"))
+                "remove" -> store.remove(store.named("Loaned").id)
                 else -> store.make("New")
             }
             assertEquals(part, Outcome.Saved, outcome)
@@ -174,7 +174,7 @@ class MyShelvesTest {
 
     @Test fun `a taken name, a hundred shelves, and one that's gone`() = opened { store ->
         assertEquals(Outcome.Failed("You already have a shelf with that name."), store.make("cozy"))
-        assertEquals(Outcome.Failed("You already have a shelf with that name."), store.change(store.named("Loaned"), "Cozy", null))
+        assertEquals(Outcome.Failed("You already have a shelf with that name."), store.change(store.named("Loaned").id, "Cozy", null))
         fails("addShelf", BackendError(400, "P0001", "You can have up to 100 shelves."))
         assertEquals(Outcome.Failed("You can have up to 100 shelves."), store.make("New"))
         service.before = {}
@@ -182,7 +182,7 @@ class MyShelvesTest {
         service.mine = service.mine.drop(1)
         assertEquals(Outcome.Failed("That shelf isn't there anymore."), store.put(cozy, listOf("c"), tell = true))
         until { store.all.value!!.map { it.name } == listOf("Loaned") }
-        assertEquals(Outcome.Saved, store.remove(cozy))
+        assertEquals(Outcome.Saved, store.remove(cozy.id))
     }
 
     @Test fun `one after the other, in the order you made them`() = opened { store ->

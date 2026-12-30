@@ -3,6 +3,7 @@ package live.bookworms.app.library
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -21,6 +22,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
 import live.bookworms.app.design.picture
@@ -76,6 +78,57 @@ class LibraryPictures {
         fill()
         service.books += listOf(one("The Way of Kings", "finished", 1.0, 9), one("Words of Radiance", "finished", 2.0), one("Edgedancer", "did_not_finish", 2.5, percent = 41.0))
         service.inSeries = mapOf("997" to (Series.key("The Stormlight Archive") to listOf(MissingBook("oath", "Oathbringer", null, 3.0), MissingBook("rhythm", "Rhythm of War", null, 4.0), MissingBook("wind", "Wind and Truth: Book Five of the Stormlight Archive", null, null))))
+    }
+
+    private fun fillShelves() {
+        fill()
+        service.mine = listOf(
+            MyShelf("s1", "Rainy days", "Slow books with a storm outside, to read with tea.", listOf("The Lantern Keeper", "Winter Bees", "A Map of Rain", "Salt and Starlight")),
+            MyShelf("s2", "Loaned out", null, listOf("Hollow Pines")), MyShelf("s3", "For the club"), MyShelf("s4", "Books with maps in the front and a list of kings in the back"),
+        )
+    }
+
+    private fun ComposeUiTest.wait(what: SemanticsMatcher) = waitUntil(null, 5_000) { waitForIdle(); onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
+    private fun ComposeUiTest.shelves(choice: String) {
+        onNode(hasContentDescription("Shelf")).performClick()
+        wait(hasText(choice))
+        onNode(hasText(choice)).performClick()
+        waitForIdle()
+    }
+
+    @Test fun `library shelf menu`() {
+        fillShelves()
+        draw("library-shelf-menu", "12 books") {
+            shelves("Rainy days (4)")
+            wait(hasText("4 books"))
+            onNode(hasContentDescription("Shelf")).performClick()
+            wait(hasText("New shelf"))
+        }
+    }
+
+    @Test fun `library shelf`() {
+        fillShelves()
+        draw("library-shelf", "12 books") {
+            shelves("Rainy days (4)")
+            wait(hasText("4 books"))
+        }
+    }
+
+    @Test fun `library shelf rename`() {
+        fillShelves()
+        draw("library-shelf-rename", "12 books") {
+            shelves("Rainy days (4)")
+            shelves("Rename this shelf")
+            wait(hasText("Rename shelf"))
+        }
+    }
+
+    @Test fun `library shelves in order`() {
+        fillShelves()
+        draw("library-shelves-order", "12 books") {
+            shelves("Reorder shelves")
+            wait(hasText("Drag the handles", substring = true))
+        }
     }
 
     /** What was picked the last time stands again. */

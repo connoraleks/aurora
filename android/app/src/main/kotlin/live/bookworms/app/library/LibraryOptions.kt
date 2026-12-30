@@ -33,6 +33,7 @@ import live.bookworms.app.design.Theme
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.GroupBy
+import live.bookworms.rules.ShelfOrder
 
 /** From this wide a name stands beside its choices: the five statuses fit in a line there. */
 private val Beside = 550.dp
@@ -63,12 +64,12 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, close: () -> 
                 }
                 RowDivider()
                 Named("Show as", beside) { Segments("Show as", Layout.entries, now.layout, { it.label }, Modifier.widthIn(max = 420.dp), pick = model::show) }
-                Group("Group by", beside) {
-                    // Shelves of your own come to Android later.
-                    for (by in GroupBy.entries - GroupBy.Shelves) PickChip(by.label, by == now.arrangement.by, { model.group(by) })
-                }
+                val shelf = now.shelf
+                if (shelf == null) Group("Group by", beside) { for (by in GroupBy.entries) PickChip(by.label, by == now.arrangement.by, { model.group(by) }) }
                 val orders = now.arrangement.by.orders
-                if (orders.isEmpty()) {
+                if (shelf != null) {
+                    Group("Sort by", beside) { for (order in ShelfOrder.entries) PickChip(order.label, order == shelf.order, { model.sortShelf(order) }) }
+                } else if (orders.isEmpty()) {
                     Named("Sort by", beside) { Hint("Each series is in reading order.", Modifier.heightIn(min = 48.dp).wrapContentHeight()) }
                 } else {
                     Group("Sort by", beside) { for (order in orders) PickChip(order.label, order == now.arrangement.order, { model.sort(order) }) }
