@@ -73,7 +73,7 @@ class SupabaseStatsTest {
         assertEquals(listOf(listOf(ReadingStats.Cell("2026-12-28", 3, DayActivity("2026-12-28", 40)), ReadingStats.Cell("2026-12-30", 0, future = true))), stats.heatmap)
         assertEquals(ReadingStats.AllTime(9000, 90_000, 400, 41, 5), stats.allTime)
         assertEquals(GoalPace(5000, 4100, 82, -880, "behind", 900.0, 2, "pages"), stats.currentGoal)
-        assertEquals(ReadingStats.Ring("today", "Today", 0.5, false, "10 of 20 pages"), stats.rings.single())
+        assertEquals(ReadingStats.Ring("today", "Today", 0.5, false, "10 of 20 pages", value = 10, target = 20), stats.rings.single())
         assertEquals(FixWeek(listOf(FixDay("2026-12-27", FixState.Missed), FixDay("2026-12-28", FixState.Read)), 3), stats.streakFix)
         assertEquals(FinishEstimate("223 pages left", 4.5, 3, "2027-01-01"), stats.estimates["c1"])
         assertTrue(stats.hasActivity)
