@@ -1,0 +1,12 @@
+{"from": "src/domain/quotes.ts", "cases": [
+  {"in":{"percent":null,"label":null},"out":null},
+  {"in":{"percent":null,"label":"  "},"out":null},
+  {"in":{"percent":null,"label":"p. 214"},"out":"p. 214"},
+  {"in":{"percent":34,"label":"Chapter 12"},"out":"Chapter 12 · 34%"},
+  {"in":{"percent":34.99,"label":" Chapter 12 "},"out":"Chapter 12 · 34%"},
+  {"in":{"percent":0.4,"label":null},"out":"0%"},
+  {"in":{"percent":0,"label":null},"out":"Start"},
+  {"in":{"percent":0,"label":"Prologue"},"out":"Prologue · Start"},
+  {"in":{"percent":100,"label":null},"out":"The end"},
+  {"in":{"percent":99.9,"label":""},"out":"99%"}
+]}

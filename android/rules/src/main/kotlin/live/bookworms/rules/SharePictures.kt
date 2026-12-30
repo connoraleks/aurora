@@ -62,6 +62,9 @@ sealed interface Moment {
     /** A page to send along, since nobody can tap what's written in a picture. */
     fun link(website: String): String = website
 
+    /** Why it can't be drawn in a [shape]. */
+    fun problem(shape: PictureShape): String? = null
+
     @Serializable
     @SerialName("finished")
     data class Finished(val bookId: String, val title: String) : Moment {
@@ -124,6 +127,19 @@ sealed interface Moment {
         override val note get() = "Imported books count as finished. Pages, time and days come from what you logged. It doesn't name you."
         override val alt get() = "Your reading in $title on a picture"
         override val fileName get() = "${SharePictures.slug(title, "month")}-in-books.png"
+    }
+
+    /** A passage from a book, tidied ([Quotes.clean]). Another reader's says no name either. */
+    @Serializable
+    @SerialName("quote")
+    data class Quote(val body: String, val title: String, val author: String?, val coverUrl: String?, val bookId: String) : Moment {
+        override val kind get() = "quote"
+        override val label get() = "Share as picture"
+        override val note get() = "The card names the book and its author, not you. Share sends a Book Worms link with the picture, so friends can join."
+        override val alt get() = "The quote on a card"
+        override val fileName get() = "${SharePictures.slug(title, "book")}-quote.png"
+        override fun link(website: String) = "$website/books/$bookId"
+        override fun problem(shape: PictureShape) = QuoteCards.problem(body, shape)
     }
 }
 

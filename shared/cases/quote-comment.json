@@ -1,0 +1,5 @@
+{"from": "src/domain/quotes.ts", "cases": [
+  {"in":{"body":" Beware. ","note":null},"out":"“Beware.”"},
+  {"in":{"body":"Beware.","note":"  "},"out":"“Beware.”"},
+  {"in":{"body":"Beware.\nTwice.","note":" So good. "},"out":"“Beware.\nTwice.”\n\nSo good."}
+]}

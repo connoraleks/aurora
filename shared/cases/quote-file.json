@@ -1,0 +1,8 @@
+{"from": "src/domain/quote-card.ts", "cases": [
+  {"in":"Frankenstein","out":"frankenstein-quote.png"},
+  {"in":"Les Misérables","out":"les-miserables-quote.png"},
+  {"in":"L'Étranger","out":"letranger-quote.png"},
+  {"in":"?!","out":"book-quote.png"},
+  {"in":"The Strange Case of Dr. Jekyll and Mr. Hyde","out":"the-strange-case-of-dr-jekyll-and-mr-hyd-quote.png"},
+  {"in":"Moby-Dick; or, The Whale","out":"moby-dick-or-the-whale-quote.png"}
+]}

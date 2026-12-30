@@ -1,0 +1,7 @@
+{"from": "src/domain/quotes.ts", "cases": [
+  {"in":{"body":"Beware; for I am fearless.","title":"Frankenstein","authors":["Mary Shelley"],"link":null},"out":"“Beware; for I am fearless.”\nMary Shelley, Frankenstein"},
+  {"in":{"body":"Beware; for I am fearless.","title":"Frankenstein","authors":["Mary Shelley","Somebody Else"],"link":"https://bookworms.live/books/b1"},"out":"“Beware; for I am fearless.”\nMary Shelley, Frankenstein\n\nhttps://bookworms.live/books/b1"},
+  {"in":{"body":"Beware.\nTwice.","title":" Frankenstein ","authors":[],"link":null},"out":"“Beware.\nTwice.”\nFrankenstein"},
+  {"in":{"body":"Beware.","title":"","authors":[],"link":"https://bookworms.live/books/b1"},"out":"“Beware.”\n\nhttps://bookworms.live/books/b1"},
+  {"in":{"body":"Beware.","title":"","authors":[" Mary Shelley "],"link":null},"out":"“Beware.”\nMary Shelley"}
+]}
