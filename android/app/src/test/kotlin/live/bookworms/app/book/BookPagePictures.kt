@@ -186,6 +186,11 @@ class BookPagePictures {
         draw("book-reviews", "With your people") { onNode(hasText("Reading log")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick) }
     }
 
+    @Test fun `one you finished`() {
+        rated()
+        draw("book-finished", "Share as picture")
+    }
+
     @Test fun `others' words covered while you read`() {
         have("reading", 41.8) { it.copy(startedOn = "2026-12-20", rating = 7) }
         service.reviews = listOf(reader("u2", "Ana Lopez", 9, "Slow, then not.") { it.copy(myPercent = 41.8) }, reader("u3", "Leo Park", null, null) { it.copy(waits = true) })
