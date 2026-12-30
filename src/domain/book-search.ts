@@ -1,5 +1,6 @@
 import { cleanAuthors } from "./authors";
 import { localTitle, searchResultEdition, titleKey } from "./covers";
+import { workSubtitle } from "./work-language";
 
 /**
  * Book metadata lookup: turns Open Library and Google Books search responses into one
@@ -108,7 +109,7 @@ export function parseOpenLibrary(json: unknown, lang = "eng"): BookCandidate[] {
     return [
       {
         title,
-        subtitle: clean(d.subtitle, 500),
+        subtitle: clean(workSubtitle(d, title, lang), 500),
         authors,
         coverUrl: edition.coverId ? `https://covers.openlibrary.org/b/id/${edition.coverId}-L.jpg` : null,
         publishedYear: positiveInt(d.first_publish_year),

@@ -2,7 +2,7 @@ import { parseOpenLibrary, type BookCandidate } from "./book-search";
 import { spellFractions } from "./covers";
 import { genresFromSubjects } from "./genres";
 import { firstName, listedShort } from "./words";
-import { inLanguage, titlesOf } from "./work-language";
+import { inLanguage, titlesOf, workSubtitle } from "./work-language";
 
 /**
  * Discover: suggestion rows for the Library tab. Pure helpers (keys, parsing, ranking), so
@@ -120,7 +120,7 @@ export function keysFor(openLibraryId: string | null | undefined, title: string,
  * its title and cover, and says whether they can read it.
  */
 export const EDITION_FIELDS =
-  "editions,editions.key,editions.title,editions.cover_i,editions.language,editions.isbn,editions.publisher";
+  "editions,editions.key,editions.title,editions.subtitle,editions.cover_i,editions.language,editions.isbn,editions.publisher";
 
 /** Search fields for suggestion lists: the book search's, plus ratings and reading-log counts. */
 export const OPEN_LIBRARY_DISCOVER_FIELDS =
@@ -240,7 +240,7 @@ export function parseOpenLibraryWorks(json: unknown, lang = "eng"): OpenLibraryW
     const title = isOddEdition(named, null, genres) ? own : named;
     return [
       {
-        candidate: { ...candidate, title },
+        candidate: { ...candidate, title, subtitle: workSubtitle(doc, title, lang) },
         rating: openLibraryRating(doc),
         wantToRead: count(doc.want_to_read_count),
         genres,

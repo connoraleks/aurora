@@ -403,10 +403,10 @@ export function localTitle(workTitle: string, editionTitle: string | null): stri
 export function searchResultEdition(
   doc: Record<string, unknown>,
   lang: string,
-): { coverId: number | null; isbn13: string | null; title: string | null } {
+): { coverId: number | null; isbn13: string | null; title: string | null; subtitle: string | null } {
   const workCover = typeof doc.cover_i === "number" ? doc.cover_i : null;
   const ed = ((doc.editions as { docs?: unknown[] } | undefined)?.docs?.[0] ?? null) as Record<string, unknown> | null;
-  if (!ed) return { coverId: workCover, isbn13: null, title: null };
+  if (!ed) return { coverId: workCover, isbn13: null, title: null, subtitle: null };
   const languages = Array.isArray(ed.language) ? ed.language.filter((l): l is string => typeof l === "string") : [];
   const publisher = Array.isArray(ed.publisher) ? str(ed.publisher[0]) : null;
   const usable = (!languages.length || languages.includes(lang)) && !AUDIO.test(publisher ?? "") && !LARGE_PRINT.test(publisher ?? "");
@@ -419,5 +419,6 @@ export function searchResultEdition(
     // Works are filed under their original title ("Пикник на обочине"); a reader of the
     // English edition should see "Roadside Picnic".
     title: languages.includes(lang) ? str(ed.title) : null,
+    subtitle: languages.includes(lang) ? str(ed.subtitle) : null,
   };
 }

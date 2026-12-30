@@ -8,7 +8,7 @@ import { parseOpenLibrary, type BookCandidate } from "./book-search";
 import { genresFromSubjects } from "./genres";
 import { EDITION_FIELDS, isOddEdition, seriesKey } from "./discovery";
 import { bookKey } from "./search";
-import { inLanguage, titlesOf } from "./work-language";
+import { inLanguage, titlesOf, workSubtitle } from "./work-language";
 
 /** A book on an author's page: a search result, plus its series and your own copy of it. */
 export interface AuthorBook extends BookCandidate {
@@ -67,7 +67,7 @@ export function parseAuthorWorks(json: unknown, lang = "eng", wanted: (series: s
     const key = bookKey(title);
     if (seen.has(key)) continue;
     seen.add(key);
-    kept.push({ book: { ...candidate, title, seriesName: series.name, seriesPosition: series.position }, readable: inLanguage(doc, lang) });
+    kept.push({ book: { ...candidate, title, subtitle: workSubtitle(doc, title, lang), seriesName: series.name, seriesPosition: series.position }, readable: inLanguage(doc, lang) });
   }
   const readable = kept.filter((k) => k.readable);
   return (readable.length ? readable : kept).map((k) => k.book);
