@@ -12,19 +12,23 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.unit.height
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.unit.width
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.asImage
+import coil3.intercept.Interceptor
+import coil3.memory.MemoryCache
+import coil3.request.SuccessResult
 import coil3.test.FakeImageLoaderEngine
 import coil3.test.default
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -103,6 +107,24 @@ class BookCoverTest {
             page.waitForIdle()
             assertTrue("$next", near(top, at(0.8f, 0.02f)) && near(bottom, at(0.8f, 0.98f)))
         }
+    }
+
+    @Test fun `while a cover is on its way, its small file stands in for it`() {
+        val small = "https://bookworms.live/covers/ol/7-M.jpg"
+        val large = CompletableDeferred<Unit>()
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(RuntimeEnvironment.getApplication()).components {
+                add(Interceptor {
+                    large.await()
+                    SuccessResult(stripes(200, 300).asImage(), it.request)
+                })
+            }.build().also { it.memoryCache!![MemoryCache.Key(small)] = MemoryCache.Value(stripes(200, 300, down = true).asImage()) },
+        )
+        show("https://covers.openlibrary.org/b/id/7-L.jpg")
+        assertEquals(listOf(Argb.RED, Argb.GREEN, Argb.BLUE), listOf(at(0.5f, 0.1f), at(0.5f, 0.5f), at(0.5f, 0.9f)))
+        large.complete(Unit)
+        page.waitUntil(5_000) { at(0.1f, 0.5f) == Argb.RED }
+        assertEquals("Then the large one", Argb.BLUE, at(0.9f, 0.5f))
     }
 
     private fun words(width: Dp) {

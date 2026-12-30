@@ -549,6 +549,14 @@ class SupabaseBooksTest {
         assertEquals(listOf("""{"coverUrl":"https://covers.openlibrary.org/b/id/2-L.jpg"}""", """{"coverUrl":null}"""), service.asked("/covers").map { it.body })
     }
 
+    @Test fun `a book that isn't in your library anymore is known as gone`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /api/v1/books/b1/covers", """{"error":"add the book to your shelf first"}""", 403)
+        assertEquals(BackendError.GONE, failure { backend.chooseCover("b1", null) }.code)
+        service.answer("POST /api/v1/books/b1/covers", """{"error":"covers must come from Open Library or your own upload"}""", 400)
+        assertEquals("website", failure { backend.chooseCover("b1", "https://elsewhere.example/1.jpg") }.code)
+    }
+
     @Test fun `your own picture goes into your folder, and nothing is chosen yet`() = runBlocking {
         val backend = signedIn()
         service.answer("POST /storage/v1/object/covers/$ME/b1-", """{"Key":"covers/x.jpg","Id":"1"}""")

@@ -381,6 +381,113 @@ class BookActionsTest {
         assertEquals("Nothing changed, nothing asked", 1, asked("saveCopy c1 Format").size)
     }
 
+    // Cover art
+
+    private val spanish = "https://covers.openlibrary.org/b/id/2-L.jpg"
+    private val english = "https://covers.openlibrary.org/b/id/3-L.jpg"
+    private val mine = "https://made-up.supabase.co/storage/v1/object/public/covers/$ME/book-c1-1.jpg"
+
+    @Test fun `a cover you pick shows at once, and stays`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("chooseCover")) answer.await() }
+        val saving = async { actions.chooseCover(shown(), spanish) }
+        until { asked("chooseCover").isNotEmpty() }
+        assertEquals(spanish, shown().coverUrl)
+        assertEquals("The same again", Outcome.Busy, actions.chooseCover(shown(), spanish))
+        answer.complete(Unit)
+        assertEquals(Outcome.Saved, saving.await())
+        assertEquals(spanish, shown().coverUrl)
+        assertEquals(Outcome.Saved, actions.chooseCover(shown(), null))
+        assertNull(shown().ownCoverUrl)
+        assertEquals(listOf("chooseCover book-c1 $spanish", "chooseCover book-c1 null"), asked("chooseCover"))
+        assertEquals("No picture of yours was in it", emptyList<String>(), asked("tidyCovers"))
+    }
+
+    @Test fun `a cover that didn't save goes back`() = opened {
+        fails("chooseCover", broken)
+        assertEquals(Outcome.Failed("Couldn't change the cover. Try again."), actions.chooseCover(shown(), spanish))
+        assertNull(shown().ownCoverUrl)
+        fails("chooseCover", lost)
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), actions.chooseCover(shown(), spanish))
+        assertNull(shown().ownCoverUrl)
+        fails("chooseCover", BackendError(404, BackendError.GONE, ""))
+        assertEquals(Outcome.Failed(BookActions.GONE), actions.chooseCover(shown(), spanish))
+    }
+
+    @Test fun `a cover whose answer got lost but arrived is saved`() = opened {
+        service.after = { if (it.startsWith("chooseCover")) throw lost }
+        assertEquals(Outcome.Saved, actions.chooseCover(shown(), spanish))
+        assertEquals(spanish, shown().coverUrl)
+    }
+
+    @Test fun `the last cover you pick is the one that stays`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it == "chooseCover book-c1 $spanish") answer.await() }
+        val first = async { actions.chooseCover(shown(), spanish) }
+        until { asked("chooseCover").isNotEmpty() }
+        val second = async { actions.chooseCover(shown(), english) }
+        until { shown().coverUrl == english }
+        answer.complete(Unit)
+        assertEquals(listOf<Outcome>(Outcome.Saved, Outcome.Saved), listOf(first.await(), second.await()))
+        assertEquals(english, shown().coverUrl)
+        assertEquals(english, service.books.first().ownCoverUrl)
+    }
+
+    @Test fun `a picture of yours becomes the cover, and the one before it goes`() = opened {
+        assertEquals(Outcome.Saved, actions.uploadCover(shown(), byteArrayOf(1, 2, 3)))
+        assertEquals(mine, shown().coverUrl)
+        assertEquals(listOf("uploadCover book-c1 3", "chooseCover book-c1 $mine"), service.asked.take(2))
+        assertEquals("There was none before", emptyList<String>(), asked("tidyCovers"))
+        assertEquals(Outcome.Saved, actions.uploadCover(shown(), byteArrayOf(1)))
+        until { service.pictures == listOf(shown().coverUrl) && shown().coverUrl != mine }
+        assertEquals(Outcome.Saved, actions.chooseCover(shown(), null))
+        until { service.pictures.isEmpty() }
+        assertNull(notes.now.value)
+    }
+
+    @Test fun `a picture that doesn't get there leaves the cover, and nothing of it stays behind`() = opened {
+        fails("uploadCover", broken)
+        assertEquals(Outcome.Failed("Couldn't upload that picture. Try again."), actions.uploadCover(shown(), byteArrayOf(1)))
+        fails("uploadCover", lost)
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), actions.uploadCover(shown(), byteArrayOf(1)))
+        assertEquals("Nothing was kept", emptyList<String>(), asked("chooseCover"))
+        fails("chooseCover", broken)
+        assertEquals(Outcome.Failed("Couldn't upload that picture. Try again."), actions.uploadCover(shown(), byteArrayOf(1)))
+        assertNull(shown().ownCoverUrl)
+        until { service.pictures.isEmpty() && asked("tidyCovers").size == 1 }
+        fails("chooseCover", lost)
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), actions.uploadCover(shown(), byteArrayOf(1)))
+        delay(50)
+        assertEquals("It may still turn out to be chosen", 1, asked("tidyCovers").size)
+    }
+
+    @Test fun `one picture at a time, and none is tidied away before it's chosen`() = opened {
+        service.books = service.books.map { if (it.id == "c2") it.copy(ownCoverUrl = mine) else it }
+        shelf.refresh()
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it == "chooseCover book-c1 $mine") answer.await() }
+        val sending = async { actions.uploadCover(shown(), byteArrayOf(1)) }
+        until { asked("chooseCover").isNotEmpty() }
+        assertEquals(Outcome.Busy, actions.uploadCover(shown(), byteArrayOf(2)))
+        assertEquals(Outcome.Saved, actions.chooseCover(shown("c2"), null))
+        delay(50)
+        assertEquals(emptyList<String>(), asked("tidyCovers"))
+        answer.complete(Unit)
+        assertEquals(Outcome.Saved, sending.await())
+        until { asked("tidyCovers").isNotEmpty() }
+        assertEquals(listOf(mine), service.pictures)
+    }
+
+    @Test fun `tidying that fails says nothing`() = opened {
+        actions.uploadCover(shown(), byteArrayOf(1))
+        fails("tidyCovers", broken)
+        assertEquals(Outcome.Saved, actions.chooseCover(shown(), spanish))
+        until { asked("tidyCovers").isNotEmpty() }
+        delay(50)
+        assertNull(notes.now.value)
+        assertEquals(spanish, shown().coverUrl)
+    }
+
     @Test fun `a book you remove goes when the database said yes`() = opened {
         fails("removeCopy", broken)
         assertEquals(Outcome.Failed("The book wasn't removed. Try again."), actions.remove(shown()))

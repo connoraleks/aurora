@@ -224,7 +224,12 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
     override suspend fun coverOptions(bookId: String): CoverOptions = door.asked { json.decodeFromJsonElement(website.get("books/$bookId/covers")) }
 
     override suspend fun chooseCover(bookId: String, coverUrl: String?) = door.asked {
-        website.post("books/$bookId/covers", buildJsonObject { put("coverUrl", coverUrl) })
+        try {
+            website.post("books/$bookId/covers", buildJsonObject { put("coverUrl", coverUrl) })
+        } catch (e: BackendError) {
+            // Only for a book in your library.
+            throw if (e.status == 403) BackendError(404, BackendError.GONE, "No such copy") else e
+        }
         Unit
     }
 
