@@ -1,0 +1,4 @@
+{"from": "src/domain/settings.ts", "cases": [
+  {"in":"messages_from","out":"Only friends can ever message you. No one also stops you from writing to them. Your clubs' chats aren't affected."},
+  {"in":"weekly_picks","out":"Claude, an AI model made by Anthropic, picks books for Discover from your library (titles, authors, ratings and moods) and what you told Discover. Never your name or email. Switch it off and nothing is sent, and your current list is removed."}
+]}

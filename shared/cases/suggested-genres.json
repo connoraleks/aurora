@@ -1,0 +1,3 @@
+{"from": "src/domain/settings.ts", "cases": [
+  {"in":"genres","out":{"genres":["Fantasy","Science fiction","Mystery","Thriller","Romance","Literary fiction","Historical fiction","Horror","Nonfiction","Memoir","Graphic novels","Poetry"],"most":12}}
+]}

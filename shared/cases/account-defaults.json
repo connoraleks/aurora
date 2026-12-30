@@ -1,0 +1,3 @@
+{"from": "src/domain/settings.ts", "cases": [
+  {"in":"defaults","out":{"icon_size":"standard","default_format":null,"progress_unit":"page","default_spoiler_shield":true,"shelf_visibility":"friends_and_clubs","friend_requests_from":"everyone","messages_from":"friends","show_reading_now":true,"weekly_picks":true}}
+]}

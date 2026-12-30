@@ -1,0 +1,8 @@
+{"from": "src/domain/settings.ts", "cases": [
+  {"in":"icon_size","out":{"choices":[{"key":"standard","label":"Standard"},{"key":"large","label":"Large"}],"usual":"standard"}},
+  {"in":"default_format","out":{"choices":[{"key":"physical","label":"Paper"},{"key":"ebook","label":"Ebook"},{"key":"audiobook","label":"Audiobook"}],"usual":null}},
+  {"in":"progress_unit","out":{"choices":[{"key":"page","label":"Pages"},{"key":"percent","label":"Percent"}],"usual":"page"}},
+  {"in":"shelf_visibility","out":{"choices":[{"key":"everyone","label":"Anyone on Book Worms"},{"key":"friends_and_clubs","label":"Friends and clubmates"},{"key":"friends","label":"Friends only"},{"key":"only_me","label":"Only me"}],"usual":"friends_and_clubs"}},
+  {"in":"friend_requests_from","out":{"choices":[{"key":"everyone","label":"Anyone"},{"key":"clubmates","label":"People in my clubs"},{"key":"nobody","label":"Nobody"}],"usual":"everyone"}},
+  {"in":"messages_from","out":{"choices":[{"key":"friends","label":"Friends"},{"key":"nobody","label":"No one"}],"usual":"friends"}}
+]}
