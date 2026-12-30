@@ -190,7 +190,7 @@ struct BookNumbersView: View {
             // Equal-height tiles: each fills the row's tallest.
             .fixedSize(horizontal: false, vertical: true)
             row {
-                StatTile(label: "Pages read", value: Words.formatCount(numbers.pages))
+                StatTile(label: "Pages in those books", value: Words.formatCount(numbers.pages))
                 StatTile(label: "Listened", value: DateFormatting.hours(numbers.seconds))
             }
             .fixedSize(horizontal: false, vertical: true)

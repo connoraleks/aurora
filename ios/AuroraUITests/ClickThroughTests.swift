@@ -1123,6 +1123,39 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("shelf-shared")
     }
 
+    /// A book on your shelf is dragged by its handle; a tap on the handle offers the other ways and
+    /// takes it off, and Undo puts it back where it stood with its note.
+    func testDragABookOnYourShelfAndUndoTakingItOff() {
+        open("shelf-own", Self.slowUndo)
+        let add = app.buttons["Add to shelf"].firstMatch
+        reach(add)
+        add.tap()
+        XCTAssertTrue(text("Suggested by Ana").waitForExistence(timeout: 20), "the suggested book isn't on the shelf")
+        let handle = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Move The Tidewater Almanac")).firstMatch
+        reach(handle)
+        XCTAssertEqual(handle.value as? String, "Place 3 of 3")
+        let grip = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grip.press(forDuration: 0.3, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -110)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", "Place 3 of 3"), object: handle)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 20), .completed, "dragging didn't move it")
+        let place = handle.value as? String
+        keepPicture("shelf-dragged")
+
+        reach(handle)
+        handle.tap()
+        XCTAssertTrue(app.buttons["Move to the end"].firstMatch.waitForExistence(timeout: 20), "a tap on the handle offers nothing")
+        keepPicture("shelf-handle-choices")
+        app.buttons["Take off this shelf"].firstMatch.tap()
+        XCTAssertTrue(text("is off this shelf").waitForExistence(timeout: 20), "taking it off says nothing")
+        XCTAssertTrue(handle.waitForNonExistence(timeout: 20), "the book stayed")
+        tapUndo()
+        XCTAssertTrue(handle.waitForExistence(timeout: 20), "Undo didn't put it back")
+        XCTAssertEqual(handle.value as? String, place, "it came back somewhere else")
+        reach(text("All tea and fog. It belongs here."))
+        XCTAssertTrue(text("Suggested by Ana").exists, "it came back without Ana's name")
+        keepPicture("shelf-put-back")
+    }
+
     // MARK: Trophies and the numbers on a profile
 
     /// A friend's trophy in Activity opens on their trophies page, with what it took; the others

@@ -226,6 +226,25 @@ final class SharedShelfTests: XCTestCase {
         XCTAssertEqual(ShelfWords.moved(["a", "b", "c"], from: 0, to: 3), ["a", "b", "c"])
     }
 
+    /// Rows of different heights: a held one goes past a neighbor once over half of it.
+    func testAHeldRowGoesWhereItIsOverHalfOfTheNext() {
+        let tall: [CGFloat] = [60, 140, 80, 60]
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 0, heights: tall), 0)
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 69, heights: tall), 0)
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 71, heights: tall), 1)
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 181, heights: tall), 2)
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 900, heights: tall), 3)
+        XCTAssertEqual(RowPlaces.place(from: 2, moved: -71, heights: tall), 1)
+        XCTAssertEqual(RowPlaces.place(from: 2, moved: -171, heights: tall), 0)
+        XCTAssertEqual(RowPlaces.place(from: 3, moved: 40, heights: tall), 3)
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 50, heights: [60]), 0)
+        XCTAssertTrue(RowPlaces.reach(from: 2, heights: tall) == (up: 200, down: 60))
+        XCTAssertTrue(RowPlaces.reach(from: 9, heights: tall) == (up: 0, down: 0))
+        // Moving the first below the third: those two close up by its height, the last stays.
+        XCTAssertEqual((0 ..< 4).map { RowPlaces.shift(of: $0, from: 0, to: 2, height: 60) }, [0, -60, -60, 0])
+        XCTAssertEqual((0 ..< 4).map { RowPlaces.shift(of: $0, from: 3, to: 1, height: 60) }, [0, 60, 60, 0])
+    }
+
     // MARK: What went wrong, in words
 
     func testPutsTheDatabasesRefusalsInWords() {

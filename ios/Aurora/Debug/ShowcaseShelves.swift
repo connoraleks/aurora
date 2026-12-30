@@ -119,6 +119,15 @@ extension ShowcaseFixtures {
         }
     }
 
+    /// A book put on one of Sam's shelves: new at the end, or back in the place it had.
+    static func shelfLink(_ copy: String, row: [String: Any], position: Int) -> [String: Any] {
+        let from = (row["suggested_by"] as? String)?.lowercased()
+        return [
+            "user_book_id": copy, "added_at": row["added_at"] ?? ago(minutes: 0), "position": row["position"] ?? position,
+            "note": row["note"] ?? NSNull(), "suggested_by": from == s(ana) ? person(ana) as Any : NSNull(),
+        ]
+    }
+
     // MARK: The shelves
 
     /// Priya's shelf, in her order: the book, why it's there, and who suggested it.

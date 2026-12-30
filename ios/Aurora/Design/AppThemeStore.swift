@@ -72,6 +72,26 @@ final class AppThemeStore {
     /// them the system's own glass.
     var barTint: Color? { washesApp ? wash?.bar ?? card : nil }
 
+    /// The tab on show in the Duo's rail: its symbol and name, and the round mark behind them.
+    struct TabMark {
+        let ink: Color
+        let fill: Color
+        var ring = Color.clear
+    }
+
+    /// Your accent, on a tint of it. Over the color of a friend's or a club's page, though, the
+    /// rail is clear glass that takes on that color, where your accent can be as good as
+    /// unreadable (2.7 to 1): there it's ink like the other tabs, on a quieter patch of glass
+    /// ringed in the page's accent.
+    var tabMark: TabMark {
+        guard barTint == nil, let page = pages.last?.tones, page.washed else {
+            return TabMark(ink: Theme.accent, fill: Theme.accent.opacity(0.18))
+        }
+        // The side of the glass away from the ink, so the words read at least as well as the others.
+        let fill = Theme.dynamic(light: UIColor(white: 1, alpha: 0.35), dark: UIColor(white: 0, alpha: 0.3))
+        return TabMark(ink: Theme.ink, fill: fill, ring: page.accent ?? Theme.accent)
+    }
+
     /// True while a profile is on screen, so the tones above may be a friend's.
     var showsPage: Bool { !pages.isEmpty }
 

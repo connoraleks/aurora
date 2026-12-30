@@ -327,13 +327,51 @@ extension AuroraAPI {
                 .upsert(Link(collection_id: collectionId, user_book_id: entryId), onConflict: "collection_id,user_book_id", returning: .minimal, ignoreDuplicates: true)
                 .execute()
         } else {
-            try await client
-                .from("collection_books")
-                .delete(returning: .minimal)
-                .eq("collection_id", value: collectionId.uuidString)
-                .eq("user_book_id", value: entryId.uuidString)
-                .execute()
+            _ = try await takeOff(collectionId, entryId: entryId)
         }
+    }
+
+    /// A book's place on a shelf: where it stood, your note on it and the friend who suggested it.
+    struct ShelfPlace: Codable, Sendable {
+        let user_book_id: UUID
+        let note: String?
+        let suggested_by: UUID?
+        let position: Int
+        let added_at: String
+    }
+
+    /// Takes a book off one of your shelves; it stays in your library. Answers with the place it
+    /// had, for Undo (`putBack`).
+    func takeOff(_ collectionId: UUID, entryId: UUID) async throws -> [ShelfPlace] {
+        try await client
+            .from("collection_books")
+            .delete()
+            .eq("collection_id", value: collectionId.uuidString)
+            .eq("user_book_id", value: entryId.uuidString)
+            .select("user_book_id, note, suggested_by, position, added_at")
+            .execute()
+            .value
+    }
+
+    /// Undo for `takeOff`: the book goes back where it stood, with its note.
+    func putBack(_ places: [ShelfPlace], on collectionId: UUID) async throws {
+        struct Row: Encodable {
+            let collection_id: UUID
+            let user_book_id: UUID
+            let note: String?
+            let suggested_by: UUID?
+            let position: Int
+            let added_at: String
+        }
+        let rows = places.map {
+            Row(collection_id: collectionId, user_book_id: $0.user_book_id, note: $0.note, suggested_by: $0.suggested_by,
+                position: $0.position, added_at: $0.added_at)
+        }
+        guard !rows.isEmpty else { return }
+        try await client
+            .from("collection_books")
+            .upsert(rows, onConflict: "collection_id,user_book_id", returning: .minimal, ignoreDuplicates: true)
+            .execute()
     }
 
     /// Puts a book from the catalog on one of your shelves. New to your library, it goes on Want

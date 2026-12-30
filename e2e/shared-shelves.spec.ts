@@ -104,6 +104,15 @@ test("share a shelf: a friend cheers it, answers, adds its books and suggests on
   await sage.reload();
   await expect(sage.locator("#books").getByRole("listitem").first()).toContainText("The Time Machine");
 
+  // Taken off by mistake, it comes back where it stood, with Robin's words and name on it.
+  await pick(sage, "Move The Time Machine", "menuitem", "Take off this shelf");
+  await expect(sage.locator("#books").getByRole("listitem")).toHaveCount(2);
+  await saved(sage, () => sage.getByRole("button", { name: "Undo" }).click());
+  const back = sage.locator("#books").getByRole("listitem").first();
+  await expect(back).toContainText("The Time Machine");
+  await expect(back).toContainText("There's a lighthouse in spirit.");
+  await expect(back).toContainText("Suggested by Robin");
+
   // Robin is told, and keeps a copy that is theirs to change.
   await robin.goto("/notifications");
   await expect(robin.getByRole("link", { name: /Sage Tester added your suggestion to Lighthouse reads/ })).toBeVisible();

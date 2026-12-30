@@ -119,6 +119,14 @@ describe("a shelf's own page", () => {
     expect(JSON.stringify(friend)).not.toContain("A Secret Kept");
   });
 
+  it("marks a book you have in another edition", async () => {
+    const [{ id: edition }] = await db.admin<{ id: string }>("insert into public.books (title, authors) select title, authors from public.books where id = $1 returning id", [books["Howl's Moving Castle"]]);
+    const mine = await shelve(sam, edition, "want_to_read");
+    expect(await page(sam)).toMatchObject({ my_read: 1, missing: 0, books: [{}, {}, { mine: { status: "want_to_read", percent: 0 } }] });
+    await db.admin("delete from public.user_books where id = $1", [mine]);
+    await db.admin("delete from public.books where id = $1", [edition]);
+  });
+
   it("opens for a clubmate, for an open library's visitors never to answer, and for nobody else", async () => {
     expect((await page(maya))!.can_answer).toBe(true);
     expect(await page(stranger)).toBeNull();
