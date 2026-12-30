@@ -70,7 +70,11 @@ class BookSeriesTest {
 
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
     private fun named(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))
-    private fun says(words: String) = page.onNode(hasText(words)).performScrollTo().assertIsDisplayed()
+    /** Your library and the catalog answer one after the other, so it can take a moment. */
+    private fun says(words: String) {
+        appears(words)
+        page.onNode(hasText(words)).performScrollTo().assertIsDisplayed()
+    }
     private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun `every book in order, yours marked`() {
