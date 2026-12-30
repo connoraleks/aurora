@@ -17,7 +17,9 @@ import live.bookworms.rules.PictureShape
 import live.bookworms.rules.QuotePlace
 import live.bookworms.rules.ReportReason
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
@@ -165,6 +167,15 @@ class SupabaseQuotesTest {
             ),
             sent("/rest/v1/comments"),
         )
+    }
+
+    @Test fun `whether you posted it is looked up at its place`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/rest/v1/comments", """[{"body":"“Beware.”"}]""")
+        assertTrue(backend.hasPosted("cb1", "“Beware.”", 12.5))
+        assertFalse(backend.hasPosted("cb1", "“Beware!”", 12.5))
+        val asked = service.asked("/rest/v1/comments").first()
+        assertEquals(listOf("eq.cb1", "eq.$ME", "eq.12.5"), listOf("club_book_id", "author_id", "anchor_percent").map(asked::param))
     }
 
     @Test fun `its picture is drawn from the words themselves`() = runBlocking {

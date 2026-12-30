@@ -60,4 +60,7 @@ interface QuotesBackend {
 
     /** Into the club's discussion of the book, at a place in it. */
     suspend fun postQuote(clubBookId: String, words: String, percent: Double, label: String?)
+
+    /** Whether you have said just that at that place there. */
+    suspend fun hasPosted(clubBookId: String, words: String, percent: Double): Boolean
 }

@@ -257,7 +257,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                 }
             }) { opened ->
                 when (opened) {
-                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, adding, timer, tags, goals, studio, places::open, openTag = {
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId, notes = actions.notes) }, actions, adding, timer, tags, goals, studio, places::open, openTag = {
                         library.openTag(it)
                         places.tagged()
                     }, back = { places.back() }, leave = { places.leave(opened.bookId) }) { like ->

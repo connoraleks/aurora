@@ -62,6 +62,20 @@ internal class SupabaseQuotes(private val door: SupabaseDoor) : QuotesBackend {
         Unit
     }
 
+    @Serializable
+    private class Said(val body: String)
+
+    override suspend fun hasPosted(clubBookId: String, words: String, percent: Double): Boolean = door.signedIn { me ->
+        val answer = client.from("comments").select(Columns.list("body")) {
+            filter {
+                eq("club_book_id", clubBookId)
+                eq("author_id", me)
+                eq("anchor_percent", percent)
+            }
+        }
+        door.readable<Said>(door.rows(answer.data)).any { it.body == words }
+    }
+
     /** All of it, so that a note or a place taken away goes there too. */
     private fun JsonObjectBuilder.fields(quote: NewQuote) {
         put("body", quote.body)

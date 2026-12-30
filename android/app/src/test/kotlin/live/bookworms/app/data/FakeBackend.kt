@@ -272,7 +272,14 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return clubsReading
     }
 
-    override suspend fun postQuote(clubBookId: String, words: String, percent: Double, label: String?) = ask("postQuote $clubBookId $words $percent $label")
+    /** What you said in clubs, with where. */
+    var posted = listOf<String>()
+    override suspend fun postQuote(clubBookId: String, words: String, percent: Double, label: String?) = changing("postQuote $clubBookId $words $percent $label") { posted = posted + "$clubBookId $words $percent" }
+
+    override suspend fun hasPosted(clubBookId: String, words: String, percent: Double): Boolean {
+        ask("hasPosted $clubBookId $words $percent")
+        return "$clubBookId $words $percent" in posted
+    }
 
     private fun NewQuote.saved(id: String) = SavedQuote(id, ME, body, note, place.percent, place.label, if (onlyMe) "private" else "shelf", mine = true, username = "sam", displayName = "Sam")
 
