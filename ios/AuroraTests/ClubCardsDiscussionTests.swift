@@ -267,9 +267,9 @@ final class ClubCardsDiscussionTests: XCTestCase {
         // Sideways the columns stack on their own; upright keeps the rows of equal height.
         XCTAssertFalse(HomeLayout.stackedColumns(width: 669))
         XCTAssertTrue(HomeLayout.stackedColumns(width: 951))
-        // The shorter This week is for two wide columns, at everyday text sizes.
+        // The shorter This week is for two columns, at everyday text sizes.
         XCTAssertFalse(HomeLayout.compactWeek(width: 466, largeText: false))
-        XCTAssertFalse(HomeLayout.compactWeek(width: 669, largeText: false))
+        XCTAssertTrue(HomeLayout.compactWeek(width: 669, largeText: false))
         XCTAssertTrue(HomeLayout.compactWeek(width: 951, largeText: false))
         XCTAssertFalse(HomeLayout.compactWeek(width: 1229, largeText: true))
         // Accessibility text sizes: one column unless the window is very wide.
@@ -284,6 +284,9 @@ final class ClubCardsDiscussionTests: XCTestCase {
         let tall = HomeLayout.columnCoverWidth(in: CGSize(width: 264, height: 260))
         XCTAssertGreaterThanOrEqual(264 - 14 - tall, 100)
         XCTAssertLessThanOrEqual(tall * 1.5, 260)
+        // At the height the card asks for, the cover fills it top to bottom.
+        XCTAssertEqual(HomeLayout.columnCoverWidth(in: CGSize(width: 264, height: HomeLayout.columnCoverHeight)) * 1.5,
+                       HomeLayout.columnCoverHeight, accuracy: 0.01)
         // Little height: the cover is exactly as tall as the space.
         XCTAssertEqual(HomeLayout.columnCoverWidth(in: CGSize(width: 264, height: 150)), 100)
         XCTAssertEqual(HomeLayout.columnCoverWidth(in: .zero), 0)

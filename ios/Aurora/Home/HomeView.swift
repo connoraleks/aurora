@@ -1178,14 +1178,16 @@ struct ContinueReadingCard: View {
 
     /// The title above a growing cover, in a narrow column that fills its height.
     private var isColumn: Bool { fillsHeight && !isWide }
-    /// Room for every line of `progressBesideCover`, however little This week leaves.
+    /// Room for every line of `progressBesideCover` at any text size.
     @ScaledMetric(relativeTo: .footnote) private var progressBesideCoverHeight: CGFloat = 150
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if isColumn {
                 titleBlock
-                // Takes whatever height This week leaves, without making the row taller.
+                // As tall as a good-sized cover, which sets the height of the row: This week's chart
+                // takes up the difference. At This week's own height the card had empty bands
+                // above and below the cover (Connor, 2026-12-30: "too much vertical space").
                 GeometryReader { space in
                     HStack(spacing: 14) {
                         cover(width: HomeLayout.columnCoverWidth(in: space.size))
@@ -1193,7 +1195,7 @@ struct ContinueReadingCard: View {
                     }
                     .frame(width: space.size.width, height: space.size.height, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, minHeight: progressBesideCoverHeight, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, minHeight: max(HomeLayout.columnCoverHeight, progressBesideCoverHeight), maxHeight: .infinity)
             } else {
                 // At accessibility sizes the cover goes above the title, which otherwise had a
                 // column so narrow it broke "Dracula" mid-word.
@@ -1450,9 +1452,9 @@ enum HomeLayout {
     /// card's cover fills the height.
     static let stackedColumnsWidth: CGFloat = 800
     static func stackedColumns(width: CGFloat) -> Bool { width >= stackedColumnsWidth }
-    /// This week at its shorter size, wherever Home has two wide columns. Large text needs the
+    /// This week at its shorter size, wherever it sits beside another card. Large text needs the
     /// full card, with a line for each thing.
-    static func compactWeek(width: CGFloat, largeText: Bool) -> Bool { stackedColumns(width: width) && !largeText }
+    static func compactWeek(width: CGFloat, largeText: Bool) -> Bool { twoColumns(width: width) && !largeText }
     /// In two wide columns, Continue reading and This week share one height when both are there.
     /// Between books the first-day card leads, and past xLarge text This week grows so much more
     /// than the book's card that matching it left a hole there.
@@ -1460,8 +1462,11 @@ enum HomeLayout {
     /// Continue reading's cover beside the compact This week: with the yearly goal and Almost
     /// there on that card, the two come out the same height.
     static let pairedCoverWidth: CGFloat = 118
-    /// Continue reading's cover in a narrow column (the Duo open upright): as tall as the space
-    /// it's given, but never so wide that the progress beside it has less than about 100pt.
+    /// The height Continue reading keeps for its cover in a narrow column (the Duo open upright):
+    /// about what fits there with the progress beside it.
+    static let columnCoverHeight: CGFloat = 216
+    /// That cover's width: as tall as the space it's given, but never so wide that the progress
+    /// beside it has less than about 100pt.
     static func columnCoverWidth(in space: CGSize) -> CGFloat {
         max(0, min(space.height / 1.5, space.width * 0.56))
     }
@@ -1479,9 +1484,9 @@ struct ThisWeekCard: View {
     var username: String?
     /// In Home's two-column rows the card stretches to its neighbour's height.
     var fillsHeight = false
-    /// Home's two wide columns (the Duo open sideways, iPad): the links share a line with what
-    /// they belong to and the chart is lower, so the card is about as tall as Continue reading
-    /// beside it. Height left over goes to the chart.
+    /// Home's two columns (the Duo open, iPad): the links share a line with what they belong to
+    /// and the chart is lower, so the card is no taller than Continue reading beside it. Height
+    /// left over goes to the chart.
     var isCompact = false
 
     private var spacing: CGFloat { isCompact ? 12 : 16 }
@@ -1496,7 +1501,6 @@ struct ThisWeekCard: View {
             }
             goal
             if let almost, almost.next != nil, let username {
-                if fillsHeight && !isCompact { Spacer(minLength: 0) }
                 Divider().overlay(Theme.line)
                 NavigationLink(value: PersonRoute(username: username, section: .achievements)) { AlmostThereCard(entry: almost) }
                     .buttonStyle(.plain)
