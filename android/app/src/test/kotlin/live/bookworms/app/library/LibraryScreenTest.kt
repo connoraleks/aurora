@@ -390,6 +390,18 @@ class LibraryScreenTest {
         heading("Read").assertHasNoClickAction()
     }
 
+    @Test fun `two spellings of a writer are two shelves, each folded on its own`() {
+        service.books = listOf("George R.R. Martin", "George R. R. Martin").flatMap { who -> (1..2).map { row("${who.length} no. $it", "finished", 100.0, who) } }
+        show()
+        appears("All books")
+        page.runOnIdle { library.group(GroupBy.Author) }
+        appears("George R.R. Martin")
+        heading("George R. R. Martin").performClick()
+        gone("19 no. 1 by George R. R. Martin")
+        heading("George R. R. Martin").assert(hasStateDescription("Collapsed"))
+        heading("George R.R. Martin").assert(hasStateDescription("Expanded"))
+    }
+
     @Test fun `as a list, with who wrote them and when you finished`() {
         mixed()
         show()

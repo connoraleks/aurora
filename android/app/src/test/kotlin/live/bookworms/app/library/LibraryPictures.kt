@@ -88,10 +88,10 @@ class LibraryPictures {
         copies.remove(ME, "nothing")
     }
 
-    /** From the top: the catalog's books may come before the page is looked at or after, and it would stand elsewhere. */
+    /** The catalog's books may come after the page. Then from the top, or it would stand elsewhere. */
     private fun ComposeUiTest.reach(book: String) {
         val page = onNode(hasScrollToNodeAction())
-        page.performScrollToNode(hasContentDescription(book, substring = true))
+        waitUntil("the catalog's books are there", 5_000) { waitForIdle(); runCatching { page.performScrollToNode(hasContentDescription(book, substring = true)) }.isSuccess }
         page.performScrollToIndex(0)
         page.performScrollToNode(hasContentDescription(book, substring = true))
     }

@@ -91,6 +91,7 @@ class BookSeriesTest {
 
     @Test fun `the rest is added at once, and what went in is said`() {
         show()
+        appears("Add the other 2 books")
         button("Add the other 2 books").performClick()
         appears("3 books · 3 in your library")
         button("Add the other 2 books").assertDoesNotExist()

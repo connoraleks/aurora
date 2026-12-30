@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.BackendError
@@ -215,6 +216,47 @@ class SelectionTest {
         page.onNodeWithText("OK").performClick()
         there(hasText("2 selected"))
         named("Move to…").assertIsEnabled()
+    }
+
+    /** Two are on their way to Read when you stop selecting. [answer] is what holds them up. */
+    private fun stoppedMeanwhile(answer: CompletableDeferred<Unit>) {
+        service.before = { if (it.startsWith("moveBooks")) answer.await() }
+        start()
+        pick("Dune", "Emma")
+        named("Move to…").performClick()
+        choose("Read, date unknown")
+        named("Stop selecting").performClick()
+        gone(hasContentDescription("Stop selecting"))
+    }
+
+    @Test fun `what was still being saved when you stopped doesn't end the next picking`() {
+        val answer = CompletableDeferred<Unit>()
+        stoppedMeanwhile(answer)
+        answer.complete(Unit)
+        there(hasText("Moved 2 books to Read"))
+        select()
+        pick("Circe")
+        there(hasText("1 selected"))
+    }
+
+    @Test fun `nor when you're picking again before it's saved`() {
+        val answer = CompletableDeferred<Unit>()
+        stoppedMeanwhile(answer)
+        select()
+        answer.complete(Unit)
+        there(hasText("Moved 2 books to Read"))
+        pick("Circe")
+        there(hasText("1 selected"))
+    }
+
+    @Test fun `when it fails after you stopped it's said then, not at the next picking`() {
+        val answer = CompletableDeferred<Unit>()
+        stoppedMeanwhile(answer)
+        answer.completeExceptionally(BackendError(500, "", ""))
+        there(hasText("The books didn't move.", substring = true))
+        page.onNode(isDialog()).assertDoesNotExist()
+        select()
+        page.onNode(isDialog()).assertDoesNotExist()
     }
 
     @Test fun `what's picked stays when Android closes the app`() {
