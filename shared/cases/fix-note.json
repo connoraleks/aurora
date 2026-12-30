@@ -1,0 +1,5 @@
+{"from": "src/domain/streak-fix.ts", "cases": [
+  {"in":0,"out":"Read but forgot to log? Mark the day and your streak keeps going. It adds no pages. No fixes left for now (up to 4 in any 30 days)."},
+  {"in":1,"out":"Read but forgot to log? Mark the day and your streak keeps going. It adds no pages. 1 fix left (up to 4 in any 30 days)."},
+  {"in":4,"out":"Read but forgot to log? Mark the day and your streak keeps going. It adds no pages. 4 fixes left (up to 4 in any 30 days)."}
+]}

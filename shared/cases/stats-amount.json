@@ -1,0 +1,12 @@
+{"from": "src/domain/stats.ts", "cases": [
+  {"in":[0,0],"out":{"amount":"Nothing logged","hours":"0m"}},
+  {"in":[1,0],"out":{"amount":"1 page","hours":"0m"}},
+  {"in":[1234,0],"out":{"amount":"1,234 pages","hours":"0m"}},
+  {"in":[0,29],"out":{"amount":"0m listened","hours":"0m"}},
+  {"in":[0,30],"out":{"amount":"1m listened","hours":"1m"}},
+  {"in":[40,3900],"out":{"amount":"40 pages · 1h 5m listened","hours":"1h 5m"}},
+  {"in":[0,3600],"out":{"amount":"1h listened","hours":"1h"}},
+  {"in":[0,35970],"out":{"amount":"10h listened","hours":"10h"}},
+  {"in":[0,36000],"out":{"amount":"10h listened","hours":"10h"}},
+  {"in":[0,42000],"out":{"amount":"11h listened","hours":"11h"}}
+]}

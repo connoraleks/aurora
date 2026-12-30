@@ -1,0 +1,6 @@
+{"from": "src/domain/streak-fix.ts", "cases": [
+  {"in":{"date":"2026-12-17","state":"read"},"out":{"short":"Thu 17","long":"Thursday, December 17","says":"Thursday, December 17: read"}},
+  {"in":{"date":"2026-12-18","state":"fixed"},"out":{"short":"Fri 18","long":"Friday, December 18","says":"Friday, December 18: fixed. Undo"}},
+  {"in":{"date":"2026-12-19","state":"missed"},"out":{"short":"Sat 19","long":"Saturday, December 19","says":"Saturday, December 19: missed. Mark as read"}},
+  {"in":{"date":"2026-12-20","state":"read"},"out":{"short":"Sun 20","long":"Sunday, December 20","says":"Sunday, December 20: read"}}
+]}

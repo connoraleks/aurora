@@ -1,0 +1,7 @@
+{"from": "src/domain/streak-fix.ts", "cases": [
+  {"in":{"days":[{"date":"2026-12-17","state":"read"},{"date":"2026-12-18","state":"read"}],"hasActivity":true},"out":false},
+  {"in":{"days":[{"date":"2026-12-17","state":"read"},{"date":"2026-12-18","state":"missed"}],"hasActivity":true},"out":true},
+  {"in":{"days":[{"date":"2026-12-17","state":"read"},{"date":"2026-12-18","state":"fixed"}],"hasActivity":true},"out":true},
+  {"in":{"days":[{"date":"2026-12-17","state":"missed"},{"date":"2026-12-18","state":"missed"}],"hasActivity":false},"out":false},
+  {"in":{"days":[],"hasActivity":true},"out":false}
+]}

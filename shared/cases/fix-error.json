@@ -1,0 +1,8 @@
+{"from": "src/domain/streak-fix.ts", "cases": [
+  {"in":"no_fixes_left","out":"You can fix up to 4 days in any 30."},
+  {"in":"too_old","out":"You can fix a day from the past week."},
+  {"in":"not_past","out":"Pick a day before today."},
+  {"in":"P0001: too_old","out":"You can fix a day from the past week."},
+  {"in":"","out":"Couldn't fix that day. Try again."},
+  {"in":"timeout","out":"Couldn't fix that day. Try again."}
+]}
