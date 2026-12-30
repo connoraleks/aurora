@@ -1,0 +1,219 @@
+package live.bookworms.app.library
+
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import live.bookworms.app.MainNow
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.MyShelf
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.ShelfRow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** The shelves you make yourself, and all that changes them. */
+class MyShelvesTest {
+    @get:Rule val main = MainNow()
+    @get:Rule val folder = TemporaryFolder()
+
+    private val service = FakeBackend().apply {
+        books = listOf("a", "b", "c", "d").map { row("Book $it", id = it) }
+        mine = listOf(MyShelf("s1", "Cozy", "For rain", listOf("a", "b")), MyShelf("s2", "Loaned", null, listOf("a")))
+    }
+    private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
+    private val books = MutableStateFlow<List<ShelfRow>?>(null)
+    private val notes = Notes()
+    private fun store() = main.kept(MyShelves(service, books, copies, ME, notes))
+
+    private val lost = BackendError(null, "offline", "")
+    private val broken = BackendError(500, "", "")
+
+    private fun opened(work: suspend CoroutineScope.(MyShelves) -> Unit) = runBlocking {
+        books.value = service.books
+        val store = store().apply { load() }
+        service.asked.clear()
+        work(store)
+    }
+
+    private suspend fun until(what: () -> Boolean) = withTimeout(2_000) { while (!what()) delay(5) }
+    private fun MyShelves.named(name: String) = all.value!!.single { it.name == name }
+    private fun MyShelves.on(name: String) = named(name).books
+    private fun fails(part: String, error: BackendError) {
+        service.before = { if (it.startsWith(part)) throw error }
+    }
+    private fun loses(part: String) {
+        service.after = { if (it.startsWith(part)) throw lost }
+    }
+
+    @Test fun `last time's when there's no connection, and none is not what a failure looks like`() = runBlocking {
+        service.before = { throw lost }
+        assertNull(store().apply { load() }.all.value)
+        service.before = {}
+        store().load()
+        service.before = { throw lost }
+        assertEquals(listOf("Cozy", "Loaned"), store().apply { load() }.all.value?.map { it.name })
+    }
+
+    @Test fun `a book shows on its shelf at once, and Undo takes off only what was put on`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("putOnShelf")) answer.await() }
+        val cozy = store.named("Cozy")
+        val putting = async { store.put(cozy, listOf("b", "c", "d"), tell = true) }
+        until { store.on("Cozy") == listOf("c", "d", "a", "b") }
+        assertEquals("a second tap does nothing", Outcome.Busy, store.put(cozy, listOf("b", "c", "d"), tell = true))
+        answer.complete(Unit)
+        assertEquals(Outcome.Saved, putting.await())
+        assertEquals("only the new ones are sent", listOf("putOnShelf s1 c,d"), service.asked)
+        assertEquals("Added 2 books to Cozy", notes.now.value?.text)
+        notes.undo()
+        until { service.asked.last() == "takeOffShelf s1 c,d" && store.on("Cozy") == listOf("a", "b") }
+    }
+
+    @Test fun `one book, on and off, with a way back each time`() = opened { store ->
+        store.put(store.named("Loaned"), listOf("c"), tell = true)
+        assertEquals("Added to Loaned", notes.now.value?.text)
+        store.take(store.named("Loaned"), listOf("c", "d"), tell = true)
+        assertEquals("Taken off Loaned", notes.now.value?.text)
+        assertEquals(listOf("a"), store.on("Loaned"))
+        notes.undo()
+        until { store.on("Loaned") == listOf("c", "a") && service.mine[1].books == listOf("c", "a") }
+        assertEquals(listOf("Cozy", "Loaned"), store.holding("a").map { it.name })
+        assertEquals(listOf("Loaned"), store.holding("c").map { it.name })
+    }
+
+    @Test fun `those that stand there already ask nothing`() = opened { store ->
+        assertEquals(Outcome.Saved, store.put(store.named("Cozy"), listOf("b", "a"), tell = true))
+        assertEquals("Already on Cozy", notes.now.value?.text)
+        assertNull(notes.now.value?.undo)
+        assertEquals(Outcome.Saved, store.take(store.named("Cozy"), listOf("d"), tell = false))
+        assertEquals(emptyList<String>(), service.asked)
+    }
+
+    @Test fun `one another device put there meanwhile isn't counted, nor taken off by Undo`() = opened { store ->
+        service.mine = service.mine.map { it.copy(books = listOf("c") + it.books) }
+        store.put(store.named("Cozy"), listOf("c", "d"), tell = true)
+        assertEquals("Added 1 book to Cozy", notes.now.value?.text)
+        notes.undo()
+        until { service.asked.last() == "takeOffShelf s1 d" }
+    }
+
+    @Test fun `what didn't save goes back, and it says why`() = opened { store ->
+        val before = store.all.value
+        for ((error, words) in listOf(broken to BookActions.DIDNT_SAVE, lost to BookActions.OFFLINE)) {
+            for (what in listOf("put", "take", "change", "remove", "order", "add")) fails(what, error).also {
+                val cozy = store.named("Cozy")
+                val outcome = when (what) {
+                    "put" -> store.put(cozy, listOf("c"), tell = true)
+                    "take" -> store.take(cozy, listOf("a"), tell = true)
+                    "change" -> store.change(cozy, "Cosy", null)
+                    "remove" -> store.remove(cozy)
+                    "order" -> store.order(listOf("s2", "s1"))
+                    else -> store.make("New")
+                }
+                assertEquals(what, Outcome.Failed(words), outcome)
+                until { store.all.value == before }
+            }
+        }
+        assertNull(notes.now.value)
+    }
+
+    @Test fun `a lost answer is looked up`() = opened { store ->
+        for (part in listOf("put", "take", "change", "order", "remove", "add")) loses(part).also {
+            val outcome = when (part) {
+                "put" -> store.put(store.named("Cozy"), listOf("c", "d"), tell = true).also { assertEquals("Added 2 books to Cozy", notes.now.value?.text) }
+                "take" -> store.take(store.named("Cozy"), listOf("a"), tell = true)
+                "change" -> store.change(store.named("Cozy"), "Cosy", null)
+                "order" -> store.order(listOf("s2", "s1"))
+                "remove" -> store.remove(store.named("Loaned"))
+                else -> store.make("New")
+            }
+            assertEquals(part, Outcome.Saved, outcome)
+            when (part) {
+                "put" -> until { store.on("Cozy") == listOf("c", "d", "a", "b") }
+                "take" -> until { store.on("Cozy") == listOf("c", "d", "b") }
+                "change" -> until { store.all.value!!.map { it.name to it.description } == listOf("Cosy" to null, "Loaned" to null) }
+                "remove" -> until { store.all.value!!.map { it.name } == listOf("Cosy") }
+                "order" -> until { store.all.value!!.map { it.id } == listOf("s2", "s1") }
+                "add" -> until { store.all.value!!.map { it.name } == listOf("Cosy", "New") }
+            }
+        }
+        assertEquals("not made twice", 1, service.asked.count { it.startsWith("addShelf") })
+    }
+
+    @Test fun `a new shelf, with the books that were picked for it`() = opened { store ->
+        var made: MyShelf? = null
+        assertEquals(Outcome.Saved, store.make("Beach", listOf("c", "d"), tell = true) { made = it })
+        assertEquals("shelf-Beach", made?.id)
+        until { store.on("Beach") == listOf("c", "d") }
+        assertEquals("Added 2 books to Beach", notes.now.value?.text)
+        notes.clear()
+        store.make("Empty")
+        assertNull("nothing to say of an empty one", notes.now.value)
+    }
+
+    @Test fun `a shelf that got made without its books says so`() = opened { store ->
+        fails("putOnShelf", broken)
+        assertEquals(Outcome.Saved, store.make("Beach", listOf("c"), tell = true))
+        assertEquals("The shelf is made, but the books aren't on it yet. Pick it under “Add to shelf…”.", notes.now.value?.text)
+        until { store.on("Beach").isEmpty() }
+    }
+
+    @Test fun `a taken name, a hundred shelves, and one that's gone`() = opened { store ->
+        assertEquals(Outcome.Failed("You already have a shelf with that name."), store.make("cozy"))
+        assertEquals(Outcome.Failed("You already have a shelf with that name."), store.change(store.named("Loaned"), "Cozy", null))
+        fails("addShelf", BackendError(400, "P0001", "You can have up to 100 shelves."))
+        assertEquals(Outcome.Failed("You can have up to 100 shelves."), store.make("New"))
+        service.before = {}
+        val cozy = store.named("Cozy")
+        service.mine = service.mine.drop(1)
+        assertEquals(Outcome.Failed("That shelf isn't there anymore."), store.put(cozy, listOf("c"), tell = true))
+        until { store.all.value!!.map { it.name } == listOf("Loaned") }
+        assertEquals(Outcome.Saved, store.remove(cozy))
+    }
+
+    @Test fun `one after the other, in the order you made them`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("putOnShelf")) answer.await() }
+        val cozy = store.named("Cozy")
+        val putting = async { store.put(cozy, listOf("c"), tell = false) }
+        until { "c" in store.on("Cozy") }
+        val taking = async { store.take(cozy, listOf("c"), tell = false) }
+        until { "c" !in store.on("Cozy") }
+        assertEquals(listOf("putOnShelf s1 c"), service.asked)
+        answer.complete(Unit)
+        assertEquals(listOf(Outcome.Saved, Outcome.Saved), listOf(putting.await(), taking.await()))
+        assertEquals(listOf("putOnShelf s1 c", "takeOffShelf s1 c"), service.asked)
+        until { store.on("Cozy") == listOf("a", "b") }
+    }
+
+    @Test fun `a load that answers late doesn't undo a change`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.after = { if (it == "shelves") answer.await() }
+        val loading = launch { store.load() }
+        until { "shelves" in service.asked }
+        store.put(store.named("Loaned"), listOf("b"), tell = false)
+        until { store.on("Loaned") == listOf("b", "a") }
+        answer.complete(Unit)
+        loading.join()
+        until { service.asked.count { it == "shelves" } == 2 }
+        assertEquals(listOf("b", "a"), store.on("Loaned"))
+    }
+
+    @Test fun `a book that left your library leaves the shelves`() = opened { store ->
+        books.value = service.books.filter { it.id != "a" }
+        until { store.on("Cozy") == listOf("b") && store.on("Loaned").isEmpty() }
+        assertTrue(store.holding("a").isEmpty())
+    }
+}

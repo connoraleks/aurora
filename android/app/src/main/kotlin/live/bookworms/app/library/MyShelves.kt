@@ -1,0 +1,236 @@
+package live.bookworms.app.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.ListSerializer
+import live.bookworms.app.data.Backend
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.MyShelf
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.Words
+
+/**
+ * The shelves you make yourself, last time's first, and the only thing that changes them. Like
+ * [TagStore], a change shows at once and lies over what the database last said until its answer is
+ * in. Changes are saved one after the other. When an answer gets lost, the shelves are asked for
+ * again before anything is said.
+ *
+ * A change goes on when the page that asked for it goes away, and ends when you sign out.
+ */
+class MyShelves(
+    private val backend: Backend,
+    /** Your library. A book that left it stands on no shelf. */
+    books: StateFlow<List<ShelfRow>?>,
+    private val copies: SavedCopies,
+    private val userId: String,
+    private val notes: Notes,
+) : ViewModel() {
+    /** [what] tells a second tap from another change. [show] does to the shelves what it will do to the database's. */
+    private class Change(val what: Any, val show: (List<MyShelf>) -> List<MyShelf>)
+
+    private val drawn = MutableStateFlow<List<MyShelf>?>(null)
+
+    /** In your order. Null until they're known. */
+    val all: StateFlow<List<MyShelf>?> = combine(drawn, books) { shelves, rows ->
+        if (shelves == null || rows == null) return@combine shelves
+        val here = rows.mapTo(HashSet()) { it.id }
+        shelves.map { shelf -> if (here.containsAll(shelf.books)) shelf else shelf.copy(books = shelf.books.filter { it in here }) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** As the database last said. */
+    private var saved: List<MyShelf>? = null
+    private val waiting = mutableListOf<Change>()
+    private val turn = Mutex()
+
+    private var asking: Job? = null
+    private var writing: Job? = null
+
+    private val reading = viewModelScope.launch {
+        copies.read(userId, COPY, list)?.let { if (saved == null) keep(it) }
+    }
+
+    /** What can't be asked stays as it was. */
+    suspend fun load() {
+        asking?.cancel()
+        viewModelScope.launch {
+            reading.join()
+            ask()
+        }.also { asking = it }.join()
+    }
+
+    /** False when it can't be asked. */
+    private suspend fun ask(): Boolean {
+        val fresh = try {
+            backend.shelves()
+        } catch (_: BackendError) {
+            return false
+        }
+        keep(fresh)
+        keepCopy().join()
+        return true
+    }
+
+    /** The shelves this copy stands on. */
+    fun holding(shelfId: String): List<MyShelf> = all.value.orEmpty().filter { shelfId in it.books }
+
+    /** Makes a shelf, with these copies on it. [made] gets it once it's there. */
+    suspend fun make(name: String, with: List<String> = emptyList(), tell: Boolean = false, made: (MyShelf) -> Unit = {}): Outcome =
+        change(Change("make" to name.lowercase()) { it }) { told ->
+            val known = saved.orEmpty().mapTo(HashSet()) { it.id }
+            val id = try {
+                backend.addShelf(name)
+            } catch (e: BackendError) {
+                // It may have been made all the same, and a second one isn't what you asked for.
+                (if (e.isUnsure && ask()) saved?.find { it.id !in known && it.name.equals(name, ignoreCase = true) }?.id else null) ?: throw e
+            }
+            keep(saved.orEmpty().filter { it.id != id } + MyShelf(id, name))
+            val on = try {
+                backend.putOnShelf(id, with)
+            } catch (e: BackendError) {
+                if (e.isUnsure && ask() && saved?.find { it.id == id }?.books.orEmpty().containsAll(with)) with else null
+            }
+            keep(saved.orEmpty().map { if (it.id == id) it.copy(books = on ?: it.books) else it })
+            val shelf = saved?.find { it.id == id } ?: MyShelf(id, name)
+            made(shelf)
+            if (on == null) told { notes.show("The shelf is made, but the books aren't on it yet. Pick it under “Add to shelf…”.") } else if (tell && on.isNotEmpty()) told { added(shelf, on, with.size) }
+            // Where it stands among the others is the database's to say.
+            again()
+        }
+
+    suspend fun change(shelf: MyShelf, name: String, description: String?): Outcome {
+        val change = Change(Triple(shelf.id, name, description)) { all -> all.map { if (it.id == shelf.id) it.copy(name = name, description = description) else it } }
+        return saving(change, { all -> all.any { it.id == shelf.id && it.name == name && it.description == description } }) { backend.changeShelf(shelf.id, name, description) }
+    }
+
+    /** Only the shelf goes. Its books stay in your library. */
+    suspend fun remove(shelf: MyShelf): Outcome =
+        saving(Change("remove" to shelf.id) { all -> all.filter { it.id != shelf.id } }, { all -> all.none { it.id == shelf.id } }) { backend.removeShelf(shelf.id) }
+
+    /** Puts these copies on it, before the others. */
+    suspend fun put(shelf: MyShelf, shelfIds: List<String>, tell: Boolean): Outcome {
+        val what = Triple("put", shelf.id, shelfIds.toSet())
+        if (waits(what)) return Outcome.Busy
+        val new = shelfIds - on(shelf)
+        if (new.isEmpty()) {
+            if (tell) notes.show("Already on ${shelf.name}")
+            return Outcome.Saved
+        }
+        var added = new
+        return saving(
+            Change(what) { all -> all.map { if (it.id == shelf.id) it.copy(books = (new - it.books.toSet()) + it.books) else it } },
+            { all -> all.any { it.id == shelf.id && it.books.containsAll(new) } },
+            told = { if (tell) added(shelf, added, shelfIds.size) },
+        ) { added = backend.putOnShelf(shelf.id, new) }
+    }
+
+    /** Takes these copies off it. */
+    suspend fun take(shelf: MyShelf, shelfIds: List<String>, tell: Boolean): Outcome {
+        val what = Triple("take", shelf.id, shelfIds.toSet())
+        if (waits(what)) return Outcome.Busy
+        val there = shelfIds.filter { it in on(shelf) }
+        if (there.isEmpty()) return Outcome.Saved
+        return saving(
+            Change(what) { all -> all.map { if (it.id == shelf.id) it.copy(books = it.books - there.toSet()) else it } },
+            { all -> all.none { it.id == shelf.id && it.books.any(there::contains) } },
+            told = { if (tell) notes.show(if (there.size == 1) "Taken off ${shelf.name}" else "Took ${Words.counted(there.size, "book")} off ${shelf.name}") { back { put(shelf, there, tell = false) } } },
+        ) { backend.takeOffShelf(shelf.id, there) }
+    }
+
+    /** Your order of the shelves. One made meanwhile on another device stays first. */
+    suspend fun order(ids: List<String>): Outcome = saving(
+        Change("order" to ids) { all -> all.sortedBy { ids.indexOf(it.id) } },
+        { all -> all.map { it.id }.filter { it in ids } == ids.filter { id -> all.any { it.id == id } } },
+    ) { backend.orderShelves(ids) }
+
+    private fun on(shelf: MyShelf): Set<String> = drawn.value?.find { it.id == shelf.id }?.books.orEmpty().toSet()
+
+    private fun added(shelf: MyShelf, shelfIds: List<String>, asked: Int) {
+        if (shelfIds.isEmpty()) return notes.show("Already on ${shelf.name}")
+        notes.show(if (asked == 1) "Added to ${shelf.name}" else "Added ${Words.counted(shelfIds.size, "book")} to ${shelf.name}") { back { take(shelf, shelfIds, tell = false) } }
+    }
+
+    /** What Undo does. When it fails, a note says so. */
+    private fun back(change: suspend () -> Outcome) {
+        viewModelScope.launch { (change() as? Outcome.Failed)?.let { notes.show(it.words) } }
+    }
+
+    /** A change that's done once [save] is through, or once the shelves say it [arrived]. */
+    private suspend fun saving(change: Change, arrived: (List<MyShelf>) -> Boolean, told: () -> Unit = {}, save: suspend () -> Unit): Outcome = change(change) { tell ->
+        try {
+            save()
+            saved?.let { keep(change.show(it)) }
+        } catch (e: BackendError) {
+            if (!e.isUnsure || !ask() || !arrived(saved.orEmpty())) throw e
+        }
+        tell(told)
+        again()
+    }
+
+    private fun waits(what: Any) = waiting.any { it.what == what }
+
+    private suspend fun change(change: Change, work: suspend (tell: (() -> Unit) -> Unit) -> Unit): Outcome {
+        if (waits(change.what)) return Outcome.Busy
+        waiting += change
+        draw()
+        return viewModelScope.outlasting(notes) {
+            var tell: (() -> Unit)? = null
+            try {
+                turn.withLock { work { tell = it } }
+                Outcome.Saved
+            } catch (e: BackendError) {
+                if (e.code == BackendError.GONE) ask()
+                Outcome.Failed(why(e))
+            } finally {
+                waiting -= change
+                draw()
+            }.also { tell?.invoke() }
+        }
+    }
+
+    private fun why(e: BackendError): String = when {
+        e.isOffline -> BookActions.OFFLINE
+        e.code == TAKEN -> "You already have a shelf with that name."
+        e.code == BackendError.GONE -> "That shelf isn't there anymore."
+        // The database's own sentence: how many shelves there can be.
+        e.code == SAID -> e.message ?: BookActions.DIDNT_SAVE
+        else -> BookActions.DIDNT_SAVE
+    }
+
+    /** A load that's under way may have asked before a change was saved. */
+    private fun again() {
+        keepCopy()
+        if (asking?.isActive == true) viewModelScope.launch { load() }
+    }
+
+    private fun keep(shelves: List<MyShelf>) {
+        saved = shelves
+        draw()
+    }
+
+    private fun draw() {
+        drawn.value = saved?.let { waiting.fold(it) { shelves, change -> change.show(shelves) } }
+    }
+
+    private fun keepCopy(): Job {
+        writing?.cancel()
+        val shelves = saved
+        return viewModelScope.launch { if (shelves != null) copies.write(userId, COPY, list, shelves) }.also { writing = it }
+    }
+
+    private companion object {
+        const val COPY = "my-shelves"
+        const val TAKEN = "23505"
+        const val SAID = "P0001"
+        val list = ListSerializer(MyShelf.serializer())
+    }
+}
