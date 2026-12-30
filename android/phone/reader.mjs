@@ -76,8 +76,9 @@ await addCopies(shelving.id, await addBooks(shelving.id, [
   { title: "Salt Road", authors: ["Ines Duarte"], page_count: 280, ...inSeries(null) },
   { title: "Winter Post", authors: ["Tomas Reyes"], page_count: 210, ...inSeries(null) },
 ]), {
-  "Harbor Storm": { status: "want_to_read" },
-  "Harbor Lights": { status: "want_to_read" },
+  // A series is put together from the books that were read.
+  "Harbor Storm": { status: "finished", progress_percent: 100, started_on: "2026-10-01", finished_on: "2026-10-12" },
+  "Harbor Lights": { status: "finished", progress_percent: 100, started_on: "2026-09-02", finished_on: "2026-09-20" },
   "Salt Road": { status: "want_to_read" },
   "Winter Post": { status: "finished", progress_percent: 100, rating: 8, started_on: "2026-11-01", finished_on: "2026-11-09" },
 });
