@@ -11,6 +11,7 @@ import { ask, type SharedCases } from "./shared-cases-ask";
 import { BOOK_CASES } from "./shared-cases-book";
 import { FIND_CASES } from "./shared-cases-find";
 import { LIBRARY_CASES } from "./shared-cases-library";
+import { LOOK_CASES } from "./shared-cases-looks";
 import { bookShelfLabel } from "./shelf-label";
 import { HEARD_FROM } from "./signup-answers";
 import { displayNameSchema, usernameSchema } from "./usernames";
@@ -288,4 +289,5 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...BOOK_CASES,
   ...FIND_CASES,
   ...LIBRARY_CASES,
+  ...LOOK_CASES,
 };

@@ -103,6 +103,12 @@ class Phone {
         throw AssertionError("never reached $what in $swipes swipes")
     }
 
+    fun wide(what: BySelector): Int {
+        var wide = 0
+        trying { wide = reaches(what).visibleBounds.width() }
+        return wide
+    }
+
     /** A button or tab that says this and can be pressed. */
     fun button(words: String): BySelector = By.text(words).hasAncestor(By.clickable(true).enabled(true))
 
@@ -184,6 +190,7 @@ class Phone {
             SystemClock.sleep(300)
         }
         if (keyboard() == null) return
+        Log.i("phone", "Presses Back to close the keyboard")
         device.pressBack()
         until("the keyboard stayed") { keyboard() == null }
     }
@@ -255,7 +262,10 @@ class KeepsPictures(private val phone: Phone, private val putBack: () -> Unit) :
         runCatching {
             folder.mkdirs()
             phone.device.takeScreenshot(folder.resolve("${description.methodName}.png"))
-            phone.device.dumpWindowHierarchy(folder.resolve("${description.methodName}.xml"))
+            val page = folder.resolve("${description.methodName}.xml")
+            phone.device.dumpWindowHierarchy(page)
+            // In the log too, which can be read where the pictures can't be fetched.
+            Log.i("phone", "On the screen: " + Regex("(?:text|content-desc)=\"([^\"]+)\"").findAll(page.readText()).joinToString(" | ") { it.groupValues[1] }.take(3_000))
         }.onFailure { Log.w("phone", "No picture", it) }
     }
 }

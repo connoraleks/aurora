@@ -20,6 +20,8 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import live.bookworms.app.data.ShelfRow
 
 /** The page's books can be carried. */
@@ -40,14 +42,21 @@ internal sealed interface Mark {
 /** A book carried over a page, and what it's over. The places are the page's own. */
 @Stable
 internal class BookDrag {
-    class Place(var spot: Spot, var isCover: Boolean = false) {
+    class Place(var spot: Spot, var isCover: Boolean = false, /** To halfway to the next one, in pixels, where that isn't the page's [gap]. */ var gap: Float? = null) {
         var laidOut: LayoutCoordinates? = null
+
+        /** How its book looks in the air. Null is its cover. */
+        var face: (@Composable () -> Unit)? = null
     }
 
     data class Over(val spot: Spot, val drop: Drop, val mark: Mark?)
 
     /** Null until one is picked up. */
     var carried by mutableStateOf<ShelfRow?>(null)
+        private set
+
+    /** What the carried one looks like, when that isn't its cover. */
+    var face: (@Composable () -> Unit)? = null
         private set
 
     /** Where the finger is. */
@@ -76,9 +85,13 @@ internal class BookDrag {
     var gap = 0f
     var decide: (ShelfRow, Spot, x: Double, y: Double) -> Drop? = { _, _, _, _ -> null }
 
-    fun rowAt(point: Offset): ShelfRow? = places.firstNotNullOfOrNull { place -> ((place.spot as? Spot.On)?.placed as? Placed.One)?.standing?.row?.takeIf { place.bounds()?.contains(point) == true } }
+    private fun placeAt(point: Offset): Place? = places.find { place -> place.row != null && place.bounds()?.contains(point) == true }
+    private val Place.row: ShelfRow? get() = ((spot as? Spot.On)?.placed as? Placed.One)?.standing?.row
 
-    fun pick(row: ShelfRow, point: Offset) {
+    fun rowAt(point: Offset): ShelfRow? = placeAt(point)?.row
+
+    fun pick(row: ShelfRow, from: Offset, point: Offset) {
+        face = placeAt(from)?.face
         carried = row
         move(point)
     }
@@ -124,7 +137,7 @@ internal class BookDrag {
         val spot = place?.spot as? Spot.On ?: sectionAt(at.y)?.let { Spot.On(it) } ?: return null
         // What's under a cover belongs to it.
         val drop = if (box == null) decide(row, spot, 0.0, 0.0) else decide(row, spot, ((at.x - box.left) / box.width).toDouble(), ((at.y - box.top) / box.height).toDouble().coerceAtMost(1.0))
-        return drop?.let { Over(spot, it, mark(it, box)) }
+        return drop?.let { Over(spot, it, mark(it, box, place?.gap ?: gap)) }
     }
 
     /** Also right of its last book, and in the room under its books. */
@@ -134,7 +147,7 @@ internal class BookDrag {
         .groupBy { (section) -> section.key }.values
         .map { all -> all.first().first to all.map { it.second }.reduce { a, b -> Rect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom)) } }
 
-    private fun mark(drop: Drop, box: Rect?): Mark? = when (drop) {
+    private fun mark(drop: Drop, box: Rect?, gap: Float): Mark? = when (drop) {
         is Drop.Beside -> box?.let {
             Mark.Gap(
                 when {
@@ -154,12 +167,15 @@ internal class BookDrag {
 
 /** Something a carried book can be over. A book itself fades while it's carried. */
 @Composable
-internal fun Modifier.spot(spot: Spot, isCover: Boolean = false): Modifier {
+internal fun Modifier.spot(spot: Spot, isCover: Boolean = false, gap: Dp? = null, face: (@Composable () -> Unit)? = null): Modifier {
     val drag = LocalBookDrag.current ?: return this
+    val density = LocalDensity.current
     val place = remember { BookDrag.Place(spot, isCover) }
     SideEffect {
         place.spot = spot
         place.isCover = isCover
+        place.face = face
+        place.gap = gap?.let { with(density) { it.toPx() } }
     }
     DisposableEffect(drag, place) {
         drag.places += place
@@ -191,7 +207,7 @@ internal suspend fun PointerInputScope.carries(drag: BookDrag, on: () -> Boolean
         if (finger == null || !finger.pressed) return@awaitEachGesture
         if ((finger.position - from).getDistance() > viewConfiguration.touchSlop) {
             finger.consume()
-            drag.pick(row, finger.position)
+            drag.pick(row, down.position, finger.position)
             break
         }
     }

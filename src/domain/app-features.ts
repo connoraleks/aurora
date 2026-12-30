@@ -99,7 +99,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "library-group", name: "Group your Library by status, year, series, author, genre or your shelves", android: true },
     { id: "library-sort", name: "Sort a shelf by your own order, title, rating or what's recent", android: true },
     { id: "library-filter", name: "Show only one status, only books, only comics or only one of your tags", android: true },
-    { id: "library-views", name: "See your Library as covers, spines or a list" },
+    { id: "library-views", name: "See your Library as covers, spines or a list", android: true },
     { id: "library-fold", name: "Fold a section of your Library closed", android: true },
     { id: "own-shelves", name: "Make your own shelves, rename, reorder and delete them", android: true },
     { id: "shelf-add-books", name: "Fill a shelf with Add books, from your library and new ones together", android: true },

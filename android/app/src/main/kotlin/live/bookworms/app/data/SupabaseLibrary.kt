@@ -16,6 +16,7 @@ import kotlinx.serialization.json.put
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Reads
 import live.bookworms.rules.Series
+import live.bookworms.rules.Spines
 
 /** Your library as a whole, at the database and at the website: the same questions and changes as the iPhone app's. */
 internal class SupabaseLibrary(private val door: SupabaseDoor, private val website: Website) : LibraryBackend {
@@ -72,6 +73,17 @@ internal class SupabaseLibrary(private val door: SupabaseDoor, private val websi
     }
 
     override suspend fun findGenres(): GenreFill = door.asked { json.decodeFromJsonElement(website.post("me/library/genres", JsonObject(emptyMap()))) }
+
+    @Serializable
+    private data class Colors(val base: String? = null, val accent: String? = null, val ink: String? = null)
+
+    @Serializable
+    private data class SpineColors(val palettes: Map<String, Colors>, val pending: Int = 0)
+
+    override suspend fun spineColors(): SpineAnswer = door.asked {
+        val answer = json.decodeFromJsonElement<SpineColors>(website.post("spine-colors", JsonObject(emptyMap())))
+        SpineAnswer(answer.palettes.mapNotNull { (cover, colors) -> Spines.checked(colors.base, colors.accent, colors.ink)?.let { cover to it } }.toMap(), answer.pending)
+    }
 
     // Several books
 

@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Stacks: one made of three books, opened, named, a book out and back in, and taken apart. Then every series as one. */
+/** Stacks: one made of three books, opened, named, a book out and back in, and taken apart. Then every series as one, and the books as spines. */
 @RunWith(AndroidJUnit4::class)
 class StacksPathTest : PhoneTest() {
     private val reader = reader("stacking")
@@ -75,6 +75,20 @@ class StacksPathTest : PhoneTest() {
         stackSeries()
         phone.sees(book("Harbor Lights"))
         phone.doesNotSee(series)
+
+        // Spine-out, also the next time.
+        val cover = phone.wide(book("Harbor Lights"))
+        phone.tap(By.desc("Filter and view"))
+        phone.tap("Spines")
+        phone.tap(By.desc("Close"))
+        val asSpine = { phone.wide(book("Harbor Lights")) < cover / 2 }
+        phone.until("the books don't stand spine-out", done = asSpine)
+        phone.closeInBackground()
+        phone.open()
+        phone.sees(By.desc("Filter and view"))
+        phone.until("the books don't stand spine-out after the app was closed", done = asSpine)
+        phone.tap(book("Harbor Lights"))
+        phone.reaches(By.desc("Status: Finished"))
     }
 
     private fun stackSeries() {

@@ -334,6 +334,8 @@ class SupabaseBackendTest {
                 backend.library()
                 delay(50)
                 backend.signOut()
+                backend.waitFor { it is Session.SignedOut }
+                // Long enough for the library to have read the sign-in again.
                 delay(100)
                 assertEquals("Time ${it + 1}", Session.SignedOut(ended = false), backend.session.value)
                 assertFalse(File(folder.root, "session").exists())
