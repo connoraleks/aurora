@@ -610,6 +610,14 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return genreFills.removeFirst()
     }
 
+    /** What each ask for your covers' colors answers. */
+    val spines = ArrayDeque<SpineAnswer>()
+
+    override suspend fun spineColors(): SpineAnswer {
+        ask("spineColors")
+        return spines.removeFirstOrNull() ?: SpineAnswer(emptyMap(), 0)
+    }
+
     /** How many books move before the connection is lost. */
     var movesUntil = Int.MAX_VALUE
 
