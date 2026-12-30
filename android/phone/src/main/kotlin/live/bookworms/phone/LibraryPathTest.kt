@@ -27,8 +27,8 @@ class LibraryPathTest : PhoneTest() {
         phone.sees("“duarte”: 1 of 4 books")
         phone.sees(book("Salt Road"))
         phone.doesNotSee(book("Harbor Lights"))
+        // The keyboard goes with the box. However long that takes, Back would leave the Library.
         phone.tap(By.desc("Close search"))
-        phone.closeKeyboard()
         phone.sees(book("Harbor Lights"))
 
         // Their series together, in its order, though it was added the other way around.
