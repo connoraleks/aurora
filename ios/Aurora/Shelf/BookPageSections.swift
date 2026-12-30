@@ -668,13 +668,15 @@ struct BookRaceLine: View {
     let me: UUID?
     /// "Priya passed you this week." under the line. Off on Home's book card, which has no room.
     var showsPassed = true
+    /// Doubles as your progress bar: colored up to you, on a line that shows in every theme.
+    var filled = false
 
     private let photo: CGFloat = 26
 
     var body: some View {
         let passed = showsPassed ? RaceRow.passedYou(rows, me: me) : []
         VStack(alignment: .leading, spacing: 8) {
-            RaceTrack(rows: rows, me: me, photo: photo, name: { name($0) }) { face($0) }
+            RaceTrack(rows: rows, me: me, photo: photo, filled: filled, track: filled ? Theme.lineStrong : Theme.surfaceSunken, name: { name($0) }) { face($0) }
                 .frame(height: photo + 4)
 
             if let first = passed.first {

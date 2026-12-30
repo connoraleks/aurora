@@ -1160,9 +1160,9 @@ struct ContinueReadingCard: View {
     /// In Home's two-column rows the card is as tall as This week: cover and title stay at the
     /// top, the progress line and buttons move to the bottom.
     var fillsHeight = false
-    /// A column wide enough for the cover beside the title (the Duo open sideways, iPad). In a
-    /// narrower one that fills its height (the Duo open upright) the title goes above a cover
-    /// that grows to fit, with the progress beside it.
+    /// A wide column (the Duo open sideways, iPad). In a narrower one that fills its height (the
+    /// Duo open upright) everything about the book is beside its cover, and your progress and the
+    /// club's go under it on one line.
     var isWide = false
     var onRead: (LocalBook) -> Void
     /// Opens the log sheet right here (the most common thing people do on Home).
@@ -1176,29 +1176,20 @@ struct ContinueReadingCard: View {
     /// At accessibility sizes the author wraps instead of being cut to "Bram St…".
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// The title above a growing cover, in a narrow column that fills its height.
+    /// Beside This week in a narrow column (the Duo open upright).
     private var isColumn: Bool { fillsHeight && !isWide }
-    /// Room for every line of `progressBesideCover` at any text size.
-    @ScaledMetric(relativeTo: .footnote) private var progressBesideCoverHeight: CGFloat = 165
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if isColumn {
-                titleBlock
-                // As tall as a good-sized cover, which sets the height of the row: This week's chart
-                // takes up the difference. At This week's own height the card had empty bands
-                // above and below the cover (Connor, 2026-12-30: "too much vertical space").
-                GeometryReader { space in
-                    let width = HomeLayout.columnCoverWidth(in: space.size)
-                    HStack(spacing: 14) {
-                        cover(width: width)
-                        // A little shorter than the cover, unless large text needs more.
-                        progressBesideCover
-                            .frame(height: max(width * 1.5 - 2 * HomeLayout.columnProgressInset, min(progressBesideCoverHeight, space.size.height)))
-                    }
-                    .frame(width: space.size.width, height: space.size.height, alignment: .leading)
+                HStack(alignment: .top, spacing: HomeLayout.columnCoverGap) {
+                    cover(width: HomeLayout.columnCoverWidth)
+                    aboutBesideCover
                 }
-                .frame(maxWidth: .infinity, minHeight: max(HomeLayout.columnCoverHeight, progressBesideCoverHeight), maxHeight: .infinity)
+                // Whatever This week still has over goes evenly above and below.
+                columnProgress
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxHeight: .infinity)
             } else {
                 // At accessibility sizes the cover goes above the title, which otherwise had a
                 // column so narrow it broke "Dracula" mid-word.
@@ -1223,6 +1214,8 @@ struct ContinueReadingCard: View {
                     Button("Log progress", action: onLog)
                         .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary, fullWidth: true))
                 }
+            } else if isColumn {
+                columnButtons
             } else {
                 HStack(spacing: 10) {
                     // Shorter labels when the full ones don't fit (folded iPhone Duo cut them to
@@ -1272,7 +1265,7 @@ struct ContinueReadingCard: View {
     /// The title and, in the space it leaves beside the cover, as much of the rest as fits: a long
     /// title keeps the card the height it was. Where the title isn't beside the cover, all of it.
     @ViewBuilder private var titleBlock: some View {
-        if typeSize.isAccessibilitySize || isColumn {
+        if typeSize.isAccessibilitySize {
             titleLines(.all)
         } else {
             titleLines(.none)
@@ -1353,36 +1346,101 @@ struct ContinueReadingCard: View {
         }
     }
 
-    /// The same progress in the space a cover leaves in a narrow column, spread over most of the
-    /// cover's height: the percent big, each part of the estimate on its own lines, the bar.
-    /// Together in the middle they left a hole above and below; from edge to edge was too much
-    /// (Connor, 2026-12-30).
-    private var progressBesideCover: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(Percent.text(entry.progressPercent)).monospacedDigit()
-                .rollsNumber(Percent.whole(entry.progressPercent))
-                .font(Theme.display(38))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                // As far below the cover's top as the bar is above its foot: the space over the
-                // digits doesn't count.
-                .padding(.top, -6)
-            Spacer(minLength: 6)
-            if let estimate {
-                Text(estimate.remaining).lineLimit(2)
-                Spacer(minLength: 6)
-                if let finish = today.flatMap(estimate.finishText) {
-                    Text(finish).lineLimit(4)
-                    Spacer(minLength: 6)
+    // MARK: In a narrow column
+
+    /// How much there is to say beside the cover: a long title leaves room for less.
+    private enum About { case all, noPagesLeft, titleAndPlace }
+
+    /// The book from the cover's top to its foot: what it is, then where you are in it.
+    private var aboutBesideCover: some View {
+        aboutLines(.titleAndPlace)
+            .fixedSize(horizontal: false, vertical: true)
+            .hidden()
+            .frame(maxWidth: .infinity, minHeight: HomeLayout.columnCoverWidth * 1.5, alignment: .topLeading)
+            .overlay(alignment: .topLeading) {
+                ViewThatFits(in: .vertical) {
+                    aboutLines(.all)
+                    aboutLines(.noPagesLeft)
+                    aboutLines(.titleAndPlace)
                 }
             }
-            AuroraProgressBar(fraction: entry.progressPercent / 100)
+    }
+
+    private func aboutLines(_ about: About) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Overline("Continue reading", color: Theme.accent, lines: 1)
+                .minimumScaleFactor(0.7)
+            Text(entry.book.title)
+                .font(Theme.display(26))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+            if about != .titleAndPlace || local?.chapter == nil {
+                author.font(.subheadline).padding(.top, 2)
+            }
+            Spacer(minLength: 4)
+            if let local, let chapter = local.chapter {
+                Text(chapter).font(.subheadline).foregroundStyle(Theme.ink).lineLimit(1)
+                if about == .all, let left = ReaderPagesLeft.inChapter(of: local) {
+                    Text(left).font(.footnote).foregroundStyle(Theme.inkMuted)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+            }
         }
-        .font(.subheadline)
-        .foregroundStyle(Theme.inkMuted)
-        .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Under the cover: how far you are, then one line for you and your club together. Two lines,
+    /// one with faces and one without, looked like leftovers (Connor, 2026-12-30).
+    private var columnProgress: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // The percent is as wide as the cover, so what's left starts right under the chapter.
+            HStack(alignment: .lastTextBaseline, spacing: HomeLayout.columnCoverGap) {
+                Text(Percent.text(entry.progressPercent)).monospacedDigit()
+                    .rollsNumber(Percent.whole(entry.progressPercent))
+                    .font(Theme.display(38))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: HomeLayout.columnCoverWidth, alignment: .leading)
+                if let estimate {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(estimate.remaining).font(.subheadline).foregroundStyle(Theme.ink)
+                        if let finish = today.flatMap({ estimate.finishText(today: $0, pace: false) }) {
+                            Text(finish).font(.footnote).foregroundStyle(Theme.inkMuted)
+                        }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            if let club, club.race.count > 1 {
+                BookCardClubView(club: club, myPercent: entry.progressPercent, filled: true) { onClub(club.clubId) }
+            } else {
+                AuroraProgressBar(fraction: entry.progressPercent / 100, track: Theme.lineStrong)
+                if let club {
+                    BookCardClubView(club: club, myPercent: entry.progressPercent) { onClub(club.clubId) }
+                        .padding(.top, 2)
+                }
+            }
+        }
+    }
+
+    /// Both edges of the row line up with the rest of the card.
+    private var columnButtons: some View {
+        HStack(spacing: 10) {
+            if let local {
+                Button { onRead(local) } label: { Label("Continue", systemImage: "play.fill") }
+                    .buttonStyle(PillButtonStyle(fullWidth: true))
+                Button(action: onLog) { Text("Log").padding(.horizontal, 14) }
+                    .buttonStyle(.pillSecondary)
+                    .fixedSize()
+            } else {
+                Button("Log progress", action: onLog).buttonStyle(PillButtonStyle(fullWidth: true))
+            }
+        }
     }
 
     private func actionButtons(continueTitle: String, logTitle: String) -> some View {
@@ -1459,8 +1517,7 @@ enum HomeLayout {
     }
     /// From here the two columns stack their cards independently (the Duo open sideways at
     /// 951pt, iPads) rather than in rows of equal height, under a top pair that ends level
-    /// (`pairsTopCards`). The unfolded upright Duo (669pt) keeps the rows, where the narrow
-    /// card's cover fills the height.
+    /// (`pairsTopCards`). The unfolded upright Duo (669pt) keeps the rows.
     static let stackedColumnsWidth: CGFloat = 800
     static func stackedColumns(width: CGFloat) -> Bool { width >= stackedColumnsWidth }
     /// This week at its shorter size, wherever it sits beside another card. Large text needs the
@@ -1473,16 +1530,10 @@ enum HomeLayout {
     /// Continue reading's cover beside the compact This week: with the yearly goal and Almost
     /// there on that card, the two come out the same height.
     static let pairedCoverWidth: CGFloat = 118
-    /// The height Continue reading keeps for its cover in a narrow column (the Duo open upright):
-    /// about what fits there with the progress beside it.
-    static let columnCoverHeight: CGFloat = 216
-    /// That cover's width: as tall as the space it's given, but never so wide that the progress
-    /// beside it has less than about 100pt.
-    static func columnCoverWidth(in space: CGSize) -> CGFloat {
-        max(0, min(space.height / 1.5, space.width * 0.56))
-    }
-    /// How far the progress beside that cover stays inside its top and its foot.
-    static let columnProgressInset: CGFloat = 18
+    /// Continue reading's cover in a narrow column (the Duo open upright): "CONTINUE READING"
+    /// still fits on one line beside it.
+    static let columnCoverWidth: CGFloat = 90
+    static let columnCoverGap: CGFloat = 14
     /// How many clubs get a full card on Home before "See all".
     static let clubCards = 3
 }
