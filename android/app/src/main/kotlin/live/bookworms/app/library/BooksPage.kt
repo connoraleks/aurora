@@ -108,9 +108,11 @@ internal fun WhenSlow(content: @Composable () -> Unit) {
 /** What TalkBack calls a book. */
 internal val ShelfRow.named: String get() = book.authors.firstOrNull()?.let { "${book.title} by $it" } ?: book.title
 
-/** A cover to tap. What's [under] it belongs to it, so a tap there opens the book too. TalkBack [says] it all at once. */
+/** A cover to tap, or to hold for its menu. What's [under] it belongs to it, so a tap there opens the book too. TalkBack [says] it all at once. */
 @Composable
-internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, under: @Composable () -> Unit) = CoverTap(says, open, modifier) {
-    BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl)
-    under()
+internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, under: @Composable () -> Unit) = Held(row, modifier) { hold ->
+    CoverTap(says, open, hold = hold) {
+        BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl)
+        under()
+    }
 }

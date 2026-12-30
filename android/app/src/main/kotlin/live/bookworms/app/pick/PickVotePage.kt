@@ -59,6 +59,7 @@ import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
+import live.bookworms.app.design.NO_SHARING
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.ProgressLine
@@ -195,7 +196,7 @@ private fun Standing(vote: PickVote, saving: Saving, model: PickVoteModel, open:
         for (book in vote.books) key(book.id) { Votes(book, vote.total) { open(book.id) } }
         if (!vote.closed) {
             SelectionContainer { Hint("Send friends the link: ${PickVotes.address(vote.code)}") }
-            PillButton("Share the link", { if (!context.shareWords("${PickVotes.heading(vote.name)} ${WebLinks.pickVote(vote.code)}")) say("There's no app here to share it with.") }, Modifier.fillMaxWidth())
+            PillButton("Share the link", { if (!context.shareWords("${PickVotes.heading(vote.name)} ${WebLinks.pickVote(vote.code)}")) say(NO_SHARING) }, Modifier.fillMaxWidth())
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (!vote.closed) {

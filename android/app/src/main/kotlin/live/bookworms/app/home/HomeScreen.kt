@@ -1,7 +1,7 @@
 package live.bookworms.app.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +67,8 @@ import live.bookworms.app.design.Wordmark
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.BooksPage
 import live.bookworms.app.library.CoverButton
+import live.bookworms.app.library.Held
+import live.bookworms.app.library.MoreButton
 import live.bookworms.app.library.NoBooks
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.ShelfModel
@@ -208,7 +210,7 @@ private const val NEXT = 10
 
 /** The book you're in, how far you are, and a button to log more. A tap anywhere else opens its page. */
 @Composable
-private fun Current(row: ShelfRow, stats: ReadingStats?, log: () -> Unit, open: () -> Unit, modifier: Modifier = Modifier) {
+private fun Current(row: ShelfRow, stats: ReadingStats?, log: () -> Unit, open: () -> Unit, modifier: Modifier = Modifier) = Held(row, modifier) { hold ->
     val large = Theme.largeText
     val cover = @Composable { Cover(row, 96.dp) }
     val words = @Composable { room: Modifier ->
@@ -218,7 +220,7 @@ private fun Current(row: ShelfRow, stats: ReadingStats?, log: () -> Unit, open: 
             Authors(row, Theme.callout)
         }
     }
-    GlassPanel(modifier.fillMaxWidth().clip(PanelShape).clickable(onClickLabel = "Open book page", onClick = open)) {
+    GlassPanel(Modifier.fillMaxWidth().clip(PanelShape).combinedClickable(onClickLabel = "Open book page", onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open)) {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (large) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -291,9 +293,10 @@ private fun AlsoReading(rows: List<ShelfRow>, stats: ReadingStats?, open: (Shelf
 
 /** A book on a line of its own. */
 @Composable
-private fun Line(row: ShelfRow, stats: ReadingStats?, open: () -> Unit) {
+private fun Line(row: ShelfRow, stats: ReadingStats?, open: () -> Unit) = Held(row) { hold ->
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Open book page", onClick = open).padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().combinedClickable(onClickLabel = "Open book page", onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open)
+            .padding(start = 20.dp, end = if (hold == null) 20.dp else 8.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Cover(row, 44.dp, small = true)
@@ -306,7 +309,7 @@ private fun Line(row: ShelfRow, stats: ReadingStats?, open: () -> Unit) {
             }
             stats?.estimates?.get(row.id)?.let { Text(Estimates.finishText(it, stats.today) ?: it.remaining, color = Theme.colors.inkMuted, style = Theme.footnote) }
         }
-        Chevron()
+        if (hold == null) Chevron() else MoreButton(row)
     }
 }
 

@@ -48,10 +48,12 @@ import live.bookworms.app.search.CatalogLine
 import live.bookworms.app.search.CatalogMoves
 import live.bookworms.app.search.GoogleCredit
 import live.bookworms.app.search.LibraryLine
+import live.bookworms.app.search.sharing
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.Author
 import live.bookworms.rules.AuthorTile
 import live.bookworms.rules.BookSeries
+import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.SeriesSearch
 import live.bookworms.rules.Words
@@ -72,6 +74,7 @@ fun BookSeriesPage(model: BookSeriesModel, adding: Adding, openBook: (bookId: St
     val moves = CatalogMoves(
         added.toSet(), busy, copy = adding::copy,
         open = { book -> scope.launch { adding.open(book) { problem = it }?.let(openBook) } },
+        share = sharing(adding) { problem = it },
         add = { book, status ->
             scope.launch {
                 when (val outcome = added.counting(book) { adding.add(book, status) }) {
@@ -145,6 +148,6 @@ private fun Line(tile: AuthorTile, answer: SeriesAnswer?, moves: CatalogMoves, k
     if (found != null) {
         CatalogLine(found, moves, listOfNotNull(year), name)
     } else {
-        tile.bookId?.let { id -> LibraryLine(tile.title, tile.authors, tile.coverUrl, listOfNotNull(year, tile.status?.let(SearchMatch::statusLabel)), name) { open(id) } }
+        tile.bookId?.let { id -> LibraryLine(tile.title, tile.authors, tile.coverUrl, listOfNotNull(year, tile.status?.let(SearchMatch::statusLabel)), moves.copy(FoundBook(tile.title, bookId = id)), name) { open(id) } }
     }
 }

@@ -41,6 +41,7 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.emptyPlace
 import live.bookworms.app.search.CatalogMoves
 import live.bookworms.app.search.addingChoices
+import live.bookworms.app.search.sharing
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Series
@@ -53,6 +54,7 @@ internal fun missingMoves(adding: Adding, open: (bookId: String) -> Unit, say: (
     return CatalogMoves(
         emptySet(), busy, copy = adding::copy,
         open = { book -> book.bookId?.let(open) },
+        share = sharing(adding, say),
         add = { book, status -> scope.launch { (adding.add(book, status) as? Outcome.Failed)?.let { say(it.words) } } },
     )
 }

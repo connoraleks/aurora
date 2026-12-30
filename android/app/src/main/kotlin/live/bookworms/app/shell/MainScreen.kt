@@ -83,6 +83,7 @@ import live.bookworms.app.importing.ImportModel
 import live.bookworms.app.importing.ImportPage
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.BookMenus
 import live.bookworms.app.library.LibraryModel
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.Notes
@@ -164,7 +165,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     )
     Box(Modifier.page()) {
         CompositionLocalProvider(LocalPageRoom provides room) {
-            Pages(account, places, first = { tab ->
+            BookMenus(shelf, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
                         shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, places.toTop, now,
@@ -207,7 +208,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
                 }
-            }
+            } }
         }
         if (wide) {
             TabRail(places.tab, places::select, Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(bars).padding(start = 14.dp, top = 4.dp, bottom = 4.dp))

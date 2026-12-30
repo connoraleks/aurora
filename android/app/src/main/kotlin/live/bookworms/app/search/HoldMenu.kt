@@ -14,4 +14,5 @@ internal fun addingChoices(book: FoundBook, moves: CatalogMoves): List<Choice> =
     Choice(Bookcase.title("reading"), R.drawable.book) { moves.add(book, "reading") },
     Choice(Bookcase.title("finished"), R.drawable.check) { moves.add(book, "finished") },
     Choice("See the book", R.drawable.info, apart = true) { moves.open(book) },
+    Choice("Share", R.drawable.share) { moves.share(book) },
 )

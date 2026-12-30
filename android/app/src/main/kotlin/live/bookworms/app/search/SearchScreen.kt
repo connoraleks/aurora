@@ -170,6 +170,7 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
         open = { book ->
             work.launch { adding.open(book) { problem = it }?.let { id -> leave { doors.book(id) } } }
         },
+        share = sharing(adding) { problem = it },
         add = { book, status ->
             work.launch {
                 when (val outcome = added.counting(book) { adding.add(book, status) }) {
@@ -277,7 +278,7 @@ private fun Results(
         val mine = remember(typed, shelf, kept) { yours(typed, shelf, kept) }
         if (mine.isNotEmpty()) {
             TitledCard("In your library", end = { Text(Words.formatCount(mine.size), color = Theme.colors.inkMuted, style = Theme.callout) }) {
-                Lines(mine, { it.id }) { row -> LibraryLine(row.book.title, row.book.authors, row.coverUrl, listOfNotNull(row.book.authors.joinToString(), SearchMatch.statusLabel(row.status))) { leave { doors.book(row.bookId) } } }
+                Lines(mine, { it.id }) { row -> LibraryLine(row.book.title, row.book.authors, row.coverUrl, listOfNotNull(row.book.authors.joinToString(), SearchMatch.statusLabel(row.status)), row) { leave { doors.book(row.bookId) } } }
             }
         }
         Books(found, remember(found.books, mine, known) { fresh(found.books, mine, known) }, moves, byHand)
@@ -327,7 +328,7 @@ private fun TopResults(
 private fun TopLine(row: TopRow, moves: CatalogMoves, doors: SearchDoors, leave: (() -> Unit) -> Unit) = when (row) {
     is TopRow.Mine -> {
         val book = row.row.book
-        LibraryLine(book.title, book.authors, row.row.coverUrl, listOf(if (book.comicKind == null) "Book" else "Comic", book.authors.joinToString(), "In your library")) { leave { doors.book(row.row.bookId) } }
+        LibraryLine(book.title, book.authors, row.row.coverUrl, listOf(if (book.comicKind == null) "Book" else "Comic", book.authors.joinToString(), "In your library"), row.row) { leave { doors.book(row.row.bookId) } }
     }
     is TopRow.Found -> CatalogLine(row.book, moves, listOf("Book") + row.book.facts)
     is TopRow.OfSeries -> SeriesLine(row.series, "Series") { leave { doors.series(row.series) } }

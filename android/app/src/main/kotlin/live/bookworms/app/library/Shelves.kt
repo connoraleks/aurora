@@ -2,6 +2,7 @@ package live.bookworms.app.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -140,11 +141,11 @@ private fun ListPart(first: Boolean, last: Boolean, content: @Composable () -> U
 
 /** A book as a line of a list. */
 @Composable
-private fun Line(standing: Standing, open: () -> Unit) {
+private fun Line(standing: Standing, open: () -> Unit) = Held(standing.row) { hold ->
     val row = standing.row
     val large = Theme.largeText
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open).padding(start = 14.dp, end = if (hold == null) 14.dp else 2.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(44.dp).clearAndSetSemantics {}) { BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl, small = true) }
@@ -162,6 +163,7 @@ private fun Line(standing: Standing, open: () -> Unit) {
                 row.status == "finished" && day != null -> Text("Finished ${Days.text(day, "MMM d, yyyy")}", color = Theme.colors.inkMuted, style = Theme.footnote)
             }
         }
+        MoreButton(row)
     }
 }
 
