@@ -1179,7 +1179,7 @@ struct ContinueReadingCard: View {
     /// The title above a growing cover, in a narrow column that fills its height.
     private var isColumn: Bool { fillsHeight && !isWide }
     /// Room for every line of `progressBesideCover` at any text size.
-    @ScaledMetric(relativeTo: .footnote) private var progressBesideCoverHeight: CGFloat = 170
+    @ScaledMetric(relativeTo: .footnote) private var progressBesideCoverHeight: CGFloat = 165
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -1192,9 +1192,9 @@ struct ContinueReadingCard: View {
                     let width = HomeLayout.columnCoverWidth(in: space.size)
                     HStack(spacing: 14) {
                         cover(width: width)
-                        // As tall as the cover, unless large text needs more.
+                        // A little shorter than the cover, unless large text needs more.
                         progressBesideCover
-                            .frame(height: max(width * 1.5, min(progressBesideCoverHeight, space.size.height)))
+                            .frame(height: max(width * 1.5 - 2 * HomeLayout.columnProgressInset, min(progressBesideCoverHeight, space.size.height)))
                     }
                     .frame(width: space.size.width, height: space.size.height, alignment: .leading)
                 }
@@ -1353,9 +1353,10 @@ struct ContinueReadingCard: View {
         }
     }
 
-    /// The same progress in the space a cover leaves in a narrow column, spread from the cover's
-    /// top edge to its foot: the percent big, each part of the estimate on its own lines, the bar.
-    /// Together in the middle they left a hole above and below (Connor, 2026-12-30).
+    /// The same progress in the space a cover leaves in a narrow column, spread over most of the
+    /// cover's height: the percent big, each part of the estimate on its own lines, the bar.
+    /// Together in the middle they left a hole above and below; from edge to edge was too much
+    /// (Connor, 2026-12-30).
     private var progressBesideCover: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(Percent.text(entry.progressPercent)).monospacedDigit()
@@ -1364,7 +1365,8 @@ struct ContinueReadingCard: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                // The digits, not the space over them, line up with the cover's top.
+                // As far below the cover's top as the bar is above its foot: the space over the
+                // digits doesn't count.
                 .padding(.top, -6)
             Spacer(minLength: 6)
             if let estimate {
@@ -1479,6 +1481,8 @@ enum HomeLayout {
     static func columnCoverWidth(in space: CGSize) -> CGFloat {
         max(0, min(space.height / 1.5, space.width * 0.56))
     }
+    /// How far the progress beside that cover stays inside its top and its foot.
+    static let columnProgressInset: CGFloat = 18
     /// How many clubs get a full card on Home before "See all".
     static let clubCards = 3
 }
