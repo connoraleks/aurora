@@ -3,12 +3,14 @@ package live.bookworms.app.library
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilExactlyOneExists
@@ -86,16 +88,41 @@ class LibraryPictures {
         copies.remove(ME, "nothing")
     }
 
+    /** From the top: the catalog's books may come before the page is looked at or after, and it would stand elsewhere. */
+    private fun ComposeUiTest.reach(book: String) {
+        val page = onNode(hasScrollToNodeAction())
+        page.performScrollToNode(hasContentDescription(book, substring = true))
+        page.performScrollToIndex(0)
+        page.performScrollToNode(hasContentDescription(book, substring = true))
+    }
+
     @Test fun `library by series`() {
         fillSeries()
         left(LibraryArrangement(GroupBy.Series), Layout.Covers)
-        draw("library-series", "15 books", then = { onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Wind and Truth", substring = true)) })
+        draw("library-series", "15 books", then = { reach("Wind and Truth") })
     }
 
     @Test fun `library as a list`() {
         fillSeries()
         left(LibraryArrangement(GroupBy.Series), Layout.List)
-        draw("library-list", "15 books", then = { onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Add Wind and Truth", substring = true)) })
+        draw("library-list", "15 books", then = { reach("Add Wind and Truth") })
+    }
+
+    @Test fun `library as a list, filtered`() {
+        fill()
+        left(LibraryArrangement(GroupBy.Author), Layout.List)
+        draw("library-filter", "12 books", then = {
+            onNode(hasContentDescription("Filter and view")).performClick()
+            waitForIdle()
+            onNode(hasText("Read") and hasAnyAncestor(hasContentDescription("Status"))).performClick()
+            onNode(hasContentDescription("Close")).performClick()
+            waitUntilExactlyOneExists(hasText("Clear"), 5_000)
+        })
+    }
+
+    @Test fun `a book's menu`() {
+        fill()
+        draw("library-menu", "12 books", then = { onNode(hasContentDescription("The Lantern Keeper", substring = true)).performSemanticsAction(SemanticsActions.OnLongClick) })
     }
 
     @Test fun `library's options`() {
