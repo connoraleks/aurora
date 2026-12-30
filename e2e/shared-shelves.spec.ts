@@ -21,8 +21,16 @@ async function pick(page: Page, button: string | RegExp, role: "menuitem" | "men
 async function drag(page: Page, title: string, onto: number, finger: boolean) {
   const handle = page.getByRole("button", { name: `Move ${title}` });
   await handle.scrollIntoViewIfNeeded();
-  const from = (await handle.boundingBox())!;
-  const to = (await page.locator("#books").getByRole("listitem").nth(onto).boundingBox())!;
+  const places = async () => [await handle.boundingBox(), await page.locator("#books").getByRole("listitem").nth(onto).boundingBox()];
+  // The books may still be sliding from the last change, and another one's handle would be under the mouse.
+  let still = await places();
+  await expect(async () => {
+    const before = still;
+    await page.waitForTimeout(300);
+    still = await places();
+    expect(still).toEqual(before);
+  }).toPass({ timeout: 10_000 });
+  const [from, to] = still.map((box) => box!);
   const x = from.x + from.width / 2;
   const down = from.y + from.height / 2;
   const up = to.y < from.y ? to.y : to.y + to.height;
