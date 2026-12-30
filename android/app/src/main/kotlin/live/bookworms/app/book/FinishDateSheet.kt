@@ -104,17 +104,18 @@ internal fun Day(name: String, day: String, open: () -> Unit) {
     }
 }
 
-/** Android's own calendar, up to [last]. */
+/** Android's own calendar, from [first] to [last]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PickDay(day: String, last: String, close: () -> Unit, pick: (String) -> Unit) = OnCard {
+internal fun PickDay(day: String, last: String, close: () -> Unit, first: String = "1900-01-01", pick: (String) -> Unit) = OnCard {
+    val years = first.take(4).toInt()..last.take(4).toInt()
     val state = rememberDatePickerState(
         initialSelectedDateMillis = LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        yearRange = 1900..last.take(4).toInt(),
-        selectableDates = remember(last) {
+        yearRange = years,
+        selectableDates = remember(first, last) {
             object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = dayOf(utcTimeMillis) <= last
-                override fun isSelectableYear(year: Int) = year <= last.take(4).toInt()
+                override fun isSelectableDate(utcTimeMillis: Long) = dayOf(utcTimeMillis) in first..last
+                override fun isSelectableYear(year: Int) = year in years
             }
         },
     )

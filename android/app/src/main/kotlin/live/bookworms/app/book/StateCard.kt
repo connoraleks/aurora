@@ -52,10 +52,13 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
+import live.bookworms.app.goals.planned
 import live.bookworms.app.stats.SpeedLines
 import live.bookworms.rules.BookWords
 import live.bookworms.rules.Days
 import live.bookworms.rules.Estimates
+import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.FinishPlans
 import live.bookworms.rules.Format
 import live.bookworms.rules.Percent
 import live.bookworms.rules.ReadingSpeed
@@ -118,7 +121,7 @@ private fun Reading(state: BookState, copy: ShelfRow, status: @Composable () -> 
 /** "Day 5, on course for 9 days", over what's left and when you'd be done. */
 @Composable
 private fun Course(state: BookState, copy: ShelfRow) {
-    val left: @Composable () -> Unit = { if (state.estimate != null) Text(Estimates.line(state.estimate, state.today), color = Theme.colors.inkMuted, style = Theme.footnote) }
+    val left: @Composable () -> Unit = { if (state.estimate != null) Text(state.finish?.own?.let { planLine(state.estimate, copy, it.finishBy, state.today) } ?: Estimates.line(state.estimate, state.today), color = Theme.colors.inkMuted, style = Theme.footnote) }
     val course = if (state.isIssue) null else ReadingSpeed.courseLine(copy.startedOn, state.estimate?.finishDate, state.today)
     if (course == null) {
         left()
@@ -132,6 +135,10 @@ private fun Course(state: BookState, copy: ShelfRow) {
         }
     }
 }
+
+/** With a day picked, what that takes instead of when you'd be done at your pace. */
+private fun planLine(estimate: FinishEstimate, copy: ShelfRow, finishBy: String, today: String): String? =
+    FinishPlans.of(copy.planned, finishBy, today, average = null)?.let { "${estimate.remaining} · ${it.perDay} to finish by ${FinishPlans.date(finishBy, today)}" }
 
 /** "41%", large, and the page beside it. */
 @Composable

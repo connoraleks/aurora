@@ -69,6 +69,8 @@ import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
+import live.bookworms.app.goals.FinishBySheet
+import live.bookworms.app.goals.Goals
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.LocalBookMenu
@@ -87,7 +89,7 @@ import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.FoundBook
 
 /** What lies over a book's page. */
-private enum class Over { Log, FinishDate, Review, Details, Cover, Remove }
+private enum class Over { Log, FinishDate, FinishBy, Review, Details, Cover, Remove }
 
 /** Runs a change, and says when it didn't happen. */
 private class Doing(private val scope: CoroutineScope, val say: (String) -> Unit) {
@@ -115,7 +117,7 @@ private class Doing(private val scope: CoroutineScope, val say: (String) -> Unit
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: TimerModel, tags: TagStore, open: (OpenedPage) -> Unit, openTag: (tag: String) -> Unit, back: () -> Unit, leave: () -> Unit, alike: @Composable (MoreLike) -> Unit = {}) {
+fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: TimerModel, tags: TagStore, goals: Goals, open: (OpenedPage) -> Unit, openTag: (tag: String) -> Unit, back: () -> Unit, leave: () -> Unit, alike: @Composable (MoreLike) -> Unit = {}) {
     val now by model.state.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.shown() } }
@@ -208,6 +210,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                 LogSheet(copy, { model.chapters() }, actions, { over = null }, timed)
             }
             Over.FinishDate -> FinishDateSheet(copy, actions) { over = null }
+            Over.FinishBy -> state.finish?.let { FinishBySheet(copy, it, goals) { over = null } }
             Over.Review -> ReviewSheet(copy, actions, { if (over == Over.Review) over = null }, removeBook = if (copy.status == "finished") ({ over = Over.Remove }) else null)
             Over.Details -> EditDetailsSheet(copy, remember { model.titleSeries(copy.id) }, state.canSetKind, actions) { over = null }
             Over.Cover -> CoverSheet(copy, actions, { doing.run { actions.chooseCover(copy, it) } }) { over = null }
@@ -280,7 +283,7 @@ private fun Cards(
         }
     }
     val more = @Composable { modifier: Modifier ->
-        state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, tags, doing.say, modifier) } ?: Unit
+        state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, { open(Over.FinishBy) }, tags, doing.say, modifier) } ?: Unit
     }
     val run = state.run
     // What others say, and an issue's series.

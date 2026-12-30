@@ -15,10 +15,13 @@ import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
+import live.bookworms.app.stats.someStats
 import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.FinishGoal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -63,6 +66,18 @@ class BookModelTest {
         assertEquals("A house of statues.", model.state.value.details!!.description)
         assertEquals(listOf(1L), model.state.value.log?.map { it.id })
         assertEquals(listOf("log c1"), service.asked.filter { it.startsWith("log") })
+    }
+
+    @Test fun `a day to finish it by is known once your goals are`() = test {
+        // What an older version kept has no goals in it.
+        service.stats = ReadingStats("2026-12-29")
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { !model.state.value.loading }
+        assertNull(model.state.value.finish)
+        service.stats = someStats.copy(finishGoals = listOf(FinishGoal("c1", "book-c1", "2027-01-05", club = FinishGoal.Club("k", "Early Birds")), FinishGoal("c1", "book-c1", "2027-01-10")))
+        shelf.askStats()
+        until { model.state.value.finish?.own?.finishBy == "2027-01-10" }
     }
 
     @Test fun `each change of your books asks for the log again`() = test {

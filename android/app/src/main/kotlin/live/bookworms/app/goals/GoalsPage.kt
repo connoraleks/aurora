@@ -22,12 +22,15 @@ import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.reaching
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.ShelfState
 import live.bookworms.app.shell.SubPage
 
 /** Everything you're aiming for, in one place (GoalsView on the iPhone). The one page where your goals are set: Home, Stats and Search lead here. */
 @Composable
-fun GoalsPage(shelf: ShelfModel, goals: Goals, back: () -> Unit) {
+fun GoalsPage(shelf: ShelfModel, goals: Goals, open: (bookId: String) -> Unit, back: () -> Unit) {
     val stats by shelf.stats.collectAsStateWithLifecycle()
+    val books by shelf.books.collectAsStateWithLifecycle()
+    val now by shelf.state.collectAsStateWithLifecycle()
     val lost by shelf.statsLost.collectAsStateWithLifecycle()
     // It may be the first page after Android closed the app.
     val life = LocalLifecycleOwner.current
@@ -42,6 +45,12 @@ fun GoalsPage(shelf: ShelfModel, goals: Goals, back: () -> Unit) {
         lost?.let { OutOfDate(it, what = "goals") }
         YearGoalCard(known, goals)
         if (known.rings.isNotEmpty()) DailyGoalCard(known, goals)
+        val library = books
+        when {
+            library != null -> FinishByCard(known, library, goals, open)
+            now is ShelfState.Failed -> EmptyNote("Your books couldn't load", "Check your connection and try again.") { PillButton("Try again", { scope.launch { shelf.refresh() } }) }
+            else -> Waiting("Loading your books")
+        }
     }
 }
 

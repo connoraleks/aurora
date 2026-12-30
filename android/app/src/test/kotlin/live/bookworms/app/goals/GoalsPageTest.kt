@@ -32,9 +32,7 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.someStats
-import live.bookworms.rules.GoalChoice
 import live.bookworms.rules.GoalPace
-import live.bookworms.rules.GoalUnit
 import live.bookworms.rules.UpcomingGoal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,7 +59,7 @@ class GoalsPageTest {
         val notes = Notes()
         val goals = Goals(service, shelf, MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes), notes)
         turn.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { GoalsPage(shelf, goals) { backs++ } } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { GoalsPage(shelf, goals, {}) { backs++ } } }
         }
     }
 

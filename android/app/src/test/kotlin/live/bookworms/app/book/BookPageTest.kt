@@ -59,8 +59,10 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.goals.Goals
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.MyShelves
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.TagStore
@@ -68,10 +70,13 @@ import live.bookworms.app.library.row
 import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.app.stats.someStats
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.Comics
+import live.bookworms.rules.DailyAverage
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.FinishGoal
 import live.bookworms.rules.GetACopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -120,8 +125,9 @@ class BookPageTest {
         val adding = Adding(service, shelf, actions) { "2026-12-29" }
         val model = BookModel(service, shelf, bookId)
         val tags = TagStore(service, copiesHere(), ME)
+        val goals = Goals(service, shelf, MyShelves(service, shelf.books, { shelf.refresh() }, copiesHere(), ME, notes), notes)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, tags, opened::add, {}, back = { left++ }, leave = { left++ }) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, tags, goals, opened::add, {}, back = { left++ }, leave = { left++ }) } }
         }
         appears(waitFor)
     }
@@ -200,6 +206,57 @@ class BookPageTest {
         service.private = setOf("c1")
         show()
         appears("Private: only you see this book")
+    }
+
+    // A day to finish it by
+
+    private fun picked(finishBy: String?, club: FinishGoal.Club? = null) {
+        service.stats = someStats.copy(estimates = service.stats.estimates, dailyAverage = DailyAverage(pages = 21), finishGoals = listOfNotNull(finishBy?.let { FinishGoal("c1", "book-c1", it, club = club) }))
+    }
+    private fun finishBy(value: String) = page.onNode(hasClickAction() and hasText("Finish by") and hasText(value))
+
+    @Test fun `a day to finish it by is picked under More`() {
+        picked(finishBy = null)
+        have(copy("reading", 41.8).let { it.copy(book = it.book.copy(pageCount = 272)) })
+        show()
+        appears("Finish by")
+        says("160 pages left · Could finish tomorrow")
+        finishBy("Pick a day").inView().performClick()
+        appears("Finish by a date")
+        page.onNode(hasText("11 pages a day") and hasText("You read about 21 pages a day now, so this fits.")).assertIsDisplayed()
+        button("Save").performClick()
+        goes("Finish by a date")
+        assertEquals(listOf("setFinishBy c1 2027-01-12 true"), service.asked.filter { "FinishBy" in it })
+        finishBy("January 12").inView().assertIsDisplayed()
+        // What that takes stands where your pace did.
+        says("160 pages left · 11 pages a day to finish by January 12")
+        isGone("160 pages left · Could finish tomorrow")
+    }
+
+    @Test fun `a club's day isn't yours`() {
+        picked("2027-01-05", FinishGoal.Club("k", "Early Birds"))
+        show()
+        appears("Finish by")
+        finishBy("Pick a day").inView().assertIsDisplayed()
+        says("160 pages left · Could finish tomorrow")
+    }
+
+    @Test fun `a day that has passed leaves your pace`() {
+        picked("2026-12-20")
+        show()
+        appears("Finish by")
+        finishBy("December 20").inView().assertIsDisplayed()
+        says("160 pages left · Could finish tomorrow")
+    }
+
+    @Test fun `a book you want to read can have a day, one you're done with can't`() {
+        picked(finishBy = null)
+        have(copy("want_to_read", 0.0))
+        show()
+        appears("Finish by")
+        named("Status: Want to read").inView().performClick()
+        button("Didn't finish").performClick()
+        goes("Finish by")
     }
 
     // Where you are

@@ -3,6 +3,7 @@ package live.bookworms.app.library
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,21 +64,39 @@ fun LibraryPicker(title: String, shelf: ShelfModel, except: Set<String>, pick: (
             }
             return@AppSheet
         }
-        val shared = remember(mine, hidden) { mine.filter { it.id !in hidden }.sortedBy { it.status != "want_to_read" } }
-        if (shared.isEmpty()) return@AppSheet Hint("Books you add to your Library show up here to pick from.")
-        GlassField(typed, "Search your library", keyboard = KeyboardOptions(imeAction = ImeAction.Search))
-        val words = typed.text.trim().toString()
-        val found = shared.filter { it.bookId !in except && (words.isEmpty() || it.book.title.contains(words, ignoreCase = true) || it.book.authors.any { name -> name.contains(words, ignoreCase = true) }) }
-        if (found.isEmpty()) Hint("No matches in your library.")
-        Lines(found.take(MOST), { it.id }) { row ->
-            val authors = row.book.authors.joinToString(", ")
-            OpenRow(row.book.title, listOf(authors), {
-                if (!done) pick(row)
-                done = true
-            }, Modifier.semantics { contentDescription = listOf(row.book.title, authors).filter { it.isNotEmpty() }.joinToString(", ") }, chevron = false) {
-                BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl, Modifier.width(36.dp).clearAndSetSemantics {}, small = true)
-            }
+        Choices(remember(mine, hidden) { mine.filter { it.id !in hidden }.sortedBy { it.status != "want_to_read" } }, typed, except) {
+            if (!done) pick(it)
+            done = true
         }
-        if (found.size > MOST) Hint("Type a title or an author to find the others.")
     }
+}
+
+/** Picks one of these [books] of yours, in their order. */
+@Composable
+fun BookPicker(title: String, books: List<ShelfRow>, pick: (ShelfRow) -> Unit, close: () -> Unit) {
+    val typed = rememberTextFieldState()
+    var done by remember { mutableStateOf(false) }
+    AppSheet(title, close, done = done) {
+        Choices(books, typed) {
+            if (!done) pick(it)
+            done = true
+        }
+    }
+}
+
+/** The books, and what's [typed] to find one. Those left out by [except] would only be there twice. */
+@Composable
+private fun Choices(books: List<ShelfRow>, typed: TextFieldState, except: Set<String> = emptySet(), pick: (ShelfRow) -> Unit) {
+    if (books.isEmpty()) return Hint("Books you add to your Library show up here to pick from.")
+    GlassField(typed, "Search your library", keyboard = KeyboardOptions(imeAction = ImeAction.Search))
+    val words = typed.text.trim().toString()
+    val found = books.filter { it.bookId !in except && (words.isEmpty() || it.book.title.contains(words, ignoreCase = true) || it.book.authors.any { name -> name.contains(words, ignoreCase = true) }) }
+    if (found.isEmpty()) Hint("No matches in your library.")
+    Lines(found.take(MOST), { it.id }) { row ->
+        val authors = row.book.authors.joinToString(", ")
+        OpenRow(row.book.title, listOf(authors), { pick(row) }, Modifier.semantics { contentDescription = listOf(row.book.title, authors).filter { it.isNotEmpty() }.joinToString(", ") }, chevron = false) {
+            BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl, Modifier.width(36.dp).clearAndSetSemantics {}, small = true)
+        }
+    }
+    if (found.size > MOST) Hint("Type a title or an author to find the others.")
 }
