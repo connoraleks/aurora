@@ -51,15 +51,15 @@ import live.bookworms.rules.Days
 
 /**
  * When you finished a book you read before, or a day you don't remember, or another day for a
- * finished one (FinishDateSheet on the iPhone).
+ * finished one (FinishDateSheet on the iPhone). It starts with the day [from], or else the book's own.
  */
 @Composable
-fun FinishDateSheet(row: ShelfRow, actions: BookActions, close: () -> Unit) {
+fun FinishDateSheet(row: ShelfRow, actions: BookActions, from: String? = null, close: () -> Unit) {
     val today = remember { LocalDate.now().toString() }
     // Once it's saved the book is finished, but the sheet is still what it was.
     val finished = rememberSaveable { row.status == "finished" }
-    var remembers by rememberSaveable { mutableStateOf(row.finishedOn != null) }
-    var day by rememberSaveable { mutableStateOf(row.finishedOn ?: today) }
+    var remembers by rememberSaveable { mutableStateOf((from ?: row.finishedOn) != null) }
+    var day by rememberSaveable { mutableStateOf(from ?: row.finishedOn ?: today) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var wrong by rememberSaveable { mutableStateOf<String?>(null) }
     val saving = rememberSaving("finish ${row.id}")

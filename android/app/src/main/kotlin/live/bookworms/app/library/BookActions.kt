@@ -107,12 +107,13 @@ class BookActions(
 
     /** Read before, on [day] (YYYY-MM-DD) or on one you don't remember. Also changes the day of a finished book. */
     suspend fun finishEarlier(row: ShelfRow, day: String?, words: String? = null): Outcome = change(row, "earlier") {
-        val point = if (row.status == FINISHED) null else pointBefore(row)
+        // Another day for a finished book is no news, unless there are words for it.
+        val quiet = row.status == FINISHED && words == null
+        val point = if (quiet) null else pointBefore(row)
         val finished = { it: ShelfRow -> it.on(FINISHED).copy(percent = 100.0, finishedOn = day) }
         save(row, { "Couldn't save. ${reason(it)}" }, done = { it.status == FINISHED && it.finishedOn == day }) { backend.finishEarlier(row.id, day) }.then {
             shelf.changed(row.id, finished)
-            // Another day for a finished book is no news.
-            if (row.status == FINISHED) again() else moved(row, FINISHED, point, words)
+            if (quiet) again() else moved(row, FINISHED, point, words)
             if (day == today()) celebrate(row)
         }
     }
@@ -505,7 +506,7 @@ class BookActions(
 
     private fun takeBack(row: ShelfRow, point: JsonElement) {
         viewModelScope.launch {
-            val outcome = change(row, "undo") { save(row, { DIDNT_SAVE.unlessOffline(it) }, done = { it.status == row.status }) { backend.undo(row.id, point) } }
+            val outcome = change(row, "undo") { save(row, { DIDNT_SAVE.unlessOffline(it) }, done = { it.status == row.status && it.finishedOn == row.finishedOn }) { backend.undo(row.id, point) } }
             shelf.refresh()
             shelf.tookBack()
             if (outcome is Outcome.Failed) notes.show(outcome.words)
