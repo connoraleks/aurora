@@ -63,6 +63,18 @@ interface BookBackend {
     /** Keeps a typed list, one chapter a line. An empty one clears it. Answers how many there are. */
     suspend fun saveChapters(bookId: String, kind: ChapterKind, lines: String, totalPages: Int?, audioLength: String?): Int
 
+    /** Every edition's cover for a book, best first. */
+    suspend fun coverOptions(bookId: String): CoverOptions
+
+    /** What your copy shows from now on, or null for the book's own cover. */
+    suspend fun chooseCover(bookId: String, coverUrl: String?)
+
+    /** Keeps a picture of yours and answers its address. Your copy doesn't show it until it's chosen. */
+    suspend fun uploadCover(bookId: String, jpeg: ByteArray): String
+
+    /** Removes the pictures of yours that no book of yours shows. */
+    suspend fun tidyCovers()
+
     suspend fun timer(): RunningTimer?
     suspend fun startTimer(shelfId: String)
     suspend fun pauseTimer()
