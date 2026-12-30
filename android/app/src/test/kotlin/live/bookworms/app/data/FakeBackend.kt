@@ -56,7 +56,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** Runs before a question is answered. Throw here to fail it, or wait here to hold it up. */
     var before: suspend (question: String) -> Unit = {}
 
-    /** Runs once a change is made, or once your tags are read. Throw here to lose the answer, or wait here to have it come late. */
+    /** Runs once a change is made, or once your tags or a book's quotes are read. Throw here to lose the answer, or wait here to have it come late. */
     var after: suspend (question: String) -> Unit = {}
 
     /** Another library than [books], such as an old one that arrives late. */
@@ -75,6 +75,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     private suspend fun ask(question: String) {
         asked += question
         before(question)
+    }
+
+    private suspend fun changing(question: String, change: () -> Unit) {
+        ask(question)
+        change()
+        after(question)
     }
 
     fun signedInAs(userId: String = ME, email: String = "sam@example.com") {
@@ -237,6 +243,45 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("monthWraps")
         return wraps
     }
+
+    var quotes = BookQuotes()
+    var clubsReading: List<ClubRead> = emptyList()
+
+    override suspend fun quotes(bookId: String): BookQuotes {
+        ask("quotes $bookId")
+        return quotes.also { after("quotes") }
+    }
+
+    override suspend fun addQuote(bookId: String, quote: NewQuote) = changing("addQuote $bookId $quote") {
+        quotes = quotes.copy(quotes = quotes.quotes + quote.saved("quote-${quotes.quotes.size + 1}"))
+    }
+
+    override suspend fun changeQuote(id: String, quote: NewQuote) = changing("changeQuote $id $quote") {
+        quotes = quotes.copy(quotes = quotes.quotes.map { if (it.id == id) quote.saved(id).copy(pinned = it.pinned && !quote.onlyMe) else it })
+    }
+
+    override suspend fun pinQuote(id: String, pinned: Boolean) = changing("pinQuote $id $pinned") {
+        quotes = quotes.copy(quotes = quotes.quotes.map { if (it.id == id) it.copy(pinned = pinned) else it })
+    }
+
+    override suspend fun deleteQuote(id: String) = changing("deleteQuote $id") { quotes = quotes.copy(quotes = quotes.quotes.filter { it.id != id }) }
+    override suspend fun reportQuote(id: String, reason: ReportReason, details: String?) = ask("reportQuote $id ${reason.key} $details")
+
+    override suspend fun clubsReading(bookId: String): List<ClubRead> {
+        ask("clubsReading $bookId")
+        return clubsReading
+    }
+
+    /** What you said in clubs, with where. */
+    var posted = listOf<String>()
+    override suspend fun postQuote(clubBookId: String, words: String, percent: Double, label: String?) = changing("postQuote $clubBookId $words $percent $label") { posted = posted + "$clubBookId $words $percent" }
+
+    override suspend fun hasPosted(clubBookId: String, words: String, percent: Double): Boolean {
+        ask("hasPosted $clubBookId $words $percent")
+        return "$clubBookId $words $percent" in posted
+    }
+
+    private fun NewQuote.saved(id: String) = SavedQuote(id, ME, body, note, place.percent, place.label, if (onlyMe) "private" else "shelf", mine = true, username = "sam", displayName = "Sam")
 
     override suspend fun stats(zone: ZoneId): ReadingStats {
         ask("stats $zone")

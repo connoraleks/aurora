@@ -63,7 +63,7 @@ import live.bookworms.rules.Reads
 class SupabaseBackend private constructor(private val door: SupabaseDoor, website: Website, private val url: String, private val key: String, private val open: (String) -> Unit) :
     Backend, BookBackend by SupabaseBooks(door, website), FindBackend by SupabaseFinding(door, website),
     LibraryBackend by SupabaseLibrary(door, website), ShelvesBackend by SupabaseShelves(door), StacksBackend by SupabaseStacks(door, website),
-    StatsBackend by SupabaseStats(door, website), GoalsBackend by SupabaseGoals(door), PicturesBackend by SupabasePictures(door, website) {
+    StatsBackend by SupabaseStats(door, website), GoalsBackend by SupabaseGoals(door), PicturesBackend by SupabasePictures(door, website), QuotesBackend by SupabaseQuotes(door) {
 
     /**
      * [folder] holds the sealed sign-in. [open] shows an address in the browser. [languages] are the

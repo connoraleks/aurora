@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -113,8 +115,10 @@ class ShelfModel(
     /** A change on its way to the database. */
     class Shown internal constructor(internal val ids: Set<String>, internal val change: (ShelfRow) -> ShelfRow)
 
+    private val said = MutableStateFlow<List<ShelfRow>?>(null)
+
     /** As the database last said. */
-    private var rows: List<ShelfRow>? = null
+    private var rows by said::value
     private val waiting = mutableListOf<Shown>()
     private var old: Old? = null
     private var failed: ShelfState.Failed? = null
@@ -128,6 +132,13 @@ class ShelfModel(
 
     /** As the database last said, without what's still on its way. */
     fun saved(id: String): ShelfRow? = rows?.find { it.id == id }
+
+    /**
+     * Each time what others wrote about a book may show or hide: where you are in it changed, or its
+     * spoiler shield. It waits for the database to have that, which decides what you're given.
+     */
+    fun spoilerChanges(bookId: String): Flow<Unit> = said.filterNotNull().map { all -> all.find { it.bookId == bookId }?.run { Triple(status, percent, spoilerShield) } }.distinctUntilChanged().drop(1).map {}
+
     fun byBook(bookId: String): ShelfRow? = mine.value?.find { it.bookId == bookId }
 
     /** Unless [force]d it joins a load that's under way, and leaves books from the last minute alone. */

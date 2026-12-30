@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,6 +30,7 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.goals.DayToFinish
 import live.bookworms.app.goals.canHaveDay
 import live.bookworms.app.goals.finishPlan
+import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.ShelfState
@@ -92,7 +92,7 @@ data class BookState(
 }
 
 /** One book's page, for as long as it's open. Your copy is the shelf's; the rest is asked for here. */
-class BookModel(private val backend: Backend, private val shelf: ShelfModel, val bookId: String, private val shops: Boolean = Shops.SHOWN) : ViewModel() {
+class BookModel(private val backend: Backend, private val shelf: ShelfModel, val bookId: String, private val shops: Boolean = Shops.SHOWN, notes: Notes? = null) : ViewModel() {
     /** What was asked for here. [asked] once an answer was in, good or bad. */
     private data class Rest(
         val book: BookRow? = null,
@@ -113,6 +113,9 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
 
     private val rest = MutableStateFlow(Rest())
     private var had = false
+
+    /** The lines you, your friends and clubmates saved from it. */
+    val quotes = SavedQuotes(backend, shelf, bookId, viewModelScope, notes)
     private var asking: Job? = null
 
     val state: StateFlow<BookState> = combine(shelf.books, shelf.stats, shelf.private, shelf.state, rest) { _, _, _, _, _ -> now() }
@@ -139,7 +142,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         }
         // What you may see of others' reviews depends on where you are yourself.
         viewModelScope.launch {
-            shelf.books.mapNotNull { shelf.byBook(bookId)?.run { Triple(status, percent, spoilerShield) } }.distinctUntilChanged().drop(1).collectLatest {
+            shelf.spoilerChanges(bookId).collectLatest {
                 try {
                     readReviews()
                 } catch (_: BackendError) {
@@ -184,7 +187,9 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
     suspend fun reload() {
         shelf.refresh()
         shelf.byBook(bookId)?.let { readLog(it.id) }
-        ask().join()
+        val asking = ask()
+        quotes.load()
+        asking.join()
     }
 
     /** Asked for only when something needs them. */

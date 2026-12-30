@@ -1,0 +1,19 @@
+{"from": "src/domain/quotes.ts", "cases": [
+  {"in":"Beware; for I am fearless.","out":"Beware; for I am fearless."},
+  {"in":"  “Beware; for I am fearless.”  ","out":"Beware; for I am fearless."},
+  {"in":"\"Beware\"","out":"Beware"},
+  {"in":"'Beware'","out":"Beware"},
+  {"in":"«Beware»","out":"Beware"},
+  {"in":"„Beware“","out":"„Beware“"},
+  {"in":"“Who?” he said. “Me.”","out":"“Who?” he said. “Me.”"},
+  {"in":"“Who?” he said.","out":"“Who?” he said."},
+  {"in":"One   line\tand\n\n  the next \r\n\r\nand a third","out":"One line and\nthe next\nand a third"},
+  {"in":"har­bor​ light￼","out":"harbor light"},
+  {"in":"“","out":"“"},
+  {"in":"“”","out":""},
+  {"in":"a b c","out":"a b c"},
+  {"in":"“It's late”","out":"“It's late”"},
+  {"in":"   ","out":""},
+  {"in":"“ Beware ”","out":"Beware"},
+  {"in":"“One\nTwo”","out":"One\nTwo"}
+]}

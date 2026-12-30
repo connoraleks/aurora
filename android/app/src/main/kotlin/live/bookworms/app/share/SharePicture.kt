@@ -78,8 +78,10 @@ internal fun SharePicture(moment: Moment, studio: PictureStudio, own: PictureLoo
     val last by studio.style.collectAsStateWithLifecycle()
     val style = last ?: PictureStyle()
     val look = if (moment.cutOut) own else style.look
-    LaunchedEffect(moment, last, look) { if (last != null) studio.draw(Wanted(moment, if (moment.cutOut) PictureShape.Square else style.shape, look)) }
-    val shown = drawing.takeIf { it.wanted?.moment == moment } ?: Drawing(busy = true)
+    // A passage can be too long for a shape, which the website would only say after drawing.
+    val cant = if (moment.cutOut) null else moment.problem(style.shape)
+    LaunchedEffect(moment, last, look) { if (last != null && cant == null) studio.draw(Wanted(moment, if (moment.cutOut) PictureShape.Square else style.shape, look)) }
+    val shown = if (cant != null) Drawing(wrong = cant) else drawing.takeIf { it.wanted?.moment == moment } ?: Drawing(busy = true)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Preview(moment, shown, if (moment.cutOut) null else style.shape.aspect, studio::again)
         if (!moment.cutOut) Segments("Shape", PictureShape.entries, style.shape, { it.label }) { studio.pick(style.copy(shape = it)) }

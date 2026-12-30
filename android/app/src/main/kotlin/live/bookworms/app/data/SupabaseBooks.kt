@@ -1,6 +1,5 @@
 package live.bookworms.app.data
 
-import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
@@ -101,20 +100,7 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
         door.rows(door.call("book_reviews", "p_book" to JsonPrimitive(bookId))).mapNotNull { door.orNothing<ReaderReview>(it) }.filter { it.user.id != me && it.saysSomething }
     }
 
-    override suspend fun report(userId: String, reason: ReportReason, details: String?) = door.signedIn {
-        try {
-            client.from("reports").insert(buildJsonObject {
-                put("subject_type", "user")
-                put("subject_id", userId)
-                put("reason", reason.key)
-                put("details", details?.trim()?.take(2000)?.ifEmpty { null })
-            })
-        } catch (e: PostgrestRestException) {
-            // The same is waiting to be looked at already.
-            if (e.code != "23505") throw e
-        }
-        Unit
-    }
+    override suspend fun report(userId: String, reason: ReportReason, details: String?) = door.report("user", userId, reason, details)
 
     // Your reading log
 

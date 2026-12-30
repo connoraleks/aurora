@@ -1,0 +1,19 @@
+{"from": "src/domain/quotes.ts", "cases": [
+  {"in":{"percent":null,"page":null,"totalPages":null,"chapter":null},"out":{"percent":null,"label":null}},
+  {"in":{"percent":null,"page":214,"totalPages":350,"chapter":null},"out":{"percent":61.14,"label":"p. 214"}},
+  {"in":{"percent":10,"page":214,"totalPages":350,"chapter":null},"out":{"percent":61.14,"label":"p. 214"}},
+  {"in":{"percent":null,"page":214,"totalPages":350,"chapter":{"title":"Winter Tide","startPercent":30,"endPercent":41.2}},"out":{"percent":61.14,"label":"Winter Tide"}},
+  {"in":{"percent":null,"page":400,"totalPages":350,"chapter":null},"out":{"percent":100,"label":"p. 400"}},
+  {"in":{"percent":null,"page":214,"totalPages":null,"chapter":null},"out":{"percent":null,"label":"p. 214"}},
+  {"in":{"percent":61,"page":214,"totalPages":null,"chapter":null},"out":{"percent":61,"label":"p. 214"}},
+  {"in":{"percent":null,"page":0,"totalPages":350,"chapter":null},"out":{"percent":null,"label":null}},
+  {"in":{"percent":34.567,"page":0,"totalPages":null,"chapter":null},"out":{"percent":34.57,"label":null}},
+  {"in":{"percent":34.567,"page":null,"totalPages":null,"chapter":null},"out":{"percent":34.57,"label":null}},
+  {"in":{"percent":34.565,"page":null,"totalPages":null,"chapter":null},"out":{"percent":34.57,"label":null}},
+  {"in":{"percent":0,"page":null,"totalPages":null,"chapter":null},"out":{"percent":0,"label":null}},
+  {"in":{"percent":130,"page":null,"totalPages":null,"chapter":null},"out":{"percent":100,"label":null}},
+  {"in":{"percent":-2,"page":null,"totalPages":null,"chapter":null},"out":{"percent":0,"label":null}},
+  {"in":{"percent":34,"page":null,"totalPages":null,"chapter":{"title":"Winter Tide","startPercent":30,"endPercent":41.2}},"out":{"percent":34,"label":"Winter Tide"}},
+  {"in":{"percent":null,"page":null,"totalPages":null,"chapter":{"title":"Winter Tide","startPercent":30,"endPercent":41.2}},"out":{"percent":42,"label":"Winter Tide"}},
+  {"in":{"percent":null,"page":null,"totalPages":null,"chapter":{"title":"Winter Tide","startPercent":30,"endPercent":100}},"out":{"percent":100,"label":"Winter Tide"}}
+]}

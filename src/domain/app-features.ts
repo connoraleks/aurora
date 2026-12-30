@@ -135,8 +135,8 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "cover-art", name: "Choose a book's cover art, from any edition or your own picture", android: true },
     { id: "private-book", name: "Keep a book private", android: true },
     { id: "spoiler-shield", name: "Turn the spoiler shield on or off for a book", android: true },
-    { id: "save-quotes", name: "Save quotes from a book, choose who sees them and post one to a club" },
-    { id: "share-quote", name: "Share a quote as a picture, with a link to the book" },
+    { id: "save-quotes", name: "Save quotes from a book, choose who sees them and post one to a club", android: true },
+    { id: "share-quote", name: "Share a quote as a picture, with a link to the book", android: true },
     { id: "share-book", name: "Share a link to a book, or a picture of one you finished", android: true },
     // On Android the free and library copies show. The shops are built and wait for Google Play's rules (Shops.SHOWN).
     { id: "get-a-copy", name: "See where to buy a book or get it free" },

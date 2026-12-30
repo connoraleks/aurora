@@ -28,7 +28,7 @@ data class Providers(val apple: Boolean = false, val google: Boolean = false)
  *
  * Whatever goes wrong comes out as a [BackendError] or [UsernameTaken].
  */
-interface Backend : BookBackend, FindBackend, LibraryBackend, ShelvesBackend, StacksBackend, StatsBackend, GoalsBackend, PicturesBackend {
+interface Backend : BookBackend, FindBackend, LibraryBackend, ShelvesBackend, StacksBackend, StatsBackend, GoalsBackend, PicturesBackend, QuotesBackend {
     val session: StateFlow<Session>
 
     /** Whether to ask this address for a password or email it a code. */

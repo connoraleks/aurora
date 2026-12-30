@@ -1,0 +1,7 @@
+{"from": "src/domain/quotes.ts", "cases": [
+  {"in":{"count":0,"next":null},"out":null},
+  {"in":{"count":1,"next":null},"out":"1 quote from further on. Keep reading to unlock it."},
+  {"in":{"count":1,"next":41.2},"out":"1 quote from further on, the next at 42%. Keep reading to unlock it."},
+  {"in":{"count":3,"next":50},"out":"3 quotes from further on, the next at 50%. Keep reading to unlock them."},
+  {"in":{"count":3,"next":99.5},"out":"3 quotes from further on, the next at 100%. Keep reading to unlock them."}
+]}
