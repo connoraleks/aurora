@@ -21,11 +21,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import live.bookworms.app.data.ALL_TIME
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.THIS_YEAR
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
@@ -51,6 +53,7 @@ class StatsPageTest {
     private val service = FakeBackend().apply { stats = someStats }
     private val opened = mutableListOf<String?>()
     private val books = mutableListOf<String>()
+    private var numbers = 0
     private var backs = 0
 
     private lateinit var shelf: ShelfModel
@@ -60,7 +63,7 @@ class StatsPageTest {
         val fix = StreakFixModel(service, shelf, Notes())
         val extras = StatsExtras(service)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { StatsPage(shelf, fix, extras, StatsDoors(opened::add, books::add)) { backs++ } } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { StatsPage(shelf, fix, extras, StatsDoors(opened::add, books::add, { numbers++ })) { backs++ } } }
         }
     }
 
@@ -158,6 +161,30 @@ class StatsPageTest {
         page.onNode(hasClickAction() and hasText("Salt Road") and hasText("357 pages in 4 days") and hasText("89 a day")).performScrollTo().performClick()
         page.onNode(hasClickAction() and hasText("40 pages in 1 day") and hasText("40 a day")).performScrollTo().performClick()
         assertEquals(listOf("book-2", "book-1"), books)
+    }
+
+    @Test fun `a few lines of your books in numbers lead to the page`() {
+        service.teaser = THIS_YEAR.teaser
+        show()
+        appears("Your books in numbers")
+        val tops = listOf("Missed a day?", "Your books in numbers", "Last 7 days").map { heading(it).place().top }
+        assertEquals(tops.sorted(), tops)
+        page.onNodeWithText("You read most in 2026").assertExists()
+        for (says in listOf("Fantasy: 6 books", "Most read author: Mara Ellison", "Average rating: 4.0 stars")) page.onNode(hasContentDescription(says)).assertExists()
+        button("See all").performScrollTo().performClick()
+        assertEquals(1, numbers)
+        page.everyTargetIsBigEnough(narrow = hasContentDescription("day: ", substring = true))
+    }
+
+    @Test fun `without a finished book there are no such lines, and of all time they name no year`() {
+        show()
+        appears("Your speed")
+        isGone("Your books in numbers")
+        service.teaser = ALL_TIME.teaser?.copy(author = null, average = null)
+        page.runOnUiThread { CoroutineScope(Dispatchers.Main).launch { shelf.refresh() } }
+        appears("Your books in numbers")
+        page.onNodeWithText("You read most").assertExists()
+        page.onNode(hasContentDescription("Average rating", substring = true)).assertDoesNotExist()
     }
 
     @Test fun `they're asked for again when your books come again`() {

@@ -17,6 +17,7 @@ import live.bookworms.app.data.MoreLike
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.ComicSeries
+import live.bookworms.rules.NumbersChart
 
 enum class Tab { Home, Library, Social, You, Search }
 
@@ -106,6 +107,16 @@ data object StatsKey : OpenedPage
 @Serializable
 @SerialName("history")
 data class HistoryKey(val day: String? = null) : OpenedPage
+
+/** Your books in numbers. */
+@Serializable
+@SerialName("numbers")
+data object NumbersKey : OpenedPage
+
+/** The books behind one of those: the one with this [key] in its [chart], of a year or "all". */
+@Serializable
+@SerialName("numbers books")
+data class NumbersBooksKey(val scope: String, val chart: NumbersChart, val key: String = "") : OpenedPage
 
 /** The vote on what you read next. */
 @Serializable

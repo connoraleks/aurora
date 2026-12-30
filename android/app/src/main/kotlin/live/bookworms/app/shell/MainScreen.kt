@@ -115,6 +115,10 @@ import live.bookworms.app.series.BookSeriesModel
 import live.bookworms.app.series.BookSeriesPage
 import live.bookworms.app.stats.HistoryModel
 import live.bookworms.app.stats.HistoryPage
+import live.bookworms.app.stats.NumbersBooksPage
+import live.bookworms.app.stats.NumbersDoors
+import live.bookworms.app.stats.NumbersModel
+import live.bookworms.app.stats.NumbersPage
 import live.bookworms.app.stats.StatsDoors
 import live.bookworms.app.stats.StatsExtras
 import live.bookworms.app.stats.StatsPage
@@ -166,6 +170,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes) }
     val discover = viewModel(account) { DiscoverModel(backend, parts) }
     val vote = viewModel(account) { PickVoteModel(backend, actions.notes) }
+    val numbers = viewModel(account) { NumbersModel(backend) }
     val nextRead = viewModel(account) { NextReadModel(backend, parts) }
     val gettingStarted = viewModel(account) { GettingStarted(copies, account.userId) }
     val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }
@@ -229,6 +234,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                                 SearchPlace.Discover -> places.discover()
                                 SearchPlace.Awards -> places.open(AwardsKey)
                                 SearchPlace.Import -> places.open(ImportKey)
+                                SearchPlace.Stats -> places.open(StatsKey)
+                                SearchPlace.Numbers -> places.open(NumbersKey)
                             }
                         }),
                         places.toTop, places.finding, places::found,
@@ -246,7 +253,9 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
-                    StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) })) { places.back() }
+                    StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey) })) { places.back() }
+                    NumbersKey -> NumbersPage(numbers, shelf, NumbersDoors(places::open, { places.open(BookKey(it)) }, places::tagged)) { places.back() }
+                    is NumbersBooksKey -> NumbersBooksPage(opened, numbers, shelf, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
                     is HistoryKey -> HistoryPage(viewModel { HistoryModel(backend, shelf, actions, opened.day) }, shelf, { places.open(BookKey(it)) }) { places.back() }
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }

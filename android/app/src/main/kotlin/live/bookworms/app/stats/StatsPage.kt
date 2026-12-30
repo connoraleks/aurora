@@ -41,8 +41,8 @@ import live.bookworms.rules.Days
 import live.bookworms.rules.ReadingDays
 import live.bookworms.rules.Words
 
-/** Where Stats leads: a day of your log, or this month without one, and a book's page. */
-class StatsDoors(val history: (day: String?) -> Unit, val book: (String) -> Unit)
+/** Where Stats leads: a day of your log, or this month without one, a book's page, and your books in numbers. */
+class StatsDoors(val history: (day: String?) -> Unit, val book: (String) -> Unit, val numbers: () -> Unit)
 
 /** All your numbers (StatsView on the iPhone): today and this week, then the year. */
 @Composable
@@ -62,7 +62,7 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors
             return@SubPage
         }
         lost?.let { OutOfDate(it, what = "stats") }
-        val week = @Composable { Now(known, fix, doors) }
+        val week = @Composable { Now(known, fix, extras, doors) }
         val year = @Composable { Longer(known, shelf, extras, doors) }
         val column = @Composable { room: Modifier, cards: @Composable () -> Unit -> Column(room, verticalArrangement = Arrangement.spacedBy(20.dp)) { cards() } }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -83,7 +83,7 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors
 
 /** Today and this week. */
 @Composable
-private fun Now(stats: ReadingStats, fix: StreakFixModel, doors: StatsDoors) {
+private fun Now(stats: ReadingStats, fix: StreakFixModel, extras: StatsExtras, doors: StatsDoors) {
     Text(ReadingDays.streak(stats.streaks.current, stats.streaks.atRisk, stats.lastSevenDays), color = Theme.colors.inkMuted, style = Theme.callout)
     if (stats.rings.isNotEmpty()) RingsCard(stats.rings)
     val year = stats.year
@@ -94,6 +94,8 @@ private fun Now(stats: ReadingStats, fix: StreakFixModel, doors: StatsDoors) {
         StatTile("In ${year.year}", Words.formatCount(year.booksFinished), (if (year.booksFinished == 1) "book" else "books") + if (year.issuesFinished > 0) " + ${Words.counted(year.issuesFinished, "issue")}" else "", room)
     }
     StreakFixCard(fix, stats.hasActivity)
+    val teaser by extras.teaser.collectAsStateWithLifecycle()
+    teaser?.let { NumbersCard(it, doors.numbers) }
     TitledCard("Last 7 days") { WeekBars(stats.lastSevenDays, stats.today) { doors.history(it) } }
 }
 
