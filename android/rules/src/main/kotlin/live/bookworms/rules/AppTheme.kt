@@ -1,5 +1,8 @@
 package live.bookworms.rules
 
+/** A color with how much of it shows. */
+data class Tint(val color: String, val alpha: Double = 1.0)
+
 /** Night or Paper. */
 enum class Mode { Night, Paper }
 
@@ -32,15 +35,12 @@ data class TextTones(
 
 /**
  * Your theme across the app: the same rules and results as src/domain/app-theme.ts, which says
- * why each is as it is. Colors are "#rrggbb". The shelves' own colors aren't here yet.
+ * why each is as it is. Colors are "#rrggbb".
  *
  * Whatever color you pick, text keeps at least 4.5:1 on everything it sits on.
  */
 object AppTheme {
     private const val MIN_CONTRAST = 4.5
-
-    /** A color with how much of it shows. */
-    private data class Tint(val color: String, val alpha: Double)
 
     private fun hex(color: Long): String = "#%06x".format(color and 0xFFFFFF)
 
@@ -282,6 +282,66 @@ object AppTheme {
 
     /** An accent while it's touched, and the end of a progress bar: a little lighter at Night, darker in Paper. */
     fun hover(accent: String, mode: Mode): String = if (mode == Mode.Night) mix(accent, "#ffffff", 0.18) else mix(accent, "#000000", 0.15)
+
+    // What's behind a shelf (ShelfBack)
+
+    /** The light text on a shelf's back, Night or Paper. */
+    const val SHELF_INK = "#f4efe4"
+
+    /** The faintest of it, as a share. */
+    const val SHELF_FAINT = 0.8
+
+    /** How much of the page the soft shade covers. */
+    const val SHELF_HAZE = 0.62
+
+    /** How far apart two colors are, on any of red, green and blue, to be told apart. */
+    private const val AT_A_GLANCE = 28
+
+    /** A deep shade of the page's color: pale covers stand out from it, and light text reads. On a page nearly as dark it's a lighter one. */
+    fun shelfBack(theme: PageTheme, mode: Mode): String {
+        val own = trueColor(theme)
+        val color = own ?: washStops(theme)?.first() ?: return if (mode == Mode.Night) "#3d3731" else "#4a3f35"
+        val page = pageColors(theme, mode)!![1]
+        // A color you picked fills the page as it is, so its own lightness counts.
+        val side = if (own != null) textMode(own) else mode
+        val back = (50..100).asSequence().map { mix(color, "#000000", it / 100.0) }.map { if (side == Mode.Paper) mix(it, "#ffffff", 0.15) else it }.run { firstOrNull { contrast(SHELF_INK, it) >= 7 } ?: last() }
+        if (side != Mode.Night || contrast(back, page) >= 1.25) return back
+        // As much lighter than the page as the faintest text still reads on.
+        val lighter = (14 downTo 0).asSequence().map { mix(page, "#ffffff", it / 100.0) }
+        return lighter.firstOrNull { contrast(mix(it, SHELF_INK, SHELF_FAINT), it) >= MIN_CONTRAST } ?: lighter.last()
+    }
+
+    /** The soft shade over a theme's page: white or black, as light as [shelfBack] would leave it, so the page's glow comes through. Null on the app's own page. */
+    fun shelfHaze(theme: PageTheme, mode: Mode): Tint? {
+        val page = pageColors(theme, mode)?.get(1) ?: if (theme.backdrop == "cover") side(mode).bg else return null
+        fun light(color: String) = ColorMath.luminance(ColorMath.rgb(color))
+        val hazed = light(mix(page, shelfBack(theme, mode), SHELF_HAZE))
+        val lighter = hazed > light(page)
+        val color = if (lighter) "#ffffff" else "#000000"
+        val percent = (0 until 100).firstOrNull { light(mix(page, color, it / 100.0)).let { now -> if (lighter) now >= hazed else now <= hazed } } ?: 100
+        return Tint(color, percent / 100.0)
+    }
+
+    /** Your cards' color, deep enough for pale covers and light text. The page's own ([shelfBack]) while cards are see-through, or when the two are too alike. */
+    fun shelfColor(theme: PageTheme, mode: Mode): String {
+        val fromPage = shelfBack(theme, mode)
+        val side = side(mode)
+        val tone = when (theme.cards) {
+            "plain" -> side.raised
+            "accent" -> accentTone(theme, mode)
+            "custom" -> theme.cardColor
+            else -> null
+        } ?: return fromPage
+        val fill = cardFill(theme, mode) ?: return fromPage
+        val back = if (contrast(SHELF_INK, fill) >= 7) fill else (0..100).asSequence().map { mix(tone, "#000000", it / 100.0) }.run { firstOrNull { contrast(SHELF_INK, it) >= 7 } ?: last() }
+        return if (alike(back, pageColors(theme, mode)?.get(1) ?: side.bg)) fromPage else back
+    }
+
+    private fun alike(a: String, b: String): Boolean {
+        val x = ColorMath.rgb(a)
+        val y = ColorMath.rgb(b)
+        return listOf(x.r - y.r, x.g - y.g, x.b - y.b).all { kotlin.math.abs(it) < AT_A_GLANCE }
+    }
 
     /** True when anything differs from the app's own look. */
     fun isCustomized(theme: PageTheme): Boolean =

@@ -1,0 +1,4 @@
+{"from": "src/domain/shelf-label.ts", "cases": [
+  {"in":{"title":"Dune Messiah","number":2},"out":{"number":"#2","title":"Dune Messiah","stars":null,"percent":null,"text":"Not in your library","end":null}},
+  {"in":{"title":"Dune Messiah","number":null},"out":{"number":null,"title":"Dune Messiah","stars":null,"percent":null,"text":"Not in your library","end":null}}
+]}

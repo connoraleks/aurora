@@ -1,0 +1,4 @@
+{"from": "src/domain/shelf-label.ts", "cases": [
+  {"in":{"name":"Rainy days","count":1,"years":null},"out":{"number":null,"title":"Rainy days","stars":null,"percent":null,"text":"1 book","end":null}},
+  {"in":{"name":"Rainy days","count":12,"years":"2024–26"},"out":{"number":null,"title":"Rainy days","stars":null,"percent":null,"text":"12 books","end":"2024–26"}}
+]}

@@ -1,4 +1,4 @@
-import { cardFill, isCustomized, isWashed, pageColors, pagePlain, PRESETS, resolveAccent, softOn, textMode, textTones, type Mode } from "./app-theme";
+import { cardFill, isCustomized, isWashed, pageColors, pagePlain, PRESETS, resolveAccent, shelfBackColor, shelfColorBack, shelfHaze, softOn, textMode, textTones, type Mode } from "./app-theme";
 import { arrangedSections } from "./arrangement";
 import { authErrorMessage, emailSchema, type AuthAction } from "./auth";
 import type { BookcaseEntry, BookcaseStatus } from "./bookcase";
@@ -129,7 +129,7 @@ const THEMES: PageTheme[] = [
 function themeColors(theme: PageTheme) {
   const inMode = (mode: Mode) => {
     const plain = pagePlain(theme, mode);
-    return { page: pageColors(theme, mode), bg: plain.bg, raised: plain.raised, card: cardFill(theme, mode), text: textTones(theme, mode), soft: softOn(plain.raised, "#5b8def", mode) };
+    return { page: pageColors(theme, mode), bg: plain.bg, raised: plain.raised, card: cardFill(theme, mode), text: textTones(theme, mode), soft: softOn(plain.raised, "#5b8def", mode), shelf: { back: shelfBackColor(theme, mode), color: shelfColorBack(theme, mode), haze: shelfHaze(theme, mode) } };
   };
   const accent = resolveAccent(theme);
   return {
