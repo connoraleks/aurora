@@ -58,27 +58,32 @@ extension AuroraAPI {
 
 /// The club's faces at their places with its next date under them; a tap opens the club.
 struct BookCardClubView: View {
+    enum Shows { case all, faces, line }
+
     let club: BookCardClub
     let myPercent: Double
-    /// Without them it is the one line, where a long title leaves no room for more.
-    var showsFaces = true
+    /// A long title leaves room for less: the date goes first, then the faces.
+    var shows: Shows = .all
     let onOpen: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// Makes the one line a 44pt target without taking more room on the card.
-    private var reach: CGFloat { hasFaces ? 0 : 13 }
+    /// Makes the faces or the line alone a 44pt target without taking more room on the card.
+    private var reach: CGFloat { hasFaces ? (hasLine ? 0 : 7) : 13 }
     private var rows: [RaceRow] { club.rows(myPercent: myPercent) }
-    private var hasFaces: Bool { showsFaces && club.race.count > 1 }
+    private var hasFaces: Bool { shows != .line && club.race.count > 1 }
+    private var hasLine: Bool { shows != .faces || !hasFaces }
 
     var body: some View {
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 4) {
                 if hasFaces { BookRaceLine(rows: rows, faces: club.faces, me: club.me, showsPassed: false) }
-                Text(club.line)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.inkMuted)
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.85)
+                if hasLine {
+                    Text(club.line)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.inkMuted)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.85)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, reach)
@@ -86,7 +91,7 @@ struct BookCardClubView: View {
         }
         .buttonStyle(.plain)
         .padding(.vertical, -reach)
-        // A button reads out its words but leaves out a drawn line, so it says who is where itself.
+        // Who is where, and the date also where there is no room to show it.
         .accessibilityLabel(spoken)
         .accessibilityHint("Opens the club")
     }

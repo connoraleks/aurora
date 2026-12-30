@@ -1259,7 +1259,7 @@ struct ContinueReadingCard: View {
     private var coverWidth: CGFloat { fillsHeight ? HomeLayout.pairedCoverWidth : 96 }
 
     /// What goes under the chapter: your club, or more about the book.
-    private enum Extras { case all, oneLine, none }
+    private enum Extras { case all, faces, oneLine, none }
 
     /// The title and, in the space it leaves beside the cover, as much of the rest as fits: a long
     /// title keeps the card the height it was. Where the title isn't beside the cover, all of it.
@@ -1273,6 +1273,7 @@ struct ContinueReadingCard: View {
                 .overlay(alignment: .topLeading) {
                     ViewThatFits(in: .vertical) {
                         titleLines(.all)
+                        titleLines(.faces)
                         titleLines(.oneLine)
                         titleLines(.none)
                     }
@@ -1295,7 +1296,10 @@ struct ContinueReadingCard: View {
             }
             if extras != .none {
                 if let club {
-                    BookCardClubView(club: club, myPercent: entry.progressPercent, showsFaces: extras == .all) { onClub(club.clubId) }
+                    BookCardClubView(
+                        club: club, myPercent: entry.progressPercent,
+                        shows: extras == .all ? .all : extras == .faces ? .faces : .line
+                    ) { onClub(club.clubId) }
                 } else if let local, local.chapter != nil {
                     aboutTheBook(local, all: extras == .all)
                 }
