@@ -119,7 +119,7 @@ internal class Layouter {
         val thing = if (asked.kind == BookKind.Comics) "comic" else "book"
         val ids = asked.picked?.let { shown.mapTo(HashSet()) { book -> book.id } }
         return LibraryView(
-            sections = Arrangement.sections(shown, asked.arrangement, missing).map { section(it, library, thing, folded = folds && it.key in asked.folded) },
+            sections = Arrangement.sections(shown, asked.arrangement, missing).eachItsOwnKey().map { section(it, library, thing, folded = folds && it.key in asked.folded) },
             query = query,
             status = asked.status,
             kind = asked.kind,
@@ -135,6 +135,16 @@ internal class Layouter {
             findingGenres = if (asked.findingGenres && !narrowed && asked.arrangement.by == GroupBy.Genre) rows.count { it.book.needsGenre }.takeIf { it > 0 } else null,
             offer = asked.arrangement.offer()?.takeIf { it.places && !narrowed && rows.size > 1 },
         )
+    }
+
+    /** "George R.R. Martin" and "George R. R. Martin" are two shelves whose keys come out the same, and a page can't show one key twice. */
+    private fun List<ShelfSection>.eachItsOwnKey(): List<ShelfSection> {
+        val seen = HashMap<String, Int>()
+        return map { section ->
+            val before = seen[section.key] ?: 0
+            seen[section.key] = before + 1
+            if (before == 0) section else section.copy(key = "${section.key} ${before + 1}")
+        }
     }
 
     private fun section(section: ShelfSection, library: Library, thing: String, folded: Boolean) = SectionView(

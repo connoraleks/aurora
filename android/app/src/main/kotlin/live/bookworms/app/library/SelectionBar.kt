@@ -33,7 +33,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import live.bookworms.app.R
 import live.bookworms.app.design.Choice
 import live.bookworms.app.design.ChoiceMenu
@@ -41,11 +43,10 @@ import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
+import live.bookworms.app.design.Saving
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.floating
-import live.bookworms.app.design.rememberSaving
-import live.bookworms.app.shell.Tab.Library
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.Format
 import live.bookworms.rules.Words
@@ -54,17 +55,24 @@ import live.bookworms.rules.Words
 private enum class Opened { Move, More }
 
 /**
+ * What's being done with the books you picked. It goes on while the phone turns, and once you
+ * stopped picking: then a note says what failed, and picking again starts afresh.
+ */
+@Composable
+internal fun rememberSeveral(account: ViewModelStoreOwner, picking: Boolean, notes: Notes): Saving = viewModel(account, "several books") { Saving() }.also { saving ->
+    LaunchedEffect(saving, picking) { if (!picking) saving.left(notes::show) }
+}
+
+/**
  * Floats over the tabs while you're picking books in the Library: how many you picked, and what can
  * be done with all of them (SelectionBar on the iPhone). When that worked, the picking is over.
  */
 @Composable
-internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, actions: BookActions, modifier: Modifier = Modifier) = OnCard {
+internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, actions: BookActions, saving: Saving, modifier: Modifier = Modifier) = OnCard {
     val view by library.view.collectAsStateWithLifecycle()
     val books by shelf.books.collectAsStateWithLifecycle()
     val picked = view?.picked.orEmpty()
     val rows = remember(books, picked) { books.orEmpty().filter { it.id in picked } }
-    // It goes on while the phone turns.
-    val saving = rememberSaving("several books")
     var opened by remember { mutableStateOf<Opened?>(null) }
     var asks by rememberSaveable { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
