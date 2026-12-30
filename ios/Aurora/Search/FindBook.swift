@@ -87,6 +87,8 @@ struct PickRow: View {
     var label: String?
     var on = false
     var busy = false
+    /// Set by `formRow()`.
+    var inForm = false
     var tap: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -114,11 +116,18 @@ struct PickRow: View {
                 Text(action).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize()
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, inForm ? 0 : 8)
     }
 }
 
 extension PickRow {
+    /// For a row of a List or Form, which leaves room above and below by itself.
+    func formRow() -> PickRow {
+        var row = self
+        row.inForm = true
+        return row
+    }
+
     /// A book from the catalog: when it came out, and whether you or someone you know has it.
     init(_ book: BookCandidate, pages: Bool = false, action: String = "Add", label: String? = nil, note: String? = nil,
          on: Bool = false, busy: Bool = false, tap: @escaping () -> Void) {

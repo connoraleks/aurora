@@ -1038,6 +1038,7 @@ struct TastePickerView: View {
                                     }
                                     query = ""
                                 }
+                                .formRow()
                             }
                             FinderSays(state: finder.state, found: found.count)
                             GoogleBooksCredit(books: found)

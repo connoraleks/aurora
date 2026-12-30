@@ -187,7 +187,7 @@ struct FavoriteBookSheet: View {
                         Section("In your library") {
                             ForEach(mine) { book in
                                 let on = books.contains { $0.id == book.id }
-                                PickRow(book, action: word(on), label: label(book.title, on), on: on) { toggle(book) }
+                                PickRow(book, action: word(on), label: label(book.title, on), on: on) { toggle(book) }.formRow()
                             }
                         }
                     }
@@ -199,6 +199,7 @@ struct FavoriteBookSheet: View {
                                 PickRow(candidate, action: word(on), label: label(candidate.title, on), on: on, busy: adding == candidate) {
                                     if let picked { toggle(picked) } else { add(candidate) }
                                 }
+                                .formRow()
                             }
                         } header: {
                             Text(mine.isEmpty ? "Books" : "More books")

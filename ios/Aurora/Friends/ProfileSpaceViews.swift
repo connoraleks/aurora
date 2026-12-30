@@ -1535,6 +1535,7 @@ struct LibraryBookPicker: View {
                             onPick(book)
                             dismiss()
                         }
+                        .formRow()
                     }
                 }
                 .themedRows()

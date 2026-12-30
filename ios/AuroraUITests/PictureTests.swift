@@ -48,7 +48,11 @@ final class PictureTests: XCTestCase {
                         }
                         if let hint = box.first {
                             let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", hint)).firstMatch
-                            XCTAssertTrue(field.waitForExistence(timeout: 40), "no box says “\(hint)”")
+                            // A form makes the rows further down only once they're scrolled to.
+                            if !field.waitForExistence(timeout: 20) {
+                                for _ in 1...4 where !field.exists { app.swipeUp(velocity: .slow) }
+                            }
+                            XCTAssertTrue(field.waitForExistence(timeout: 20), "no box says “\(hint)”")
                             field.tap()
                             if let words = box.dropFirst().first { field.typeText(words) }
                         }
