@@ -1,0 +1,84 @@
+package live.bookworms.app.library
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
+import live.bookworms.app.design.picture
+import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.MainScreen
+import live.bookworms.app.shell.Places
+import live.bookworms.app.shell.Tab
+import live.bookworms.rules.GroupBy
+import live.bookworms.rules.LibraryArrangement
+import live.bookworms.rules.MissingBook
+import live.bookworms.rules.PageTheme
+import live.bookworms.rules.Series
+import live.bookworms.rules.ShelfBack
+import live.bookworms.rules.ShelfEdge
+import live.bookworms.rules.ShelfLook
+import live.bookworms.rules.ShelfStyle
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Your bookcase on every kind of board. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+class ShelfPictures {
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true))
+    private val copies = copiesHere()
+
+    private fun draw(name: String, look: ShelfLook, by: GroupBy = GroupBy.Status, layout: Layout = Layout.Covers, theme: PageTheme? = null, mirrored: Boolean = false, then: ComposeUiTest.() -> Unit = {}) {
+        fun of(series: Double, row: live.bookworms.app.data.ShelfRow) = row.copy(book = row.book.copy(seriesName = "The Long Road", seriesPosition = series, seriesCount = 5, series = JsonPrimitive("997")))
+        service.built = look
+        service.books = listOf(
+            row("Reading Rain", percent = 42.0, author = "Mara Ellison", updated = "2026-12-09"), row("Hollow Pines", percent = 7.0, author = "R. J. Okafor", updated = "2026-12-08"),
+            row("The Lantern Keeper", "finished", author = "Mara Ellison", rating = 9, finished = "2026-11-20"), row("A Short Walk Under Water", "finished", author = "June Hartley", finished = "2026-11-10"),
+            row("Violet Hour", "finished", rating = 7, finished = "2026-10-02").copy(stackId = "t1"), row("Salt", "finished", rating = 10, finished = "2025-10-01").copy(stackId = "t1"), row("Fog", "finished", finished = "2025-09-01").copy(stackId = "t1"),
+            of(1.0, row("The Tower: Volume One of the Long Road", "finished", author = "Ada King", rating = 8, finished = "2026-08-01")), of(2.0, row("The Drawing of the Four", "want_to_read", author = "Ada King")), row("Verses", "want_to_read", author = "Ida Strand"),
+        )
+        service.stacks = mapOf("t1" to "Rainy days")
+        service.inSeries = mapOf("997" to (Series.key("The Long Road") to listOf(MissingBook("glass", "Wizard and Glass Mountains", null, 4.0), MissingBook("wolves", "Wolves", null, 5.0))))
+        runBlocking {
+            val shelf = ShelfModel(service, copies, ME) { 0 }
+            LibraryModel(service, shelf, TagStore(service, copies, ME), MutableStateFlow(null), MutableStateFlow(null), copies, ME).apply {
+                arrange(LibraryArrangement(by))
+                show(layout)
+            }
+            copies.remove(ME, "nothing")
+        }
+        picture(name, theme = theme, glow = name == "shelf-oak", until = book("Reading Rain"), then = then) {
+            CompositionLocalProvider(LocalLayoutDirection provides if (mirrored) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                MainScreen(service, copies, Account(ME, "sam@example.com"), remember { Places().apply { select(Tab.Library) } }) {}
+            }
+        }
+    }
+
+    private fun ComposeUiTest.reach(what: SemanticsMatcher) = waitUntil(null, 5_000) { waitForIdle(); runCatching { onNode(hasScrollToNodeAction()).performScrollToNode(what) }.isSuccess }
+    private fun book(title: String) = hasContentDescription(title, substring = true) and hasClickAction()
+
+    @Test fun oak() = draw("shelf-oak", ShelfLook(ShelfStyle.Oak)) { reach(book("Verses")) }
+    @Test fun walnut() = draw("shelf-walnut", ShelfLook(ShelfStyle.Walnut, ShelfBack.Wood)) { reach(book("Verses")) }
+    @Test fun white() = draw("shelf-white", ShelfLook(ShelfStyle.White, ShelfBack.Color, ShelfEdge.Thin)) { reach(book("Verses")) }
+    @Test fun glass() = draw("shelf-glass", ShelfLook(ShelfStyle.Glass, ShelfBack.None)) { reach(book("Verses")) }
+    @Test fun names() = draw("shelf-names", ShelfLook(ShelfStyle.Oak, ShelfBack.Blur, ShelfEdge.Names), theme = PageTheme(backdrop = "custom", backdropColor = "#7fb5a0")) { reach(book("Verses")) }
+    @Test fun `a series and what it misses`() = draw("shelf-series", ShelfLook(ShelfStyle.Walnut, ShelfBack.Color), GroupBy.Series) { reach(book("Wolves")) }
+    @Test fun `from right to left`() = draw("shelf-mirrored", ShelfLook(ShelfStyle.Glass, ShelfBack.Wood, ShelfEdge.Thin), mirrored = true) { reach(book("Verses")) }
+    @Test fun spines() = draw("shelf-spines", ShelfLook(ShelfStyle.Oak), GroupBy.Series, Layout.Spines) { reach(book("Wolves")) }
+    @Test fun `spines before planks`() = draw("shelf-spines-wood", ShelfLook(ShelfStyle.Walnut, ShelfBack.Wood), layout = Layout.Spines) { reach(book("Verses")) }
+}

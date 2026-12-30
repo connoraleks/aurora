@@ -20,6 +20,8 @@ data class Dress(
     /** The page's own color, from its top left to its bottom right. Null for a glow alone. */
     val wash: List<Color>?,
     val headings: FontFamily,
+    /** What's behind your shelves, where they have a back. */
+    val shelf: ShelfTones,
 )
 
 /** "#rrggbb", as the rules write colors. */
@@ -40,6 +42,9 @@ fun dress(theme: PageTheme?, mode: Mode, firm: Boolean = false): Dress {
             "rounded" -> Theme.rounded
             "mono" -> FontFamily.Monospace
             else -> Theme.serif
+        },
+        shelf = color(AppTheme.shelfBack(worn, mode)).let { back ->
+            ShelfTones(back, color(AppTheme.shelfColor(worn, mode)), AppTheme.shelfHaze(worn, mode)?.color() ?: back.copy(alpha = AppTheme.SHELF_HAZE.toFloat()))
         },
     )
 }

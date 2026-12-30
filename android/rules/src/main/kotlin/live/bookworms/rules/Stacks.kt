@@ -140,4 +140,8 @@ object Stacks {
 
     /** [back] counts from the cover in front. Each further one is smaller and leans right, so they all touch the shelf. */
     fun fan(back: Int): Fan = Fan(scale = 0.84 - back * 0.03, shift = back * 0.06, tilt = back * 2.5)
+
+    /** How much of a cover's place those take, from its lower left corner. */
+    const val OUTLINE_WIDE = 0.95f
+    const val OUTLINE_TALL = 0.84f
 }

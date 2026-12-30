@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -112,8 +111,8 @@ fun LibraryScreen(
             val start = room.calculateStartPadding(direction)
             val end = room.calculateEndPadding(direction)
             val width = maxWidth - start - end
-            val spines = SpineRoom(width, palettes, LocalDensity.current)
-            KeepsTheTop(grid, view, spines)
+            val shelves = shelfRoom(width, palettes)
+            KeepsTheTop(grid, view, shelves)
             DragArea(grid, carrying(model, view, drops)) { LazyVerticalGrid(
                 GridCells.Fixed(coverColumns(width)), Modifier.fillMaxSize().imePadding(), grid,
                 contentPadding = PaddingValues(start, room.calculateTopPadding() + 20.dp, end, room.calculateBottomPadding() + 24.dp),
@@ -139,7 +138,7 @@ fun LibraryScreen(
                         now.shelf?.let { shelf -> line("about") { Box(Modifier.padding(top = 10.dp, bottom = 10.dp)) { shelf.description?.let { Hint(it) } } } }
                         if (now.sections.isEmpty() && (now.narrowed || now.shelf != null)) line("nothing") { NothingMatches(now, find) }
                         now.genreNote?.let { words -> line("genres") { Hint(words, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) } }
-                        shelves(now, spines, moves, ShelfDoors(open, { stack(it, now.kind) }, library::pick, library::fold) { section, row ->
+                        shelves(now, shelves, moves, ShelfDoors(open, { stack(it, now.kind) }, library::pick, library::fold) { section, row ->
                             if (drops != null && section.on.size > 1 && now.arranges(section)) Choice("Move in My order…", R.drawable.sort) { placing = Placing(section.key, row.id) } else null
                         })
                         if (now.shelf != null && !now.narrowed && !picking) {

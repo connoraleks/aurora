@@ -62,6 +62,7 @@ import live.bookworms.app.book.ChaptersModel
 import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.design.LocalShelfLook
 import live.bookworms.app.design.page
 import live.bookworms.app.discover.DiscoverModel
 import live.bookworms.app.discover.DiscoverPage
@@ -94,6 +95,7 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.SelectionBar
 import live.bookworms.app.library.SeriesStackModel
 import live.bookworms.app.library.SeriesStackPage
+import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.SpineColors
 import live.bookworms.app.library.StackPage
@@ -147,6 +149,9 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     LaunchedEffect(shelf, stacks) { shelf.loads.collect { if (it > 0) stacks.load() } }
     val drops = viewModel(account) { Drops(library, shelf, mine, stacks, actions) }
     val spines = viewModel(account) { SpineColors(backend, shelf.books, copies, account.userId) }
+    val looks = viewModel(account) { ShelfLooks(backend, copies, account.userId, actions.notes) }
+    val look by looks.look.collectAsStateWithLifecycle()
+    LaunchedEffect(shelf, looks) { shelf.loads.collect { if (it > 0) looks.load() } }
     val palettes by spines.palettes.collectAsStateWithLifecycle()
     val adding = viewModel(account) { Adding(backend, shelf, actions) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
@@ -192,7 +197,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         bottom = timerFoot + if (picking) pickHeight + 10.dp else 0.dp,
     )
     Box(Modifier.page()) {
-        CompositionLocalProvider(LocalPageRoom provides room) {
+        CompositionLocalProvider(LocalPageRoom provides room, LocalShelfLook provides look) {
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(

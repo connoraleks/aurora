@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -47,18 +48,18 @@ import live.bookworms.rules.Words
 
 /** How far you are, as a line that fills. */
 @Composable
-fun ProgressLine(percent: Double, modifier: Modifier = Modifier, height: Dp = 4.dp) {
-    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(Theme.colors.surfaceSunken)) {
-        Box(Modifier.fillMaxWidth(Percent.whole(percent) / 100f).height(height).background(Brush.horizontalGradient(Theme.colors.aurora), CircleShape))
+fun ProgressLine(percent: Double, modifier: Modifier = Modifier, height: Dp = 4.dp, fill: Brush = Brush.horizontalGradient(Theme.colors.aurora), track: Color = Theme.colors.surfaceSunken) {
+    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(track)) {
+        Box(Modifier.fillMaxWidth(Percent.whole(percent) / 100f).height(height).background(fill, CircleShape))
     }
 }
 
 /** A rating, 1 to 10 halves, on five stars. */
 @Composable
-fun Stars(rating: Int, modifier: Modifier = Modifier, size: Dp = 16.dp) {
+fun Stars(rating: Int, modifier: Modifier = Modifier, size: Dp = 16.dp, on: Color = Theme.colors.accent, off: Color = on) {
     // Each drawing has a little room around it, so the row starts where what's over it does.
     Row(modifier.offset(x = -size / 8)) {
-        for (star in 1..5) Icon(painterResource(starDrawing(rating, star)), null, Modifier.weight(1f, fill = false).size(size), tint = Theme.colors.accent)
+        for (star in 1..5) Icon(painterResource(starDrawing(rating, star)), null, Modifier.weight(1f, fill = false).size(size), tint = if (rating >= star * 2 - 1) on else off)
     }
 }
 
