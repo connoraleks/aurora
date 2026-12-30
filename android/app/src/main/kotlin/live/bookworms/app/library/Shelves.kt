@@ -71,13 +71,13 @@ internal class ShelfDoors(
     /** What puts a book somewhere else on this shelf, where that can be done. */ val place: (SectionView, ShelfRow) -> Choice? = { _, _ -> null },
 )
 
-/** Every shelf with its books, as covers or as a list. Only what's on the screen is laid out. */
-internal fun LazyGridScope.shelves(now: LibraryView, moves: CatalogMoves, doors: ShelfDoors) =
+/** Every shelf with its books, as covers, as spines or as a list. Only what's on the screen is laid out. */
+internal fun LazyGridScope.shelves(now: LibraryView, room: SpineRoom, moves: CatalogMoves, doors: ShelfDoors) =
     // An open one has its name over all of it.
-    shelves(now.sections, now.layout, moves, doors, now.picked, named = now.shelf == null, folds = now.folds)
+    shelves(now.sections, now.layout, room, moves, doors, now.picked, named = now.shelf == null, folds = now.folds)
 
 /** While some are [picked], or none yet, a tap on a book picks it, and one on a stack all that's in it. */
-internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, moves: CatalogMoves, doors: ShelfDoors, picked: Set<String>? = null, named: Boolean = true, folds: Boolean = false) {
+internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, room: SpineRoom, moves: CatalogMoves, doors: ShelfDoors, picked: Set<String>? = null, named: Boolean = true, folds: Boolean = false) {
     val picking = picked != null
     val tap = { standing: Standing -> if (picking) doors.pick(setOf(standing.row.id)) else doors.open(standing.row.bookId) }
     val enter = { stack: StackView -> if (picking) doors.pick(stack.ids) else doors.stack(stack.ref) }
@@ -86,7 +86,8 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
         if (shelf.folded) continue
         // A book can stand on more than one shelf.
         val key = { placed: Placed -> "${shelf.key} ${placed.key}" }
-        when (layout) {
+        when (shelf.shownAs(layout)) {
+            Layout.Spines -> spineShelf(shelf, room, moves, doors, picked, tap, enter)
             Layout.Covers -> {
                 items(shelf.on, key, contentType = { if (it is Placed.One) "book" else "stack" }) {
                     when (it) {
@@ -115,7 +116,7 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
     }
 }
 
-private val Placed.key: String get() = when (this) {
+internal val Placed.key: String get() = when (this) {
     is Placed.One -> standing.row.id
     is Placed.Stacked -> "stack ${stack.ref}"
 }
@@ -153,7 +154,7 @@ private fun ShelfName(shelf: SectionView, fold: (() -> Unit)?) = Column {
     if (shelf.folded) RowDivider(Modifier.padding(bottom = 8.dp)) else Spacer(Modifier.height(4.dp))
 }
 
-/** What stands under a book, and what TalkBack says of it. The author is on the cover. */
+/** What stands under a book. The author is on the cover. */
 private fun Standing.second() = Bookcase.secondLine(row.status, row.percent, row.rating, row.book.authors.firstOrNull())
 
 private val SecondLine.says: String? get() = when (this) {
@@ -161,6 +162,9 @@ private val SecondLine.says: String? get() = when (this) {
     is SecondLine.Stars -> Words.formatStars(rating)
     is SecondLine.Text -> null
 }
+
+/** What TalkBack says of a book on its shelf. */
+internal val Standing.says: String get() = listOfNotNull(row.named, place?.let { "book ${it.drop(1)}" }, year?.let { "read in $it" }, second().says).joinToString()
 
 /** "#2 · 2025". */
 private val Standing.note: String get() = listOfNotNull(place, year).joinToString(" · ")
@@ -170,7 +174,7 @@ private val Standing.note: String get() = listOfNotNull(place, year).joinToStrin
 private fun Tile(standing: Standing, picked: Boolean?, modifier: Modifier, place: Choice?, tap: () -> Unit) {
     val row = standing.row
     val second = standing.second()
-    CoverButton(row, listOfNotNull(row.named, standing.place?.let { "book ${it.drop(1)}" }, standing.year?.let { "read in $it" }, second.says).joinToString(), tap, modifier, picked = picked, place = place) {
+    CoverButton(row, standing.says, tap, modifier, picked = picked, place = place) {
         // Both don't fit beside what else stands under a book.
         if (standing.year != null) Text(standing.note, Modifier.padding(top = 6.dp), color = Theme.colors.inkMuted, style = Theme.footnote)
         Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(top = if (standing.year == null) 6.dp else 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

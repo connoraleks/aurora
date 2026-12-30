@@ -73,6 +73,7 @@ class DragPictures {
     private fun Rect.share(x: Float, y: Float) = Offset(left + width * x, top + height * y)
 
     @Test fun `beside a book`() = draw("drag-beside") { at(book("Violet Hour")).share(0.1f, 0.5f) }
+    @Test fun `beside a spine`() = draw("drag-spines", Layout.Spines) { at(book("Violet Hour")).share(0.2f, 0.4f) }
     @Test fun `onto a book`() = draw("drag-stack", carried = "A Map of Rain") { at(book("The Quiet Tide")).share(0.5f, 0.45f) }
     @Test fun `to another section`() = draw("drag-section", carried = "The Quiet Tide") { at(book("Hollow Pines")).center }
     @Test fun `onto a shelf`() = draw("drag-shelf", carried = "The Quiet Tide") { at(hasText("Loaned out")).center }

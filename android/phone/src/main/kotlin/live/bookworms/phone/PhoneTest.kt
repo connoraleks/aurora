@@ -24,10 +24,16 @@ abstract class PhoneTest {
 
     @Before fun startOver() {
         phone.startOver()
-        phone.until("the phone has no network", within = 60_000) { phone.connected() }
+        phone.until("the database never answered the phone", within = 60_000) { answers() }
         tunnels = listOf(Phone.SUPABASE, Phone.WEBSITE).map(::Tunnel)
         phone.open()
     }
+
+    /**
+     * What the app asks first is answered. A connection alone doesn't say so: a phone that has just
+     * started can still change its network, and the app's first question then goes unanswered.
+     */
+    private fun answers() = runCatching { send("POST", "rest/v1/rpc/sign_in_method", JSONObject(mapOf("p_email" to "nobody@example.com")), null) }.isSuccess
 
     private fun told(name: String) = checkNotNull(told.getString(name)) { "phone-test.sh didn't tell the $name" }
 
@@ -59,6 +65,8 @@ abstract class PhoneTest {
     private fun send(method: String, path: String, body: JSONObject?, token: String?): String {
         val line = URL("http://${Tunnel.COMPUTER}:${Phone.SUPABASE}/$path").openConnection() as HttpURLConnection
         line.requestMethod = method
+        line.connectTimeout = 5_000
+        line.readTimeout = 15_000
         line.setRequestProperty("apikey", told("key"))
         if (token != null) line.setRequestProperty("Authorization", "Bearer $token")
         if (body != null) {

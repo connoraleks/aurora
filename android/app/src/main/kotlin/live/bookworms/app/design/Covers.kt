@@ -131,10 +131,10 @@ fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enab
 
 /** The dashed edge of a place where a cover could stand. */
 @Composable
-fun Modifier.emptyPlace(): Modifier {
+fun Modifier.emptyPlace(corner: Dp = 6.dp): Modifier {
     val line = Theme.colors.lineStrong
     return drawBehind {
         val wide = 1.5.dp.toPx()
-        drawRoundRect(line, Offset(wide / 2, wide / 2), Size(size.width - wide, size.height - wide), CornerRadius(6.dp.toPx()), Stroke(wide, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+        drawRoundRect(line, Offset(wide / 2, wide / 2), Size(size.width - wide, size.height - wide), CornerRadius(corner.toPx()), Stroke(wide, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
     }
 }

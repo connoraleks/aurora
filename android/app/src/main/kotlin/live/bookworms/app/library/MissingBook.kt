@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -30,6 +33,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -60,6 +65,7 @@ internal fun missingMoves(adding: Adding, open: (bookId: String) -> Unit, say: (
 }
 
 private val MissingBook.found get() = FoundBook(title, coverUrl = coverUrl, bookId = id, seriesPosition = position)
+private val MissingBook.says get() = listOfNotNull(title, place?.let { "book $it" }, "not in your library").joinToString()
 private val MissingBook.place get() = position?.let(Series::number)
 
 /** Where a book of the series would stand (MissingSeriesTile on the iPhone). It opens its page, and "+ Add" puts it on Want to read from here. */
@@ -68,8 +74,7 @@ internal fun MissingTile(book: MissingBook, moves: CatalogMoves, enabled: Boolea
     var menu by remember { mutableStateOf(false) }
     val found = book.found
     val busy = found.key in moves.busy
-    val spoken = listOfNotNull(book.title, book.place?.let { "book $it" }, "not in your library").joinToString()
-    CoverTap(spoken, { moves.open(found) }, enabled = enabled && !busy, hold = Hold("More ways to add") { menu = true }) {
+    CoverTap(book.says, { moves.open(found) }, enabled = enabled && !busy, hold = Hold("More ways to add") { menu = true }) {
         Column(
             Modifier.fillMaxWidth().aspectRatio(2f / 3).emptyPlace().padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
@@ -82,6 +87,28 @@ internal fun MissingTile(book: MissingBook, moves: CatalogMoves, enabled: Boolea
     // At the foot of the place, whatever is written under it.
     if (enabled) Box(Modifier.fillMaxWidth().aspectRatio(2f / 3), contentAlignment = Alignment.BottomCenter) { AddMissing(found, moves, Modifier.fillMaxWidth()) }
     ChoiceMenu(menu, { menu = false }, addingChoices(found, moves))
+}
+
+/** The same among spines: a place as thick as one, with the title down it. Holding it offers to add it, and so does its page. */
+@Composable
+internal fun MissingSpine(book: MissingBook, wide: Dp, tall: Dp, moves: CatalogMoves, enabled: Boolean = true) = Box(Modifier.alpha(if (enabled) 1f else NotPicked)) {
+    var menu by remember { mutableStateOf(false) }
+    val found = book.found
+    CoverTap(book.says, { moves.open(found) }, enabled = enabled && found.key !in moves.busy, hold = Hold("More ways to add") { menu = true }) {
+        Column(Modifier.size(wide, tall).emptyPlace(corner = 2.dp).padding(top = 6.dp, bottom = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            // As large as its place, whatever the phone's text.
+            val size = with(LocalDensity.current) { 12.dp.toSp() }
+            Text("+", color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontSize = size * 1.25f, lineHeight = size * 1.25f, fontWeight = FontWeight.SemiBold))
+            Text(book.title, Modifier.weight(1f).downward(), color = Theme.colors.inkMuted, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = Theme.footnote.copy(fontSize = size, lineHeight = size * 1.2f))
+        }
+    }
+    ChoiceMenu(menu, { menu = false }, addingChoices(found, moves))
+}
+
+/** Turned, to be read from the top down. */
+private fun Modifier.downward() = layout { words, room ->
+    val laid = words.measure(Constraints(minWidth = if (room.hasBoundedHeight) room.maxHeight else 0, maxWidth = room.maxHeight))
+    layout(laid.height, laid.width) { laid.placeWithLayer((laid.height - laid.width) / 2, (laid.width - laid.height) / 2) { rotationZ = 90f } }
 }
 
 /** The same in a list. */

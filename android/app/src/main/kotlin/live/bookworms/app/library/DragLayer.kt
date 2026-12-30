@@ -119,7 +119,8 @@ private fun BoxScope.Carried(drag: BookDrag, row: ShelfRow, grid: LazyGridState,
             val up = if (drag.barBounds()?.contains(drag.at) == true) -28.dp.toPx() else if (drag.over?.drop == Drop.Out) Cover.toPx() * 1.5f + 36.dp.toPx() else Cover.toPx() * 1.1f
             IntOffset((drag.at.x - Cover.toPx() / 2).roundToInt(), (drag.at.y - up).roundToInt())
         }.width(Cover).alpha(0.9f).clearAndSetSemantics {},
-    ) { BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl) }
+        Alignment.TopCenter,
+    ) { drag.face?.invoke() ?: BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl) }
     // Over the cover, which would hide a bar between two books.
     Box(Modifier.fillMaxSize().drawBehind { drag.over?.mark?.let { mark(it, accent) } })
 }

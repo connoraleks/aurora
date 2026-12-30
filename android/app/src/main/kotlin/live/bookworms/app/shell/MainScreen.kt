@@ -95,6 +95,7 @@ import live.bookworms.app.library.SelectionBar
 import live.bookworms.app.library.SeriesStackModel
 import live.bookworms.app.library.SeriesStackPage
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.SpineColors
 import live.bookworms.app.library.StackPage
 import live.bookworms.app.library.StackStore
 import live.bookworms.app.library.TagStore
@@ -145,6 +146,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     LaunchedEffect(shelf, mine) { shelf.loads.collect { if (it > 0) mine.load() } }
     LaunchedEffect(shelf, stacks) { shelf.loads.collect { if (it > 0) stacks.load() } }
     val drops = viewModel(account) { Drops(library, shelf, mine, stacks, actions) }
+    val spines = viewModel(account) { SpineColors(backend, shelf.books, copies, account.userId) }
+    val palettes by spines.palettes.collectAsStateWithLifecycle()
     val adding = viewModel(account) { Adding(backend, shelf, actions) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val tastes = viewModel(account) { Tastes(backend, actions.notes) }
@@ -176,6 +179,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val density = LocalDensity.current
     var timerHeight by remember { mutableStateOf(0.dp) }
     val books by library.view.collectAsStateWithLifecycle()
+    val spineOut = books?.layout == Layout.Spines
+    LaunchedEffect(shelf, spines, spineOut) { if (spineOut) shelf.loads.collect { if (it > 0) spines.find() } }
     val picking = books?.picked != null && places.tab == Tab.Library && !places.discovering && places.stack(Tab.Library).size == 1
     val several = rememberSeveral(account, books?.picked != null, actions.notes)
     var pickHeight by remember { mutableStateOf(0.dp) }
@@ -201,7 +206,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                             fill = { id, say, close -> FillShelf(id, shelf, mine, adding, filler, say, close) },
                             discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
                             stack = { ref, among -> places.open(if (ref is StackRef.Own) StackKey(ref.id) else SeriesStackKey((ref as StackRef.OfSeries).key, among)) },
-                            drops = drops,
+                            drops = drops, palettes = palettes,
                         ) { places.open(BookKey(it)) }
                     }
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
@@ -232,9 +237,9 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
                     is BookSeriesKey -> BookSeriesPage(viewModel { BookSeriesModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
-                    is StackKey -> StackPage(opened.stackId, shelf, stacks, books?.layout ?: Layout.Covers, adding, { places.open(BookKey(it)) }, { places.close(opened) }) { places.back() }
+                    is StackKey -> StackPage(opened.stackId, shelf, stacks, books?.layout ?: Layout.Covers, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) }) { places.back() }
                     is SeriesStackKey -> SeriesStackPage(
-                        opened.series, opened.kind, viewModel { SeriesStackModel(backend, shelf, opened.series) }, shelf, actions.notes, books?.layout ?: Layout.Covers, adding, { places.open(BookKey(it)) }, { places.close(opened) },
+                        opened.series, opened.kind, viewModel { SeriesStackModel(backend, shelf, opened.series) }, shelf, actions.notes, books?.layout ?: Layout.Covers, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) },
                     ) { places.back() }
                     is SeriesKey -> SeriesPage(viewModel { SeriesModel(backend, opened.series) }, adding, actions.notes) { places.back() }
                     AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
