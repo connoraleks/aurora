@@ -16,7 +16,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlin.time.Duration.Companion.seconds
 import live.bookworms.app.R
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.design.Beside
@@ -38,7 +37,9 @@ import live.bookworms.rules.ReadingDays
 internal fun WeekCard(stats: ReadingStats, compact: Boolean, open: () -> Unit, modifier: Modifier = Modifier) = GlassPanel(modifier.fillMaxWidth().clip(PanelShape).clickable(role = Role.Button, onClick = open)) {
     val title = @Composable { Text("This week", style = Theme.display(22)) }
     val quiet = @Composable { words: String -> Text(words, color = Theme.colors.inkMuted, style = Theme.footnote) }
-    val amount = @Composable { quiet(ReadingDays.amount(stats.thisWeek.pages, stats.thisWeek.seconds)) }
+    // What was read without a page count or a length isn't in the week's sum. The bars show it.
+    val uncounted = stats.thisWeek.pages == 0 && stats.thisWeek.seconds == 0 && stats.lastSevenDays.any { it.wasRead }
+    val amount = @Composable { if (!uncounted) quiet(ReadingDays.amount(stats.thisWeek.pages, stats.thisWeek.seconds)) }
     val streak = @Composable { quiet(ReadingDays.streak(stats.streaks.current, stats.streaks.atRisk, stats.lastSevenDays)) }
     val space = if (compact) 12.dp else 16.dp
     Column(if (compact) Modifier.fillMaxHeight() else Modifier, verticalArrangement = Arrangement.spacedBy(space)) {

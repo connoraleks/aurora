@@ -22,8 +22,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.launch
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.design.CardAction
@@ -35,6 +33,7 @@ import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.reaching
 import live.bookworms.app.home.twoColumns
+import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.Days
@@ -45,7 +44,7 @@ import live.bookworms.rules.Words
 @Composable
 fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, history: (day: String?) -> Unit, back: () -> Unit) {
     val stats by shelf.stats.collectAsStateWithLifecycle()
-    val failed by shelf.statsFailed.collectAsStateWithLifecycle()
+    val lost by shelf.statsLost.collectAsStateWithLifecycle()
     // It may be the first page after Android closed the app.
     val life = LocalLifecycleOwner.current
     LaunchedEffect(shelf, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.load() } }
@@ -53,9 +52,10 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, history: (day: String?) ->
     SubPage(back, "Stats", 1100.dp, again = { shelf.refresh() }) {
         val known = stats?.takeIf { it.known }
         if (known == null) {
-            if (failed) EmptyNote("Couldn't load your stats", "Check your connection and try again.") { PillButton("Try again", { scope.launch { shelf.askStats() } }) } else Waiting("Loading your stats")
+            if (lost != null) EmptyNote("Couldn't load your stats", "Check your connection and try again.") { PillButton("Try again", { scope.launch { shelf.askStats() } }) } else Waiting("Loading your stats")
             return@SubPage
         }
+        lost?.let { OutOfDate(it, what = "stats") }
         val week = @Composable { Now(known, fix, history) }
         val year = @Composable { Longer(known) { history(null) } }
         val column = @Composable { room: Modifier, cards: @Composable () -> Unit -> Column(room, verticalArrangement = Arrangement.spacedBy(20.dp)) { cards() } }

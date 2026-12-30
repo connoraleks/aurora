@@ -228,26 +228,26 @@ class ShelfModelTest {
         assertEquals("60% left", next.stats.value?.estimates?.get("Piranesi")?.remaining)
     }
 
-    @Test fun `it says when your week couldn't be asked, for somebody it never knew it of`() = runBlocking {
+    @Test fun `it says when your week couldn't be asked, and why`() = runBlocking {
         service.before = { if (it.startsWith("stats")) throw BackendError(500, "", "") }
         val model = model().apply { load() }
-        assertEquals(true, model.statsFailed.value)
+        assertEquals(Old.Failed, model.statsLost.value)
         assertEquals(null, model.stats.value)
         service.before = {}
         service.stats = week
         assertEquals(true, model.askStats())
-        assertEquals(false, model.statsFailed.value)
-        // Now that it's known it stays, and nothing has to be said.
+        assertEquals(null, model.statsLost.value)
+        // Now that it's known it stays, and is from last time.
         service.before = { if (it.startsWith("stats")) throw BackendError(null, "", "") }
         assertEquals(false, model.askStats())
-        assertEquals(false, model.statsFailed.value)
+        assertEquals(Old.Offline, model.statsLost.value)
         assertEquals(week, model.stats.value)
     }
 
     @Test fun `what an older version kept doesn't count as knowing your week`() = runBlocking {
         copies.write(ME, "stats", ReadingStats.serializer(), ReadingStats("2026-12-28"))
         fails(null)
-        assertEquals(true, model().apply { load() }.statsFailed.value)
+        assertEquals(Old.Offline, model().apply { load() }.statsLost.value)
     }
 
     @Test fun `an older answer about your week that comes last is dropped`() = runBlocking {

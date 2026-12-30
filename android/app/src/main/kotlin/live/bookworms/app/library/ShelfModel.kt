@@ -70,10 +70,10 @@ class ShelfModel(
     /** Your numbers, and when you'll finish each book. They come after your books, from the website. */
     val stats: StateFlow<ReadingStats?> = pace.asStateFlow()
 
-    private val statsLost = MutableStateFlow(false)
+    private val lost = MutableStateFlow<Old?>(null)
 
-    /** Your numbers couldn't be asked for, and there are none from before. */
-    val statsFailed: StateFlow<Boolean> = statsLost.asStateFlow()
+    /** Why your numbers couldn't be asked for the last time. Then they are from before, or there are none. */
+    val statsLost: StateFlow<Old?> = lost.asStateFlow()
 
     /** How often they were asked for, and which of those the ones that show are from. */
     private var statsAsked = 0
@@ -188,16 +188,18 @@ class ShelfModel(
     /** Asks for your numbers alone. False when they didn't come: those from before stay. */
     suspend fun askStats(): Boolean {
         val turn = ++statsAsked
-        statsLost.value = false
-        val fresh = orNull { backend.stats(zone()) }
-        if (fresh == null) {
-            if (turn == statsAsked) statsLost.value = pace.value?.known != true
+        // While there are none it's loading. Those from before stay from before until others come.
+        if (pace.value?.known != true) lost.value = null
+        val fresh = try {
+            backend.stats(zone())
+        } catch (error: BackendError) {
+            if (turn == statsAsked) lost.value = if (error.isOffline) Old.Offline else Old.Failed
             return false
         }
         // One that was asked later can have come already.
         if (turn < statsFrom) return true
         statsFrom = turn
-        statsLost.value = false
+        lost.value = null
         pace.value = fresh
         copies.write(userId, STATS, ReadingStats.serializer(), fresh)
         return true

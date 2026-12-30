@@ -406,6 +406,22 @@ class HomeScreenTest {
         week().assert(!hasText("in 2026", substring = true))
     }
 
+    @Test fun `a week read without a page count or a length isn't told as nothing`() {
+        service.stats = someStats.copy(thisWeek = ReadingStats.Totals(), lastSevenDays = someStats.lastSevenDays.map { it.copy(pages = 0, seconds = 0, listenedPages = 0, percent = 4.0) })
+        show()
+        appears("This week")
+        week().assert(!hasText("Nothing logged"))
+        week().assert(hasText("5-day streak. Nice."))
+    }
+
+    @Test fun `a week from last time says so, also when your books came`() {
+        runBlocking { copies.write(ME, "stats", ReadingStats.serializer(), someStats) }
+        service.before = { if (it.startsWith("stats")) throw BackendError(503, "", "") }
+        show()
+        appears("This week")
+        appears("These may be out of date. Couldn't load your stats.")
+    }
+
     @Test fun `what an older version kept has no week to show`() {
         service.books = shelf
         show()

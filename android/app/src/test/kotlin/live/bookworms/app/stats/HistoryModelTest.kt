@@ -170,6 +170,16 @@ class HistoryModelTest {
         assertFalse(model.shown.failed)
     }
 
+    @Test fun `asking again keeps the day you came for`() {
+        service.before = { if (it.startsWith("history")) throw BackendError(null, "offline", "") }
+        val model = model("2026-12-24")
+        assertTrue(model.shown.failed)
+        service.before = {}
+        model.retry()
+        assertFalse(model.shown.failed)
+        assertEquals("2026-12-24", model.shown.picked)
+    }
+
     @Test fun `a month you have stays when it can't be asked for again`() {
         val model = model()
         service.before = { if (it.startsWith("history")) throw BackendError(503, "", "") }

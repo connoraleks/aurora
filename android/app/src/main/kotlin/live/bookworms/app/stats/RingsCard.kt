@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.map
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.Theme

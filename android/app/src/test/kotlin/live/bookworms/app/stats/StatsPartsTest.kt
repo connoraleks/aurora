@@ -58,6 +58,13 @@ class StatsPartsTest {
         assertEquals(listOf("2026-12-27", "2026-12-24"), opened)
     }
 
+    @Test fun `a day read without a page count or a length says what's known`() {
+        val days = someStats.lastSevenDays
+        show { WeekBars(listOf(days[0], days[1].copy(percent = 12.0), days[2].copy(pages = 0, minutes = 25)) + days.drop(3), someStats.today) }
+        says("Thursday: 12%").assertExists()
+        says("Friday: 25m").assertExists()
+    }
+
     /** How high the bar of a day is, in dp. */
     private fun bar(day: String): Int {
         val picture = says(day).captureToImage().asAndroidBitmap()
@@ -75,6 +82,12 @@ class StatsPartsTest {
         assertEquals(best * 40 / 188f, bar("Wednesday: 40 pages").toFloat(), 2f)
         assertTrue("${bar("Friday: 1 page")}", bar("Friday: 1 page") in 5..7)
         assertTrue("${bar("Thursday: Nothing logged")}", bar("Thursday: Nothing logged") in 3..4)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a day with only a timed sitting has a bar`() {
+        show { Box(Modifier.background(Theme.colors.bg)) { WeekBars(listOf(someStats.lastSevenDays[1].copy(minutes = 25)) + someStats.lastSevenDays.drop(2), someStats.today) } }
+        assertTrue("${bar("Thursday: 25m")}", bar("Thursday: 25m") in 5..7)
     }
 
     @Test fun `a goal says how far it is, once`() {

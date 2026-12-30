@@ -17,12 +17,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.ReadingStats
+import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.shell.LocalPageRoom
 import org.junit.Assert.assertEquals
@@ -43,9 +47,9 @@ class StatsPageTest {
     private val opened = mutableListOf<String?>()
     private var backs = 0
 
-    private fun show() {
-        val shelf = ShelfModel(service, copiesHere(), ME)
-        val fix = StreakFixModel(service, shelf)
+    private fun show(copies: SavedCopies = copiesHere()) {
+        val shelf = ShelfModel(service, copies, ME)
+        val fix = StreakFixModel(service, shelf, Notes())
         page.setContent {
             BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { StatsPage(shelf, fix, opened::add) { backs++ } } }
         }
@@ -151,6 +155,15 @@ class StatsPageTest {
         button("Try again").performClick()
         appears("Last 7 days")
         isGone("Couldn't load your stats")
+    }
+
+    @Test fun `numbers from last time say so`() {
+        val copies = copiesHere()
+        runBlocking { copies.write(ME, "stats", ReadingStats.serializer(), someStats) }
+        service.before = { if (it.startsWith("stats")) throw BackendError(503, "", "") }
+        show(copies)
+        appears("Last 7 days")
+        appears("These may be out of date. Couldn't load your stats.")
     }
 
     @Test fun `until they come it says it's loading`() {

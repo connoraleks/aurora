@@ -81,7 +81,8 @@ class HistoryModel(
 
     fun pick(day: String) = state.update { it.copy(chosen = day) }
 
-    fun retry() = show(state.value.month)
+    /** The month that shows, with the day you came for. */
+    fun retry() = state.value.let { turn(it.month, it.chosen) }
 
     /** Pulled down: the month comes again. */
     suspend fun refresh() = ask(state.value.month).join()

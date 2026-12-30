@@ -74,7 +74,9 @@ fun WeekBars(days: List<DayActivity>, today: String, modifier: Modifier = Modifi
     val most = days.maxOfOrNull { it.effort }?.takeIf { it > 0 } ?: 1.0
     Row(modifier.fillMaxWidth()) {
         for (day in days) {
-            val says = "${Days.text(day.date, "EEEE")}: ${ReadingDays.amount(day.pages, day.seconds)}"
+            // Without a page count or a length only the share or the time is known.
+            val read = if (day.pages == 0 && day.seconds == 0 && day.wasRead) day.short else ReadingDays.amount(day.pages, day.seconds)
+            val says = "${Days.text(day.date, "EEEE")}: $read"
             Day(
                 day, (day.effort / most).toFloat(), day.date == today,
                 // What it says takes the place of the amount and the letter.
@@ -95,13 +97,13 @@ private fun Day(day: DayActivity, share: Float, isToday: Boolean, modifier: Modi
     if (isToday) Box(Modifier.widthIn(max = 52.dp).fillMaxSize().background(colors.surfaceSunken.copy(alpha = colors.surfaceSunken.alpha * 0.6f), DayShape))
     Column(Modifier.fillMaxSize().padding(top = 4.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(4.dp, Alignment.Bottom), Alignment.CenterHorizontally) {
-            if (share > 0) {
+            if (day.wasRead) {
                 Small(day.short, if (isToday) colors.ink else colors.inkMuted, if (isToday) FontWeight.SemiBold else FontWeight.Normal)
                 // Its own part of colors that span the chart.
                 val aurora = colors.aurora.reversed()
                 Box(
                     Modifier.width(BarWidth).heightIn(min = 6.dp).fillMaxHeight(share).clip(BarShape)
-                        .drawBehind { drawRect(Brush.verticalGradient(aurora, startY = size.height, endY = size.height - size.height / share)) },
+                        .drawBehind { drawRect(Brush.verticalGradient(aurora, startY = size.height, endY = size.height - size.height / share.coerceAtLeast(0.01f))) },
                 )
             } else {
                 Box(Modifier.size(BarWidth, 4.dp).background(colors.surfaceSunken, CircleShape))

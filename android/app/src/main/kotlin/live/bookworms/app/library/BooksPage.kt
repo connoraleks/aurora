@@ -80,10 +80,10 @@ internal fun BooksPage(model: ShelfModel, content: @Composable BoxScope.(state: 
     ) { content(state, asked, ::again) }
 }
 
-/** The books on the page are from last time. */
+/** The books on the page, or [what] else is on it, are from last time. */
 @Composable
-internal fun OutOfDate(old: Old, modifier: Modifier = Modifier) {
-    val why = if (old == Old.Offline) "You're not connected." else "Couldn't load your library."
+internal fun OutOfDate(old: Old, modifier: Modifier = Modifier, what: String = "library") {
+    val why = if (old == Old.Offline) "You're not connected." else "Couldn't load your $what."
     Text("These may be out of date. $why", modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
 }
 

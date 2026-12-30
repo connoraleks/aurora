@@ -100,6 +100,7 @@ fun HomeScreen(
     var logging by rememberSaveable { mutableStateOf<String?>(null) }
     val books by shelf.books.collectAsStateWithLifecycle()
     val numbers by shelf.stats.collectAsStateWithLifecycle()
+    val lost by shelf.statsLost.collectAsStateWithLifecycle()
     val hidden by start.hidden.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val seen = remember { toTop }
@@ -119,7 +120,8 @@ fun HomeScreen(
                 Column(Modifier.padding(sides), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Wordmark(mark = 18.dp, size = 20, modifier = Modifier.padding(bottom = 12.dp))
                     Hello(me, now)
-                    (state as? ShelfState.Books)?.old?.let { OutOfDate(it) }
+                    val old = (state as? ShelfState.Books)?.old
+                    if (old != null) OutOfDate(old) else lost?.takeIf { numbers?.known == true }?.let { OutOfDate(it, what = "stats") }
                 }
                 when (state) {
                     ShelfState.Loading -> WhenSlow { Waiting(Modifier.padding(sides)) }

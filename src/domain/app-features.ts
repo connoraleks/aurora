@@ -83,8 +83,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "tabs", name: "Move between Home, Library, Social and You, and come back to where you were", stage: "base", android: true },
     { id: "home-continue", name: "See the book you're in on Home and pick it up again", screens: ["Home"], android: true },
     { id: "home-also-up-next", name: "See the other books you have going and what's next on your list", android: true },
-    // On Android the week and the streak are there; the goal comes with "goal-year".
-    { id: "home-week", name: "See your week, your streak and your goal on Home" },
+    { id: "home-week", name: "See your week, your streak and your goal on Home", screens: ["Home"], android: true },
     { id: "home-clubs", name: "See your clubs and their next meetings on Home", stage: "people" },
     { id: "home-book-club", name: "See where your club is in the book you're reading, on Home", stage: "people" },
     { id: "home-friends-now", name: "See friends who are reading right now, and cheer them on", stage: "people" },

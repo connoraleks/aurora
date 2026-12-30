@@ -17,6 +17,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -32,9 +36,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.emptyPlace
+import live.bookworms.app.library.Outcome
 import live.bookworms.rules.FixDay
 import live.bookworms.rules.FixState
 import live.bookworms.rules.StreakFix
@@ -44,18 +50,24 @@ import live.bookworms.rules.StreakFix
 internal fun StreakFixCard(model: StreakFixModel, hasActivity: Boolean) {
     val state by model.now.collectAsStateWithLifecycle()
     val week = state.week?.takeIf { StreakFix.shows(it, hasActivity) } ?: return
+    val scope = rememberCoroutineScope()
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    val turn: (FixDay) -> Unit = { day ->
+        problem = null
+        scope.launch { problem = (model.turn(day) as? Outcome.Failed)?.words }
+    }
     TitledCard("Missed a day?") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val columns = if (Theme.largeText) 2 else 4
             for (line in week.days.chunked(columns)) {
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (day in line) Chip(day, state.working == day.date, state.working == null && (day.state == FixState.Fixed || week.left > 0), Modifier.weight(1f).fillMaxHeight()) { model.turn(day) }
+                    for (day in line) Chip(day, state.working == day.date, state.working == null && (day.state == FixState.Fixed || week.left > 0), Modifier.weight(1f).fillMaxHeight()) { turn(day) }
                     repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
         Text(StreakFix.note(week.left), color = Theme.colors.inkMuted, style = Theme.callout)
-        state.problem?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.danger, style = Theme.callout) }
+        problem?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.danger, style = Theme.callout) }
     }
 }
 
