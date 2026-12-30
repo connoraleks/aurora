@@ -18,7 +18,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilExactlyOneExists
-import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -26,8 +25,8 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.MyShelf
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
@@ -41,13 +40,12 @@ import live.bookworms.rules.Series
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 class LibraryPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true))
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
 
     /** [then] can change the library, so each size [fill]s it anew. */
     private fun draw(name: String, shown: String, fill: () -> Unit = {}, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = hasText(shown), then = then) {

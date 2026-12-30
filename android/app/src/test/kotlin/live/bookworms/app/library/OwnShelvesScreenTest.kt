@@ -36,14 +36,13 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.test.espresso.Espresso
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.MyShelf
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.shell.Account
@@ -57,7 +56,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** The shelves you make yourself, in the Library: opening one, making, naming, ordering and deleting them. */
@@ -70,7 +68,7 @@ class OwnShelvesScreenTest {
         books = listOf(row("Dune", "reading", 20.0), row("Emma", "want_to_read"), row("Circe", "want_to_read"), row("Maus", "finished", 100.0, rating = 8))
         mine = listOf(MyShelf("s1", "Cozy", "For rainy days", listOf("Emma", "Circe")), MyShelf("s2", "Loaned", null, listOf("Dune")), MyShelf("s3", "Someday"))
     }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
     private val places = Places().apply { select(Tab.Library) }
 
     @Composable
@@ -91,7 +89,11 @@ class OwnShelvesScreenTest {
     private fun shelf(says: String) = hasContentDescription("Shelf") and hasStateDescription(says)
     private fun menu() = page.onNode(hasContentDescription("Shelf")).performClick()
     private fun choice(what: String) = hasText(what) and hasClickAction() and hasAnyAncestor(isPopup())
-    private fun choose(what: String) = page.onNode(choice(what)).performScrollTo().performClick()
+    private fun choose(what: String) {
+        // Your shelves come after the books do.
+        there(choice(what))
+        page.onNode(choice(what)).performScrollTo().performClick()
+    }
     private fun open(name: String, says: String) {
         menu()
         choose(name)
@@ -104,6 +106,7 @@ class OwnShelvesScreenTest {
     @Test fun `the name leads to your shelves, and one of them shows its books alone`() {
         start()
         menu()
+        there(choice("Cozy (2)"))
         for ((name, on) in listOf("All books (4)" to true, "Cozy (2)" to false, "Loaned (1)" to false, "Someday (0)" to false)) page.onNode(choice(name)).assert(if (on) isSelected() else isNotSelected())
         for (what in listOf("New shelf", "Reorder shelves")) page.onNode(choice(what)).assertExists()
         for (what in listOf("Rename this shelf", "Delete this shelf")) page.onNode(choice(what)).assertDoesNotExist()
@@ -254,7 +257,8 @@ class OwnShelvesScreenTest {
         there(shelf("All books, 4 books"))
         told("removeShelf s1")
         menu()
-        page.onNode(choice("Cozy (2)")).assertDoesNotExist()
+        there(choice("Loaned (1)"))
+        gone(choice("Cozy (2)"))
     }
 
     @Test fun `a shelf that couldn't be deleted is back, open as it was`() {
@@ -300,8 +304,11 @@ class OwnShelvesScreenTest {
         gone(hasText("Reorder shelves"))
         told("orderShelves s3,s2,s1")
         menu()
-        val order = listOf("Someday (0)", "Loaned (1)", "Cozy (2)").map { page.onNode(choice(it)).getUnclippedBoundsInRoot().top }
-        assertEquals(order.sorted(), order)
+        page.waitUntil(5_000) {
+            page.waitForIdle()
+            val order = listOf("Someday (0)", "Loaned (1)", "Cozy (2)").map { page.onNode(choice(it)).getUnclippedBoundsInRoot().top }
+            order == order.sorted()
+        }
     }
 
     @Test fun `held at the edge of the sheet, a shelf goes past those that didn't fit`() {

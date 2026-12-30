@@ -26,13 +26,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import io.github.jan.supabase.postgrest.from
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.MyShelf
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.discover.found
@@ -50,7 +49,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** Putting books on your own shelves, from wherever a book has a menu. */
@@ -64,7 +62,7 @@ class AddToShelfTest {
         mine = listOf(MyShelf("s1", "Cozy", null, listOf("Emma")), MyShelf("s2", "Loaned", null, listOf("Dune", "Emma")))
         found = { q -> if (q == "saga") listOf(FoundBook("Saga Land", authors = listOf("Richard Fidler"), openLibraryId = "OL2W"), FoundBook("Emma", authors = listOf("Ana Writer"), bookId = "book-Emma")) else emptyList() }
     }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
     private val places = Places()
 
     private fun start(tab: Tab = Tab.Library, show: (@Composable () -> Unit) -> Unit = page::setContent) {

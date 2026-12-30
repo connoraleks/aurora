@@ -19,7 +19,7 @@ import live.bookworms.app.data.ImportSource
 import live.bookworms.app.data.Imports
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadExport
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesIn
 import live.bookworms.app.design.heard
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
@@ -42,7 +42,7 @@ class ImportModelTest {
         export = of((1..45).map { book(it, if (it > 41) "want_to_read" else "finished") })
     }
     private val notes = Notes()
-    private val shelf by lazy { main.kept(ShelfModel(service, SavedCopies(File(folder.root, "copies")), ME) { 0L }) }
+    private val shelf by lazy { main.kept(ShelfModel(service, copiesIn(File(folder.root, "copies")), ME) { 0L }) }
     private val model by lazy { main.kept(ImportModel(service, shelf, notes, pause = 0L)) }
     private val now get() = model.state.value
     private val file: suspend () -> ByteArray? = { ByteArray(12) }

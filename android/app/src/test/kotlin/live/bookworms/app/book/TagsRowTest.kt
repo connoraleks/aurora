@@ -20,15 +20,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
-import java.io.File
 import kotlinx.coroutines.flow.map
 import live.bookworms.app.auth.keyboard
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
@@ -43,7 +42,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -56,7 +54,7 @@ class TagsRowTest {
         book = BookRow("book-c1", "Dune", authors = listOf("Ana Writer"))
         tags = mapOf("c1" to listOf("beach"), "c2" to listOf("Mom's", "beach"), "c3" to listOf("Mom's"))
     }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
     private val places = Places()
 
     private fun show() {

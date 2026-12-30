@@ -10,7 +10,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import androidx.compose.ui.unit.dp
-import java.io.File
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonObject
@@ -23,7 +22,7 @@ import live.bookworms.app.data.ImportSource
 import live.bookworms.app.data.Imports
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadExport
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
@@ -31,7 +30,6 @@ import live.bookworms.app.shell.LocalPageRoom
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -47,7 +45,7 @@ class ImportPictures {
         val before = remember { service.imports.copy(imports = service.imports.imports.filter { it.id != "import-1" }) }
         val model = remember {
             service.imports = before
-            ImportModel(service, ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME), Notes()).also(start)
+            ImportModel(service, ShelfModel(service, copiesHere(), ME), Notes()).also(start)
         }
         CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { ImportPage(model) {} }
     }

@@ -22,14 +22,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -44,7 +43,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -61,7 +59,7 @@ class ChaptersPageTest {
         editions = List(6) { AudibleEdition("A$it", "Piranesi $it", listOf("Susanna Clarke"), listOf("Chiwetel Ejiofor"), 25_080) }
     }
     private val notes = Notes()
-    private val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
+    private val shelf = ShelfModel(service, copiesHere(), ME)
     private val actions = BookActions(service, shelf, notes) { "2026-12-29" }
     private val turns by lazy { StateRestorationTester(page) }
     private var left = 0

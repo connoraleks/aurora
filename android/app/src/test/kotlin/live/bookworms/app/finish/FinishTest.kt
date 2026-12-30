@@ -16,7 +16,6 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import live.bookworms.app.data.BackendError
@@ -24,8 +23,8 @@ import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.RunningTimer
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
@@ -59,7 +58,7 @@ class FinishTest {
     private val places = Places().apply { open(BookKey("book-c1")) }
 
     private fun show() {
-        val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+        val copies = copiesHere()
         val account = Account(ME, "sam@example.com")
         turns.setContent { BookWormsTheme { MainScreen(service, copies, account, places) {} } }
         until { page.onAllNodes(hasContentDescription("Status: ", substring = true)).fetchSemanticsNodes().isNotEmpty() }

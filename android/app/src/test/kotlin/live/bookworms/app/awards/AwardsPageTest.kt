@@ -16,13 +16,12 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import java.io.File
 import live.bookworms.app.data.AwardAnswer
 import live.bookworms.app.data.AwardSummary
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.discover.Dismissals
@@ -43,7 +42,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -73,7 +71,7 @@ class AwardsPageTest {
     }
     private fun list() = AwardsModel(service).let { model -> put { AwardsPage(model, { slug, name -> opened += slug to name }) {} } }
     private fun one(category: String? = null, decade: Int? = null) {
-        val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+        val copies = copiesHere()
         val shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
         val parts = SuggestionParts(shelf, Adding(service, shelf, BookActions(service, shelf, notes)), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes)

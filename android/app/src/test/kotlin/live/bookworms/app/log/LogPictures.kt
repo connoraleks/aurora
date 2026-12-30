@@ -18,13 +18,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.core.app.ActivityOptionsCompat
-import java.io.File
 import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -34,7 +33,6 @@ import live.bookworms.rules.TextChapter
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -45,7 +43,7 @@ class LogPictures {
     private fun draw(name: String, copy: ShelfRow, lists: ChapterLists = ChapterLists(), timed: Timed? = null, found: List<AudibleEdition> = emptyList(), read: PictureText = PictureText.Unread, then: ComposeUiTest.() -> Unit = {}) =
         picture(name, until = hasText("Log progress"), then = then) {
             val service = remember { FakeBackend().apply { editions = found } }
-            val actions = remember { BookActions(service, ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME), Notes()) { "2026-12-29" } }
+            val actions = remember { BookActions(service, ShelfModel(service, copiesHere(), ME), Notes()) { "2026-12-29" } }
             val photos = remember {
                 object : ActivityResultRegistryOwner {
                     override val activityResultRegistry = object : ActivityResultRegistry() {

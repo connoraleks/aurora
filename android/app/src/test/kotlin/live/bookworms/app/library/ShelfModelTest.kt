@@ -15,6 +15,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesIn
 import live.bookworms.rules.FinishEstimate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,7 +30,7 @@ class ShelfModelTest {
 
     private val service = FakeBackend().apply { books = listOf(row("Piranesi", percent = 41.0), row("Circe", "finished", 100.0)) }
     private val root by lazy { File(folder.root, "copies") }
-    private val copies by lazy { SavedCopies(root) }
+    private val copies by lazy { copiesIn(root) }
     private var clock = 0L
 
     private fun model() = main.kept(ShelfModel(service, copies, ME) { clock })

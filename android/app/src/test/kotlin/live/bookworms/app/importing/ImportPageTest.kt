@@ -23,7 +23,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.advanceTimeBy
@@ -37,7 +36,7 @@ import live.bookworms.app.data.ImportSource
 import live.bookworms.app.data.Imports
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadExport
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Notes
@@ -78,7 +77,7 @@ class ImportPageTest {
 
     private fun show() {
         shadowOf(RuntimeEnvironment.getApplication().contentResolver).registerInputStreamSupplier(file) { "Title,Author".byteInputStream() }
-        val model = ImportModel(service, ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME), Notes())
+        val model = ImportModel(service, ShelfModel(service, copiesHere(), ME), Notes())
         page.setContent {
             BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp), LocalActivityResultRegistryOwner provides files) { ImportPage(model) {} } }
         }

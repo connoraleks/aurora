@@ -10,7 +10,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesIn
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicSeries
@@ -32,7 +32,7 @@ class SearchModelTest {
         foundSeries = { listOf(BookSeries("s", "Series of $it", count = 3)) }
         foundComics = { FoundComics(listOf(ComicSeries("1", "Comic of $it", kind = "issue")), emptyList()) }
     }
-    private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private fun model(user: String = ME) = main.kept(SearchModel(service, copies, user))
     private val model by lazy { model() }
     private val now get() = model.found.value

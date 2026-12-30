@@ -33,14 +33,13 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import java.io.File
 import kotlinx.coroutines.flow.map
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.MoreLike
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Taste
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Adding
@@ -59,7 +58,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -85,7 +83,7 @@ class DiscoverPageTest {
     private val notes = Notes()
     private val doors = SuggestionDoors(opened::add, alike::add, find = { finds++ }) { awards++ }
     private val parts by lazy {
-        val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+        val copies = copiesHere()
         val shelf = ShelfModel(service, copies, ME)
         SuggestionParts(shelf, Adding(service, shelf, BookActions(service, shelf, notes)), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes)
     }
