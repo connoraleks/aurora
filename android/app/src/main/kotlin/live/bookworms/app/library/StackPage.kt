@@ -88,7 +88,7 @@ internal fun StackPage(stackId: String, shelf: ShelfModel, stacks: StackStore, l
     val years = now?.books?.let { books -> Stacks.years(books.map { it.row }.shelfBooks()) }
     OpenedStack(
         names?.get(stackId) ?: "Stack", now, years?.let { "You read these over $it. The stack sits with the year of your latest finish, and every book still counts in the year you read it." },
-        shelf, stacks.notes, StackStore.GONE, layout, adding, open, close, back,
+        shelf, stacks.notes, StackStore.GONE, { _, _ -> shelf.endedHere(stackId) }, layout, adding, open, close, back,
         end = {
             val menu = LocalBookMenu.current
             var shown by remember { mutableStateOf(false) }
@@ -126,13 +126,17 @@ internal fun SeriesStackPage(key: String, kind: BookKind?, model: SeriesStackMod
     val rows by shelf.books.collectAsStateWithLifecycle()
     val missing by model.missing.collectAsStateWithLifecycle()
     val now = remember(rows, missing) { seriesShelf(rows.orEmpty(), key, kind, missing) }
-    OpenedStack(now?.title ?: "Series", now, "Every book of this series in your library, in reading order. Books you add later join the stack by themselves.", shelf, notes, "No books of that series are left here.", layout, adding, open, close, back)
+    OpenedStack(now?.title ?: "Series", now, "Every book of this series in your library, in reading order. Books you add later join the stack by themselves.", shelf, notes, "No books of that series are left here.", { loaded, told -> !loaded || told }, layout, adding, open, close, back)
 }
 
-/** [now] is null once nothing stands here, and then the page [close]s. When no change you made did that, a note says that it's [gone]. */
+/**
+ * [now] is null once nothing stands here, and then the page [close]s, with a note that it's [gone]
+ * unless a change you made did that. [yours] says so, told whether your books had come once more and
+ * whether there's another note since it last stood here.
+ */
 @Composable
 private fun OpenedStack(
-    title: String, now: SectionView?, about: String?, shelf: ShelfModel, notes: Notes, gone: String, layout: Layout, adding: Adding,
+    title: String, now: SectionView?, about: String?, shelf: ShelfModel, notes: Notes, gone: String, yours: (loaded: Boolean, told: Boolean) -> Boolean, layout: Layout, adding: Adding,
     open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit, end: (@Composable () -> Unit)? = null,
 ) {
     val state by shelf.state.collectAsStateWithLifecycle()
@@ -146,7 +150,8 @@ private fun OpenedStack(
     val away = now == null && (state is ShelfState.Books || state is ShelfState.Empty)
     LaunchedEffect(away) {
         if (!away) return@LaunchedEffect
-        if (loads != stood.loads && notes.now.value === stood.note) notes.show(gone)
+        val note = notes.now.value
+        if (!yours(loads != stood.loads, note != null && note !== stood.note)) notes.show(gone)
         close()
     }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }

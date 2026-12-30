@@ -121,6 +121,21 @@ class StackStoreTest {
         assertEquals("Ana Writer", store.names.value?.get("t1"))
     }
 
+    @Test fun `a name of its own that's too long for the database is cut`() = opened { store ->
+        val long = "Is It Wrong to Try to Pick Up Girls in a Dungeon? On the Side: Sword Oratoria"
+        service.books = service.books.map { if (it.stackId == "t1") it.copy(book = it.book.copy(authors = listOf(long))) else it }
+        shelf.refresh()
+        assertEquals(Outcome.Saved, store.rename("t1", ""))
+        assertEquals(long.take(60).trim(), service.stacks["t1"])
+        // Made again it still has that name by itself.
+        store.takeOut(rows("c"))
+        store.takeOut(rows("a"))
+        service.asked.clear()
+        notes.undo()
+        until { asked("orderStack").isNotEmpty() }
+        assertEquals(emptyList<String>(), asked("renameStack"))
+    }
+
     @Test fun `a new name whose answer got lost is looked for, and a stack that's gone says so`() = opened { store ->
         loses("renameStack")
         assertEquals(Outcome.Saved, store.rename("t1", "Summer"))
@@ -224,6 +239,30 @@ class StackStoreTest {
         val made = service.stacks.keys.single()
         assertEquals(listOf("stackBooks b,a Beach reads null", "renameStack $made Beach reads", "orderStack $made b,a"), changes())
         until { stacked(made) == listOf("b", "a") && store.names.value?.get(made) == "Beach reads" }
+    }
+
+    @Test fun `made again, it's looked for when an answer got lost, and gets its name and order all the same`() = opened { store ->
+        store.takeOut(rows("c"))
+        store.takeOut(rows("a"))
+        service.asked.clear()
+        service.after = { if (it.startsWith("stackBooks") || it.startsWith("renameStack") || it.startsWith("orderStack")) throw lost }
+        notes.undo()
+        until { asked("orderStack").isNotEmpty() }
+        val made = service.stacks.keys.single()
+        until { stacked(made) == listOf("b", "a") && store.names.value?.get(made) == "Beach reads" }
+        assertEquals("Beach reads", service.stacks[made])
+        assertNull("nothing says it failed", notes.now.value)
+    }
+
+    @Test fun `nothing is made again of a single book`() = opened { store ->
+        store.takeOut(rows("c"))
+        store.takeOut(rows("a"))
+        service.asked.clear()
+        service.books = service.books.filter { it.id != "a" }
+        shelf.refresh()
+        notes.undo()
+        until { notes.now.value?.text == "The other books of that stack aren't there anymore." }
+        assertEquals(emptyList<String>(), changes())
     }
 
     @Test fun `a book that was moved meanwhile stays out of what Undo puts back`() = opened { store ->

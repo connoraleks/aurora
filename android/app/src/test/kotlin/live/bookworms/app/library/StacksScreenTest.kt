@@ -29,6 +29,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.espresso.Espresso
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -278,6 +280,39 @@ class StacksScreenTest {
         there(book("Emma"))
         note("That stack isn't there anymore.")
         assertEquals(1, places.stack(Tab.Library).size)
+    }
+
+    @Test fun `one taken apart elsewhere closes with a word, however long ago you changed it here`() {
+        opened()
+        hold(book("Dune 1"))
+        choose("Take out of “Sand”")
+        note("Taken out of the stack")
+        until { "unstack d1" in service.asked }
+        page.mainClock.advanceTimeBy(10_000)
+        gone(hasText("Taken out of the stack"))
+        service.books = service.books.map { it.copy(stackId = null) }
+        service.stacks = emptyMap()
+        page.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown() }
+        there(book("Emma"))
+        note("That stack isn't there anymore.")
+    }
+
+    @Test fun `the book's page takes it out too, and one that came apart by that closes without a word`() {
+        service.books = service.books.map { if (it.id == "d3") it.copy(stackId = null) else it }
+        start()
+        tap(hasContentDescription("Stack Sand", substring = true) and hasClickAction())
+        there(isHeading() and hasText("Read 2024–25"))
+        tap(book("Dune 1"))
+        tap(hasContentDescription("More"))
+        choose("Take out of “Sand”")
+        note("Taken out of the stack")
+        until { service.stacks.isEmpty() }
+        page.mainClock.advanceTimeBy(10_000)
+        gone(hasText("Taken out of the stack"))
+        back()
+        there(book("Emma"))
+        until { places.stack(Tab.Library).size == 1 }
+        page.onNodeWithText("That stack isn't there anymore.").assertDoesNotExist()
     }
 
     @Test fun `it comes back after Android closed the app`() {

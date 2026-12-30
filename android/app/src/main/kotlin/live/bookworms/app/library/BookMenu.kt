@@ -78,10 +78,13 @@ class BookMenu internal constructor(
             add(if (status == "finished") Choice("Read…", apart = apart, under = MOVE.takeIf { apart }) { finishEarlier(row) } else Choice(Bookcase.title(status), apart = apart, under = MOVE.takeIf { apart }) { move(row, status) })
         }
         shelves.choice(row)?.let(::add)
-        stacks.leave(row)?.let(::add)
+        leaveStack(row)?.let(::add)
         add(Choice("Share", R.drawable.share, apart = true) { share(row) })
         add(Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { takeOut(row) })
     }
+
+    /** Out of the stack it's in, when it is in one. */
+    internal fun leaveStack(row: ShelfRow): Choice? = stacks.leave(row)
 
     /** What a stack of yours offers. */
     fun choices(stackId: String): List<Choice> = stacks.choices(stackId)

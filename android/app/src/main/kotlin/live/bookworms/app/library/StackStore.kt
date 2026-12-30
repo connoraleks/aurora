@@ -104,16 +104,10 @@ class StackStore(
     suspend fun stack(rows: List<ShelfRow>): Outcome {
         val into = rows.firstNotNullOfOrNull { it.stackId }
         val ids = rows.map { it.id }
-        val name = if (into == null) Stacks.name(booksOf(ids)).take(LONGEST) else null
+        val name = if (into == null) ownName(booksOf(ids)) else null
         val joining = rows.filter { it.stackId != into || into == null }
         return change("stack" to ids.toSet(), ids) { tell ->
-            val id = try {
-                backend.stackBooks(ids, name, into)
-            } catch (e: BackendError) {
-                // The database moves all of them or none, and a stack that lost its books goes by itself.
-                val there = if (e.isUnsure && shelf.refresh()) ids.map { shelf.saved(it)?.stackId }.distinct().singleOrNull() else null
-                there?.takeIf { into == null || it == into } ?: throw e
-            }
+            val id = stacked(ids, name, into)
             shows(id, name, ids)
             tell {
                 // Taking out one that left another stack for this wouldn't bring it back there.
@@ -122,6 +116,18 @@ class StackStore(
             }
         }
     }
+
+    /** Answers the stack's id, also when the answer got lost. */
+    private suspend fun stacked(ids: List<String>, name: String?, into: String?): String = try {
+        backend.stackBooks(ids, name, into)
+    } catch (e: BackendError) {
+        // The database moves all of them or none, and a stack that lost its books goes by itself.
+        val there = if (e.isUnsure && shelf.refresh()) ids.map { shelf.saved(it)?.stackId }.distinct().singleOrNull() else null
+        there?.takeIf { into == null || it == into } ?: throw e
+    }
+
+    /** What these are called without a name of yours. */
+    private fun ownName(books: List<ShelfBook>) = Stacks.name(books).take(LONGEST).trim()
 
     private fun shows(id: String, name: String?, shelfIds: List<String>, arranged: Boolean = false) {
         if (id !in saved.orEmpty()) keep(saved.orEmpty() + (id to (name ?: "Stack")))
@@ -139,7 +145,7 @@ class StackStore(
         val name = saved?.get(stackId)
         val stood = books(stackId)
         return unstacked(rows.map { it.id }) {
-            notes.show("Taken out of the stack") { back { restack(stackId, name ?: Stacks.name(stood), stood) } }
+            notes.show("Taken out of the stack") { back { restack(stackId, name ?: ownName(stood), stood) } }
         }
     }
 
@@ -158,9 +164,10 @@ class StackStore(
         val ids = stood.filter { shelf.saved(it.id)?.status == it.status }.map { it.id }
         val arranged = stood.any { it.stackPlace > 0 }
         val there = shelf.books.value.orEmpty().any { it.stackId == stackId }
-        val id = backend.stackBooks(ids, name.takeIf { !there }, stackId.takeIf { there })
-        if (!there && name != Stacks.name(stood)) backend.renameStack(id, name)
-        if (arranged) backend.orderStack(id, ids)
+        if (!there && ids.size < 2) throw BackendError(400, ALONE, "Nothing to stack it with")
+        val id = stacked(ids, name.takeIf { !there }, stackId.takeIf { there })
+        if (!there && name.trim() != ownName(stood)) named(id, name, automatic = false)
+        if (arranged) asked({ ids.withIndex().all { (i, it) -> shelf.saved(it)?.stackPlace == i + 1 } }) { backend.orderStack(id, ids) }
         shows(id, name, ids, arranged)
     }
 
@@ -179,16 +186,14 @@ class StackStore(
     /** An empty name goes back to one after its series or author. */
     suspend fun rename(stackId: String, name: String): Outcome {
         val typed = name.trim().take(LONGEST).trim().ifEmpty { null }
-        val shown = stackId to (typed ?: Stacks.name(books(stackId)))
+        val shown = stackId to (typed ?: ownName(books(stackId)))
         val what = "rename" to shown
         if (what in busy) return Outcome.Busy
         naming += shown
         draw()
         return change(what, emptyList()) {
             try {
-                backend.renameStack(stackId, shown.second, automatic = typed == null)
-            } catch (e: BackendError) {
-                if (!e.isUnsure || typed == null || !ask() || saved?.get(stackId) != typed) throw e
+                named(stackId, shown.second, automatic = typed == null)
             } finally {
                 naming -= shown
                 draw()
@@ -196,6 +201,14 @@ class StackStore(
             keep(saved.orEmpty() + shown)
             // What the website is working out is from before.
             askWebsite()
+        }
+    }
+
+    private suspend fun named(stackId: String, name: String, automatic: Boolean) {
+        try {
+            backend.renameStack(stackId, name, automatic)
+        } catch (e: BackendError) {
+            if (!e.isUnsure || !ask() || saved?.get(stackId) != name) throw e
         }
     }
 
@@ -232,6 +245,7 @@ class StackStore(
                     when {
                         e.isOffline -> BookActions.OFFLINE
                         e.code == BackendError.GONE -> GONE
+                        e.code == ALONE -> "The other books of that stack aren't there anymore."
                         else -> BookActions.DIDNT_SAVE
                     },
                 )
@@ -260,6 +274,7 @@ class StackStore(
     companion object {
         const val GONE = "That stack isn't there anymore."
         private const val COPY = "stacks"
+        private const val ALONE = "alone"
 
         /** What the database takes. */
         const val LONGEST = 60

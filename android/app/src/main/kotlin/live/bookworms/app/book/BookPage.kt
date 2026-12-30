@@ -71,6 +71,7 @@ import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.LocalBookMenu
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.TagStore
 import live.bookworms.app.library.key
@@ -360,6 +361,7 @@ private fun Failed(modifier: Modifier, again: () -> Unit) = Column(modifier, ver
 private fun MoreMenu(copy: ShelfRow, modifier: Modifier, open: (Over) -> Unit) {
     var shown by remember { mutableStateOf(false) }
     val done = copy.status == "finished" || copy.status == "did_not_finish"
+    val menu = LocalBookMenu.current
     Box(modifier) {
         RoundButton(R.drawable.more, "More", { shown = true })
         ChoiceMenu(
@@ -368,6 +370,7 @@ private fun MoreMenu(copy: ShelfRow, modifier: Modifier, open: (Over) -> Unit) {
                 if (done) Choice("Log progress", R.drawable.plus) { open(Over.Log) } else null,
                 if (!copy.showsReview) Choice("Rate or review", R.drawable.star) { open(Over.Review) } else null,
                 Choice("Edit details", R.drawable.edit) { open(Over.Details) },
+                menu?.leaveStack(copy),
                 Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { open(Over.Remove) },
             ),
         )

@@ -757,6 +757,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun renameStack(id: String, name: String, automatic: Boolean) {
         ask("renameStack $id $name${if (automatic) " by itself" else ""}")
         if (id !in stacks) throw BackendError(404, BackendError.GONE, "No such stack")
+        if (name.length !in 1..60) throw BackendError(400, "23514", "book_stacks_name_check")
         stacks = stacks + (id to name)
         after("renameStack")
     }
