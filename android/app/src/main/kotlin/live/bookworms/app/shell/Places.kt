@@ -108,6 +108,11 @@ data object StatsKey : OpenedPage
 @SerialName("history")
 data class HistoryKey(val day: String? = null) : OpenedPage
 
+/** Everything you're aiming for. */
+@Serializable
+@SerialName("goals")
+data object GoalsKey : OpenedPage
+
 /** Your books in numbers. */
 @Serializable
 @SerialName("numbers")

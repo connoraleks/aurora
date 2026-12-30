@@ -376,15 +376,15 @@ class MainScreenTest {
         appears("See the vote")
     }
 
-    @Test fun `Search takes you to your stats and your books in numbers`() {
+    @Test fun `Search takes you to your stats, your goals and your books in numbers`() {
         service.stats = someStats
         show()
         tab("Search").performClick()
-        for ((typed, name) in listOf("streak" to "Reading stats", "decades" to "Your books in numbers")) {
+        for ((typed, name) in listOf("streak" to "Reading stats", "yearly" to "Goals", "decades" to "Your books in numbers")) {
             page.onNode(hasSetTextAction()).performTextReplacement(typed)
             page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText(name)).fetchSemanticsNodes().isNotEmpty() }
             button(name).performClick()
-            appears(if (typed == "streak") "Last 7 days" else "PAGES IN THOSE BOOKS")
+            appears(mapOf("streak" to "Last 7 days", "yearly" to "This year").getOrDefault(typed, "PAGES IN THOSE BOOKS"))
             back()
             appears(typed)
         }

@@ -40,7 +40,7 @@ internal fun StackNameSheet(stackId: String, name: String, stacks: StackStore, c
             saving.left(stacks.notes::show)
             close()
         },
-        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, ::submit),
+        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, run = ::submit),
     ) {
         FormPart("Leave it empty to name the stack after its series or author.", wrong ?: (saving.answer as? Outcome.Failed)?.words) {
             GlassField(typed, "Name", wrong = wrong != null, keyboard = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done), onSubmit = ::submit)

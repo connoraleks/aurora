@@ -88,13 +88,13 @@ import live.bookworms.rules.Words
 
 /**
  * Home (HomeView on the iPhone): the book you're in, your week, what else you're reading and what's
- * next. A tap on a book [open]s its page and one on the week your [stats]. [find] leads to Search and [import] to bringing your library. With
+ * next. A tap on a book [open]s its page and one on the week your [stats] or your [goals]. [find] leads to Search and [import] to bringing your library. With
  * nothing on the go [next] offers some to read. [toTop] goes up with each tap on the open tab, which
  * brings the page back to its top.
  */
 @Composable
 fun HomeScreen(
-    shelf: ShelfModel, me: Me?, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit,
+    shelf: ShelfModel, me: Me?, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit, goals: () -> Unit,
     toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, next: @Composable (Modifier) -> Unit, open: (bookId: String) -> Unit,
 ) {
     var logging by rememberSaveable { mutableStateOf<String?>(null) }
@@ -127,7 +127,7 @@ fun HomeScreen(
                     ShelfState.Loading -> WhenSlow { Waiting(Modifier.padding(sides)) }
                     is ShelfState.Failed -> NoBooks(state.offline, trying, Modifier.padding(sides), again)
                     is ShelfState.Books, ShelfState.Empty -> Books(
-                        books.orEmpty(), numbers, twoColumns(width, Theme.largeText), sides, { logging = it.id }, stats,
+                        books.orEmpty(), numbers, twoColumns(width, Theme.largeText), sides, { logging = it.id }, stats, goals,
                         between = {
                             if (state == ShelfState.Empty && hidden != true) {
                                 // Nothing until it's known whether you hid it.
@@ -180,7 +180,7 @@ private fun Hello(me: Me?, now: () -> LocalDateTime) {
  */
 @Composable
 private fun Books(
-    books: List<ShelfRow>, stats: ReadingStats?, twoColumns: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit,
+    books: List<ShelfRow>, stats: ReadingStats?, twoColumns: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit, openGoals: () -> Unit,
     between: @Composable (Modifier) -> Unit, suggested: @Composable (Modifier) -> Unit, open: (ShelfRow) -> Unit,
 ) {
     val reading = remember(books) { books.reading() }
@@ -192,7 +192,7 @@ private fun Books(
     if (!twoColumns) {
         lead(inner)
         if (reading.isEmpty()) suggested(inner)
-        if (week != null) WeekCard(week, compact = false, openStats, inner)
+        if (week != null) WeekCard(week, compact = false, openStats, openGoals, inner)
         if (also.isNotEmpty()) AlsoReading(also, stats, open, inner)
         if (next.isNotEmpty()) UpNext(next, sides, open)
         return
@@ -201,7 +201,7 @@ private fun Books(
     if (week != null) {
         Row(inner.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             lead(Modifier.weight(1f).fillMaxHeight())
-            WeekCard(week, compact = true, openStats, Modifier.weight(1f).fillMaxHeight())
+            WeekCard(week, compact = true, openStats, openGoals, Modifier.weight(1f).fillMaxHeight())
         }
         if (reading.isEmpty()) suggested(alone)
         if (also.isNotEmpty()) AlsoReading(also, stats, open, inner)

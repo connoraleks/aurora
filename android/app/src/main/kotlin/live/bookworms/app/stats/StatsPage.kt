@@ -41,8 +41,8 @@ import live.bookworms.rules.Days
 import live.bookworms.rules.ReadingDays
 import live.bookworms.rules.Words
 
-/** Where Stats leads: a day of your log, or this month without one, a book's page, and your books in numbers. */
-class StatsDoors(val history: (day: String?) -> Unit, val book: (String) -> Unit, val numbers: () -> Unit)
+/** Where Stats leads: a day of your log, or this month without one, a book's page, your books in numbers, and your goals. */
+class StatsDoors(val history: (day: String?) -> Unit, val book: (String) -> Unit, val numbers: () -> Unit, val goals: () -> Unit)
 
 /** All your numbers (StatsView on the iPhone): today and this week, then the year. */
 @Composable
@@ -85,7 +85,7 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors
 @Composable
 private fun Now(stats: ReadingStats, fix: StreakFixModel, extras: StatsExtras, doors: StatsDoors) {
     Text(ReadingDays.streak(stats.streaks.current, stats.streaks.atRisk, stats.lastSevenDays), color = Theme.colors.inkMuted, style = Theme.callout)
-    if (stats.rings.isNotEmpty()) RingsCard(stats.rings)
+    if (stats.rings.isNotEmpty()) RingsCard(stats.rings, doors.goals)
     val year = stats.year
     Few(Modifier.height(IntrinsicSize.Max)) { room ->
         StatTile("Streak", Words.formatCount(stats.streaks.current), "Longest ${Words.formatCount(stats.streaks.longest)}", room)

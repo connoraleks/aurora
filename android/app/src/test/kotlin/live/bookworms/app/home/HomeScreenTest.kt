@@ -54,9 +54,11 @@ import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.GoalChoice
 import live.bookworms.rules.OutsideRating
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
+import live.bookworms.rules.UpcomingGoal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -84,6 +86,7 @@ class HomeScreenTest {
     private var more = 0
     private var asks = 0
     private var stats = 0
+    private var goals = 0
 
     private fun show() {
         val shelf = ShelfModel(service, copies, ME)
@@ -95,7 +98,7 @@ class HomeScreenTest {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }
@@ -393,17 +396,42 @@ class HomeScreenTest {
     @Test fun `the week is one button that says all that's on it`() {
         withStats()
         val card = page.runOnIdle { page.activity.heard() }.all.filter { it.clickable }.map { button -> button.all.flatMap { listOfNotNull(it.text, it.description) } }.single { "This week" in it }
-        for (words in listOf("55 pages · 1h 5m listened", "See all stats", "5-day streak. Nice.", "Wednesday: 40 pages", "Tuesday: 35 pages · 1h 5m listened", "23 of 24 books in 2026", "1 to go, 2 days left.")) {
+        for (words in listOf("55 pages · 1h 5m listened", "See all stats", "5-day streak. Nice.", "Wednesday: 40 pages", "Tuesday: 35 pages · 1h 5m listened")) {
             assertTrue("$words in $card", words in card)
         }
+        assertTrue(card.none { "in 2026" in it })
     }
 
-    @Test fun `without a goal the week ends with its days`() {
+    @Test fun `the goal under the week is a button of its own`() {
+        withStats()
+        opens("23 of 24 books in 2026").assert(hasText("1 to go, 2 days left.") and hasText("See your goals")).performScrollTo().performClick()
+        assertEquals(1 to 0, goals to stats)
+    }
+
+    @Test fun `without a goal there's a way to set one`() {
         service.stats = someStats.copy(yearGoal = null)
         service.books = shelf
         show()
         appears("This week")
-        week().assert(!hasText("in 2026", substring = true))
+        button("Set a goal").performScrollTo().performClick()
+        assertEquals(1, goals)
+        page.onNodeWithText("in 2026", substring = true).assertDoesNotExist()
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `next year's goal is one of your goals too`() {
+        service.stats = someStats.copy(yearGoal = null, upcomingGoal = UpcomingGoal(2027, GoalChoice("books", 30)))
+        show()
+        appears("See your goals")
+        isGone("Set a goal")
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `beside the book the goal has an arrow`() {
+        withStats()
+        opens("23 of 24 books in 2026").performClick()
+        assertEquals(1, goals)
+        isGone("See your goals")
     }
 
     @Test fun `a week read without a page count or a length isn't told as nothing`() {
@@ -444,7 +472,7 @@ class HomeScreenTest {
         val card = week().place()
         assertTrue(card.left >= lead.right)
         assertEquals(lead.top.value, card.top.value, 0.6f)
-        assertEquals(lead.bottom.value, card.bottom.value, 0.6f)
+        assertEquals(lead.bottom.value, opens("23 of 24 books in 2026").place().bottom.value, 0.6f)
         val also = heading("Also reading").place()
         assertTrue(also.top >= card.bottom && also.left < lead.right)
         page.everyTargetIsBigEnough()

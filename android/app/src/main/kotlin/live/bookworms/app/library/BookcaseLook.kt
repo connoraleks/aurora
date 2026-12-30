@@ -104,7 +104,7 @@ internal fun BookcaseLook(looks: ShelfLooks, notes: Notes, close: () -> Unit) {
             saving.left(notes::show)
             close()
         },
-        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, ::save), save = ::save,
+        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, run = ::save), save = ::save,
     ) {
         val still = !saving.busy
         FormPart(wrong = (saving.answer as? Outcome.Failed)?.words) { ShelfSample(look, Modifier.fillMaxWidth().clearAndSetSemantics {}, if (look.edge == ShelfEdge.Labels) sample("Book title") else null, start = true) }

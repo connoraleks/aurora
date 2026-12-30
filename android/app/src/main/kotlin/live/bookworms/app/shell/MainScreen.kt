@@ -78,6 +78,8 @@ import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.discover.Tastes
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
+import live.bookworms.app.goals.Goals
+import live.bookworms.app.goals.GoalsPage
 import live.bookworms.app.home.GettingStarted
 import live.bookworms.app.home.HomeScreen
 import live.bookworms.app.importing.ImportModel
@@ -149,6 +151,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val tags = viewModel(account) { TagStore(backend, copies, account.userId, actions.notes) }
     val fixes = viewModel(account) { StreakFixModel(backend, shelf, actions.notes) }
     val mine = viewModel(account) { MyShelves(backend, shelf.books, { shelf.refresh() }, copies, account.userId, actions.notes) }
+    val goals = viewModel(account) { Goals(backend, shelf, mine, actions.notes) }
     val stacks = viewModel(account) { StackStore(backend, shelf, actions, copies, account.userId, actions.notes) }
     val file = viewModel(account) { LibraryFile(backend, actions.notes) }
     val library = viewModel(account) { LibraryModel(backend, shelf, tags, mine.all, stacks.names, copies, account.userId) }
@@ -213,7 +216,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
-                        shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, places.toTop, now,
+                        shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, places.toTop, now,
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }
                     Tab.Library -> {
@@ -235,6 +238,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                                 SearchPlace.Awards -> places.open(AwardsKey)
                                 SearchPlace.Import -> places.open(ImportKey)
                                 SearchPlace.Stats -> places.open(StatsKey)
+                                SearchPlace.Goals -> places.open(GoalsKey)
                                 SearchPlace.Numbers -> places.open(NumbersKey)
                             }
                         }),
@@ -253,7 +257,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
-                    StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey) })) { places.back() }
+                    StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey) }, { places.open(GoalsKey) })) { places.back() }
+                    GoalsKey -> GoalsPage(shelf, goals) { places.back() }
                     NumbersKey -> NumbersPage(numbers, shelf, NumbersDoors(places::open, { places.open(BookKey(it)) }, places::tagged)) { places.back() }
                     is NumbersBooksKey -> NumbersBooksPage(opened, numbers, shelf, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
                     is HistoryKey -> HistoryPage(viewModel { HistoryModel(backend, shelf, actions, opened.day) }, shelf, { places.open(BookKey(it)) }) { places.back() }

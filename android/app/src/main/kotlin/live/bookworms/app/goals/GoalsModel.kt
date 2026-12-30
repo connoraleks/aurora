@@ -25,7 +25,7 @@ import live.bookworms.rules.PaceGoal
  *
  * A change goes on when the page that asked for it goes away, and ends when you sign out.
  */
-class Goals(private val backend: GoalsBackend, private val shelf: ShelfModel, private val mine: MyShelves, private val notes: Notes) : ViewModel() {
+class Goals(private val backend: GoalsBackend, private val shelf: ShelfModel, private val mine: MyShelves, val notes: Notes) : ViewModel() {
     private val turn = Mutex()
 
     /** Names of which nobody could say whether their list got made, each with the shelves there were before. */

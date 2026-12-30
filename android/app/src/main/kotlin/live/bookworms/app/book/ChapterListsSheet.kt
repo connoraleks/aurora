@@ -123,7 +123,7 @@ fun ChapterListsSheet(row: ShelfRow, lists: ChapterLists, actions: BookActions, 
             close()
         },
         unsaved = fields.withIndex().any { (i, field) -> field.text.toString() != kept.texts[i] },
-        action = SheetAction("Save", saving.busy, ::save), scroll = scroll,
+        action = SheetAction("Save", saving.busy, run = ::save), scroll = scroll,
     ) {
         FormPart("Chapter titles may contain spoilers.", saving.wrong) {
             Segments("List", ChapterKind.entries, kind, { if (it == ChapterKind.Text) "Book" else "Audiobook" }) {

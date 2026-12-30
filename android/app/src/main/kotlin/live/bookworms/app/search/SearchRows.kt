@@ -203,5 +203,6 @@ internal val SearchPlace.icon: Int
         SearchPlace.Discover -> R.drawable.discover
         SearchPlace.Awards -> R.drawable.trophy
         SearchPlace.Stats -> R.drawable.chart
+        SearchPlace.Goals -> R.drawable.target
         SearchPlace.Numbers -> R.drawable.numbers
     }
