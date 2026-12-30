@@ -69,7 +69,11 @@ class SpinesScreenTest {
     private fun start(spines: Boolean = true) {
         page.setContent { BookWormsTheme { Box(Modifier.width(wide)) { MainScreen(service, copiesHere, account, places) {} } } }
         there(hasContentDescription("Filter and view"))
-        if (spines) options { tap(named("Spines")) }
+        if (!spines) return
+        val tiles = hasClickAction() and (hasContentDescription(" by ", substring = true) or hasContentDescription("Stack ", substring = true)) and !hasContentDescription("Piranesi", substring = true)
+        there(tiles)
+        options { tap(named("Spines")) }
+        until { page.onAllNodes(tiles).fetchSemanticsNodes().let { all -> all.isNotEmpty() && all.all { it.boundsInRoot.height <= 150 * density } } }
     }
     private val copiesHere = copiesHere()
 
