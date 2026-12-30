@@ -23,6 +23,8 @@ import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.Bookcase
+import live.bookworms.rules.Series
+import live.bookworms.rules.ShelfBook
 
 /** Why the books on the page are from last time. */
 enum class Old { Offline, Failed }
@@ -254,13 +256,19 @@ class ShelfModel(
 
     /** What the database said, as the page shows it: with every change that has no answer yet. */
     private fun draw() {
-        val books = rows?.map { row -> waiting.fold(row) { it, shown -> if (row.id in shown.ids) shown.change(it) else it } }
+        val books = rows?.map { row -> waiting.fold(row) { it, shown -> if (row.id in shown.ids) shown.change(it) else it } }?.let(::apart)
         mine.value = books
         now.value = when {
             books == null -> failed ?: ShelfState.Loading
             books.isEmpty() -> ShelfState.Empty
             else -> ShelfState.Books(old)
         }
+    }
+
+    /** A stack left with one book comes apart. */
+    private fun apart(books: List<ShelfRow>): List<ShelfRow> {
+        val sizes = books.mapNotNull { it.stackId }.groupingBy { it }.eachCount()
+        return if (1 !in sizes.values) books else books.map { if (sizes[it.stackId] == 1) it.copy(stackId = null, stackPlace = 0) else it }
     }
 
     private fun keepCopy(): Job {
@@ -278,6 +286,9 @@ class ShelfModel(
         val ids = SetSerializer(String.serializer())
     }
 }
+
+/** As the Library's shelves sort them. Which series a title names takes the whole library to tell. */
+fun List<ShelfRow>.shelfBooks(): List<ShelfBook> = Series.byTitle(associate { it.id to it.seriesSource() }).let { named -> map { it.shelfBook(named[it.id]) } }
 
 /** What you're reading, the book you were last in first: Home's main book. */
 fun List<ShelfRow>.reading(): List<ShelfRow> = Bookcase.byRecentActivity(filter { it.status == "reading" }, { it.lastActiveAt }, { it.updatedAt })

@@ -450,4 +450,62 @@ class BookActionsTest {
         assertEquals(NewLog("ebook", 100.0, note = "Wow", minutes = 30, copy = NewLog.Copy()), service.logged.single())
         until { shown().format == "ebook" }
     }
+
+    // Stacks
+
+    private fun stacked() {
+        service.books = listOf("s1", "s2", "s3").mapIndexed { i, id -> row("Dune $id", percent = 10.0, id = id).copy(stackId = "t1", stackPlace = i + 1, libraryPlace = i + 1, readPlace = 4) }
+        service.stacks = mapOf("t1" to "Dune")
+    }
+
+    @Test fun `a book that moves loses its place and its stack at once, and gets them back when it didn't save`() {
+        stacked()
+        opened {
+            val answer = CompletableDeferred<Unit>()
+            service.before = {
+                if (it.startsWith("setStatus")) {
+                    answer.await()
+                    throw broken
+                }
+            }
+            val moving = async { actions.setStatus(shown("s1"), "want_to_read") }
+            until { shown("s1").status == "want_to_read" }
+            assertEquals(listOf(null, 0, 0, 0), shown("s1").run { listOf(stackId, stackPlace, libraryPlace, readPlace) })
+            assertEquals("t1", shown("s2").stackId)
+            answer.complete(Unit)
+            moving.await()
+            assertEquals(listOf("t1", 1, 1, 4), shown("s1").run { listOf(stackId, stackPlace, libraryPlace, readPlace) })
+        }
+    }
+
+    @Test fun `however a book leaves, one left alone stands by itself`() {
+        for ((name, leave) in listOf<Pair<String, suspend (List<ShelfRow>) -> Unit>>(
+            "status" to { rows -> rows.forEach { actions.setStatus(it, "did_not_finish") } },
+            "finish" to { rows -> rows.forEach { actions.finishToday(it) } },
+            "earlier" to { rows -> rows.forEach { actions.finishEarlier(it, null) } },
+            "several" to { rows -> actions.moveAll(rows, "finished") },
+            "several shown" to { rows -> actions.moveAll(rows, "want_to_read") },
+            "remove" to { rows -> actions.removeAll(rows) },
+        )) {
+            stacked()
+            runBlocking {
+                shelf.refresh()
+                // Nothing the database has since says so for it.
+                service.instead = { service.books.map { if (it.id == "s3") it.copy(stackId = "t1") else it } }
+                leave(listOf(shown("s1"), shown("s2")))
+                assertEquals(name, listOf(null, 0), shown("s3").run { listOf(stackId, stackPlace) })
+                assertTrue(name, shelf.books.value!!.all { it.stackId == null })
+                service.instead = { null }
+            }
+        }
+    }
+
+    @Test fun `a book finished on another day stays where it is`() {
+        stacked()
+        service.books = service.books.map { it.copy(status = "finished", percent = 100.0, finishedOn = "2026-01-01") }
+        opened {
+            actions.finishEarlier(shown("s1"), "2026-02-01")
+            assertEquals("t1", shown("s1").stackId)
+        }
+    }
 }

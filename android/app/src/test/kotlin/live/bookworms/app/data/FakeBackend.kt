@@ -172,7 +172,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     private fun change(shelfId: String, to: (ShelfRow) -> ShelfRow) {
         if (books.none { it.id == shelfId }) throw BackendError(404, BackendError.GONE, "No such copy")
-        books = books.map { if (it.id == shelfId) to(it).copy(updatedAt = now) else it }
+        books = books.map { if (it.id == shelfId) to(it).let { new -> if (new.status == it.status) new else new.copy(libraryPlace = 0, readPlace = 0, stackId = null, stackPlace = 0) }.copy(updatedAt = now) else it }
+        comeApart()
     }
 
     override suspend fun book(bookId: String): BookRow? {
@@ -252,6 +253,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun undo(shelfId: String, point: JsonElement) {
         ask("undo $shelfId")
         change(shelfId) { Json.decodeFromJsonElement(point) }
+        books = books.map { if (it.id == shelfId) Json.decodeFromJsonElement<ShelfRow>(point).copy(updatedAt = now) else it }
     }
 
     override suspend fun setStatus(shelfId: String, status: String) {
@@ -281,6 +283,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun removeCopy(shelfId: String) {
         ask("removeCopy $shelfId")
         books = books.filter { it.id != shelfId }
+        comeApart()
     }
 
     override suspend fun addedByMe(bookId: String): Boolean {
@@ -638,6 +641,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun removeCopies(shelfIds: List<String>) {
         ask("removeCopies ${shelfIds.joinToString(",")}")
         books = books.filter { it.id !in shelfIds }
+        comeApart()
         after("removeCopies")
     }
 
@@ -704,6 +708,70 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("orderShelves ${ids.joinToString(",")}")
         mine = mine.sortedBy { ids.indexOf(it.id) }
         after("orderShelves")
+    }
+
+    // Stacks
+
+    /** Your stacks' names by their id. */
+    var stacks = mapOf<String, String>()
+
+    /** What the website calls them now, where that's another name. */
+    var automatic = mapOf<String, String>()
+
+    /** As the database does when a book left its stack. */
+    private fun comeApart() {
+        val alone = stacks.keys.filter { id -> books.count { it.stackId == id } < 2 }.toSet()
+        books = books.map { if (it.stackId in alone) it.copy(stackId = null, stackPlace = 0) else it }
+        stacks = stacks - alone
+    }
+
+    override suspend fun stackNames(): Map<String, String> {
+        ask("stackNames")
+        return stacks
+    }
+
+    override suspend fun automaticStackNames(): Map<String, String> {
+        val then = automatic
+        ask("automaticStackNames")
+        return stacks + then.filterKeys { it in stacks }
+    }
+
+    override suspend fun stackBooks(shelfIds: List<String>, name: String?, into: String?): String {
+        ask("stackBooks ${shelfIds.joinToString(",")} $name $into")
+        if (into != null && into !in stacks) throw BackendError(403, BackendError.GONE, "not your stack")
+        val id = into ?: "stack-${asked.count { it.startsWith("stackBooks") }}-$name"
+        if (into == null) stacks = stacks + (id to (name ?: "Stack"))
+        books = books.map { if (it.id in shelfIds && it.stackId != id) it.copy(stackId = id, stackPlace = 0) else it }
+        comeApart()
+        after("stackBooks")
+        return id
+    }
+
+    override suspend fun unstack(shelfIds: List<String>) {
+        ask("unstack ${shelfIds.joinToString(",")}")
+        books = books.map { if (it.id in shelfIds) it.copy(stackId = null, stackPlace = 0) else it }
+        comeApart()
+        after("unstack")
+    }
+
+    override suspend fun renameStack(id: String, name: String?) {
+        ask("renameStack $id $name")
+        if (id !in stacks) throw BackendError(404, BackendError.GONE, "No such stack")
+        if (name != null) stacks = stacks + (id to name)
+        after("renameStack")
+    }
+
+    override suspend fun removeStack(id: String) {
+        ask("removeStack $id")
+        books = books.map { if (it.stackId == id) it.copy(stackId = null, stackPlace = 0) else it }
+        stacks = stacks - id
+        after("removeStack")
+    }
+
+    override suspend fun orderStack(id: String, shelfIds: List<String>) {
+        ask("orderStack $id ${shelfIds.joinToString(",")}")
+        books = books.map { if (it.stackId == id && it.id in shelfIds) it.copy(stackPlace = shelfIds.indexOf(it.id) + 1) else it }
+        after("orderStack")
     }
 
     override suspend fun goodreadsFile(): ByteArray {

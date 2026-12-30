@@ -41,6 +41,9 @@ data class ShelfRow(
     /** Where you put it on its status' or year's shelf, and on the one Read shelf. 0 is nowhere. */
     @SerialName("library_position") val libraryPlace: Int = 0,
     @SerialName("read_position") val readPlace: Int = 0,
+    /** The stack of yours it's in, and where you put it there. 0 is nowhere. */
+    @SerialName("stack_id") val stackId: String? = null,
+    @SerialName("stack_position") val stackPlace: Int = 0,
 ) {
     @Serializable
     data class Book(
@@ -79,8 +82,11 @@ data class ShelfRow(
 
     /** This copy as its shelf in the Library sorts it. */
     fun shelfBook(named: TitleSeries? = null) = ShelfBook(
-        id, status, updatedAt, finishedOn, seriesSource(named), rating, percent, libraryPlace, readPlace, book.comicKind, Genres.of(ownGenre, book.subjects, book.comicKind),
+        id, status, updatedAt, finishedOn, seriesSource(named), rating, percent, libraryPlace, readPlace, book.comicKind, Genres.of(ownGenre, book.subjects, book.comicKind), stackId, stackPlace,
     )
+
+    /** One that goes to another shelf leaves its place and its stack behind, as at the database. */
+    fun on(status: String) = if (status == this.status) this else copy(status = status, libraryPlace = 0, readPlace = 0, stackId = null, stackPlace = 0)
 
     /** This copy as an author's and a series' page sort it. */
     fun authorCopy() = AuthorCopy(id, status, rating, bookId, coverUrl, totalPages ?: book.pageCount, book.publishedYear, seriesSource())

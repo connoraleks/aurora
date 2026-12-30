@@ -117,7 +117,7 @@ internal data class Asked(
 internal class Layouter {
     private class Library(val rows: List<ShelfRow>) {
         val byId = rows.associateBy { it.id }
-        val books: List<ShelfBook> = Series.byTitle(rows.associate { it.id to it.seriesSource() }).let { named -> rows.map { it.shelfBook(named[it.id]) } }
+        val books: List<ShelfBook> = rows.shelfBooks()
         val bookById = books.associateBy { it.id }
         val bookIds = rows.mapTo(HashSet()) { it.bookId }
         val places by lazy { books.associate { it.id to Series.of(it.about)?.position?.let { place -> "#${Series.number(place)}" } } }
