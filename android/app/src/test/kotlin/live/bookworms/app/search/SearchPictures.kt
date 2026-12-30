@@ -11,15 +11,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
-import java.io.File
 import java.time.LocalDateTime
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.SeriesAnswer
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
@@ -33,7 +32,6 @@ import live.bookworms.rules.FoundBook
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -58,7 +56,7 @@ class SearchPictures {
         foundComics = { FoundComics(listOf(ComicSeries("5", "Lantern City (2015)", "Archaia", 2015, null, 12, "issue"))) }
         foundAuthors = { listOf(Author("Ada Lantern", "OL1A", years = "1902–1988", topWork = "The Marsh Road")) }
     }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
 
     private fun draw(name: String, then: ComposeUiTest.() -> Unit) = picture(name, until = hasText("Add another way"), then = then) {
         MainScreen(service, copies, remember { Account(ME, "sam@example.com") }, remember { Places().apply { select(Tab.Search) } }, { LocalDateTime.of(2026, 12, 29, 19, 0) }) {}

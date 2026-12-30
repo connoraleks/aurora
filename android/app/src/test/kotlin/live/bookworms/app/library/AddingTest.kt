@@ -13,7 +13,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Collects
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesIn
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
@@ -29,7 +29,7 @@ class AddingTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val service = FakeBackend().apply { books = listOf(row("Circe", "want_to_read", id = "c1")) }
-    private val shelf by lazy { main.kept(ShelfModel(service, SavedCopies(File(folder.root, "copies")), ME) { 0L }) }
+    private val shelf by lazy { main.kept(ShelfModel(service, copiesIn(File(folder.root, "copies")), ME) { 0L }) }
     private val notes = Notes()
     private val actions by lazy { main.kept(BookActions(service, shelf, notes, today = { "2026-12-29" })) }
     private val adding by lazy { main.kept(Adding(service, shelf, actions, today = { "2026-12-29" })) }

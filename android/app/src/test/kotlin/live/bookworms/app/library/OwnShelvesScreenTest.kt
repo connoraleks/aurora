@@ -36,14 +36,13 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.test.espresso.Espresso
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.MyShelf
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.shell.Account
@@ -57,7 +56,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** The shelves you make yourself, in the Library: opening one, making, naming, ordering and deleting them. */
@@ -70,7 +68,7 @@ class OwnShelvesScreenTest {
         books = listOf(row("Dune", "reading", 20.0), row("Emma", "want_to_read"), row("Circe", "want_to_read"), row("Maus", "finished", 100.0, rating = 8))
         mine = listOf(MyShelf("s1", "Cozy", "For rainy days", listOf("Emma", "Circe")), MyShelf("s2", "Loaned", null, listOf("Dune")), MyShelf("s3", "Someday"))
     }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
     private val places = Places().apply { select(Tab.Library) }
 
     @Composable

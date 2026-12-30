@@ -32,15 +32,14 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.search.series
@@ -58,7 +57,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** Picking several books in the Library, and what can be done with them. */
@@ -70,7 +68,7 @@ class SelectionTest {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply {
         books = listOf(row("Dune", "reading", 20.0, updated = "2026-12-05T10:00:00Z"), row("Emma", "want_to_read"), row("Circe", "want_to_read"), row("Maus", "finished", 100.0, rating = 8))
     }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
     private val places = Places().apply { select(Tab.Library) }
 
     @Composable
@@ -159,7 +157,7 @@ class SelectionTest {
         gone(hasText("None selected"))
         page.runOnIdle { places.turn(false) }
         there(hasContentDescription("Filter and view"))
-        page.onNode(isToggleable()).assertDoesNotExist()
+        gone(isToggleable())
     }
 
     @Test fun `on another tab the bar waits`() {

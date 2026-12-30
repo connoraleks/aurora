@@ -37,13 +37,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
-import java.io.File
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CopyChange
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -56,7 +55,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -66,7 +64,7 @@ class ReviewSheetTest {
 
     private val service = FakeBackend().apply { books = listOf(row("Piranesi", "finished", 100.0, id = "c1")) }
     private val notes = Notes()
-    private val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
+    private val shelf = ShelfModel(service, copiesHere(), ME)
     private val actions = BookActions(service, shelf, notes) { "2026-12-29" }
     private var open by mutableStateOf(true)
     private var removing = 0

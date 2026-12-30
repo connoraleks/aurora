@@ -21,15 +21,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.net.toUri
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.IOException
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Notes
@@ -38,7 +37,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -49,7 +47,7 @@ class LibraryFileTest {
     @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
 
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { file = "Title,Author\nDune,Frank Herbert\n".encodeToByteArray() }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
     private val places = Places().apply { select(Tab.You) }
     private val written = ByteArrayOutputStream()
     private val names = mutableListOf<String>()

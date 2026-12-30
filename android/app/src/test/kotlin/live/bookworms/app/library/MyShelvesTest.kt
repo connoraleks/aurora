@@ -14,8 +14,8 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.MyShelf
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesIn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -32,7 +32,7 @@ class MyShelvesTest {
         books = listOf("a", "b", "c", "d").map { row("Book $it", id = it) }
         mine = listOf(MyShelf("s1", "Cozy", "For rain", listOf("a", "b")), MyShelf("s2", "Loaned", null, listOf("a")))
     }
-    private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private val books = MutableStateFlow<List<ShelfRow>?>(null)
     private val notes = Notes()
     private fun store() = main.kept(MyShelves(service, books, { runCatching { service.library() }.onSuccess { books.value = it } }, copies, ME, notes))

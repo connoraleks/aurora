@@ -19,8 +19,8 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.NewLog
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesIn
 import live.bookworms.rules.FinishMoment
 import live.bookworms.rules.Format
 import org.junit.Assert.assertEquals
@@ -36,7 +36,7 @@ class BookActionsTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val service = FakeBackend().apply { books = listOf(row("Piranesi", percent = 41.0, id = "c1"), row("Circe", "want_to_read", id = "c2")) }
-    private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private val shelf by lazy { main.kept(ShelfModel(service, copies, ME) { 0L }) }
     private val notes = Notes()
     private val actions by lazy { main.kept(BookActions(service, shelf, notes, today = { "2026-12-29" })) }

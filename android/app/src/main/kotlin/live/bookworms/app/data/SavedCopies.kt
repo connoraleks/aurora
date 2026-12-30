@@ -2,6 +2,7 @@ package live.bookworms.app.data
 
 import java.io.File
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -13,11 +14,14 @@ import kotlinx.serialization.json.Json
  * folder for each account, and all of it goes when somebody signs out. [root] is a folder of its
  * own that Android never backs up.
  */
-class SavedCopies(private val root: File) {
+class SavedCopies(
+    private val root: File,
+    /** Where files are read and written, one at a time. */
+    private val turns: CoroutineContext = Dispatchers.IO.limitedParallelism(1),
+) {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** A lock would do too, but then a save ends only once whoever asked for it has time again. */
-    private val turns = Dispatchers.IO.limitedParallelism(1)
 
     private fun safe(text: String) = text.replace(Regex("[^A-Za-z0-9-]"), "_")
     private fun file(userId: String, name: String) = root.resolve(safe(userId)).resolve(safe(name) + ".json")

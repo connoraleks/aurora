@@ -15,8 +15,8 @@ import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Taste
+import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -44,7 +44,7 @@ class SuggestionsTest {
         books = listOf(row("Wanted", "want_to_read", id = "Wanted"))
         rows = listOf(SuggestionRow("picked", "Picked for you", items = listOf(pick("A"), pick("B"), pick("Wanted", "want_to_read"))), SuggestionRow("friends", "Friends loved", items = listOf(pick("B"), pick("C"))), SuggestionRow("one", "One", items = listOf(pick("A"))))
     }
-    private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private val shelf by lazy { main.kept(ShelfModel(service, copies, ME) { 0L }) }
     private val notes = Notes()
     private val adding by lazy { main.kept(Adding(service, shelf, main.kept(BookActions(service, shelf, notes, today = { "2026-12-29" })), today = { "2026-12-29" })) }

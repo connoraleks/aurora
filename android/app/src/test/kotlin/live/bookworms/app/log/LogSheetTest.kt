@@ -38,7 +38,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.AudibleEdition
@@ -47,7 +46,7 @@ import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.NewLog
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.BookActions
@@ -62,7 +61,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -72,7 +70,7 @@ class LogSheetTest {
 
     private val service = FakeBackend().apply { books = listOf(row("Piranesi", percent = 41.0, id = "c1").copy(format = "physical", totalPages = 272)) }
     private val notes = Notes()
-    private val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
+    private val shelf = ShelfModel(service, copiesHere(), ME)
     private val actions = BookActions(service, shelf, notes, timed = { ended += it }) { "2026-12-29" }
     private var open by mutableStateOf(true)
     private val ended = mutableListOf<String>()

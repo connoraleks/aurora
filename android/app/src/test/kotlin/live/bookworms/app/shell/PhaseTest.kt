@@ -14,8 +14,8 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.Look
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesIn
 import live.bookworms.app.design.AppThemeStore
 import live.bookworms.app.design.Shown
 import org.junit.Assert.assertEquals
@@ -38,7 +38,7 @@ class PhaseTest {
 
     private val service = FakeBackend(Session.Loading)
     private val root by lazy { File(folder.root, "copies") }
-    private val copies by lazy { SavedCopies(root) }
+    private val copies by lazy { copiesIn(root) }
     private val themes by lazy { AppThemeStore(service, copies) }
     private val picturesGoneIn = mutableListOf<Phase>()
     private val app: AppModel by lazy { main.kept(AppModel(service, themes, copies, forgetPictures = { picturesGoneIn += app.phase.value })) }
