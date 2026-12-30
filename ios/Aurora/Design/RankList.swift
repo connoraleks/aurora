@@ -332,6 +332,15 @@ enum RowPlaces {
         guard heights.indices.contains(from) else { return (0, 0) }
         return (heights[..<from].reduce(0, +), heights[(from + 1)...].reduce(0, +))
     }
+
+    /// How hard a finger near the top (down to -1) or the bottom (up to 1) of what shows scrolls the
+    /// page. Only once it's on its way there: a row can be picked up at the edge.
+    static func pull(finger: CGFloat, from start: CGFloat, top: CGFloat, bottom: CGFloat) -> CGFloat {
+        let near: CGFloat = 90
+        if finger < top + near, finger < start - 4 { return max(-1, (finger - top) / near - 1) }
+        if finger > bottom - near, finger > start + 4 { return min(1, (finger - bottom) / near + 1) }
+        return 0
+    }
 }
 
 // MARK: - Places
@@ -458,20 +467,21 @@ private struct PressAndMove: UIGestureRecognizerRepresentable {
 private final class EdgeScroll: NSObject {
     /// The finger's height in the window.
     var finger: CGFloat = 0
+    /// Where it came down.
+    private var start: CGFloat = 0
     /// How far the page has gone since the row was lifted.
     private(set) var scrolled: CGFloat = 0
     private weak var page: UIScrollView?
     private var clock: CADisplayLink?
     private var onScroll: () -> Void = {}
 
-    /// This close to an edge of what shows of the page.
-    private static let reach: CGFloat = 90
     /// At the very edge, in points a second.
     private static let speed: CGFloat = 700
 
     func begin(at point: CGPoint, in window: UIWindow?, onScroll: @escaping () -> Void) {
         end()
         finger = point.y
+        start = point.y
         scrolled = 0
         var view = window?.hitTest(point, with: nil)
         while let here = view, !(here is UIScrollView) { view = here.superview }
@@ -494,12 +504,11 @@ private final class EdgeScroll: NSObject {
         guard let page else { return end() }
         let inset = page.adjustedContentInset
         let shown = page.convert(page.bounds, to: nil).inset(by: inset)
-        let pull = finger < shown.minY + Self.reach ? (finger - shown.minY - Self.reach) / Self.reach
-            : finger > shown.maxY - Self.reach ? (finger - shown.maxY + Self.reach) / Self.reach : 0
+        let pull = RowPlaces.pull(finger: finger, from: start, top: shown.minY, bottom: shown.maxY)
         guard pull != 0 else { return }
         let top = -inset.top, bottom = max(top, page.contentSize.height + inset.bottom - page.bounds.height)
         let from = page.contentOffset.y
-        let to = min(bottom, max(top, from + min(1, max(-1, pull)) * Self.speed * CGFloat(clock.targetTimestamp - clock.timestamp)))
+        let to = min(bottom, max(top, from + pull * Self.speed * CGFloat(clock.targetTimestamp - clock.timestamp)))
         guard abs(to - from) > 0.1 else { return }
         page.contentOffset.y = to
         scrolled += to - from

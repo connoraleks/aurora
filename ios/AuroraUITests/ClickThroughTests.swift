@@ -1134,10 +1134,11 @@ final class ClickThroughTests: XCTestCase {
         let handle = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Move The Tidewater Almanac")).firstMatch
         reach(handle)
         XCTAssertEqual(handle.value as? String, "Place 3 of 3")
+        let stood = handle.frame
         let grip = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         grip.press(forDuration: 0.3, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -110)), withVelocity: .slow, thenHoldForDuration: 0.3)
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", "Place 3 of 3"), object: handle)
-        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 20), .completed, "dragging didn't move it")
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 20), .completed, "dragging didn't move it: the handle was at \(stood) and is at \(handle.frame), on a screen of \(app.frame)")
         let place = handle.value as? String
         keepPicture("shelf-dragged")
 

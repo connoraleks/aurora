@@ -245,6 +245,20 @@ final class SharedShelfTests: XCTestCase {
         XCTAssertEqual((0 ..< 4).map { RowPlaces.shift(of: $0, from: 3, to: 1, height: 60) }, [0, 60, 60, 0])
     }
 
+    /// A row picked up near the bottom and dragged up doesn't send the page the other way.
+    func testThePageScrollsOnlyTowardWhereTheFingerGoes() {
+        func pull(_ finger: CGFloat, from start: CGFloat) -> CGFloat { RowPlaces.pull(finger: finger, from: start, top: 100, bottom: 700) }
+        XCTAssertEqual(pull(680, from: 680), 0)
+        XCTAssertEqual(pull(650, from: 680), 0)
+        XCTAssertEqual(pull(655, from: 400), 0.5)
+        XCTAssertEqual(pull(690, from: 680), 1 - 10 / 90, accuracy: 0.001)
+        XCTAssertEqual(pull(900, from: 400), 1)
+        XCTAssertEqual(pull(120, from: 110), 0)
+        XCTAssertEqual(pull(145, from: 680), -0.5)
+        XCTAssertEqual(pull(20, from: 680), -1)
+        XCTAssertEqual(pull(400, from: 680), 0)
+    }
+
     // MARK: What went wrong, in words
 
     func testPutsTheDatabasesRefusalsInWords() {
