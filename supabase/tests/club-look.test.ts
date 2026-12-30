@@ -40,6 +40,31 @@ afterAll(async () => {
   await db?.close();
 });
 
+describe("club color", () => {
+  const color = (viewer: string) => db.as(viewer, (q) => q<{ color: string | null }>("select color from public.clubs where id = $1", [clubId]));
+  const paint = (user: string, value: string | null) => db.as(user, (q) => q<{ id: string }>("update public.clubs set color = $2 where id = $1 returning id", [clubId, value]));
+
+  it("matches the emblem until the owner or an admin picks one, and can go back to it", async () => {
+    expect(await color(member)).toEqual([{ color: null }]);
+    expect(await paint(owner, "#1f3a68")).toHaveLength(1);
+    expect(await color(member)).toEqual([{ color: "#1f3a68" }]);
+    expect(await paint(admin, "#c1fffe")).toHaveLength(1);
+    expect(await color(owner)).toEqual([{ color: "#c1fffe" }]);
+    expect(await paint(owner, null)).toHaveLength(1);
+    expect(await color(member)).toEqual([{ color: null }]);
+  });
+
+  it("can't be changed by a member or anyone outside, or seen from outside", async () => {
+    expect(await paint(member, "#1f3a68")).toHaveLength(0);
+    expect(await paint(outsider, "#1f3a68")).toHaveLength(0);
+    expect(await color(outsider)).toHaveLength(0);
+  });
+
+  it("takes only a color as #rrggbb in lowercase", async () => {
+    for (const wrong of ["red", "#FFF", "#1F3A68", "#1f3a6", "#1f3a68ff", "#1f3a68\n", ""]) await expectRefused(paint(owner, wrong));
+  });
+});
+
 describe("club look", () => {
   it("starts with no emblem and no motto", async () => {
     expect(await read(member)).toEqual([{ emblem: null, motto: null }]);

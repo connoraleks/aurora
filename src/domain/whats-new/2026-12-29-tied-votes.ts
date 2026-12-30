@@ -2,7 +2,7 @@ import type { WhatsNewEntry } from "../whats-new";
 
 export default {
   // A tied club vote goes to the book everyone likes: about when its pull request merges.
-  liveAt: "2026-12-30T00:30:00Z",
+  liveAt: "2026-12-29T23:44:00Z",
   items: [
     {
       title: "A fairer way to settle a tied vote",

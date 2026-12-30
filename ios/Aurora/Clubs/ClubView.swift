@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// A club's page as its room (Connor's pick, 2026-12-27; ClubRoom.swift), matching the website's
-/// /clubs/[id]. The first card is the room (ClubRoomCard): this week's book lit on a shelf with
-/// everyone's place in it, then the club's seals and its members' portraits, what they have read,
-/// and the two things to do with the room (Decorate, Club card). Six tiles open the rest, and the
-/// cards under them are what the club is proud of: books in common, members, trophies. The whole
-/// page is in the club's own color.
+/// A club's page (Connor's pick, 2026-12-29; ClubRoom.swift), matching the website's /clubs/[id].
+/// It opens with the club's name over the book it is reading, everyone's place in it and what to
+/// do about it (ClubBookCard), then the club's numbers and its next meeting. Six tiles open the
+/// rest, and the cards under them are what the club is proud of: its room (ClubRoomCard: the shelf
+/// with the book it finished last, seals and portraits, Decorate and Club card), books in common,
+/// members, trophies. The whole page is in the club's own color.
 /// What you do for the club is on those pages: Invite on People, Choose a book on Books, Schedule
 /// on Meetings, Start a poll on Polls. The gear opens Club settings.
 struct ClubView: View {
@@ -29,7 +29,7 @@ struct ClubView: View {
     @State private var superlatives = ClubSuperlatives.none
     @State private var polls: [Poll] = []
     @State private var openRound: ClubHub.Round?
-    /// What the last vote picked: on the room's card while it waits in Up next.
+    /// What the last vote picked: on the book's card while it waits in Up next.
     @State private var pick: LastPick?
     @State private var pastBooks: [ClubBook] = []
     /// Unread comments and replies per club book (what keeps the Clubs badge lit).
@@ -128,11 +128,13 @@ struct ClubView: View {
         .errorAlert($error)
     }
 
-    /// One column when flat. Half open like a book: the room on the left, the rest on the right.
+    /// One column when flat. Half open like a book: the current read on the left, the rest on the right.
     private func content(_ club: AuroraAPI.ClubDetail) -> some View {
         PageColumns(flat: .stacked(spacing: 16)) {
             VStack(alignment: .leading, spacing: 16) {
-                roomCard(club).boxed()
+                ClubHeading(club: club).boxed()
+                bookCard(club).boxed()
+                if let room { BigNumbers(numbers: room.stats(clubBooks: pastBooks.count)).frame(maxWidth: .infinity, alignment: .leading).glassPanel(padding: ClubBookCard.padding).boxed() }
                 if let next = club.meetings.first { nextMeeting(next, club: club).boxed() }
                 // Where joining a club leads.
                 PushAskCard(place: .club).boxed()
@@ -146,6 +148,12 @@ struct ClubView: View {
                         .boxed()
                 }
                 ClubTiles(tiles: tiles(club)).boxed()
+                ClubRoomCard(
+                    club: club, look: roomLook, room: room, quests: quests, finished: pastBooks,
+                    onDecorate: { (decorating, showsSettings) = (true, true) },
+                    onCard: { showsCard = true }
+                )
+                .boxed()
                 if let room { SharedBooksCard(room: room, members: club.members, me: me).boxed() }
                 ClubMembersCard(clubId: club.id, rows: members(club), onInvite: club.myRole.isAdmin ? { showsInvites = true } : nil).boxed()
                 if ClubTrophiesCard.shows(quests, goal: goal) { ClubTrophiesCard(clubId: club.id, quests: quests, goal: goal).boxed() }
@@ -154,10 +162,10 @@ struct ClubView: View {
         .padding(.top, 4)
     }
 
-    private func roomCard(_ club: AuroraAPI.ClubDetail) -> some View {
+    private func bookCard(_ club: AuroraAPI.ClubDetail) -> some View {
         let mine = club.current.flatMap { shelf.entry(bookId: $0.bookId) }
-        return ClubRoomCard(
-            api: api, club: club, look: roomLook, room: room, quests: quests, finished: pastBooks, progress: progress, unread: unread, me: me,
+        return ClubBookCard(
+            api: api, club: club, finished: pastBooks, progress: progress, unread: unread, me: me,
             // Your place says so too, before your library has loaded.
             isReading: mine != nil || progress.contains { $0.userId == me && $0.status != "want_to_read" },
             waiting: club.upNext.first { $0.bookId == pick?.winnerBookId }.map { ($0, pick?.nominations.count ?? 0) },
@@ -174,9 +182,7 @@ struct ClubView: View {
                 } else if let current = club.current {
                     act { logging = try await shelf.takeUp(current.bookId, api: api) }
                 }
-            },
-            onDecorate: { (decorating, showsSettings) = (true, true) },
-            onCard: { showsCard = true }
+            }
         )
     }
 
@@ -248,7 +254,7 @@ struct ClubView: View {
     private func load() async {
         do {
             me = try? await api.currentUserId()
-            // What stands in the room comes with the club, so nothing appears on the shelf later.
+            // The room and the numbers come with the club, so nothing moves the page later.
             async let roomTask: ClubRoom? = api.clubRoom(clubId)
             async let roomLookTask: RoomLook = api.roomLook(clubId)
             async let questsTask: [QuestRow] = api.clubQuests(clubId: clubId)

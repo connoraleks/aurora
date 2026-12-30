@@ -48,11 +48,11 @@ extension AuroraAPI {
         if rows.isEmpty { throw SocialError.message("Only the owner and admins can change the date.") }
     }
 
-    /// A club's emblem and motto, read as a member. Asked apart from the club's own row so a
+    /// A club's color, emblem and motto, read as a member. Asked apart from the club's own row so a
     /// screen never fails over its look: before the club look columns are live, or on any
     /// error, the club simply has none.
     func clubLook(_ clubId: UUID) async -> ClubLook {
-        let rows: [ClubLook] = (try? await client.from("clubs").select("emblem, motto").eq("id", value: clubId.uuidString).limit(1).execute().value) ?? []
+        let rows: [ClubLook] = (try? await client.from("clubs").select(Reads.clubLookColumns).eq("id", value: clubId.uuidString).limit(1).execute().value) ?? []
         return rows.first ?? .empty
     }
 
@@ -168,7 +168,8 @@ extension AuroraAPI {
         }
     }
 
-    /// The looks of every club you're in, keyed by club (clubs without one are left out).
+    /// The emblem and motto of every club you're in, keyed by club (clubs without either are left
+    /// out). A list doesn't wear the clubs' colors, so it doesn't ask for them.
     func clubLooks() async -> [UUID: ClubLook] {
         struct Row: Decodable {
             let id: UUID
@@ -184,26 +185,28 @@ extension AuroraAPI {
         return Dictionary(rows.filter { !$0.look.isEmpty }.map { ($0.id, $0.look) }, uniquingKeysWith: { a, _ in a })
     }
 
-    /// Saves the club's emblem and motto; a part the look doesn't have is removed. Throws the
+    /// Saves the club's color, emblem and motto; a part the look doesn't have is removed. Throws the
     /// words to show when the emblem can't be printed or you may not change the club.
     func saveClubLook(_ clubId: UUID, _ look: ClubLook) async throws {
         if let problem = BookplateRules.problem(look.emblem) { throw SocialError.message(problem) }
         struct Update: Encodable {
             let emblem: Bookplate?
             let motto: String?
-            enum CodingKeys: String, CodingKey { case emblem, motto }
-            // Written by hand so a removed emblem or motto is sent as null.
+            let color: String?
+            enum CodingKeys: String, CodingKey { case emblem, motto, color }
+            // Written by hand so a part that was taken away is sent as null.
             func encode(to encoder: Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
                 try c.encode(emblem, forKey: .emblem)
                 try c.encode(motto, forKey: .motto)
+                try c.encode(color, forKey: .color)
             }
         }
         struct Row: Decodable { let id: UUID }
         let stored = look.stored
         let rows: [Row] = try await client
             .from("clubs")
-            .update(Update(emblem: stored.emblem, motto: stored.motto.isEmpty ? nil : stored.motto))
+            .update(Update(emblem: stored.emblem, motto: stored.motto.isEmpty ? nil : stored.motto, color: stored.color))
             .eq("id", value: clubId.uuidString)
             .select("id")
             .execute()

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MIN_CONTRAST, cardFill, contrast, mix, pagePlain, resolveAccent, textMode, textTones } from "./app-theme";
-import { BOOKPLATE_INKS } from "./bookplate";
+import { BOOKPLATE_INKS, INK_COLORS } from "./bookplate";
 import { NO_CLUB_LOOK } from "./club-look";
 import {
   CLUB_CARD,
@@ -31,7 +31,7 @@ import {
 import { NO_SUPERLATIVES } from "./club-superlatives";
 
 const book = (id: string, title = `Book ${id}`, readers = ["a", "b"]): SharedBook => ({ id, title, authors: [], cover_url: null, readers });
-const look = (ink: (typeof BOOKPLATE_INKS)[number]) => ({ emblem: { frame: "round" as const, ink, motif: "book" as const, initials: "" }, motto: "" });
+const look = (ink: (typeof BOOKPLATE_INKS)[number]) => ({ emblem: { frame: "round" as const, ink, motif: "book" as const, initials: "" }, motto: "", color: null });
 
 describe("how the room is decorated", () => {
   it("starts on glass with a candle and a plant", () => {
@@ -58,17 +58,21 @@ describe("how the room is decorated", () => {
 });
 
 describe("the club's color", () => {
-  it("is its emblem's, and the app's own look without one", () => {
+  it("is its own, else its emblem's, and the app's own look with neither", () => {
     expect(clubTheme(NO_CLUB_LOOK)).toBeNull();
-    expect(clubTheme({ emblem: null, motto: "Hi" })).toBeNull();
+    expect(clubTheme({ ...NO_CLUB_LOOK, motto: "Hi" })).toBeNull();
+    // Picked apart from the emblem, with one and without.
+    expect(clubTheme({ ...look("forest"), color: "#c1fffe" })!.backdropColor).toBe("#c1fffe");
+    expect(clubTheme({ ...NO_CLUB_LOOK, color: "#c1fffe" })!.backdropColor).toBe("#c1fffe");
     const theme = clubTheme(look("forest"))!;
     // The color itself, in Night and in Paper (Connor's pick, 2026-12-24).
     expect(pagePlain(theme, "night").bg).toBe(theme.backdropColor);
     expect(pagePlain(theme, "paper").bg).toBe(theme.backdropColor);
   });
 
-  it.each(BOOKPLATE_INKS)("can be read in %s, on the page and its cards, Night and Paper", (ink) => {
-    const theme = clubTheme(look(ink))!;
+  // Any color at all can be picked: the middling ones are the hardest to read on.
+  it.each([...BOOKPLATE_INKS.map((ink) => INK_COLORS[ink]), "#c1fffe", "#808080", "#767676", "#ff0000", "#ffe600", "#ffffff", "#000000"])("can be read in %s, on the page and its cards, Night and Paper", (color) => {
+    const theme = clubTheme({ ...NO_CLUB_LOOK, color })!;
     const page = theme.backdropColor!;
     for (const place of ["page", "night", "paper"] as const) {
       const on = place === "page" ? page : cardFill(theme, place)!;
@@ -126,26 +130,30 @@ describe("what the club has read", () => {
     ]);
   });
 
-  it("stands this week's book between two others", () => {
-    const [now, a, b, c] = [book("now"), book("a"), book("b"), book("c")];
-    expect(roomShelf(now, { shared: [now, a], upNext: [b], finished: [c] })).toEqual({ before: c, current: now, after: a, middle: null });
-    expect(roomShelf(now, { shared: [now, a], upNext: [b], finished: [] })).toEqual({ before: a, current: now, after: b, middle: null });
-    // The same title in another edition is the same book to look at.
-    expect(roomShelf(book("now", "Dune"), { shared: [book("x", "Dune")], upNext: [], finished: [c] })).toMatchObject({ before: c, after: null });
+  it("counts the club's own books first", () => {
+    const room = parseClubRoom(ROOM)!;
+    expect(roomStats(room, "2026-12-27", "America/New_York", 1)[0]).toEqual({ value: "1", label: "club book done" });
+    expect(roomStats(room, "2026-12-27", "America/New_York", 12)[0]).toEqual({ value: "12", label: "club books done" });
+    expect(roomStats(room, "2026-12-27", "America/New_York", 0)).toHaveLength(3);
   });
 
-  it("keeps the book the club finished last beside this week's, however few have read it", () => {
+  it("stands the book the club finished last first, however few have read it, then the ones before it", () => {
     const [now, top, second, last, older] = [book("now"), book("top"), book("second"), book("last"), book("older")];
-    expect(roomShelf(now, { shared: [top, second, last], upNext: [], finished: [last, older] })).toMatchObject({ before: last, after: top });
-    // A book read again isn't on both places: the one finished before it stands there.
-    expect(roomShelf(book("now", "Dune"), { shared: [top], upNext: [], finished: [book("x", "Dune"), older] })).toMatchObject({ before: older, after: top });
+    expect(roomShelf(now, { shared: [now, top, second, last], finished: [last] })).toEqual({ last, others: [top, second] });
+    expect(roomShelf(now, { shared: [top, second, last], finished: [last, older] })).toEqual({ last, others: [older, top] });
+    expect(roomShelf(null, { shared: [top], finished: [last] })).toEqual({ last, others: [top] });
   });
 
-  it("fills the shelf without a book for this week, middle first", () => {
-    const [a, b, c, last] = [book("a"), book("b"), book("c"), book("last")];
-    expect(roomShelf(null, { shared: [a, b, c], upNext: [], finished: [last] })).toEqual({ before: a, current: null, after: b, middle: last });
-    expect(roomShelf(null, { shared: [a, b, c], upNext: [], finished: [] })).toEqual({ before: b, current: null, after: c, middle: a });
-    expect(roomShelf(null, { shared: [], upNext: [], finished: [] })).toEqual({ before: null, current: null, after: null, middle: null });
+  it("leaves out the book on top of the page, in any edition", () => {
+    const [top, older] = [book("top"), book("older")];
+    // A book read again: the one finished before it stands there.
+    expect(roomShelf(book("now", "Dune"), { shared: [book("y", "Dune"), top], finished: [book("x", "Dune"), older] })).toEqual({ last: older, others: [top] });
+  });
+
+  it("shows what members have in common until the club finishes a book", () => {
+    const [a, b, c, d] = [book("a"), book("b"), book("c"), book("d")];
+    expect(roomShelf(null, { shared: [a, b, c, d], finished: [] })).toEqual({ last: null, others: [a, b, c] });
+    expect(roomShelf(null, { shared: [], finished: [] })).toEqual({ last: null, others: [] });
   });
 
   it("puts two seals at most before the portraits, and says how many are left over", () => {

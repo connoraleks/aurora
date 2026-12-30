@@ -1,11 +1,13 @@
 import Foundation
 
-/// A club's look: an emblem and a motto. The emblem is a bookplate (the same frames, inks,
-/// drawings and initials a reader picks from), so nothing is uploaded; the motto is one short
-/// line, printed on the plate's paper in the emblem's ink, which is the club's color. Stored
-/// on clubs.emblem and clubs.motto (the database checks both); the owner and admins set them.
-/// They show on the club's page, its card on the Clubs list, the invite you're shown before
-/// joining and the club's share pictures. Mirrors src/domain/club-look.ts.
+/// A club's look: a color, an emblem and a motto. The color is the club's page and its club
+/// card's (ClubRoom.theme); until one is picked it matches the emblem. The emblem is a bookplate
+/// (the same frames, inks, drawings and initials a reader picks from), so nothing is uploaded; the
+/// motto is one short line, printed on the plate's paper in the emblem's ink, whatever the club's
+/// color is. Stored on clubs.color, clubs.emblem and clubs.motto (the database checks them); the
+/// owner and admins set them. The emblem and motto show on the club's page, its card on the Clubs
+/// list, the invite you're shown before joining and the club's share pictures. Mirrors
+/// src/domain/club-look.ts.
 struct ClubLook: Equatable, Hashable {
     static let mottoMax = 60
     /// The ink a motto prints in when the club has no emblem to take it from.
@@ -15,19 +17,26 @@ struct ClubLook: Equatable, Hashable {
     var emblem: Bookplate?
     /// "" for none.
     var motto: String
+    /// "#rrggbb", or nil to match the emblem's ink.
+    var color: String?
 
-    init(emblem: Bookplate?, motto: String) {
+    init(emblem: Bookplate?, motto: String, color: String? = nil) {
         self.emblem = emblem
         self.motto = motto
+        self.color = color
     }
 
+    /// Whether there is no emblem and no motto to show.
     var isEmpty: Bool { emblem == nil && motto.isEmpty }
 
-    /// The club's color: its emblem's ink.
+    /// The club's color: the one it picked, else its emblem's ink. Nil for a club with neither.
+    var pageColor: String? { color ?? emblem?.ink.hex }
+
+    /// The ink the emblem and motto print in.
     var ink: Bookplate.Ink { emblem?.ink ?? Self.mottoInk }
 
     /// What to save: nothing for the parts the club doesn't have, the motto as one clean line.
-    var stored: ClubLook { ClubLook(emblem: BookplateRules.toStore(emblem), motto: Self.cleanMotto(motto)) }
+    var stored: ClubLook { ClubLook(emblem: BookplateRules.toStore(emblem), motto: Self.cleanMotto(motto), color: AppTheme.normalizeHex(color)) }
 
     /// A motto as it's stored: one line (line breaks and runs of spaces become one space),
     /// trimmed, at most 60 characters, counted the way the database counts them.
@@ -65,13 +74,24 @@ struct ClubLook: Equatable, Hashable {
 }
 
 extension ClubLook: Decodable {
-    private enum CodingKeys: String, CodingKey { case emblem, motto }
+    private enum CodingKeys: String, CodingKey { case emblem, motto, color }
 
     /// A club's stored look, with anything this app can't draw left out.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let plate = try? c.decodeIfPresent(Lossy<Bookplate>.self, forKey: .emblem)
         let line = try? c.decodeIfPresent(String.self, forKey: .motto)
-        self.init(emblem: plate?.value, motto: Self.cleanMotto(line ?? ""))
+        let picked = (try? c.decodeIfPresent(String.self, forKey: .color)) ?? nil
+        self.init(emblem: plate?.value, motto: Self.cleanMotto(line ?? ""), color: AppTheme.normalizeHex(picked))
     }
+}
+
+/// Club settings' words for the color, the same as CLUB_COLOR_WORDS on the website (club-look.test.ts checks).
+enum ClubColorWords {
+    static let title = "Club color"
+    static let match = "Match the emblem"
+    /// The same choice while the club has no emblem to match.
+    static let none = "No color"
+    static let any = "Any color"
+    static let hint = "The club's page and its club card are in this color. The emblem and motto keep their own ink."
 }

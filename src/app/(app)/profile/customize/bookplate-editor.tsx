@@ -25,7 +25,8 @@ import { Section } from "./editor-parts";
 
 const HINT = "A little emblem of your own. It signs your guestbook notes and stamps the pictures you share, like your library card. To use it as your picture too, choose Change picture in Settings.";
 
-function Pick({ selected, label, onClick, children }: { selected: boolean; label: string; onClick: () => void; children: React.ReactNode }) {
+/** One choice of a bookplate's, or of a club's color: outlined, darker when picked. */
+export function Pick({ selected, label, onClick, children }: { selected: boolean; label: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
@@ -41,6 +42,11 @@ function Pick({ selected, label, onClick, children }: { selected: boolean; label
       {children}
     </button>
   );
+}
+
+/** A dab of ink on the plate's paper, so the dark inks show on a dark page. */
+export function InkDab({ color }: { color: string }) {
+  return <span aria-hidden className="size-7 rounded-full border-[3px]" style={{ backgroundColor: color, borderColor: BOOKPLATE_PAPER }} />;
 }
 
 /** Make, change or remove your bookplate. `value` is null while you have none. */
@@ -121,8 +127,7 @@ export function BookplatePicker({
         <div className="grid w-fit grid-cols-4 gap-2 sm:grid-cols-8">
           {BOOKPLATE_INKS.map((ink) => (
             <Pick key={ink} selected={value.ink === ink} label={INK_LABELS[ink]} onClick={() => set({ ink })}>
-              {/* A dab of ink on the plate's paper, so the dark inks show on a dark page. */}
-              <span aria-hidden className="size-7 rounded-full border-[3px]" style={{ backgroundColor: INK_COLORS[ink], borderColor: BOOKPLATE_PAPER }} />
+              <InkDab color={INK_COLORS[ink]} />
             </Pick>
           ))}
         </div>

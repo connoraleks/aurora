@@ -19,6 +19,7 @@ object Reads {
     const val CLUB_LIBRARY_COLUMNS = "book_id, added_by, created_at, book:shown_book(id, title, authors, cover_url, published_year, standard_ebooks_id, gutenberg_id, librivox_id)"
     const val CLUB_LIBRARY_COPY_COLUMNS = "user_id, book_id, status, progress_percent, rating"
     const val CLUB_LIBRARY_LATEST_COLUMNS = "added_by, book:shown_book(title)"
+    const val CLUB_LOOK_COLUMNS = "emblem, motto, color"
     const val CLUB_MEMBER_COLUMNS = "user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)"
     const val CLUB_READ_COLUMNS = "id, status, club:clubs!inner(id, name)"
     const val CLUB_ROOM_COLUMNS = "room_shelf, room_keepsakes"

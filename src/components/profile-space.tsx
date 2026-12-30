@@ -14,13 +14,14 @@ import { BookMenu } from "@/components/book-menu";
 /**
  * The classes that carry a theme to everything inside it (see "Profile themes" in globals.css).
  * The accent is always the resolved one (themeStyle), so it reads at 4.5:1 over the backdrop.
+ * `sample`: a small picture of a page inside another one, which leaves the app's top bar alone.
  */
-export function themeClasses(theme: PageTheme, scope: "page" | "app" = "page"): string {
+export function themeClasses(theme: PageTheme, scope: "page" | "app" | "sample" = "page"): string {
   const accent = resolveAccent(theme) ? "custom" : "cream";
   const own = trueColor(theme);
   // Which text reads on a page of this color, for what lies on the page but outside it (the app's top bar).
   const ink = own && scope === "page" ? (textMode(own) === "night" ? " page-ink-light" : " page-ink-dark") : "";
-  return `${scope}-themed page-backdrop-${theme.backdrop} page-accent-${accent} page-font-${theme.font}${isWashed(theme) ? " washed" : ""}${washStops(theme) ? " color-filled" : ""}${theme.cards !== "match" || trueColor(theme) ? " carded" : ""}${own ? " true-color" : ""}${ink}`;
+  return `${scope === "app" ? "app" : "page"}-themed page-backdrop-${theme.backdrop} page-accent-${accent} page-font-${theme.font}${isWashed(theme) ? " washed" : ""}${washStops(theme) ? " color-filled" : ""}${theme.cards !== "match" || trueColor(theme) ? " carded" : ""}${own ? " true-color" : ""}${ink}`;
 }
 
 /** The theme's colors as CSS variables: the readable accent, the page's color and the cards' for each mode, a custom backdrop. */
