@@ -1350,30 +1350,34 @@ struct ContinueReadingCard: View {
 
     /// How much there is to say beside the cover: a long title leaves room for less.
     private enum About { case all, noPagesLeft, titleAndPlace }
+    /// Four short lines hold a title that three big ones would cut ("The Lighthouse Keeper's M…").
+    private enum TitleSize { case big, small }
 
     /// The book from the cover's top to its foot: what it is, then where you are in it.
     private var aboutBesideCover: some View {
-        aboutLines(.titleAndPlace)
+        aboutLines(.titleAndPlace, .small)
             .fixedSize(horizontal: false, vertical: true)
             .hidden()
             .frame(maxWidth: .infinity, minHeight: HomeLayout.columnCoverWidth * 1.5, alignment: .topLeading)
             .overlay(alignment: .topLeading) {
                 ViewThatFits(in: .vertical) {
-                    aboutLines(.all)
-                    aboutLines(.noPagesLeft)
-                    aboutLines(.titleAndPlace)
+                    aboutLines(.all, .big)
+                    aboutLines(.noPagesLeft, .big)
+                    aboutLines(.noPagesLeft, .small)
+                    aboutLines(.titleAndPlace, .small)
                 }
             }
     }
 
-    private func aboutLines(_ about: About) -> some View {
+    private func aboutLines(_ about: About, _ size: TitleSize) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Overline("Continue reading", color: Theme.accent, lines: 1)
                 .minimumScaleFactor(0.7)
             Text(entry.book.title)
-                .font(Theme.display(24))
+                .font(Theme.display(size == .big ? 24 : 20))
                 .foregroundStyle(Theme.ink)
-                .lineLimit(3)
+                // The big one is never cut: when it doesn't fit, the small one is used.
+                .lineLimit(size == .big ? nil : 4)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
             if about != .titleAndPlace || local?.chapter == nil {
@@ -1395,6 +1399,7 @@ struct ContinueReadingCard: View {
     /// one with faces and one without, looked like leftovers (Connor, 2026-12-30).
     private var columnProgress: some View {
         VStack(alignment: .leading, spacing: 12) {
+            let finish = today.flatMap { estimate?.finishText(today: $0, pace: club == nil) }
             // The percent is as wide as the cover, so what's left starts right under the chapter.
             HStack(alignment: .lastTextBaseline, spacing: HomeLayout.columnCoverGap) {
                 Text(Percent.text(entry.progressPercent)).monospacedDigit()
@@ -1407,7 +1412,7 @@ struct ContinueReadingCard: View {
                 if let estimate {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(estimate.remaining).font(.subheadline).foregroundStyle(Theme.ink)
-                        if let finish = today.flatMap({ estimate.finishText(today: $0, pace: false) }) {
+                        if let finish, club != nil {
                             Text(finish).font(.footnote).foregroundStyle(Theme.inkMuted)
                         }
                     }
@@ -1419,10 +1424,13 @@ struct ContinueReadingCard: View {
             if let club, club.race.count > 1 {
                 BookCardClubView(club: club, myPercent: entry.progressPercent, filled: true) { onClub(club.clubId) }
             } else {
-                AuroraProgressBar(fraction: entry.progressPercent / 100, track: Theme.lineStrong)
+                AuroraProgressBar(fraction: entry.progressPercent / 100, height: 6, track: Theme.lineStrong)
                 if let club {
                     BookCardClubView(club: club, myPercent: entry.progressPercent) { onClub(club.clubId) }
-                        .padding(.top, 2)
+                } else if let finish {
+                    // Where the club's date would be, so the card doesn't end in a gap.
+                    Text(finish).font(.footnote).foregroundStyle(Theme.inkMuted)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
         }
