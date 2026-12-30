@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.Image as CoilImage
 import coil3.SingletonImageLoader
+import coil3.asImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.asPainter
 import coil3.compose.ConstraintsSizeResolver
@@ -93,6 +94,11 @@ internal fun CoverArt(title: String, author: String?, url: String?, small: Boole
             if (seen == null) StandIn(title, author, words = words) else Art(remember(seen) { seen.asPainter(context) }, seen.width to seen.height) { seen.toBitmap() }
         }
     }
+}
+
+/** Shows [image] for a cover until its own file is here. */
+internal fun keepCover(context: Context, url: String, image: Bitmap) {
+    SingletonImageLoader.get(context).memoryCache?.set(MemoryCache.Key(coverAddress(url)), MemoryCache.Value(image.asImage()))
 }
 
 /** This cover as it was last drawn, in either of its files. */

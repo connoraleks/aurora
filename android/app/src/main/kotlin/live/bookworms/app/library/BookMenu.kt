@@ -32,6 +32,7 @@ import java.io.Serializable
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.add
 import live.bookworms.app.R
+import live.bookworms.app.book.CoverSheet
 import live.bookworms.app.book.FinishDateSheet
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.ShelfRow
@@ -54,7 +55,7 @@ import live.bookworms.rules.WebLinks
 val LocalBookMenu = staticCompositionLocalOf<BookMenu?> { null }
 
 /** What a menu asks before anything is changed. */
-private enum class Asks { Log, FinishDate, NewShelf, Remove, RenameStack, Unstack }
+private enum class Asks { Log, FinishDate, Cover, NewShelf, Remove, RenameStack, Unstack }
 
 /** [id] is the copy's, or the stack's. */
 private data class Asking(val what: Asks, val id: String, /** To start from. */ val day: String? = null) : Serializable
@@ -62,7 +63,7 @@ private data class Asking(val what: Asks, val id: String, /** To start from. */ 
 /** The choices for a book of yours (BookMenuItems on the iPhone). */
 class BookMenu internal constructor(
     private val log: (ShelfRow) -> Unit, private val finishToday: (ShelfRow) -> Unit, private val finishEarlier: (ShelfRow, day: String?) -> Unit,
-    private val move: (ShelfRow, status: String) -> Unit, private val share: (ShelfRow) -> Unit, private val takeOut: (ShelfRow) -> Unit,
+    private val move: (ShelfRow, status: String) -> Unit, private val cover: (ShelfRow) -> Unit, private val share: (ShelfRow) -> Unit, private val takeOut: (ShelfRow) -> Unit,
     internal val shelves: ShelfMoves, private val stacks: StackMoves, /** Does it, and says when it didn't save. */ internal val does: (suspend () -> Outcome) -> Unit,
 ) {
     /** With one that puts it in [place] among the books it stands with. */
@@ -81,7 +82,8 @@ class BookMenu internal constructor(
         place?.let(::add)
         shelves.choice(row)?.let(::add)
         leaveStack(row)?.let(::add)
-        add(Choice("Share", R.drawable.share, apart = true) { share(row) })
+        add(Choice("Choose cover art", R.drawable.picture, apart = true) { cover(row) })
+        add(Choice("Share", R.drawable.share) { share(row) })
         add(Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { takeOut(row) })
     }
 
@@ -132,6 +134,7 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: B
             finishToday = { run { actions.finishToday(it) } },
             finishEarlier = { row, day -> asking = Asking(Asks.FinishDate, row.id, day) },
             move = { row, status -> run { actions.setStatus(row, status) } },
+            cover = { asking = Asking(Asks.Cover, it.id) },
             share = { if (!context.shareWords(WebLinks.book(it.bookId))) problem = NO_SHARING },
             takeOut = { asking = Asking(Asks.Remove, it.id) },
             shelves = ShelfMoves(
@@ -175,6 +178,7 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: B
                 CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { LogSheet(row, { chapters(row.bookId) }, actions, close, timed) }
             }
             Asks.FinishDate -> FinishDateSheet(row, actions, day, close)
+            Asks.Cover -> CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { CoverSheet(row, actions, { menu.does { actions.chooseCover(row, it) } }, close) }
             Asks.NewShelf -> CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                 ShelfNameSheet(null, shelves.value.orEmpty().map { it.name }, mine.notes, close) { name, _ -> mine.make(name, with = listOf(id), tell = true) }
             }

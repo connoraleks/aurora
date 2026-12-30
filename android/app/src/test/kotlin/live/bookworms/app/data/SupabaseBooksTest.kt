@@ -529,14 +529,13 @@ class SupabaseBooksTest {
             ],"custom":true,"defaultCoverUrl":null}""",
         )
         val answer = backend.coverOptions("b1")
-        assertEquals(listOf("Penguin · 2024", "Nova · 2010 · Spanish", "Otava · fin", "Paperback"), answer.options.map { it.says() })
-        assertEquals(listOf(true, false, false, false), answer.options.map { it.current })
-        assertEquals(listOf(true, false, false, false), answer.options.map { it.recommended })
-        assertTrue(answer.custom)
+        assertEquals(listOf("Penguin · 2024", "Nova · 2010 · Spanish", "Otava · fin", "Paperback"), answer.map { it.says() })
+        assertEquals(listOf(true, false, false, false), answer.map { it.current })
+        assertEquals(listOf(true, false, false, false), answer.map { it.recommended })
         assertEquals("Suggested by the language you read in", "de-DE, en-US", one("/covers").request.headers["Accept-Language"])
 
         service.answer("GET /api/v1/books/b1/covers", """{"options":[]}""")
-        assertEquals(CoverOptions(emptyList(), custom = false), backend.coverOptions("b1"))
+        assertEquals(emptyList<CoverOption>(), backend.coverOptions("b1"))
         service.answer("GET /api/v1/books/b1/covers", """{"error":"Open Library didn't answer. Try again in a minute."}""", 502)
         assertEquals(502, failure { backend.coverOptions("b1") }.status)
     }

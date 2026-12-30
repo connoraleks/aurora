@@ -16,6 +16,7 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ChapterKind
 import live.bookworms.app.data.CopyChange
+import live.bookworms.app.data.CoverOption
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.Moves
 import live.bookworms.app.data.NewLog
@@ -221,8 +222,11 @@ class BookActions(
     /** What your copy shows, or null for the book's own cover. */
     suspend fun chooseCover(row: ShelfRow, coverUrl: String?): Outcome = showCover(row, coverUrl) { "Couldn't change the cover. Try again.".unlessOffline(it) }
 
-    /** Keeps a picture of yours and shows it as your copy's cover. */
-    suspend fun uploadCover(row: ShelfRow, jpeg: ByteArray): Outcome {
+    /** Every edition's cover for a book, best first. */
+    suspend fun coverOptions(bookId: String): List<CoverOption> = backend.coverOptions(bookId)
+
+    /** Keeps a picture of yours and shows it as your copy's cover. [kept] gets its address before that. */
+    suspend fun uploadCover(row: ShelfRow, jpeg: ByteArray, kept: (address: String) -> Unit = {}): Outcome {
         val key = "${row.id} upload"
         if (key in saving) return Outcome.Busy
         saving += key
@@ -235,6 +239,7 @@ class BookActions(
                     } catch (e: BackendError) {
                         return@withLock Outcome.Failed(words(e))
                     }
+                    kept(address)
                     var unsure = false
                     val shown = showCover(row, address) { unsure = it.isUnsure; words(it) }
                     // One that may still turn out to be chosen stays.

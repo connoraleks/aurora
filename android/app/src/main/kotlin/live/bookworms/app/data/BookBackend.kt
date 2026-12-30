@@ -64,7 +64,7 @@ interface BookBackend {
     suspend fun saveChapters(bookId: String, kind: ChapterKind, lines: String, totalPages: Int?, audioLength: String?): Int
 
     /** Every edition's cover for a book, best first. */
-    suspend fun coverOptions(bookId: String): CoverOptions
+    suspend fun coverOptions(bookId: String): List<CoverOption>
 
     /** What your copy shows from now on, or null for the book's own cover. */
     suspend fun chooseCover(bookId: String, coverUrl: String?)

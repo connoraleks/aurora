@@ -221,7 +221,7 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
         Unit
     }
 
-    override suspend fun coverOptions(bookId: String): CoverOptions = door.asked { json.decodeFromJsonElement(website.get("books/$bookId/covers")) }
+    override suspend fun coverOptions(bookId: String): List<CoverOption> = door.asked { json.decodeFromJsonElement((website.get("books/$bookId/covers") as JsonObject).getValue("options")) }
 
     override suspend fun chooseCover(bookId: String, coverUrl: String?) = door.asked {
         try {

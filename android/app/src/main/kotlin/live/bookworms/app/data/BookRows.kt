@@ -239,7 +239,3 @@ private val LANGUAGES = mapOf(
     "spa" to "Spanish", "fre" to "French", "ger" to "German", "ita" to "Italian", "por" to "Portuguese", "dut" to "Dutch",
     "jpn" to "Japanese", "chi" to "Chinese", "kor" to "Korean", "rus" to "Russian", "pol" to "Polish",
 )
-
-/** The covers a book can have. [custom] when you picked one for your copy. */
-@Serializable
-data class CoverOptions(val options: List<CoverOption>, val custom: Boolean = false)

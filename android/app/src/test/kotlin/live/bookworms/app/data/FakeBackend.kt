@@ -298,12 +298,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun setComicKind(bookId: String, kind: String) = ask("setComicKind $bookId $kind")
 
-    var covers = CoverOptions(emptyList())
+    var covers = emptyList<CoverOption>()
 
     /** The cover pictures of yours that are kept. */
     val pictures = mutableListOf<String>()
 
-    override suspend fun coverOptions(bookId: String): CoverOptions {
+    override suspend fun coverOptions(bookId: String): List<CoverOption> {
         ask("coverOptions $bookId")
         return covers
     }
