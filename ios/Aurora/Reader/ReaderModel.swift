@@ -176,7 +176,7 @@ final class ReaderModel {
             marks.noteBook(library.book(id: bookId)?.auroraBookId)
             marks.onRemoteChange = { [weak self] in self?.controller?.reloadHighlights() }
             annotations = marks
-            tableOfContents = ReaderTOCItem.flatten(document.tableOfContents, in: document)
+            tableOfContents = ReaderTOCItem.contents(of: document)
             let isPlaceKnown = await place.answersInTime()
             let unopened = library.book(id: bookId) ?? book
             initialPosition = await resolveInitialPosition(book: unopened, session: session)
@@ -1114,7 +1114,7 @@ final class ReaderModel {
 
     func searchChapterTitle(for hit: BookSearch.Hit) -> String {
         chapterTitle(for: Position(index: hit.chapter, offset: hit.offset))
-            ?? session?.cachedContent(at: hit.chapter)?.title
+            ?? session?.cachedContent(at: hit.chapter)?.title.map(Chapters.name)
             ?? "Chapter \(hit.chapter + 1)"
     }
 
@@ -1192,7 +1192,7 @@ final class ReaderModel {
                 if offset <= position.offset { best = item.title }
             }
         }
-        return best ?? session.cachedContent(at: position.index)?.title
+        return best ?? session.cachedContent(at: position.index)?.title.map(Chapters.name)
     }
 
     /// The line over a page of text that starts at `start`, where the screen has room for
@@ -1263,7 +1263,7 @@ final class ReaderModel {
 /// A flattened table-of-contents row with its nesting depth.
 struct ReaderTOCItem: Identifiable {
     let id = UUID()
-    let title: String
+    var title: String
     let depth: Int
     /// Package path with an optional `#fragment`, resolved to a position when tapped.
     let link: String
@@ -1271,7 +1271,15 @@ struct ReaderTOCItem: Identifiable {
     let chapterIndex: Int?
     let fragment: String?
 
-    static func flatten(_ entries: [TOCEntry], in document: EPUBDocument, depth: Int = 0) -> [ReaderTOCItem] {
+    /// A book's contents, with a chapter called only "I" or "12" named "Chapter I" (`Chapters.names`).
+    /// Every chapter name the reader shows, saves or shares comes from here.
+    static func contents(of document: EPUBDocument) -> [ReaderTOCItem] {
+        var items = flatten(document.tableOfContents, in: document)
+        for (i, name) in Chapters.names(items.map(\.title)).enumerated() { items[i].title = name }
+        return items
+    }
+
+    private static func flatten(_ entries: [TOCEntry], in document: EPUBDocument, depth: Int = 0) -> [ReaderTOCItem] {
         entries.flatMap { entry -> [ReaderTOCItem] in
             let title = entry.title.trimmingCharacters(in: .whitespacesAndNewlines)
             let link = entry.fragment.map { "\(entry.href)#\($0)" } ?? entry.href

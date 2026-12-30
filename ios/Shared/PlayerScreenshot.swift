@@ -172,12 +172,13 @@ enum PlayerScreenshot {
         if !chapters.isEmpty {
             var byKey: [String: Chapters.Chapter] = [:]
             for c in chapters where byKey[Chapters.key(c.title)] == nil { byKey[Chapters.key(c.title)] = c }
+            func titled(_ name: String) -> Chapters.Chapter? { chapters.first { $0.title.lowercased() == name.lowercased() } }
             func known(_ piece: String, whole: Bool) -> Chapters.Chapter? {
                 // A bare number ("50") is usually the status bar's battery or a time, never trusted.
                 if piece.allSatisfy({ $0.isNumber || $0 == ":" || $0 == "%" }) { return nil }
                 // Part of a row has to hold a word: a lone "II" there is the pause button, not a chapter.
                 let named = whole || piece.range(of: #"\p{L}{4}"#, options: .regularExpression) != nil
-                let exact = named ? chapters.first { $0.title.lowercased() == piece.lowercased() } : nil
+                let exact = named ? titled(piece) ?? titled(Chapters.name(piece)) : nil
                 return exact ?? chapterText(piece).flatMap { byKey[Chapters.key($0)] }
             }
             for row in rows {

@@ -123,11 +123,12 @@ object PlayerText {
         if (chapters.isEmpty()) return null
         val byKey = HashMap<String, Chapter>()
         for (chapter in chapters) byKey.putIfAbsent(Chapters.key(chapter.title), chapter)
+        fun titled(name: String) = chapters.firstOrNull { it.title.equals(name, ignoreCase = true) }
         fun known(piece: String, whole: Boolean): Chapter? {
             // A bare number is usually the battery or a time.
             if (ONLY_NUMBERS.matches(piece)) return null
             // Part of a row has to hold a word: a lone "II" there is the pause button.
-            val exact = if (whole || FOUR_LETTERS.containsMatchIn(piece)) chapters.firstOrNull { it.title.equals(piece, ignoreCase = true) } else null
+            val exact = if (whole || FOUR_LETTERS.containsMatchIn(piece)) titled(piece) ?: titled(Chapters.name(piece)) else null
             return exact ?: chapterText(piece)?.let { byKey[Chapters.key(it)] }
         }
         return rows.firstNotNullOfOrNull { row -> known(row.line, whole = true) ?: row.pieces.firstNotNullOfOrNull { known(it, whole = false) } }

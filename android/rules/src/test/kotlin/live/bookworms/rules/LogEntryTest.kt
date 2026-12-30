@@ -89,9 +89,9 @@ class LogEntryTest {
     fun `takes the length typed for a chapter it has no times for`() {
         val untimed = Chapters.merge(listOf(TextChapter("1", 0.0), TextChapter("2", 50.0)), emptyList(), null)
         val input = LogInput(LogMode.Chapter, Format.Audiobook, chapters = untimed, chapterIndex = 1, chapterTime = "10:00")
-        assertEquals(LoggedPlace(75.0, chapter = "2"), ready(input.copy(chapterLength = "20:00")))
-        assertEquals(LoggedPlace(75.0, chapter = "2"), ready(input.copy(chapterLength = "20m")))
-        assertEquals(LoggedPlace(50.0, chapter = "2"), ready(input))
+        assertEquals(LoggedPlace(75.0, chapter = "Chapter 2"), ready(input.copy(chapterLength = "20:00")))
+        assertEquals(LoggedPlace(75.0, chapter = "Chapter 2"), ready(input.copy(chapterLength = "20m")))
+        assertEquals(LoggedPlace(50.0, chapter = "Chapter 2"), ready(input))
     }
 
     @Test

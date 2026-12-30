@@ -41,6 +41,9 @@ class ChaptersTest {
     fun `knows the same chapter by its many names`() = replay<String, String>("chapter-keys") { Chapters.key(it) }
 
     @Test
+    fun `calls a chapter named only by its number a chapter`() = replay<List<String>, List<String>>("chapter-names") { Chapters.names(it) }
+
+    @Test
     fun `puts the two lists together like the website`() = replay<Lists, List<Merged>>("chapters") { lists ->
         lists.merged().map { Merged(it.index, it.title, it.startPercent, it.endPercent, it.audioStart, it.audioEnd) }
     }

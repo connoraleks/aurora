@@ -82,6 +82,49 @@ object Chapters {
         return number?.let { "ch:$it" } ?: plain
     }
 
+    private enum class NumberStyle { DIGITS, WORDS, ROMAN }
+
+    private class OnlyNumber(val style: NumberStyle, val value: Int, val text: String)
+
+    private val AROUND_NUMBER = Regex("""^[\s\u200b\ufeff.:()\[\]*•#\-–—]+|[\s\u200b\ufeff.:()\[\]*•#\-–—]+$""")
+    private val SHORT_NUMBER = Regex("[0-9]{1,3}")
+    private val ROMAN_NUMERAL = Regex("(?=.)c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})")
+    private val WORD_START = Regex("""(?<=^|[\s-])[a-z]""")
+    private val SAYS_CHAPTER = Regex("""^(?:chapter|chap|ch)\b""", RegexOption.IGNORE_CASE)
+    private val ONE_LETTER = Regex("[A-Za-z]")
+
+    /** A title that is only a number: "12", "IV.", "Twenty-one". Not a year, and not a name like "Vi" or "Liv". */
+    private fun onlyNumber(title: String): OnlyNumber? {
+        val t = title.replace(AROUND_NUMBER, "")
+        if (SHORT_NUMBER.matches(t)) return OnlyNumber(NumberStyle.DIGITS, t.toInt(), t.toInt().toString())
+        val lower = t.lowercase()
+        if ((t == lower || t == t.uppercase()) && ROMAN_NUMERAL.matches(lower)) {
+            return OnlyNumber(NumberStyle.ROMAN, numberInRoman(lower)!!, t.uppercase())
+        }
+        val value = numberInWords(lower) ?: return null
+        return OnlyNumber(NumberStyle.WORDS, value, lower.replace(WORD_START) { it.value.uppercase() })
+    }
+
+    /** A chapter's name on its own: "I" is "Chapter I", anything that isn't only a number stays. */
+    fun name(title: String): String = onlyNumber(title)?.let { "Chapter ${it.text}" } ?: title
+
+    /**
+     * The names of a book's chapters as readers see them: "I" becomes "Chapter I". The whole list
+     * decides, because a bare number can also be a part or a section (chapterNames on the website
+     * says why for each rule).
+     */
+    fun names(titles: List<String>): List<String> {
+        val numbers = titles.map(::onlyNumber)
+        val others = titles.filterIndexed { i, _ -> numbers[i] == null }.map { it.trim() }
+        if (others.any { SAYS_CHAPTER.containsMatchIn(it) && key(it).startsWith("ch:") }) return titles
+        val chapters = NumberStyle.entries.map { style -> numbers.filterNotNull().filter { it.style == style } }.maxBy { it.size }
+        if (chapters.isEmpty() || chapters.first().value > chapters.last().value) return titles
+        val style = chapters.first().style
+        if (style == NumberStyle.ROMAN && others.any(ONE_LETTER::matches)) return titles
+        if (others.count { key(it).startsWith("ch:") } >= chapters.size) return titles
+        return titles.mapIndexed { i, title -> numbers[i]?.takeIf { it.style == style }?.let { "Chapter ${it.text}" } ?: title }
+    }
+
     /** For each text chapter, its audio chapter or -1. A match only counts after the one before it. */
     private fun match(text: List<TextChapter>, audio: List<AudioChapter>): List<Int> {
         val keys = audio.map { key(it.title) }
@@ -96,9 +139,16 @@ object Chapters {
 
     /**
      * The list readers pick from. The text list wins when there is one, with audio times where
-     * titles match. Without one the audio list stands in, placed by time.
+     * titles match. Without one the audio list stands in, placed by time. Titles come out as
+     * [names] gives them.
      */
     fun merge(text: List<TextChapter>, audio: List<AudioChapter>, audioSeconds: Double?): List<Chapter> {
+        val textNames = names(text.map { it.title })
+        val audioNames = names(audio.map { it.title })
+        return lineUp(text.mapIndexed { i, it -> it.copy(title = textNames[i]) }, audio.mapIndexed { i, it -> it.copy(title = audioNames[i]) }, audioSeconds)
+    }
+
+    private fun lineUp(text: List<TextChapter>, audio: List<AudioChapter>, audioSeconds: Double?): List<Chapter> {
         val length = audioSeconds?.takeIf { it > 0 }
         fun audioEnd(j: Int) = audio.getOrNull(j + 1)?.startSeconds ?: audioSeconds
         if (text.isNotEmpty()) {

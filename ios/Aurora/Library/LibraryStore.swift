@@ -364,6 +364,24 @@ final class LibraryStore {
         decoder.dateDecodingStrategy = .iso8601
         books = (try? decoder.decode([LocalBook].self, from: data)) ?? []
         tidyComicTitles()
+        nameBareChapters()
+    }
+
+    /// Up to 1.4 a place was saved with the chapter's name as the file has it, so Home said only
+    /// "I" under a book's title. The reader saves "Chapter I" now; this names the ones saved
+    /// before, once. Not at every launch: a bare number the reader still saves is a section of a
+    /// chapter, or a part (`Chapters.names`), and stays one.
+    private func nameBareChapters() {
+        let done = "library.bareChaptersNamed"
+        guard !UserDefaults.standard.bool(forKey: done) else { return }
+        UserDefaults.standard.set(true, forKey: done)
+        var changed = false
+        for index in books.indices {
+            guard let chapter = books[index].chapter, Chapters.name(chapter) != chapter else { continue }
+            books[index].chapter = Chapters.name(chapter)
+            changed = true
+        }
+        if changed { save() }
     }
 
     /// Comics imported before titles were read from file names kept the raw name
