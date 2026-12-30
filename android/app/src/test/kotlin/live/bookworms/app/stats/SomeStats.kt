@@ -3,12 +3,14 @@ package live.bookworms.app.stats
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ReadingHistory
 import live.bookworms.app.data.ReadingStats
+import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.DayActivity
 import live.bookworms.rules.Days
 import live.bookworms.rules.FixDay
 import live.bookworms.rules.FixState
 import live.bookworms.rules.FixWeek
 import live.bookworms.rules.GoalPace
+import live.bookworms.rules.QuickRead
 
 /** A Tuesday at the end of a year with some reading in it. */
 internal val someStats = ReadingStats(
@@ -69,3 +71,12 @@ internal val someMonths = listOf(
     ReadingHistory("2026-11", "2026-12-29", "2026-10", "1 reading day", "40 pages", listOf(ReadingHistory.Day("2026-11-20", 2, false, "40 pages", listOf(read("Emma", "40 pages", entry(21, "2026-11-20", 40)))))),
     ReadingHistory("2026-10", "2026-12-29", "2026-10", "1 reading day", "12 pages", listOf(ReadingHistory.Day("2026-10-05", 1, false, "12 pages", listOf(read("Fog", "12 pages", entry(11, "2026-10-05", 12)))))),
 ).associateBy { it.month }
+
+/** Read and heard, the latest first. */
+internal val someSpeeds = listOf(
+    BookSpeed("book-1", "The Lantern Keeper", null, listening = true, pages = 124.0, seconds = 7200.0, speed = 2.0, estimated = false),
+    BookSpeed("book-1", "The Lantern Keeper", null, listening = false, pages = 357.0, seconds = 29_880.0, estimated = false),
+    BookSpeed("book-2", "Salt Road", null, listening = false, pages = 60.0, seconds = 7200.0, estimated = false),
+)
+
+internal val someQuickest = listOf(QuickRead("book-2", "Salt Road", null, pages = 357, days = 4), QuickRead("book-1", "The Lantern Keeper", null, pages = 40, days = 1))

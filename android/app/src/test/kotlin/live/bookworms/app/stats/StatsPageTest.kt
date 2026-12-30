@@ -17,6 +17,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
@@ -29,6 +32,8 @@ import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.ReadingSpeed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,13 +50,17 @@ class StatsPageTest {
 
     private val service = FakeBackend().apply { stats = someStats }
     private val opened = mutableListOf<String?>()
+    private val books = mutableListOf<String>()
     private var backs = 0
 
+    private lateinit var shelf: ShelfModel
+
     private fun show(copies: SavedCopies = copiesHere()) {
-        val shelf = ShelfModel(service, copies, ME)
+        shelf = ShelfModel(service, copies, ME)
         val fix = StreakFixModel(service, shelf, Notes())
+        val extras = StatsExtras(service)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { StatsPage(shelf, fix, opened::add) { backs++ } } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { StatsPage(shelf, fix, extras, StatsDoors(opened::add, books::add)) { backs++ } } }
         }
     }
 
@@ -93,6 +102,70 @@ class StatsPageTest {
         day("Sunday: 188 pages").performScrollTo().performClick()
         button("History").performScrollTo().performClick()
         assertEquals(listOf("2026-12-27", null), opened)
+    }
+
+    @Test fun `your speed by eye and by ear, then book by book`() {
+        service.speeds = someSpeeds
+        show()
+        appears("Your speed")
+        val tops = listOf("The year", "Your speed", "Every day").map { heading(it).place().top }
+        assertEquals(tops.sorted(), tops)
+        page.onNodeWithText("Only you").assertExists()
+        // 417 pages in 10h 18m, and what was heard.
+        page.onNode(hasText("40") and hasText("pages an hour, reading")).assertExists()
+        page.onNode(hasText("62") and hasText("pages an hour, listening at 2×")).assertExists()
+        assertTrue(heading("By book, reading").place().top < heading("By book, listening").place().top)
+        page.onNode(hasClickAction() and hasText("Salt Road") and hasText("30") and hasText("60 pages in 2h 0m")).performScrollTo().performClick()
+        page.onNode(hasClickAction() and hasText("The Lantern Keeper") and hasText("124 pages in 2h 0m, at 2×")).performScrollTo().performClick()
+        assertEquals(listOf("book-2", "book-1"), books)
+        page.everyTargetIsBigEnough(narrow = hasContentDescription("day: ", substring = true))
+    }
+
+    @Test fun `each list of your speeds has five books`() {
+        service.speeds = List(7) { someSpeeds[2].copy(bookId = "book-$it", title = "Book number $it") }
+        show()
+        appears("Your speed")
+        page.onNodeWithText("Book number 4").assertExists()
+        isGone("Book number 5")
+        isGone("By book, listening")
+    }
+
+    @Test fun `a guess from a screenshot says so`() {
+        service.speeds = listOf(BookSpeed("book-1", "The Lantern Keeper", null, listening = true, pages = 62.0, seconds = 3600.0, speed = 1.5, estimated = true))
+        show()
+        appears("Your speed")
+        page.onNode(hasText("about 62") and hasText("pages an hour, listening at 1.5×")).assertExists()
+        page.onNode(hasClickAction() and hasText("about 62") and hasText("Estimate, from 1.5× in your last screenshot")).assertExists()
+    }
+
+    @Test fun `without a speed it says how to get one, and until that's known nothing`() {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("readingSpeeds")) answer.await() }
+        show()
+        appears("The year")
+        isGone("Your speed")
+        answer.complete(Unit)
+        appears("Your speed")
+        page.onNodeWithText(ReadingSpeed.NOTHING_YET).assertExists()
+        isGone("Quickest reads")
+    }
+
+    @Test fun `your quickest books`() {
+        service.quickest = someQuickest
+        show()
+        appears("Quickest reads")
+        page.onNodeWithText("Ranked by pages a day, so long and short books compare fairly.").assertExists()
+        page.onNode(hasClickAction() and hasText("Salt Road") and hasText("357 pages in 4 days") and hasText("89 a day")).performScrollTo().performClick()
+        page.onNode(hasClickAction() and hasText("40 pages in 1 day") and hasText("40 a day")).performScrollTo().performClick()
+        assertEquals(listOf("book-2", "book-1"), books)
+    }
+
+    @Test fun `they're asked for again when your books come again`() {
+        show()
+        appears("Your speed")
+        service.speeds = someSpeeds
+        page.runOnUiThread { CoroutineScope(Dispatchers.Main).launch { shelf.refresh() } }
+        appears("Salt Road")
     }
 
     @Test fun `a missed day is marked as read, and taken back`() {

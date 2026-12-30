@@ -370,29 +370,30 @@ fun <T> Lines(all: List<T>, name: (T) -> Any, line: @Composable (T) -> Unit) = C
 /** What holding a line does. [says] is for TalkBack. */
 class Hold(val says: String, val act: () -> Unit)
 
-/** A line of a list that opens something: what [start]s it, its [title], and [facts] under that. */
+/** A line of a list that opens something: what [start]s it, its [title], and [facts] and more [under] that. */
 @Composable
 fun OpenRow(
     title: String, facts: List<String>, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, strong: String? = null, chevron: Boolean = true,
-    hold: Hold? = null, start: @Composable () -> Unit = {},
+    hold: Hold? = null, under: @Composable () -> Unit = {}, start: @Composable () -> Unit = {},
 ) = Row(
     modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open).heightIn(min = 48.dp).padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     start()
-    RowWords(title, facts, strong, Modifier.weight(1f))
+    RowWords(title, facts, strong, Modifier.weight(1f), under)
     if (chevron) Chevron()
 }
 
-/** A book's line in words: its [title], [facts] under that, and what's [strong]er than those. */
+/** A book's line in words: its [title], [facts] under that, what's [strong]er than those, and more [under] it all. */
 @Composable
-fun RowWords(title: String, facts: List<String>, strong: String?, modifier: Modifier = Modifier) {
+fun RowWords(title: String, facts: List<String>, strong: String?, modifier: Modifier = Modifier, under: @Composable () -> Unit = {}) {
     val large = Theme.largeText
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, color = Theme.colors.ink, maxLines = if (large) 5 else 2, overflow = TextOverflow.Ellipsis, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
         val line = facts.filter { it.isNotEmpty() }.joinToString(" · ")
         if (line.isNotEmpty()) Text(line, color = Theme.colors.inkMuted, maxLines = if (large) 5 else 2, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
         if (strong != null) Text(strong, color = Theme.colors.ink, style = Theme.footnote.copy(fontWeight = FontWeight.Medium))
+        under()
     }
 }
 

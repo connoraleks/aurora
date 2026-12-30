@@ -69,6 +69,7 @@ import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.timer.TimerModel
+import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.GetACopy
@@ -251,6 +252,39 @@ class BookPageTest {
         appears("Dec 3 to Dec 13 · 2 sittings")
         isGone("Log progress")
         assertEquals(listOf("Reading it again", "Want to read", "Change finish date…", "Didn't finish"), menu(named("Status: Finished")))
+    }
+
+    @Test fun `how fast you read it, once it's finished`() {
+        service.speeds = listOf(BookSpeed("book-c1", "Piranesi", null, listening = false, pages = 272.0, seconds = 25_200.0, estimated = false))
+        have(copy("finished", 100.0, finished = "2026-12-13"))
+        show(waitFor = "Read in 11 days")
+        appears("pages an hour")
+        page.onNode(hasText("39") and hasText("pages an hour") and hasText("272 pages in 7h 0m")).assertExists()
+        says("Only you")
+    }
+
+    @Test fun `read and heard, each says which`() {
+        service.speeds = listOf(
+            BookSpeed("book-c1", "Piranesi", null, listening = true, pages = 62.0, seconds = 3600.0, speed = 1.5, estimated = true),
+            BookSpeed("book-c1", "Piranesi", null, listening = false, pages = 80.0, seconds = 7200.0, estimated = false),
+        )
+        have(copy("finished", 100.0, finished = "2026-12-13"))
+        show(waitFor = "Read in 11 days")
+        appears("pages an hour, reading")
+        page.onNode(hasText("about 62") and hasText("pages an hour, listening at 1.5×")).assertExists()
+    }
+
+    @Test fun `the day you're on, and when you'd be done`() {
+        have(copy("reading", 41.8).copy(startedOn = "2026-12-25"))
+        service.stats = ReadingStats("2026-12-29", mapOf("c1" to FinishEstimate("160 pages left", 4.0, 1, "2026-12-30")))
+        show(waitFor = "Day 5, on course for 6 days")
+        says("160 pages left · Could finish tomorrow")
+    }
+
+    @Test fun `a comic issue has no such course`() {
+        have(copy("reading", 41.8, kind = Comics.ISSUE).copy(startedOn = "2026-12-25"))
+        show(waitFor = "160 pages left · Could finish tomorrow")
+        page.onNodeWithText("Day 5", substring = true).assertDoesNotExist()
     }
 
     @Test fun `finished on a day you don't remember`() {

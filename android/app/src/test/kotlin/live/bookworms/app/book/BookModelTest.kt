@@ -18,6 +18,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
+import live.bookworms.rules.BookSpeed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -71,6 +72,36 @@ class BookModelTest {
         service.log = listOf(LogEvent(2, "physical", 50.0, createdAt = "2026-12-02T10:00:00Z")) + service.log
         shelf.refresh()
         until { model.state.value.log?.size == 2 }
+    }
+
+    @Test fun `how fast you read it is asked for once it's finished, and again with your books`() = test {
+        service.speeds = listOf(BookSpeed("book-c1", "Piranesi", null, listening = false, pages = 272.0, seconds = 25_200.0, estimated = false))
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { !model.state.value.loading }
+        assertEquals(emptyList<String>(), service.asked.filter { it.startsWith("readingSpeeds") })
+        service.books = listOf(row("Piranesi", "finished", 100.0, id = "c1"))
+        shelf.refresh()
+        until { model.state.value.speeds == service.speeds }
+        service.speeds = service.speeds.map { it.copy(pages = 100.0) }
+        shelf.refresh()
+        until { model.state.value.speeds == service.speeds }
+        // One that doesn't come again stays.
+        service.before = { if (it.startsWith("readingSpeeds")) throw lost }
+        shelf.refresh()
+        assertEquals(service.speeds, model.state.value.speeds)
+        assertFalse(model.state.value.failed)
+        assertEquals(listOf("readingSpeeds book-c1"), service.asked.filter { it.startsWith("readingSpeeds") }.distinct())
+    }
+
+    @Test fun `a comic's pages don't compare`() = test {
+        service.speeds = listOf(BookSpeed("book-c1", "Piranesi", null, listening = false, pages = 272.0, seconds = 25_200.0, estimated = false))
+        service.books = listOf(row("Piranesi", "finished", 100.0, id = "c1").let { it.copy(book = it.book.copy(comicKind = "collection")) })
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { !model.state.value.loading }
+        assertEquals(emptyList<BookSpeed>(), model.state.value.speeds)
+        assertEquals(emptyList<String>(), service.asked.filter { it.startsWith("readingSpeeds") })
     }
 
     @Test fun `without a connection it keeps what it knows, says so, and tries again`() = test {

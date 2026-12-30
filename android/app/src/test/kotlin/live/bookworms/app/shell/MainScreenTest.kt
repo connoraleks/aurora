@@ -45,10 +45,12 @@ import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
+import live.bookworms.app.stats.someStats
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.PickVotes
+import live.bookworms.rules.QuickRead
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import org.junit.Assert.assertEquals
@@ -249,6 +251,22 @@ class MainScreenTest {
         appears("Add the whole series")
         back()
         appears("saga 12")
+    }
+
+    @Test fun `a book you read quickly has its menu on Stats, and opens`() {
+        val mine = row("Salt Road", "finished", 100.0)
+        service.books = listOf(mine)
+        service.stats = someStats
+        service.quickest = listOf(QuickRead(mine.bookId, "Salt Road", null, 357, 4), QuickRead("elsewhere", "Hollow Pines", null, 40, 1))
+        places.open(StatsKey)
+        show()
+        appears("More options for Salt Road")
+        // It isn't on this phone.
+        page.onNodeWithContentDescription("More options for Hollow Pines").assertDoesNotExist()
+        // Clear of the tabs.
+        heading("Every day").performScrollTo()
+        button("Salt Road").performClick()
+        assertEquals(BookKey(mine.bookId), places.stack(places.tab).last())
     }
 
     private fun suggested(title: String, id: String? = null) = Suggestion(title, id, FoundBook(title, authors = listOf("Ana Writer"), openLibraryId = title), "Because")

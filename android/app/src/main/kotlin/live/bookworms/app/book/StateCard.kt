@@ -52,11 +52,13 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
+import live.bookworms.app.stats.SpeedLines
 import live.bookworms.rules.BookWords
 import live.bookworms.rules.Days
 import live.bookworms.rules.Estimates
 import live.bookworms.rules.Format
 import live.bookworms.rules.Percent
+import live.bookworms.rules.ReadingSpeed
 import live.bookworms.rules.ReadingTimer
 import live.bookworms.rules.Reviews
 import live.bookworms.rules.Words
@@ -85,6 +87,10 @@ internal fun StateCard(state: BookState, copy: ShelfRow, moves: BookMoves, finis
             "want_to_read" -> OnYourList(copy, status)
             else -> Done(state, copy, status)
         }
+        if (state.speeds.isNotEmpty()) {
+            RowDivider()
+            SpeedLines(state.speeds)
+        }
         if (copy.showsReview) {
             RowDivider()
             YourReview(copy, moves)
@@ -105,7 +111,25 @@ private fun Reading(state: BookState, copy: ShelfRow, status: @Composable () -> 
             status()
         }
         ProgressLine(copy.percent, height = 7.dp)
-        state.estimate?.let { Text(Estimates.line(it, state.today), color = Theme.colors.inkMuted, style = Theme.footnote) }
+        Course(state, copy)
+    }
+}
+
+/** "Day 5, on course for 9 days", over what's left and when you'd be done. */
+@Composable
+private fun Course(state: BookState, copy: ShelfRow) {
+    val left: @Composable () -> Unit = { if (state.estimate != null) Text(Estimates.line(state.estimate, state.today), color = Theme.colors.inkMuted, style = Theme.footnote) }
+    val course = if (state.isIssue) null else ReadingSpeed.courseLine(copy.startedOn, state.estimate?.finishDate, state.today)
+    if (course == null) {
+        left()
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TextIcon(R.drawable.flag, 20.dp, Theme.colors.accent)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(course, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+            left()
+        }
     }
 }
 
