@@ -61,7 +61,7 @@ internal fun Head(discovering: Boolean, turn: (Boolean) -> Unit, picking: Boolea
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         PageTitle(if (picking) "Select books" else "Library", Modifier.weight(1f))
         // As high with it as without.
-        if (picking) Box(Modifier.height(48.dp)) else RoundButton(R.drawable.plus, add, find)
+        if (picking) Box(Modifier.height(48.dp)) else RoundButton(R.drawable.plus, add, find, filled = true)
     }
     Segments("What the Library shows", listOf(false, true), discovering, { if (it) "Discover" else "My books" }, Modifier.widthIn(max = 420.dp), enabled = !picking, pick = turn)
 }

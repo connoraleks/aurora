@@ -67,6 +67,7 @@ import live.bookworms.app.design.Hold
 import live.bookworms.app.design.LinkText
 import live.bookworms.app.design.NO_BROWSER
 import live.bookworms.app.design.NO_SHARING
+import live.bookworms.app.design.Overline
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Stars
@@ -252,7 +253,7 @@ private fun UpNextCard(next: UpNext, moves: TileMoves) = GlassPanel(Modifier.fil
     val cover = @Composable { TileCover(tile, moves, Modifier.width(80.dp)) }
     val words = @Composable { modifier: Modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Up next", Modifier.semantics { heading() }, color = Theme.colors.accent, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
+            Box(Modifier.clearAndSetSemantics { heading(); text = AnnotatedString("Up next") }) { Overline("Up next", Theme.colors.accent) }
             Text(tile.title, style = Theme.display(20))
             Hint(AuthorPage.upNext(next))
             Box(Modifier.padding(top = 10.dp)) {
@@ -262,7 +263,7 @@ private fun UpNextCard(next: UpNext, moves: TileMoves) = GlassPanel(Modifier.fil
                         Text("In Want to read", style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
                     }
                 } else {
-                    SmallPill("Want to read", { moves.want(tile) }, says = "Want to read ${tile.title}", enabled = !moves.busy(tile))
+                    SmallPill("Want to read", { moves.want(tile) }, says = "Want to read ${tile.title}", enabled = !moves.busy(tile), strong = true)
                 }
             }
         }

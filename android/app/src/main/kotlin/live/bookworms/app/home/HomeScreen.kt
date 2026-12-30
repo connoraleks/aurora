@@ -82,6 +82,7 @@ import live.bookworms.app.library.reading
 import live.bookworms.app.library.upNext
 import live.bookworms.app.log.LogSheet
 import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.app.stats.RingsToday
 import live.bookworms.rules.Estimates
 import live.bookworms.rules.Greeting
 import live.bookworms.rules.HomeCard
@@ -126,6 +127,7 @@ fun HomeScreen(
                 Column(Modifier.padding(sides), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Wordmark(mark = 18.dp, size = 20, modifier = Modifier.padding(bottom = 12.dp))
                     Hello(me, now)
+                    numbers?.let { Today(it, now) }
                     val old = (state as? ShelfState.Books)?.old
                     if (old != null) OutOfDate(old) else lost?.takeIf { numbers?.known == true }?.let { OutOfDate(it, what = "stats") }
                 }
@@ -177,6 +179,17 @@ private fun Hello(me: Me?, now: () -> LocalDateTime) {
         },
         Modifier.semantics { heading() }, style = Theme.display(36, most = 1.35f),
     )
+}
+
+/** Today's goal. What was kept from another day says nothing of today. */
+@Composable
+private fun Today(stats: ReadingStats, now: () -> LocalDateTime) {
+    var day by remember { mutableStateOf(now().toLocalDate()) }
+    LifecycleResumeEffect(Unit) {
+        day = now().toLocalDate()
+        onPauseOrDispose {}
+    }
+    if (stats.today == "$day") RingsToday(stats.rings)
 }
 
 /**

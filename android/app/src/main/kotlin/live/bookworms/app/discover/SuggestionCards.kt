@@ -281,7 +281,7 @@ private fun SuggestionCard(item: Suggestion, moves: SuggestionMoves, modifier: M
         val corner = Modifier.align(Alignment.TopEnd)
         when (place) {
             Place.None -> CoverPlus("Want to read ${book.title}", moves.busy(item), true, { moves.want(item) }, corner)
-            Place.Wanted -> CoverRound(R.drawable.play, "Start reading ${book.title}", { moves.start(item) }, corner, moves.busy(item))
+            Place.Wanted -> CoverRound(R.drawable.play, "Start reading ${book.title}", { moves.start(item) }, corner, moves.busy(item), filled = true)
             Place.JustAdded -> Box(corner.size(48.dp), contentAlignment = Alignment.Center) { CoverMark(R.drawable.check, Modifier.size(32.dp)) }
             is Place.Had -> Badge(place.label, corner)
         }
