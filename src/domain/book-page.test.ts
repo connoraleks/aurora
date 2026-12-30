@@ -3,7 +3,9 @@ import {
   cleanDescription,
   compactCount,
   descriptionSourceUrl,
+  editionDescription,
   headlineRating,
+  isEnglish,
   pagesDelta,
   peopleFoldLine,
   peopleSummary,
@@ -52,6 +54,69 @@ describe("cleanDescription", () => {
     const out = cleanDescription(long)!;
     expect(out.length).toBeLessThanOrEqual(4000);
     expect(out.endsWith(".")).toBe(true);
+  });
+});
+
+describe("isEnglish", () => {
+  it("knows English, short blurbs and ones full of names included", () => {
+    for (const text of [
+      "Alice Law has only ever had one goal: to become one of the brightest minds in the field of Magick.",
+      "Classic L.A. Noir... terse dialogue, sharp characters and better than the movie.",
+      "'A fun Christmas read! I absolutely loved the characters oh my heart!' ★★★★★",
+      "Perfect for fans of Tahereh Mafi's New York Times bestselling Shatter Me trilogy, this book collects the first two novellas.",
+      "Rodion Raskolnikov, an impoverished student in Saint Petersburg, plans the murder of a pawnbroker.",
+    ])
+      expect(isEnglish(text), text).toBe(true);
+  });
+
+  it("knows other languages, the ones that share small words with English included", () => {
+    for (const text of [
+      "Catabase, nom féminin, du grec ancien katábasis : descente du héros aux Enfers. Alice Law a tout donné pour réussir.",
+      "Pada jam-jam jelang subuh, di sebuah kota Midwest yang lesu, ratusan orang mengantre di bursa kerja.",
+      "Junto com Roland estão dois companheiros que ele levou consigo para esse universo: Eddie Dean, um ex-dependente.",
+      "Después de haber superado con éxito las invocaciones de las tres puertas, Rolando está atormentado por la paradoja.",
+      "Als in een stad in het Midwesten honderden mensen in de rij staan, rijdt een man in een gestolen Mercedes op hen in. Is dit het werk van een gek of was het een plan?",
+      "In einer Stadt im Mittleren Westen warten Hunderte auf Arbeit, als ein Mann in einem Mercedes in die Menge fährt. Es war kein Unfall.",
+      "Il giovane Santiago lascia la sua casa in Andalusia e parte per un viaggio che lo porta a scoprire se stesso.",
+      "Han bor alene i en lille by, og for første gang i sit liv er han bange for det, der venter ham.",
+      "För första gången i sitt liv är han rädd för det som väntar honom i den lilla staden.",
+      "Mistrz i Małgorzata to powieść o miłości i o diable, który odwiedza Moskwę.",
+      "В час жаркого весеннего заката на Патриарших прудах появилось двое граждан.",
+      "ある朝、グレゴール・ザムザが目を覚ますと、自分が巨大な虫になっていることに気づいた。",
+    ])
+      expect(isEnglish(text), text).toBe(false);
+  });
+});
+
+describe("editionDescription", () => {
+  const edition = (isbn: string, language: string, description?: unknown) => ({
+    isbn_13: [isbn],
+    languages: [{ key: `/languages/${language}` }],
+    ...(description ? { description } : {}),
+  });
+  const portuguese = edition("9788551012239", "por", "Alice Law tem apenas um objetivo: se tornar uma das mentes mais brilhantes da área de magia analítica.");
+  const short = edition("9780008501877", "eng", "Two graduate students must journey to Hell to save the soul of their professor.");
+  const long = edition("9780063021471", "eng", {
+    type: "/type/text",
+    value: "Two graduate students must set aside their rivalry and journey to Hell to save the soul of their professor, perhaps at the cost of their own.",
+  });
+
+  it("takes the English one, never another language's", () => {
+    expect(editionDescription({ entries: [portuguese, edition("9780063021501", "eng"), short] }, "9780063021501")).toBe(short.description);
+    expect(editionDescription({ entries: [portuguese] }, "9788551012239")).toBeNull();
+  });
+
+  it("prefers the reader's own edition, then the fullest", () => {
+    expect(editionDescription({ entries: [short, long] }, "9780008501877")).toBe(short.description);
+    expect(editionDescription({ entries: [short, long] }, null)).toBe((long.description as { value: string }).value);
+  });
+
+  it("goes by the words, not the edition's language: catalogs get that wrong", () => {
+    expect(editionDescription({ entries: [{ ...short, languages: [{ key: "/languages/kor" }] }] }, null)).toBe(short.description);
+  });
+
+  it("reads nothing out of an odd answer", () => {
+    for (const odd of [null, {}, { entries: "no" }, { entries: [null, 3, {}] }]) expect(editionDescription(odd, null)).toBeNull();
   });
 });
 
