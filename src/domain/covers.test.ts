@@ -149,10 +149,10 @@ describe("covers", () => {
       cover_i: 15268853,
       editions: { docs: [{ cover_i: 15258911, language: ["eng"], publisher: ["Penguin"], isbn: ["0593955978", "9780593955970"] }] },
     };
-    expect(searchResultEdition(doc, "eng")).toEqual({ coverId: 15258911, isbn13: "9780593955970", title: null });
+    expect(searchResultEdition(doc, "eng")).toEqual({ coverId: 15258911, isbn13: "9780593955970", title: null, subtitle: null });
     const audio = { cover_i: 1, editions: { docs: [{ cover_i: 2, language: ["eng"], publisher: ["Audible Studios"] }] } };
     expect(searchResultEdition(audio, "eng").coverId).toBe(1);
-    expect(searchResultEdition({ cover_i: 5 }, "eng")).toEqual({ coverId: 5, isbn13: null, title: null });
+    expect(searchResultEdition({ cover_i: 5 }, "eng")).toEqual({ coverId: 5, isbn13: null, title: null, subtitle: null });
   });
 
   it("finds the English title of a translated work", () => {

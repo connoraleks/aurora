@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { PersonName } from "@/components/person-name";
 import { PresenceAvatar } from "@/components/reading-now";
 import type { PersonSummary } from "@/lib/data";
 
@@ -24,10 +25,7 @@ export function PersonRow({
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 pl-10">
       <Link href={`/people/${person.username}`} className="-ml-10 flex max-w-[calc(100%+2.5rem)] min-w-0 flex-auto items-center gap-3 hover:text-accent">
         <PresenceAvatar name={person.display_name} src={person.avatar_url} size="sm" reading={reading} />
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium">{person.display_name}</span>
-          <span className={note ? "truncate text-xs text-ink-muted" : "truncate text-xs text-ink-faint"}>{note ?? `@${person.username}`}</span>
-        </span>
+        <PersonName name={person.display_name} username={person.username} note={note} />
       </Link>
       {children && <span className="flex shrink-0 gap-1">{children}</span>}
     </li>

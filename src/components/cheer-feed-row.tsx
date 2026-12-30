@@ -1,12 +1,11 @@
-import Link from "next/link";
 import { ACHIEVEMENTS } from "@/domain/achievements";
 import { reviewPart } from "@/domain/reviews";
 import { shelfPath } from "@/domain/shelves";
 import { CHEER_EMOJI, cheerNames, cheerPlace, type CheerGroup } from "@/domain/social";
 import type { CheerReceived } from "@/lib/data";
 import { AchievementStamp } from "./achievement-stamp";
-import { BookCover } from "./ui/book-cover";
-import { BookMenu } from "@/components/book-menu";
+import { BookCoverLink } from "./book-links";
+import { FeedLink, FeedRow, FeedTime } from "./feed-row";
 import { firstName } from "@/domain/words";
 
 /**
@@ -32,76 +31,61 @@ export function CheerFeedRow({
   const place = cheerPlace(c);
   return (
     // data-cheer-row: where a cheer notification lands (CheerFocus), lit for a moment.
-    <li
+    <FeedRow
       data-cheer-row
-      className="flex items-start gap-3 py-3 text-sm transition-[background-color,box-shadow] duration-700 data-[lit]:rounded-xl data-[lit]:bg-accent-soft data-[lit]:shadow-[0_0_0_8px_var(--accent-soft)]"
-    >
-      {book ? (
-        <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
-          <Link href={`/books/${book.id}`} className="block" tabIndex={-1} aria-hidden>
-            <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-10" />
-          </Link>
-        </BookMenu>
-      ) : (
-        <span className="grid w-10 shrink-0 place-items-center" aria-hidden>
-          {c.shelf ? <ShelfGlyph /> : <AchievementStamp glyph={achievement?.glyph ?? "✦"} tone="gold" size={32} />}
-        </span>
-      )}
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span>
-          {group.people.length <= 2 ? (
-            group.people.map((p, i) => (
-              <span key={p.id}>
-                {i > 0 && " and "}
-                <Link href={`/people/${p.username}`} className="font-semibold text-ink hover:text-accent">
-                  {firstName(p.display_name)}
-                </Link>
-              </span>
-            ))
-          ) : (
-            <span className="font-semibold text-ink" title={group.people.map((p) => p.display_name).join(", ")}>
-              {cheerNames(group.people.map((p) => firstName(p.display_name)))}
-            </span>
-          )}{" "}
-          <span className="text-ink-muted">cheered your</span>{" "}
-          {book ? (
-            <>
-              <span className="text-ink-muted">{what}</span>{" "}
-              <Link href={subjectHref ?? `/books/${book.id}`} className="font-semibold text-ink hover:text-accent">
-                {book.title}
-              </Link>
-            </>
-          ) : c.shelf ? (
-            <>
-              <span className="text-ink-muted">shelf</span>{" "}
-              <Link href={shelfPath(c.shelf.id)} className="font-semibold text-ink hover:text-accent">
-                {c.shelf.name}
-              </Link>
-            </>
-          ) : achievement ? (
-            <>
-              <Link
-                href={myUsername ? `/people/${myUsername}` : "/stats"}
-                className="font-semibold text-ink hover:text-accent"
-              >
-                {achievement.name}
-              </Link>{" "}
-              <span className="text-ink-muted">stamp</span>
-            </>
-          ) : (
-            <span className="text-ink-muted">reading</span>
-          )}
-        </span>
-        <span className="text-xs text-ink-faint">
-          <span aria-label={group.emojis.map((e) => e).join(", ")}>
-            {group.emojis.map((e) => CHEER_EMOJI[e]).join(" ")}
+      className="transition-[background-color,box-shadow] duration-700 data-[lit]:rounded-xl data-[lit]:bg-accent-soft data-[lit]:shadow-[0_0_0_8px_var(--accent-soft)]"
+      picture={
+        book ? (
+          <BookCoverLink book={book} className="w-10" />
+        ) : (
+          <span className="grid w-10 shrink-0 place-items-center" aria-hidden>
+            {c.shelf ? <ShelfGlyph /> : <AchievementStamp glyph={achievement?.glyph ?? "✦"} tone="gold" size={32} />}
           </span>
-          {place && ` · ${place}`}
-          {" · "}
-          <time dateTime={c.created_at}>{time}</time>
-        </span>
+        )
+      }
+    >
+      <span>
+        {group.people.length <= 2 ? (
+          group.people.map((p, i) => (
+            <span key={p.id}>
+              {i > 0 && " and "}
+              <FeedLink href={`/people/${p.username}`}>{firstName(p.display_name)}</FeedLink>
+            </span>
+          ))
+        ) : (
+          <span className="font-semibold text-ink" title={group.people.map((p) => p.display_name).join(", ")}>
+            {cheerNames(group.people.map((p) => firstName(p.display_name)))}
+          </span>
+        )}{" "}
+        <span className="text-ink-muted">cheered your</span>{" "}
+        {book ? (
+          <>
+            <span className="text-ink-muted">{what}</span>{" "}
+            <FeedLink href={subjectHref ?? `/books/${book.id}`}>{book.title}</FeedLink>
+          </>
+        ) : c.shelf ? (
+          <>
+            <span className="text-ink-muted">shelf</span>{" "}
+            <FeedLink href={shelfPath(c.shelf.id)}>{c.shelf.name}</FeedLink>
+          </>
+        ) : achievement ? (
+          <>
+            <FeedLink href={myUsername ? `/people/${myUsername}` : "/stats"}>{achievement.name}</FeedLink>{" "}
+            <span className="text-ink-muted">stamp</span>
+          </>
+        ) : (
+          <span className="text-ink-muted">reading</span>
+        )}
       </span>
-    </li>
+      <span className="text-xs text-ink-faint">
+        <span aria-label={group.emojis.map((e) => e).join(", ")}>
+          {group.emojis.map((e) => CHEER_EMOJI[e]).join(" ")}
+        </span>
+        {place && ` · ${place}`}
+        {" · "}
+        <FeedTime at={c.created_at} time={time} />
+      </span>
+    </FeedRow>
   );
 }
 
