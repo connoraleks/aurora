@@ -21,7 +21,7 @@ import {
   pickVoteTimeLeft,
   type PickVote,
 } from "@/domain/pick-vote";
-import { shareCardFileName } from "@/domain/share-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 import { loadMyPickVote, loadPickableBooks } from "@/lib/pick-vote";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { closePickVoteAction, deletePickVoteAction } from "./actions";

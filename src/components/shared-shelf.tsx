@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { quickShelveAction } from "@/app/(app)/books/menu-actions";
-import { reorderShelfBooksAction, takeOffShelfAction } from "@/app/(app)/shelf/actions";
+import { putBackOnShelfAction, reorderShelfBooksAction, takeOffShelfAction } from "@/app/(app)/shelf/actions";
 import {
   addShelfToListAction,
   decideSuggestionAction,
@@ -753,13 +753,22 @@ export function OwnShelfBooks({ shelf, filterProfanity, add }: { shelf: SharedSh
     const fd = new FormData();
     fd.set("shelfId", shelf.id);
     fd.set("entryIds", JSON.stringify([entry.entry_id]));
-    const { ok } = await takeOffShelfAction(fd).catch(() => ({ ok: false }));
+    const { ok, was: places } = await takeOffShelfAction(fd).catch(() => ({ ok: false, was: [] }));
     if (ok) {
-      showNote({ text: `${entry.book.title} is off this shelf. It stays in your library.` });
+      showNote({
+        text: `${entry.book.title} is off this shelf. It stays in your library.`,
+        act: places.length > 0 ? { label: "Undo", run: () => putBack(entry, places) } : undefined,
+      });
       return router.refresh();
     }
     setBooks(was);
     showNote({ text: "Couldn't take it off. Try again.", problem: true });
+  }
+
+  async function putBack(entry: ShelfBook, places: Parameters<typeof putBackOnShelfAction>[1]) {
+    const { ok } = await putBackOnShelfAction(shelf.id, places).catch(() => ({ ok: false }));
+    if (!ok) showNote({ text: `Couldn't put ${entry.book.title} back. Try again.`, problem: true });
+    router.refresh();
   }
 
   return (

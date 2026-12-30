@@ -11,7 +11,7 @@ import {
   type FormatShare,
   type ReaderPortrait,
 } from "@/domain/reader-portrait";
-import { shareCardFileName } from "@/domain/share-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 import { cn } from "@/lib/cn";
 
 const eyebrow = "text-page-accent text-xs font-semibold uppercase tracking-wider";

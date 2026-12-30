@@ -164,6 +164,185 @@ struct RankList<Row: View>: View {
     }
 }
 
+// MARK: - Rows of any height
+
+/// Things in order whose rows aren't all as tall: a shelf's books with their notes. Each row puts
+/// its handle where it wants it, and only the handle lifts it, right away. A tap on the handle asks
+/// for the other ways to move (`onTap`); VoiceOver swipes up or down on it. `RankList` is for
+/// short rows with a place of their own beside them.
+struct HandledRows<Item: Identifiable, Row: View>: View where Item.ID == UUID {
+    let items: [Item]
+    /// Names a row for VoiceOver: "Move Dune".
+    let title: (Item) -> String
+    /// From one place to another; 0 is first.
+    let onMove: (Int, Int) -> Void
+    let onTap: (Item) -> Void
+    @ViewBuilder let row: (_ item: Item, _ index: Int, _ handle: RowHandle) -> Row
+
+    private struct Held {
+        let id: UUID
+        let from: Int
+        var at: Int
+        let start: CGFloat
+        /// How far the finger has been from where it came down.
+        var strayed: CGFloat = 0
+    }
+
+    @State private var held: Held?
+    @State private var moved: CGFloat = 0
+    @State private var heights: [UUID: CGFloat] = [:]
+    @State private var edge = EdgeScroll()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                let lifted = held?.id == item.id
+                VStack(spacing: 0) {
+                    row(item, index, handle(item, index))
+                    if index < items.count - 1 { RowDivider().opacity(lifted ? 0 : 1) }
+                }
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { heights[item.id] = $0 }
+                .background {
+                    if lifted {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surfaceRaised)
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.lineStrong))
+                            .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
+                            .padding(.horizontal, -8)
+                    }
+                }
+                .offset(y: lifted ? moved : shift(of: index))
+                .zIndex(lifted ? 1 : 0)
+            }
+        }
+        .onChange(of: items.map(\.id)) {
+            // The list changed under the finger (the page loaded again).
+            if held != nil { letGo() }
+        }
+        .onDisappear { edge.end() }
+    }
+
+    private var tall: [CGFloat] { items.map { heights[$0.id] ?? 0 } }
+
+    /// The others close up behind the held row and make room for it.
+    private func shift(of index: Int) -> CGFloat {
+        guard let held else { return 0 }
+        return RowPlaces.shift(of: index, from: held.from, to: held.at, height: heights[held.id] ?? 0)
+    }
+
+    private func handle(_ item: Item, _ index: Int) -> RowHandle {
+        RowHandle(title: title(item), index: index, count: items.count, onTap: { onTap(item) }, onStep: { to in
+            if items.indices.contains(to) { onMove(index, to) }
+        }, hand: { follow($0, item) })
+    }
+
+    private func follow(_ hand: Hand, _ item: Item) {
+        switch hand {
+        case .lifts(let point, let window):
+            guard held == nil, let from = items.firstIndex(where: { $0.id == item.id }) else { return }
+            edge.begin(at: point, in: window) { keepUp() }
+            moved = 0
+            Haptics.pickUp()
+            Motion.run { held = Held(id: item.id, from: from, at: from, start: point.y) }
+        case .moves(let y):
+            guard held?.id == item.id else { return }
+            edge.finger = y
+            keepUp()
+        case .drops:
+            guard let held, held.id == item.id else { return }
+            Motion.run {
+                if held.at != held.from { onMove(held.from, held.at) }
+                letGo()
+            }
+            if held.at == held.from, held.strayed < 6 { onTap(item) }
+        case .stops:
+            guard held?.id == item.id else { return }
+            Motion.run { letGo() }
+        }
+    }
+
+    /// The row goes where the finger is, and the others make room.
+    private func keepUp() {
+        guard let held else { return }
+        let tall = self.tall
+        let wanted = edge.finger - held.start + edge.scrolled
+        self.held?.strayed = max(held.strayed, abs(wanted))
+        let reach = RowPlaces.reach(from: held.from, heights: tall)
+        // A little past either end, and no farther.
+        moved = min(reach.down + 12, max(-reach.up - 12, wanted))
+        let at = RowPlaces.place(from: held.from, moved: moved, heights: tall)
+        guard at != held.at else { return }
+        Haptics.select()
+        Motion.run { self.held?.at = at }
+    }
+
+    private func letGo() {
+        edge.end()
+        held = nil
+        moved = 0
+    }
+}
+
+/// The handle of a row in `HandledRows`.
+struct RowHandle: View {
+    fileprivate let title: String
+    fileprivate let index: Int
+    fileprivate let count: Int
+    fileprivate let onTap: () -> Void
+    fileprivate let onStep: (Int) -> Void
+    fileprivate let hand: (Hand) -> Void
+
+    var body: some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.body.weight(.medium))
+            .foregroundStyle(Theme.inkMuted)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .modifier(Lifts(after: 0, hand: hand))
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Move \(title)")
+            .accessibilityValue("Place \(index + 1) of \(count)")
+            .accessibilityAdjustableAction { onStep($0 == .increment ? index - 1 : index + 1) }
+            .accessibilityAction { onTap() }
+    }
+}
+
+/// Where a row held over others of any height would go, and how far each of those moves.
+enum RowPlaces {
+    /// Past a neighbor once over half of it.
+    static func place(from: Int, moved: CGFloat, heights: [CGFloat]) -> Int {
+        let step = moved < 0 ? -1 : 1
+        var at = from, left = abs(moved)
+        while heights.indices.contains(at + step), left > heights[at + step] / 2 {
+            at += step
+            left -= heights[at]
+        }
+        return at
+    }
+
+    /// How far the row at `index` moves to make room for one `height` tall on its way between places.
+    static func shift(of index: Int, from: Int, to: Int, height: CGFloat) -> CGFloat {
+        if index > from, index <= to { return -height }
+        if index < from, index >= to { return height }
+        return 0
+    }
+
+    /// How far the row can go to be first, and to be last.
+    static func reach(from: Int, heights: [CGFloat]) -> (up: CGFloat, down: CGFloat) {
+        guard heights.indices.contains(from) else { return (0, 0) }
+        return (heights[..<from].reduce(0, +), heights[(from + 1)...].reduce(0, +))
+    }
+
+    /// How hard a finger near the top (down to -1) or the bottom (up to 1) of what shows scrolls the
+    /// page. Only once it's on its way there: a row can be picked up at the edge.
+    static func pull(finger: CGFloat, from start: CGFloat, top: CGFloat, bottom: CGFloat) -> CGFloat {
+        let near: CGFloat = 90
+        if finger < top + near, finger < start - 4 { return max(-1, (finger - top) / near - 1) }
+        if finger > bottom - near, finger > start + 4 { return min(1, (finger - bottom) / near + 1) }
+        return 0
+    }
+}
+
 // MARK: - Places
 
 /// Which place a view of the list stands in, and whether it's the number or what stands beside it.
@@ -288,20 +467,21 @@ private struct PressAndMove: UIGestureRecognizerRepresentable {
 private final class EdgeScroll: NSObject {
     /// The finger's height in the window.
     var finger: CGFloat = 0
+    /// Where it came down.
+    private var start: CGFloat = 0
     /// How far the page has gone since the row was lifted.
     private(set) var scrolled: CGFloat = 0
     private weak var page: UIScrollView?
     private var clock: CADisplayLink?
     private var onScroll: () -> Void = {}
 
-    /// This close to an edge of what shows of the page.
-    private static let reach: CGFloat = 90
     /// At the very edge, in points a second.
     private static let speed: CGFloat = 700
 
     func begin(at point: CGPoint, in window: UIWindow?, onScroll: @escaping () -> Void) {
         end()
         finger = point.y
+        start = point.y
         scrolled = 0
         var view = window?.hitTest(point, with: nil)
         while let here = view, !(here is UIScrollView) { view = here.superview }
@@ -324,12 +504,11 @@ private final class EdgeScroll: NSObject {
         guard let page else { return end() }
         let inset = page.adjustedContentInset
         let shown = page.convert(page.bounds, to: nil).inset(by: inset)
-        let pull = finger < shown.minY + Self.reach ? (finger - shown.minY - Self.reach) / Self.reach
-            : finger > shown.maxY - Self.reach ? (finger - shown.maxY + Self.reach) / Self.reach : 0
+        let pull = RowPlaces.pull(finger: finger, from: start, top: shown.minY, bottom: shown.maxY)
         guard pull != 0 else { return }
         let top = -inset.top, bottom = max(top, page.contentSize.height + inset.bottom - page.bounds.height)
         let from = page.contentOffset.y
-        let to = min(bottom, max(top, from + min(1, max(-1, pull)) * Self.speed * CGFloat(clock.targetTimestamp - clock.timestamp)))
+        let to = min(bottom, max(top, from + pull * Self.speed * CGFloat(clock.targetTimestamp - clock.timestamp)))
         guard abs(to - from) > 0.1 else { return }
         page.contentOffset.y = to
         scrolled += to - from

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { CardHeader } from "@/components/ui/card";
 import { ShareIcon } from "@/components/ui/menu-icons";
 import { CLUB_SHARE, clubShowingAlt, showingPreview, type ClubShowing } from "@/domain/club-showing";
-import { shareCardFileName } from "@/domain/share-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 
 /**
  * A card's header with "Share" on its right, for what a club is voting on or has up next: a

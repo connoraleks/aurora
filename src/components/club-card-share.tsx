@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { HeaderPictureButton } from "@/components/header-picture";
 import { SharePicturePanel, appLookNow } from "@/components/share-picture";
 import { ButtonLink } from "@/components/ui/button";
-import { CLUB_CARD, clubCardAlt } from "@/domain/club-room";
-import { shareCardFileName } from "@/domain/share-card";
+import { CLUB_CARD, clubCardAlt } from "@/domain/club-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 
 /**
  * "Club card" in the club's room: one picture of the club to share, with its emblem and motto,

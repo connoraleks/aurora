@@ -1,6 +1,7 @@
 import { openSuggestionAction, startReadingAction, wantToReadAction } from "@/app/(app)/shelf/discover/actions";
 import { CardMenu } from "@/components/card-menu";
 import { ExpandableRow } from "@/components/expandable-row";
+import { BookFields } from "@/components/suggestion-fields";
 import { NewDot, SuggestionActions } from "@/components/suggestion-menu";
 import { BookCover } from "@/components/ui/book-cover";
 import { PendingButton } from "@/components/ui/pending-button";
@@ -24,16 +25,6 @@ export function RatingChip({ rating, className }: { rating: OutsideRating; class
         · {formatCount(rating.count)} {source === "friends" ? "friends" : `on ${source}`}
       </span>
     </span>
-  );
-}
-
-function BookFields({ item }: { item: Suggestion }) {
-  return (
-    <>
-      {item.bookId && <input type="hidden" name="bookId" value={item.bookId} />}
-      {item.clubId && <input type="hidden" name="clubId" value={item.clubId} />}
-      <input type="hidden" name="candidate" value={JSON.stringify(item.candidate)} />
-    </>
   );
 }
 

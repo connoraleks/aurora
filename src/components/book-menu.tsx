@@ -13,6 +13,7 @@ import { Forward } from "@/components/ui/menu-icons";
 import { PendingButton } from "@/components/ui/pending-button";
 import { showNote } from "@/components/ui/note";
 import { save } from "@/components/ui/save-form";
+import { linkTo, shareOrCopy } from "@/components/use-share";
 import { useQuickShelve, type QuickList } from "@/components/use-quick-shelve";
 import type { BookCandidate } from "@/domain/book-search";
 import { LENDING_COPY, type LendMenu } from "@/domain/lending";
@@ -130,14 +131,9 @@ export function BookMenu({
   }
 
   async function share(close: () => void) {
-    const url = `${window.location.origin}/books/${bookId}`;
-    if (navigator.share) {
-      await navigator.share({ title, url }).catch(() => {});
-      close();
-    } else {
-      await navigator.clipboard?.writeText(url).catch(() => {});
-      setCopied(true);
-    }
+    const how = await shareOrCopy({ title, url: linkTo(`/books/${bookId}`) }).catch(() => "copied");
+    if (how === "copied") setCopied(true);
+    else close();
   }
 
   function named() {

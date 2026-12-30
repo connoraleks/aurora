@@ -7,7 +7,7 @@ import { MorphCover } from "@/components/cover-morph";
 import { Avatar } from "@/components/ui/avatar";
 import { LitBook } from "@/components/ui/book-cover";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
-import { SHARED_SHOWN, sharedEmpty, sharedLine, sharedReaders, type SharedBook } from "@/domain/club-room";
+import { SHARED_SHOWN, sharedEmpty, sharedLine, sharedReaders, type SharedBook } from "@/domain/club-shared-books";
 import { formatCount } from "@/domain/words";
 
 export interface SharedReader {

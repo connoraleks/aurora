@@ -138,7 +138,7 @@ struct SharedShelfView: View {
 
 /// One book on a shelf's page, wherever the shelf shows: its number on a numbered shelf, the
 /// cover, title, author, the owner's note and who suggested it. `trailing` is what stands at
-/// its right edge (your mark, Add, the owner's Move menu); `under` goes below the note (the
+/// its right edge (your mark, Add, the owner's handle); `under` goes below the note (the
 /// owner's Edit). Same as ShelfBookRow on the website.
 struct ShelfBookRow<Under: View, Trailing: View>: View {
     let entry: SharedShelf.Book
@@ -1245,8 +1245,9 @@ private struct ShelfSuggestionsCard: View {
     }
 }
 
-/// Your shelf's books in your order, each with its note. A book's Move menu moves it up, down,
-/// to the top or to the end, and takes it off; the numbers follow the order.
+/// Your shelf's books in your order, each with its note. A book's handle drags it to another
+/// place; a tap on it offers up, down, the top and the end, and takes the book off. The numbers
+/// follow the order.
 private struct OwnShelfBooksCard: View {
     let api: AuroraAPI
     @Binding var shelf: SharedShelf
@@ -1254,9 +1255,10 @@ private struct OwnShelfBooksCard: View {
     let reload: () async -> Void
 
     @Environment(ShelfModel.self) private var library
-    @Environment(BookActions.self) private var notes: BookActions?
     /// The book whose note is being typed.
     @State private var editing: UUID?
+    /// The book whose handle was tapped.
+    @State private var choosing: UUID?
     @State private var adding: ShelfCollection?
     @State private var error: String?
 
@@ -1265,11 +1267,8 @@ private struct OwnShelfBooksCard: View {
             if shelf.books.isEmpty {
                 Text("No books on this shelf yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
             } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(shelf.books.enumerated()), id: \.element.id) { index, entry in
-                        row(entry, at: index)
-                        if index < shelf.books.count - 1 { RowDivider() }
-                    }
+                HandledRows(items: shelf.books, title: { $0.book.title }, onMove: { move($0, to: $1) }, onTap: { choosing = $0.id }) { entry, index, handle in
+                    row(entry, at: index, handle: handle)
                 }
             }
             RowDivider()
@@ -1284,7 +1283,7 @@ private struct OwnShelfBooksCard: View {
         .errorAlert($error)
     }
 
-    private func row(_ entry: SharedShelf.Book, at index: Int) -> some View {
+    private func row(_ entry: SharedShelf.Book, at index: Int, handle: RowHandle) -> some View {
         ShelfBookRow(entry: entry, number: shelf.numbered ? index + 1 : nil, filterProfanity: filterProfanity, under: {
             if editing == entry.id, let entryId = entry.entryId {
                 ShelfNoteEditor(api: api, shelfId: shelf.id, entryId: entryId, title: entry.book.title, note: entry.note ?? "") { saved in
@@ -1302,27 +1301,24 @@ private struct OwnShelfBooksCard: View {
                 .accessibilityLabel(entry.note?.isEmpty == false ? "Edit the note on \(entry.book.title)" : "Add a note on \(entry.book.title)")
             }
         }, trailing: {
-            moveMenu(entry, at: index)
+            handle
+                .confirmationDialog(
+                    entry.book.title,
+                    isPresented: Binding(get: { choosing == entry.id }, set: { if !$0, choosing == entry.id { choosing = nil } }),
+                    titleVisibility: .visible
+                ) { choices(entry, at: index) }
         })
     }
 
-    private func moveMenu(_ entry: SharedShelf.Book, at index: Int) -> some View {
+    /// The other ways to move a book, and off the shelf: what a tap on its handle asks.
+    @ViewBuilder private func choices(_ entry: SharedShelf.Book, at index: Int) -> some View {
         let can = ShelfWords.moves(from: index, count: shelf.books.count)
         let last = shelf.books.count - 1
-        return Menu {
-            if can.up { Button("Move up", systemImage: "arrow.up") { move(index, to: index - 1) } }
-            if can.down { Button("Move down", systemImage: "arrow.down") { move(index, to: index + 1) } }
-            if can.up { Button("Move to the top", systemImage: "arrow.up.to.line") { move(index, to: 0) } }
-            if can.down { Button("Move to the end", systemImage: "arrow.down.to.line") { move(index, to: last) } }
-            Button("Take off this shelf", systemImage: "minus.circle", role: .destructive) { takeOff(entry) }
-        } label: {
-            Image(systemName: "line.3.horizontal")
-                .foregroundStyle(Theme.inkFaint)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .menuOrder(.fixed)
-        .accessibilityLabel("Move \(entry.book.title)")
+        if can.up { Button("Move up") { move(index, to: index - 1) } }
+        if can.down { Button("Move down") { move(index, to: index + 1) } }
+        if can.up { Button("Move to the top") { move(index, to: 0) } }
+        if can.down { Button("Move to the end") { move(index, to: last) } }
+        Button("Take off this shelf", role: .destructive) { takeOff(entry) }
     }
 
     // MARK: Doing
@@ -1358,9 +1354,15 @@ private struct OwnShelfBooksCard: View {
         let id = shelf.id
         Motion.run { shelf.books = was.filter { $0.id != entry.id } }
         Task {
-            let ok = await performed($error) { try await api.setOnCollection(id, entryId: entryId, on: false) }
+            var place: [AuroraAPI.ShelfPlace] = []
+            let ok = await performed($error) { place = try await api.takeOff(id, entryId: entryId) }
             if ok {
-                notes?.show("\(entry.book.title) is off this shelf. It stays in your library.")
+                let had = place
+                ShelfUndo.shared.show("\(entry.book.title) is off this shelf. It stays in your library.") {
+                    try await api.putBack(had, on: id)
+                    await library.reloadCollections()
+                    await reload()
+                }
             } else {
                 shelf.books = was
             }

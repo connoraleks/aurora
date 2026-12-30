@@ -17,7 +17,7 @@ import type { RacePerson } from "@/components/race-line";
 import { MoreLikeBook } from "@/components/more-like-book";
 import { ShareBookMenu } from "@/components/share-book-menu";
 import { SharePictureButton } from "@/components/share-picture";
-import { shareCardFileName } from "@/domain/share-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";

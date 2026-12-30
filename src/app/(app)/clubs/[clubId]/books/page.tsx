@@ -22,7 +22,7 @@ import { describeInMyFormat } from "@/domain/chapters";
 import { sharesOn } from "@/domain/club-showing";
 import { readingSince } from "@/domain/club-hub";
 import { describeProgress } from "@/domain/progress";
-import { shareCardFileName } from "@/domain/share-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 import { dayKey } from "@/domain/stats";
 import { getClubShowing } from "@/lib/club-showing";
 import { getClubQuests } from "@/lib/competition";

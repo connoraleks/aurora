@@ -154,6 +154,7 @@ struct DuoTabRail: View {
 
     private func button(_ item: Item, index: Int, height: CGFloat) -> some View {
         let selected = selection == item.tab
+        let mark = AppThemeStore.shared.tabMark
         return Button {
             if selected { onReselect(item.tab) } else { selection = item.tab }
         } label: {
@@ -180,11 +181,12 @@ struct DuoTabRail: View {
                         .minimumScaleFactor(slim ? 0.8 : 0.7)
                 }
             }
-            .foregroundStyle(selected ? Theme.accent : Theme.ink)
+            .foregroundStyle(selected ? mark.ink : Theme.ink)
             .frame(maxWidth: .infinity, minHeight: height)
             .background {
                 if selected {
-                    Capsule().fill(Theme.accent.opacity(0.18))
+                    Capsule().fill(mark.fill)
+                        .overlay(Capsule().strokeBorder(mark.ring, lineWidth: 1.5))
                         // With no padding left in the rail, the first and last tab's
                         // highlight would stick out past its round ends.
                         .padding(slim && fit.padding == 0 ? 5 : 0)
@@ -235,13 +237,14 @@ struct DuoSearchButton: View {
     @Environment(\.iconMetrics) private var metrics
 
     var body: some View {
+        let mark = AppThemeStore.shared.tabMark
         Button(action: action) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: metrics.railIcon, weight: .semibold))
-                .foregroundStyle(selected ? Theme.accent : Theme.ink)
+                .foregroundStyle(selected ? mark.ink : Theme.ink)
                 .frame(width: side, height: side)
                 .background {
-                    if selected { Circle().fill(Theme.accent.opacity(0.18)) }
+                    if selected { Circle().fill(mark.fill).overlay(Circle().strokeBorder(mark.ring, lineWidth: 1.5)) }
                 }
                 .contentShape(Circle())
         }

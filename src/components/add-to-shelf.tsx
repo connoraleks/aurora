@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/field";
 import { themeRoot } from "@/components/ui/theme-root";
 import { useCatalogSearch } from "@/components/use-catalog-search";
 import { libraryPicks, type ShelfPick } from "@/domain/add-to-shelf";
-import { knownLabel, type BookCandidate } from "@/domain/book-search";
+import { candidateKey, knownLabel, type BookCandidate } from "@/domain/book-search";
 import { bookKey, LIBRARY_STATUS_LABELS, MIN_QUERY, withoutShown } from "@/domain/search";
 import { DIDNT_SAVE } from "@/domain/shelve";
 import { useNoResultsSignal } from "@/lib/usage-client";
@@ -40,8 +40,6 @@ export function AddToShelfButton({ shelf }: { shelf: OpenShelf }) {
     </>
   );
 }
-
-const keyOf = (b: BookCandidate) => `${b.openLibraryId ?? b.googleBooksId ?? ""}-${b.isbn13 ?? b.title}`;
 
 /** Your library, loaded once this opens. `null` until it's here. */
 function useLibrary() {
@@ -101,7 +99,7 @@ function AddToShelfDialog({ shelf, onClose }: { shelf: OpenShelf; onClose: () =>
   };
 
   const addNew = async (book: BookCandidate) => {
-    const key = keyOf(book);
+    const key = candidateKey(book);
     setError(null);
     setAdding((s) => new Set(s).add(key));
     const fd = new FormData();
@@ -165,7 +163,7 @@ function AddToShelfDialog({ shelf, onClose }: { shelf: OpenShelf; onClose: () =>
         {others.length > 0 && (
           <Group title="More books">
             {others.map((book) => {
-              const key = keyOf(book);
+              const key = candidateKey(book);
               const entryId = made.get(key);
               return (
                 <Row

@@ -1,6 +1,6 @@
 import { pickVoteCard } from "@/domain/pick-vote";
+import { linkPicture } from "@/lib/link-picture";
 import { getPickVote } from "@/lib/pick-vote";
-import { renderShareCard } from "@/lib/share-card";
 
 /**
  * GET /pick/<code>/picture → image/png: the books up for a vote, for the preview a chat shows
@@ -10,12 +10,5 @@ import { renderShareCard } from "@/lib/share-card";
 export async function GET(_request: Request, { params }: RouteContext<"/pick/[code]/picture">) {
   const vote = await getPickVote((await params).code);
   const data = vote && pickVoteCard(vote, vote.name);
-  if (!data) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
-  try {
-    const image = await renderShareCard({ kind: "pick_vote", data }, "square", "night");
-    const png = await image.arrayBuffer();
-    return new Response(png, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=0, s-maxage=600" } });
-  } catch {
-    return new Response("The picture couldn't be drawn.", { status: 500, headers: { "Cache-Control": "no-store" } });
-  }
+  return linkPicture(data ? { kind: "pick_vote", data } : null);
 }

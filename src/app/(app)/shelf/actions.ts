@@ -192,12 +192,40 @@ export async function addBooksToShelfAction(formData: FormData): Promise<{ ok: b
   return { ok: !error };
 }
 
-/** Take books off one of your shelves. They stay in your library. */
-export async function takeOffShelfAction(formData: FormData): Promise<{ ok: boolean }> {
+/** A book's place on a shelf: where it stood, your note on it and the friend who suggested it. */
+const shelfPlace = z.object({
+  user_book_id: z.uuid(),
+  note: z.string().nullable(),
+  suggested_by: z.uuid().nullable(),
+  position: z.number().int(),
+  added_at: z.string(),
+});
+type ShelfPlace = z.infer<typeof shelfPlace>;
+
+/** Take books off one of your shelves. They stay in your library. Answers with their places, for Undo. */
+export async function takeOffShelfAction(formData: FormData): Promise<{ ok: boolean; was: ShelfPlace[] }> {
   const entryIds = ids(formData);
   const shelfId = z.uuid().parse(formData.get("shelfId"));
   const supabase = await createClient();
-  const { error } = await supabase.from("collection_books").delete().eq("collection_id", shelfId).in("user_book_id", entryIds);
+  const { data, error } = await supabase
+    .from("collection_books")
+    .delete()
+    .eq("collection_id", shelfId)
+    .in("user_book_id", entryIds)
+    .select("user_book_id, note, suggested_by, position, added_at")
+    .returns<ShelfPlace[]>();
+  refresh();
+  return { ok: !error, was: data ?? [] };
+}
+
+/** Undo for takeOffShelfAction: the books go back where they stood, with their notes. */
+export async function putBackOnShelfAction(shelfId: string, places: ShelfPlace[]): Promise<{ ok: boolean }> {
+  const id = z.uuid().parse(shelfId);
+  const rows = z.array(shelfPlace).min(1).parse(places);
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("collection_books")
+    .upsert(rows.map((row) => ({ collection_id: id, ...row })), { ignoreDuplicates: true });
   refresh();
   return { ok: !error };
 }
