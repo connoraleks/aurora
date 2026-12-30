@@ -169,34 +169,25 @@ struct FavoriteBookSheet: View {
     let library: [SpaceBook]
     @Binding var books: [SpaceBook]
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
-    @State private var found: [BookCandidate] = []
-    @State private var state: Search = .idle
+    @State private var finder = BookFinder()
     @State private var adding: BookCandidate?
     @State private var error: String?
 
-    private enum Search { case idle, searching, done, failed }
-
-    private var words: String { query.trimmingCharacters(in: .whitespaces) }
-
-    private var mine: [SpaceBook] {
-        guard !words.isEmpty else { return library }
-        return library.filter { book in
-            book.title.localizedCaseInsensitiveContains(words) || book.authors.contains { $0.localizedCaseInsensitiveContains(words) }
-        }
-    }
+    private var mine: [SpaceBook] { SearchMatch.own(query, in: library) }
 
     var body: some View {
         let mine = self.mine
-        let others = words.count < 2 ? [] : found.filter { c in !mine.contains { FavoritePicks.same($0, c) } }
+        let typed = BookFinder.isTyped(query)
+        let others = typed ? finder.books.filter { c in !mine.contains { FavoritePicks.same($0, c) } } : []
         NavigationStack {
             List {
                 Group {
                     if !mine.isEmpty {
-                        Section("Your Library") {
+                        Section("In your library") {
                             ForEach(mine) { book in
-                                row(book.title, book.authors, book.coverUrl, picked: books.contains { $0.id == book.id }, busy: false) { toggle(book) }
+                                let on = books.contains { $0.id == book.id }
+                                PickRow(book, action: word(on), label: label(book.title, on), on: on) { toggle(book) }
                             }
                         }
                     }
@@ -204,18 +195,21 @@ struct FavoriteBookSheet: View {
                         Section {
                             ForEach(others) { candidate in
                                 let picked = books.first { FavoritePicks.same($0, candidate) }
-                                row(candidate.title, candidate.authors, candidate.coverUrl, picked: picked != nil, busy: adding == candidate) {
+                                let on = picked != nil
+                                PickRow(candidate, action: word(on), label: label(candidate.title, on), on: on, busy: adding == candidate) {
                                     if let picked { toggle(picked) } else { add(candidate) }
                                 }
                             }
                         } header: {
                             Text(mine.isEmpty ? "Books" : "More books")
                         } footer: {
-                            if others.contains(where: { $0.googleBooksId != nil }) { Text("Some results powered by Google.") }
+                            GoogleBooksCredit(books: others)
                         }
                     }
-                    if let message = self.message(empty: mine.isEmpty && others.isEmpty) {
-                        Text(message).foregroundStyle(Theme.inkMuted)
+                    if typed {
+                        FinderSays(state: finder.state, found: others.count, listed: mine.count + others.count)
+                    } else if mine.isEmpty {
+                        FinderNote("Type a title or an author to find your favorites.")
                     }
                 }
                 .themedRows()
@@ -229,46 +223,14 @@ struct FavoriteBookSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(.trailing)
         }
-        .task(id: query) { await search() }
+        .task(id: query) { await finder.look(for: query, ask: api.searchBooks) }
         .errorAlert($error)
         .sheetClose("Close")
     }
 
-    private func message(empty: Bool) -> String? {
-        guard words.count >= 2 else { return empty ? "Type a title or an author to find your favorites." : nil }
-        switch state {
-        case .failed: return "Search isn't responding. Try again in a moment."
-        case .done: return empty ? "No matches. Try fewer words." : nil
-        case .idle, .searching: return found.isEmpty ? "Searching\u{2026}" : nil
-        }
-    }
+    private func word(_ on: Bool) -> String { on ? "Added" : "Add" }
 
-    private func row(_ title: String, _ authors: [String], _ cover: String?, picked: Bool, busy: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                BookCoverView(title: title, author: authors.first, url: cover.flatMap(URL.init(string:)), width: 36)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(Theme.ink).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                    if !authors.isEmpty {
-                        Text(authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                    }
-                }
-                Spacer(minLength: 0)
-                if busy {
-                    ProgressView()
-                } else {
-                    Image(systemName: picked ? "checkmark.circle.fill" : "plus.circle")
-                        .font(.title3)
-                        .foregroundStyle(picked ? Theme.accent : Theme.inkMuted)
-                        .swapsSymbol(picked)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .disabled(adding != nil)
-        .accessibilityAddTraits(picked ? .isSelected : [])
-    }
+    private func label(_ title: String, _ on: Bool) -> String { on ? "Added. Take \(title) off your favorites" : "Add \(title)" }
 
     private func toggle(_ book: SpaceBook) {
         if books.contains(where: { $0.id == book.id }) {
@@ -285,32 +247,11 @@ struct FavoriteBookSheet: View {
     }
 
     private func add(_ candidate: BookCandidate) {
+        guard adding == nil else { return }
         adding = candidate
         Task {
             await perform($error) { pick(try await api.favoriteBook(candidate)) }
             adding = nil
-        }
-    }
-
-    private func search() async {
-        guard words.count >= 2 else {
-            found = []
-            state = .idle
-            return
-        }
-        state = .searching
-        try? await Task.sleep(for: .milliseconds(250))
-        guard !Task.isCancelled else { return }
-        do {
-            let answer = try await api.searchBooks(words)
-            guard !Task.isCancelled else { return }
-            found = answer
-            state = .done
-        } catch {
-            // Typing on cancels the request in flight; that isn't a failure.
-            guard !Task.isCancelled else { return }
-            found = []
-            state = .failed
         }
     }
 }

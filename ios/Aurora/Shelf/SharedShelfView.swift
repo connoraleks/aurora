@@ -590,8 +590,7 @@ struct SuggestBookSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
-    @State private var found: [BookCandidate] = []
-    @State private var state = SearchState.idle
+    @State private var finder = BookFinder()
     @State private var book: BookCandidate?
     @State private var note = ""
     @State private var sending = false
@@ -599,12 +598,9 @@ struct SuggestBookSheet: View {
     @FocusState private var searching: Bool
     @FocusState private var writing: Bool
 
-    private enum SearchState { case idle, loading, done, failed }
     private static let resultsShown = 8
 
     private var owner: String { Words.firstName(shelf.owner.displayName) }
-    private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var typed: Bool { trimmed.count >= SearchMatch.minQuery }
 
     var body: some View {
         NavigationStack {
@@ -619,7 +615,7 @@ struct SuggestBookSheet: View {
                     if let book {
                         picked(book)
                     } else {
-                        searchField
+                        SearchField(prompt: "Title, author or ISBN", text: $query, label: "Search for a book to suggest", focus: $searching)
                         results
                     }
                 }
@@ -631,9 +627,10 @@ struct SuggestBookSheet: View {
             .navigationTitle("Suggest a book")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(.trailing)
-            .task(id: trimmed) { await search() }
+            .task(id: query) { await finder.look(for: query, ask: api.searchBooks) }
             .onAppear { searching = true }
             .usageScreen("Find a book")
+            .usageNoResults(.book, when: finder.state == .done && finder.books.isEmpty)
         }
         .sheetClose("Cancel", unsaved: TypedText.changed(note))
         .errorAlert($error)
@@ -641,72 +638,31 @@ struct SuggestBookSheet: View {
 
     // MARK: Pieces
 
-    private var searchField: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint).accessibilityHidden(true)
-            TextField("Title, author or ISBN", text: $query)
-                .focused($searching)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .accessibilityLabel("Search for a book to suggest")
-            ClearSearchButton(text: $query)
-        }
-        .glassField()
-    }
-
     @ViewBuilder private var results: some View {
-        let shown = Array(found.prefix(Self.resultsShown))
-        if typed, !shown.isEmpty {
-            BookPageCard(title: "Books") {
-                DividedRows(shown) { candidate in
-                    HStack(spacing: 12) {
-                        bookLine(candidate, detail: candidate.publishedYear.map(String.init))
-                        Button("Pick") { pick(candidate) }
-                            .buttonStyle(.smallPill)
-                            .fixedSize()
-                            .accessibilityLabel("Pick \(candidate.title)")
+        if BookFinder.isTyped(query) {
+            let shown = Array(finder.books.prefix(Self.resultsShown))
+            if !shown.isEmpty {
+                BookPageCard(title: "Books") {
+                    DividedRows(shown) { candidate in
+                        PickRow(candidate, action: "Pick") { pick(candidate) }
                     }
-                    .padding(.vertical, 8)
+                    GoogleBooksCredit(books: shown)
                 }
-                GoogleBooksCredit(books: shown)
             }
-        }
-        if !typed {
-            hint("Search for the book you have in mind.")
+            FinderSays(state: finder.state, found: shown.count)
         } else {
-            switch state {
-            case .idle, .loading: if shown.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12) }
-            case .failed: hint("Book search isn't responding. Try again in a moment.")
-            case .done: if shown.isEmpty { hint("No books match. Try fewer words.") }
-            }
+            FinderNote("Search for the book you have in mind.")
         }
-    }
-
-    private func bookLine(_ candidate: BookCandidate, detail: String?) -> some View {
-        HStack(spacing: 12) {
-            BookCoverView(title: candidate.title, author: candidate.authors.first, url: candidate.coverUrl.flatMap(URL.init(string:)), width: 40)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(candidate.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                let facts = [candidate.authors.joined(separator: ", "), detail].compactMap { $0 }.filter { !$0.isEmpty }
-                if !facts.isEmpty {
-                    Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
-                }
-            }
-            .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func hint(_ text: String) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
     }
 
     /// The book chosen, why it belongs, and Send.
     private func picked(_ candidate: BookCandidate) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                bookLine(candidate, detail: nil)
+                ResultText(title: candidate.title, line: candidate.authors.joined(separator: ", "), width: PickRow.cover) {
+                    BookCoverView(title: candidate.title, author: candidate.authors.first, url: candidate.coverUrl.flatMap(URL.init(string:)), width: PickRow.cover)
+                }
+                .accessibilityElement(children: .combine)
                 RowAction(title: "Change") {
                     Motion.run { book = nil }
                     searching = true
@@ -757,29 +713,6 @@ struct SuggestBookSheet: View {
             Haptics.success()
             sent()
             dismiss()
-        }
-    }
-
-    private func search() async {
-        let q = trimmed
-        guard typed else {
-            found = []
-            state = .idle
-            return
-        }
-        state = .loading
-        try? await Task.sleep(for: .milliseconds(300))
-        if Task.isCancelled { return }
-        // The quick half of the results first, as in Add a book.
-        if let quick = try? await api.searchBooks(q, suggest: true), !Task.isCancelled, !quick.isEmpty { found = quick }
-        if Task.isCancelled { return }
-        do {
-            let all = try await api.searchBooks(q)
-            if Task.isCancelled { return }
-            found = all
-            state = .done
-        } catch {
-            if !Task.isCancelled { state = .failed }
         }
     }
 }
@@ -1078,7 +1011,7 @@ struct SendShelfSheet: View {
                         EmptyNote("You have no friends here yet", detail: "Find people in Friends, then send them this shelf.")
                             .glassPanel()
                     } else {
-                        searchField
+                        SearchField(prompt: "Search your friends", text: $query)
                         list
                     }
                 }
@@ -1094,18 +1027,6 @@ struct SendShelfSheet: View {
         }
         .sheetClose("Close")
         .errorAlert($error)
-    }
-
-    private var searchField: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint).accessibilityHidden(true)
-            TextField("Search your friends", text: $query)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .accessibilityLabel("Search your friends")
-            ClearSearchButton(text: $query)
-        }
-        .glassField()
     }
 
     @ViewBuilder private var list: some View {

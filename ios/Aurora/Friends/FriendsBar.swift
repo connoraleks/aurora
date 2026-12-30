@@ -188,7 +188,7 @@ struct FriendsListSheet: View {
         PageStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    searchField
+                    SearchField(prompt: "Search friends or find people", text: $query, focus: $searchFocused)
                     if isSearching {
                         searchResults
                     } else {
@@ -221,21 +221,6 @@ struct FriendsListSheet: View {
     }
 
     // MARK: Search
-
-    private var searchField: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
-                // Leaves the field the room at accessibility sizes.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            TextField("Search friends or find people", text: $query)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .focused($searchFocused)
-            ClearSearchButton(text: $query)
-        }
-        .glassField()
-    }
 
     private var friendMatches: [FriendLink] {
         FriendStatus.match(FriendStatus.order(overview.friends, by: statuses), query: query)

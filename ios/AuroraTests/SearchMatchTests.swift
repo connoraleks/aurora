@@ -62,6 +62,20 @@ final class SearchMatchTests: XCTestCase {
         XCTAssertTrue(SearchMatch.clubs("zzz", in: clubs).isEmpty)
     }
 
+    /// The same cases as searchSays in src/domain/search.test.ts.
+    func testWhatASearchForABookSays() {
+        XCTAssertEqual(SearchMatch.says(.idle, found: 0), "Searching…")
+        XCTAssertEqual(SearchMatch.says(.loading, found: 0), "Searching…")
+        XCTAssertEqual(SearchMatch.says(.loading, found: 0, listed: 3), "Searching…")
+        XCTAssertEqual(SearchMatch.says(.loading, found: 2), "")
+        XCTAssertEqual(SearchMatch.says(.done, found: 0), "No books match. Try fewer words.")
+        XCTAssertEqual(SearchMatch.says(.done, found: 0, listed: 1), "")
+        XCTAssertEqual(SearchMatch.says(.done, found: 4), "")
+        XCTAssertEqual(SearchMatch.says(.failed, found: 0), "Book search isn't responding. Try again in a moment.")
+        XCTAssertEqual(SearchMatch.says(.failed, found: 5), "Book search isn't responding. Try again in a moment.")
+        XCTAssertEqual(SearchMatch.says(.done, found: 0, orElse: "add it by hand below"), "No books match. Try fewer words, or add it by hand below.")
+    }
+
     func testRememberPutsNewestFirstWithoutRepeats() {
         let list = ["dune", "piranesi"]
         XCTAssertEqual(SearchMatch.remember(" Piranesi ", in: list), ["Piranesi", "dune"])

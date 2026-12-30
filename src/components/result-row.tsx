@@ -22,11 +22,11 @@ export function ResultList({ children, ...props }: { children: ReactNode; "aria-
   );
 }
 
-/** The inside of a row: its picture, title and line. `note` is a word about you: "Added to Want to read". */
-export function ResultText({ lead, title, line, note }: { lead: ReactNode; title: string; line?: string; note?: string | null }) {
+/** The inside of a row: its picture, title and line. `note` is a word about you: "Added to Want to read". `small` is for a list to pick from, where more rows should fit. */
+export function ResultText({ lead, title, line, note, small = false }: { lead: ReactNode; title: string; line?: string; note?: string | null; small?: boolean }) {
   return (
     <>
-      <span className="flex w-12 shrink-0 justify-center">{lead}</span>
+      <span className={cn("flex shrink-0 justify-center", small ? "w-10" : "w-12")}>{lead}</span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="line-clamp-2 leading-snug font-medium">{title}</span>
         {line && <span className="line-clamp-2 text-sm leading-snug text-ink-muted">{line}</span>}

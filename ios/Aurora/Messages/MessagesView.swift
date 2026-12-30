@@ -127,7 +127,7 @@ struct MessagesView: View {
                 LoadingPanels(heights: [240])
             }
         } else {
-            ChatSearchField(prompt: "Search friends and clubs", text: Bindable(data).query)
+            SearchField(prompt: "Search friends and clubs", text: Bindable(data).query)
             if let problem = data.problem { failure(problem) }
             if data.conversations.isEmpty {
                 BookPageCard(title: "Nobody by that name") {
@@ -274,26 +274,6 @@ struct CountBadge: View {
     }
 }
 
-/// The search box on the Messages list and in its friend picker.
-struct ChatSearchField: View {
-    let prompt: String
-    @Binding var text: String
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .accessibilityHidden(true)
-            TextField(prompt, text: $text)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-            ClearSearchButton(text: $text)
-        }
-        .glassField()
-    }
-}
-
 /// "New message": picks the friend to write to.
 struct NewMessageSheet: View {
     let api: AuroraAPI
@@ -340,7 +320,7 @@ struct NewMessageSheet: View {
                     .buttonStyle(.pill)
                 }
             } else {
-                ChatSearchField(prompt: "Search your friends", text: $query)
+                SearchField(prompt: "Search your friends", text: $query)
                 if shown.isEmpty {
                     Text("None of your friends match that.").font(.subheadline).foregroundStyle(Theme.inkMuted)
                 } else {

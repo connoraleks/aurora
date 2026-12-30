@@ -252,17 +252,15 @@ struct ShelfGoalSheet: View {
 
     private var booksSection: some View {
         let choices = self.choices
-        let needle = query.trimmingCharacters(in: .whitespaces)
-        let found = needle.isEmpty ? choices : choices.filter { entry in
-            ([entry.book.title] + entry.book.authors).contains { $0.localizedCaseInsensitiveContains(needle) }
-        }
+        let typed = !BookFinder.trimmed(query).isEmpty
+        let found = typed ? choices.filter { SearchMatch.score(query, title: $0.book.title, others: $0.book.authors) > 0 } : choices
         return Section {
             if choices.count > Self.searchFrom {
-                TextField("Search your library", text: $query).autocorrectionDisabled()
+                SearchField(prompt: "Search your library", text: $query, boxed: false)
             }
             ForEach(found) { choice($0) }
             if found.isEmpty {
-                Text(needle.isEmpty ? "Add books to Want to read and they show up here." : "No matches in your library.")
+                Text(typed ? SearchMatch.says(.done, found: 0) : "Add books to Want to read and they show up here.")
                     .foregroundStyle(Theme.inkMuted)
             }
         } header: {

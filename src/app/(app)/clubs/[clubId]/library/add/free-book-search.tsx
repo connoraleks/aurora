@@ -1,12 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { BookBox, PickList, PickRow } from "@/components/find-book";
 import { Alert } from "@/components/ui/alert";
-import { BookCover } from "@/components/ui/book-cover";
-import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
-import { ErrorText } from "@/components/ui/error-text";
-import { Field, Input } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { useCatalogSearch } from "@/components/use-catalog-search";
 import { editionsText, LIBRARY_ADD_ERRORS, type FreeBook } from "@/domain/club-library";
 import { useNoResultsSignal } from "@/lib/usage-client";
@@ -28,7 +26,7 @@ export function FreeBookSearch({ clubId, suggestions }: { clubId: string; sugges
   return (
     <div className="flex flex-col gap-6">
       <Field label="Title or author">
-        {(props) => <Input {...props} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Sherlock Holmes, Jane Austen…" />}
+        {(props) => <BookBox {...props} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Sherlock Holmes, Jane Austen…" />}
       </Field>
       <div aria-live="polite" className="flex flex-col gap-3">
         {searching && status === "loading" && <p className="text-sm text-ink-muted">Searching…</p>}
@@ -38,7 +36,7 @@ export function FreeBookSearch({ clubId, suggestions }: { clubId: string; sugges
           <Card>
             <CardBody className="flex flex-col gap-1">
               {!searching && <h2 className="font-display text-lg font-semibold">Try one of these</h2>}
-              <ul className="flex flex-col divide-y divide-line">
+              <PickList>
                 {books.map((book) => (
                   <FreeBookRow
                     key={keyOf(book)}
@@ -48,7 +46,7 @@ export function FreeBookSearch({ clubId, suggestions }: { clubId: string; sugges
                     onAdded={() => setAdded((before) => new Set(before).add(keyOf(book)))}
                   />
                 ))}
-              </ul>
+              </PickList>
             </CardBody>
           </Card>
         )}
@@ -70,23 +68,13 @@ function FreeBookRow({ clubId, book, inLibrary, onAdded }: { clubId: string; boo
       else onAdded();
     });
   return (
-    <li className="flex flex-col gap-2 py-3">
-      <div className="flex items-center gap-4">
-        <BookCover title={book.title} authors={book.authors} src={book.coverUrl} className="w-11 shrink-0" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="font-semibold text-ink">{book.title}</span>
-          <span className="text-sm text-ink-muted">{book.authors.join(", ")}</span>
-          <span className="text-xs text-ink-faint">{editionsText(book)}</span>
-        </div>
-        {inLibrary ? (
-          <span className="shrink-0 text-sm text-ink-muted">In the library</span>
-        ) : (
-          <Button size="sm" variant="secondary" onClick={add} disabled={pending} aria-label={`Add ${book.title}`}>
-            {pending ? "Adding…" : "Add"}
-          </Button>
-        )}
-      </div>
-      {problem && <ErrorText>{problem}</ErrorText>}
-    </li>
+    <PickRow
+      book={{ title: book.title, authors: book.authors, cover: book.coverUrl }}
+      line={[book.authors.join(", "), editionsText(book)].filter(Boolean).join(" · ")}
+      action={inLibrary ? "In the library" : "Add"}
+      busy={pending}
+      problem={problem}
+      onPick={inLibrary ? undefined : add}
+    />
   );
 }

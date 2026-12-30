@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { BookCover } from "@/components/ui/book-cover";
-import { Input } from "@/components/ui/field";
+import { BookBox, PickList, PickRow } from "@/components/find-book";
 import type { SpaceBook } from "@/domain/profile-space";
+import { bestMatches, matchScore, searchSays } from "@/domain/search";
 import { cn } from "@/lib/cn";
 
 /** Which step of Customize is open (one at a time), shared by the steps wherever they're defined. */
@@ -127,6 +127,13 @@ export function Choice({ selected, onClick, children }: { selected: boolean; onC
   );
 }
 
+/** Your own books that fit what's typed, as Search finds them; before you type, the first few. */
+export const pickFrom = (query: string, library: SpaceBook[], limit: number) =>
+  query.trim() ? bestMatches(query, library, (b) => matchScore(query, b.title, b.authors), limit) : library.slice(0, limit);
+
+/** A book of yours as a row to pick from takes it. */
+export const libraryPick = (b: SpaceBook) => ({ title: b.title, authors: b.authors, cover: b.cover_url });
+
 /** Books from your library, filtered as you type, to add to the Top 8 or pick as theme book. */
 export function LibraryPicker({
   library,
@@ -148,13 +155,7 @@ export function LibraryPicker({
   empty?: React.ReactNode;
 }) {
   const [q, setQ] = useState("");
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return library
-      .filter((b) => !exclude.has(b.id))
-      .filter((b) => !needle || b.title.toLowerCase().includes(needle) || b.authors.some((a) => a.toLowerCase().includes(needle)))
-      .slice(0, 12);
-  }, [library, exclude, q]);
+  const shown = useMemo(() => pickFrom(q, library.filter((b) => !exclude.has(b.id)), q.trim() ? 12 : 8), [library, exclude, q]);
   if (library.length === 0) {
     if (empty) return <p className="text-sm text-ink-muted">{empty}</p>;
     return (
@@ -165,22 +166,13 @@ export function LibraryPicker({
   }
   return (
     <div className="flex flex-col gap-2">
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={label} />
-      <ul className="flex flex-col gap-1">
+      <BookBox value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={label} />
+      <PickList>
         {shown.map((b) => (
-          <li key={b.id}>
-            <button type="button" onClick={() => onPick(b)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-surface-sunken">
-              <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-8" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-ink">{b.title}</span>
-                {b.authors.length > 0 && <span className="block truncate text-xs text-ink-muted">{b.authors.join(", ")}</span>}
-              </span>
-              <span className="text-sm font-medium text-ink">{action}</span>
-            </button>
-          </li>
+          <PickRow key={b.id} book={libraryPick(b)} action={action} onPick={() => onPick(b)} />
         ))}
-        {shown.length === 0 && <li className="px-2 text-sm text-ink-muted">No matches.</li>}
-      </ul>
+      </PickList>
+      {shown.length === 0 && <p className="text-sm text-ink-muted">{searchSays("done", { found: 0 })}</p>}
     </div>
   );
 }
