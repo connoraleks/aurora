@@ -276,12 +276,3 @@ export function guestbookError(message: string | undefined): string {
   if (message?.includes("row-level security")) return "Only friends can sign this guestbook.";
   return "Couldn't post that note. Try again.";
 }
-
-/** Top 8 after moving the book at `from` to `to` (both 0-based). */
-export function moveBook<T>(list: T[], from: number, to: number): T[] {
-  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
-  const next = [...list];
-  const [moved] = next.splice(from, 1);
-  next.splice(to, 0, moved);
-  return next;
-}
