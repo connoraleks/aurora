@@ -133,6 +133,45 @@ describe("set_book_details", () => {
   });
 });
 
+describe("replace_book_description", () => {
+  const french = "Catabase, nom féminin, du grec ancien.";
+  const replace = (b: string, was: string, text: string | null, source: string | null) =>
+    db.asServer((q) => q("select public.replace_book_description($1, $2, $3, $4)", [b, was, text, source]));
+  const saved = async (b: string) =>
+    (await db.admin<{ description: string | null; description_source: string | null }>("select description, description_source from public.books where id = $1", [b]))[0];
+  const described = async (title: string) => {
+    const b = await book(title, ["F Writer"]);
+    await db.asServer((q) => q("select public.set_book_details($1, $2, $3)", [b, french, "open_library"]));
+    return b;
+  };
+
+  it("replaces the text it was shown, or takes it away", async () => {
+    const b = await described("Katabasis");
+    await replace(b, french, " Alice Law descends to Hell. ", "google_books");
+    expect(await saved(b)).toEqual({ description: "Alice Law descends to Hell.", description_source: "google_books" });
+    await replace(b, french, "Too late.", "open_library");
+    expect(await saved(b)).toEqual({ description: "Alice Law descends to Hell.", description_source: "google_books" });
+    await replace(b, "Alice Law descends to Hell.", null, null);
+    expect(await saved(b)).toEqual({ description: null, description_source: null });
+  });
+
+  it("leaves a description that isn't from a catalog, and unknown sources", async () => {
+    const [own] = await db.admin<{ id: string }>("insert into public.books (title, authors, description) values ('Imported too', '{G Writer}', $1) returning id", [french]);
+    await replace(own.id, french, "Something else.", "google_books");
+    expect(await saved(own.id)).toEqual({ description: french, description_source: null });
+    const b = await described("Odd Replacement");
+    await replace(b, french, "Something else.", "somewhere");
+    expect(await saved(b)).toEqual({ description: french, description_source: "open_library" });
+  });
+
+  it("is for the server only", async () => {
+    const b = await described("Not Yours To Replace");
+    for (const user of [me, null])
+      await expect(db.as(user, (q) => q("select public.replace_book_description($1, $2, $3, $4)", [b, french, "Vandalism.", "open_library"]))).rejects.toThrow();
+    expect((await saved(b)).description).toBe(french);
+  });
+});
+
 describe("book_people", () => {
   it("lists friends and clubmates with the book, never private shelves, strangers, blocked people or me", async () => {
     const b = await book("The Shared Book", ["E Writer"], "OL2000001W");

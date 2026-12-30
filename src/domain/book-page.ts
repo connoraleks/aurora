@@ -51,6 +51,40 @@ export function cleanDescription(raw: unknown): string | null {
   return (end > MAX_DESCRIPTION * 0.6 ? cut.slice(0, end + 1) : cut.trimEnd() + "…").trim();
 }
 
+/** Small words English leans on, without the ones other languages also have ("in", "is", "a", "for", "her", "as", "he"). */
+const ENGLISH_WORDS = new Set(
+  "the and of to with from his she it its this that they their you your who whose which when what where by be are but not have been will at than about into my our we him two after before only can could would how were if".split(" "),
+);
+
+/**
+ * Whether a description is written in English, the app's language. Catalogs keep one text for
+ * all of a book's editions, in whatever language it was typed. Even a short English blurb full
+ * of names has two of these words, and they are a twelfth of it or more; other languages stay
+ * near none.
+ */
+export function isEnglish(text: string): boolean {
+  const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const known = words.filter((w) => ENGLISH_WORDS.has(w));
+  return new Set(known).size > 1 && known.length > words.length * 0.05;
+}
+
+/**
+ * The English description among a work's editions at Open Library (editions.json): the
+ * reader's own edition's, else the fullest. Null when no edition has one.
+ */
+export function editionDescription(json: unknown, isbn13: string | null): string | null {
+  const entries = (json as { entries?: unknown } | null)?.entries;
+  if (!Array.isArray(entries)) return null;
+  let best: string | null = null;
+  for (const entry of entries as ({ description?: unknown; isbn_13?: unknown } | null)[]) {
+    const text = cleanDescription(entry?.description);
+    if (!text || !isEnglish(text)) continue;
+    if (isbn13 && Array.isArray(entry?.isbn_13) && entry.isbn_13.includes(isbn13)) return text;
+    if (text.length > (best?.length ?? 0)) best = text;
+  }
+  return best;
+}
+
 export type DescriptionSource = "open_library" | "google_books";
 
 export const DESCRIPTION_SOURCE_LABEL: Record<DescriptionSource, string> = {
