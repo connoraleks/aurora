@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CoverTint } from "@/components/cover-backdrop";
 import { MorphCover } from "@/components/cover-morph";
 import { ButtonLink } from "@/components/ui/button";
@@ -14,11 +15,14 @@ export function ContinueReading({
   othersReading,
   estimate,
   today,
+  club,
 }: {
   entry: ShelfEntry & { book: BookRow };
   othersReading: number;
   estimate?: FinishEstimate;
   today?: string;
+  /** Your club, when it is on this book too (ContinueReadingClub). */
+  club?: ReactNode;
 }) {
   const finish = estimate && today ? describeFinish(estimate, today) : null;
   return (
@@ -55,6 +59,7 @@ export function ContinueReading({
             <span className="group-hover:text-accent">{entry.book.title}</span>
           </h2>
           <p className="mt-1 truncate text-ink-muted">{entry.book.authors.join(", ")}</p>
+          {club && <div className="mt-1.5">{club}</div>}
         </div>
         <div className="col-span-2 min-w-0 @md:col-span-1 @md:col-start-2 @md:self-end">
           <div className="mb-2 flex justify-between gap-4 text-sm text-ink-muted">

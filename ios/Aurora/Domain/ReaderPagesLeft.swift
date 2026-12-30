@@ -28,4 +28,12 @@ enum ReaderPagesLeft {
         if let bookTime, bookTime > 0 { parts.append("\(PaceTracker.describe(bookTime)) left in book") }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
+
+    /// "8 pages left in chapter" or "12 min left in chapter", as the file on this phone was left.
+    /// Nil when it isn't known, or when progress logged another way moved the place since.
+    static func inChapter(of book: LocalBook) -> String? {
+        guard book.chapter != nil, book.pendingShelfPercent == nil else { return nil }
+        if let time = book.chapterSecondsLeft { return "\(PaceTracker.describe(time)) left in chapter" }
+        return line(chapterPages: book.chapterPagesLeft, bookTime: nil)
+    }
 }

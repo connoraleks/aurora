@@ -3,6 +3,7 @@
  * are, what's new. Pure TypeScript, mirrored by ClubCardCopy in the iPhone app.
  */
 
+import { dayKey, formatDay, shortDay } from "./days";
 import { amountPercent, percentText } from "./progress";
 
 export interface ClubCard {
@@ -77,4 +78,41 @@ export function clubMenuReading(card: ClubCard | undefined): "log" | "start" | n
   if (!card?.bookId) return null;
   if (card.myPercent == null) return "start";
   return card.myPercent >= 100 ? null : "log";
+}
+
+/**
+ * The club to show on the card of the book you're reading: one that is on it now. With several,
+ * the one that meets first, then the one with the most readers. ClubCardCopy.reading on the iPhone.
+ */
+export function clubReading(bookId: string, cards: Iterable<ClubCard>): ClubCard | null {
+  const meets = (c: ClubCard) => (c.meeting ? Date.parse(c.meeting.startsAt) : Number.MAX_SAFE_INTEGER);
+  const [first] = [...cards]
+    .filter((c) => c.bookId === bookId && c.clubBookId)
+    .sort((a, b) => meets(a) - meets(b) || b.readers - a.readers || a.clubId.localeCompare(b.clubId));
+  return first ?? null;
+}
+
+/**
+ * The line under the club's faces on that card: its next meeting, or the day it wants to be done
+ * by, or just which club it is. A club without meetings is a club like any other, so a missing one
+ * is never mentioned. ClubCardCopy.bookCardLine on the iPhone.
+ */
+export function bookCardClubLine({
+  clubName,
+  meetingAt,
+  finishBy,
+  today,
+  timeZone,
+}: {
+  clubName: string;
+  meetingAt: string | null;
+  finishBy: string | null;
+  today: string;
+  timeZone: string;
+}): string {
+  if (meetingAt) {
+    return `Your club meets ${formatDay(dayKey(meetingAt, timeZone), { weekday: "short", month: "short", day: "numeric" })}`;
+  }
+  if (finishBy && finishBy >= today) return `Your club finishes by ${shortDay(finishBy)}`;
+  return `With ${clubName}`;
 }

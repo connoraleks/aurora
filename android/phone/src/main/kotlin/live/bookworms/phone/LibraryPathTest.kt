@@ -3,6 +3,7 @@ package live.bookworms.phone
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import java.util.regex.Pattern
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
@@ -60,7 +61,8 @@ class LibraryPathTest : PhoneTest() {
         phone.until("the tag isn't kept") {
             JSONArray(asks("GET", "rest/v1/book_tags?select=tag&user_id=eq.${reader.id}", reader = reader)).let { it.length() == 1 && it.getJSONObject(0).getString("tag") == "beach read" }
         }
-        phone.tap(By.desc("Your tag beach read"))
+        // It stands at the top of the page.
+        phone.tap(By.desc("Your tag beach read"), Direction.UP)
         phone.sees("beach read: 1 of 4 books")
         phone.tap("Clear")
         phone.sees(book("Harbor Lights"))

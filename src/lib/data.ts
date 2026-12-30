@@ -757,6 +757,13 @@ export async function getClubRace(clubBookId: string): Promise<RaceRow[]> {
   }));
 }
 
+/** The day a club wants to finish a book by, if it set one. */
+export async function getClubFinishBy(clubBookId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("club_books").select("finish_by").eq("id", clubBookId).maybeSingle<{ finish_by: string | null }>();
+  return data?.finish_by ?? null;
+}
+
 /** Days read this week, books this year and streak for each clubmate whose reading you can see. */
 export async function getClubLeaderboard(clubId: string, timeZone: string): Promise<BoardRow[]> {
   const supabase = await createClient();

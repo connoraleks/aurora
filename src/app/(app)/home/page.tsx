@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { NextReadCard } from "@/components/next-read";
 import { ContinueReading } from "@/components/continue-reading";
+import { ContinueReadingClub, ContinueReadingClubLoading } from "@/components/continue-reading-club";
 import { NewForYou } from "@/components/new-for-you";
 import { ClearableCheers } from "@/components/clear-cheers";
 import { getMyNotifications } from "@/lib/notifications";
@@ -19,7 +20,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ClubCardView } from "@/components/club-card";
-import { HOME_CLUB_CARDS } from "@/domain/club-cards";
+import { clubReading, HOME_CLUB_CARDS } from "@/domain/club-cards";
 import {
   GETTING_STARTED_COOKIE,
   homeLead,
@@ -151,6 +152,9 @@ export default async function HomePage() {
   const reading = byRecentActivity(shelf.filter((e) => e.status === "reading"));
   const upNext = shelf.filter((e) => e.status === "want_to_read").slice(0, 6);
   const [current, ...otherReading] = reading;
+  // The club that is on that book too, for its card.
+  const bookClub = current ? clubReading(current.book.id, clubCards.values()) : null;
+  const bookClubName = clubs.find((c) => c.id === bookClub?.clubId)?.name;
   const myFirstName = profile ? firstName(profile.display_name) : "reader";
   const hasFriend = (friendships?.count ?? 0) > 0;
   // One first-day card at a time: after the first log the invite card stands in for Getting
@@ -200,6 +204,13 @@ export default async function HomePage() {
         othersReading={otherReading.length}
         estimate={stats?.estimates[current.id]}
         today={stats?.today}
+        club={
+          bookClub && bookClubName ? (
+            <Suspense fallback={<ContinueReadingClubLoading card={bookClub} />}>
+              <ContinueReadingClub card={bookClub} clubName={bookClubName} viewer={profile} timeZone={timeZone} />
+            </Suspense>
+          ) : null
+        }
       />
     ) : (
       <Suspense fallback={<Card className="min-h-48 animate-pulse" aria-busy="true" />}>

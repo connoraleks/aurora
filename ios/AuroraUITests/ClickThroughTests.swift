@@ -1202,6 +1202,17 @@ final class ClickThroughTests: XCTestCase {
 
     // MARK: Clubs
 
+    /// Home's card for the book you're reading has the club that is on it: who is where, and when it meets.
+    func testOpenTheClubFromTheBookOnHome() {
+        open("home")
+        let club = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Your club meets ")).firstMatch
+        reach(club)
+        XCTAssertTrue(club.label.contains("You 42%"), "the line doesn't say where you are: \(club.label)")
+        keepPicture("home-book-club")
+        club.tap()
+        XCTAssertTrue(text("Books in common").waitForExistence(timeout: 20), "the faces didn't open the club")
+    }
+
     func testCommentInAClubDiscussion() {
         open("discussion")
         let add = app.buttons["What did you think?"].firstMatch
