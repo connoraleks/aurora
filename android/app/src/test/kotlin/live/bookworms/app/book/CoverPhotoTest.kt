@@ -1,11 +1,16 @@
 package live.bookworms.app.book
 
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
+import android.content.pm.ProviderInfo
+import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -16,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowContentResolver
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -61,6 +67,21 @@ class CoverPhotoTest {
         val left = ExifInterface(File(context.cacheDir, "sent.jpg").path)
         assertNull(left.getAttribute(ExifInterface.TAG_GPS_LATITUDE))
         assertNull(left.getAttribute(ExifInterface.TAG_MODEL))
+    }
+
+    @Test fun `an album that breaks gives no cover`() {
+        val album = object : ContentProvider() {
+            override fun onCreate() = true
+            override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor = throw IllegalStateException("The album is closed")
+            override fun query(uri: Uri, columns: Array<String>?, which: String?, with: Array<String>?, order: String?): Cursor? = null
+            override fun getType(uri: Uri) = "image/jpeg"
+            override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+            override fun delete(uri: Uri, which: String?, with: Array<String>?) = 0
+            override fun update(uri: Uri, values: ContentValues?, which: String?, with: Array<String>?) = 0
+        }
+        album.attachInfo(context, ProviderInfo().apply { authority = "album" })
+        ShadowContentResolver.registerProviderInternal("album", album)
+        assertNull(runBlocking { PhoneCoverPhotos(context).open(Uri.parse("content://album/1")) })
     }
 
     @Test fun `what isn't a picture, or isn't there, is no cover`() {

@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModelStore
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
@@ -400,7 +403,6 @@ class BookActionsTest {
         assertEquals(Outcome.Saved, actions.chooseCover(shown(), null))
         assertNull(shown().ownCoverUrl)
         assertEquals(listOf("chooseCover book-c1 $spanish", "chooseCover book-c1 null"), asked("chooseCover"))
-        assertEquals("No picture of yours was in it", emptyList<String>(), asked("tidyCovers"))
     }
 
     @Test fun `a cover that didn't save goes back`() = opened {
@@ -434,11 +436,10 @@ class BookActionsTest {
     }
 
     @Test fun `a picture of yours becomes the cover, and the one before it goes`() = opened {
-        assertEquals(Outcome.Saved, actions.uploadCover(shown(), byteArrayOf(1, 2, 3)))
+        assertEquals(Outcome.Saved, actions.uploadCover(shown(), { byteArrayOf(1, 2, 3) }))
         assertEquals(mine, shown().coverUrl)
         assertEquals(listOf("uploadCover book-c1 3", "chooseCover book-c1 $mine"), service.asked.take(2))
-        assertEquals("There was none before", emptyList<String>(), asked("tidyCovers"))
-        assertEquals(Outcome.Saved, actions.uploadCover(shown(), byteArrayOf(1)))
+        assertEquals(Outcome.Saved, actions.uploadCover(shown(), { byteArrayOf(1) }))
         until { service.pictures == listOf(shown().coverUrl) && shown().coverUrl != mine }
         assertEquals(Outcome.Saved, actions.chooseCover(shown(), null))
         until { service.pictures.isEmpty() }
@@ -447,18 +448,48 @@ class BookActionsTest {
 
     @Test fun `a picture that doesn't get there leaves the cover, and nothing of it stays behind`() = opened {
         fails("uploadCover", broken)
-        assertEquals(Outcome.Failed("Couldn't upload that picture. Try again."), actions.uploadCover(shown(), byteArrayOf(1)))
+        assertEquals(Outcome.Failed("Couldn't upload that picture. Try again."), actions.uploadCover(shown(), { byteArrayOf(1) }))
         fails("uploadCover", lost)
-        assertEquals(Outcome.Failed(BookActions.OFFLINE), actions.uploadCover(shown(), byteArrayOf(1)))
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), actions.uploadCover(shown(), { byteArrayOf(1) }))
         assertEquals("Nothing was kept", emptyList<String>(), asked("chooseCover"))
         fails("chooseCover", broken)
-        assertEquals(Outcome.Failed("Couldn't upload that picture. Try again."), actions.uploadCover(shown(), byteArrayOf(1)))
+        assertEquals(Outcome.Failed("Couldn't upload that picture. Try again."), actions.uploadCover(shown(), { byteArrayOf(1) }))
         assertNull(shown().ownCoverUrl)
-        until { service.pictures.isEmpty() && asked("tidyCovers").size == 1 }
+        until { service.pictures.isEmpty() && asked("tidyCovers").size == 2 }
         fails("chooseCover", lost)
-        assertEquals(Outcome.Failed(BookActions.OFFLINE), actions.uploadCover(shown(), byteArrayOf(1)))
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), actions.uploadCover(shown(), { byteArrayOf(1) }))
         delay(50)
-        assertEquals("It may still turn out to be chosen", 1, asked("tidyCovers").size)
+        assertEquals("It may still turn out to be chosen", 2, asked("tidyCovers").size)
+    }
+
+    @Test fun `a picture that got there though its answer was lost doesn't stay behind`() = opened {
+        service.after = { if (it.startsWith("uploadCover")) throw lost }
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), actions.uploadCover(shown(), { byteArrayOf(1) }))
+        until { asked("tidyCovers").isNotEmpty() && service.pictures.isEmpty() }
+    }
+
+    @Test fun `a picture that can't be opened, or takes forever, frees the way for another`() = opened {
+        val unread = Outcome.Failed("Couldn't read that picture. Try another one.")
+        assertEquals(unread, actions.uploadCover(shown(), { null }))
+        // Nor does it wait for one that can't be told to stop.
+        val album = CompletableDeferred<ByteArray>()
+        val sending = async { actions.uploadCover(shown(), { withContext(NonCancellable) { album.await() } }) }
+        yield()
+        main.after(59_000)
+        assertEquals(Outcome.Busy, actions.uploadCover(shown(), { byteArrayOf(1) }))
+        main.after(2_000)
+        assertEquals(unread, sending.await())
+        assertEquals(emptyList<String>(), asked("uploadCover"))
+        assertEquals(Outcome.Saved, actions.uploadCover(shown(), { byteArrayOf(1, 2) }))
+        album.complete(byteArrayOf(9))
+        delay(50)
+        assertEquals("It came too late", listOf("uploadCover book-c1 2"), asked("uploadCover"))
+    }
+
+    @Test fun `one left behind goes with the next cover you pick`() = opened {
+        service.pictures += mine
+        assertEquals(Outcome.Saved, actions.chooseCover(shown(), spanish))
+        until { service.pictures.isEmpty() }
     }
 
     @Test fun `one picture at a time, and none is tidied away before it's chosen`() = opened {
@@ -466,9 +497,9 @@ class BookActionsTest {
         shelf.refresh()
         val answer = CompletableDeferred<Unit>()
         service.before = { if (it == "chooseCover book-c1 $mine") answer.await() }
-        val sending = async { actions.uploadCover(shown(), byteArrayOf(1)) }
+        val sending = async { actions.uploadCover(shown(), { byteArrayOf(1) }) }
         until { asked("chooseCover").isNotEmpty() }
-        assertEquals(Outcome.Busy, actions.uploadCover(shown(), byteArrayOf(2)))
+        assertEquals(Outcome.Busy, actions.uploadCover(shown(), { byteArrayOf(2) }))
         assertEquals(Outcome.Saved, actions.chooseCover(shown("c2"), null))
         delay(50)
         assertEquals(emptyList<String>(), asked("tidyCovers"))
@@ -479,7 +510,7 @@ class BookActionsTest {
     }
 
     @Test fun `tidying that fails says nothing`() = opened {
-        actions.uploadCover(shown(), byteArrayOf(1))
+        actions.uploadCover(shown(), { byteArrayOf(1) })
         fails("tidyCovers", broken)
         assertEquals(Outcome.Saved, actions.chooseCover(shown(), spanish))
         until { asked("tidyCovers").isNotEmpty() }

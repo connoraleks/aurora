@@ -83,6 +83,7 @@ class StacksPathTest : PhoneTest() {
         phone.tap("Spines")
         phone.tap("Oak")
         phone.until("the shelves' style isn't kept") { settings("bookcase_shelf") == "oak" }
+        phone.until("the app never had the stamps counted") { stamps().contains("bookworm") }
         phone.tap("Bookcase look")
         phone.tap(By.desc("Right bookend, Bookworm stamp"))
         phone.sees(By.desc("Right bookend, Bookworm stamp, Number 1 on the shelf"))
@@ -121,6 +122,8 @@ class StacksPathTest : PhoneTest() {
     /** What the service has of their bookcase. */
     private fun settings(what: String): String? =
         JSONArray(asks("GET", "rest/v1/user_settings?select=it:${what.replace(">", "%3E")}&user_id=eq.${reader.id}", reader = reader)).optJSONObject(0)?.optString("it")
+
+    private fun stamps(): String = asks("GET", "rest/v1/user_achievements?select=key&user_id=eq.${reader.id}", reader = reader)
 
     /** What the service has: each stack's name, and how many books are in it. */
     private fun stacks(): List<Pair<String, Int>> =

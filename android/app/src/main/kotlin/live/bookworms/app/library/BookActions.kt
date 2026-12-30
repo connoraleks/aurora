@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.Backend
@@ -225,18 +227,30 @@ class BookActions(
     /** Every edition's cover for a book, best first. */
     suspend fun coverOptions(bookId: String): List<CoverOption> = backend.coverOptions(bookId)
 
-    /** Keeps a picture of yours and shows it as your copy's cover. [kept] gets its address before that. */
-    suspend fun uploadCover(row: ShelfRow, jpeg: ByteArray, kept: (address: String) -> Unit = {}): Outcome {
+    /**
+     * Keeps a picture of yours and shows it as your copy's cover. [open] may have to fetch it from an
+     * album first, for a minute at most; null when it can't. [kept] gets its address before it shows.
+     */
+    suspend fun uploadCover(row: ShelfRow, open: suspend () -> ByteArray?, kept: (address: String) -> Unit = {}): Outcome {
         val key = "${row.id} upload"
         if (key in saving) return Outcome.Busy
         saving += key
         return viewModelScope.outlasting(notes) {
             val words = { e: BackendError -> "Couldn't upload that picture. Try again.".unlessOffline(e) }
             try {
+                // On its own, because an album that hangs can't be told to stop.
+                val opening = viewModelScope.async { open() }
+                val jpeg = try {
+                    withTimeoutOrNull(1.minutes) { opening.await() }
+                } finally {
+                    opening.cancel()
+                } ?: return@outlasting Outcome.Failed("Couldn't read that picture. Try another one.")
                 pictures.withLock {
                     val address = try {
                         backend.uploadCover(row.bookId, jpeg)
                     } catch (e: BackendError) {
+                        // It may have got there all the same.
+                        if (e.isUnsure) tidyCovers()
                         return@withLock Outcome.Failed(words(e))
                     }
                     kept(address)
@@ -255,7 +269,7 @@ class BookActions(
     private suspend fun showCover(row: ShelfRow, coverUrl: String?, words: (BackendError) -> String): Outcome =
         change(row, "cover $coverUrl", { it.copy(ownCoverUrl = coverUrl) }, told = {
             again()
-            if (row.ownCoverUrl?.contains(PICTURES) == true) tidyCovers()
+            tidyCovers()
         }) { save(row, words, done = { it.ownCoverUrl == coverUrl }) { backend.chooseCover(row.bookId, coverUrl) } }
 
     /** A picture of yours that no book shows is of no use. One left behind bothers nobody. */
