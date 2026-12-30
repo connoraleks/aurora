@@ -323,4 +323,17 @@ class StackStoreTest {
         assertEquals(listOf("a", "b", "c"), stacked("t1"))
         assertEquals(listOf("a", "b", "c"), store.books("t1").map { it.id })
     }
+
+    @Test fun `back to the order that's still being saved, it's the last that stands`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("orderStack")) answer.await() }
+        val moves = listOf(listOf("a", "b", "c"), listOf("c", "b", "a"), listOf("a", "b", "c")).map { order ->
+            async { store.arrange("t1", order) }.also { until { stacked("t1") == order } }
+        }
+        assertEquals("the same once more", Outcome.Busy, store.arrange("t1", listOf("a", "b", "c")))
+        answer.complete(Unit)
+        assertEquals(List(3) { Outcome.Saved }, moves.map { it.await() })
+        assertEquals(listOf("a", "b", "c"), stacked("t1"))
+        assertEquals(3, asked("orderStack").size)
+    }
 }

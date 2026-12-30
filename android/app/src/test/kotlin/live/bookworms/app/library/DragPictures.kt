@@ -69,7 +69,7 @@ class DragPictures {
     }
 
     private fun book(title: String) = if (inList) hasText(title) and hasClickAction() else hasContentDescription(title, substring = true) and hasClickAction()
-    private fun ComposeUiTest.at(what: SemanticsMatcher): Rect = onNode(what).fetchSemanticsNode().boundsInRoot
+    private fun ComposeUiTest.at(what: SemanticsMatcher): Rect = also { waitUntil(timeoutMillis = 5_000) { onAllNodes(what).fetchSemanticsNodes().isNotEmpty() } }.onNode(what).fetchSemanticsNode().boundsInRoot
     private fun Rect.share(x: Float, y: Float) = Offset(left + width * x, top + height * y)
 
     @Test fun `beside a book`() = draw("drag-beside") { at(book("Violet Hour")).share(0.1f, 0.5f) }

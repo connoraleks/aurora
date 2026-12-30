@@ -60,16 +60,16 @@ internal class BookDrag {
 
     /** What stands on the page now, and where. */
     val places = LinkedHashSet<Place>()
-    var page: LayoutCoordinates? = null
+    var page by mutableStateOf<LayoutCoordinates?>(null)
 
     /** The bar over the page that also takes a book. */
-    var bar: LayoutCoordinates? = null
+    var bar by mutableStateOf<LayoutCoordinates?>(null)
 
     /** "Take out of the stack", under the page. */
-    var foot: LayoutCoordinates? = null
+    var foot by mutableStateOf<LayoutCoordinates?>(null)
 
     /** The page between what floats over its top and its bottom. */
-    var clear = Rect.Zero
+    var clear by mutableStateOf(Rect.Zero)
     var inList = false
 
     /** Room around things, in pixels. */

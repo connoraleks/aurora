@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import live.bookworms.app.R
 import live.bookworms.app.data.ShelfRow
@@ -90,7 +91,8 @@ internal fun DragArea(grid: LazyGridState, carrying: Carrying?, content: @Compos
                 drag.page = it
                 drag.clear = with(density) { Rect(0f, room.calculateTopPadding().toPx(), it.size.width.toFloat(), it.size.height - room.calculateBottomPadding().toPx()) }
             }
-            .pointerInput(drag) { carries(drag, { now != null }, { touch.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }) { drop, row -> now?.let?.invoke(drop, row) } },
+            // A finger that stops the page as it goes on by itself is there to scroll.
+            .pointerInput(drag, grid) { carries(drag, { now != null && !grid.isScrollInProgress }, { touch.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }) { drop, row -> now?.let?.invoke(drop, row) } },
     ) {
         CompositionLocalProvider(LocalBookDrag provides drag) {
             content()
@@ -105,7 +107,7 @@ private fun BoxScope.Carried(drag: BookDrag, row: ShelfRow, grid: LazyGridState,
     val density = LocalDensity.current
     val touch = LocalHapticFeedback.current
     MovesOn(drag, { drag.paceDown(with(density) { Edge.toPx() }) }, grid::canGo) { grid.scrollBy(it) }
-    MovesOn(drag, { drag.paceAlong(with(density) { 64.dp.toPx() }) }, names::canGo) { names.scrollBy(it) }
+    MovesOn(drag, { drag.paceAlong(with(density) { 40.dp.toPx() }) }, names::canGo, wait = 400) { names.scrollBy(it) }
     LaunchedEffect(drag, grid) { snapshotFlow { grid.layoutInfo }.collect { drag.look() } }
     LaunchedEffect(drag) { snapshotFlow { drag.over?.drop }.collect { if (it != null) touch.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) } }
     val accent = Theme.colors.accent
@@ -148,21 +150,22 @@ private fun BookDrag.paceDown(edge: Float): Float {
     }
 }
 
-/** The same for the names in the bar. */
+/** The same for the names in the bar, slower: they're aimed at. */
 private fun BookDrag.paceAlong(edge: Float): Float {
     val bar = barBounds()?.takeIf { it.contains(at) } ?: return 0f
     return when {
-        at.x > bar.right - edge -> 8 * edge
-        at.x < bar.left + edge -> -8 * edge
+        at.x > bar.right - edge -> ((at.x - bar.right + edge) / edge).coerceIn(0.2f, 1f) * 12 * edge
+        at.x < bar.left + edge -> -((bar.left + edge - at.x) / edge).coerceIn(0.2f, 1f) * 12 * edge
         else -> 0f
     }
 }
 
-/** Goes on for as long as the finger stays there and there's more. */
+/** Goes on for as long as the finger stays there and there's more, once it's been there for [wait] milliseconds. */
 @Composable
-private fun MovesOn(drag: BookDrag, pace: () -> Float, can: (Float) -> Boolean, by: suspend (Float) -> Unit) = LaunchedEffect(drag) {
+private fun MovesOn(drag: BookDrag, pace: () -> Float, can: (Float) -> Boolean, wait: Long = 0, by: suspend (Float) -> Unit) = LaunchedEffect(drag) {
     snapshotFlow { pace().let { it != 0f && can(it) } }.collectLatest { goes ->
         if (!goes) return@collectLatest
+        delay(wait)
         var last = withFrameNanos { it }
         while (true) {
             val now = withFrameNanos { it }

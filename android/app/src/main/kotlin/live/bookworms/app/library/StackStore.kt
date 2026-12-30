@@ -45,7 +45,7 @@ class StackStore(
     private var saved: Map<String, String>? = null
     private val naming = mutableListOf<Pair<String, String>>()
 
-    private val busy = mutableSetOf<Any>()
+    private val busy = mutableListOf<Any>()
     private val turn = Mutex()
 
     private var asking: Job? = null
@@ -251,7 +251,10 @@ class StackStore(
 
     /** One change, once those before it to stacks and to these books are saved. [shown] shows meanwhile. */
     private suspend fun change(what: Any, ids: List<String>, shown: ((ShelfRow) -> ShelfRow)? = null, work: suspend (tell: (() -> Unit) -> Unit) -> Unit): Outcome {
-        if (!busy.add(what)) return Outcome.Busy
+        // An order that comes back to one still being saved, after another, is a change of its own.
+        val again = shown == null || shelf.books.value.orEmpty().all { it.id !in ids || it == shown(it) }
+        if (what in busy && again) return Outcome.Busy
+        busy += what
         return viewModelScope.outlasting(notes) {
             val pending = shown?.let { shelf.show(ids.toSet(), it) }
             var tell: (() -> Unit)? = null

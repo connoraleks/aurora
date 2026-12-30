@@ -339,8 +339,10 @@ class BookActions(
      */
     suspend fun arrange(shelfIds: List<String>, read: Boolean = false): Outcome {
         val key = "arrange $read ${shelfIds.joinToString()}"
-        if (key in saving) return Outcome.Busy
         val place = shelfIds.withIndex().associate { (i, id) -> id to i + 1 }
+        // One that comes back to an order still being saved, after another, is a change of its own.
+        val again = shelf.books.value.orEmpty().all { row -> place[row.id].let { it == null || it == if (read) row.readPlace else row.libraryPlace } }
+        if (key in saving && again) return Outcome.Busy
         // What's brought to the front of Reading now is Home's main book, as at the database.
         val before = shelf.books.value.orEmpty().filter { it.id in place }.sortedByDescending { it.updatedAt }.minByOrNull { it.libraryPlace }?.id
         val front = shelfIds.firstOrNull()?.takeIf { !read && it != before }

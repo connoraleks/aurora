@@ -560,6 +560,23 @@ class BookActionsTest {
         }
     }
 
+    @Test fun `back to the order that's still being saved, it's the last that stands`() {
+        three()
+        opened {
+            shelf.refresh()
+            val answer = CompletableDeferred<Unit>()
+            service.before = { if (it.startsWith("orderLibrary")) answer.await() }
+            val moves = listOf("cab", "cba", "cab").map { order ->
+                async { actions.arrange(order.map(Char::toString)) }.also { until { places() == order } }
+            }
+            assertEquals("the same once more", Outcome.Busy, actions.arrange(listOf("c", "a", "b")))
+            answer.complete(Unit)
+            assertEquals(List(3) { Outcome.Saved }, moves.map { it.await() })
+            assertEquals("cab", places())
+            assertEquals(listOf("orderLibrary c,a,b", "orderLibrary c,b,a", "orderLibrary c,a,b"), asked("order"))
+        }
+    }
+
     @Test fun `a lost answer is looked for before anything is said`() {
         three()
         opened {

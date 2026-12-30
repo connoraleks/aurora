@@ -176,16 +176,12 @@ class DraggingScreenTest {
     }
 
     @Test fun `in another order it goes back, and one tap puts it there`() {
-        start()
-        tap(hasContentDescription("Filter and view"))
-        tap(hasText("Title"))
-        tap(hasClickAction() and (hasContentDescription("Close") or hasText("Close")))
-        gone(hasText("Show as"))
-        there(book("Circe"))
-        carry("Emma") { bounds(book("Circe")).at(0.1f, 0.4f) }
+        startWithCirceLast()
+        byTitle()
+        carry("Emma") { bounds(book("Dune")).at(0.1f, 0.4f) }
         tap(hasText("Use My order") and hasAnySibling(hasText("so it went back", substring = true)))
         note("Now in My order")
-        assertEquals(listOf("orderLibrary Emma,Circe,Dune"), changes("orderLibrary"))
+        assertEquals(listOf("orderLibrary Emma,Dune,Circe"), changes("orderLibrary"))
     }
 
     @Test fun `in a list a book lands above, below or on another`() {
@@ -337,6 +333,64 @@ class DraggingScreenTest {
         note("Added to A shelf called 5")
     }
 
+    @Test @Config(qualifiers = "w411dp-h891dp-xhdpi", fontScale = 2f)
+    fun `a name near the edge stays under the finger that aims at it`() {
+        service.mine = List(6) { MyShelf("s$it", "A shelf called $it", null, emptyList()) }
+        start()
+        holding(book("Circe"))
+        move(bounds(book("Circe")).center + Offset(0f, -60f))
+        val name = bounds(hasText("A shelf called 1"))
+        page.mainClock.autoAdvance = false
+        finger { moveTo(Offset((name.left + bounds(grid).right) / 2, name.center.y)) }
+        page.waitForIdle()
+        page.mainClock.advanceTimeBy(500)
+        page.waitForIdle()
+        finger { up() }
+        page.mainClock.autoAdvance = true
+        note("Added to A shelf called 1")
+    }
+
+    @Test fun `shelves that come while it's carried move along at their edge too`() {
+        val answer = CompletableDeferred<Unit>()
+        service.mine = List(9) { MyShelf("s$it", "Shelf number $it", null, emptyList()) }
+        service.before = { if (it == "shelves") answer.await() }
+        start()
+        holding(book("Circe"))
+        move(bounds(book("Circe")).center + Offset(0f, -60f))
+        answer.complete(Unit)
+        val first = bounds(hasText("Shelf number 0"))
+        move(Offset(bounds(grid).right - 30f, first.center.y))
+        until { page.onAllNodes(hasText("Shelf number 8")).fetchSemanticsNodes().singleOrNull()?.boundsInRoot?.let { it.width > 0 && it.right < bounds(grid).right - 40f } == true }
+        move(bounds(hasText("Shelf number 8")).center)
+        lift()
+        note("Added to Shelf number 8")
+    }
+
+    @Test fun `a finger that stops a page on its way scrolls it on, and picks nothing up`() {
+        service.books += List(60) { row("Later $it", "want_to_read").copy(libraryPlace = 10 + it) }
+        service.mine = listOf(MyShelf("s1", "Cozy", null, emptyList()))
+        start()
+        page.mainClock.autoAdvance = false
+        finger {
+            down(Offset(centerX, bottom - 300f))
+            repeat(6) { moveBy(Offset(0f, -120f), delayMillis = 10) }
+            up()
+        }
+        repeat(4) { page.mainClock.advanceTimeByFrame() }
+        val on = page.onAllNodes(book("Later")).fetchSemanticsNodes().map { it.boundsInRoot }.first { it.width > 0 && it.top > 500f && it.bottom < 1300f }.center
+        put(on)
+        page.mainClock.advanceTimeBy(700)
+        repeat(5) {
+            finger { moveBy(Offset(0f, -30f)) }
+            page.mainClock.advanceTimeByFrame()
+        }
+        page.onNode(hasText("Add to")).assertDoesNotExist()
+        finger { up() }
+        page.mainClock.autoAdvance = true
+        page.waitForIdle()
+        assertEquals(emptyList<String>(), changes("order") + changes("stackBooks") + changes("setStatus"))
+    }
+
     @Test @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     fun `on a tablet too`() {
         start()
@@ -415,8 +469,7 @@ class DraggingScreenTest {
         tap(inMyOrder)
         there(hasText("Move “Emma”"))
         there(hasText("Pick the one it should come before."))
-        page.onNode(inSheet("Myths")).assertExists()
-        assertTrue("where it is now", page.onAllNodes(inSheet("Myths") and hasText("It's here now")).fetchSemanticsNodes().isNotEmpty())
+        there(inSheet("Myths") and hasText("It's here now"))
         tap(inSheet("Circe"))
         gone(hasText("Move “Emma”"))
         until { changes("orderLibrary") == listOf("orderLibrary Emma,Circe,Dune,Maus,Nox") }
@@ -424,6 +477,21 @@ class DraggingScreenTest {
         tap(inMyOrder)
         tap(inSheet("At the end"))
         until { changes("orderLibrary").last() == "orderLibrary Emma,Dune,Maus,Nox,Circe" }
+    }
+
+    /** Yours is another order than the titles', so it shows when they're laid out in it. */
+    private fun startWithCirceLast() {
+        service.books = service.books.map { if (it.id == "Circe") it.copy(libraryPlace = 9) else it }
+        start("Dune")
+        until { bounds(book("Dune")).left < bounds(book("Circe")).left }
+    }
+
+    private fun byTitle() {
+        tap(hasContentDescription("Filter and view"))
+        tap(hasText("Title"))
+        tap(hasClickAction() and (hasContentDescription("Close") or hasText("Close")))
+        gone(hasText("Show as"))
+        until { bounds(book("Circe")).left < bounds(book("Dune")).left }
     }
 
     private fun inSheet(title: String) = hasText(title) and hasClickAction() and !hasSetTextAction() and hasAnyAncestor(isDialog())
@@ -443,14 +511,11 @@ class DraggingScreenTest {
     }
 
     @Test fun `it isn't offered where books don't stand in your order, or for the only one`() {
-        start()
+        startWithCirceLast()
         menu("Piranesi")
         page.onNode(inMyOrder).assertDoesNotExist()
         page.onNode(hasText("Share")).performSemanticsAction(SemanticsActions.OnClick)
-        tap(hasContentDescription("Filter and view"))
-        tap(hasText("Title"))
-        tap(hasClickAction() and (hasContentDescription("Close") or hasText("Close")))
-        gone(hasText("Show as"))
+        byTitle()
         menu("Circe")
         page.onNode(inMyOrder).assertDoesNotExist()
     }

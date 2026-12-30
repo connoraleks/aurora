@@ -122,6 +122,25 @@ class MyShelvesTest {
         assertEquals(listOf("b", "a"), store.on("Cozy"))
     }
 
+    @Test fun `back to what's still being saved, it's the last change that stands`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.before = { answer.await() }
+        val cozy = store.named("Cozy")
+        val changes = listOf<Pair<suspend () -> Outcome, List<String>>>(
+            suspend { store.arrange(cozy, listOf("b", "a")) } to listOf("b", "a"),
+            suspend { store.arrange(cozy, listOf("a", "b")) } to listOf("a", "b"),
+            suspend { store.arrange(cozy, listOf("b", "a")) } to listOf("b", "a"),
+            suspend { store.put(cozy, listOf("c"), tell = false) } to listOf("c", "b", "a"),
+            suspend { store.take(cozy, listOf("c"), tell = false) } to listOf("b", "a"),
+            suspend { store.put(cozy, listOf("c"), tell = false) } to listOf("c", "b", "a"),
+            suspend { store.take(cozy, listOf("c"), tell = false) } to listOf("b", "a"),
+        ).map { (change, then) -> async { change() }.also { until { store.on("Cozy") == then } } }
+        assertEquals("the same once more", Outcome.Busy, store.take(cozy, listOf("c"), tell = false))
+        answer.complete(Unit)
+        assertEquals(List(7) { Outcome.Saved }, changes.map { it.await() })
+        assertEquals(listOf("b", "a"), service.mine.first().books)
+    }
+
     @Test fun `those that stand there already ask nothing`() = opened { store ->
         assertEquals(Outcome.Saved, store.put(store.named("Cozy"), listOf("b", "a"), tell = true))
         assertEquals("Already on Cozy", notes.now.value?.text)
