@@ -54,11 +54,17 @@ async function catalogCovers(supabase: SupabaseClient, works: string[]): Promise
  *
  * That cover is the catalog's, when Book Worms has checked the book already, else the pick
  * kept for the work. A book with neither shows its best edition's cover for now (from the
- * search) and is looked up once the page is sent, for the next time anyone sees it.
+ * search) and is looked up once the page is sent, for the next time anyone sees it. Not with
+ * `lookUp: false`: search-as-you-type passes too many books by for that.
  *
  * Never fails: at worst the covers stay as they were.
  */
-export async function wearLibraryCovers(supabase: SupabaseClient, books: BookCandidate[], lang: string): Promise<void> {
+export async function wearLibraryCovers(
+  supabase: SupabaseClient,
+  books: BookCandidate[],
+  lang: string,
+  { lookUp = true }: { lookUp?: boolean } = {},
+): Promise<void> {
   const works = [...new Set(books.map((b) => b.openLibraryId).filter(isWorkId))];
   if (works.length === 0) return;
   try {
@@ -71,7 +77,7 @@ export async function wearLibraryCovers(supabase: SupabaseClient, books: BookCan
       if (cover) b.coverUrl = cover;
       else if (!kept.has(id) && b.title) titles.set(id, b.title);
     }
-    if (titles.size === 0) return;
+    if (!lookUp || titles.size === 0) return;
     const wanted = [...titles].map(([workId, title]) => ({ workId, lang, title }));
     after(async () => {
       await wantWorkCovers(wanted);
