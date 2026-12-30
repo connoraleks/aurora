@@ -1,0 +1,138 @@
+package live.bookworms.app.library
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import live.bookworms.app.R
+import live.bookworms.app.design.Choice
+import live.bookworms.app.design.ChoiceMenu
+import live.bookworms.app.design.OnCard
+import live.bookworms.app.design.PillButton
+import live.bookworms.app.design.Problem
+import live.bookworms.app.design.Question
+import live.bookworms.app.design.TextButton
+import live.bookworms.app.design.Theme
+import live.bookworms.app.design.floating
+import live.bookworms.app.design.rememberSaving
+import live.bookworms.app.shell.Tab.Library
+import live.bookworms.rules.Bookcase
+import live.bookworms.rules.Format
+import live.bookworms.rules.Words
+
+/** What the bar opened. */
+private enum class Opened { Move, More }
+
+/**
+ * Floats over the tabs while you're picking books in the Library: how many you picked, and what can
+ * be done with all of them (SelectionBar on the iPhone). When that worked, the picking is over.
+ */
+@Composable
+internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, actions: BookActions, modifier: Modifier = Modifier) = OnCard {
+    val view by library.view.collectAsStateWithLifecycle()
+    val books by shelf.books.collectAsStateWithLifecycle()
+    val picked = view?.picked.orEmpty()
+    val rows = remember(books, picked) { books.orEmpty().filter { it.id in picked } }
+    // It goes on while the phone turns.
+    val saving = rememberSaving("several books")
+    var opened by remember { mutableStateOf<Opened?>(null) }
+    var asks by rememberSaveable { mutableStateOf(false) }
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(saving.answer) {
+        when (val answer = saving.answer) {
+            Outcome.Saved -> library.done()
+            is Outcome.Failed -> problem = answer.words
+            else -> return@LaunchedEffect
+        }
+        saving.told()
+    }
+    val ready = rows.isNotEmpty() && !saving.busy
+    fun move(status: String, says: String = Bookcase.title(status)) = Choice(says) { saving.run { actions.moveAll(rows, status) } }
+    fun format(format: Format?, first: Boolean) = Choice(format?.label ?: "Not set", apart = format == null, under = "Format".takeIf { first }) { saving.run { actions.setFormats(rows, format) } }
+
+    val many = @Composable { room: Modifier ->
+        Row(room, verticalAlignment = Alignment.CenterVertically) {
+            BarButton(R.drawable.close, "Stop selecting", true, library::done)
+            Text(
+                if (rows.isEmpty()) "None selected" else "${Words.formatCount(rows.size)} selected",
+                Modifier.weight(1f).padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Theme.body.copy(fontWeight = FontWeight.SemiBold),
+            )
+            if (view?.shown != 0) TextButton(if (view?.allPicked == true) "Select none" else "Select all", library::pickAll, Modifier.padding(horizontal = 8.dp), enabled = !saving.busy, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+        }
+    }
+    val ways = @Composable { room: Modifier ->
+        Row(room, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                PillButton("Move to…", { opened = Opened.Move }, Modifier.fillMaxWidth(), enabled = ready, working = saving.busy)
+                ChoiceMenu(opened == Opened.Move, { opened = null }, listOf(move("reading"), move("want_to_read"), move("finished", "Read, date unknown"), move("did_not_finish")))
+            }
+            Box {
+                BarButton(R.drawable.more, "More for these books", ready) { opened = Opened.More }
+                ChoiceMenu(opened == Opened.More, { opened = null }, (Format.entries + null).mapIndexed { i, it -> format(it, i == 0) })
+            }
+            BarButton(R.drawable.remove, "Remove from library", ready) { asks = true }
+        }
+    }
+    BoxWithConstraints(modifier) {
+        val shape = RoundedCornerShape(26.dp)
+        val card = Modifier.fillMaxWidth().floating(shape).padding(6.dp)
+        if (maxWidth >= OneLine && !Theme.largeText) {
+            Row(card, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                many(Modifier.weight(1.2f))
+                ways(Modifier.weight(1f))
+            }
+        } else {
+            Column(card, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                many(Modifier)
+                ways(Modifier)
+            }
+        }
+    }
+
+    if (asks) {
+        Question(
+            "Remove ${Words.counted(rows.size, "book")} from your library?", "Remove", { saving.run { actions.removeAll(rows) } },
+            message = "Their progress history, ratings and reviews go too.",
+        ) { asks = false }
+    }
+    problem?.let { Problem(it) { problem = null } }
+}
+
+/** From here all of it stands in one line. */
+private val OneLine = 500.dp
+
+@Composable
+private fun BarButton(@DrawableRes icon: Int, says: String, enabled: Boolean, act: () -> Unit) = Box(
+    Modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = act).semantics { contentDescription = says }.alpha(if (enabled) 1f else 0.6f),
+    contentAlignment = Alignment.Center,
+) { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = Theme.colors.ink) }

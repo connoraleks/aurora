@@ -64,12 +64,12 @@ private val MissingBook.place get() = position?.let(Series::number)
 
 /** Where a book of the series would stand (MissingSeriesTile on the iPhone). It opens its page, and "+ Add" puts it on Want to read from here. */
 @Composable
-internal fun MissingTile(book: MissingBook, moves: CatalogMoves) = Box {
+internal fun MissingTile(book: MissingBook, moves: CatalogMoves, enabled: Boolean = true) = Box(Modifier.alpha(if (enabled) 1f else NotPicked)) {
     var menu by remember { mutableStateOf(false) }
     val found = book.found
     val busy = found.key in moves.busy
     val spoken = listOfNotNull(book.title, book.place?.let { "book $it" }, "not in your library").joinToString()
-    CoverTap(spoken, { moves.open(found) }, enabled = !busy, hold = Hold("More ways to add") { menu = true }) {
+    CoverTap(spoken, { moves.open(found) }, enabled = enabled && !busy, hold = Hold("More ways to add") { menu = true }) {
         Column(
             Modifier.fillMaxWidth().aspectRatio(2f / 3).emptyPlace().padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
@@ -80,25 +80,25 @@ internal fun MissingTile(book: MissingBook, moves: CatalogMoves) = Box {
         Text("Not in your library", Modifier.heightIn(min = 36.dp).padding(top = 6.dp, bottom = 6.dp), color = Theme.colors.inkMuted, style = Theme.footnote)
     }
     // At the foot of the place, whatever is written under it.
-    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3), contentAlignment = Alignment.BottomCenter) { AddMissing(found, moves, Modifier.fillMaxWidth()) }
+    if (enabled) Box(Modifier.fillMaxWidth().aspectRatio(2f / 3), contentAlignment = Alignment.BottomCenter) { AddMissing(found, moves, Modifier.fillMaxWidth()) }
     ChoiceMenu(menu, { menu = false }, addingChoices(found, moves))
 }
 
 /** The same in a list. */
 @Composable
-internal fun MissingLine(book: MissingBook, moves: CatalogMoves) = Row(verticalAlignment = Alignment.CenterVertically) {
+internal fun MissingLine(book: MissingBook, moves: CatalogMoves, enabled: Boolean = true) = Row(Modifier.alpha(if (enabled) 1f else NotPicked), verticalAlignment = Alignment.CenterVertically) {
     var menu by remember { mutableStateOf(false) }
     val found = book.found
     Box(Modifier.weight(1f)) {
         Box(
             Modifier.fillMaxWidth()
-                .combinedClickable(enabled = found.key !in moves.busy, role = Role.Button, onLongClickLabel = "More ways to add", onLongClick = { menu = true }) { moves.open(found) }
+                .combinedClickable(enabled = enabled && found.key !in moves.busy, role = Role.Button, onLongClickLabel = "More ways to add", onLongClick = { menu = true }) { moves.open(found) }
                 .heightIn(min = 56.dp).padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
             contentAlignment = Alignment.CenterStart,
         ) { Text("${book.place?.let { "#$it " }.orEmpty()}${book.title}", color = Theme.colors.inkMuted, maxLines = if (Theme.largeText) 5 else 2, overflow = TextOverflow.Ellipsis, style = Theme.callout) }
         ChoiceMenu(menu, { menu = false }, addingChoices(found, moves))
     }
-    AddMissing(found, moves)
+    if (enabled) AddMissing(found, moves)
 }
 
 @Composable

@@ -170,6 +170,11 @@ class Saving : ViewModel() {
         }
     }
 
+    /** The [answer] is dealt with. */
+    fun told() {
+        answer = null
+    }
+
     /** The sheet is gone. When what's still being saved fails, [tell] says so. */
     fun left(tell: (String) -> Unit) {
         this.tell = tell

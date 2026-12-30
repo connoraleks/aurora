@@ -1,12 +1,17 @@
 package live.bookworms.app.library
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.waitUntilExactlyOneExists
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -96,6 +101,21 @@ class LibraryPictures {
     @Test fun `library's options`() {
         fillSeries()
         draw("library-options", "15 books", then = { onNode(hasContentDescription("Filter and view")).performClick() })
+    }
+
+    @Test fun `picking several books`() {
+        fill()
+        draw("library-select", "12 books", then = {
+            onNode(hasContentDescription("Filter and view")).performClick()
+            waitForIdle()
+            onNode(hasText("Select books")).performScrollTo().performClick()
+            for (title in listOf("The Lantern Keeper", "Small Hours")) {
+                val book = hasContentDescription(title, substring = true) and isToggleable()
+                waitUntilExactlyOneExists(book, 5_000)
+                onNode(book).performSemanticsAction(SemanticsActions.OnClick)
+            }
+            waitUntilExactlyOneExists(hasText("2 selected"), 5_000)
+        })
     }
 
     @Test fun `library, first start without a connection`() {

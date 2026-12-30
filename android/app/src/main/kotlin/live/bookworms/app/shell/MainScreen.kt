@@ -87,6 +87,7 @@ import live.bookworms.app.library.BookMenus
 import live.bookworms.app.library.LibraryModel
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.Notes
+import live.bookworms.app.library.SelectionBar
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.TagStore
 import live.bookworms.app.pick.PickVoteModel
@@ -157,11 +158,15 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     // The timer's height grows with the text.
     val density = LocalDensity.current
     var timerHeight by remember { mutableStateOf(0.dp) }
+    val books by library.view.collectAsStateWithLifecycle()
+    val picking = books?.picked != null && places.tab == Tab.Library && !places.discovering && places.stack(Tab.Library).size == 1
+    var pickHeight by remember { mutableStateOf(0.dp) }
+    val timerFoot = foot + if (timed == null) 0.dp else timerHeight + 10.dp
     val room = PaddingValues(
         start = start + if (wide) 14.dp + RailWidth + 20.dp else 20.dp,
         top = bars.calculateTopPadding(),
         end = end + if (wide) 28.dp else 20.dp,
-        bottom = foot + if (timed == null) 0.dp else timerHeight + 10.dp,
+        bottom = timerFoot + if (picking) pickHeight + 10.dp else 0.dp,
     )
     Box(Modifier.page()) {
         CompositionLocalProvider(LocalPageRoom provides room) {
@@ -221,6 +226,11 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         // Both over the middle of the page.
         val middle = Modifier.align(Alignment.BottomCenter).padding(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction))
         TimerBar(timer, { id, minutes -> stopped = Stopped(id, minutes) }, middle.padding(bottom = foot + 10.dp).onSizeChanged { timerHeight = with(density) { it.height.toDp() } })
+        if (picking) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
+                SelectionBar(library, shelf, actions, middle.padding(bottom = timerFoot + 10.dp).widthIn(max = 640.dp).onSizeChanged { pickHeight = with(density) { it.height.toDp() } })
+            }
+        }
         NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))
         FinishOverlay(actions.notes)
     }

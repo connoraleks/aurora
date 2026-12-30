@@ -66,13 +66,16 @@ fun LibraryScreen(
     val list = rememberLazyListState()
     val seen = remember { toTop }
     LaunchedEffect(toTop) { if (toTop != seen) if (discovering) list.animateScrollToItem(0) else grid.animateScrollToItem(0) }
-    val head = @Composable { Head(discovering, turn) { find("") } }
+    val view by library.view.collectAsStateWithLifecycle()
+    val picking = view?.picked != null
+    LaunchedEffect(discovering) { if (discovering) library.done() }
+    val head = @Composable { Head(discovering, turn, picking && !discovering) { find("") } }
     if (discovering) return discover(list, head)
 
-    val view by library.view.collectAsStateWithLifecycle()
     val words by library.words.collectAsStateWithLifecycle()
     var options by rememberSaveable { mutableStateOf(false) }
     BackHandler(words != null, library::closeSearch)
+    BackHandler(picking, library::done)
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val moves = missingMoves(adding, open) { problem = it }
     val loads by model.loads.collectAsStateWithLifecycle()
@@ -118,7 +121,7 @@ fun LibraryScreen(
                         line("note") { Narrowing(now, library) }
                         if (now.sections.isEmpty() && now.narrowed) line("nothing") { NothingMatches(now, find) }
                         now.genreNote?.let { words -> line("genres") { Hint(words, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) } }
-                        shelves(now, library::fold, moves, open)
+                        shelves(now, library::fold, moves, library::pick, open)
                     }
                     else -> waiting()
                 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,14 +53,15 @@ import live.bookworms.rules.BookKind
 import live.bookworms.rules.Comics
 import live.bookworms.rules.Words
 
-/** The Library's name, the way to add to it, and its two halves. */
+/** The Library's name, the way to add to it, and its two halves. None of it is for now while you're [picking] books. */
 @Composable
-internal fun Head(discovering: Boolean, turn: (Boolean) -> Unit, find: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+internal fun Head(discovering: Boolean, turn: (Boolean) -> Unit, picking: Boolean = false, find: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        PageTitle("Library", Modifier.weight(1f))
-        RoundButton(R.drawable.plus, "Add a book", find)
+        PageTitle(if (picking) "Select books" else "Library", Modifier.weight(1f))
+        // As high with it as without.
+        if (picking) Box(Modifier.height(48.dp)) else RoundButton(R.drawable.plus, "Add a book", find)
     }
-    Segments("What the Library shows", listOf(false, true), discovering, { if (it) "Discover" else "My books" }, Modifier.widthIn(max = 420.dp), turn)
+    Segments("What the Library shows", listOf(false, true), discovering, { if (it) "Discover" else "My books" }, Modifier.widthIn(max = 420.dp), enabled = !picking, pick = turn)
 }
 
 /** Books of an import that were matched by title alone. */

@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import live.bookworms.app.R
+import live.bookworms.app.design.ActionRow
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.PickChip
@@ -60,7 +62,7 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, close: () -> 
                     }
                 }
                 RowDivider()
-                Named("Show as", beside) { Segments("Show as", Layout.entries, now.layout, { it.label }, Modifier.widthIn(max = 420.dp), model::show) }
+                Named("Show as", beside) { Segments("Show as", Layout.entries, now.layout, { it.label }, Modifier.widthIn(max = 420.dp), pick = model::show) }
                 Group("Group by", beside) {
                     // Shelves of your own come to Android later.
                     for (by in GroupBy.entries - GroupBy.Shelves) PickChip(by.label, by == now.arrangement.by, { model.group(by) })
@@ -70,6 +72,13 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, close: () -> 
                     Named("Sort by", beside) { Hint("Each series is in reading order.", Modifier.heightIn(min = 48.dp).wrapContentHeight()) }
                 } else {
                     Group("Sort by", beside) { for (order in orders) PickChip(order.label, order == now.arrangement.order, { model.sort(order) }) }
+                }
+                if (now.picked == null) {
+                    RowDivider()
+                    ActionRow(R.drawable.select, "Select books", "Move or remove several at once") {
+                        close()
+                        model.select()
+                    }
                 }
             }
         }

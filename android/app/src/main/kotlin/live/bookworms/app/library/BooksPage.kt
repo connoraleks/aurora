@@ -1,6 +1,7 @@
 package live.bookworms.app.library
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +35,7 @@ import kotlinx.coroutines.launch
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.CoverTap
+import live.bookworms.app.design.PickMark
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.shell.LocalPageRoom
@@ -108,11 +111,17 @@ internal fun WhenSlow(content: @Composable () -> Unit) {
 /** What TalkBack calls a book. */
 internal val ShelfRow.named: String get() = book.authors.firstOrNull()?.let { "${book.title} by $it" } ?: book.title
 
-/** A cover to tap, or to hold for its menu. What's [under] it belongs to it, so a tap there opens the book too. TalkBack [says] it all at once. */
+/** How much shows of a book that isn't picked, while others are. */
+internal const val NotPicked = 0.6f
+
+/** A cover to tap, or to hold for its menu. What's [under] it belongs to it, so a tap there opens the book too. TalkBack [says] it all at once. While several are being picked it's [picked] or not. */
 @Composable
-internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, under: @Composable () -> Unit) = Held(row, modifier) { hold ->
-    CoverTap(says, open, hold = hold) {
-        BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl)
+internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, picked: Boolean? = null, under: @Composable () -> Unit) = Held(row.takeIf { picked == null }, modifier) { hold ->
+    CoverTap(says, open, if (picked == false) Modifier.alpha(NotPicked) else Modifier, hold = hold, picked = picked) {
+        Box {
+            BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl)
+            if (picked != null) PickMark(picked, Modifier.align(Alignment.TopEnd).padding(6.dp))
+        }
         under()
     }
 }
