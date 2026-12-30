@@ -1,6 +1,6 @@
 # Book Worms for Android: people and clubs
 
-Status: waiting for Connor's approval, written December 30, 2026. The stages before it are `2026-12-28-android-base-design.md`, which decides how the whole Android app is put together, and `2026-12-29-android-books-design.md`. Their rules still hold.
+Status: approved by Connor on December 30, 2026. The stages before it are `2026-12-28-android-base-design.md`, which decides how the whole Android app is put together, and `2026-12-29-android-books-design.md`. Their rules still hold.
 
 ## What this is
 
