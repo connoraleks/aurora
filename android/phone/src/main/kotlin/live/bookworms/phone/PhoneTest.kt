@@ -1,5 +1,7 @@
 package live.bookworms.phone
 
+import android.os.SystemClock
+import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import java.net.HttpURLConnection
 import java.net.URL
@@ -24,16 +26,21 @@ abstract class PhoneTest {
 
     @Before fun startOver() {
         phone.startOver()
-        phone.until("the database never answered the phone", within = 60_000) { answers() }
         tunnels = listOf(Phone.SUPABASE, Phone.WEBSITE).map(::Tunnel)
+        phone.until("the database never answered the phone", within = 180_000) { answers() }
         phone.open()
     }
 
     /**
-     * What the app asks first is answered. A connection alone doesn't say so: a phone that has just
-     * started can still change its network, and the app's first question then goes unanswered.
+     * What the app asks first is answered, the way the app asks it. A connection alone doesn't say so:
+     * the first questions of a phone that has just started can go unanswered for a minute.
      */
-    private fun answers() = runCatching { send("POST", "rest/v1/rpc/sign_in_method", JSONObject(mapOf("p_email" to "nobody@example.com")), null) }.isSuccess
+    private fun answers(): Boolean {
+        val asked = SystemClock.uptimeMillis()
+        val problem = runCatching { send("POST", "rest/v1/rpc/sign_in_method", JSONObject(mapOf("p_email" to "nobody@example.com")), null, "127.0.0.1") }.exceptionOrNull()
+        Log.i("phone", "The database ${if (problem == null) "answered" else "didn't answer ($problem)"} after ${SystemClock.uptimeMillis() - asked} ms")
+        return problem == null
+    }
 
     private fun told(name: String) = checkNotNull(told.getString(name)) { "phone-test.sh didn't tell the $name" }
 
@@ -62,8 +69,8 @@ abstract class PhoneTest {
         return send(method, path, body, session.getString("access_token"))
     }
 
-    private fun send(method: String, path: String, body: JSONObject?, token: String?): String {
-        val line = URL("http://${Tunnel.COMPUTER}:${Phone.SUPABASE}/$path").openConnection() as HttpURLConnection
+    private fun send(method: String, path: String, body: JSONObject?, token: String?, host: String = Tunnel.COMPUTER): String {
+        val line = URL("http://$host:${Phone.SUPABASE}/$path").openConnection() as HttpURLConnection
         line.requestMethod = method
         line.connectTimeout = 5_000
         line.readTimeout = 15_000
