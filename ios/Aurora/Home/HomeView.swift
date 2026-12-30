@@ -1162,7 +1162,7 @@ struct ContinueReadingCard: View {
     var fillsHeight = false
     /// A column wide enough for the cover beside the title (the Duo open sideways, iPad). In a
     /// narrower one that fills its height (the Duo open upright) the title goes above a cover
-    /// that grows to fit.
+    /// that grows to fit, with the progress beside it.
     var isWide = false
     var onRead: (LocalBook) -> Void
     /// Opens the log sheet right here (the most common thing people do on Home).
@@ -1178,18 +1178,22 @@ struct ContinueReadingCard: View {
 
     /// The title above a growing cover, in a narrow column that fills its height.
     private var isColumn: Bool { fillsHeight && !isWide }
+    /// Room for every line of `progressBesideCover`, however little This week leaves.
+    @ScaledMetric(relativeTo: .footnote) private var progressBesideCoverHeight: CGFloat = 150
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if isColumn {
                 titleBlock
                 // Takes whatever height This week leaves, without making the row taller.
-                Color.clear
-                    .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
-                    .overlay(alignment: .leading) { cover(width: nil) }
-                // Its natural height: the percent row's Spacer sits in an AnyLayout and would
-                // otherwise stretch down too, taking half the cover's height.
-                progress.fixedSize(horizontal: false, vertical: true)
+                GeometryReader { space in
+                    HStack(spacing: 14) {
+                        cover(width: HomeLayout.columnCoverWidth(in: space.size))
+                        progressBesideCover
+                    }
+                    .frame(width: space.size.width, height: space.size.height, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity, minHeight: progressBesideCoverHeight, maxHeight: .infinity)
             } else {
                 // At accessibility sizes the cover goes above the title, which otherwise had a
                 // column so narrow it broke "Dracula" mid-word.
@@ -1242,8 +1246,7 @@ struct ContinueReadingCard: View {
         .accessibilityAction(named: "Open book page", onOpen)
     }
 
-    /// `nil` width: the cover fits the space it's given, keeping its 2:3 shape.
-    private func cover(width: CGFloat?) -> some View {
+    private func cover(width: CGFloat) -> some View {
         BookCoverView(
             title: entry.book.title,
             author: entry.book.authors.first,
@@ -1327,17 +1330,14 @@ struct ContinueReadingCard: View {
             // At accessibility sizes the time left goes under the percent and wraps,
             // instead of being cut to "223 pages le…".
             let ax = typeSize.isAccessibilitySize
-            // In a narrow column (the Duo open upright) there's no room for both on one line:
-            // the estimate goes under the percent.
-            let stacked = ax || isColumn
-            AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
+            AnyLayout(ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
                 Text(Percent.text(entry.progressPercent)).monospacedDigit()
                     .rollsNumber(Percent.whole(entry.progressPercent))
                     .font(.body)
-                if !stacked { Spacer() }
+                if !ax { Spacer() }
                 if let estimate {
                     Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
-                        .lineLimit(ax ? 4 : isColumn ? 2 : 1)
+                        .lineLimit(ax ? 4 : 1)
                         .minimumScaleFactor(ax ? 1 : 0.8)
                 }
             }
@@ -1346,6 +1346,30 @@ struct ContinueReadingCard: View {
             .foregroundStyle(Theme.inkMuted)
             AuroraProgressBar(fraction: entry.progressPercent / 100)
         }
+    }
+
+    /// The same progress in the space a cover leaves in a narrow column: the percent big, each
+    /// part of the estimate on its own lines.
+    private var progressBesideCover: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Percent.text(entry.progressPercent)).monospacedDigit()
+                .rollsNumber(Percent.whole(entry.progressPercent))
+                .font(Theme.display(32))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            if let estimate {
+                Text(estimate.remaining).lineLimit(2)
+                if let finish = today.flatMap(estimate.finishText) {
+                    Text(finish).lineLimit(4)
+                }
+            }
+            AuroraProgressBar(fraction: entry.progressPercent / 100).padding(.top, 6)
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.inkMuted)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func actionButtons(continueTitle: String, logTitle: String) -> some View {
@@ -1436,6 +1460,11 @@ enum HomeLayout {
     /// Continue reading's cover beside the compact This week: with the yearly goal and Almost
     /// there on that card, the two come out the same height.
     static let pairedCoverWidth: CGFloat = 118
+    /// Continue reading's cover in a narrow column (the Duo open upright): as tall as the space
+    /// it's given, but never so wide that the progress beside it has less than about 100pt.
+    static func columnCoverWidth(in space: CGSize) -> CGFloat {
+        max(0, min(space.height / 1.5, space.width * 0.56))
+    }
     /// How many clubs get a full card on Home before "See all".
     static let clubCards = 3
 }
