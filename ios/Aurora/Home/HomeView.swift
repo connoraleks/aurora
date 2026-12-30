@@ -1179,7 +1179,7 @@ struct ContinueReadingCard: View {
     /// The title above a growing cover, in a narrow column that fills its height.
     private var isColumn: Bool { fillsHeight && !isWide }
     /// Room for every line of `progressBesideCover` at any text size.
-    @ScaledMetric(relativeTo: .footnote) private var progressBesideCoverHeight: CGFloat = 150
+    @ScaledMetric(relativeTo: .footnote) private var progressBesideCoverHeight: CGFloat = 170
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -1189,9 +1189,12 @@ struct ContinueReadingCard: View {
                 // takes up the difference. At This week's own height the card had empty bands
                 // above and below the cover (Connor, 2026-12-30: "too much vertical space").
                 GeometryReader { space in
+                    let width = HomeLayout.columnCoverWidth(in: space.size)
                     HStack(spacing: 14) {
-                        cover(width: HomeLayout.columnCoverWidth(in: space.size))
+                        cover(width: width)
+                        // As tall as the cover, unless large text needs more.
                         progressBesideCover
+                            .frame(height: max(width * 1.5, min(progressBesideCoverHeight, space.size.height)))
                     }
                     .frame(width: space.size.width, height: space.size.height, alignment: .leading)
                 }
@@ -1350,25 +1353,31 @@ struct ContinueReadingCard: View {
         }
     }
 
-    /// The same progress in the space a cover leaves in a narrow column: the percent big, each
-    /// part of the estimate on its own lines.
+    /// The same progress in the space a cover leaves in a narrow column, spread from the cover's
+    /// top edge to its foot: the percent big, each part of the estimate on its own lines, the bar.
+    /// Together in the middle they left a hole above and below (Connor, 2026-12-30).
     private var progressBesideCover: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(Percent.text(entry.progressPercent)).monospacedDigit()
                 .rollsNumber(Percent.whole(entry.progressPercent))
-                .font(Theme.display(32))
+                .font(Theme.display(38))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                // The digits, not the space over them, line up with the cover's top.
+                .padding(.top, -6)
+            Spacer(minLength: 6)
             if let estimate {
                 Text(estimate.remaining).lineLimit(2)
+                Spacer(minLength: 6)
                 if let finish = today.flatMap(estimate.finishText) {
                     Text(finish).lineLimit(4)
+                    Spacer(minLength: 6)
                 }
             }
-            AuroraProgressBar(fraction: entry.progressPercent / 100).padding(.top, 6)
+            AuroraProgressBar(fraction: entry.progressPercent / 100)
         }
-        .font(.footnote)
+        .font(.subheadline)
         .foregroundStyle(Theme.inkMuted)
         .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity, alignment: .leading)
