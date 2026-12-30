@@ -54,18 +54,11 @@ struct LinkBookSheet: View {
 
     /// Library books matching what the reader typed (never the whole library).
     private var searched: [ShelfEntry] {
-        let words = libraryQuery.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            .split(separator: " ").map(String.init)
-        guard libraryQuery.trimmingCharacters(in: .whitespaces).count >= 2 else { return [] }
+        guard BookFinder.isTyped(libraryQuery) else { return [] }
         let suggestedIds = Set(suggested.map(\.id))
-        return shelf.filter { entry in
-            guard !suggestedIds.contains(entry.id) else { return false }
-            let haystack = ([entry.book.title] + entry.book.authors).joined(separator: " ")
-                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            return words.allSatisfy { haystack.contains($0) }
+        return SearchMatch.best(shelf.filter { !suggestedIds.contains($0.id) }, limit: 20) {
+            SearchMatch.score(libraryQuery, title: $0.book.title, others: $0.book.authors)
         }
-        .prefix(20)
-        .map { $0 }
     }
 
     var body: some View {
@@ -102,13 +95,10 @@ struct LinkBookSheet: View {
                             : "Uses the title, authors and ISBN from the file. If someone already added this book, it links to theirs.")
                     }
                     Section {
-                        TextField("Search your library", text: $libraryQuery)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        ForEach(searched) { row($0) }
-                        if libraryQuery.trimmingCharacters(in: .whitespaces).count >= 2, searched.isEmpty {
-                            Text("No books in your library match.").font(.footnote).foregroundStyle(Theme.inkMuted)
-                        }
+                        let found = searched
+                        SearchField(prompt: "Search your library", text: $libraryQuery, boxed: false)
+                        ForEach(found) { row($0) }
+                        if BookFinder.isTyped(libraryQuery) { FinderSays(state: .done, found: found.count) }
                     } header: {
                         Text("Already in your library?")
                     }

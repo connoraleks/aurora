@@ -12,7 +12,7 @@ import { answeredFor, useCatalogSearch } from "@/components/use-catalog-search";
 import { candidateKey } from "@/domain/book-search";
 import { authorHref, authorKey, authorLine, mergeAuthors, type AuthorResult } from "@/domain/author-search";
 import { comicSeriesLine } from "@/domain/comics";
-import { bookKey, byHandHref, matchScore, withoutShown } from "@/domain/search";
+import { bookKey, byHandHref, matchScore, searchSays, withoutShown } from "@/domain/search";
 import { mergeSeries, seriesHref, seriesLine, type SeriesMatch } from "@/domain/series-search";
 import { authorOfTop, authorScore, foundScore, personScore, topResults, withAuthorOfTop, type TopGroup } from "@/domain/top-results";
 import { counted } from "@/domain/words";
@@ -181,7 +181,7 @@ export function TopResults({ q, mine }: { q: string; mine: TopMine }) {
         {loading ? (
           "Searching…"
         ) : booksFailed ? (
-          "Book search isn't responding. Try again in a moment."
+          searchSays("error", { found: 0 })
         ) : (
           <>
             Nothing matches <span className="font-medium text-ink">“{q}”</span>. Try fewer words, or{" "}
@@ -199,8 +199,8 @@ export function TopResults({ q, mine }: { q: string; mine: TopMine }) {
     <Card className="flex flex-col gap-4 p-card">
       <h2 className="sr-only">Top Results</h2>
       <ResultList>{rows}</ResultList>
-      {booksFailed && <p className="text-sm text-ink-muted">Book search isn&apos;t responding. Try again in a moment.</p>}
-      {booksAnswered && <BelowBooks q={q} google={fresh.some((b) => b.googleBooksId)} />}
+      {booksFailed && <p className="text-sm text-ink-muted">{searchSays("error", { found: rows.length })}</p>}
+      {booksAnswered && <BelowBooks q={q} books={fresh} />}
     </Card>
   );
 }

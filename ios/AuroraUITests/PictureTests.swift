@@ -17,13 +17,14 @@ final class PictureTests: XCTestCase {
             // "library:hold=Lantern_Keeper" holds the book with those words, for its menu, and
             // "library:hold=Hollow_Pines>Lend_this_copy" then taps that in it.
             // "library:tap=Shelf>Cozy_winter>Add_books" taps each in turn, rows of a menu too.
-            // "chat-friend:type=Message" taps the box with that hint, for the keyboard.
+            // "chat-friend:type=Message" taps the box with that hint, for the keyboard, and
+            // "home:type=Title>map:-showcaseSheet search" then types what follows.
             // An underscore is a space inside one: "reader:reader-search:-readerSearch harbor_master".
             let parts = item.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
             let hold = parts.count > 1 && parts[1].hasPrefix("hold=") ? parts[1].dropFirst("hold=".count).replacingOccurrences(of: "_", with: " ").split(separator: ">").map(String.init) : []
             let taps = parts.count > 1 && parts[1].hasPrefix("tap=") ? parts[1].dropFirst("tap=".count).replacingOccurrences(of: "_", with: " ").split(separator: ">").map(String.init) : []
-            let box = parts.count > 1 && parts[1].hasPrefix("type=") ? parts[1].dropFirst("type=".count).replacingOccurrences(of: "_", with: " ") : nil
-            let script = parts.count > 1 && !parts[1].isEmpty && hold.isEmpty && taps.isEmpty && box == nil ? parts[1] : nil
+            let box = parts.count > 1 && parts[1].hasPrefix("type=") ? parts[1].dropFirst("type=".count).replacingOccurrences(of: "_", with: " ").split(separator: ">").map(String.init) : []
+            let script = parts.count > 1 && !parts[1].isEmpty && hold.isEmpty && taps.isEmpty && box.isEmpty ? parts[1] : nil
             let more = parts.count > 2 ? parts[2].split(separator: " ").map { $0.replacingOccurrences(of: "_", with: " ") } : []
             for theme in list("THEMES", "night") {
                 for text in list("TEXT", "normal") {
@@ -45,10 +46,15 @@ final class PictureTests: XCTestCase {
                             XCTAssertTrue(thing.waitForExistence(timeout: 40), "nothing to tap says “\(words)”")
                             thing.tap()
                         }
-                        if let box {
-                            let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", box)).firstMatch
-                            XCTAssertTrue(field.waitForExistence(timeout: 40), "no box says “\(box)”")
+                        if let hint = box.first {
+                            let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", hint)).firstMatch
+                            // A form makes the rows further down only once they're scrolled to.
+                            if !field.waitForExistence(timeout: 20) {
+                                for _ in 1...4 where !field.exists { app.swipeUp(velocity: .slow) }
+                            }
+                            XCTAssertTrue(field.waitForExistence(timeout: 20), "no box says “\(hint)”")
                             field.tap()
+                            if let words = box.dropFirst().first { field.typeText(words) }
                         }
                         take(name, screen: parts[0], scripted: parts.count > 1)
                     }

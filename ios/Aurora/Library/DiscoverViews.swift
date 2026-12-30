@@ -993,7 +993,7 @@ struct TastePickerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var taste = ReaderTaste()
     @State private var query = ""
-    @State private var results: [BookCandidate] = []
+    @State private var finder = BookFinder()
     @State private var saving = false
     @State private var error: String?
 
@@ -1028,21 +1028,20 @@ struct TastePickerView: View {
                     }
                     .onDelete { taste.loved.remove(atOffsets: $0) }
                     if taste.loved.count < 12 {
-                        TextField("Search for a book you loved", text: $query)
-                            .textInputAutocapitalization(.never)
-                        ForEach(results, id: \.id) { b in
-                            Button {
-                                if !taste.loved.contains(where: { $0.title == b.title && $0.authors.first == b.authors.first }) {
-                                    taste.loved.append(b)
+                        SearchField(prompt: "Search for a book you loved", text: $query, boxed: false)
+                        if BookFinder.isTyped(query) {
+                            let found = Array(finder.books.prefix(6))
+                            ForEach(found) { book in
+                                PickRow(book) {
+                                    if !taste.loved.contains(where: { $0.title == book.title && $0.authors.first == book.authors.first }) {
+                                        taste.loved.append(book)
+                                    }
+                                    query = ""
                                 }
-                                query = ""
-                                results = []
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(b.title).foregroundStyle(Theme.ink).lineLimit(1)
-                                    Text(b.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                                }
+                                .formRow()
                             }
+                            FinderSays(state: finder.state, found: found.count)
+                            GoogleBooksCredit(books: found)
                         }
                     }
                 } header: {
@@ -1060,13 +1059,7 @@ struct TastePickerView: View {
                     ConfirmButton("Save") { save() }.disabled(saving)
                 }
             }
-            .task(id: query) {
-                let q = query.trimmingCharacters(in: .whitespaces)
-                guard q.count >= 2 else { results = []; return }
-                try? await Task.sleep(for: .milliseconds(300))
-                guard !Task.isCancelled else { return }
-                results = Array(((try? await api.searchBooks(q)) ?? []).prefix(6))
-            }
+            .task(id: query) { await finder.look(for: query, ask: api.searchBooks) }
             .onAppear { taste = initial }
             .errorAlert($error)
         }

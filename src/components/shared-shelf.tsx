@@ -20,6 +20,7 @@ import {
   suggestShelfBookAction,
   withdrawSuggestionAction,
 } from "@/app/(app)/shelves/actions";
+import { BookBox, catalogPick, GoogleBooksCredit, PickList, PickRow, SearchSays, useBookSearch } from "@/components/find-book";
 import { ReplyList, type ThreadReply } from "@/components/reply-thread";
 import { ReportForm } from "@/components/report-button";
 import { RenameShelfForm } from "@/components/shelf-forms";
@@ -40,11 +41,10 @@ import { Popover } from "@/components/ui/popover";
 import { QuietButton } from "@/components/ui/quiet-button";
 import { SectionCard } from "@/components/ui/section-card";
 import { themeRoot } from "@/components/ui/theme-root";
-import { useCatalogSearch } from "@/components/use-catalog-search";
-import type { BookCandidate } from "@/domain/book-search";
+import { linkTo, useShare } from "@/components/use-share";
+import { candidateKey, type BookCandidate } from "@/domain/book-search";
 import { matchFriends } from "@/domain/friend-status";
 import { displayText } from "@/domain/moderation";
-import { MIN_QUERY } from "@/domain/search";
 import {
   SHELF_NOTE_MAX,
   SHELF_REPLY_MAX,
@@ -181,7 +181,6 @@ export function ShelfActions({ shelf }: { shelf: SharedShelf }) {
   );
 }
 
-const keyOf = (b: BookCandidate) => `${b.openLibraryId ?? b.googleBooksId ?? ""}-${b.isbn13 ?? b.title}`;
 const RESULTS_SHOWN = 8;
 
 /** "Suggest a book": find one, say why it belongs if you like, and send it to the shelf's owner. */
@@ -192,10 +191,8 @@ function SuggestBookDialog({ shelf, onClose }: { shelf: SharedShelf; onClose: (s
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, start] = useTransition();
   const owner = firstName(shelf.owner.display_name);
-  const q = query.trim();
-  const typed = q.length >= MIN_QUERY;
-  const search = useCatalogSearch("books", q, { waitMs: 150, instant: true });
-  const found = (search.found?.results ?? []).slice(0, RESULTS_SHOWN);
+  const search = useBookSearch(query);
+  const found = search.books.slice(0, RESULTS_SHOWN);
 
   function send() {
     if (!book || sending) return;
@@ -250,43 +247,15 @@ function SuggestBookDialog({ shelf, onClose }: { shelf: SharedShelf; onClose: (s
         </>
       ) : (
         <>
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Title, author or ISBN"
-            aria-label="Search for a book to suggest"
-            autoFocus
-            autoComplete="off"
-            enterKeyHint="search"
-            className="shrink-0"
-          />
-          <div className="-mx-1 flex h-[50dvh] min-h-0 flex-col overflow-y-auto overscroll-contain px-1 sm:h-[22rem]">
-            <ul className="flex flex-col divide-y divide-line">
+          <BookBox value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search for a book to suggest" autoFocus className="shrink-0" />
+          <div className="-mx-1 flex h-[50dvh] min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-1 sm:h-[22rem]">
+            <PickList>
               {found.map((b) => (
-                <li key={keyOf(b)} className="flex items-center gap-3 py-2.5">
-                  <BookCover title={b.title} authors={b.authors} src={b.coverUrl} className="w-10 shrink-0" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="line-clamp-2 font-medium text-ink">{b.title}</span>
-                    <span className="truncate text-sm text-ink-muted">{[b.authors.join(", "), b.publishedYear].filter(Boolean).join(" · ")}</span>
-                  </span>
-                  <Button size="sm" variant="secondary" onClick={() => setBook(b)} aria-label={`Pick ${b.title}`}>
-                    Pick
-                  </Button>
-                </li>
+                <PickRow key={candidateKey(b)} {...catalogPick(b)} action="Pick" onPick={() => setBook(b)} />
               ))}
-            </ul>
-            <p role="status" className="py-2 text-sm text-ink-muted empty:hidden">
-              {!typed
-                ? "Search for the book you have in mind."
-                : search.status === "error"
-                  ? "Book search isn't responding. Try again in a moment."
-                  : search.status === "done" && found.length === 0
-                    ? "No books match. Try fewer words."
-                    : search.status !== "done" && found.length === 0
-                      ? "Searching…"
-                      : ""}
-            </p>
+            </PickList>
+            <SearchSays search={search} found={found.length} idle="Search for the book you have in mind." />
+            <GoogleBooksCredit books={found} />
           </div>
         </>
       )}
@@ -424,7 +393,7 @@ export function ShelfSharing({ shelf, librarySetting, friends }: { shelf: Shared
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copied, share: copyLink } = useShare(() => ({ title: shelf.name, url: linkTo(shelfPath(shelf.id)) }));
 
   // Nobody else can open it: its own setting, or a library kept to yourself.
   const closed = visibility === "private" || (visibility === "library" && librarySetting === "only_me");
@@ -440,22 +409,6 @@ export function ShelfSharing({ shelf, librarySetting, friends }: { shelf: Shared
         setProblem(error);
       } else router.refresh();
     });
-  }
-
-  async function copyLink() {
-    const url = new URL(shelfPath(shelf.id), window.location.origin).toString();
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: shelf.name, url });
-        return;
-      } catch (error) {
-        // Closed without sharing: nothing to copy. Not allowed here: copy instead.
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
-    }
-    await navigator.clipboard?.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   }
 
   return (

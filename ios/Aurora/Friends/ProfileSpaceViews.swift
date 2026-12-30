@@ -1523,31 +1523,19 @@ struct LibraryBookPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
-                let shown = books.filter { !exclude.contains($0.id) }.filter {
-                    needle.isEmpty || $0.title.lowercased().contains(needle) || $0.authors.contains { $0.lowercased().contains(needle) }
-                }
+                let shown = SearchMatch.own(query, in: books.filter { !exclude.contains($0.id) })
                 Group {
                     if books.isEmpty {
                         Text("Books you add to your Library show up here to pick from.").foregroundStyle(Theme.inkMuted)
                     } else if shown.isEmpty {
-                        Text("No matches in your library.").foregroundStyle(Theme.inkMuted)
+                        FinderSays(state: .done, found: 0)
                     }
                     ForEach(shown) { book in
-                        Button {
+                        PickRow(book, action: "Pick") {
                             onPick(book)
                             dismiss()
-                        } label: {
-                            HStack(spacing: 12) {
-                                BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 36)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(book.title).foregroundStyle(Theme.ink).lineLimit(2)
-                                    if !book.authors.isEmpty {
-                                        Text(book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                                    }
-                                }
-                            }
                         }
+                        .formRow()
                     }
                 }
                 .themedRows()
