@@ -46,6 +46,10 @@ class ShelfLooks(private val backend: Backend, private val copies: SavedCopies, 
     private var changes = 0
     private val turn = Mutex()
 
+    /** How often your account was asked, and which of those times is the newest that was answered. */
+    private var asks = 0
+    private var newest = 0
+
     private val drawn = MutableStateFlow(saved)
     val look: StateFlow<ShelfLook> = drawn.asStateFlow()
 
@@ -64,13 +68,18 @@ class ShelfLooks(private val backend: Backend, private val copies: SavedCopies, 
         if (!answered) keep(ShelfLook.of(last.getOrNull(0), last.getOrNull(1), last.getOrNull(2), last.getOrNull(3).json(), last.getOrNull(4).json()))
     }
 
-    /** What can't be asked stays as it was. */
-    suspend fun load() {
+    /** What can't be asked stays as it was, and then this says false. */
+    suspend fun load(): Boolean {
         reading.join()
         val before = changes
-        val fresh = ask() ?: return
+        val mine = ++asks
+        val fresh = ask() ?: return false
+        // One that was asked earlier and answers later would take back a stamp you got in between.
+        if (mine < newest) return true
+        newest = mine
         has.value = fresh.earned
         if (changes == before) known(fresh.look)
+        return true
     }
 
     /** You saw it, or left. */

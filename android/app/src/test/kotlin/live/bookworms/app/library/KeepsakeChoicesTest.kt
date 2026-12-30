@@ -259,6 +259,14 @@ class KeepsakeChoicesTest {
         tap(plant)
         there(plant(1))
         gone(hasText("Couldn't load your keepsakes."))
+        // A stamp you just got could be missing, so "Not yet" isn't all it says.
+        there(hasText("Couldn't check for new keepsakes.") and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        service.before = {}
+        service.earned = service.earned + Keepsake.Globe
+        tap(named("Try again"))
+        gone(hasText("Couldn't check for new keepsakes."))
+        there(choice("Globe, Explorer stamp"))
+        there(plant(1))
     }
 
     @Test fun `opening it asks again by itself`() {

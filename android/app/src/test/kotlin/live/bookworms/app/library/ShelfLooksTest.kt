@@ -49,6 +49,24 @@ class ShelfLooksTest {
         assertNull("nobody asked for it", next.problem.value)
     }
 
+    @Test fun `an answer that comes late doesn't take back the keepsake you got since`() = runBlocking {
+        val looks = opened()
+        val late = CompletableDeferred<Unit>()
+        service.earned = listOf(Keepsake.BookendLeft)
+        service.after = { if (it == "bookcase") late.await() }
+        val first = async { looks.load() }
+        while ("bookcase" !in service.asked) yield()
+        service.after = {}
+        service.earned = listOf(Keepsake.BookendLeft, Keepsake.Bookends)
+        service.built = walnut
+        looks.load()
+        assertEquals(service.earned, looks.earned.value)
+        late.complete(Unit)
+        first.await()
+        assertEquals(service.earned, looks.earned.value)
+        assertEquals(walnut, looks.look.value)
+    }
+
     @Test fun `a style shows at once, and only the style is saved`() = runBlocking {
         service.built = walnut
         val looks = opened().apply { load() }
