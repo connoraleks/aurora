@@ -1,27 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { linkTo, useShare } from "@/components/use-share";
 
 /** Shares a page (the system share sheet on phones) or copies its link; `copied` says so for a moment. */
-export function useShareLink(path: string, title: string) {
-  const [copied, setCopied] = useState(false);
-  async function share() {
-    const url = new URL(path, window.location.origin).toString();
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, url });
-        return;
-      } catch {
-        // Cancelled, or not allowed here: fall back to copying.
-      }
-    }
-    await navigator.clipboard?.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-  return { copied, share };
-}
+export const useShareLink = (path: string, title: string) => useShare(() => ({ title, url: linkTo(path) }));
 
 /** A button for useShareLink. */
 export function ShareLinkButton({

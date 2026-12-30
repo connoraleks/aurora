@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Wordmark } from "@/components/brand";
 import { ClubEmblem, ClubMotto } from "@/components/club-look";
+import { PublicPageHeader } from "@/components/public-page-header";
 import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,14 +40,7 @@ export function ShowingPage({
   const rest = showingRest(showing);
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-8 px-5 py-6">
-      <header className="flex items-center justify-between gap-4">
-        <Wordmark href={signedIn ? "/home" : "/"} />
-        {!signedIn && (
-          <ButtonLink href={`/sign-in?next=${encodeURIComponent(`/join/${code}`)}`} variant="secondary" size="sm">
-            Sign in
-          </ButtonLink>
-        )}
-      </header>
+      <PublicPageHeader next={`/join/${code}`} signedIn={signedIn} />
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col gap-6">
         <div className="flex items-center gap-4">
           <ClubEmblem look={look} clubName={clubName} size={64} decorative />

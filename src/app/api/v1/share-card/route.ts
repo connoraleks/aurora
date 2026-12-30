@@ -3,7 +3,8 @@ import { z } from "zod";
 import { isValidTimeZone } from "@/domain/meetings";
 import { WRAP_STATS, isWrapMonth, pickWrapStats, wrapMonthTitle } from "@/domain/month-wrap";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
-import { SHARE_CARD_EMPTY, SHARE_CARD_PRIVATE, shareCardFileName } from "@/domain/share-card";
+import { SHARE_CARD_EMPTY, SHARE_CARD_PRIVATE } from "@/domain/share-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 import { loadPrivateBookIds } from "@/lib/private-books";
 import {
   loadBookmarkCard,

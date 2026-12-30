@@ -30,7 +30,7 @@ import { counted } from "@/domain/words";
 import { cn } from "@/lib/cn";
 import { getFriendActivity, getFriendsOverview, getMyClubs, getMyProfile, getMyShelf, searchPeople } from "@/lib/data";
 import { ComicSearch } from "../books/add/comic-search";
-import { FriendButton, standingNote, type FriendStanding } from "../friends/friend-button";
+import { FriendButton, standingNote, standingWith } from "../friends/friend-button";
 import { AuthorResults } from "./author-results";
 import { CatalogBooks } from "./catalog-books";
 import { RecentSearches, SearchBox } from "./search-box";
@@ -181,13 +181,7 @@ async function Results({ q, scope, series }: { q: string; scope: SearchScope; se
   const library = all || scope === "books" ? matchLibrary(q, shelf, 20) : [];
   const clubMatches = matchClubs(q, clubs, 20);
   const friendIds = new Set(overview?.friends.map((f) => f.id));
-  const sent = new Set(overview?.outgoing.map((p) => p.id));
-  // Someone who already asked you: the button accepts, as on the Friends page.
-  const asked = new Map(overview?.incoming.map((p) => [p.id, p.friendshipId]));
-  const standing = (id: string): FriendStanding => {
-    const friendshipId = asked.get(id);
-    return friendIds.has(id) ? { is: "friend" } : friendshipId ? { is: "asked", friendshipId } : { is: sent.has(id) ? "sent" : "none" };
-  };
+  const standing = standingWith(overview);
   const peopleMatches = [...(overview ? matchFriends(overview.friends, q) : []), ...people.filter((p) => !friendIds.has(p.id))]
     .slice(0, 20)
     .map((person) => ({ person, standing: standing(person.id) }));

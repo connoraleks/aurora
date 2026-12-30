@@ -175,9 +175,7 @@ struct BookSearchSheet: View {
                     }
                 }
                 .glassPanel(padding: 14)
-                if results.contains(where: { $0.googleBooksId != nil }) {
-                    Text("Some results powered by Google.").font(.caption2).foregroundStyle(Theme.inkFaint)
-                }
+                GoogleBooksCredit(books: results)
             } else if !searching && query.trimmingCharacters(in: .whitespaces).count >= 2 {
                 Text(searchFailed
                     ? "Search isn't responding. Try again in a moment, or add the book by hand \(startsByHand ? "above" : "below")."

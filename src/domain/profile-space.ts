@@ -265,17 +265,6 @@ export function statusUntil(setAt: string | null, now: Date = new Date()): strin
   return `Shows until ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(end)}`;
 }
 
-/** A guestbook note's time: "Just now", "5 min ago", "3 h ago", "Dec 12". */
-export function noteTime(createdAt: string, now: Date = new Date()): string {
-  const at = new Date(createdAt);
-  const minutes = Math.floor((now.getTime() - at.getTime()) / 60_000);
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
-  const sameYear = at.getFullYear() === now.getFullYear();
-  return new Intl.DateTimeFormat("en-US", sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" }).format(at);
-}
-
 /** The guestbook's title on someone's page. */
 export function guestbookTitle(firstName: string, isMe: boolean): string {
   return isMe ? "Your guestbook" : `${firstName}'s guestbook`;

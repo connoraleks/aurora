@@ -20,33 +20,11 @@ import {
   getReadingNow,
   searchPeople,
 } from "@/lib/data";
-import { respondFriendAction, sendFriendRequestAction, unblockAction } from "../actions";
+import { unblockAction } from "../actions";
+import { AddFriendButton, FriendButton, FriendshipButton, standingWith } from "../friend-button";
 import { BackLink } from "@/components/ui/back-link";
 
 export const metadata: Metadata = { title: "Your friends" };
-
-function FriendshipButton({ id, op, label, variant = "ghost" }: { id: string; op: "accept" | "remove"; label: string; variant?: "ghost" | "primary" }) {
-  return (
-    <form action={respondFriendAction}>
-      <input type="hidden" name="friendshipId" value={id} />
-      <input type="hidden" name="op" value={op} />
-      <Button type="submit" size="sm" variant={variant} edge={variant === "ghost" ? "end" : undefined}>
-        {label}
-      </Button>
-    </form>
-  );
-}
-
-function AddButton({ userId, label = "Add" }: { userId: string; label?: string }) {
-  return (
-    <form action={sendFriendRequestAction}>
-      <input type="hidden" name="userId" value={userId} />
-      <Button type="submit" size="sm" variant="secondary">
-        {label}
-      </Button>
-    </form>
-  );
-}
 
 const count = (n: number) => <span className="text-sm text-ink-faint tabular-nums">{n}</span>;
 
@@ -70,10 +48,9 @@ export default async function FriendsPeoplePage({ searchParams }: PageProps<"/fr
   const friends = orderFriends(overview.friends, statuses);
 
   const isFriend = new Set(friendIds);
-  const incoming = new Map(overview.incoming.map((p) => [p.id, p.friendshipId]));
-  const sent = new Set(overview.outgoing.map((p) => p.id));
   const friendMatches = query ? matchFriends(friends, query) : [];
   const others = results.filter((p) => !isFriend.has(p.id));
+  const standing = standingWith(overview);
   const nobody = query.length >= 2 && friendMatches.length === 0 && others.length === 0;
 
   return (
@@ -107,13 +84,7 @@ export default async function FriendsPeoplePage({ searchParams }: PageProps<"/fr
               <ul className="-my-3 flex flex-col divide-y divide-line">
                 {others.map((p) => (
                   <PersonRow key={p.id} person={p}>
-                    {incoming.has(p.id) ? (
-                      <FriendshipButton id={incoming.get(p.id)!} op="accept" label="Accept" variant="primary" />
-                    ) : sent.has(p.id) ? (
-                      <span className="self-center text-xs text-ink-faint">Requested</span>
-                    ) : (
-                      <AddButton userId={p.id} />
-                    )}
+                    <FriendButton userId={p.id} standing={standing(p.id)} />
                   </PersonRow>
                 ))}
               </ul>
@@ -142,7 +113,7 @@ export default async function FriendsPeoplePage({ searchParams }: PageProps<"/fr
               <ul className="-my-3 flex flex-col divide-y divide-line">
                 {suggestions.map((s) => (
                   <PersonRow key={s.id} person={s} note={suggestionLabel(s)}>
-                    <AddButton userId={s.id} label={suggestionAction(s.reason)} />
+                    <AddFriendButton userId={s.id} label={suggestionAction(s.reason)} />
                   </PersonRow>
                 ))}
               </ul>

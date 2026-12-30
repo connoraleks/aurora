@@ -10,13 +10,13 @@ import {
   coverGlowLine,
   guestbookError,
   moveBook,
-  noteTime,
   parseSpace,
   parseTheme,
   statusAge,
   statusUntil,
   type SpaceBook,
 } from "./profile-space";
+import { noteTime } from "./note-time";
 
 describe("profile space", () => {
   it("parses what profile_space() returns", () => {

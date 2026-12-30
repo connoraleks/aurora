@@ -12,6 +12,7 @@
  */
 
 import { clubColor, type ClubLook } from "./club-look";
+import type { SharedBook } from "./club-shared-books";
 import { SUPERLATIVE_TITLES, type ClubSuperlatives } from "./club-superlatives";
 import { questTitle, type QuestRow } from "./competition";
 import { titleKey } from "./covers";
@@ -19,7 +20,7 @@ import { dayKey, daysBetween, formatDay } from "./days";
 import { DEFAULT_THEME, parseBook, type PageTheme, type SpaceBook } from "./profile-space";
 import { percentText } from "./progress";
 import { KEEPSAKES, cleanKeepsakes, type Keepsake, type ShelfStyle } from "./shelf-look";
-import { counted, formatCount, listed, possessive } from "./words";
+import { counted, formatCount } from "./words";
 
 // ---------------------------------------------------------------------------
 // How the room is decorated
@@ -91,11 +92,6 @@ export function clubTheme(look: ClubLook): PageTheme | null {
 // ---------------------------------------------------------------------------
 // What the club has read
 // ---------------------------------------------------------------------------
-
-export interface SharedBook extends SpaceBook {
-  /** The members who finished it, by id. */
-  readers: string[];
-}
 
 export interface MemberReading {
   thisYear: number;
@@ -191,30 +187,6 @@ export function roomPortraits<S, M>(seals: readonly S[], members: readonly M[]):
   return { seals: shown, members: people, more: members.length - people.length };
 }
 
-/** Books in common shown before "All 21": one row. */
-export const SHARED_SHOWN = 4;
-
-/** The card before there is anything in it. */
-export function sharedEmpty(members: number): string {
-  return members < 2 ? "Once someone joins, the books you've both finished show up here." : "Nothing yet. Finish a book someone here has read and it shows up here.";
-}
-
-/** Who read it, for a screen reader: "Ana, Sam and Leo". */
-export const sharedReaders = (names: readonly string[]): string => (names.length ? listed(names) : "members");
-
-const COUNT_WORDS = ["", "", "both", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-
-/** "All four of you have read", before the title of the book the most members have finished. Null when it's only a pair of them. */
-export function sharedLine(shared: readonly SharedBook[], members: number): { text: string; book: SharedBook } | null {
-  const top = shared[0];
-  if (!top) return null;
-  const n = top.readers.length;
-  const word = COUNT_WORDS[n] ?? formatCount(n);
-  if (n >= members) return { text: n === 2 ? "Both of you have read" : `All ${word} of you have read`, book: top };
-  if (n < 3) return null;
-  return { text: `${word.charAt(0).toUpperCase()}${word.slice(1)} of you have read`, book: top };
-}
-
 // ---------------------------------------------------------------------------
 // Members
 // ---------------------------------------------------------------------------
@@ -288,14 +260,4 @@ export function clubCard(clubName: string, look: ClubLook, members: number, room
     stats: [...(members > 0 ? [{ value: formatCount(members), label: members === 1 ? "member" : "members" }] : []), ...roomStats(room, today, timeZone)],
     books: room.shared.slice(0, CLUB_CARD_COVERS).map((b) => ({ title: b.title, coverUrl: b.cover_url })),
   };
-}
-
-export const CLUB_CARD = {
-  note: "The picture has the club's name, what it has read, and books you have in common. It names nobody.",
-  invitePrompt: "Want someone to join?",
-  inviteButton: "Invite people",
-} as const;
-
-export function clubCardAlt(clubName: string): string {
-  return `${possessive(clubName)} club card, on a picture to share`;
 }

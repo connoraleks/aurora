@@ -9,6 +9,7 @@ import {
   undoDismissAction,
   type SuggestState,
 } from "@/app/(app)/shelf/discover/actions";
+import { BookFields } from "@/components/suggestion-fields";
 import { PendingButton } from "@/components/ui/pending-button";
 import { SaveForm } from "@/components/ui/save-form";
 import type { Suggestion } from "@/domain/discovery";
@@ -17,16 +18,6 @@ import { cn } from "@/lib/cn";
 
 const itemClass =
   "w-full rounded-lg px-2 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink";
-
-function BookFields({ item }: { item: Suggestion }) {
-  return (
-    <>
-      {item.bookId && <input type="hidden" name="bookId" value={item.bookId} />}
-      {item.clubId && <input type="hidden" name="clubId" value={item.clubId} />}
-      <input type="hidden" name="candidate" value={JSON.stringify(item.candidate)} />
-    </>
-  );
-}
 
 const pagesOf = (item: Suggestion) => item.pages ?? item.candidate.pageCount;
 

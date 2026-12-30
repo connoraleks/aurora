@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { Wordmark } from "@/components/brand";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { JoinBookWorms } from "@/components/make-your-own";
+import { PublicPageHeader } from "@/components/public-page-header";
 import { ShelfBookRow } from "@/components/shelf-book-row";
-import { ButtonLink } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import { inviteDevice } from "@/domain/invites";
 import { displayText } from "@/domain/moderation";
@@ -52,12 +51,7 @@ export default async function SharedShelfPage({ params }: PageProps<"/shelf-card
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-8 px-5 py-6">
       {shelf?.books[0] && <CoverBackdrop book={shelf.books[0].book} />}
-      <header className="flex items-center justify-between gap-4">
-        <Wordmark />
-        <ButtonLink href={next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"} variant="secondary" size="sm">
-          Sign in
-        </ButtonLink>
-      </header>
+      <PublicPageHeader next={next} />
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col gap-6 pb-10">
         {shelf ? (
           <>

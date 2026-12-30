@@ -6,7 +6,8 @@ import { PublicPageSwitch } from "@/components/public-page-switch";
 import { ShareLinkButton } from "@/components/share-link-button";
 import { NameSwitch, SharePicturePanel, appLookNow, pictureChoice } from "@/components/share-picture";
 import { CHECKOUT_CARD } from "@/domain/checkout-card";
-import { PROFILE_LINK_LABEL, PROFILE_LINK_PROMPT, libraryCardLinkPath, libraryCardNote, shareCardFileName } from "@/domain/share-card";
+import { PROFILE_LINK_LABEL, PROFILE_LINK_PROMPT, libraryCardLinkPath, libraryCardNote } from "@/domain/share-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 
 /**
  * "Library card" on your own page: one picture of it to share, with your bookplate, your

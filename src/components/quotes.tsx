@@ -18,6 +18,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
+import { linkTo, useShare } from "@/components/use-share";
 import { MoreMenu, MoreMenuDivider, MoreMenuItem, MoreMenuSubmit } from "@/components/ui/more-menu";
 import { openOwnMenu } from "@/components/ui/right-click-menu";
 import { menuItem } from "@/components/ui/menu";
@@ -229,21 +230,7 @@ export function AddQuote({ book, label = "Add a quote" }: { book: QuoteBook; lab
 
 /** Share a quote as text (the phone's share sheet) or copy it, with a link to its book. */
 function ShareQuoteButton({ quote, source }: { quote: Pick<Quote, "body" | "book_id">; source: QuoteSource }) {
-  const [copied, setCopied] = useState(false);
-  async function share() {
-    const text = quoteShareText(quote.body, source.title, source.authors, new URL(`/books/${quote.book_id}`, window.location.origin).toString());
-    if (navigator.share) {
-      try {
-        await navigator.share({ text });
-        return;
-      } catch {
-        // Cancelled, or not allowed here: fall back to copying.
-      }
-    }
-    await navigator.clipboard?.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
+  const { copied, share } = useShare(() => ({ text: quoteShareText(quote.body, source.title, source.authors, linkTo(`/books/${quote.book_id}`)) }));
   return (
     <Button size="sm" variant="ghost" onClick={share}>
       {copied ? "Copied" : "Share"}

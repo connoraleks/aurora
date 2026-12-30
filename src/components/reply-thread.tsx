@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/field";
 import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import { openOwnMenu } from "@/components/ui/right-click-menu";
 import { displayText } from "@/domain/moderation";
-import { noteTime } from "@/domain/profile-space";
+import { noteTime } from "@/domain/note-time";
 import { replyLabel } from "@/domain/reviews";
 import { firstName } from "@/domain/words";
 import { cn } from "@/lib/cn";

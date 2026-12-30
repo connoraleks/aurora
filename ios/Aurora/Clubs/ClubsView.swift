@@ -9,9 +9,7 @@ import SwiftUI
     var loaded = false
     /// When the last load finished, so coming back to Social reloads unless it just did.
     var lastLoaded: Date?
-    /// A load is running; `loadAgain` asks it to go once more when it ends.
-    var loading = false
-    var loadAgain = false
+    let loads = SoloLoad()
 }
 
 /// Social's Clubs half: your clubs, and ways to start or join one, laid out like a book's
@@ -249,26 +247,8 @@ struct ClubsView: View {
         if Freshness.needsReload(lastLoaded: data.lastLoaded) { await load() }
     }
 
-    /// Loads everything again. If a load is already running, it runs once more when that one
-    /// ends, so a change you just made (accept, join, leave) is never missed.
-    ///
-    /// In a task of its own: the page's `.task` is canceled when the page goes off screen for
-    /// a moment (a link that closes the club page above it), and the load that goes once more
-    /// would run inside that canceled task and fail too ("Couldn't load your clubs").
-    private func load() async {
-        guard !data.loading else {
-            data.loadAgain = true
-            return
-        }
-        data.loading = true
-        await Task {
-            repeat {
-                data.loadAgain = false
-                await fetch()
-            } while data.loadAgain
-            data.loading = false
-        }.value
-    }
+    /// Loads everything again, once more if it is already on its way.
+    private func load() async { await data.loads.run { await fetch() } }
 
     private func fetch() async {
         do {

@@ -67,11 +67,8 @@ struct ClubLibraryView: View {
                 .padding(.bottom, 32)
                 .frame(maxWidth: 1180, alignment: .leading)
                 .frame(maxWidth: .infinity)
-            } else if model.loaded {
-                ContentUnavailableView("Club not found", systemImage: "person.3", description: Text("You may have left this club.").foregroundStyle(Theme.secondaryText))
-                    .padding(.top, 60)
             } else {
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                ClubPlaceholder(loaded: model.loaded)
             }
         }
         .ambientBackground()

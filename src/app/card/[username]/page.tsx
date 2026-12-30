@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand";
 import { HeaderPicture, PageBackdrop, ThemedHeader, themeClasses, themeStyle } from "@/components/profile-space";
 import { MakeYourOwn } from "@/components/make-your-own";
+import { PublicPageHeader } from "@/components/public-page-header";
 import { PublicPageBooks } from "@/components/public-page";
 import { ReaderPicture } from "@/components/reader-picture";
 import { ButtonLink } from "@/components/ui/button";
@@ -59,12 +60,7 @@ export default async function PublicPersonPage({ params }: PageProps<"/card/[use
     <div data-theme-root className={`min-h-dvh ${themeClasses(page.space.theme)}`} style={themeStyle(page.space.theme)}>
       <PageBackdrop space={page.space} />
       <div className="mx-auto flex max-w-5xl flex-col gap-6 px-5 py-6">
-        <header className="flex items-center justify-between gap-4">
-          <Wordmark />
-          <ButtonLink href={`/sign-in?next=${encodeURIComponent(pathOf(page.username))}`} variant="secondary" size="sm">
-            Sign in
-          </ButtonLink>
-        </header>
+        <PublicPageHeader next={pathOf(page.username)} />
         <main id="main" tabIndex={-1} className="flex flex-col gap-8">
           <PublicHeader page={page} />
           <PublicPageBooks page={page} />

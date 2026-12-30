@@ -12,7 +12,7 @@ import {
   type MonthWrapSummary,
   type WrapStat,
 } from "@/domain/month-wrap";
-import { shareCardFileName } from "@/domain/share-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 import { cn } from "@/lib/cn";
 
 const selectClass =
