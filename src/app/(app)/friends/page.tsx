@@ -1,32 +1,30 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CheerButtons } from "@/components/cheer-buttons";
 import { CheerFeedRow } from "@/components/cheer-feed-row";
 import { CheerFocus } from "@/components/cheer-focus";
+import { ProgressFeedRow, QuoteFeedRow } from "@/components/reading-feed-rows";
 import { ReviewFeedRow } from "@/components/review-feed-row";
 import { ShelfFeedRow } from "@/components/shelf-feed-row";
 import { PersonRow } from "@/components/person-row";
 import { YourBooksBackdrop } from "@/components/your-books-backdrop";
 import { FriendsBar } from "@/components/friends-bar";
 import { distinctBooks } from "@/components/social-hero";
-import { ProgressBar } from "@/components/ui/progress";
 import { Forward } from "@/components/ui/menu-icons";
 import { SectionCard } from "@/components/ui/section-card";
 import { groupCheers } from "@/domain/social";
-import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SocialTabs } from "@/components/social-tabs";
 import { AchievementFeedRow } from "@/components/achievement-feed-item";
 import { leagueRowText } from "@/domain/competition";
-import { gainLabel, quoteFeedVerb, withoutCardFinishes } from "@/domain/friend-feed";
+import { withoutCardFinishes } from "@/domain/friend-feed";
 import { orderFriends } from "@/domain/friend-status";
 import { getLeague, getMyDuels } from "@/lib/competition";
 import { FriendInboxLists } from "@/components/friend-notes-sections";
 import { LendIcon, LoanInboxList } from "@/components/lending-sections";
 import { lendingRowText, loanInbox } from "@/domain/lending";
-import { dayKey } from "@/domain/stats";
+import { dayKey, shortDay } from "@/domain/days";
 import { getFriendsLending, getMyBorrowing, getMyLending } from "@/lib/lending";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import {
@@ -48,12 +46,8 @@ import { getShelfFeed } from "@/lib/shelves";
 import { getViewer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { respondFriendAction } from "./actions";
-import { BookMenu } from "@/components/book-menu";
-import { percentText } from "@/domain/progress";
 
 export const metadata: Metadata = { title: "Friends" };
-
-const when = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
 
 /** Timeline rows shown before "Show more", like a book's reading log. */
 const FEED_SHOWN = 8;
@@ -143,87 +137,23 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const more = feed.slice(FEED_SHOWN);
 
   const feedRow = (entry: (typeof feed)[number]) => {
-    if (entry.kind === "cheers") {
-      return <CheerFeedRow key={`c${entry.g.key}`} group={entry.g} myUsername={me?.username ?? null} time={when.format(new Date(entry.at))} />;
+    const time = shortDay(dayKey(entry.at, timeZone));
+    const viewerId = viewer?.id ?? null;
+    const filterProfanity = me?.filter_profanity ?? true;
+    switch (entry.kind) {
+      case "cheers":
+        return <CheerFeedRow key={`c${entry.g.key}`} group={entry.g} myUsername={me?.username ?? null} time={time} />;
+      case "review":
+        return <ReviewFeedRow key={`r${entry.card.id}`} card={entry.card} viewerId={viewerId} filterProfanity={filterProfanity} time={time} />;
+      case "shelf":
+        return <ShelfFeedRow key={`s${entry.shelf.id}`} shelf={entry.shelf} viewerId={viewerId} filterProfanity={filterProfanity} time={time} />;
+      case "achievement":
+        return <AchievementFeedRow key={`a${entry.item.id}`} item={entry.item} viewerId={viewerId} time={time} />;
+      case "quotes":
+        return <QuoteFeedRow key={`q${entry.q.id}`} item={entry.q} time={time} />;
+      case "progress":
+        return <ProgressFeedRow key={entry.a.id} item={entry.a} viewerId={viewerId} time={time} />;
     }
-    if (entry.kind === "review") {
-      return (
-        <ReviewFeedRow
-          key={`r${entry.card.id}`}
-          card={entry.card}
-          viewerId={viewer?.id ?? null}
-          filterProfanity={me?.filter_profanity ?? true}
-          time={when.format(new Date(entry.at))}
-        />
-      );
-    }
-    if (entry.kind === "shelf") {
-      return <ShelfFeedRow key={`s${entry.shelf.id}`} shelf={entry.shelf} viewerId={viewer?.id ?? null} filterProfanity={me?.filter_profanity ?? true} time={when.format(new Date(entry.at))} />;
-    }
-    if (entry.kind === "achievement") {
-      return (
-        <AchievementFeedRow key={`a${entry.item.id}`} item={entry.item} viewerId={viewer?.id ?? null} time={when.format(new Date(entry.item.earned_at))} />
-      );
-    }
-    if (entry.kind === "quotes") {
-      const q = entry.q;
-      return (
-        <li key={`q${q.id}`} className="flex items-start gap-3 py-3 text-sm">
-          <BookMenu bookId={q.book.id} title={q.book.title} compact className="shrink-0">
-            <Link href={`/books/${q.book.id}#quotes`} className="block" tabIndex={-1} aria-hidden>
-              <BookCover title={q.book.title} authors={q.book.authors} src={q.book.cover_url} className="w-10" />
-            </Link>
-          </BookMenu>
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span>
-              <Link href={`/people/${q.user.username}`} className="font-semibold text-ink hover:text-accent">
-                {q.user.display_name}
-              </Link>{" "}
-              <span className="text-ink-muted">{quoteFeedVerb(q.count)}</span>{" "}
-              <Link href={`/books/${q.book.id}#quotes`} className="font-semibold text-ink hover:text-accent">
-                {q.book.title}
-              </Link>
-            </span>
-            <time dateTime={q.created_at} className="text-xs text-ink-faint">
-              {when.format(new Date(q.created_at))}
-            </time>
-          </span>
-        </li>
-      );
-    }
-    const a = entry.a;
-    if (!a.user || !a.book) return null;
-    const gain = gainLabel(a.gain, a.percent);
-    const done = a.percent >= 100;
-    return (
-      <li key={a.id} className="flex items-start gap-3 py-3 text-sm">
-        <BookMenu bookId={a.book.id} title={a.book.title} compact className="shrink-0">
-          <Link href={`/books/${a.book.id}`} className="block" tabIndex={-1} aria-hidden>
-            <BookCover title={a.book.title} authors={a.book.authors} src={a.book.cover_url} className="w-10" />
-          </Link>
-        </BookMenu>
-        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span>
-            <Link href={`/people/${a.user.username}`} className="font-semibold text-ink hover:text-accent">
-              {a.user.display_name}
-            </Link>{" "}
-            <span className="text-ink-muted">{done ? "finished" : `is ${percentText(a.percent)} through`}</span>{" "}
-            <Link href={`/books/${a.book.id}`} className="font-semibold text-ink hover:text-accent">
-              {a.book.title}
-            </Link>
-            {done && " 🎉"}
-          </span>
-          {!done && <ProgressBar value={a.percent} label={`${a.user.display_name}: ${percentText(a.percent)}`} className="h-1 max-w-56" />}
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="text-xs text-ink-faint">
-              <time dateTime={a.created_at}>{when.format(new Date(a.created_at))}</time>
-              {gain && <span className="tabular-nums"> · {gain}</span>}
-            </span>
-            <CheerButtons eventId={a.id} cheers={a.cheers} viewerId={viewer?.id ?? null} />
-          </span>
-        </span>
-      </li>
-    );
   };
 
   return (
