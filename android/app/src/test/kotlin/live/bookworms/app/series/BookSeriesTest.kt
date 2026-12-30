@@ -70,7 +70,11 @@ class BookSeriesTest {
 
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
     private fun named(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))
-    private fun says(words: String) = page.onNode(hasText(words)).performScrollTo().assertIsDisplayed()
+    /** Your library and the catalogs answer in either order, so what needs both can come a moment after the books. */
+    private fun says(words: String) {
+        appears(words)
+        page.onNode(hasText(words)).performScrollTo().assertIsDisplayed()
+    }
     private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun `every book in order, yours marked`() {
@@ -90,7 +94,7 @@ class BookSeriesTest {
     }
 
     @Test fun `the rest is added at once, and what went in is said`() {
-        show()
+        show(until = "Add the other 2 books")
         button("Add the other 2 books").performClick()
         appears("3 books · 3 in your library")
         button("Add the other 2 books").assertDoesNotExist()
@@ -111,7 +115,7 @@ class BookSeriesTest {
     @Test fun `more than ten are asked about first, and one press adds sixty at most`() {
         service.seriesOf = { SeriesAnswer("Frank Herbert", (1..70).map { dune(it, "Dune $it") }) }
         service.books = emptyList()
-        show(until = "2. Dune 2")
+        show(until = "Add all 70 books")
         button("Add all 70 books").performClick()
         says2("Add 60 books to Want to read?")
         says2("You can take any of them off again.")
