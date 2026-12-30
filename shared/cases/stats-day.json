@@ -1,0 +1,19 @@
+{"from": "src/domain/stats.ts", "cases": [
+  {"in":{"date":"2026-12-24","pages":0,"seconds":0,"listenedPages":0,"percent":0},"out":{"effort":0,"read":false,"short":""}},
+  {"in":{"date":"2026-12-24","pages":412,"seconds":0,"listenedPages":12,"percent":90},"out":{"effort":424,"read":true,"short":"412"}},
+  {"in":{"date":"2026-12-24","pages":999,"seconds":0,"listenedPages":0,"percent":0},"out":{"effort":999,"read":true,"short":"999"}},
+  {"in":{"date":"2026-12-24","pages":1000,"seconds":0,"listenedPages":0,"percent":0},"out":{"effort":1000,"read":true,"short":"1k"}},
+  {"in":{"date":"2026-12-24","pages":1049,"seconds":0,"listenedPages":0,"percent":0},"out":{"effort":1049,"read":true,"short":"1k"}},
+  {"in":{"date":"2026-12-24","pages":1050,"seconds":0,"listenedPages":0,"percent":0},"out":{"effort":1050,"read":true,"short":"1.1k"}},
+  {"in":{"date":"2026-12-24","pages":1149,"seconds":0,"listenedPages":0,"percent":0},"out":{"effort":1149,"read":true,"short":"1.1k"}},
+  {"in":{"date":"2026-12-24","pages":1150,"seconds":0,"listenedPages":0,"percent":0},"out":{"effort":1150,"read":true,"short":"1.1k"}},
+  {"in":{"date":"2026-12-24","pages":1250,"seconds":0,"listenedPages":0,"percent":0},"out":{"effort":1250,"read":true,"short":"1.3k"}},
+  {"in":{"date":"2026-12-24","pages":2000,"seconds":0,"listenedPages":0,"percent":0},"out":{"effort":2000,"read":true,"short":"2k"}},
+  {"in":{"date":"2026-12-24","pages":12345,"seconds":0,"listenedPages":0,"percent":0},"out":{"effort":12345,"read":true,"short":"12.3k"}},
+  {"in":{"date":"2026-12-24","pages":0,"seconds":2700,"listenedPages":31,"percent":8},"out":{"effort":31,"read":true,"short":"45m"}},
+  {"in":{"date":"2026-12-24","pages":0,"seconds":20,"listenedPages":0,"percent":0.1},"out":{"effort":0.1,"read":true,"short":"0m"}},
+  {"in":{"date":"2026-12-24","pages":0,"seconds":0,"listenedPages":0,"percent":4.6},"out":{"effort":4.6,"read":true,"short":"5%"}},
+  {"in":{"date":"2026-12-24","pages":0,"seconds":0,"listenedPages":0,"percent":0.2},"out":{"effort":0.2,"read":true,"short":"1%"}},
+  {"in":{"date":"2026-12-24","pages":0,"seconds":0,"listenedPages":0,"percent":0,"minutes":25},"out":{"effort":0,"read":true,"short":"25m"}},
+  {"in":{"date":"2026-12-24","pages":0,"seconds":0,"listenedPages":0,"percent":0,"minutes":0},"out":{"effort":0,"read":false,"short":""}}
+]}

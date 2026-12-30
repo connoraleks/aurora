@@ -97,6 +97,16 @@ data class AwardKey(val slug: String, val name: String, val category: String? = 
 @SerialName("import")
 data object ImportKey : OpenedPage
 
+/** All your numbers. */
+@Serializable
+@SerialName("stats")
+data object StatsKey : OpenedPage
+
+/** Your log, a month at a time, open at a [day] or at this month. */
+@Serializable
+@SerialName("history")
+data class HistoryKey(val day: String? = null) : OpenedPage
+
 /** The vote on what you read next. */
 @Serializable
 @SerialName("pick")

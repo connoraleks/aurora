@@ -17,6 +17,8 @@ import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.GetACopy
+import live.bookworms.rules.FixState
+import live.bookworms.rules.FixWeek
 import live.bookworms.rules.HeardFrom
 import live.bookworms.rules.Keepsake
 import live.bookworms.rules.KeepsakeSpot
@@ -158,6 +160,9 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     var details: BookDetails? = BookDetails()
     var ratings = BookRatings()
     var stats = ReadingStats("2026-12-29")
+
+    /** Your history, by month. One that isn't here has nothing in it. */
+    var months = mapOf<String, ReadingHistory>()
     var chapters = ChapterLists()
     var collects: Collects? = null
     var reviews = listOf<ReaderReview>()
@@ -198,7 +203,28 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun stats(zone: ZoneId): ReadingStats {
         ask("stats $zone")
-        return stats
+        return stats.also { after("stats") }
+    }
+
+    override suspend fun history(month: String?, zone: ZoneId): ReadingHistory {
+        ask("history $month")
+        val which = month ?: today.take(7)
+        return months[which] ?: ReadingHistory(which, today, minOf(which, months.keys.minOrNull() ?: which), "Nothing logged this month", "", emptyList())
+    }
+
+    override suspend fun fixDay(day: String, zone: ZoneId) {
+        ask("fixDay $day $zone")
+        fix(day, FixState.Fixed)
+    }
+
+    override suspend fun unfixDay(day: String) {
+        ask("unfixDay $day")
+        fix(day, FixState.Missed)
+    }
+
+    private suspend fun fix(day: String, to: FixState) {
+        stats = stats.copy(streakFix = stats.streakFix?.let { week -> FixWeek(week.days.map { if (it.date == day) it.copy(state = to) else it }, week.left + if (to == FixState.Fixed) -1 else 1) })
+        after("fix $day")
     }
 
     override suspend fun chapters(bookId: String): ChapterLists {
@@ -247,6 +273,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun deleteLog(id: Long) {
         ask("deleteLog $id")
         log = log.filter { it.id != id }
+        months = months.mapValues { (_, month) -> month.without(id).run { copy(days = days.filter { it.fixed || it.books.isNotEmpty() }) } }
+        after("deleteLog")
     }
 
     /** The whole copy as it is, so [undo] can put it back. */

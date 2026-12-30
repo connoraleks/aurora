@@ -16,6 +16,7 @@ import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.copiesIn
+import live.bookworms.rules.DayActivity
 import live.bookworms.rules.FinishEstimate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -226,6 +227,44 @@ class ShelfModelTest {
         next.load()
         assertEquals("60% left", next.stats.value?.estimates?.get("Piranesi")?.remaining)
     }
+
+    @Test fun `it says when your week couldn't be asked, and why`() = runBlocking {
+        service.before = { if (it.startsWith("stats")) throw BackendError(500, "", "") }
+        val model = model().apply { load() }
+        assertEquals(Old.Failed, model.statsLost.value)
+        assertEquals(null, model.stats.value)
+        service.before = {}
+        service.stats = week
+        assertEquals(true, model.askStats())
+        assertEquals(null, model.statsLost.value)
+        // Now that it's known it stays, and is from last time.
+        service.before = { if (it.startsWith("stats")) throw BackendError(null, "", "") }
+        assertEquals(false, model.askStats())
+        assertEquals(Old.Offline, model.statsLost.value)
+        assertEquals(week, model.stats.value)
+    }
+
+    @Test fun `what an older version kept doesn't count as knowing your week`() = runBlocking {
+        copies.write(ME, "stats", ReadingStats.serializer(), ReadingStats("2026-12-28"))
+        fails(null)
+        assertEquals(Old.Offline, model().apply { load() }.statsLost.value)
+    }
+
+    @Test fun `an older answer about your week that comes last is dropped`() = runBlocking {
+        val slow = CompletableDeferred<Unit>()
+        val model = model().apply { load() }
+        service.after = { if (it == "stats") slow.await() }
+        val first = launch { model.askStats() }
+        until { service.asked.count { it.startsWith("stats") } == 2 }
+        service.after = {}
+        service.stats = week
+        model.askStats()
+        slow.complete(Unit)
+        first.join()
+        assertEquals(week, model.stats.value)
+    }
+
+    private val week = ReadingStats("2026-12-29", lastSevenDays = listOf(DayActivity("2026-12-29", pages = 20)))
 
     @Test fun `which books are private isn't known until it's asked`() = runBlocking {
         service.private = setOf("Circe")

@@ -9,7 +9,6 @@ import java.time.LocalDateTime
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
-import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
@@ -17,6 +16,7 @@ import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
+import live.bookworms.app.stats.someStats
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.OutsideRating
@@ -45,9 +45,7 @@ class HomePictures {
             row("A Map of Rain", "want_to_read", author = "Sol Vega"), row("Winter Bees", "want_to_read", author = "Ida Strand"),
             row("Small Hours", "want_to_read", author = null), row("Hollow Pines", "want_to_read", author = "R. J. Okafor"),
         )
-        service.stats = ReadingStats(
-            "2026-12-29", mapOf("The Lantern Keeper" to FinishEstimate("223 pages left", 3.0, 14, "2027-01-12"), "The Glass Orchard" to FinishEstimate("3h 10m left")),
-        )
+        service.stats = someStats.copy(estimates = mapOf("The Lantern Keeper" to FinishEstimate("223 pages left", 3.0, 14, "2027-01-12"), "The Glass Orchard" to FinishEstimate("3h 10m left")))
         draw("home", hasText("Up next"))
     }
 

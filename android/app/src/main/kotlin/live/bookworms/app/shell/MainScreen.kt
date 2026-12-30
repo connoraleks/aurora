@@ -113,6 +113,10 @@ import live.bookworms.app.search.SeriesModel
 import live.bookworms.app.search.SeriesPage
 import live.bookworms.app.series.BookSeriesModel
 import live.bookworms.app.series.BookSeriesPage
+import live.bookworms.app.stats.HistoryModel
+import live.bookworms.app.stats.HistoryPage
+import live.bookworms.app.stats.StatsPage
+import live.bookworms.app.stats.StreakFixModel
 import live.bookworms.app.timer.StoppedLog
 import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
@@ -137,6 +141,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
     val tags = viewModel(account) { TagStore(backend, copies, account.userId, actions.notes) }
+    val fixes = viewModel(account) { StreakFixModel(backend, shelf, actions.notes) }
     val mine = viewModel(account) { MyShelves(backend, shelf.books, { shelf.refresh() }, copies, account.userId, actions.notes) }
     val stacks = viewModel(account) { StackStore(backend, shelf, actions, copies, account.userId, actions.notes) }
     val file = viewModel(account) { LibraryFile(backend, actions.notes) }
@@ -201,7 +206,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
-                        shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, places.toTop, now,
+                        shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, places.toTop, now,
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }
                     Tab.Library -> {
@@ -239,6 +244,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
+                    StatsKey -> StatsPage(shelf, fixes, { places.open(HistoryKey(it)) }) { places.back() }
+                    is HistoryKey -> HistoryPage(viewModel { HistoryModel(backend, shelf, actions, opened.day) }, shelf, { places.open(BookKey(it)) }) { places.back() }
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
                     is BookSeriesKey -> BookSeriesPage(viewModel { BookSeriesModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }

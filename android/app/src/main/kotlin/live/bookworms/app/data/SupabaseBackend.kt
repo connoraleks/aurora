@@ -56,12 +56,14 @@ import live.bookworms.rules.Reads
 /**
  * The service, through Supabase's library: signing in, your profile and your theme here, books in
  * [SupabaseBooks], finding them in [SupabaseFinding], your library as a whole in
- * [SupabaseLibrary] and the shelves you make in [SupabaseShelves]. Only the Supabase files know that library. Every question runs under the
- * same row-level security as the website's and the iPhone app's.
+ * [SupabaseLibrary], the shelves you make in [SupabaseShelves] and your numbers in [SupabaseStats].
+ * Only the Supabase files know that library. Every question runs under the same row-level security as
+ * the website's and the iPhone app's.
  */
 class SupabaseBackend private constructor(private val door: SupabaseDoor, website: Website, private val url: String, private val key: String, private val open: (String) -> Unit) :
     Backend, BookBackend by SupabaseBooks(door, website), FindBackend by SupabaseFinding(door, website),
-    LibraryBackend by SupabaseLibrary(door, website), ShelvesBackend by SupabaseShelves(door), StacksBackend by SupabaseStacks(door, website) {
+    LibraryBackend by SupabaseLibrary(door, website), ShelvesBackend by SupabaseShelves(door), StacksBackend by SupabaseStacks(door, website),
+    StatsBackend by SupabaseStats(door, website) {
 
     /**
      * [folder] holds the sealed sign-in. [open] shows an address in the browser. [languages] are the

@@ -1,6 +1,5 @@
 package live.bookworms.app.data
 
-import java.time.ZoneId
 import kotlinx.serialization.json.JsonElement
 import live.bookworms.rules.ReportReason
 
@@ -18,8 +17,6 @@ interface BookBackend {
     suspend fun details(bookId: String): BookDetails?
     suspend fun ratings(bookId: String): BookRatings
 
-    /** When you'll finish what you're reading, by the days of [zone]. */
-    suspend fun stats(zone: ZoneId): ReadingStats
     suspend fun chapters(bookId: String): ChapterLists
 
     /** What a comic's volume collects, or null for every other book. */

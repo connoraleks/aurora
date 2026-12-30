@@ -13,6 +13,7 @@ import { FIND_CASES } from "./shared-cases-find";
 import { KEEPSAKE_CASES } from "./shared-cases-keepsakes";
 import { LIBRARY_CASES } from "./shared-cases-library";
 import { LOOK_CASES } from "./shared-cases-looks";
+import { STATS_CASES } from "./shared-cases-stats";
 import { bookShelfLabel } from "./shelf-label";
 import { HEARD_FROM } from "./signup-answers";
 import { displayNameSchema, usernameSchema } from "./usernames";
@@ -291,5 +292,6 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...FIND_CASES,
   ...LIBRARY_CASES,
   ...LOOK_CASES,
+  ...STATS_CASES,
   ...KEEPSAKE_CASES,
 };

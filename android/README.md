@@ -6,7 +6,7 @@ and which of it is here. How it is put together: "Android app" in [docs/architec
 | Folder | What's in it |
 | --- | --- |
 | `rules` | Plain Kotlin without Android: rules, words, and the generated `Tokens.kt` and `Reads.kt` |
-| `app` | The app: `auth`, `shell` (tabs and pages), `home`, `library`, `search`, `discover`, `awards`, `author`, `series`, `pick` (friends vote on your next read), `importing`, `book` (a book's page), `log`, `timer`, `finish`, `design`, `data` (the service and what the phone keeps) |
+| `app` | The app: `auth`, `shell` (tabs and pages), `home`, `library`, `search`, `discover`, `awards`, `author`, `series`, `pick` (friends vote on your next read), `importing`, `book` (a book's page), `stats` (your numbers and reading history), `log`, `timer`, `finish`, `design`, `data` (the service and what the phone keeps) |
 | `phone` | Tests that use the app from the outside, on a simulated phone |
 
 ## Building
@@ -52,7 +52,7 @@ again, loses the connection, signs out, and checks that nothing of theirs is lef
 It searches the Library, puts a series together, moves two books at once and back, tags one, and saves the library as a file.
 It makes a shelf for two books at once, adds a third, renames it and deletes it. It stacks books, renames the stack, takes one out and back,
 takes the stack apart, and stacks every series by itself. It stands the books spine-out on oak shelves, sets a keepsake out among them and moves it to another shelf, and finds it all so after the app was closed. It carries one book before another with a finger, puts one onto another, and takes it out again. It puts a picture of its own on a book and takes it off. It also logs a place,
-times some reading, finishes a book and takes that back, and fills in a log from screenshots of a player. Those are
+times some reading, finishes a book and takes that back, finds the entry in its reading history from the week on Home and deletes it, and fills in a log from screenshots of a player. Those are
 made up: `node android/phone/player-pictures.mjs` draws them and holds the website's reader to the same words. Run it
 after changing `src/lib/ocr.ts` or `clearPicture`.
 

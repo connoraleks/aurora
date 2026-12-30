@@ -5,6 +5,10 @@ import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.regex.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
@@ -70,6 +74,20 @@ class BookPathTest : PhoneTest() {
         phone.tap("Undo")
         phone.reaches(By.text("38%"))
         phone.until("it isn't being read again") { copy(reader, "The Lantern Keeper").run { getString("status") == "reading" && getDouble("progress_percent") in 38.0..39.0 && isNull("finished_on") } }
+
+        // Today is in their week, and what they logged is in their history until they delete it.
+        phone.tap("See all stats")
+        val today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE", Locale.US))
+        phone.tap(By.descStartsWith("$today: ").clickable(true))
+        phone.reaches(By.text("Reading history"))
+        phone.reaches(By.descStartsWith("$today, ").checked(true))
+        phone.reaches(By.text("The gulls!"))
+        // The book they logged last comes first.
+        phone.tap(By.desc("Delete this entry"), Direction.UP)
+        phone.sees("Delete this entry?")
+        phone.tap("Delete")
+        phone.doesNotSee(By.text("The gulls!"))
+        phone.until("the entry is still there") { JSONArray(asks("GET", "rest/v1/progress_events?select=id&user_id=eq.${reader.id}&note=eq.The%20gulls!", reader = reader)).length() == 0 }
     }
 
     /** player-pictures.mjs drew them, and holds the website's reader to the same. */

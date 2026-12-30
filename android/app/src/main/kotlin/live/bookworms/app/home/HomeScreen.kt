@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,19 +87,20 @@ import live.bookworms.rules.Percent
 import live.bookworms.rules.Words
 
 /**
- * Home (HomeView on the iPhone): the book you're in, what else you're reading and what's next. A
- * tap on one [open]s its page, [find] leads to Search and [import] to bringing your library. With
+ * Home (HomeView on the iPhone): the book you're in, your week, what else you're reading and what's
+ * next. A tap on a book [open]s its page and one on the week your [stats]. [find] leads to Search and [import] to bringing your library. With
  * nothing on the go [next] offers some to read. [toTop] goes up with each tap on the open tab, which
  * brings the page back to its top.
  */
 @Composable
 fun HomeScreen(
-    shelf: ShelfModel, me: Me?, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit,
+    shelf: ShelfModel, me: Me?, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit,
     toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, next: @Composable (Modifier) -> Unit, open: (bookId: String) -> Unit,
 ) {
     var logging by rememberSaveable { mutableStateOf<String?>(null) }
     val books by shelf.books.collectAsStateWithLifecycle()
-    val stats by shelf.stats.collectAsStateWithLifecycle()
+    val numbers by shelf.stats.collectAsStateWithLifecycle()
+    val lost by shelf.statsLost.collectAsStateWithLifecycle()
     val hidden by start.hidden.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val seen = remember { toTop }
@@ -117,13 +120,14 @@ fun HomeScreen(
                 Column(Modifier.padding(sides), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Wordmark(mark = 18.dp, size = 20, modifier = Modifier.padding(bottom = 12.dp))
                     Hello(me, now)
-                    (state as? ShelfState.Books)?.old?.let { OutOfDate(it) }
+                    val old = (state as? ShelfState.Books)?.old
+                    if (old != null) OutOfDate(old) else lost?.takeIf { numbers?.known == true }?.let { OutOfDate(it, what = "stats") }
                 }
                 when (state) {
                     ShelfState.Loading -> WhenSlow { Waiting(Modifier.padding(sides)) }
                     is ShelfState.Failed -> NoBooks(state.offline, trying, Modifier.padding(sides), again)
                     is ShelfState.Books, ShelfState.Empty -> Books(
-                        books.orEmpty(), stats, twoColumns(width, Theme.largeText), sides, { logging = it.id },
+                        books.orEmpty(), numbers, twoColumns(width, Theme.largeText), sides, { logging = it.id }, stats,
                         between = {
                             if (state == ShelfState.Empty && hidden != true) {
                                 // Nothing until it's known whether you hid it.
@@ -146,7 +150,7 @@ fun HomeScreen(
 }
 
 /** At large text a column would hold a word or two a line. */
-private fun twoColumns(width: Dp, largeText: Boolean): Boolean = width >= if (largeText) 1150.dp else 600.dp
+internal fun twoColumns(width: Dp, largeText: Boolean): Boolean = width >= if (largeText) 1150.dp else 600.dp
 
 /** "Good morning, Ana.", or without a name until that's known. */
 @Composable
@@ -171,27 +175,39 @@ private fun Hello(me: Me?, now: () -> LocalDateTime) {
 
 /**
  * What's on Home of your [books]. With none on the go it's what's said [between] books, and some that
- * are [suggested]. With [twoColumns] the first list stands beside the book you're in, and what's next
- * runs the width of the page.
+ * are [suggested]. With [twoColumns] your week stands beside the book you're in, or the first list
+ * while there's none to show, and what's next runs the width of the page.
  */
 @Composable
 private fun Books(
-    books: List<ShelfRow>, stats: ReadingStats?, twoColumns: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit,
+    books: List<ShelfRow>, stats: ReadingStats?, twoColumns: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit,
     between: @Composable (Modifier) -> Unit, suggested: @Composable (Modifier) -> Unit, open: (ShelfRow) -> Unit,
 ) {
     val reading = remember(books) { books.reading() }
     val next = remember(books) { books.upNext().take(NEXT) }
     val also = reading.drop(1)
+    val week = stats?.takeIf { it.known }
     val lead = @Composable { modifier: Modifier -> reading.firstOrNull()?.let { Current(it, stats, { log(it) }, { open(it) }, modifier) } ?: between(modifier) }
     val inner = Modifier.padding(sides)
     if (!twoColumns) {
         lead(inner)
         if (reading.isEmpty()) suggested(inner)
+        if (week != null) WeekCard(week, compact = false, openStats, inner)
         if (also.isNotEmpty()) AlsoReading(also, stats, open, inner)
         if (next.isNotEmpty()) UpNext(next, sides, open)
         return
     }
     val alone = inner.widthIn(max = 640.dp)
+    if (week != null) {
+        Row(inner.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            lead(Modifier.weight(1f).fillMaxHeight())
+            WeekCard(week, compact = true, openStats, Modifier.weight(1f).fillMaxHeight())
+        }
+        if (reading.isEmpty()) suggested(alone)
+        if (also.isNotEmpty()) AlsoReading(also, stats, open, inner)
+        if (next.isNotEmpty()) UpNext(next, sides, open)
+        return
+    }
     if (also.isEmpty() && next.isEmpty()) {
         lead(alone)
         if (reading.isEmpty()) suggested(alone)
@@ -220,7 +236,7 @@ private fun Current(row: ShelfRow, stats: ReadingStats?, log: () -> Unit, open: 
             Authors(row, Theme.callout)
         }
     }
-    GlassPanel(Modifier.fillMaxWidth().clip(PanelShape).combinedClickable(onClickLabel = "Open book page", onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open)) {
+    GlassPanel(Modifier.fillMaxSize().clip(PanelShape).combinedClickable(onClickLabel = "Open book page", onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open)) {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (large) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -254,7 +270,7 @@ private fun Current(row: ShelfRow, stats: ReadingStats?, log: () -> Unit, open: 
     }
 }
 
-private val PanelShape = RoundedCornerShape(24.dp)
+internal val PanelShape = RoundedCornerShape(24.dp)
 
 /** What's said beside a cover says its title and author, so TalkBack needn't hear them twice. */
 @Composable
