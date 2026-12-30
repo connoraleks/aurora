@@ -1,6 +1,9 @@
 import java.security.MessageDigest
 import java.util.Base64
 import javax.inject.Inject
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 
 plugins {
     alias(libs.plugins.android.application)
@@ -140,3 +143,24 @@ dependencies {
     readerPackages("npm:tesseract.js-core:7.0.0@tgz")
     readerPackages("npm.tesseract.js-data:eng:1.0.0@tgz")
 }
+
+// What's in the release build, for the test that each of them has its notice in the app
+// (AcknowledgementsTest): "group:name", of ours and of what those bring along.
+val libraries = objects.setProperty<String>()
+
+fun namesIn(files: Configuration) = files.incoming.resolutionResult.rootComponent.map { root ->
+    val seen = linkedSetOf<ResolvedComponentResult>()
+    fun follow(one: ResolvedComponentResult) {
+        if (seen.add(one)) one.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { follow(it.selected) }
+    }
+    follow(root)
+    seen.mapNotNull { (it.id as? ModuleComponentIdentifier)?.run { "$group:$module" } }.sorted()
+}
+
+libraries.addAll(namesIn(readerPackages))
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { libraries.addAll(namesIn(it.runtimeConfiguration)) }
+
+class Named(@get:Input val names: Provider<Set<String>>) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Dlibraries=${names.get().joinToString(",")}")
+}
+tasks.withType<Test>().configureEach { jvmArgumentProviders += Named(libraries) }

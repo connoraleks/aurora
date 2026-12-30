@@ -1,5 +1,8 @@
 # Other people's work in the Android app
 
+What's here, and every library of the app, is shown in the app under Settings → About → Acknowledgements. A new one goes in
+[`scripts/android-notices.mjs`](../scripts/android-notices.mjs) too: `npm run notices:android` (AcknowledgementsTest fails without it).
+
 - **Fraunces** (`app/src/main/res/font/fraunces_*.ttf`): Copyright 2018 The Fraunces Project Authors
   (https://github.com/undercasetype/Fraunces), SIL Open Font License 1.1. The license is in
   [`src/assets/fonts/OFL.txt`](../src/assets/fonts/OFL.txt); these are the same files the website draws its pictures with.

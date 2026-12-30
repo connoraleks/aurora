@@ -235,10 +235,10 @@ class TimerBarTest {
         places.open(SettingsKey)
         show()
         isThere("Pause")
-        appears("Delete account…")
+        appears("Book Worms 0.1")
         page.onNode(hasScrollAction() and !hasSetTextAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
         page.waitForIdle()
-        val end = button("Delete account…").getUnclippedBoundsInRoot().bottom
+        val end = page.onNodeWithText("Book Worms 0.1").getUnclippedBoundsInRoot().bottom
         val top = minOf(page.onNodeWithContentDescription("Reading timer running, Piranesi").getUnclippedBoundsInRoot().top, named("Pause").getUnclippedBoundsInRoot().top)
         assertTrue("$end under $top", end <= top)
         page.everyTargetIsBigEnough()

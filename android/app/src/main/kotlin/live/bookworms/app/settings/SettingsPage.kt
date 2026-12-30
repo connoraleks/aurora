@@ -20,6 +20,9 @@ import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.shell.GenresKey
+import live.bookworms.app.shell.ImportKey
+import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.AccountChoice
 import live.bookworms.rules.IconSize
@@ -31,7 +34,7 @@ import live.bookworms.rules.WEEKLY_PICKS_HINT
 import live.bookworms.rules.WhoSees
 
 /** Where Settings leads. */
-class SettingsDoors(val import: () -> Unit, val genres: () -> Unit, val signOut: () -> Unit)
+class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit)
 
 /** Settings (SettingsView on the iPhone), a card for each of its sections. */
 @Composable
@@ -55,7 +58,7 @@ fun SettingsPage(
         else -> {
             trouble?.let { OutOfDate(it, what = "settings") }
             val settings = known.settings
-            ProfileCard(profile, doors.genres)
+            ProfileCard(profile) { doors.open(GenresKey) }
             SettingsCard("Appearance", {
                 PickRow("Icon size", IconSize.of(settings.iconSize), IconSize.entries, "Large makes the round buttons and the tabs bigger, and the website's buttons too.", wrong(Setting.Icons)) { model.set(Setting.Icons, it) }
             })
@@ -65,7 +68,7 @@ fun SettingsPage(
                 { PickRow("Log progress in", ProgressUnit.of(settings.progressUnit), ProgressUnit.entries, "How logging opens for a book you read on paper. You can switch there.", wrong(Setting.Progress)) { model.set(Setting.Progress, it) } },
                 { SettingSwitch("Spoiler shield on new books", "The shield hides club discussion past where you are.", settings.spoilerShield, wrong(Setting.Shield)) { model.set(Setting.Shield, it) } },
                 { SettingSwitch("Filter strong language", null, known.profile.filterProfanity, wrong(Setting.FilterWords)) { model.set(Setting.FilterWords, it) } },
-                { ActionRow(null, "Import from Goodreads and more", onClick = doors.import) },
+                { ActionRow(null, "Import from Goodreads and more", onClick = { doors.open(ImportKey) }) },
             )
             FinishCard(finish, today)
             val sees = WhoSees.of(settings.shelfVisibility)
@@ -84,8 +87,10 @@ fun SettingsPage(
             )
         }
     }
-    // You can leave without a connection.
+    // You can leave without a connection, and ask for help.
     AccountCard(account, mine?.profile?.username, today, doors.signOut)
+    HelpCard(account)
+    AboutCard(account, doors.open)
 }
 
 /** Until they're there, or while they can't be. */

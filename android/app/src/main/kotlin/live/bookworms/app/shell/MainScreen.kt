@@ -120,9 +120,12 @@ import live.bookworms.app.search.SeriesModel
 import live.bookworms.app.search.SeriesPage
 import live.bookworms.app.series.BookSeriesModel
 import live.bookworms.app.series.BookSeriesPage
+import live.bookworms.app.settings.AccountModel
+import live.bookworms.app.settings.AcknowledgementsPage
+import live.bookworms.app.settings.CreditsPage
 import live.bookworms.app.settings.GenresPage
 import live.bookworms.app.settings.LocalSettingsDoor
-import live.bookworms.app.settings.AccountModel
+import live.bookworms.app.settings.NoticePage
 import live.bookworms.app.settings.ProfileModel
 import live.bookworms.app.settings.SettingsDoors
 import live.bookworms.app.settings.SettingsModel
@@ -294,8 +297,11 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
-                    SettingsKey -> SettingsPage(settings, profile, finish, yours, { now().toLocalDate() }, SettingsDoors(import = { places.open(ImportKey) }, genres = { places.open(GenresKey) }, signOut = signOut)) { places.back() }
+                    SettingsKey -> SettingsPage(settings, profile, finish, yours, { now().toLocalDate() }, SettingsDoors(places::open, signOut)) { places.back() }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
+                    CreditsKey -> CreditsPage(actions.notes::show) { places.back() }
+                    AcknowledgementsKey -> AcknowledgementsPage(actions.notes::show, places::open) { places.back() }
+                    is NoticeKey -> NoticePage(opened.name, actions.notes::show) { places.back() }
                     GoalsKey -> GoalsPage(shelf, goals, { places.open(BookKey(it)) }) { places.back() }
                     NumbersKey -> NumbersPage(numbers, shelf, NumbersDoors(places::open, { places.open(BookKey(it)) }, places::tagged)) { places.back() }
                     is NumbersBooksKey -> NumbersBooksPage(opened, numbers, shelf, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }

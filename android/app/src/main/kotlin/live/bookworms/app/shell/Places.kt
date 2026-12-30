@@ -133,6 +133,21 @@ data object SettingsKey : OpenedPage
 @SerialName("genres")
 data object GenresKey : OpenedPage
 
+/** Where what's known of your books comes from. */
+@Serializable
+@SerialName("credits")
+data object CreditsKey : OpenedPage
+
+/** Whose work is in the app. */
+@Serializable
+@SerialName("acknowledgements")
+data object AcknowledgementsKey : OpenedPage
+
+/** The license of one of those. */
+@Serializable
+@SerialName("notice")
+data class NoticeKey(val name: String) : OpenedPage
+
 /** The vote on what you read next. */
 @Serializable
 @SerialName("pick")

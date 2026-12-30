@@ -1,13 +1,20 @@
 package live.bookworms.app.settings
 
+import android.os.Build
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import live.bookworms.app.BuildConfig
 import live.bookworms.app.auth.keepPassword
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.Feedback
+import live.bookworms.app.design.SUPPORT
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.outlasting
@@ -26,6 +33,29 @@ class AccountModel(private val backend: Backend, val notes: Notes) : ViewModel()
         if (wrong != null) return@outlasting Outcome.Failed(wrong)
         password.clearText()
         Outcome.Saved
+    }
+
+    /** How many reports wait, for whoever runs Book Worms. */
+    val reports: StateFlow<Int?> get() = waiting
+    private val waiting = MutableStateFlow<Int?>(null)
+
+    fun lookForReports() {
+        viewModelScope.launch {
+            try {
+                waiting.value = backend.openReports()
+            } catch (_: BackendError) {
+                // Then its line isn't there, as for everyone else.
+            }
+        }
+    }
+
+    suspend fun sendFeedback(words: String): Outcome = viewModelScope.outlasting(notes) {
+        try {
+            backend.sendFeedback(Feedback(words, "Settings", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", "${Build.MODEL}, Android ${Build.VERSION.RELEASE}"))
+            Outcome.Saved
+        } catch (_: BackendError) {
+            Outcome.Failed("Couldn't send that. Try again, or email $SUPPORT.")
+        }
     }
 
     /** When it can't be told, it's no. */
