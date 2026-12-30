@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -162,7 +163,8 @@ private fun Quote(quote: SavedQuote, book: BookState, bookId: String, moves: Quo
                 if (quote.onlyMe) Tag("Only me")
             }
         }
-        Box {
+        // Its dots stand at the card's edge, beside the first line.
+        Box(Modifier.offset(13.dp, (-11).dp)) {
             Box(
                 Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { menu = true }.semantics { contentDescription = "Quote options" },
                 contentAlignment = Alignment.Center,

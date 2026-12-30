@@ -68,5 +68,8 @@ class SharePictures {
         draw("share-failed", hasText("Try again")) { SharePictureSheet(Moment.Streak(12), remember { studio() }) {} }
     }
 
+    @Test fun `a quote too long for a square`() =
+        draw("share-long", hasText("That's too long", substring = true)) { SharePictureSheet(Moment.Quote("A light is a promise. ".repeat(40).trim(), "The Lantern Keeper", "Mara Ellison", null, "b1"), remember { studio() }) {} }
+
     @Test fun `the month in books`() = draw("share-month", hasText("4 books finished")) { MonthWrapSheet(remember { MonthWrapModel(service) { "2026-12-03" } }, remember { studio() }) {} }
 }

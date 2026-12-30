@@ -6,16 +6,19 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
+import live.bookworms.app.data.BookQuotes
 import live.bookworms.app.data.BookRatings
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.ChapterLists
@@ -25,6 +28,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReaderReview
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.RunningTimer
+import live.bookworms.app.data.SavedQuote
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.copiesHere
@@ -224,6 +228,42 @@ class BookPagePictures {
             onNode(hasText("Report review")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             waitUntilExactlyOneExists(hasText("What's wrong?"), 5_000)
             onNode(hasText("Spam", substring = true)).performClick()
+        }
+    }
+
+    // Its quotes
+
+    private fun quoted() {
+        have("reading", 41.8) { it.copy(startedOn = "2026-12-20") }
+        service.quotes = BookQuotes(
+            listOf(
+                SavedQuote("q1", ME, "A light is a promise you make to people you will never meet.", "For the club, when we get to the storm.", 12.0, "The First Lamp", pinned = true, mine = true),
+                SavedQuote("q2", ME, "She counted the ships, and then the spaces where ships had been.", percent = 31.0, placeLabel = "p. 84", visibility = "private", mine = true),
+                SavedQuote("q3", "u2", "Nobody drowns in a story they are telling.", "This one stayed with me all week.", 24.0, "Winter Tide", username = "ana", displayName = "Ana Lopez"),
+                SavedQuote("q4", "u3", "", covered = true, username = "leo", displayName = "Leo Park"),
+            ),
+            2, 61.0,
+        )
+        service.chapters = ChapterLists(listOf(TextChapter("The First Lamp", 0.0), TextChapter("Winter Tide", 20.0), TextChapter("A Boat with No Crew", 40.0)))
+    }
+
+    @Test fun `with its quotes open`() {
+        quoted()
+        draw("book-quotes", "About this book") {
+            onNode(hasClickAction() and hasText("Quotes")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitUntilExactlyOneExists(hasText("Tap to reveal"), 5_000)
+            onNode(hasText("Tap to reveal")).performScrollTo()
+        }
+    }
+
+    @Test fun `saving a quote`() {
+        quoted()
+        draw("quote", "About this book") {
+            onNode(hasClickAction() and hasText("Quotes")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitUntilExactlyOneExists(hasText("Add a quote"), 5_000)
+            onNode(hasText("Add a quote")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitUntilExactlyOneExists(hasContentDescription("Chapter: A Boat with No Crew"), 5_000)
+            onNode(hasSetTextAction() and hasText("The passage")).performTextInput("The boat had come in on a tide that did not exist.")
         }
     }
 
