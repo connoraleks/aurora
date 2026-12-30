@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -42,9 +41,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.R
-import live.bookworms.app.design.Beside
 import live.bookworms.app.design.FoldRow
 import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.Hint
@@ -87,7 +86,7 @@ internal fun TagsRow(tags: TagMoves) = FoldRow(R.drawable.tag, "Tags", BookTags.
     }
 
     Hint("Your own labels for this book, like comfort read or borrowed from Mom. Only you see them.")
-    if (tags.on.isNotEmpty()) Pills { for (tag in tags.on) key(tag) { Chip(tag, { tags.open(tag) }) { tags.remove(tag) } } }
+    if (tags.on.isNotEmpty()) Pills(between = 0.dp) { for (tag in tags.on) key(tag) { Chip(tag, { tags.open(tag) }) { tags.remove(tag) } } }
     if (full) return@FoldRow Hint("That's ${BookTags.PER_BOOK} tags, the most a book can have. Take one off to add another.")
     // When none of yours goes with what's typed, all of them stay.
     val suggested = BookTags.suggestions(tags.mine, tags.on, typed).ifEmpty { BookTags.suggestions(tags.mine, tags.on) }
@@ -100,14 +99,17 @@ internal fun TagsRow(tags: TagMoves) = FoldRow(R.drawable.tag, "Tags", BookTags.
     // Over the box: what's under it the keyboard covers.
     val wrong = if (BookTags.tooLong(typed)) "A tag can be up to ${BookTags.MAX} characters." else problem
     if (wrong != null) Text(wrong, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.danger, style = Theme.callout)
-    Beside(Modifier.fillMaxWidth()) {
-        GlassField(draft, "New tag", Modifier.widthIn(max = 280.dp), wrong = wrong != null, keyboard = KeyboardOptions(imeAction = ImeAction.Done), onChange = { problem = null }, onSubmit = { submit(draft.text.toString()) })
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlassField(
+            draft, "New tag", wrong = wrong != null, keyboard = KeyboardOptions(imeAction = ImeAction.Done), onChange = { problem = null }, onSubmit = { submit(draft.text.toString()) },
+            around = Modifier.weight(1f, fill = false).widthIn(max = 320.dp),
+        )
         SmallPill("Add tag", { submit(typed) }, enabled = BookTags.clean(typed).isNotEmpty() && !BookTags.tooLong(typed))
     }
 }
 
 @Composable
-private fun Pills(content: @Composable () -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+private fun Pills(between: Dp = 14.dp, content: @Composable () -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(between)) { content() }
 
 /** A tag of this book: its name opens the Library, the ✕ takes it off. */
 @Composable

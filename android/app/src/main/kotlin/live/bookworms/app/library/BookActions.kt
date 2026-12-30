@@ -16,6 +16,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ChapterKind
 import live.bookworms.app.data.CopyChange
 import live.bookworms.app.data.LogEvent
+import live.bookworms.app.data.Moves
 import live.bookworms.app.data.NewLog
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.Bookcase
@@ -24,6 +25,7 @@ import live.bookworms.rules.Days
 import live.bookworms.rules.FinishMoment
 import live.bookworms.rules.Format
 import live.bookworms.rules.Percent
+import live.bookworms.rules.Words
 
 /** How a change to a book ended. */
 sealed interface Outcome {
@@ -247,6 +249,133 @@ class BookActions(
         Outcome.Saved
     }
 
+    // Several books at once
+
+    /** Those that stand there already stay as they are. Read is read before, on a day you don't remember. */
+    suspend fun moveAll(rows: List<ShelfRow>, status: String): Outcome {
+        val moving = rows.filter { it.status != status }
+        val shelfName = Bookcase.title(status)
+        if (moving.isEmpty()) {
+            notes.show("Already on $shelfName.")
+            return Outcome.Saved
+        }
+        // A day comes with Read, so that one shows once it's saved.
+        val shown = { it: ShelfRow -> it.copy(status = status) }.takeIf { status != FINISHED }
+        return several(moving, shown) {
+            val ids = moving.map { it.id }
+            val (done, failed) = try {
+                backend.moveBooks(ids, status)
+            } catch (e: BackendError) {
+                Moves(emptyList(), e)
+            }
+            val moved = if (failed?.isUnsure == true && shelf.refresh()) ids.filter { shelf.saved(it)?.status == status } else done.map { it.id }
+            shelf.changed(moved.toSet()) {
+                if (status == FINISHED) it.copy(status = status, percent = 100.0, finishedOn = null) else it.copy(status = status)
+            }
+            again()
+            if (moved.isNotEmpty()) {
+                // Only when all of them can go back.
+                val undo = { takeBackAll(moving) { backend.undoMoves(done) } }.takeIf { moved.size == done.size }
+                notes.show("Moved ${Words.counted(moved.size, "book")} to $shelfName", undo)
+            }
+            if (failed == null) Outcome.Saved else notAll(moving.size, moving.size - moved.size, "didn't move", failed)
+        }
+    }
+
+    /** How they were read, or null for not known. */
+    suspend fun setFormats(rows: List<ShelfRow>, format: Format?): Outcome {
+        val key = format?.key
+        return several(rows, { it.copy(format = key) }) {
+            val ids = rows.map { it.id }
+            var saved = true
+            val failed = try {
+                backend.setFormat(ids, key)
+                null
+            } catch (e: BackendError) {
+                saved = false
+                e
+            }
+            if (saved) shelf.changed(ids.toSet()) { it.copy(format = key) }
+            // Some may have been removed on another device, and of many only a part may be saved.
+            val fresh = shelf.refresh()
+            if (failed != null && !(fresh && ids.all { id -> shelf.saved(id).let { it == null || it.format == key } })) return@several Outcome.Failed(DIDNT_SAVE.unlessOffline(failed))
+            val count = Words.counted(if (fresh) ids.count { shelf.saved(it) != null } else ids.size, "book")
+            notes.show(if (format == null) "Took the format off $count" else "Set $count to ${format.label}") {
+                takeBackAll(rows) { for ((was, those) in rows.groupBy({ it.format }, { it.id })) backend.setFormat(those, was) }
+            }
+            Outcome.Saved
+        }
+    }
+
+    suspend fun removeAll(rows: List<ShelfRow>): Outcome = several(rows) {
+        val ids = rows.map { it.id }
+        removed += ids
+        val failed = try {
+            backend.removeCopies(ids)
+            null
+        } catch (e: BackendError) {
+            e
+        }
+        // Of many, a part may be gone.
+        val left = if (failed == null) emptyList() else if (shelf.refresh()) ids.filter { shelf.saved(it) != null } else ids
+        removed -= left.toSet()
+        shelf.gone(ids.toSet() - left.toSet())
+        if (failed != null && left.isNotEmpty()) return@several notAll(ids.size, left.size, "weren't removed", failed)
+        notes.show("Removed ${Words.counted(ids.size, "book")}")
+        Outcome.Saved
+    }
+
+    /** "2 of 3 books didn't move. Try again." */
+    private fun notAll(all: Int, left: Int, what: String, error: BackendError): Outcome = when {
+        left == 0 -> Outcome.Saved
+        left < all -> Outcome.Failed("${Words.formatCount(left)} of ${Words.counted(all, "book")} $what. ${if (error.isOffline) OFFLINE else "Try again."}")
+        else -> Outcome.Failed("The books $what. Try again.".unlessOffline(error))
+    }
+
+    /** One change to all of [rows], once the changes to each that came before are saved. */
+    private suspend fun several(rows: List<ShelfRow>, shown: ((ShelfRow) -> ShelfRow)? = null, work: suspend () -> Outcome): Outcome {
+        if (SEVERAL in saving) return Outcome.Busy
+        saving += SEVERAL
+        val ids = rows.mapTo(HashSet()) { it.id }
+        return viewModelScope.outlasting(notes) {
+            val pending = shown?.let { shelf.show(ids, it) }
+            try {
+                inTurn(ids, work)
+            } finally {
+                pending?.let(shelf::drop)
+                saving -= SEVERAL
+            }
+        }
+    }
+
+    private suspend fun <T> inTurn(ids: Set<String>, work: suspend () -> T): T {
+        val held = mutableListOf<Mutex>()
+        try {
+            // Always in the same order, so that two never wait for each other.
+            for (id in ids.sorted()) held += turns.getOrPut(id) { Mutex() }.also { it.lock() }
+            return work()
+        } finally {
+            held.forEach { it.unlock() }
+        }
+    }
+
+    /** Puts [rows] back as they were. */
+    private fun takeBackAll(rows: List<ShelfRow>, ask: suspend () -> Unit) {
+        viewModelScope.launch {
+            val failed = inTurn(rows.mapTo(HashSet()) { it.id }) {
+                try {
+                    ask()
+                    null
+                } catch (e: BackendError) {
+                    e
+                }
+            }
+            val back = shelf.refresh() && rows.all { was -> shelf.saved(was.id).let { it == null || it.status == was.status && it.format == was.format } }
+            shelf.tookBack()
+            if (failed != null && !back) notes.show(DIDNT_SAVE.unlessOffline(failed))
+        }
+    }
+
     // How they're all made
 
     /** One change to a book, when its turn comes. [shown] shows meanwhile, and [told] is for after it's saved. */
@@ -351,6 +480,9 @@ class BookActions(
 
     companion object {
         private const val FINISHED = "finished"
+
+        /** What a change to several books is known by while it's saved. */
+        private const val SEVERAL = "several"
         const val DIDNT_SAVE = "That didn't save. Try again."
         private const val GONE = "This book isn't in your library anymore."
         const val OFFLINE = "You're offline. Check your connection and try again."

@@ -95,7 +95,7 @@ class ShelfModel(
     fun chaptersChanged(bookId: String) = lists.update { it + (bookId to (it[bookId] ?: 0) + 1) }
 
     /** A change on its way to the database. */
-    class Shown internal constructor(internal val id: String, internal val change: (ShelfRow) -> ShelfRow)
+    class Shown internal constructor(internal val ids: Set<String>, internal val change: (ShelfRow) -> ShelfRow)
 
     /** As the database last said. */
     private var rows: List<ShelfRow>? = null
@@ -182,7 +182,10 @@ class ShelfModel(
     // Changes
 
     /** Shows [change] on a copy at once. Then [keep] or [drop] it. */
-    fun show(id: String, change: (ShelfRow) -> ShelfRow): Shown = Shown(id, change).also {
+    fun show(id: String, change: (ShelfRow) -> ShelfRow): Shown = show(setOf(id), change)
+
+    /** The same on several at once. */
+    fun show(ids: Set<String>, change: (ShelfRow) -> ShelfRow): Shown = Shown(ids, change).also {
         waiting += it
         draw()
     }
@@ -190,7 +193,7 @@ class ShelfModel(
     /** It's saved. */
     fun keep(shown: Shown) {
         waiting -= shown
-        changed(shown.id, shown.change)
+        changed(shown.ids, shown.change)
     }
 
     /** It wasn't saved: what the database has shows again. */
@@ -199,13 +202,15 @@ class ShelfModel(
     }
 
     /** How many changes to a copy have no answer yet. */
-    fun waiting(id: String): Int = waiting.count { it.id == id }
+    fun waiting(id: String): Int = waiting.count { id in it.ids }
 
     /** The database just saved [change] to a copy. */
-    fun changed(id: String, change: (ShelfRow) -> ShelfRow) = saved { all -> all.map { if (it.id == id) change(it) else it } }
+    fun changed(id: String, change: (ShelfRow) -> ShelfRow) = changed(setOf(id), change)
+    fun changed(ids: Set<String>, change: (ShelfRow) -> ShelfRow) = saved { all -> all.map { if (it.id in ids) change(it) else it } }
 
     /** A copy left your library. */
-    fun gone(id: String) = saved { all -> all.filter { it.id != id } }
+    fun gone(id: String) = gone(setOf(id))
+    fun gone(ids: Set<String>) = saved { all -> all.filter { it.id !in ids } }
 
     /** Shows who sees a copy before it's saved. Then [privateSaved] or [askPrivate], and [privateShown]. */
     fun showPrivate(id: String, on: Boolean) {
@@ -249,7 +254,7 @@ class ShelfModel(
 
     /** What the database said, as the page shows it: with every change that has no answer yet. */
     private fun draw() {
-        val books = rows?.map { row -> waiting.fold(row) { it, shown -> if (shown.id == row.id) shown.change(it) else it } }
+        val books = rows?.map { row -> waiting.fold(row) { it, shown -> if (row.id in shown.ids) shown.change(it) else it } }
         mine.value = books
         now.value = when {
             books == null -> failed ?: ShelfState.Loading
