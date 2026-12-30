@@ -40,6 +40,7 @@ import live.bookworms.app.design.ClearButton
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.LocalIconMetrics
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.RoundButton
@@ -47,6 +48,7 @@ import live.bookworms.app.design.Segments
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
+import live.bookworms.app.settings.SettingsGear
 import live.bookworms.app.shell.PageTitle
 import live.bookworms.app.shell.Tab.Search
 import live.bookworms.rules.BookKind
@@ -61,7 +63,8 @@ internal fun Head(discovering: Boolean, turn: (Boolean) -> Unit, picking: Boolea
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         PageTitle(if (picking) "Select books" else "Library", Modifier.weight(1f))
         // As high with it as without.
-        if (picking) Box(Modifier.height(48.dp)) else RoundButton(R.drawable.plus, add, find, filled = true)
+        if (picking) Box(Modifier.height(LocalIconMetrics.current.round)) else RoundButton(R.drawable.plus, add, find, filled = true)
+        if (!picking) SettingsGear()
     }
     Segments("What the Library shows", listOf(false, true), discovering, { if (it) "Discover" else "My books" }, Modifier.widthIn(max = 420.dp), enabled = !picking, pick = turn)
 }

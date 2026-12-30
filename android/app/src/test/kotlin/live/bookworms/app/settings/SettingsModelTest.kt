@@ -17,6 +17,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.Profile
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.Notes
+import live.bookworms.app.library.Old
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -58,7 +59,7 @@ class SettingsModelTest {
         assertEquals("large", next.now.value?.settings?.iconSize)
         next.load()
         assertEquals("large", next.now.value?.settings?.iconSize)
-        assertEquals("Couldn't load your settings. You're offline. Check your connection and try again.", next.trouble.value)
+        assertEquals(Old.Offline, next.trouble.value)
         assertNull("not someone else's", opened("someone else").now.value)
     }
 
@@ -71,7 +72,7 @@ class SettingsModelTest {
         service.before = { throw refused }
         val model = opened().apply { load() }
         assertNull(model.now.value)
-        assertEquals("Couldn't load your settings. Try again.", model.trouble.value)
+        assertEquals(Old.Failed, model.trouble.value)
         service.before = {}
         model.load()
         assertNull(model.trouble.value)

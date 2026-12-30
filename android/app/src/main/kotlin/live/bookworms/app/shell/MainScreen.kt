@@ -63,6 +63,8 @@ import live.bookworms.app.book.ChaptersModel
 import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.design.IconMetrics
+import live.bookworms.app.design.LocalIconMetrics
 import live.bookworms.app.design.LocalShelfLook
 import live.bookworms.app.design.page
 import live.bookworms.app.discover.DiscoverModel
@@ -106,6 +108,7 @@ import live.bookworms.app.library.StackPage
 import live.bookworms.app.library.StackStore
 import live.bookworms.app.library.TagStore
 import live.bookworms.app.library.rememberSeveral
+import live.bookworms.app.log.LocalProgressUnit
 import live.bookworms.app.pick.PickVoteModel
 import live.bookworms.app.pick.PickVotePage
 import live.bookworms.app.search.ComicSheet
@@ -117,6 +120,10 @@ import live.bookworms.app.search.SeriesModel
 import live.bookworms.app.search.SeriesPage
 import live.bookworms.app.series.BookSeriesModel
 import live.bookworms.app.series.BookSeriesPage
+import live.bookworms.app.settings.LocalSettingsDoor
+import live.bookworms.app.settings.SettingsDoors
+import live.bookworms.app.settings.SettingsModel
+import live.bookworms.app.settings.SettingsPage
 import live.bookworms.app.share.MonthWrapModel
 import live.bookworms.app.share.PictureFiles
 import live.bookworms.app.share.PictureStudio
@@ -133,6 +140,8 @@ import live.bookworms.app.stats.StreakFixModel
 import live.bookworms.app.timer.StoppedLog
 import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
+import live.bookworms.rules.IconSize
+import live.bookworms.rules.ProgressUnit
 import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.StackRef
 
@@ -142,14 +151,25 @@ private val Wide = 600.dp
 /** The app once you're in: the open tab's pages, and the tabs floating over them. */
 @Composable
 fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: Places, now: () -> LocalDateTime = LocalDateTime::now, signOut: () -> Unit) {
+    val timer = viewModel(account) { TimerModel(backend, Notes()) }
+    val settings = viewModel(account) { SettingsModel(backend, copies, account.userId, timer.notes) }
+    val mine = settings.now.collectAsStateWithLifecycle().value?.settings
+    CompositionLocalProvider(
+        LocalIconMetrics provides if (IconSize.of(mine?.iconSize) == IconSize.Large) IconMetrics.Large else IconMetrics.Standard,
+        LocalProgressUnit provides ProgressUnit.of(mine?.progressUnit),
+    ) { Everything(backend, copies, account, places, timer, settings, now, signOut) }
+}
+
+/** With what you chose for the whole of it. */
+@Composable
+private fun Everything(backend: Backend, copies: SavedCopies, account: Account, places: Places, timer: TimerModel, settings: SettingsModel, now: () -> LocalDateTime, signOut: () -> Unit) {
     val wide = LocalWindowInfo.current.containerDpSize.width >= Wide
     val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     val direction = LocalLayoutDirection.current
     val start = bars.calculateStartPadding(direction)
     val end = bars.calculateEndPadding(direction)
-    // Your books, all that changes them, and the reading timer, for every page.
+    // Your books and all that changes them, for every page.
     val shelf = viewModel(account) { ShelfModel(backend, copies, account.userId) }
-    val timer = viewModel(account) { TimerModel(backend, Notes()) }
     val you = viewModel(account) { YouModel(backend, copies, account.userId) }
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
@@ -195,6 +215,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             launch { timer.refresh() }
             launch { finish.load() }
+            settings.load()
             you.load()
         }
     }
@@ -221,7 +242,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         bottom = timerFoot + if (picking) pickHeight + 10.dp else 0.dp,
     )
     Box(Modifier.page()) {
-        CompositionLocalProvider(LocalPageRoom provides room, LocalShelfLook provides look) {
+        CompositionLocalProvider(LocalPageRoom provides room, LocalShelfLook provides look, LocalSettingsDoor provides { places.open(SettingsKey) }) {
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
@@ -267,6 +288,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
+                    SettingsKey -> SettingsPage(settings, SettingsDoors(import = { places.open(ImportKey) })) { places.back() }
                     GoalsKey -> GoalsPage(shelf, goals, { places.open(BookKey(it)) }) { places.back() }
                     NumbersKey -> NumbersPage(numbers, shelf, NumbersDoors(places::open, { places.open(BookKey(it)) }, places::tagged)) { places.back() }
                     is NumbersBooksKey -> NumbersBooksPage(opened, numbers, shelf, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }

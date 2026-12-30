@@ -24,6 +24,7 @@ import live.bookworms.app.data.ProfileChanges
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
+import live.bookworms.app.library.Old
 
 /** A choice that's saved by itself, as soon as it's made. [what] says which one couldn't be. */
 enum class Setting(val column: String, val what: String) {
@@ -76,10 +77,10 @@ class SettingsModel(private val backend: AccountBackend, private val copies: Sav
     /** Null until they're known. */
     val now: StateFlow<Mine?> = drawn.asStateFlow()
 
-    private val couldnt = MutableStateFlow<String?>(null)
+    private val couldnt = MutableStateFlow<Old?>(null)
 
-    /** Why they couldn't be loaded. What's shown may be old then. */
-    val trouble: StateFlow<String?> = couldnt.asStateFlow()
+    /** They couldn't be loaded, and what's shown may be old. */
+    val trouble: StateFlow<Old?> = couldnt.asStateFlow()
 
     private val told = MutableStateFlow<Pair<Setting, String>?>(null)
 
@@ -102,7 +103,7 @@ class SettingsModel(private val backend: AccountBackend, private val copies: Sav
                 couldnt.value = null
                 if (changes == before) known(fresh)
             } catch (e: BackendError) {
-                couldnt.value = "Couldn't load your settings. ${e.again}"
+                couldnt.value = if (e.isOffline) Old.Offline else Old.Failed
             }
         }
     }

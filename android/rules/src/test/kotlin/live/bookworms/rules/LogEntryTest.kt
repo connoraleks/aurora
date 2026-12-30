@@ -39,6 +39,7 @@ class LogEntryTest {
         assertEquals(listOf(LogMode.Percent, LogMode.Page, LogMode.Chapter), LogEntry.modes(null))
         assertEquals(listOf(LogMode.TimeLeft, LogMode.Listened, LogMode.Percent, LogMode.Chapter), LogEntry.modes(Format.Audiobook))
         for (format in Format.entries + null) assertEquals(LogEntry.modes(format).first(), LogEntry.defaultMode(format))
+        assertEquals(listOf(LogMode.Percent, LogMode.Percent, LogMode.TimeLeft), listOf(Format.Physical, Format.Ebook, Format.Audiobook).map { LogEntry.defaultMode(it, ProgressUnit.Percent) })
     }
 
     @Test

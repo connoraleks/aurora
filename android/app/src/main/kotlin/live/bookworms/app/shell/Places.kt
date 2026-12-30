@@ -123,6 +123,11 @@ data object NumbersKey : OpenedPage
 @SerialName("numbers books")
 data class NumbersBooksKey(val scope: String, val chart: NumbersChart, val key: String = "") : OpenedPage
 
+/** Your settings and your account. */
+@Serializable
+@SerialName("settings")
+data object SettingsKey : OpenedPage
+
 /** The vote on what you read next. */
 @Serializable
 @SerialName("pick")

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import live.bookworms.app.R
+import live.bookworms.app.design.LocalIconMetrics
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.floating
@@ -100,7 +101,7 @@ private fun TabButton(tab: Tab, open: Boolean, select: (Tab) -> Unit, modifier: 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(painterResource(if (open) look.open else look.icon), if (tab == Tab.Search) "Search" else null, Modifier.size(26.dp), tint = ink)
+        Icon(painterResource(if (open) look.open else look.icon), if (tab == Tab.Search) "Search" else null, Modifier.size(LocalIconMetrics.current.tab), tint = ink)
         if (tab != Tab.Search) Label(tab.name, ink, open)
     }
 }
