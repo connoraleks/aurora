@@ -37,6 +37,9 @@ final class ShelfSnapshotTests: XCTestCase {
         XCTAssertEqual(again.streaks.current, 3)
         XCTAssertEqual(again.year.finishedByMonth, stats.year.finishedByMonth)
         XCTAssertEqual(again.estimates["x"]?.daysLeft, 20)
+        // Home's narrow book card has no room for the pace.
+        XCTAssertEqual(again.estimates["x"]?.finishText(today: "2026-12-12"), "Done by Fri, Jan 1 at your pace")
+        XCTAssertEqual(again.estimates["x"]?.finishText(today: "2026-12-12", pace: false), "Done by Fri, Jan 1")
         XCTAssertEqual(again.rings, stats.rings)
     }
 }

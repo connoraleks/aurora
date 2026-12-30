@@ -119,12 +119,15 @@ struct ReadingStats: Codable {
         let finishDate: String?
 
         /// Mirrors `describeFinish` on the web: "Done by Saturday at your pace".
-        func finishText(today: String) -> String? {
+        /// Without `pace`, just "Done by Saturday", where there is no room for the rest.
+        func finishText(today: String, pace: Bool) -> String? {
             guard let daysLeft, let finishDate else { return nil }
             if daysLeft <= 0 || finishDate == today { return "Could finish today" }
             if daysLeft == 1 { return "Could finish tomorrow" }
-            return DateFormatting.text(day: finishDate, daysLeft < 7 ? "EEEE" : "EEE, MMM d").map { "Done by \($0) at your pace" }
+            return DateFormatting.text(day: finishDate, daysLeft < 7 ? "EEEE" : "EEE, MMM d").map { "Done by \($0)" + (pace ? " at your pace" : "") }
         }
+
+        func finishText(today: String) -> String? { finishText(today: today, pace: true) }
     }
 
     let timeZone: String
