@@ -16,10 +16,14 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
@@ -27,6 +31,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonPrimitive
+import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Session
@@ -118,6 +123,119 @@ class ShelfLookScreenTest {
             listOf("Piranesi by Ana Writer, 40%", "The Tower by Ana Writer, 4 stars", "Stack Rainy days, 2 books, read 2025–26"),
             page.onAllNodes(tiles).fetchSemanticsNodes().flatMap { it.config[SemanticsProperties.ContentDescription] },
         )
+    }
+
+    // Changing it
+
+    private fun openOptions() {
+        tap(hasContentDescription("Filter and view"))
+        there(hasText("Show as"))
+    }
+    private val asked get() = service.asked.filter { it.startsWith("saveShelf") }
+    private fun picked(name: String) = named(name) and isSelected()
+
+    @Test fun `a tap on a style changes the shelves behind the options`() {
+        start()
+        val plain = bounds(book("The Tower")).height
+        openOptions()
+        there(picked("None"))
+        tap(named("Walnut"))
+        there(picked("Walnut"))
+        tap(named("Close"))
+        gone(hasText("Show as"))
+        until { bounds(book("The Tower")).height != plain }
+        assertEquals(listOf("saveShelfStyle walnut"), asked)
+    }
+
+    @Test fun `a style that can't be saved goes back, and says so there`() {
+        start()
+        openOptions()
+        service.before = { if (it.startsWith("saveShelfStyle")) throw BackendError(500, "x", "No") }
+        tap(named("Oak"))
+        there(hasText("Couldn't change your shelves. Try again."))
+        there(picked("None"))
+    }
+
+    @Test fun `a list has no boards to change, but Bookcase look is there`() {
+        start()
+        openOptions()
+        there(named("Oak"))
+        tap(named("List"))
+        gone(named("Oak"))
+        there(hasText("Bookcase look", substring = true) and hasClickAction())
+    }
+
+    private fun openLook() {
+        openOptions()
+        tap(hasText("Bookcase look", substring = true) and hasClickAction())
+        gone(hasText("Show as"))
+        there(hasText("Shelf style"))
+    }
+
+    @Test fun `edge and back come with a style, and all three are saved at once`() {
+        start()
+        openLook()
+        assertTrue(page.onAllNodes(hasText("Shelf edge")).fetchSemanticsNodes().isEmpty())
+        tap(named("Oak"))
+        tap(named("Thin with names"))
+        tap(named("Wood"))
+        assertEquals("nothing before Save", emptyList<String>(), asked)
+        tap(named("Save"))
+        gone(hasText("Shelf style"))
+        assertEquals(listOf("saveShelfLook oak wood names"), asked)
+        assertEquals(ShelfLook(ShelfStyle.Oak, ShelfBack.Wood, ShelfEdge.Names), service.built)
+    }
+
+    @Test fun `what can't be saved stays in the sheet`() {
+        start(ShelfLook(ShelfStyle.Oak))
+        openLook()
+        tap(named("Glass"))
+        service.before = { if (it.startsWith("saveShelfLook")) throw BackendError(500, "x", "No") }
+        tap(named("Save"))
+        there(hasText(BookActions.DIDNT_SAVE))
+        there(picked("Glass"))
+        service.before = {}
+        tap(named("Save"))
+        gone(hasText("Shelf style"))
+        assertEquals(ShelfStyle.Glass, service.built.style)
+    }
+
+    @Test fun `closing it with changes asks first`() {
+        start(ShelfLook(ShelfStyle.Oak))
+        openLook()
+        tap(named("Glass"))
+        tap(named("Cancel"))
+        there(hasText("Save your changes?"))
+        tap(named("Keep editing"))
+        there(picked("Glass"))
+        tap(named("Oak"))
+        tap(named("Cancel"))
+        gone(hasText("Shelf style"))
+        assertEquals("back to how it was, there's nothing to ask", emptyList<String>(), asked)
+    }
+
+    @Test fun `the question can save them too`() {
+        start(ShelfLook(ShelfStyle.Oak))
+        openLook()
+        tap(named("Glass"))
+        tap(named("Cancel"))
+        there(hasText("Save your changes?"))
+        tap(named("Save") and hasAnyAncestor(hasAnyDescendant(hasText("Save your changes?"))))
+        gone(hasText("Shelf style"))
+        assertEquals(listOf("saveShelfLook glass blur labels"), asked)
+    }
+
+    @Test fun `changes are still there when the phone was turned`() {
+        service.built = ShelfLook(ShelfStyle.Oak)
+        val turned = StateRestorationTester(page)
+        turned.setContent { BookWormsTheme { MainScreen(service, copies, account, places) {} } }
+        there(book("Piranesi"))
+        openLook()
+        there(picked("Oak"))
+        tap(named("Glass"))
+        there(picked("Glass"))
+        turned.emulateSavedInstanceStateRestore()
+        there(picked("Glass"))
     }
 
     private fun label(width: Int, text: Float) = page.setContent {

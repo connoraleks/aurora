@@ -246,11 +246,11 @@ fun GlassPanel(modifier: Modifier = Modifier, corner: Dp = 24.dp, padding: Dp = 
 /**
  * Asks before something is done. [action] does it, and is the only way it happens, but for
  * [other]: something else that may be meant. [message] says what comes with it. It's red unless
- * nothing is lost by it.
+ * nothing is lost by it, and so is [other] when that [loses] something.
  */
 @Composable
-fun Question(words: String, action: String, onYes: () -> Unit, message: String? = null, keep: String = "Cancel", other: Pair<String, () -> Unit>? = null, danger: Boolean = true, close: () -> Unit) = OnCard {
-    val does = @Composable { label: String, act: () -> Unit ->
+fun Question(words: String, action: String, onYes: () -> Unit, message: String? = null, keep: String = "Cancel", other: Pair<String, () -> Unit>? = null, danger: Boolean = true, loses: Boolean = danger, close: () -> Unit) = OnCard {
+    val does = @Composable { label: String, danger: Boolean, act: () -> Unit ->
         TextButton(label, {
             close()
             act()
@@ -262,11 +262,11 @@ fun Question(words: String, action: String, onYes: () -> Unit, message: String? 
         text = message?.let { { Text(it, color = Theme.colors.inkMuted, style = Theme.body) } },
         confirmButton = {
             if (other == null) {
-                does(action, onYes)
+                does(action, danger, onYes)
             } else {
                 Column(horizontalAlignment = Alignment.End) {
-                    does(action, onYes)
-                    does(other.first, other.second)
+                    does(action, danger, onYes)
+                    does(other.first, loses, other.second)
                 }
             }
         },

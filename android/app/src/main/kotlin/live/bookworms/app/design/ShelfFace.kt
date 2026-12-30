@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.rememberConstraintsSizeResolver
 import live.bookworms.app.library.label
+import live.bookworms.rules.AppTheme
 import live.bookworms.rules.BoardColors
 import live.bookworms.rules.LabelColors
 import live.bookworms.rules.Percent
@@ -72,6 +73,9 @@ import live.bookworms.rules.Tint
 
 /** How your bookcase is built, for every page with books on shelves. */
 val LocalShelfLook = compositionLocalOf { ShelfLook() }
+
+/** Light text on any back, by night and by day. */
+fun shelfInk(strength: Float = 1f): Color = color(AppTheme.SHELF_INK, strength.toDouble())
 
 fun Tint.color(): Color = color(color, alpha)
 

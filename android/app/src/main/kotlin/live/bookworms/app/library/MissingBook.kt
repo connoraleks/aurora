@@ -46,12 +46,11 @@ import live.bookworms.app.design.CoverTap
 import live.bookworms.app.design.Hold
 import live.bookworms.app.design.ShelfFace
 import live.bookworms.app.design.Theme
-import live.bookworms.app.design.color
 import live.bookworms.app.design.emptyPlace
+import live.bookworms.app.design.shelfInk
 import live.bookworms.app.search.CatalogMoves
 import live.bookworms.app.search.addingChoices
 import live.bookworms.app.search.sharing
-import live.bookworms.rules.AppTheme
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Series
@@ -74,11 +73,8 @@ private val MissingBook.found get() = FoundBook(title, coverUrl = coverUrl, book
 private val MissingBook.says get() = listOfNotNull(title, place?.let { "book $it" }, "not in your library").joinToString()
 private val MissingBook.place get() = position?.let(Series::number)
 
-/** Light, on any back a shelf can have. */
-private val Lit = color(AppTheme.SHELF_INK)
-
 @Composable
-private fun place(back: BackPaint?, corner: Dp = 6.dp) = if (back == null) Modifier.emptyPlace(corner) else Modifier.emptyPlace(corner, Lit.copy(alpha = 0.62f), back.from)
+private fun place(back: BackPaint?, corner: Dp = 6.dp) = if (back == null) Modifier.emptyPlace(corner) else Modifier.emptyPlace(corner, shelfInk(0.62f), back.from)
 
 /** Where a book of the series would stand (MissingSeriesTile on the iPhone). It opens its page, and "+ Add" puts it on Want to read from here. */
 @Composable
@@ -86,7 +82,7 @@ internal fun MissingTile(book: MissingBook, moves: CatalogMoves, enabled: Boolea
     var menu by remember { mutableStateOf(false) }
     val found = book.found
     val busy = found.key in moves.busy
-    val ink = if (back == null) Theme.colors.inkMuted else Lit.copy(alpha = 0.88f)
+    val ink = if (back == null) Theme.colors.inkMuted else shelfInk(0.88f)
     CoverTap(book.says, { moves.open(found) }, enabled = enabled && !busy, hold = Hold("More ways to add") { menu = true }) {
         Column(
             Modifier.fillMaxWidth().aspectRatio(2f / 3).then(place(back)).padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 48.dp),
@@ -99,7 +95,7 @@ internal fun MissingTile(book: MissingBook, moves: CatalogMoves, enabled: Boolea
         Text("Not in your library", Modifier.heightIn(min = 36.dp).padding(top = 6.dp, bottom = 6.dp), color = Theme.colors.inkMuted, style = Theme.footnote)
     }
     // At the foot of the place, whatever is written under it.
-    if (enabled) Box(Modifier.fillMaxWidth().aspectRatio(2f / 3), contentAlignment = Alignment.BottomCenter) { AddMissing(found, moves, Modifier.fillMaxWidth(), if (back == null) Theme.colors.ink else Lit) }
+    if (enabled) Box(Modifier.fillMaxWidth().aspectRatio(2f / 3), contentAlignment = Alignment.BottomCenter) { AddMissing(found, moves, Modifier.fillMaxWidth(), if (back == null) Theme.colors.ink else shelfInk()) }
     ChoiceMenu(menu, { menu = false }, addingChoices(found, moves))
 }
 
@@ -108,7 +104,7 @@ internal fun MissingTile(book: MissingBook, moves: CatalogMoves, enabled: Boolea
 internal fun MissingSpine(book: MissingBook, wide: Dp, tall: Dp, moves: CatalogMoves, enabled: Boolean = true, back: BackPaint? = null) = Box(Modifier.alpha(if (enabled) 1f else NotPicked)) {
     var menu by remember { mutableStateOf(false) }
     val found = book.found
-    val ink = if (back == null) Theme.colors.inkMuted else Lit.copy(alpha = 0.88f)
+    val ink = if (back == null) Theme.colors.inkMuted else shelfInk(0.88f)
     CoverTap(book.says, { moves.open(found) }, enabled = enabled && found.key !in moves.busy, hold = Hold("More ways to add") { menu = true }) {
         Column(Modifier.size(wide, tall).then(place(back, corner = 2.dp)).padding(top = 6.dp, bottom = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
             // As large as its place, whatever the phone's text.

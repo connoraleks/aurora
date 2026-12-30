@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,7 +86,13 @@ class SpinePictures {
     }
 
     private fun ComposeUiTest.wait(what: SemanticsMatcher) = waitUntil(null, 5_000) { waitForIdle(); onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
-    private fun ComposeUiTest.reach(what: SemanticsMatcher) = waitUntil(null, 5_000) { waitForIdle(); runCatching { onNode(hasScrollToNodeAction()).performScrollToNode(what) }.isSuccess }
+    private fun ComposeUiTest.reach(what: SemanticsMatcher) {
+        val page = onNode(hasScrollToNodeAction())
+        waitUntil(null, 5_000) { waitForIdle(); runCatching { page.performScrollToNode(what) }.isSuccess }
+        // Looking for what wasn't there yet left the page further down.
+        page.performScrollToIndex(0)
+        page.performScrollToNode(what)
+    }
     private fun book(title: String) = hasContentDescription(title, substring = true) and hasClickAction()
 
     @Test fun spines() = draw("spines", book("The Lantern Keeper")) { reach(book("Verses")) }

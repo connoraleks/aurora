@@ -3,13 +3,18 @@ package live.bookworms.app.library
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -62,14 +67,20 @@ class ShelfPictures {
             }
             copies.remove(ME, "nothing")
         }
-        picture(name, theme = theme, glow = name == "shelf-oak", until = book("Reading Rain"), then = then) {
+        picture(name, theme = theme, until = book("Reading Rain"), then = then) {
             CompositionLocalProvider(LocalLayoutDirection provides if (mirrored) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 MainScreen(service, copies, Account(ME, "sam@example.com"), remember { Places().apply { select(Tab.Library) } }) {}
             }
         }
     }
 
-    private fun ComposeUiTest.reach(what: SemanticsMatcher) = waitUntil(null, 5_000) { waitForIdle(); runCatching { onNode(hasScrollToNodeAction()).performScrollToNode(what) }.isSuccess }
+    private fun ComposeUiTest.reach(what: SemanticsMatcher) {
+        val page = onNode(hasScrollToNodeAction())
+        waitUntil(null, 5_000) { waitForIdle(); runCatching { page.performScrollToNode(what) }.isSuccess }
+        // Looking for what wasn't there yet left the page further down.
+        page.performScrollToIndex(0)
+        page.performScrollToNode(what)
+    }
     private fun book(title: String) = hasContentDescription(title, substring = true) and hasClickAction()
 
     @Test fun oak() = draw("shelf-oak", ShelfLook(ShelfStyle.Oak)) { reach(book("Verses")) }
@@ -81,4 +92,24 @@ class ShelfPictures {
     @Test fun `from right to left`() = draw("shelf-mirrored", ShelfLook(ShelfStyle.Glass, ShelfBack.Wood, ShelfEdge.Thin), mirrored = true) { reach(book("Verses")) }
     @Test fun spines() = draw("shelf-spines", ShelfLook(ShelfStyle.Oak), GroupBy.Series, Layout.Spines) { reach(book("Wolves")) }
     @Test fun `spines before planks`() = draw("shelf-spines-wood", ShelfLook(ShelfStyle.Walnut, ShelfBack.Wood), layout = Layout.Spines) { reach(book("Verses")) }
+
+    private fun ComposeUiTest.tap(what: SemanticsMatcher) {
+        waitUntil(null, 5_000) { waitForIdle(); onAllNodes(what).fetchSemanticsNodes().size == 1 }
+        onNode(what).performSemanticsAction(SemanticsActions.OnClick)
+    }
+    private fun named(name: String) = hasClickAction() and (hasText(name, substring = true) or hasContentDescription(name))
+    private fun ComposeUiTest.options() {
+        tap(named("Filter and view"))
+        waitUntil(null, 5_000) { waitForIdle(); onAllNodes(hasText("Shelf style")).fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun ComposeUiTest.build() {
+        options()
+        tap(named("Bookcase look"))
+        waitUntil(null, 5_000) { waitForIdle(); onAllNodes(hasText("Show as")).fetchSemanticsNodes().isEmpty() && onAllNodes(hasText("Shelf style")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `a style from the options`() = draw("shelf-options", ShelfLook(ShelfStyle.Walnut)) { options(); onNode(named("Bookcase look")).performScrollTo() }
+    @Test fun `building it`() = draw("shelf-build", ShelfLook(ShelfStyle.Oak, ShelfBack.Wood)) { build() }
+    @Test fun `building it further down`() = draw("shelf-build-back", ShelfLook(ShelfStyle.Glass, ShelfBack.Color, ShelfEdge.Thin)) { build(); onNode(named("Color") and hasClickAction()).performScrollTo() }
+    @Test fun `building it without a style`() = draw("shelf-build-none", ShelfLook()) { build() }
 }

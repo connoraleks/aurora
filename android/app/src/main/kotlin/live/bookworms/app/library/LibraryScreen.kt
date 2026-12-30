@@ -66,7 +66,7 @@ import live.bookworms.rules.StackRef
  */
 @Composable
 fun LibraryScreen(
-    model: ShelfModel, library: LibraryModel, mine: MyShelves, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
+    model: ShelfModel, library: LibraryModel, mine: MyShelves, looks: ShelfLooks, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
     fill: @Composable (shelfId: String, say: (String) -> Unit, close: () -> Unit) -> Unit, discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, stack: (StackRef, among: BookKind?) -> Unit, drops: Drops? = null, palettes: Map<String, SpinePalette> = emptyMap(), open: (bookId: String) -> Unit,
 ) {
     // Each half keeps its place while the other one shows.
@@ -151,7 +151,14 @@ fun LibraryScreen(
         }
     }
     val now = view
-    if (options && now != null) LibraryOptions(now, library) { options = false }
+    var building by rememberSaveable { mutableStateOf(false) }
+    if (options && now != null) {
+        LibraryOptions(now, library, looks, bookcase = {
+            options = false
+            building = true
+        }) { options = false }
+    }
+    if (building) BookcaseLook(looks, mine.notes) { building = false }
     if (now != null) ShelfTasks(task, now, library, mine) { task = null }
     placing?.let { (key, id) ->
         val section = now?.sections?.find { it.key == key && now.arranges(it) }
