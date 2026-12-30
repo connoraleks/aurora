@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import java.util.regex.Pattern
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,6 +99,34 @@ class BookPathTest : PhoneTest() {
         phone.reaches(By.text("48%"))
         assertTrue("It isn't kept", phone.files().none { it.endsWith(".png") })
     }
+
+    @Test fun aReaderPutsTheirOwnPictureOnABook() {
+        signIn(reader)
+        phone.sees("Log progress")
+        phone.tap("Library")
+        // How far they are depends on which test came first.
+        phone.tap(By.desc(Pattern.compile("The Lantern Keeper by Mara Ellison, .*")))
+        phone.tap(By.desc("Choose cover art"))
+        withPicture("light") {
+            phone.tap("Upload your own")
+            phone.sees(PHOTO, within = 30_000)
+            phone.tap(PHOTO)
+            phone.until("the picture never became the cover", within = 60_000) { cover()?.contains("/covers/${reader.id}/") == true }
+        }
+        phone.doesNotSee(By.text(Pattern.compile("Upload.*")))
+        assertEquals("It's the one that's kept", listOf(cover()?.substringAfterLast('/')), pictures())
+
+        phone.tap(By.desc("Choose cover art"))
+        phone.tap("Go back to the standard cover")
+        phone.until("the standard cover never came back") { cover() == null }
+        phone.until("the picture is still kept") { pictures().isEmpty() }
+    }
+
+    /** What the service says their copy shows, when they chose it. */
+    private fun cover(): String? = copy(reader, "The Lantern Keeper").run { if (isNull("cover_url")) null else getString("cover_url") }
+
+    /** The names of the cover pictures the service keeps for them. */
+    private fun pictures(): List<String> = JSONArray(asks("POST", "storage/v1/object/list/covers", JSONObject(mapOf("prefix" to reader.id)), reader)).let { all -> List(all.length()) { all.getJSONObject(it).getString("name") } }
 
     /** The only picture on the phone, for as long as [work] takes. */
     private fun withPicture(name: String, work: () -> Unit) {

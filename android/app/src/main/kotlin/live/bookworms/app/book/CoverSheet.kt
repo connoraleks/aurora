@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -152,7 +151,7 @@ private fun Edition(row: ShelfRow, option: CoverOption, free: Boolean, pick: () 
         )
         Column(Modifier.padding(top = 6.dp)) {
             if (word != null) Text(word, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
-            Text(option.says(), color = Theme.colors.inkMuted, maxLines = 4, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
+            Text(option.says(), color = Theme.colors.inkMuted, style = Theme.footnote)
         }
     }
 }

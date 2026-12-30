@@ -132,7 +132,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "reading-log", name: "See a book's reading log and delete an entry", android: true },
     { id: "edit-details", name: "Fix a book's details: how you read it, its series, genre and kind of comic", android: true },
     { id: "tags", name: "Tag your books", android: true },
-    { id: "cover-art", name: "Choose a book's cover art, from any edition or your own picture" },
+    { id: "cover-art", name: "Choose a book's cover art, from any edition or your own picture", android: true },
     { id: "private-book", name: "Keep a book private", android: true },
     { id: "spoiler-shield", name: "Turn the spoiler shield on or off for a book", android: true },
     { id: "save-quotes", name: "Save quotes from a book, choose who sees them and post one to a club" },
