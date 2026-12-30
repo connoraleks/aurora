@@ -39,7 +39,7 @@ const OPEN_LIBRARY_FIELDS =
   "key,title,subtitle,author_name,first_publish_year,cover_i,number_of_pages_median," +
   // How many readers shelved the work: ranks the well-known book first and spots stray copies.
   "edition_count,readinglog_count," +
-  "editions,editions.key,editions.title,editions.cover_i,editions.language,editions.isbn,editions.publisher";
+  "editions,editions.key,editions.title,editions.subtitle,editions.cover_i,editions.language,editions.isbn,editions.publisher";
 
 async function getJson(url: string, timeoutMs = TIMEOUT_MS): Promise<unknown> {
   // Open Library requests take their turn (see open-library.ts); Google Books has its own key.
