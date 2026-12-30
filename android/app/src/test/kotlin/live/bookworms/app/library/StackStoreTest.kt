@@ -312,4 +312,15 @@ class StackStoreTest {
         stacking.await()
         assertEquals(1, changes().size)
     }
+
+    @Test fun `a stack in your order, at once, and back when it didn't save`() = opened { store ->
+        fails("orderStack", broken)
+        assertEquals(Outcome.Failed(BookActions.DIDNT_SAVE), store.arrange("t1", listOf("a", "b", "c")))
+        assertEquals(listOf("b", "c", "a"), stacked("t1"))
+        service.before = {}
+        loses("orderStack")
+        assertEquals(Outcome.Saved, store.arrange("t1", listOf("a", "b", "c")))
+        assertEquals(listOf("a", "b", "c"), stacked("t1"))
+        assertEquals(listOf("a", "b", "c"), store.books("t1").map { it.id })
+    }
 }

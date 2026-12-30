@@ -132,4 +132,11 @@ class SupabaseShelvesTest {
         backend.orderShelves(listOf("s2", "s1"))
         assertEquals(json("""{"p_ids":["s2","s1"]}"""), json(one("rpc/reorder_collections").body))
     }
+
+    @Test fun `the order of the books on one`() = runBlocking {
+        val backend = signedIn()
+        service.answer("rpc/reorder_collection_books", "")
+        backend.orderBooks("s1", listOf("c2", "c1"))
+        assertEquals(json("""{"p_collection":"s1","p_entries":["c2","c1"]}"""), json(one("rpc/reorder_collection_books").body))
+    }
 }

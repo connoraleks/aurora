@@ -137,6 +137,17 @@ class StackStore(
         }
     }
 
+    /** Your order of its books. */
+    suspend fun arrange(stackId: String, shelfIds: List<String>): Outcome {
+        val placed = { it: ShelfRow -> if (it.stackId == stackId) it.copy(stackPlace = shelfIds.indexOf(it.id) + 1) else it }
+        return change("arrange" to shelfIds, shelfIds, placed) {
+            ordered(stackId, shelfIds)
+            shelf.changed(shelfIds.toSet(), placed)
+        }
+    }
+
+    private suspend fun ordered(id: String, ids: List<String>) = asked({ ids.withIndex().all { (i, it) -> shelf.saved(it)?.stackPlace == i + 1 } }) { backend.orderStack(id, ids) }
+
     // Taking out and apart
 
     /** Takes these, all of one stack, out of it. */
@@ -167,7 +178,7 @@ class StackStore(
         if (!there && ids.size < 2) throw BackendError(400, ALONE, "Nothing to stack it with")
         val id = stacked(ids, name.takeIf { !there }, stackId.takeIf { there })
         if (!there && name.trim() != ownName(stood)) named(id, name, automatic = false)
-        if (arranged) asked({ ids.withIndex().all { (i, it) -> shelf.saved(it)?.stackPlace == i + 1 } }) { backend.orderStack(id, ids) }
+        if (arranged) ordered(id, ids)
         shows(id, name, ids, arranged)
     }
 

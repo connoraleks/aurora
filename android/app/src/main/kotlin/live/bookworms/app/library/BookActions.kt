@@ -2,6 +2,7 @@ package live.bookworms.app.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -329,6 +330,44 @@ class BookActions(
         left == 0 -> Outcome.Saved
         left < all -> Outcome.Failed("${Words.formatCount(left)} of ${Words.counted(all, "book")} $what. ${if (error.isOffline) OFFLINE else "Try again."}")
         else -> Outcome.Failed("The books $what. Try again.".unlessOffline(error))
+    }
+
+    /**
+     * Your own order: [shelfIds] are all the books of a section. [read] is the one shelf with all of
+     * Read, whose order is kept apart. Every order says where all of them stand, so the last one stands.
+     */
+    suspend fun arrange(shelfIds: List<String>, read: Boolean = false): Outcome {
+        val key = "arrange $read ${shelfIds.joinToString()}"
+        if (key in saving) return Outcome.Busy
+        val place = shelfIds.withIndex().associate { (i, id) -> id to i + 1 }
+        // What's brought to the front of Reading now is Home's main book, as at the database.
+        val before = shelf.books.value.orEmpty().filter { it.id in place }.sortedByDescending { it.updatedAt }.minByOrNull { it.libraryPlace }?.id
+        val front = shelfIds.firstOrNull()?.takeIf { !read && it != before }
+        val now = Instant.now().toString()
+        saving += key
+        return viewModelScope.outlasting(notes) {
+            val pending = shelf.show(place.keys) { row ->
+                when {
+                    read -> row.copy(readPlace = place.getValue(row.id))
+                    row.id == front && row.status == "reading" && row.stackId == null -> row.copy(libraryPlace = place.getValue(row.id), lastActiveAt = now)
+                    else -> row.copy(libraryPlace = place.getValue(row.id))
+                }
+            }
+            try {
+                inTurn(place.keys) {
+                    try {
+                        if (read) backend.orderRead(shelfIds) else backend.orderLibrary(shelfIds)
+                    } catch (e: BackendError) {
+                        val arrived = e.isUnsure && shelf.refresh() && place.all { (id, at) -> shelf.saved(id).let { it == null || at == if (read) it.readPlace else it.libraryPlace } }
+                        if (!arrived) return@inTurn Outcome.Failed(DIDNT_SAVE.unlessOffline(e))
+                    }
+                    Outcome.Saved.then { shelf.keep(pending) }
+                }
+            } finally {
+                shelf.drop(pending)
+                saving -= key
+            }
+        }
     }
 
     /** One change to all of [rows], once the changes to each that came before are saved. */

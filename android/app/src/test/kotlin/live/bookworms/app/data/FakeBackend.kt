@@ -710,6 +710,24 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         after("orderShelves")
     }
 
+    override suspend fun orderBooks(id: String, shelfIds: List<String>) {
+        ask("orderBooks $id ${shelfIds.joinToString(",")}")
+        mine = mine.map { if (it.id == id) it.copy(books = it.books.sortedBy(shelfIds::indexOf)) else it }
+        after("orderBooks")
+    }
+
+    override suspend fun orderLibrary(shelfIds: List<String>) {
+        ask("orderLibrary ${shelfIds.joinToString(",")}")
+        books = books.map { if (it.id in shelfIds) it.copy(libraryPlace = shelfIds.indexOf(it.id) + 1) else it }
+        after("orderLibrary")
+    }
+
+    override suspend fun orderRead(shelfIds: List<String>) {
+        ask("orderRead ${shelfIds.joinToString(",")}")
+        books = books.map { if (it.id in shelfIds) it.copy(readPlace = shelfIds.indexOf(it.id) + 1) else it }
+        after("orderRead")
+    }
+
     // Stacks
 
     /** Your stacks' names by their id. */
