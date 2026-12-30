@@ -36,6 +36,7 @@ import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.design.heard
 import live.bookworms.app.discover.Dismissals
 import live.bookworms.app.discover.NextReadCard
 import live.bookworms.app.discover.NextReadModel
@@ -50,6 +51,7 @@ import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.ShelfModelTest
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.app.stats.someStats
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.OutsideRating
@@ -81,6 +83,7 @@ class HomeScreenTest {
     private var imports = 0
     private var more = 0
     private var asks = 0
+    private var stats = 0
 
     private fun show() {
         val shelf = ShelfModel(service, copies, ME)
@@ -92,7 +95,7 @@ class HomeScreenTest {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, actions, service::chapters, start, { finds++ }, { imports++ }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }
@@ -367,6 +370,75 @@ class HomeScreenTest {
         val lead = opens("Piranesi").place()
         val log = button("Log progress").place()
         assertTrue(log.left >= lead.left && log.right <= lead.right && log.right - log.left > 300.dp)
+        page.everyTargetIsBigEnough()
+    }
+
+    private fun week() = opens("This week")
+    private fun withStats() {
+        service.stats = someStats.copy(estimates = service.stats.estimates)
+        service.books = shelf
+        show()
+        appears("This week")
+    }
+
+    @Test fun `your week follows the book you're in, and opens your stats`() {
+        withStats()
+        val card = week().place()
+        assertTrue(card.top >= opens("Piranesi").place().bottom && card.bottom <= heading("Also reading").place().top)
+        week().performScrollTo().performClick()
+        assertEquals(1 to emptyList<String>(), stats to opened)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `the week is one button that says all that's on it`() {
+        withStats()
+        val card = page.runOnIdle { page.activity.heard() }.all.filter { it.clickable }.map { button -> button.all.flatMap { listOfNotNull(it.text, it.description) } }.single { "This week" in it }
+        for (words in listOf("55 pages · 1h 5m listened", "See all stats", "5-day streak. Nice.", "Wednesday: 40 pages", "Tuesday: 35 pages · 1h 5m listened", "23 of 24 books in 2026", "1 to go, 2 days left.")) {
+            assertTrue("$words in $card", words in card)
+        }
+    }
+
+    @Test fun `without a goal the week ends with its days`() {
+        service.stats = someStats.copy(yearGoal = null)
+        service.books = shelf
+        show()
+        appears("This week")
+        week().assert(!hasText("in 2026", substring = true))
+    }
+
+    @Test fun `what an older version kept has no week to show`() {
+        service.books = shelf
+        show()
+        appears("160 pages left")
+        isGone("This week")
+    }
+
+    @Test fun `the week shows with nothing on the go too`() {
+        service.stats = someStats
+        service.books = listOf(row("Circe", "want_to_read"))
+        show()
+        appears("This week")
+        assertTrue(week().performScrollTo().place().bottom <= heading("Up next").place().top)
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `from 600 wide the week stands beside the book, as high as it, and your other books go under both`() {
+        withStats()
+        val lead = opens("Piranesi").place()
+        val card = week().place()
+        assertTrue(card.left >= lead.right)
+        assertEquals(lead.top.value, card.top.value, 0.6f)
+        assertEquals(lead.bottom.value, card.bottom.value, 0.6f)
+        val also = heading("Also reading").place()
+        assertTrue(also.top >= card.bottom && also.left < lead.right)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `with large text the week's words go under each other`() {
+        RuntimeEnvironment.setFontScale(2f)
+        withStats()
+        val card = week().performScrollTo().place()
+        assertTrue(card.right - card.left <= 372.dp)
         page.everyTargetIsBigEnough()
     }
 

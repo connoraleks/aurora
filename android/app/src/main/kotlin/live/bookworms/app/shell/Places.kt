@@ -97,6 +97,11 @@ data class AwardKey(val slug: String, val name: String, val category: String? = 
 @SerialName("import")
 data object ImportKey : OpenedPage
 
+/** All your numbers. */
+@Serializable
+@SerialName("stats")
+data object StatsKey : OpenedPage
+
 /** The vote on what you read next. */
 @Serializable
 @SerialName("pick")
