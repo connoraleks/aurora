@@ -96,6 +96,10 @@ object Series {
         return null
     }
 
+    /** What most of the books of each series are, the first by name when tied. A catalog often files one book differently. [books] are a series' key and a genre each. */
+    fun genres(books: List<Pair<String?, String?>>): Map<String, String> = books.mapNotNull { (key, genre) -> if (key.isNullOrEmpty() || genre.isNullOrEmpty()) null else key to genre }
+        .groupBy({ it.first }) { it.second }.mapValues { (_, genres) -> genres.groupingBy { it }.eachCount().minWith(compareBy({ -it.value }, { it.key })).key }
+
     fun of(source: SeriesSource): SeriesPlacement? {
         val named = source.titleSeries.takeIf { source.ownSeries == null }
         if (named != null) {

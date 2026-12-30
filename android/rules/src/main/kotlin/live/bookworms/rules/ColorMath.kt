@@ -19,6 +19,8 @@ object ColorMath {
     /** Halves round up, as they do in JavaScript. */
     private fun round(v: Double): Double = floor(v + 0.5)
 
+    fun rounded(c: Rgb): Rgb = Rgb(round(c.r), round(c.g), round(c.b))
+
     /** Null for anything that isn't exactly "#rrggbb". */
     fun parseHex(hex: String): Rgb? {
         val n = written.matchEntire(hex)?.groupValues?.get(1)?.toInt(16) ?: return null
@@ -48,6 +50,9 @@ object ColorMath {
         val (x, y) = luminance(a) to luminance(b)
         return (max(x, y) + 0.05) / (min(x, y) + 0.05)
     }
+
+    /** How colorful: 0 for grays, 1 for a pure hue. */
+    fun chroma(c: Rgb): Double = (maxOf(c.r, c.g, c.b) - minOf(c.r, c.g, c.b)) / 255
 
     fun toHsl(c: Rgb): Hsl {
         val (r, g, b) = Rgb(c.r / 255, c.g / 255, c.b / 255)

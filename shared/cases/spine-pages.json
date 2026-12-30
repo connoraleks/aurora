@@ -1,0 +1,8 @@
+{"from": "src/domain/spines.ts", "cases": [
+  {"in":{"copy":500,"book":300},"out":500},
+  {"in":{"copy":null,"book":300},"out":300},
+  {"in":{"copy":0,"book":null},"out":320},
+  {"in":{"copy":-4,"book":12},"out":12},
+  {"in":{"copy":90000,"book":null},"out":5000},
+  {"in":{"copy":null,"book":null},"out":320}
+]}
