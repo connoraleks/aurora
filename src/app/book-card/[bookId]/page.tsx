@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { Wordmark } from "@/components/brand";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { JoinBookWorms } from "@/components/make-your-own";
+import { PublicPageHeader } from "@/components/public-page-header";
 import { BookCover } from "@/components/ui/book-cover";
-import { ButtonLink } from "@/components/ui/button";
 import { inviteDevice } from "@/domain/invites";
 import { appStoreBanner } from "@/domain/site";
 import { APP_CARD_SIZE } from "@/lib/app-card";
@@ -52,12 +51,7 @@ export default async function SharedBookPage({ params }: PageProps<"/book-card/[
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-8 px-5 py-6">
       {book && <CoverBackdrop book={{ title: book.title, cover_url: book.coverUrl }} />}
-      <header className="flex items-center justify-between gap-4">
-        <Wordmark />
-        <ButtonLink href={next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"} variant="secondary" size="sm">
-          Sign in
-        </ButtonLink>
-      </header>
+      <PublicPageHeader next={next} />
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col justify-center gap-8 pb-10">
         {book ? (
           <section aria-labelledby="shared-book" className="flex items-center gap-5 sm:gap-7">

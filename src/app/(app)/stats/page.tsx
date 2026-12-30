@@ -13,7 +13,7 @@ import { MonthWrapPicker } from "@/components/month-wrap-picker";
 import { StreakFixer } from "@/components/streak-fixer";
 import { showsStreakFix } from "@/domain/streak-fix";
 import { READING_PICTURES, readingPicturesFor } from "@/domain/reading-pictures";
-import { shareCardFileName } from "@/domain/share-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 import { describeAmount, formatCount, formatHours } from "@/domain/stats";
 import { YEAR_COLOR, yearColorTitle, yearColorYears } from "@/domain/year-color";
 import { loadBookNumbers } from "@/lib/book-numbers";

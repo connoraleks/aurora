@@ -17,7 +17,6 @@ import {
   libraryCardTitle,
   meetingWhen,
   ratingStars,
-  shareCardFileName,
   streakCardData,
   streakFacts,
   yearCardData,
@@ -26,6 +25,7 @@ import {
   type LibraryCardData,
   type YearShelfRow,
 } from "./share-card";
+import { shareCardFileName } from "./share-card-files";
 import type { DayActivity } from "./stats";
 
 const finished: FinishedCardData = {

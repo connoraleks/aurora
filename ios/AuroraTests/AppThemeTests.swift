@@ -460,6 +460,37 @@ final class AppThemeTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(PageTheme.self, from: Data(old.utf8)), PageTheme(backdrop: .rain, accent: .sky, font: .sans))
     }
 
+    /// Over the color of somebody else's page the Duo's rail is clear glass, so the tab on show is
+    /// in ink there and reads as well as the other tabs. On your own pages it keeps your accent.
+    @MainActor
+    func testTheTabOnShowReadsOverAThemedPage() throws {
+        let store = AppThemeStore.shared
+        let before = (theme: store.savedTheme ?? PageTheme(), shown: store.theme != nil)
+        let page = UUID()
+        defer {
+            store.hidePage(page)
+            store.update(theme: before.theme, appWide: before.shown)
+        }
+        store.update(theme: PageTheme(), appWide: true)
+        for scheme in [ColorScheme.light, .dark] {
+            XCTAssertEqual(Self.over("#777777", store.tabMark.ink, scheme), Self.over("#777777", Theme.accent, scheme))
+        }
+        // The glass over a dark green club page, as it came out in pictures.
+        let glass: [(ColorScheme, String)] = [(.light, "#85b39b"), (.dark, "#2f6b4c")]
+        for theme in Self.readyMade + [PageTheme(backdrop: .custom, accent: .custom, accentColor: "#e8b86b", backdropColor: "#1d5038")] {
+            store.showPage(page, tones: theme.tones)
+            for (scheme, ground) in glass {
+                let mark = store.tabMark
+                let behind = Self.over(ground, mark.fill, scheme)
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(Self.over(behind, mark.ink, scheme), behind), 4.5, "\(theme.backdrop) \(scheme)")
+            }
+        }
+        store.hidePage(page)
+        // Your own color fills the glass itself, and your accent is fitted to it.
+        store.update(theme: try XCTUnwrap(Self.readyMade.first), appWide: true)
+        XCTAssertEqual(Self.over("#777777", store.tabMark.ink, .light), Self.over("#777777", Theme.accent, .light))
+    }
+
     /// A friend's page draws its own cards over your app's, and see-through ones go back to the
     /// app's own.
     func testCardsFollowThePageOnScreen() {

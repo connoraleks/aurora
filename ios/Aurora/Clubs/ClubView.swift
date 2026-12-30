@@ -74,11 +74,8 @@ struct ClubView: View {
                     .padding(.bottom, 32)
                     // Centred when flat; half and half when the Duo is half open like a book.
                     .readableColumn(720, splitsAtCrease: true)
-            } else if loaded {
-                ContentUnavailableView("Club not found", systemImage: "person.3", description: Text("You may have left this club.").foregroundStyle(Theme.secondaryText))
-                    .padding(.top, 60)
             } else {
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                ClubPlaceholder(loaded: loaded)
             }
         }
         .showsStartQuestion()

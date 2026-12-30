@@ -34,11 +34,8 @@ struct ClubPeopleView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
                 .readableColumn(720, splitsAtCrease: true)
-            } else if loaded {
-                ContentUnavailableView("Club not found", systemImage: "person.3", description: Text("You may have left this club.").foregroundStyle(Theme.secondaryText))
-                    .padding(.top, 60)
             } else {
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                ClubPlaceholder(loaded: loaded)
             }
         }
         .ambientBackground()

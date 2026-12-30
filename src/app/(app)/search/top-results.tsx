@@ -3,12 +3,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AuthorPhoto } from "@/components/author-photo";
-import { candidateKey, candidateLine, CandidateRow, LibraryRow, useCandidates } from "@/components/candidate-list";
+import { candidateLine, CandidateRow, LibraryRow, useCandidates } from "@/components/candidate-list";
 import { ResultLink, ResultList, ResultText, SeriesStack, resultOpens } from "@/components/result-row";
 import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
 import { Card } from "@/components/ui/card";
 import { answeredFor, useCatalogSearch } from "@/components/use-catalog-search";
+import { candidateKey } from "@/domain/book-search";
 import { authorHref, authorKey, authorLine, mergeAuthors, type AuthorResult } from "@/domain/author-search";
 import { comicSeriesLine } from "@/domain/comics";
 import { bookKey, byHandHref, matchScore, withoutShown } from "@/domain/search";

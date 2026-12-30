@@ -1,6 +1,6 @@
 import { SharePictureButton } from "@/components/share-picture";
 import { CLUB_FINISH } from "@/domain/club-finish";
-import { shareCardFileName } from "@/domain/share-card";
+import { shareCardFileName } from "@/domain/share-card-files";
 
 /** The button for a finished club book's picture: everyone's rating as a dot on one line, nobody named. */
 export function ClubFinishShare({ clubBookId, clubName, bookId, title }: { clubBookId: string; clubName: string; bookId: string; title?: string }) {

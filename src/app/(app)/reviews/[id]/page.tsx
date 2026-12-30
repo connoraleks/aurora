@@ -4,7 +4,7 @@ import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReviewFeedRow } from "@/components/review-feed-row";
 import { BackLink } from "@/components/ui/back-link";
 import { Card } from "@/components/ui/card";
-import { noteTime } from "@/domain/profile-space";
+import { noteTime } from "@/domain/note-time";
 import { getMyProfile, getReviewThread } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 

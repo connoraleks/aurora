@@ -312,6 +312,11 @@ struct BookPeopleCard: View {
         let review: FriendReview?
         /// Their finished, rated or reviewed copy: brings the cheers and the replies.
         let card: ReviewCard?
+
+        /// What they wrote, on this entry or on another edition of the book.
+        var words: String? {
+            [review?.review, card?.review].compactMap { $0 }.first { !$0.isEmpty }
+        }
     }
 
     private var cardBy: [UUID: ReviewCard] {
@@ -337,7 +342,7 @@ struct BookPeopleCard: View {
                 status: person.status,
                 line: BookPageCopy.personLine(status: person.status, percent: person.progressPercent),
                 note: BookPageCopy.personNote(status: person.status, format: person.format),
-                rating: person.rating,
+                rating: person.rating ?? cardBy[person.userId]?.rating,
                 review: reviewBy[person.userId],
                 card: cardBy[person.userId]
             )
@@ -375,7 +380,7 @@ struct BookPeopleCard: View {
         let rows = self.rows
         // One written review stays in view; everyone else folds into a single line, so the
         // card is short however many friends have the book. A lone person needs no fold.
-        let featured = rows.first { $0.review?.review?.isEmpty == false }
+        let featured = rows.first { $0.words != nil }
         let rest = rows.filter { $0.id != featured?.id }
         let lone = featured == nil && rest.count == 1
         let shown = featured.map { [$0] } ?? (lone ? rest : [])
@@ -599,10 +604,8 @@ private struct BookPersonRow: View {
                     ReviewBody(card: card, me: me, filterProfanity: filterProfanity, shown: $shown, onCheer: onCheer)
                         .padding(.top, 2)
                 }
-                if let review = row.review, let text = review.review, !text.isEmpty {
-                    if row.card != nil {
-                        EmptyView()
-                    } else if review.reviewHasSpoilers, !revealed {
+                if row.card == nil, let review = row.review, let text = review.review, !text.isEmpty {
+                    if review.reviewHasSpoilers, !revealed {
                         Button("Contains spoilers. Show review") { revealed = true }
                             .font(.footnote)
                             .foregroundStyle(Theme.inkFaint)
@@ -612,6 +615,8 @@ private struct BookPersonRow: View {
                             .foregroundStyle(Theme.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                }
+                if row.words != nil {
                     Button("Report review", action: onReport)
                         .font(.caption)
                         .foregroundStyle(Theme.inkFaint)

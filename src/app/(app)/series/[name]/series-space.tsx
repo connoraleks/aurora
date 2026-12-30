@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { candidateKey, CandidateRow, LibraryRow, useCandidates } from "@/components/candidate-list";
+import { CandidateRow, LibraryRow, useCandidates } from "@/components/candidate-list";
 import { ResultList, SeriesStack } from "@/components/result-row";
 import { AskFirst } from "@/components/ui/ask-first";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { showNote } from "@/components/ui/note";
+import { candidateKey } from "@/domain/book-search";
 import type { AuthorShelfEntry, AuthorTile } from "@/domain/author-page";
 import { authorHref } from "@/domain/author-search";
 import { LIBRARY_STATUS_LABELS } from "@/domain/search";

@@ -226,6 +226,39 @@ final class SharedShelfTests: XCTestCase {
         XCTAssertEqual(ShelfWords.moved(["a", "b", "c"], from: 0, to: 3), ["a", "b", "c"])
     }
 
+    /// Rows of different heights: a held one goes past a neighbor once over half of it.
+    func testAHeldRowGoesWhereItIsOverHalfOfTheNext() {
+        let tall: [CGFloat] = [60, 140, 80, 60]
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 0, heights: tall), 0)
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 69, heights: tall), 0)
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 71, heights: tall), 1)
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 181, heights: tall), 2)
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 900, heights: tall), 3)
+        XCTAssertEqual(RowPlaces.place(from: 2, moved: -71, heights: tall), 1)
+        XCTAssertEqual(RowPlaces.place(from: 2, moved: -171, heights: tall), 0)
+        XCTAssertEqual(RowPlaces.place(from: 3, moved: 40, heights: tall), 3)
+        XCTAssertEqual(RowPlaces.place(from: 0, moved: 50, heights: [60]), 0)
+        XCTAssertTrue(RowPlaces.reach(from: 2, heights: tall) == (up: 200, down: 60))
+        XCTAssertTrue(RowPlaces.reach(from: 9, heights: tall) == (up: 0, down: 0))
+        // Moving the first below the third: those two close up by its height, the last stays.
+        XCTAssertEqual((0 ..< 4).map { RowPlaces.shift(of: $0, from: 0, to: 2, height: 60) }, [0, -60, -60, 0])
+        XCTAssertEqual((0 ..< 4).map { RowPlaces.shift(of: $0, from: 3, to: 1, height: 60) }, [0, 60, 60, 0])
+    }
+
+    /// A row picked up near the bottom and dragged up doesn't send the page the other way.
+    func testThePageScrollsOnlyTowardWhereTheFingerGoes() {
+        func pull(_ finger: CGFloat, from start: CGFloat) -> CGFloat { RowPlaces.pull(finger: finger, from: start, top: 100, bottom: 700) }
+        XCTAssertEqual(pull(680, from: 680), 0)
+        XCTAssertEqual(pull(650, from: 680), 0)
+        XCTAssertEqual(pull(655, from: 400), 0.5)
+        XCTAssertEqual(pull(690, from: 680), 1 - 10 / 90, accuracy: 0.001)
+        XCTAssertEqual(pull(900, from: 400), 1)
+        XCTAssertEqual(pull(120, from: 110), 0)
+        XCTAssertEqual(pull(145, from: 680), -0.5)
+        XCTAssertEqual(pull(20, from: 680), -1)
+        XCTAssertEqual(pull(400, from: 680), 0)
+    }
+
     // MARK: What went wrong, in words
 
     func testPutsTheDatabasesRefusalsInWords() {

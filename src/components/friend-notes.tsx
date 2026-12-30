@@ -22,6 +22,7 @@ import { AskFirst } from "@/components/ui/ask-first";
 import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
+import { StartFinishDates, datesFit } from "@/components/start-finish-dates";
 import { Input, Textarea } from "@/components/ui/field";
 import { ProgressBar } from "@/components/ui/progress";
 import {
@@ -41,7 +42,7 @@ import {
 } from "@/domain/friend-notes";
 import { stars } from "@/domain/discovery";
 import { displayText } from "@/domain/moderation";
-import { noteTime } from "@/domain/profile-space";
+import { noteTime } from "@/domain/note-time";
 import { percentText, wholePercent } from "@/domain/progress";
 import { firstName } from "@/domain/words";
 
@@ -139,7 +140,7 @@ export function ShareWithFriends({
   const state = mode === "buddy" ? buddyState : noteState;
   const pending = sending || starting;
   const current = MODES.find((m) => m.id === mode)!;
-  const datesOk = !startsOn || !endsOn || endsOn >= startsOn;
+  const datesOk = datesFit(startsOn, endsOn);
   const ready = chosen.size > 0 && (mode !== "spot" || body.trim().length > 0) && (mode !== "buddy" || datesOk);
 
   if (friends.length === 0) {
@@ -182,17 +183,7 @@ export function ShareWithFriends({
       {mode === "buddy" && (
         <fieldset className="flex flex-col gap-2">
           <legend className="pb-2 text-sm font-medium text-ink">Dates (optional)</legend>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1.5 text-sm text-ink-muted">
-              Start
-              <Input type="date" name="startsOn" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm text-ink-muted">
-              Finish by
-              <Input type="date" name="endsOn" value={endsOn} min={startsOn || undefined} onChange={(e) => setEndsOn(e.target.value)} />
-            </label>
-          </div>
-          {!datesOk && <p className="text-sm text-danger">Pick a finish date after the start.</p>}
+          <StartFinishDates startsOn={startsOn} endsOn={endsOn} onStart={setStartsOn} onFinish={setEndsOn} />
         </fieldset>
       )}
 
