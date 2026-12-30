@@ -118,17 +118,11 @@ test("a book finished by mistake goes back to where you were", async ({ reader }
 
 test("a move that can't be saved says so", async ({ reader }) => {
   const { page } = await reader("Robin Tester");
-  // A first book earns a stamp, which draws the page again and then notes that it was seen. Both have
-  // to be over: Next leaves for the browser's own "no internet" page when a redraw can't be fetched.
-  const redrawn = page.waitForResponse((r) => {
-    const headers = r.request().headers();
-    return r.request().method() === "GET" && "rsc" in headers && !("next-router-prefetch" in headers) && /\/books\/[0-9a-f-]{36}$/.test(new URL(r.url()).pathname);
-  });
-  const seen = page.waitForResponse((r) => "next-action" in r.request().headers() && r.request().postData() === "[]");
+  // No stamp for the first book: it draws the page again a moment later, and when a redraw can't be
+  // fetched Next loads the whole page, which offline is the browser's own "no internet" page.
+  await page.route("**/rpc/sync_achievements", (route) => route.fulfill({ json: [] }));
   await addToLibrary(page, "The Lantern Keeper");
-  await (await redrawn).finished();
   await expect(placeInBook(page, 0)).toBeVisible();
-  await (await seen).finished();
 
   await page.context().setOffline(true);
   await page.getByRole("button", { name: "I finished it" }).click();
