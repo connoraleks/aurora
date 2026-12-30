@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 import live.bookworms.app.design.CoverShape
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.Hint
@@ -58,12 +59,12 @@ import live.bookworms.rules.StackRef
  * goes up with each tap on the open tab, which brings the page back to its top.
  *
  * [model] knows how your books came, [library] how they stand, and [mine] the shelves you made. [adding] brings in the ones your series still miss,
- * and [fill] shows "Add books" for one of your own shelves. A tap on a [stack] opens that, among your books or your comics alone when only those show.
+ * [drops] does what letting a carried book go does, and [fill] shows "Add books" for one of your own shelves. A tap on a [stack] opens that, among your books or your comics alone when only those show.
  */
 @Composable
 fun LibraryScreen(
     model: ShelfModel, library: LibraryModel, mine: MyShelves, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
-    fill: @Composable (shelfId: String, say: (String) -> Unit, close: () -> Unit) -> Unit, discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, stack: (StackRef, among: BookKind?) -> Unit, open: (bookId: String) -> Unit,
+    fill: @Composable (shelfId: String, say: (String) -> Unit, close: () -> Unit) -> Unit, discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, stack: (StackRef, among: BookKind?) -> Unit, drops: Drops? = null, open: (bookId: String) -> Unit,
 ) {
     // Each half keeps its place while the other one shows.
     val grid = rememberLazyGridState()
@@ -106,7 +107,7 @@ fun LibraryScreen(
             val start = room.calculateStartPadding(direction)
             val end = room.calculateEndPadding(direction)
             val width = maxWidth - start - end
-            LazyVerticalGrid(
+            DragArea(grid, carrying(model, view, drops)) { LazyVerticalGrid(
                 GridCells.Fixed(coverColumns(width)), Modifier.fillMaxSize().imePadding(), grid,
                 contentPadding = PaddingValues(start, room.calculateTopPadding() + 20.dp, end, room.calculateBottomPadding() + 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(coverGap(width)),
@@ -138,7 +139,7 @@ fun LibraryScreen(
                     }
                     else -> waiting()
                 }
-            }
+            } }
         }
     }
     val now = view
@@ -146,6 +147,18 @@ fun LibraryScreen(
     if (now != null) ShelfTasks(task, now, library, mine) { task = null }
     if (shelf != null && filling == shelf.id) fill(shelf.id, { problem = it }) { filling = null }
     problem?.let { Problem(it) { problem = null } }
+}
+
+/** Your books can be carried, but not while you're picking several. */
+@Composable
+private fun carrying(shelf: ShelfModel, view: LibraryView?, drops: Drops?): Carrying? {
+    val menu = LocalBookMenu.current
+    if (view == null || view.picked != null || drops == null || menu == null) return null
+    return Carrying(
+        view.layout == Layout.List, view.shelves.filter { it.id != view.shelf?.id },
+        decide = { row, spot, x, y -> shelf.row(row.id)?.let { view.drop(it, spot, x, y, LocalDate.now().toString()) } },
+        let = { drop, row -> menu.letGo(drops, drop, row) },
+    )
 }
 
 /** From here a row takes four. */

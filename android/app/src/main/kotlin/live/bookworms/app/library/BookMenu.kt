@@ -63,7 +63,7 @@ private data class Asking(val what: Asks, val id: String, /** To start from. */ 
 class BookMenu internal constructor(
     private val log: (ShelfRow) -> Unit, private val finishToday: (ShelfRow) -> Unit, private val finishEarlier: (ShelfRow, day: String?) -> Unit,
     private val move: (ShelfRow, status: String) -> Unit, private val share: (ShelfRow) -> Unit, private val takeOut: (ShelfRow) -> Unit,
-    internal val shelves: ShelfMoves, private val stacks: StackMoves,
+    internal val shelves: ShelfMoves, private val stacks: StackMoves, private val does: (suspend () -> Outcome) -> Unit,
 ) {
     fun choices(row: ShelfRow): List<Choice> = buildList {
         if (row.status == "finished") {
@@ -85,6 +85,9 @@ class BookMenu internal constructor(
 
     /** Asks when it was finished, starting from [day]. */
     internal fun finishOn(row: ShelfRow, day: String) = finishEarlier(row, day)
+
+    /** Does what letting a carried book go does, and says when it didn't save. */
+    internal fun letGo(drops: Drops, drop: Drop, row: ShelfRow) = does { drops.run(drop, row, ::finishOn) }
 
     /** Out of the stack it's in, when it is in one. */
     internal fun leaveStack(row: ShelfRow): Choice? = stacks.leave(row)
@@ -139,6 +142,7 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: B
                 make = { asking = Asking(Asks.NewShelf, it.id) },
             ),
             stacks = StackMoves(names, { run { stacks.takeOut(listOf(it)) } }, { asking = Asking(Asks.RenameStack, it) }, { asking = Asking(Asks.Unstack, it) }),
+            does = ::run,
         )
     }
     CompositionLocalProvider(LocalBookMenu provides menu, content = content)
@@ -206,8 +210,11 @@ internal fun HeldStack(stackId: String?, modifier: Modifier = Modifier, content:
 private fun <T> Held(what: T?, choices: BookMenu.(T) -> List<Choice>, modifier: Modifier, content: @Composable (Hold?) -> Unit) = Box(modifier) {
     val menu = LocalBookMenu.current
     var open by remember { mutableStateOf(false) }
+    // The finger that held it moved on with it.
+    val carrying = LocalBookDrag.current?.carried != null
+    LaunchedEffect(carrying) { if (carrying) open = false }
     content(if (what == null || menu == null) null else Hold("More options") { open = true })
-    if (what != null && menu != null) ChoiceMenu(open, { open = false }, menu.choices(what))
+    if (what != null && menu != null) ChoiceMenu(open && !carrying, { open = false }, menu.choices(what))
 }
 
 /** The same menu for who doesn't know about holding. */

@@ -77,7 +77,7 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
     val tap = { standing: Standing -> if (picking) doors.pick(setOf(standing.row.id)) else doors.open(standing.row.bookId) }
     val enter = { stack: StackView -> if (picking) doors.pick(stack.ids) else doors.stack(stack.ref) }
     for (shelf in sections) {
-        if (named) item("shelf ${shelf.key}", { GridItemSpan(maxLineSpan) }, "shelf") { ShelfName(shelf, if (folds) ({ doors.fold(shelf.key) }) else null) }
+        if (named) item("shelf ${shelf.key}", { GridItemSpan(maxLineSpan) }, "shelf") { Box(Modifier.spot(Spot.On(shelf))) { ShelfName(shelf, if (folds) ({ doors.fold(shelf.key) }) else null) } }
         if (shelf.folded) continue
         // A book can stand on more than one shelf.
         val key = { placed: Placed -> "${shelf.key} ${placed.key}" }
@@ -85,28 +85,28 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
             Layout.Covers -> {
                 items(shelf.on, key, contentType = { if (it is Placed.One) "book" else "stack" }) {
                     when (it) {
-                        is Placed.One -> Tile(it.standing, picked?.contains(it.standing.row.id)) { tap(it.standing) }
-                        is Placed.Stacked -> StackTile(it.stack, picked?.let(it.stack::picked)) { enter(it.stack) }
+                        is Placed.One -> Tile(it.standing, picked?.contains(it.standing.row.id), Modifier.spot(Spot.On(shelf, it), isCover = true)) { tap(it.standing) }
+                        is Placed.Stacked -> StackTile(it.stack, picked?.let(it.stack::picked), Modifier.spot(Spot.On(shelf, it), isCover = true)) { enter(it.stack) }
                     }
                 }
-                items(shelf.missing, { "${shelf.key} missing ${it.id}" }, contentType = { "missing" }) { MissingTile(it, moves, enabled = !picking) }
+                items(shelf.missing, { "${shelf.key} missing ${it.id}" }, contentType = { "missing" }) { Box(Modifier.spot(Spot.On(shelf))) { MissingTile(it, moves, enabled = !picking) } }
             }
             Layout.List -> {
                 val last = shelf.on.size + shelf.missing.size - 1
                 itemsIndexed(shelf.on, { _, it -> key(it) }, { _, _ -> GridItemSpan(maxLineSpan) }, { _, it -> if (it is Placed.One) "row" else "stack row" }) { i, it ->
                     ListPart(i == 0, i == last) {
                         when (it) {
-                            is Placed.One -> Line(it.standing, picked?.contains(it.standing.row.id)) { tap(it.standing) }
-                            is Placed.Stacked -> StackLine(it.stack, picked?.let(it.stack::picked)) { enter(it.stack) }
+                            is Placed.One -> Line(it.standing, picked?.contains(it.standing.row.id), Modifier.spot(Spot.On(shelf, it))) { tap(it.standing) }
+                            is Placed.Stacked -> StackLine(it.stack, picked?.let(it.stack::picked), Modifier.spot(Spot.On(shelf, it))) { enter(it.stack) }
                         }
                     }
                 }
                 itemsIndexed(shelf.missing, { _, it -> "${shelf.key} missing ${it.id}" }, { _, _ -> GridItemSpan(maxLineSpan) }, { _, _ -> "missing row" }) { i, it ->
-                    ListPart(first = false, last = shelf.on.size + i == last) { MissingLine(it, moves, enabled = !picking) }
+                    ListPart(first = false, last = shelf.on.size + i == last) { Box(Modifier.spot(Spot.On(shelf))) { MissingLine(it, moves, enabled = !picking) } }
                 }
             }
         }
-        items(shelf.elsewhere, { "${shelf.key} elsewhere ${it.ref}" }, { GridItemSpan(maxLineSpan) }, { "elsewhere" }) { ElsewhereRow(it.words, enabled = !picking) { doors.stack(it.ref) } }
+        items(shelf.elsewhere, { "${shelf.key} elsewhere ${it.ref}" }, { GridItemSpan(maxLineSpan) }, { "elsewhere" }) { Box(Modifier.spot(Spot.On(shelf))) { ElsewhereRow(it.words, enabled = !picking) { doors.stack(it.ref) } } }
     }
 }
 
@@ -162,10 +162,10 @@ private val Standing.note: String get() = listOfNotNull(place, year).joinToStrin
 
 /** A book on its shelf: its cover, and under it how far you are or your stars. */
 @Composable
-private fun Tile(standing: Standing, picked: Boolean?, tap: () -> Unit) {
+private fun Tile(standing: Standing, picked: Boolean?, modifier: Modifier, tap: () -> Unit) {
     val row = standing.row
     val second = standing.second()
-    CoverButton(row, listOfNotNull(row.named, standing.place?.let { "book ${it.drop(1)}" }, standing.year?.let { "read in $it" }, second.says).joinToString(), tap, picked = picked) {
+    CoverButton(row, listOfNotNull(row.named, standing.place?.let { "book ${it.drop(1)}" }, standing.year?.let { "read in $it" }, second.says).joinToString(), tap, modifier, picked = picked) {
         // Both don't fit beside what else stands under a book.
         if (standing.year != null) Text(standing.note, Modifier.padding(top = 6.dp), color = Theme.colors.inkMuted, style = Theme.footnote)
         Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(top = if (standing.year == null) 6.dp else 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -190,7 +190,7 @@ private fun ListPart(first: Boolean, last: Boolean, content: @Composable () -> U
 
 /** A book as a line of a list. */
 @Composable
-private fun Line(standing: Standing, picked: Boolean?, tap: () -> Unit) = Held(standing.row.takeIf { picked == null }) { hold ->
+private fun Line(standing: Standing, picked: Boolean?, modifier: Modifier, tap: () -> Unit) = Held(standing.row.takeIf { picked == null }, modifier) { hold ->
     val row = standing.row
     val large = Theme.largeText
     Row(

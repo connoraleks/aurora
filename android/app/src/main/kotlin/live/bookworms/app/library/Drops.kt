@@ -93,11 +93,11 @@ private fun LibraryView.goesBack(section: SectionView, target: String, after: Bo
 }
 
 /** Does it. The books may have changed since it was picked up, so what's sent is made from how they stand when it's let go. */
-internal class Drops(private val library: LibraryModel, private val shelf: ShelfModel, private val mine: MyShelves, private val stacks: StackStore, private val actions: BookActions) : ViewModel() {
+class Drops internal constructor(private val library: LibraryModel, private val shelf: ShelfModel, private val mine: MyShelves, private val stacks: StackStore, private val actions: BookActions) : ViewModel() {
     private val notes get() = actions.notes
 
     /** [ask] asks the day a book was read. */
-    suspend fun run(drop: Drop, carried: ShelfRow, ask: (ShelfRow, day: String) -> Unit): Outcome {
+    internal suspend fun run(drop: Drop, carried: ShelfRow, ask: (ShelfRow, day: String) -> Unit): Outcome {
         val row = shelf.row(carried.id) ?: return Outcome.Saved
         when (drop) {
             is Drop.Beside -> return library.view.value?.let { place(it, drop.section.key, row.id, drop.target, drop.after) } ?: Outcome.Saved

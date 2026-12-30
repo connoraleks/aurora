@@ -40,7 +40,7 @@ import live.bookworms.rules.Words
 
 /** A stack on its shelf: its first covers leaning behind each other, its name, and how many books. Yours has a menu when it's held. */
 @Composable
-internal fun StackTile(stack: StackView, picked: ToggleableState?, tap: () -> Unit) = HeldStack(stack.own.takeIf { picked == null }) { hold ->
+internal fun StackTile(stack: StackView, picked: ToggleableState?, modifier: Modifier = Modifier, tap: () -> Unit) = HeldStack(stack.own.takeIf { picked == null }, modifier) { hold ->
     CoverTap("Stack ${stack.name}, ${stack.says}", tap, if (picked == ToggleableState.Off) Modifier.alpha(NotPicked) else Modifier, hold = hold, picked = picked) {
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(2f / 3)) {
             val wide = maxWidth
@@ -62,7 +62,7 @@ internal fun StackTile(stack: StackView, picked: ToggleableState?, tap: () -> Un
 
 /** A stack as a line of a list. */
 @Composable
-internal fun StackLine(stack: StackView, picked: ToggleableState?, tap: () -> Unit) = HeldStack(stack.own.takeIf { picked == null }) { hold ->
+internal fun StackLine(stack: StackView, picked: ToggleableState?, modifier: Modifier = Modifier, tap: () -> Unit) = HeldStack(stack.own.takeIf { picked == null }, modifier) { hold ->
     Row(
         Modifier.fillMaxWidth()
             .then(if (picked == null) Modifier.combinedClickable(role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = tap) else Modifier.triStateToggleable(picked, role = Role.Checkbox, onClick = tap).alpha(if (picked == ToggleableState.Off) NotPicked else 1f))

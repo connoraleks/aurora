@@ -84,6 +84,7 @@ import live.bookworms.app.importing.ImportPage
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.BookMenus
+import live.bookworms.app.library.Drops
 import live.bookworms.app.library.FillShelf
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.LibraryModel
@@ -143,6 +144,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     LaunchedEffect(shelf, tags) { shelf.loads.collect { if (it > 0) tags.load() } }
     LaunchedEffect(shelf, mine) { shelf.loads.collect { if (it > 0) mine.load() } }
     LaunchedEffect(shelf, stacks) { shelf.loads.collect { if (it > 0) stacks.load() } }
+    val drops = viewModel(account) { Drops(library, shelf, mine, stacks, actions) }
     val adding = viewModel(account) { Adding(backend, shelf, actions) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val tastes = viewModel(account) { Tastes(backend, actions.notes) }
@@ -199,6 +201,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                             fill = { id, say, close -> FillShelf(id, shelf, mine, adding, filler, say, close) },
                             discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
                             stack = { ref, among -> places.open(if (ref is StackRef.Own) StackKey(ref.id) else SeriesStackKey((ref as StackRef.OfSeries).key, among)) },
+                            drops = drops,
                         ) { places.open(BookKey(it)) }
                     }
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
