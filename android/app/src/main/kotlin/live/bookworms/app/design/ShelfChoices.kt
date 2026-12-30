@@ -104,9 +104,10 @@ fun ShelfStyles(now: ShelfStyle, across: Int, enabled: Boolean = true, pick: (Sh
 /**
  * A piece of shelf with three books on it (ShelfSample on the iPhone), as [look] builds it. With a
  * [label] the board is tall, else thin. [start]: they stand at its beginning, for one as wide as the page.
+ * [things] can stand there instead.
  */
 @Composable
-fun ShelfSample(look: ShelfLook, modifier: Modifier = Modifier, label: ShelfLabel? = null, start: Boolean = false) {
+fun ShelfSample(look: ShelfLook, modifier: Modifier = Modifier, label: ShelfLabel? = null, start: Boolean = false, things: (@Composable () -> Unit)? = null) {
     val face = ShelfFace.of(look.copy(edge = if (label == null) ShelfEdge.Thin else ShelfEdge.Labels), LocalDensity.current.fontScale)
     val back = BackPaint.of(look, Theme.dress.shelf)
     val night = Theme.colors.mode == Mode.Night
@@ -120,7 +121,7 @@ fun ShelfSample(look: ShelfLook, modifier: Modifier = Modifier, label: ShelfLabe
         },
         horizontalAlignment = side,
     ) {
-        ThreeBooks(back, Modifier.padding(top = if (start) 14.dp else 6.dp, start = if (start) ShelfFace.Past else 0.dp))
+        if (things != null) things() else ThreeBooks(back, Modifier.padding(top = if (start) 14.dp else 6.dp, start = if (start) ShelfFace.Past else 0.dp))
         if (face != null && label != null) EdgeLabel(label, face, Modifier.padding(horizontal = ShelfFace.Past).widthIn(max = 116.dp * face.text)) else Spacer(Modifier.height(tall))
     }
 }

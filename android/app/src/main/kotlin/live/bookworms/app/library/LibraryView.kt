@@ -8,6 +8,7 @@ import live.bookworms.rules.BookKind
 import live.bookworms.rules.BookTags
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.GroupBy
+import live.bookworms.rules.Keepsake
 import live.bookworms.rules.LibraryArrangement
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.OnShelf
@@ -71,7 +72,15 @@ data class SectionView(
     val elsewhere: List<ElsewhereLine> = emptyList(),
     /** How they stand spine-out, by the copy's id, and a missing one's by the book's. Only while they do. */
     val spines: Map<String, SpineLayout> = emptyMap(),
+    /** The keepsakes before each thing on it, and after the last. */
+    val gaps: List<List<Keepsake>> = emptyList(),
 ) {
+    /** All that stands there in order: books, stacks, places for books you don't have, and keepsakes among them. */
+    val stands: List<Stands> by lazy {
+        val books = on.map(Stands::Book) + missing.map(Stands::Missing)
+        if (gaps.isEmpty()) books else gaps.flatMapIndexed { i, gap -> gap.map { Stands.Keep(it, last = i == books.size) } + listOfNotNull(books.getOrNull(i)) }
+    }
+
     /** What you're reading keeps its covers among the spines, with how far you are under them. */
     fun shownAs(layout: Layout): Layout = if (layout == Layout.Spines && key == "reading") Layout.Covers else layout
 

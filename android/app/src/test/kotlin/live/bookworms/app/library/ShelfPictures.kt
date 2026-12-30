@@ -3,7 +3,9 @@ package live.bookworms.app.library
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.AccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -29,6 +31,8 @@ import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.rules.GroupBy
+import live.bookworms.rules.Keepsake
+import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.LibraryArrangement
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.PageTheme
@@ -112,4 +116,31 @@ class ShelfPictures {
     @Test fun `building it`() = draw("shelf-build", ShelfLook(ShelfStyle.Oak, ShelfBack.Wood)) { build() }
     @Test fun `building it further down`() = draw("shelf-build-back", ShelfLook(ShelfStyle.Glass, ShelfBack.Color, ShelfEdge.Thin)) { build(); onNode(named("Color") and hasClickAction()).performScrollTo() }
     @Test fun `building it without a style`() = draw("shelf-build-none", ShelfLook()) { build() }
+
+    // Keepsakes among the books
+
+    private val out = listOf(Keepsake.BookendLeft, Keepsake.Cat, Keepsake.Plant, Keepsake.Candle, Keepsake.Bookends, Keepsake.Globe, Keepsake.Mug)
+    private val spots = mapOf(Keepsake.Plant to KeepsakeSpot("finished", "the lantern keeper"), Keepsake.Mug to KeepsakeSpot("want_to_read"), Keepsake.Globe to KeepsakeSpot("want_to_read"), Keepsake.Candle to KeepsakeSpot("want_to_read"))
+    private fun keeps(name: String, style: ShelfStyle, back: ShelfBack = ShelfBack.Blur, edge: ShelfEdge = ShelfEdge.Labels, layout: Layout = Layout.Covers, mirrored: Boolean = false, theme: PageTheme? = null) =
+        draw("keepsakes-$name", ShelfLook(style, back, edge, out, spots), layout = layout, theme = theme, mirrored = mirrored) { reach(hasContentDescription(Keepsake.Mug.says)) }
+
+    @Test fun `keepsakes on oak`() = keeps("oak", ShelfStyle.Oak)
+    @Test fun `keepsakes on thin glass before planks`() = keeps("glass", ShelfStyle.Glass, ShelfBack.Wood, ShelfEdge.Thin)
+    @Test fun `keepsakes without a style`() = keeps("plain", ShelfStyle.None)
+    @Test fun `keepsakes among spines`() = keeps("spines", ShelfStyle.Oak, layout = Layout.Spines, theme = PageTheme(backdrop = "custom", backdropColor = "#7fb5a0"))
+
+    /** One of them, with what's done with it. */
+    private fun close(name: String, style: ShelfStyle = ShelfStyle.Oak, theme: PageTheme? = null, act: SemanticsPropertyKey<AccessibilityAction<() -> Boolean>> = SemanticsActions.OnClick, then: ComposeUiTest.() -> Unit = {}) =
+        draw("keepsake-$name", ShelfLook(style, keepsakes = out, spots = spots), theme = theme) {
+            reach(hasContentDescription(Keepsake.Plant.says))
+            onNode(hasContentDescription(Keepsake.Plant.says)).performSemanticsAction(act)
+            waitUntil(null, 5_000) { waitForIdle(); onAllNodes(hasText("Put away")).fetchSemanticsNodes().isNotEmpty() }
+            then()
+        }
+
+    @Test fun `a keepsake up close`() = close("card")
+    @Test fun `a keepsake without a style`() = close("card-plain", ShelfStyle.None, PageTheme(backdrop = "custom", backdropColor = "#7fb5a0"))
+    @Test fun `where a keepsake can go`() = close("card-move", ShelfStyle.White) { tap(named("Move to")); onNode(named("Bookcase look")).performScrollTo() }
+    @Test fun `a keepsake's menu`() = close("menu", act = SemanticsActions.OnLongClick)
+    @Test fun `keepsakes from right to left`() = keeps("mirrored", ShelfStyle.White, layout = Layout.Spines, mirrored = true)
 }

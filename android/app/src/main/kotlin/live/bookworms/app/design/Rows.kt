@@ -214,11 +214,11 @@ fun RowLabel(@DrawableRes icon: Int, label: String, value: String? = null, value
     }
 }
 
-/** A row that goes somewhere, or opens a sheet. */
+/** A row that goes somewhere, or opens a sheet. One that does its thing right there doesn't [lead] on. */
 @Composable
-fun ActionRow(@DrawableRes icon: Int, label: String, value: String? = null, onClick: () -> Unit) =
+fun ActionRow(@DrawableRes icon: Int, label: String, value: String? = null, lead: Boolean = true, onClick: () -> Unit) =
     Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)) {
-        RowLabel(icon, label, value) { Chevron() }
+        RowLabel(icon, label, value) { if (lead) Chevron() }
     }
 
 /** A row that opens in place, with its [content] under it. */

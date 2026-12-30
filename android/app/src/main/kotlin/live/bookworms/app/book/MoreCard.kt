@@ -17,7 +17,7 @@ import live.bookworms.app.library.LocalBookMenu
 internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, tags: TagMoves?, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
     Column {
         RowDivider()
-        ActionRow(R.drawable.list, "Chapters", "Pages and audio", openChapters)
+        ActionRow(R.drawable.list, "Chapters", "Pages and audio", onClick = openChapters)
         RowDivider()
         // Until yours are known, none can be said.
         if (tags != null) {
