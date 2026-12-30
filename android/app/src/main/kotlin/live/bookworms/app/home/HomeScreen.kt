@@ -148,7 +148,7 @@ fun HomeScreen(
 }
 
 /** At large text a column would hold a word or two a line. */
-private fun twoColumns(width: Dp, largeText: Boolean): Boolean = width >= if (largeText) 1150.dp else 600.dp
+internal fun twoColumns(width: Dp, largeText: Boolean): Boolean = width >= if (largeText) 1150.dp else 600.dp
 
 /** "Good morning, Ana.", or without a name until that's known. */
 @Composable

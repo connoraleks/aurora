@@ -57,8 +57,9 @@ import live.bookworms.rules.Days
 import live.bookworms.rules.GoalPace
 import live.bookworms.rules.ReadingDays
 
-/** How high the chart is when nothing stands beside it. */
-val WEEK_HEIGHT = 140.dp
+/** How high a chart is. What's written on it takes more of that when it's larger. */
+@Composable
+private fun Modifier.chart(height: Dp) = height(height * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))
 
 /** As low as it goes beside another card. What height is left there goes to it. */
 val WEEK_LEAST = 92.dp
@@ -69,7 +70,7 @@ val WEEK_LEAST = 92.dp
  * [open] each day is a button.
  */
 @Composable
-fun WeekBars(days: List<DayActivity>, today: String, modifier: Modifier = Modifier.height(WEEK_HEIGHT), open: ((day: String) -> Unit)? = null) {
+fun WeekBars(days: List<DayActivity>, today: String, modifier: Modifier = Modifier.chart(140.dp), open: ((day: String) -> Unit)? = null) {
     val most = days.maxOfOrNull { it.effort }?.takeIf { it > 0 } ?: 1.0
     Row(modifier.fillMaxWidth()) {
         for (day in days) {
@@ -167,11 +168,18 @@ fun GoalSummary(goal: GoalPace, year: Int, modifier: Modifier = Modifier, ring: 
 @Composable
 fun StatTile(name: String, value: String, hint: String?, modifier: Modifier = Modifier) = GlassPanel(modifier.semantics(mergeDescendants = true) {}, corner = 20.dp, padding = 16.dp) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Overline(name)
-        val number = Theme.display(30)
-        BasicText(value, style = number.copy(color = Theme.colors.ink, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(number.fontSize * 0.5f, number.fontSize, 1.sp))
+        // On one line, so the numbers of a row of tiles stand at the same height.
+        Overline(name, shrinks = true)
+        Number(value, 30)
         if (hint != null) Text(hint, color = Theme.colors.inkMuted, style = Theme.footnote)
     }
+}
+
+/** A number that gets smaller before it would run out of its card. */
+@Composable
+internal fun Number(value: String, size: Int) {
+    val style = Theme.display(size)
+    BasicText(value, style = style.copy(color = Theme.colors.ink, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(style.fontSize * 0.5f, style.fontSize, 1.sp))
 }
 
 /** How dark a day is, from 0, nothing read, to 4: in the year of squares, and in a month of your history. */
@@ -223,7 +231,7 @@ fun MonthBars(finished: List<Int>, through: Int, modifier: Modifier = Modifier) 
     val most = (finished.maxOrNull() ?: 0).coerceAtLeast(1)
     val colors = Theme.colors
     Row(
-        modifier.fillMaxWidth().height(110.dp).clearAndSetSemantics {
+        modifier.fillMaxWidth().chart(110.dp).clearAndSetSemantics {
             contentDescription = "Books finished each month"
             stateDescription = ReadingDays.months(finished, through)
         },

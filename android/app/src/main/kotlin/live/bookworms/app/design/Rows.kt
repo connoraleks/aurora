@@ -27,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -78,6 +80,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlinx.coroutines.flow.map
@@ -88,10 +91,12 @@ import live.bookworms.app.R
 fun TextIcon(@DrawableRes icon: Int, size: Dp, tint: Color, modifier: Modifier = Modifier) =
     Icon(painterResource(icon), null, modifier.size(size * LocalDensity.current.fontScale.coerceIn(1f, 2f)), tint = tint)
 
-/** Small capitals over what they name. */
+/** Small capitals over what they name. One that [shrinks] stays on its line. */
 @Composable
-fun Overline(words: String, color: Color = Theme.colors.inkMuted) =
-    Text(words.uppercase(Locale.US), color = color, style = Theme.footnote.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp))
+fun Overline(words: String, color: Color = Theme.colors.inkMuted, shrinks: Boolean = false) {
+    val style = Theme.footnote.copy(color = color, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = if (shrinks) 0.17.em else 2.sp)
+    if (shrinks) BasicText(words.uppercase(Locale.US), style = style, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(6.sp, 12.sp, 0.5.sp)) else Text(words.uppercase(Locale.US), style = style)
+}
 
 @Composable
 fun RowDivider(modifier: Modifier = Modifier) = HorizontalDivider(modifier, 1.dp, Theme.colors.line)

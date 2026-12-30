@@ -102,6 +102,11 @@ data object ImportKey : OpenedPage
 @SerialName("stats")
 data object StatsKey : OpenedPage
 
+/** Your log, a month at a time, open at a [day] or at this month. */
+@Serializable
+@SerialName("history")
+data class HistoryKey(val day: String? = null) : OpenedPage
+
 /** The vote on what you read next. */
 @Serializable
 @SerialName("pick")
