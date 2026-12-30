@@ -52,6 +52,17 @@ enum ReadAlongBook {
         return heard.rawValue
     }
 
+    /// Why Listening can't hear a book in this language. It names the language, so a reader can
+    /// see when the book was taken for another one (Connor, 2026-12-29).
+    nonisolated static func cannotListen(in language: String?) -> String {
+        let code = language.flatMap { Locale(identifier: $0).language.languageCode?.identifier } ?? ""
+        let unnamed = ["", "und", "mul", "mis", "zxx"].contains(code)
+        guard !unnamed, let name = Locale(identifier: "en_US").localizedString(forLanguageCode: code), name.lowercased() != code.lowercased() else {
+            return "Listening can't tell which language this book is in."
+        }
+        return "This book looks to be in \(name), which Listening can't follow yet."
+    }
+
     /// Where the named places (contents entries) in these chapters are.
     static func anchors(of document: EPUBDocument, in chapters: Set<Int>) async -> [Int: [String: Int]] {
         guard !chapters.isEmpty else { return [:] }

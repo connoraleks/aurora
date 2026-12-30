@@ -40,6 +40,10 @@ const weekNotes = async (user: string) =>
 
 beforeAll(async () => {
   db = await createTestDb();
+  // These tests are about today, here and in the database: don't start in the last seconds of
+  // a day (UTC), or it's tomorrow halfway through (seen on GitHub, 2026-12-30 00:00:00).
+  const left = 86_400_000 - (Date.now() % 86_400_000);
+  if (left < 5_000) await new Promise((done) => setTimeout(done, left + 100));
   host = await db.createUser("brs-host@example.com");
   co = await db.createUser("brs-co@example.com");
   reader = await db.createUser("brs-reader@example.com");
