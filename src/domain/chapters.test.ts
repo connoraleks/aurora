@@ -4,6 +4,8 @@ import {
   chapterAt,
   chapterCount,
   chapterKey,
+  chapterName,
+  chapterNames,
   describeInMyFormat,
   mergeChapters,
   parseChapterLines,
@@ -47,7 +49,43 @@ const lists: ChapterLists = {
   audioSeconds: 36000,
 };
 
+describe("chapterNames", () => {
+  it("says Chapter before a name that is only a number", () => {
+    const names = { I: "Chapter I", "IV.": "Chapter IV", xii: "Chapter XII", "12": "Chapter 12", "01": "Chapter 1", "- 3 -": "Chapter 3", Six: "Chapter Six", "TWENTY-ONE": "Chapter Twenty-One", "\u200bTwo": "Chapter Two" };
+    for (const [title, name] of Object.entries(names)) expect(chapterName(title)).toBe(name);
+  });
+  it("leaves every other name alone", () => {
+    for (const title of ["Prologue", "Chapter 1", "1. The Storm", "1921", "Vi", "Liv", "MIX", "IIII", "10%", "9 3/4", "Part I", "Twenty One Pilots", "", "—"]) expect(chapterName(title)).toBe(title);
+  });
+  it("names the chapters of real books", () => {
+    // Stoner, The Will of the Many, The Four Winds.
+    expect(chapterNames(["Introduction", "Stoner", "I", "II", "III"])).toEqual(["Introduction", "Stoner", "Chapter I", "Chapter II", "Chapter III"]);
+    expect(chapterNames(["Part I: Imperium Sine Fine", "I", "II", "Part II: Deus Nolens Exituus", "III"])[4]).toBe("Chapter III");
+    expect(chapterNames(["Prologue", "1921", "One", "Two", "1934", "Three"])).toEqual(["Prologue", "1921", "Chapter One", "Chapter Two", "1934", "Chapter Three"]);
+  });
+  it("doesn't call a part or a section a chapter", () => {
+    const same = [
+      ["I", "Chapter 1", "Chapter 2", "II", "Chapter 3"], // The 5th Wave
+      ["Chapter 1", "One", "Two", "Three", "Chapter 2", "One", "Two"], // Billy Summers
+      ["Ten", "Emmett", "Duchess", "Nine", "Emmett", "Eight", "Woolly"], // The Lincoln Highway
+      ["I", "1. The Storm", "2. The Calm", "II", "3. The Shore"],
+      ["A", "B", "C", "I"],
+    ];
+    for (const titles of same) expect(chapterNames(titles)).toEqual(titles);
+    expect(chapterNames(["I", "1", "2", "II", "3"])).toEqual(["I", "Chapter 1", "Chapter 2", "II", "Chapter 3"]);
+  });
+});
+
 describe("mergeChapters", () => {
+  it("lines a chapter called only I up with the audiobook's Chapter 1", () => {
+    const stoner = mergeChapters({
+      text: ["Introduction", "I", "II"].map((title, i) => ({ title, startPercent: i * 30 })),
+      audio: ["Opening Credits", "Chapter 1", "Chapter 2"].map((title, i) => ({ title, startSeconds: i * 100 })),
+      audioSeconds: 300,
+    });
+    expect(stoner.map((c) => [c.title, c.audioStart])).toEqual([["Introduction", null], ["Chapter I", 100], ["Chapter II", 200]]);
+  });
+
   const chapters = mergeChapters(lists);
   it("uses the text list and attaches matching audio times", () => {
     expect(chapters.map((c) => c.title)).toEqual(["Prologue", "Chapter 1", "Chapter 2", "Chapter 3"]);
@@ -251,6 +289,8 @@ describe("readPlayerText", () => {
   it("never takes a pause button or a skip number on a shared row for a chapter", () => {
     const bare = mergeChapters({ text: ["I", "II", "30"].map((title, i) => ({ title, startPercent: i * 30 })), audio: [], audioSeconds: null });
     expect(readPlayerText("K\t30\tII\t30", bare).chapterIndex).toBeNull();
+    // A line of its own is the chapter, as Audible shows one called only "II".
+    expect(readPlayerText("II\n02:29\t6h 5s left\t- 11:34", bare)).toMatchObject({ chapterIndex: 1, chapterTitle: "Chapter II" });
   });
   it("keeps words that stand apart on a row apart", () => {
     const word = (text: string, x0: number, x1: number) => ({ text, x0, x1, height: 20 });
