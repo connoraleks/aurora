@@ -113,6 +113,8 @@ import live.bookworms.app.search.SeriesModel
 import live.bookworms.app.search.SeriesPage
 import live.bookworms.app.series.BookSeriesModel
 import live.bookworms.app.series.BookSeriesPage
+import live.bookworms.app.stats.HistoryModel
+import live.bookworms.app.stats.HistoryPage
 import live.bookworms.app.stats.StatsPage
 import live.bookworms.app.stats.StreakFixModel
 import live.bookworms.app.timer.StoppedLog
@@ -242,7 +244,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, viewModel { StreakFixModel(backend, shelf) }, { places.open(HistoryKey(it)) }) { places.back() }
-                    is HistoryKey -> SubPage({ places.back() }, "Reading history") {}
+                    is HistoryKey -> HistoryPage(viewModel { HistoryModel(backend, shelf, actions, opened.day) }, shelf, { places.open(BookKey(it)) }) { places.back() }
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
                     is BookSeriesKey -> BookSeriesPage(viewModel { BookSeriesModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }

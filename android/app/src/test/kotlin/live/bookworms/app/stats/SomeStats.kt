@@ -1,5 +1,7 @@
 package live.bookworms.app.stats
 
+import live.bookworms.app.data.LogEvent
+import live.bookworms.app.data.ReadingHistory
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.rules.DayActivity
 import live.bookworms.rules.Days
@@ -39,3 +41,31 @@ internal val someStats = ReadingStats(
     ),
     yearGoal = GoalPace(target = 24, finished = 23, percent = 95, delta = -1, status = "behind", perMonthNeeded = 1.0, daysLeft = 2),
 )
+
+/** An entry in your history: the page you were on at an hour of a day. */
+internal fun entry(id: Long, day: String, page: Int, before: Int? = null, hour: Int = 20, note: String? = null) =
+    LogEvent(id, "physical", percent = page / 4.0, page = page, pageBefore = before, note = note, createdAt = "${day}T${"%02d".format(hour)}:05:00Z")
+
+/** What was read of a book on a day. */
+internal fun read(title: String, summary: String, vararg entries: LogEvent) = ReadingHistory.Book("id-$title", "book-$title", title, summary = summary, entries = entries.toList())
+
+/** The last three months of [someStats]' year, the first of them the first ever. */
+internal val someMonths = listOf(
+    ReadingHistory(
+        "2026-12", "2026-12-29", "2026-10", "4 reading days", "283 pages · 1h 5m listened",
+        listOf(
+            ReadingHistory.Day("2026-12-03", 1, false, "20 pages", listOf(read("Emma", "20 pages", entry(31, "2026-12-03", 60, 40)))),
+            ReadingHistory.Day("2026-12-26", 0, true, "Marked as read to keep your streak"),
+            ReadingHistory.Day(
+                "2026-12-28", 4, false, "228 pages",
+                listOf(
+                    read("Piranesi", "188 pages", entry(36, "2026-12-28", 248, 200, 21), entry(35, "2026-12-28", 200, 160, 18), entry(34, "2026-12-28", 160, 100, 12), entry(33, "2026-12-28", 100, 60, 9, "The statues!")),
+                    read("Emma", "40 pages", entry(32, "2026-12-28", 100, 60, 8)),
+                ),
+            ),
+            ReadingHistory.Day("2026-12-29", 2, false, "35 pages", listOf(read("Piranesi", "35 pages", entry(37, "2026-12-29", 283, 248)))),
+        ),
+    ),
+    ReadingHistory("2026-11", "2026-12-29", "2026-10", "1 reading day", "40 pages", listOf(ReadingHistory.Day("2026-11-20", 2, false, "40 pages", listOf(read("Emma", "40 pages", entry(21, "2026-11-20", 40)))))),
+    ReadingHistory("2026-10", "2026-12-29", "2026-10", "1 reading day", "12 pages", listOf(ReadingHistory.Day("2026-10-05", 1, false, "12 pages", listOf(read("Fog", "12 pages", entry(11, "2026-10-05", 12)))))),
+).associateBy { it.month }

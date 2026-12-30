@@ -45,19 +45,25 @@ internal fun ReadingLog(entries: List<LogEvent>?, startedOn: String?, today: Str
         if (log.isEmpty()) {
             Text(if (entries == null) "It isn't loaded yet." else "Your log entries will show up here.", color = Theme.colors.inkMuted, style = Theme.footnote)
         } else {
-            val shown = if (all) log else log.take(SHOWN)
-            Column {
-                shown.forEachIndexed { i, entry ->
-                    if (i > 0) RowDivider()
-                    key(entry.id) { Entry(entry, log.getOrNull(i + 1)?.page, entry.day(today)) { asking = entry.id } }
-                }
-            }
-            if (log.size > SHOWN) ShowAll(all, log.size) { all = !all }
+            LogEntries(log, all, { all = !all }, before = { i, _ -> log.getOrNull(i + 1)?.page }, on = { it.day(today) }) { asking = it.id }
         }
     }
     asking?.let { id -> log.find { it.id == id } }?.let { entry ->
-        Question("Delete this entry?", "Delete", { delete(entry) }, message = "It comes off your reading log, with its note.") { asking = null }
+        DeleteEntry({ delete(entry) }) { asking = null }
     }
+}
+
+@Composable
+internal fun DeleteEntry(delete: () -> Unit, close: () -> Unit) = Question("Delete this entry?", "Delete", delete, message = "It comes off your reading log, with its note.", close = close)
+
+/** The first few entries, and a way to [all] of them: each with the page [before] it and when it was [on]. */
+@Composable
+internal fun LogEntries(log: List<LogEvent>, all: Boolean, turn: () -> Unit, before: (at: Int, LogEvent) -> Int?, on: (LogEvent) -> String, delete: (LogEvent) -> Unit) = Column {
+    (if (all) log else log.take(SHOWN)).forEachIndexed { i, entry ->
+        if (i > 0) RowDivider()
+        key(entry.id) { Entry(entry, before(i, entry), on(entry)) { delete(entry) } }
+    }
+    if (log.size > SHOWN) ShowAll(all, log.size, turn)
 }
 
 /** The way to the rest of a list, and back. */

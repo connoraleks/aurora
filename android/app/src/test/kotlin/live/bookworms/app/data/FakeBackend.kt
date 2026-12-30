@@ -273,6 +273,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun deleteLog(id: Long) {
         ask("deleteLog $id")
         log = log.filter { it.id != id }
+        months = months.mapValues { (_, month) -> month.without(id).run { copy(days = days.filter { it.fixed || it.books.isNotEmpty() }) } }
+        after("deleteLog")
     }
 
     /** The whole copy as it is, so [undo] can put it back. */

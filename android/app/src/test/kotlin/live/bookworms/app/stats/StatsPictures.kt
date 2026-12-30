@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import java.time.LocalDateTime
 import live.bookworms.app.data.FakeBackend
@@ -16,6 +17,7 @@ import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.HistoryKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.shell.Places
@@ -31,6 +33,7 @@ class StatsPictures {
         me = Me("Sam Reed", "sam")
         books = listOf(row("The Lantern Keeper", percent = 42.0, author = "Mara Ellison"))
         stats = someStats
+        months = someMonths
     }
     private val copies = copiesHere()
 
@@ -41,4 +44,8 @@ class StatsPictures {
     @Test fun `your stats`() = draw("stats", StatsKey, hasText("Last 7 days"))
 
     @Test fun `your stats, the year`() = draw("stats-year", StatsKey, hasText("Last 7 days")) { onNode(hasContentDescription("Reading activity over the last year")).performScrollTo() }
+
+    @Test fun `your history`() = draw("history", HistoryKey("2026-12-28"), hasText("Show all 4"))
+
+    @Test fun `your history, a day's entries`() = draw("history-day", HistoryKey("2026-12-28"), hasText("Show all 4")) { onNodeWithText("Show all 4").performScrollTo() }
 }
