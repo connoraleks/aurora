@@ -9,7 +9,12 @@ import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import java.io.File
 import java.time.Duration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import live.bookworms.app.BookWorms
 import live.bookworms.app.design.copyPicture
 import live.bookworms.app.design.sharePicture
 import org.junit.Assert.assertArrayEquals
@@ -60,6 +65,17 @@ class PictureFilesTest {
         files.keep("c.png", png)
         assertFalse(old.parentFile!!.exists())
         assertTrue(recent.exists())
+    }
+
+    @Test fun `signing out leaves none on the phone, not even one that was just being written`() = runBlocking {
+        val kept = files.keep("middlemarch-finished.png", png)
+        val writing = List(20) { launch(Dispatchers.IO) { files.keep("reading-streak.png", ByteArray(500_000)) } }
+        delay(5)
+        writing.forEach { it.cancel() }
+        (activity.application as BookWorms).forgetPictures()
+        writing.joinAll()
+        assertFalse(kept.exists())
+        assertEquals(emptyList<File>(), File(activity.cacheDir, "share-pictures").walk().filter { it.isFile }.toList())
     }
 
     @Test fun `other apps are given the picture and the link, to read and no more`() = runBlocking {

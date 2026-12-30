@@ -192,6 +192,15 @@ class SharePictureTest : OnPicture() {
         for (name in listOf("Share", "Save to your photos", "Try again")) gone(button(name))
     }
 
+    @Test fun `when the website couldn't draw it and says to try again, you can`() {
+        service.before = { throw BackendError(500, "website", "", forReader = failed) }
+        show(streak)
+        there(hasText(failed))
+        service.before = {}
+        tap("Try again")
+        ready()
+    }
+
     @Test fun `without a connection it can be tried again`() {
         service.before = { throw BackendError(null, "offline", "") }
         show(streak)

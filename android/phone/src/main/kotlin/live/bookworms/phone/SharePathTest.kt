@@ -2,6 +2,8 @@ package live.bookworms.phone
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -28,7 +30,18 @@ class SharePathTest : PhoneTest() {
         phone.sees(By.pkg("com.android.intentresolver"))
         phone.device.pressBack()
         phone.sees("Save to your photos")
+
+        // Signing out leaves the album alone, and nothing of theirs with the app.
+        assertTrue("The pictures are gone already", phone.files().any(::isShared))
+        phone.device.pressBack()
+        phone.device.pressBack()
+        phone.tap("You")
+        signOut()
+        assertEquals("Left behind", emptyList<String>(), phone.files().filter(::isShared))
+        assertEquals(1, (photos() - before).size)
     }
+
+    private fun isShared(file: String) = "/share-pictures/" in file
 
     /** What's in their album, a line for each picture. */
     private fun photos(): List<String> =

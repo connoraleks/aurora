@@ -3,6 +3,7 @@ package live.bookworms.phone
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
@@ -63,6 +64,13 @@ abstract class PhoneTest {
         phone.sees("Welcome back")
         phone.fill("Password", reader.password)
         phone.tap("Sign in")
+    }
+
+    protected fun signOut() {
+        phone.tap("Sign out")
+        phone.sees("Sign out of Book Worms?")
+        phone.tap(By.clickable(true).hasDescendant(By.text("Sign out")).hasAncestor(By.hasDescendant(By.text("Cancel"))))
+        phone.sees("Welcome in")
     }
 
     /** What the service has of their copy. */
