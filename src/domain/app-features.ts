@@ -103,7 +103,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "library-fold", name: "Fold a section of your Library closed", android: true },
     { id: "own-shelves", name: "Make your own shelves, rename, reorder and delete them", android: true },
     { id: "shelf-add-books", name: "Fill a shelf with Add books, from your library and new ones together", android: true },
-    { id: "own-order", name: "Drag books into your own order, or to another shelf" },
+    { id: "own-order", name: "Drag books into your own order, or to another shelf", android: true },
     { id: "stacks", name: "Stack books, name the stack and take it apart", android: true },
     { id: "stack-series", name: "Stack every series by itself", android: true },
     { id: "series-shelf", name: "See a series in reading order, with the books you don't have yet", android: true },

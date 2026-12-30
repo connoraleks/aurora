@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import live.bookworms.rules.FinishMoment
 
-/** "Finished. Nice one! · Undo". Without [undo] it only says so. */
-class Note(val text: String, val undo: (() -> Unit)? = null)
+/** "Finished. Nice one! · Undo". Without [undo] it only says so. Its [button] may be another way on than back. */
+class Note(val text: String, val undo: (() -> Unit)? = null, val button: String = "Undo")
 
 /** The stamp, with or without confetti, that lands when you finish a book. [date] is on it: "DEC 29, 2026". */
 class FinishPlay(val style: FinishMoment, val date: String) {
@@ -33,7 +33,11 @@ class Notes {
         note.value = Note(text, undo)
     }
 
-    /** Takes back what the note told, once, and the note goes. */
+    fun show(text: String, button: String, act: () -> Unit) {
+        note.value = Note(text, act, button)
+    }
+
+    /** Takes back what the note told, or does what its button says, once, and the note goes. */
     fun undo() {
         val told = note.value ?: return
         note.value = null

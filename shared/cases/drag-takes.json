@@ -1,0 +1,18 @@
+{"from": "src/domain/bookcase.ts", "cases": [
+  {"in":"reading","out":true},
+  {"in":"want_to_read","out":true},
+  {"in":"did_not_finish","out":true},
+  {"in":"finished","out":true},
+  {"in":"finished-undated","out":true},
+  {"in":"finished-2027","out":true},
+  {"in":"finished-2026","out":true},
+  {"in":"finished-2024","out":true},
+  {"in":"finished-2023","out":true},
+  {"in":"series-dune","out":false},
+  {"in":"series","out":false},
+  {"in":"standalone","out":false},
+  {"in":"author-frank-herbert","out":false},
+  {"in":"genre-classics","out":false},
+  {"in":"shelf-s1","out":false},
+  {"in":"unshelved","out":false}
+]}

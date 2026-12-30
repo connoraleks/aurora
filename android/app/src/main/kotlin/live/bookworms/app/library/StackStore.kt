@@ -15,6 +15,7 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.Dragging
 import live.bookworms.rules.ShelfBook
 import live.bookworms.rules.Stacks
 import live.bookworms.rules.Words
@@ -44,7 +45,7 @@ class StackStore(
     private var saved: Map<String, String>? = null
     private val naming = mutableListOf<Pair<String, String>>()
 
-    private val busy = mutableSetOf<Any>()
+    private val busy = mutableListOf<Any>()
     private val turn = Mutex()
 
     private var asking: Job? = null
@@ -137,6 +138,24 @@ class StackStore(
         }
     }
 
+    /** Your order of its books. */
+    suspend fun arrange(stackId: String, shelfIds: List<String>): Outcome {
+        val placed = { it: ShelfRow -> if (it.stackId == stackId) it.copy(stackPlace = shelfIds.indexOf(it.id) + 1) else it }
+        return change("arrange" to shelfIds, shelfIds, placed) {
+            ordered(stackId, shelfIds)
+            shelf.changed(shelfIds.toSet(), placed)
+        }
+    }
+
+    /** Just before or after another of the stack's books, or at its end without one. */
+    suspend fun place(stackId: String, moved: String, target: String?, after: Boolean): Outcome {
+        val order = books(stackId).map { it.id }
+        val next = Dragging.beside(order, moved, target ?: order.lastOrNull { it != moved } ?: return Outcome.Saved, after || target == null)
+        return if (next == order) Outcome.Saved else arrange(stackId, next)
+    }
+
+    private suspend fun ordered(id: String, ids: List<String>) = asked({ ids.withIndex().all { (i, it) -> shelf.saved(it)?.stackPlace == i + 1 } }) { backend.orderStack(id, ids) }
+
     // Taking out and apart
 
     /** Takes these, all of one stack, out of it. */
@@ -167,7 +186,7 @@ class StackStore(
         if (!there && ids.size < 2) throw BackendError(400, ALONE, "Nothing to stack it with")
         val id = stacked(ids, name.takeIf { !there }, stackId.takeIf { there })
         if (!there && name.trim() != ownName(stood)) named(id, name, automatic = false)
-        if (arranged) asked({ ids.withIndex().all { (i, it) -> shelf.saved(it)?.stackPlace == i + 1 } }) { backend.orderStack(id, ids) }
+        if (arranged) ordered(id, ids)
         shows(id, name, ids, arranged)
     }
 
@@ -232,7 +251,10 @@ class StackStore(
 
     /** One change, once those before it to stacks and to these books are saved. [shown] shows meanwhile. */
     private suspend fun change(what: Any, ids: List<String>, shown: ((ShelfRow) -> ShelfRow)? = null, work: suspend (tell: (() -> Unit) -> Unit) -> Unit): Outcome {
-        if (!busy.add(what)) return Outcome.Busy
+        // An order that comes back to one still being saved, after another, is a change of its own.
+        val again = shown == null || shelf.books.value.orEmpty().all { it.id !in ids || it == shown(it) }
+        if (what in busy && again) return Outcome.Busy
+        busy += what
         return viewModelScope.outlasting(notes) {
             val pending = shown?.let { shelf.show(ids.toSet(), it) }
             var tell: (() -> Unit)? = null

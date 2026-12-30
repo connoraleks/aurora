@@ -1,7 +1,7 @@
-// Makes six readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes seven readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
-// stacks, and one has no books yet. Prints what the tests are told, as Gradle properties.
+// stacks, one moves books by dragging, and one has no books yet. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -100,6 +100,17 @@ await addCopies(arranging.id, await addBooks(arranging.id, [
   "Winter Post": { status: "finished", progress_percent: 100, rating: 8, started_on: "2026-11-01", finished_on: "2026-11-09" },
 });
 
+const dragging = await signUp("Dragging Reader");
+await addCopies(dragging.id, await addBooks(dragging.id, [
+  { title: "Harbor Lights", authors: ["Ida Moss"], page_count: 300 },
+  { title: "Salt Road", authors: ["Ines Duarte"], page_count: 280 },
+  { title: "Winter Post", authors: ["Tomas Reyes"], page_count: 210 },
+]), {
+  "Harbor Lights": { status: "want_to_read", library_position: 1 },
+  "Salt Road": { status: "want_to_read", library_position: 2 },
+  "Winter Post": { status: "want_to_read", library_position: 3 },
+});
+
 const finding = await signUp("Finding Reader");
 
 const args = {
@@ -108,6 +119,7 @@ const args = {
   shelvingEmail: shelving.email, shelvingPassword: shelving.password, shelvingUserId: shelving.id,
   arrangingEmail: arranging.email, arrangingPassword: arranging.password, arrangingUserId: arranging.id,
   stackingEmail: stacking.email, stackingPassword: stacking.password, stackingUserId: stacking.id,
+  draggingEmail: dragging.email, draggingPassword: dragging.password, draggingUserId: dragging.id,
   findingEmail: finding.email, findingPassword: finding.password, findingUserId: finding.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

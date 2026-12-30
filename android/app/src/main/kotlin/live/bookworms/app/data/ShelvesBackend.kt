@@ -22,4 +22,7 @@ interface ShelvesBackend {
     suspend fun putOnShelf(id: String, shelfIds: List<String>): List<String>
     suspend fun takeOffShelf(id: String, shelfIds: List<String>)
     suspend fun orderShelves(ids: List<String>)
+
+    /** Your order of the books on one. */
+    suspend fun orderBooks(id: String, shelfIds: List<String>)
 }

@@ -2,6 +2,7 @@ package live.bookworms.app.library
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +33,7 @@ import live.bookworms.app.R
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.design.Choice
 import live.bookworms.app.design.ChoiceMenu
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Problem
@@ -86,11 +88,26 @@ internal fun StackPage(stackId: String, shelf: ShelfModel, stacks: StackStore, l
         stacks.books(stackId).mapNotNull { byId[it.id] }.takeIf { it.size > 1 }?.let(::stackShelf)
     }
     val years = now?.books?.let { books -> Stacks.years(books.map { it.row }.shelfBooks()) }
+    var placing by rememberSaveable { mutableStateOf<Placing?>(null) }
+    val menu = LocalBookMenu.current
+    val carrying = if (now == null || menu == null) null else Carrying(layout == Layout.List, emptyList(), inStack = true, decide = { row, spot, x, y -> stackDrop(now, row, spot, x, y, layout == Layout.List) }) { drop, row ->
+        when (drop) {
+            is Drop.Beside -> menu.does { stacks.place(stackId, row.id, drop.target, drop.after) }
+            Drop.Out -> menu.does { shelf.row(row.id)?.takeIf { it.stackId == stackId }?.let { stacks.takeOut(listOf(it)) } ?: Outcome.Saved }
+            else -> {}
+        }
+    }
+    placing?.let { (_, id) ->
+        val row = now?.books?.find { it.row.id == id }?.row
+        if (row != null) PlaceSheet(row, now, stacks.notes, { stacks.place(stackId, id, it, after = false) }) { placing = null } else LaunchedEffect(Unit) { placing = null }
+    }
     OpenedStack(
         names?.get(stackId) ?: "Stack", now, years?.let { "You read these over $it. The stack sits with the year of your latest finish, and every book still counts in the year you read it." },
         shelf, stacks.notes, StackStore.GONE, { _, _ -> shelf.endedHere(stackId) }, layout, adding, open, close, back,
+        how = "Drag a cover onto another to rearrange the stack, or down to “Take out of the stack” to take it out.",
+        frame = { grid, page -> DragArea(grid, carrying, page) },
+        place = { section, row -> Choice("Move in the stack…", R.drawable.sort) { placing = Placing(section.key, row.id) } },
         end = {
-            val menu = LocalBookMenu.current
             var shown by remember { mutableStateOf(false) }
             if (menu != null) {
                 RoundButton(R.drawable.more, "Stack options", { shown = true })
@@ -138,6 +155,7 @@ internal fun SeriesStackPage(key: String, kind: BookKind?, model: SeriesStackMod
 private fun OpenedStack(
     title: String, now: SectionView?, about: String?, shelf: ShelfModel, notes: Notes, gone: String, yours: (loaded: Boolean, told: Boolean) -> Boolean, layout: Layout, adding: Adding,
     open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit, end: (@Composable () -> Unit)? = null,
+    how: String? = null, frame: @Composable (LazyGridState, @Composable () -> Unit) -> Unit = { _, page -> page() }, place: (SectionView, ShelfRow) -> Choice? = { _, _ -> null },
 ) {
     val state by shelf.state.collectAsStateWithLifecycle()
     val loads by shelf.loads.collectAsStateWithLifecycle()
@@ -156,13 +174,14 @@ private fun OpenedStack(
     }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val moves = missingMoves(adding, open) { problem = it }
-    GridPage(back, title, again = { shelf.refresh() }, end = end) {
+    GridPage(back, title, again = { shelf.refresh() }, end = end, frame = frame) {
         // While it closes it shows what it had.
         val on = now ?: stood.on
         if (on != null) {
             if (about != null) line("about") { Hint(about, Modifier.padding(bottom = 8.dp)) }
+            if (how != null) line("how") { Hint(how, Modifier.padding(bottom = 8.dp)) }
             on.summary?.let { line("summary") { Text(it, Modifier.padding(bottom = 10.dp), color = Theme.colors.inkMuted, style = Theme.callout) } }
-            shelves(listOf(on), layout, moves, ShelfDoors(open), named = on.summary == null)
+            shelves(listOf(on), layout, moves, ShelfDoors(open, place = place), named = on.summary == null)
         }
     }
     problem?.let { Problem(it) { problem = null } }

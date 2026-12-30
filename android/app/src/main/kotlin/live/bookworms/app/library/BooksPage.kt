@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookCover
+import live.bookworms.app.design.Choice
 import live.bookworms.app.design.CoverTap
 import live.bookworms.app.design.PickMark
 import live.bookworms.app.design.PillButton
@@ -117,7 +118,7 @@ internal const val NotPicked = 0.6f
 
 /** A cover to tap, or to hold for its menu. What's [under] it belongs to it, so a tap there opens the book too. TalkBack [says] it all at once. While several are being picked it's [picked] or not. */
 @Composable
-internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, picked: Boolean? = null, under: @Composable () -> Unit) = Held(row.takeIf { picked == null }, modifier) { hold ->
+internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, picked: Boolean? = null, place: Choice? = null, under: @Composable () -> Unit) = Held(row.takeIf { picked == null }, modifier, place) { hold ->
     val mark = picked?.let(::ToggleableState)
     CoverTap(says, open, if (picked == false) Modifier.alpha(NotPicked) else Modifier, hold = hold, picked = mark) {
         Box {

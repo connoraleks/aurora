@@ -312,4 +312,28 @@ class StackStoreTest {
         stacking.await()
         assertEquals(1, changes().size)
     }
+
+    @Test fun `a stack in your order, at once, and back when it didn't save`() = opened { store ->
+        fails("orderStack", broken)
+        assertEquals(Outcome.Failed(BookActions.DIDNT_SAVE), store.arrange("t1", listOf("a", "b", "c")))
+        assertEquals(listOf("b", "c", "a"), stacked("t1"))
+        service.before = {}
+        loses("orderStack")
+        assertEquals(Outcome.Saved, store.arrange("t1", listOf("a", "b", "c")))
+        assertEquals(listOf("a", "b", "c"), stacked("t1"))
+        assertEquals(listOf("a", "b", "c"), store.books("t1").map { it.id })
+    }
+
+    @Test fun `back to the order that's still being saved, it's the last that stands`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("orderStack")) answer.await() }
+        val moves = listOf(listOf("a", "b", "c"), listOf("c", "b", "a"), listOf("a", "b", "c")).map { order ->
+            async { store.arrange("t1", order) }.also { until { stacked("t1") == order } }
+        }
+        assertEquals("the same once more", Outcome.Busy, store.arrange("t1", listOf("a", "b", "c")))
+        answer.complete(Unit)
+        assertEquals(List(3) { Outcome.Saved }, moves.map { it.await() })
+        assertEquals(listOf("a", "b", "c"), stacked("t1"))
+        assertEquals(3, asked("orderStack").size)
+    }
 }

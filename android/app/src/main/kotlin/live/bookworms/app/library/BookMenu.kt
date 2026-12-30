@@ -57,17 +57,18 @@ val LocalBookMenu = staticCompositionLocalOf<BookMenu?> { null }
 private enum class Asks { Log, FinishDate, NewShelf, Remove, RenameStack, Unstack }
 
 /** [id] is the copy's, or the stack's. */
-private data class Asking(val what: Asks, val id: String) : Serializable
+private data class Asking(val what: Asks, val id: String, /** To start from. */ val day: String? = null) : Serializable
 
 /** The choices for a book of yours (BookMenuItems on the iPhone). */
 class BookMenu internal constructor(
-    private val log: (ShelfRow) -> Unit, private val finishToday: (ShelfRow) -> Unit, private val finishEarlier: (ShelfRow) -> Unit,
+    private val log: (ShelfRow) -> Unit, private val finishToday: (ShelfRow) -> Unit, private val finishEarlier: (ShelfRow, day: String?) -> Unit,
     private val move: (ShelfRow, status: String) -> Unit, private val share: (ShelfRow) -> Unit, private val takeOut: (ShelfRow) -> Unit,
-    internal val shelves: ShelfMoves, private val stacks: StackMoves,
+    internal val shelves: ShelfMoves, private val stacks: StackMoves, /** Does it, and says when it didn't save. */ internal val does: (suspend () -> Outcome) -> Unit,
 ) {
-    fun choices(row: ShelfRow): List<Choice> = buildList {
+    /** With one that puts it in [place] among the books it stands with. */
+    fun choices(row: ShelfRow, place: Choice? = null): List<Choice> = buildList {
         if (row.status == "finished") {
-            add(Choice("Change finish date…", R.drawable.calendar) { finishEarlier(row) })
+            add(Choice("Change finish date…", R.drawable.calendar) { finishEarlier(row, null) })
         } else {
             add(Choice("Log progress", R.drawable.plus) { log(row) })
             add(Choice("Finished it today", R.drawable.check) { finishToday(row) })
@@ -75,13 +76,17 @@ class BookMenu internal constructor(
         Bookcase.statuses.filter { it != row.status }.forEachIndexed { i, status ->
             val apart = i == 0
             // When you read it is asked first.
-            add(if (status == "finished") Choice("Read…", apart = apart, under = MOVE.takeIf { apart }) { finishEarlier(row) } else Choice(Bookcase.title(status), apart = apart, under = MOVE.takeIf { apart }) { move(row, status) })
+            add(if (status == "finished") Choice("Read…", apart = apart, under = MOVE.takeIf { apart }) { finishEarlier(row, null) } else Choice(Bookcase.title(status), apart = apart, under = MOVE.takeIf { apart }) { move(row, status) })
         }
+        place?.let(::add)
         shelves.choice(row)?.let(::add)
         leaveStack(row)?.let(::add)
         add(Choice("Share", R.drawable.share, apart = true) { share(row) })
         add(Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { takeOut(row) })
     }
+
+    /** Asks when it was finished, starting from [day]. */
+    internal fun finishOn(row: ShelfRow, day: String) = finishEarlier(row, day)
 
     /** Out of the stack it's in, when it is in one. */
     internal fun leaveStack(row: ShelfRow): Choice? = stacks.leave(row)
@@ -125,7 +130,7 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: B
         BookMenu(
             log = { asking = Asking(Asks.Log, it.id) },
             finishToday = { run { actions.finishToday(it) } },
-            finishEarlier = { asking = Asking(Asks.FinishDate, it.id) },
+            finishEarlier = { row, day -> asking = Asking(Asks.FinishDate, row.id, day) },
             move = { row, status -> run { actions.setStatus(row, status) } },
             share = { if (!context.shareWords(WebLinks.book(it.bookId))) problem = NO_SHARING },
             takeOut = { asking = Asking(Asks.Remove, it.id) },
@@ -136,11 +141,12 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: B
                 make = { asking = Asking(Asks.NewShelf, it.id) },
             ),
             stacks = StackMoves(names, { run { stacks.takeOut(listOf(it)) } }, { asking = Asking(Asks.RenameStack, it) }, { asking = Asking(Asks.Unstack, it) }),
+            does = ::run,
         )
     }
     CompositionLocalProvider(LocalBookMenu provides menu, content = content)
 
-    asking?.let { (what, id) ->
+    asking?.let { (what, id, day) ->
         val close = { asking = null }
         if (what == Asks.RenameStack || what == Asks.Unstack) {
             val all = names.value ?: return@let
@@ -168,7 +174,7 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: B
                 val timed by rememberSaveable(id) { mutableStateOf(timer.now.value?.takeIf { it.shelfId == id }?.let { Timed(timer.minutes(id)) }) }
                 CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { LogSheet(row, { chapters(row.bookId) }, actions, close, timed) }
             }
-            Asks.FinishDate -> FinishDateSheet(row, actions, close)
+            Asks.FinishDate -> FinishDateSheet(row, actions, day, close)
             Asks.NewShelf -> CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                 ShelfNameSheet(null, shelves.value.orEmpty().map { it.name }, mine.notes, close) { name, _ -> mine.make(name, with = listOf(id), tell = true) }
             }
@@ -193,7 +199,7 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: B
 
 /** Gives [content] what holding it does, when the book is yours. */
 @Composable
-internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Held(row, { choices(it) }, modifier, content)
+internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, place: Choice? = null, content: @Composable (Hold?) -> Unit) = Held(row, { choices(it, place) }, modifier, content)
 
 /** The same for a stack of yours. */
 @Composable
@@ -203,13 +209,16 @@ internal fun HeldStack(stackId: String?, modifier: Modifier = Modifier, content:
 private fun <T> Held(what: T?, choices: BookMenu.(T) -> List<Choice>, modifier: Modifier, content: @Composable (Hold?) -> Unit) = Box(modifier) {
     val menu = LocalBookMenu.current
     var open by remember { mutableStateOf(false) }
+    // The finger that held it moved on with it.
+    val carrying = LocalBookDrag.current?.carried != null
+    LaunchedEffect(carrying) { if (carrying) open = false }
     content(if (what == null || menu == null) null else Hold("More options") { open = true })
-    if (what != null && menu != null) ChoiceMenu(open, { open = false }, menu.choices(what))
+    if (what != null && menu != null) ChoiceMenu(open && !carrying, { open = false }, menu.choices(what))
 }
 
 /** The same menu for who doesn't know about holding. */
 @Composable
-internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier) = MoreButton("More options for ${row.book.title}", modifier) { choices(row) }
+internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier, place: Choice? = null) = MoreButton("More options for ${row.book.title}", modifier) { choices(row, place) }
 
 @Composable
 internal fun MoreButton(says: String, modifier: Modifier = Modifier, choices: BookMenu.() -> List<Choice>) {

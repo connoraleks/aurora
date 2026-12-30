@@ -130,8 +130,8 @@ class MyShelves(
     /** Puts these copies on it, before the others. */
     suspend fun put(shelf: MyShelf, shelfIds: List<String>, tell: Boolean): Outcome {
         val what = Triple("put", shelf.id, shelfIds.toSet())
-        if (waits(what)) return Outcome.Busy
         val new = shelfIds - on(shelf)
+        if (new.isEmpty() && waiting.any { it.what == what }) return Outcome.Busy
         if (new.isEmpty()) {
             if (tell) notes.show("Already on ${shelf.name}")
             return Outcome.Saved
@@ -162,14 +162,25 @@ class MyShelves(
     /** Takes these copies off it. */
     suspend fun take(shelf: MyShelf, shelfIds: List<String>, tell: Boolean): Outcome {
         val what = Triple("take", shelf.id, shelfIds.toSet())
-        if (waits(what)) return Outcome.Busy
-        val there = shelfIds.filter { it in on(shelf) }
-        if (there.isEmpty()) return Outcome.Saved
+        val stood = drawn.value?.find { it.id == shelf.id }?.books.orEmpty()
+        val there = shelfIds.filter { it in stood }
+        if (there.isEmpty()) return if (waiting.any { it.what == what }) Outcome.Busy else Outcome.Saved
         return saving(
             Change(what) { all -> all.map { if (it.id == shelf.id) it.copy(books = it.books - there.toSet()) else it } },
             { all -> all.none { it.id == shelf.id && it.books.any(there::contains) } },
-            told = { if (tell) notes.show(if (there.size == 1) "Taken off ${shelf.name}" else "Took ${Words.counted(there.size, "book")} off ${shelf.name}") { back { put(shelf, there, tell = false) } } },
+            told = { if (tell) notes.show(if (there.size == 1) "Taken off ${shelf.name}" else "Took ${Words.counted(there.size, "book")} off ${shelf.name}") { back { putBack(shelf, there, stood) } } },
         ) { backend.takeOffShelf(shelf.id, there) }
+    }
+
+    /** Back where they stood among the others. */
+    private suspend fun putBack(shelf: MyShelf, shelfIds: List<String>, stood: List<String>): Outcome {
+        val back = put(shelf, shelfIds, tell = false)
+        if (back != Outcome.Saved) return back
+        val now = drawn.value?.find { it.id == shelf.id }?.books.orEmpty()
+        val order = now - stood.toSet() + stood.filter { it in now }
+        // They're on it again, and that's what counts.
+        if (order != now) arrange(shelf, order)
+        return back
     }
 
     /** Your order of the shelves. One made meanwhile on another device stays first. */
@@ -177,6 +188,12 @@ class MyShelves(
         Change("order" to ids) { all -> all.sortedBy { ids.indexOf(it.id) } },
         { all -> all.map { it.id }.filter { it in ids } == ids.filter { id -> all.any { it.id == id } } },
     ) { backend.orderShelves(ids) }
+
+    /** Your order of the books on it. One put there meanwhile on another device stays first. */
+    suspend fun arrange(shelf: MyShelf, shelfIds: List<String>): Outcome = saving(
+        Change(Triple("arrange", shelf.id, shelfIds)) { all -> all.map { if (it.id == shelf.id) it.copy(books = it.books.sortedBy(shelfIds::indexOf)) else it } },
+        { all -> all.find { it.id == shelf.id }?.books?.filter { it in shelfIds } == shelfIds },
+    ) { backend.orderBooks(shelf.id, shelfIds) }
 
     private fun on(shelf: MyShelf): Set<String> = drawn.value?.find { it.id == shelf.id }?.books.orEmpty().toSet()
 
@@ -203,10 +220,11 @@ class MyShelves(
         again()
     }
 
-    private fun waits(what: Any) = waiting.any { it.what == what }
+    /** The same once more. When something else was changed since, it's a change of its own. */
+    private fun again(change: Change) = waiting.any { it.what == change.what } && drawn.value?.let { change.show(it) == it } == true
 
     private suspend fun change(change: Change, work: suspend (tell: (() -> Unit) -> Unit) -> Unit): Outcome {
-        if (waits(change.what)) return Outcome.Busy
+        if (again(change)) return Outcome.Busy
         waiting += change
         draw()
         return viewModelScope.outlasting(notes) {

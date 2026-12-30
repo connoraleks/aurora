@@ -184,6 +184,16 @@ class SupabaseLibraryTest {
         assertEquals(listOf(200, 1), service.asked("DELETE /rest/v1/user_books").map { it.param("id")!!.split(",").size })
     }
 
+    @Test fun `your own order, and that of the one shelf with all of Read`() = runBlocking {
+        val backend = signedIn()
+        service.answer("rpc/reorder_library", "")
+        service.answer("rpc/reorder_read_shelf", "")
+        backend.orderLibrary(listOf("c2", "c1"))
+        backend.orderRead(listOf("c3", "c1"))
+        assertEquals("""{"p_entries":["c2","c1"]}""", service.asked("rpc/reorder_library").single().body)
+        assertEquals("""{"p_entries":["c3","c1"]}""", service.asked("rpc/reorder_read_shelf").single().body)
+    }
+
     // As a file
 
     @Test fun `your library as Goodreads reads it, letter for letter`() = runBlocking {

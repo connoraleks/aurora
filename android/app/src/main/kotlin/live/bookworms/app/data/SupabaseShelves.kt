@@ -98,6 +98,11 @@ internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend 
         Unit
     }
 
+    override suspend fun orderBooks(id: String, shelfIds: List<String>) = door.signedIn {
+        door.call("reorder_collection_books", "p_collection" to JsonPrimitive(id), "p_entries" to JsonArray(shelfIds.map(::JsonPrimitive)))
+        Unit
+    }
+
     private fun gone() = BackendError(404, BackendError.GONE, "No such shelf")
 
     private companion object {

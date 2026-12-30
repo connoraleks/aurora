@@ -81,6 +81,17 @@ class NotesTest {
         assertNull(notes.now.value)
     }
 
+    @Test fun `a note's button can be another way on`() = shown {
+        var done = 0
+        notes.show("Sorted by title, so it went back.", "Use My order") { done++ }
+        assertEquals("Use My order", notes.now.value?.button)
+        after(6_900)
+        notes.undo()
+        notes.undo()
+        assertEquals(1, done)
+        assertNull(notes.now.value)
+    }
+
     @Test fun `nothing plays when that's what you chose`() = shown {
         notes.play(FinishMoment.None, "2026-12-29")
         assertNull(notes.moment.value)

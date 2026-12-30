@@ -508,4 +508,119 @@ class BookActionsTest {
             assertEquals("t1", shown("s1").stackId)
         }
     }
+
+    // Your own order
+
+    private fun three() = opened {}.also {
+        service.books = listOf("a", "b", "c").mapIndexed { i, id -> row("Book $id", "want_to_read", id = id).copy(libraryPlace = i + 1, readPlace = 9) }
+    }
+    private fun places() = shelf.books.value!!.sortedBy { it.libraryPlace }.joinToString("") { it.id }
+
+    @Test fun `your order shows at once, and goes back when it didn't save`() {
+        three()
+        opened {
+            shelf.refresh()
+            val answer = CompletableDeferred<Unit>()
+            service.before = {
+                if (it.startsWith("orderLibrary")) {
+                    answer.await()
+                    throw broken
+                }
+            }
+            val saving = async { actions.arrange(listOf("c", "a", "b")) }
+            until { places() == "cab" }
+            assertEquals("the same once more", Outcome.Busy, actions.arrange(listOf("c", "a", "b")))
+            answer.complete(Unit)
+            assertEquals(Outcome.Failed(BookActions.DIDNT_SAVE), saving.await())
+            assertEquals("abc", places())
+        }
+    }
+
+    @Test fun `the last order stands, also when the one before it fails`() {
+        three()
+        opened {
+            shelf.refresh()
+            val answer = CompletableDeferred<Unit>()
+            service.before = {
+                if (it == "orderLibrary c,a,b") {
+                    answer.await()
+                    throw broken
+                }
+            }
+            val first = async { actions.arrange(listOf("c", "a", "b")) }
+            until { places() == "cab" }
+            val second = async { actions.arrange(listOf("c", "b", "a")) }
+            until { places() == "cba" }
+            answer.complete(Unit)
+            assertEquals(Outcome.Failed(BookActions.DIDNT_SAVE), first.await())
+            assertEquals("cba", places())
+            assertEquals(Outcome.Saved, second.await())
+            assertEquals("cba", places())
+            assertEquals(listOf(1, 2, 3), listOf("c", "b", "a").map { id -> service.books.first { it.id == id }.libraryPlace })
+        }
+    }
+
+    @Test fun `back to the order that's still being saved, it's the last that stands`() {
+        three()
+        opened {
+            shelf.refresh()
+            val answer = CompletableDeferred<Unit>()
+            service.before = { if (it.startsWith("orderLibrary")) answer.await() }
+            val moves = listOf("cab", "cba", "cab").map { order ->
+                async { actions.arrange(order.map(Char::toString)) }.also { until { places() == order } }
+            }
+            assertEquals("the same once more", Outcome.Busy, actions.arrange(listOf("c", "a", "b")))
+            answer.complete(Unit)
+            assertEquals(List(3) { Outcome.Saved }, moves.map { it.await() })
+            assertEquals("cab", places())
+            assertEquals(listOf("orderLibrary c,a,b", "orderLibrary c,b,a", "orderLibrary c,a,b"), asked("order"))
+        }
+    }
+
+    @Test fun `a lost answer is looked for before anything is said`() {
+        three()
+        opened {
+            shelf.refresh()
+            service.after = { if (it.startsWith("orderLibrary")) throw lost }
+            assertEquals(Outcome.Saved, actions.arrange(listOf("b", "a", "c")))
+            assertEquals("bac", places())
+            service.after = {}
+            fails("orderLibrary", lost)
+            assertEquals(Outcome.Failed(BookActions.OFFLINE), actions.arrange(listOf("a", "b", "c")))
+            assertEquals("bac", places())
+        }
+    }
+
+    @Test fun `all of Read has an order of its own`() {
+        three()
+        opened {
+            shelf.refresh()
+            assertEquals(Outcome.Saved, actions.arrange(listOf("c", "a", "b"), read = true))
+            assertEquals(listOf("orderRead c,a,b"), asked("order"))
+            assertEquals("abc", places())
+            assertEquals(listOf(2, 3, 1), shelf.books.value!!.map { it.readPlace })
+        }
+    }
+
+    @Test fun `a book brought to the front of Reading now is Home's main book`() {
+        val old = "2026-01-01T00:00:00+00:00"
+        service.books = listOf("a", "b", "c").mapIndexed { i, id -> row("Book $id", id = id).copy(libraryPlace = if (id == "c") 0 else i + 1, lastActiveAt = old) }
+        opened {
+            actions.arrange(listOf("c", "b", "a"))
+            assertTrue("it was first already, for one without a place comes first", shelf.books.value!!.all { it.lastActiveAt == old })
+            actions.arrange(listOf("b", "c", "a"))
+            assertEquals("b", shelf.books.value!!.reading().first().id)
+            assertEquals(old, shown("c").lastActiveAt)
+        }
+    }
+
+    @Test fun `neither one in a stack nor one you don't read is`() {
+        val old = "2026-01-01T00:00:00+00:00"
+        service.books = listOf(row("A", id = "a"), row("B", id = "b").copy(stackId = "t"), row("C", id = "c").copy(stackId = "t"), row("D", "want_to_read", id = "d"), row("E", "want_to_read", id = "e")).mapIndexed { i, it -> it.copy(libraryPlace = i + 1, lastActiveAt = old) }
+        opened {
+            actions.arrange(listOf("b", "a", "c"))
+            actions.arrange(listOf("e", "d"))
+            assertTrue(shelf.books.value!!.all { it.lastActiveAt == old })
+        }
+    }
 }

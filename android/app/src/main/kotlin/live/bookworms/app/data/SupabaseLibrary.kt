@@ -104,6 +104,14 @@ internal class SupabaseLibrary(private val door: SupabaseDoor, private val websi
         for (part in shelfIds.chunked(IN_AN_ADDRESS)) client.from("user_books").delete { filter { isIn("id", part) } }
     }
 
+    override suspend fun orderLibrary(shelfIds: List<String>) = order("reorder_library", shelfIds)
+    override suspend fun orderRead(shelfIds: List<String>) = order("reorder_read_shelf", shelfIds)
+
+    private suspend fun order(how: String, shelfIds: List<String>) = door.signedIn {
+        door.call(how, "p_entries" to texts(shelfIds))
+        Unit
+    }
+
     private fun texts(all: List<String>) = JsonArray(all.map(::JsonPrimitive))
 
     // As a file

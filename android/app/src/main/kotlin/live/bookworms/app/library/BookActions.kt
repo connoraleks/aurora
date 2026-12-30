@@ -2,6 +2,7 @@ package live.bookworms.app.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -106,12 +107,13 @@ class BookActions(
 
     /** Read before, on [day] (YYYY-MM-DD) or on one you don't remember. Also changes the day of a finished book. */
     suspend fun finishEarlier(row: ShelfRow, day: String?, words: String? = null): Outcome = change(row, "earlier") {
-        val point = if (row.status == FINISHED) null else pointBefore(row)
+        // Another day for a finished book is no news, unless there are words for it.
+        val quiet = row.status == FINISHED && words == null
+        val point = if (quiet) null else pointBefore(row)
         val finished = { it: ShelfRow -> it.on(FINISHED).copy(percent = 100.0, finishedOn = day) }
         save(row, { "Couldn't save. ${reason(it)}" }, done = { it.status == FINISHED && it.finishedOn == day }) { backend.finishEarlier(row.id, day) }.then {
             shelf.changed(row.id, finished)
-            // Another day for a finished book is no news.
-            if (row.status == FINISHED) again() else moved(row, FINISHED, point, words)
+            if (quiet) again() else moved(row, FINISHED, point, words)
             if (day == today()) celebrate(row)
         }
     }
@@ -331,6 +333,46 @@ class BookActions(
         else -> Outcome.Failed("The books $what. Try again.".unlessOffline(error))
     }
 
+    /**
+     * Your own order: [shelfIds] are all the books of a section. [read] is the one shelf with all of
+     * Read, whose order is kept apart. Every order says where all of them stand, so the last one stands.
+     */
+    suspend fun arrange(shelfIds: List<String>, read: Boolean = false): Outcome {
+        val key = "arrange $read ${shelfIds.joinToString()}"
+        val place = shelfIds.withIndex().associate { (i, id) -> id to i + 1 }
+        // One that comes back to an order still being saved, after another, is a change of its own.
+        val again = shelf.books.value.orEmpty().all { row -> place[row.id].let { it == null || it == if (read) row.readPlace else row.libraryPlace } }
+        if (key in saving && again) return Outcome.Busy
+        // What's brought to the front of Reading now is Home's main book, as at the database.
+        val before = shelf.books.value.orEmpty().filter { it.id in place }.sortedByDescending { it.updatedAt }.minByOrNull { it.libraryPlace }?.id
+        val front = shelfIds.firstOrNull()?.takeIf { !read && it != before }
+        val now = Instant.now().toString()
+        saving += key
+        return viewModelScope.outlasting(notes) {
+            val pending = shelf.show(place.keys) { row ->
+                when {
+                    read -> row.copy(readPlace = place.getValue(row.id))
+                    row.id == front && row.status == "reading" && row.stackId == null -> row.copy(libraryPlace = place.getValue(row.id), lastActiveAt = now)
+                    else -> row.copy(libraryPlace = place.getValue(row.id))
+                }
+            }
+            try {
+                inTurn(place.keys) {
+                    try {
+                        if (read) backend.orderRead(shelfIds) else backend.orderLibrary(shelfIds)
+                    } catch (e: BackendError) {
+                        val arrived = e.isUnsure && shelf.refresh() && place.all { (id, at) -> shelf.saved(id).let { it == null || at == if (read) it.readPlace else it.libraryPlace } }
+                        if (!arrived) return@inTurn Outcome.Failed(DIDNT_SAVE.unlessOffline(e))
+                    }
+                    Outcome.Saved.then { shelf.keep(pending) }
+                }
+            } finally {
+                shelf.drop(pending)
+                saving -= key
+            }
+        }
+    }
+
     /** One change to all of [rows], once the changes to each that came before are saved. */
     private suspend fun several(rows: List<ShelfRow>, shown: ((ShelfRow) -> ShelfRow)? = null, work: suspend () -> Outcome): Outcome {
         if (SEVERAL in saving) return Outcome.Busy
@@ -466,7 +508,7 @@ class BookActions(
 
     private fun takeBack(row: ShelfRow, point: JsonElement) {
         viewModelScope.launch {
-            val outcome = change(row, "undo") { save(row, { DIDNT_SAVE.unlessOffline(it) }, done = { it.status == row.status }) { backend.undo(row.id, point) } }
+            val outcome = change(row, "undo") { save(row, { DIDNT_SAVE.unlessOffline(it) }, done = { it.status == row.status && it.finishedOn == row.finishedOn }) { backend.undo(row.id, point) } }
             shelf.refresh()
             shelf.tookBack()
             if (outcome is Outcome.Failed) notes.show(outcome.words)

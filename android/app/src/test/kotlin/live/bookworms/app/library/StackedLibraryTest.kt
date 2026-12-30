@@ -10,7 +10,6 @@ import live.bookworms.app.MainNow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.MyShelf
-import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.copiesIn
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.GroupBy

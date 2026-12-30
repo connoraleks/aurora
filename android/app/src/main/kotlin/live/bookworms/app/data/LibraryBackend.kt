@@ -36,6 +36,12 @@ interface LibraryBackend {
     suspend fun setFormat(shelfIds: List<String>, format: String?)
     suspend fun removeCopies(shelfIds: List<String>)
 
+    /** Your own order of a section's books, all of them. One brought to the front of Reading now is Home's main book from then on. */
+    suspend fun orderLibrary(shelfIds: List<String>)
+
+    /** The same for the one shelf with all you've read, which has an order of its own beside that of the years. */
+    suspend fun orderRead(shelfIds: List<String>)
+
     /** Your library as a CSV that Goodreads, StoryGraph and Hardcover can import. */
     suspend fun goodreadsFile(): ByteArray
 }

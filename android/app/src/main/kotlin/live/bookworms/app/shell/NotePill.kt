@@ -54,7 +54,7 @@ private fun Pill(note: Note, undo: () -> Unit) = OnCard {
             textAlign = TextAlign.Center, style = Theme.callout.copy(fontWeight = FontWeight.Medium),
         )
         if (note.undo != null) {
-            TextButton("Undo", undo, Modifier.padding(start = 14.dp).widthIn(min = 48.dp), color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+            TextButton(note.button, undo, Modifier.padding(start = 14.dp).widthIn(min = 48.dp), color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
         }
     }
 }

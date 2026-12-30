@@ -95,6 +95,52 @@ class MyShelvesTest {
         assertEquals(listOf("Loaned"), store.holding("c").map { it.name })
     }
 
+    @Test fun `Undo puts it back in its place`() = opened { store ->
+        service.mine = listOf(MyShelf("s1", "Cozy", null, listOf("a", "b", "c")))
+        store.load()
+        store.take(store.named("Cozy"), listOf("b"), tell = true)
+        notes.undo()
+        until { store.on("Cozy") == listOf("a", "b", "c") && service.mine.single().books == listOf("a", "b", "c") }
+    }
+
+    @Test fun `a shelf's books in your order, at once, and back when it didn't save`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("orderBooks")) {
+                answer.await()
+                throw broken
+            }
+        }
+        val saving = async { store.arrange(store.named("Cozy"), listOf("b", "a")) }
+        until { store.on("Cozy") == listOf("b", "a") }
+        answer.complete(Unit)
+        assertEquals(Outcome.Failed(BookActions.DIDNT_SAVE), saving.await())
+        assertEquals(listOf("a", "b"), store.on("Cozy"))
+        service.before = {}
+        loses("orderBooks")
+        assertEquals("a lost answer is looked for", Outcome.Saved, store.arrange(store.named("Cozy"), listOf("b", "a")))
+        assertEquals(listOf("b", "a"), store.on("Cozy"))
+    }
+
+    @Test fun `back to what's still being saved, it's the last change that stands`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.before = { answer.await() }
+        val cozy = store.named("Cozy")
+        val changes = listOf<Pair<suspend () -> Outcome, List<String>>>(
+            suspend { store.arrange(cozy, listOf("b", "a")) } to listOf("b", "a"),
+            suspend { store.arrange(cozy, listOf("a", "b")) } to listOf("a", "b"),
+            suspend { store.arrange(cozy, listOf("b", "a")) } to listOf("b", "a"),
+            suspend { store.put(cozy, listOf("c"), tell = false) } to listOf("c", "b", "a"),
+            suspend { store.take(cozy, listOf("c"), tell = false) } to listOf("b", "a"),
+            suspend { store.put(cozy, listOf("c"), tell = false) } to listOf("c", "b", "a"),
+            suspend { store.take(cozy, listOf("c"), tell = false) } to listOf("b", "a"),
+        ).map { (change, then) -> async { change() }.also { until { store.on("Cozy") == then } } }
+        assertEquals("the same once more", Outcome.Busy, store.take(cozy, listOf("c"), tell = false))
+        answer.complete(Unit)
+        assertEquals(List(7) { Outcome.Saved }, changes.map { it.await() })
+        assertEquals(listOf("b", "a"), service.mine.first().books)
+    }
+
     @Test fun `those that stand there already ask nothing`() = opened { store ->
         assertEquals(Outcome.Saved, store.put(store.named("Cozy"), listOf("b", "a"), tell = true))
         assertEquals("Already on Cozy", notes.now.value?.text)
