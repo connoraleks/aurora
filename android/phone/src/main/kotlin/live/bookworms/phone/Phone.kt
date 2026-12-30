@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -75,19 +76,24 @@ class Phone {
 
     /** Finds it further down the page, or up, when it isn't on the screen. It looks that way [first]. */
     fun reaches(what: BySelector, first: Direction = Direction.DOWN): UiObject2 {
-        val end = SystemClock.uptimeMillis() + 60_000
+        val start = SystemClock.uptimeMillis()
+        val end = start + 60_000
         var way = first
         var swipes = 0
         // Each way it looks further than the last time, so it comes to both ends of a long page.
         var left = 5
         // On a slow machine four swipes took a minute, so it isn't over before it looked both ways.
-        while (SystemClock.uptimeMillis() < end || swipes in 1..<BOTH_WAYS) {
+        // Where nothing scrolls anymore it never swipes that often, so that has an end too.
+        while (SystemClock.uptimeMillis().let { it < end || swipes in 1..<BOTH_WAYS && it < end + 120_000 }) {
             device.findObject(what)?.let { return it }
+            // What was just opened can still be on its way, and a swipe would carry it past.
+            if (SystemClock.uptimeMillis() < start + 1_500) {
+                SystemClock.sleep(150)
+                continue
+            }
             try {
-                device.findObject(By.pkg(APP).scrollable(true))?.let { page ->
-                    // Away from the edges: a finger that starts at the bottom one leaves the app.
-                    page.setGestureMarginPercentage(0.2f)
-                    page.swipe(if (way == Direction.DOWN) Direction.UP else Direction.DOWN, 0.9f)
+                val moved = if (way == Direction.UP) back() else down()
+                if (moved) {
                     Log.i("phone", "Swipe ${++swipes}, ${way.name.lowercase()} for $what")
                     // Whether the page moved isn't always told, so it turns around after a few.
                     if (--left == 0) {
@@ -101,6 +107,27 @@ class Phone {
             SystemClock.sleep(300)
         }
         throw AssertionError("never reached $what in $swipes swipes")
+    }
+
+    /** A finger takes the page further down. False when nothing there scrolls. */
+    private fun down(): Boolean {
+        val page = device.findObject(By.pkg(APP).scrollable(true)) ?: return false
+        // Away from the edges: a finger that starts at the bottom one leaves the app.
+        page.setGestureMarginPercentage(0.2f)
+        page.swipe(Direction.UP, 0.9f)
+        return true
+    }
+
+    /** Back up as TalkBack does it: a finger that comes to the top of a sheet pulls it closed. */
+    private fun back(): Boolean {
+        fun page(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? = when {
+            node == null -> null
+            node.isScrollable -> node
+            else -> (0 until node.childCount).firstNotNullOfOrNull { page(node.getChild(it)) }
+        }
+        val page = page(instrumentation.uiAutomation.rootInActiveWindow) ?: return false
+        page.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+        return true
     }
 
     fun wide(what: BySelector): Int {
