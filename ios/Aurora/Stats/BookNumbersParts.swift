@@ -75,6 +75,8 @@ struct NumbersFactRow: View {
                 }
             }
         }
+        // Room from the lines around it once a long title wraps; one line is as tall as before.
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
