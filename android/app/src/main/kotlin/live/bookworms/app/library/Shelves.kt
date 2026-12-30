@@ -74,6 +74,7 @@ import live.bookworms.rules.Words
 /** Where a tap on a shelf leads. */
 internal class ShelfDoors(
     val open: (bookId: String) -> Unit, val stack: (StackRef) -> Unit = {}, /** One while you're picking. */ val pick: (shelfIds: Set<String>) -> Unit = {}, val fold: (key: String) -> Unit = {},
+    /** What your keepsakes do. */ val keepsakes: KeepsakeMoves? = null,
     /** What puts a book somewhere else on this shelf, where that can be done. */ val place: (SectionView, ShelfRow) -> Choice? = { _, _ -> null },
 )
 
@@ -97,16 +98,17 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
             Layout.Covers -> {
                 val rows = shelf.coverRows(room.columns)
                 val under = room.wordsTall(shelf)
-                itemsIndexed(shelf.on, { _, it -> key(it) }, contentType = { _, it -> if (it is Placed.One) "book" else "stack" }) { i, it ->
+                itemsIndexed(shelf.stands, { _, it -> "${shelf.key} ${it.key}" }, contentType = { _, it -> it.kind }) { i, it ->
                     OnShelf(rows, i, room, under) {
                         when (it) {
-                            is Placed.One -> Tile(it.standing, picked?.contains(it.standing.row.id), room.face, under, Modifier.spot(Spot.On(shelf, it), isCover = true), doors.place(shelf, it.standing.row)) { tap(it.standing) }
-                            is Placed.Stacked -> StackTile(it.stack, picked?.let(it.stack::picked), room.face, under, Modifier.spot(Spot.On(shelf, it), isCover = true)) { enter(it.stack) }
+                            is Stands.Book -> when (val on = it.placed) {
+                                is Placed.One -> Tile(on.standing, picked?.contains(on.standing.row.id), room.face, under, Modifier.spot(Spot.On(shelf, on), isCover = true), doors.place(shelf, on.standing.row)) { tap(on.standing) }
+                                is Placed.Stacked -> StackTile(on.stack, picked?.let(on.stack::picked), room.face, under, Modifier.spot(Spot.On(shelf, on), isCover = true)) { enter(on.stack) }
+                            }
+                            is Stands.Missing -> Box(Modifier.spot(Spot.On(shelf, stands = it), isCover = true)) { MissingTile(it.book, moves, enabled = !picking, room.face, room.back, under) }
+                            is Stands.Keep -> KeepsakeTile(it.keepsake, room, rows[i / room.columns], Modifier.spot(Spot.On(shelf, stands = it), tall = room.tall(rows[i / room.columns])), doors.keepsakes.takeIf { !picking })
                         }
                     }
-                }
-                itemsIndexed(shelf.missing, { _, it -> "${shelf.key} missing ${it.id}" }, contentType = { _, _ -> "missing" }) { i, it ->
-                    OnShelf(rows, shelf.on.size + i, room, under) { Box(Modifier.spot(Spot.On(shelf))) { MissingTile(it, moves, enabled = !picking, room.face, room.back, under) } }
                 }
             }
             Layout.List -> {
@@ -126,6 +128,13 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
         }
         items(shelf.elsewhere, { "${shelf.key} elsewhere ${it.ref}" }, { GridItemSpan(maxLineSpan) }, { "elsewhere" }) { Box(Modifier.spot(Spot.On(shelf))) { ElsewhereRow(it.words, enabled = !picking) { doors.stack(it.ref) } } }
     }
+}
+
+/** Things of one kind take each other's place as the page moves. */
+private val Stands.kind: String get() = when (this) {
+    is Stands.Book -> if (placed is Placed.One) "book" else "stack"
+    is Stands.Missing -> "missing"
+    is Stands.Keep -> "keepsake"
 }
 
 internal val Placed.key: String get() = when (this) {

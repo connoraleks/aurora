@@ -8,18 +8,22 @@ import kotlinx.coroutines.withTimeoutOrNull
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.Dragging
 import live.bookworms.rules.InsideOrder
+import live.bookworms.rules.Keepsake
+import live.bookworms.rules.KeepsakeSpot
+import live.bookworms.rules.Keepsakes
 import live.bookworms.rules.Landing
 import live.bookworms.rules.LibraryArrangement
 import live.bookworms.rules.OrderOffer
 import live.bookworms.rules.OwnShelves
 import live.bookworms.rules.SectionMove
+import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.Stacks
 
 /** What a carried book can be over. */
 internal sealed interface Spot {
-    /** A section: what's [placed] there, or its name and what else is on it. */
-    data class On(val section: SectionView, val placed: Placed? = null) : Spot
+    /** A section: what's [placed] there, or its name and what else is on it. [stands] is any of it, also a keepsake and an empty place. */
+    data class On(val section: SectionView, val placed: Placed? = null, val stands: Stands? = placed?.let(Stands::Book)) : Spot
 
     /** The name of one of your shelves, at the top while a book is carried. */
     data class Pill(val id: String, val name: String) : Spot
@@ -28,7 +32,7 @@ internal sealed interface Spot {
     data object Out : Spot
 }
 
-/** What letting a book go does. */
+/** What letting a book or a keepsake go does. */
 internal sealed interface Drop {
     data class Beside(val section: SectionView, val target: String, val after: Boolean) : Drop
     data class Together(val target: ShelfRow) : Drop
@@ -42,6 +46,9 @@ internal sealed interface Drop {
     /** Nothing moves, because the books aren't in your order. The note says [why], and offers the order where they are, with the book where it was let go if it [places] it. */
     data class Back(val section: SectionView, val target: String, val after: Boolean, val why: String, val button: String, val arrangement: LibraryArrangement?, val places: Boolean) : Drop
     data object Out : Drop
+
+    /** A keepsake, [beside] what's there or at the end of the section. */
+    data class Stand(val section: SectionView, val keepsake: Keepsake, val spot: KeepsakeSpot, val beside: Stands?, val after: Boolean) : Drop
 }
 
 /** The shelf of yours a section of the Library shows. */
@@ -92,6 +99,16 @@ private fun LibraryView.goesBack(section: SectionView, target: String, after: Bo
     return Drop.Back(section, target, after, offer.why, offer.button, offer.arrangement, offer.places)
 }
 
+/** The same for a keepsake: to one side of what stands [beside] it, or at the end of the [section]. */
+internal fun LibraryView.stand(keepsake: Keepsake, look: ShelfLook, section: SectionView, beside: Stands?, after: Boolean): Drop.Stand? {
+    if (picked != null || section !in holding) return null
+    val tiles = section.stands
+    val index = tiles.indexOfFirst { it.key == beside?.key }
+    val at = if (index < 0) tiles.size else if (after) index + 1 else index
+    return Keepsakes.placed(look.keepsakes, look.spots, keepsake, section.key, tiles.map { if (it is Stands.Keep) Keepsakes.Tile.Keep(it.keepsake) else Keepsakes.Tile.Book(it.ids.first()) }, at)
+        ?.let { Drop.Stand(section, keepsake, it, tiles.getOrNull(index), after) }
+}
+
 /** The same on a stack's own page, where they only change places or leave. */
 internal fun stackDrop(section: SectionView, carried: ShelfRow, spot: Spot, x: Double, y: Double, inList: Boolean): Drop? {
     if (spot == Spot.Out) return Drop.Out
@@ -119,6 +136,7 @@ class Drops internal constructor(private val library: LibraryModel, private val 
             is Drop.OnShelf -> return mine.all.value?.find { it.id == drop.id }?.let { mine.put(it, listOf(row.id), tell = true) } ?: Outcome.Failed(MyShelves.GONE)
             is Drop.Back -> explain(drop, row.id)
             Drop.Out -> return stacks.takeOut(listOf(row))
+            is Drop.Stand -> {}
         }
         return Outcome.Saved
     }

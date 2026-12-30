@@ -10,6 +10,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.auth.TestKeys
+import live.bookworms.rules.Keepsake
+import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Series
 import live.bookworms.rules.ShelfBack
@@ -28,6 +30,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.ZoneId
 
 /** What the app asks and saves about your whole library, compared with what the iPhone app sends. */
 @RunWith(RobolectricTestRunner::class)
@@ -95,16 +98,42 @@ class SupabaseLibraryTest {
 
     @Test fun `your look, and the one everybody starts with`() = runBlocking {
         val backend = signedIn()
-        service.answer("/user_settings", """[{"bookcase_shelf":"oak","bookcase_back":"wood","bookcase_edge":"names","bookcase_keepsakes":["quill"],"bookcase_keepsake_spots":{"quill":{"section":"2026","gap":2}}}]""")
-        assertEquals(ShelfLook(ShelfStyle.Oak, ShelfBack.Wood, ShelfEdge.Names), backend.shelfLook())
+        service.answer("/user_achievements", """[{"key":"on_a_roll"},{"key":"critic"},{"key":"a_newer_stamp"}]""")
+        service.answer("/user_settings", """[{"bookcase_shelf":"oak","bookcase_back":"wood","bookcase_edge":"names","bookcase_keepsakes":["quill","plant","cat"],"bookcase_keepsake_spots":{"quill":{"section":"2026"},"plant":{"section":"want","before":"C1","order":1.5}}}]""")
+        val look = ShelfLook(ShelfStyle.Oak, ShelfBack.Wood, ShelfEdge.Names, listOf(Keepsake.Plant), mapOf(Keepsake.Plant to KeepsakeSpot("want", "c1", 1.5)))
+        assertEquals("a keepsake stands while you have its stamp", Bookcase(look, listOf(Keepsake.Plant, Keepsake.Inkwell)), backend.bookcase())
         assertEquals("eq.$ME", one("/user_settings").param("user_id"))
+        assertEquals("eq.$ME", one("/user_achievements").param("user_id"))
+        service.answer("/user_achievements", "[]")
         service.answer("/user_settings", "[]")
-        assertEquals(ShelfLook(), backend.shelfLook())
-        service.answer("/user_settings", """[{"bookcase_shelf":"marble","bookcase_back":null,"bookcase_edge":3}]""")
-        assertEquals("what this version doesn't know", ShelfLook(), backend.shelfLook())
+        assertEquals(Bookcase(ShelfLook(), emptyList()), backend.bookcase())
+        service.answer("/user_settings", """[{"bookcase_shelf":"marble","bookcase_back":null,"bookcase_edge":3,"bookcase_keepsakes":null,"bookcase_keepsake_spots":7}]""")
+        assertEquals("what this version doesn't know", ShelfLook(), backend.bookcase().look)
     }
 
-    @Test fun `a style is saved alone, and a look without your keepsakes`() = runBlocking {
+    @Test fun `your stamps are counted before they're read, so one you just earned is there`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/rpc/sync_achievements", "[]")
+        service.answer("/user_achievements", """[{"key":"on_a_roll"}]""")
+        service.answer("/user_settings", "[]")
+        assertEquals(listOf(Keepsake.Plant), backend.bookcase().earned)
+        val asked = service.asked("/rest/v1/").map { it.path.substringAfterLast("/") }
+        assertTrue("$asked", asked.indexOf("sync_achievements") in 0..<asked.indexOf("user_achievements"))
+        assertEquals(json("""{"p_tz":"${ZoneId.systemDefault().id}"}"""), json(one("/rpc/sync_achievements").body))
+    }
+
+    @Test fun `when they can't be counted, those you had are there`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/user_achievements", """[{"key":"on_a_roll"}]""")
+        service.answer("/user_settings", "[]")
+        service.answer("/rpc/sync_achievements", """{"message":"No"}""", 500)
+        assertEquals(listOf(Keepsake.Plant), backend.bookcase().earned)
+        service.silentOn = "/rpc/sync_achievements"
+        service.answer("/rpc/sync_achievements", "[]")
+        assertEquals("nor when they take forever", listOf(Keepsake.Plant), withTimeout(20_000) { backend.bookcase().earned })
+    }
+
+    @Test fun `a style is saved alone, and keepsakes with a look only when you set them out`() = runBlocking {
         val backend = signedIn()
         service.answer("POST /rest/v1/user_settings", "", 201)
         backend.saveShelfStyle(ShelfStyle.Glass)
@@ -112,9 +141,53 @@ class SupabaseLibraryTest {
         assertEquals("user_id", style.param("on_conflict"))
         assertEquals(json("""{"user_id":"$ME","bookcase_shelf":"glass"}"""), json(style.body).let { (it as? JsonArray)?.single() ?: it })
         service.answer("POST /rest/v1/user_settings", "", 201)
-        backend.saveShelfLook(ShelfLook(ShelfStyle.Oak, ShelfBack.Color, ShelfEdge.Thin))
-        val look = service.asked("POST /rest/v1/user_settings").last()
-        assertEquals(json("""{"user_id":"$ME","bookcase_shelf":"oak","bookcase_back":"color","bookcase_edge":"thin"}"""), json(look.body).let { (it as? JsonArray)?.single() ?: it })
+        val look = ShelfLook(ShelfStyle.Oak, ShelfBack.Color, ShelfEdge.Thin, listOf(Keepsake.Cat, Keepsake.Plant), mapOf(Keepsake.Cat to KeepsakeSpot("want")))
+        assertNull(backend.saveShelfLook(look, null))
+        assertEquals(json("""{"user_id":"$ME","bookcase_shelf":"oak","bookcase_back":"color","bookcase_edge":"thin"}"""), written())
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        service.answer("GET /rest/v1/user_settings", """[{"bookcase_keepsakes":["plant"]}]""")
+        assertEquals(listOf(Keepsake.Cat, Keepsake.Plant), backend.saveShelfLook(look, listOf(Keepsake.Plant)))
+        assertEquals("where they stand is saved as you move them", json("""{"user_id":"$ME","bookcase_shelf":"oak","bookcase_back":"color","bookcase_edge":"thin","bookcase_keepsakes":["cat","plant"]}"""), written())
+    }
+
+    @Test fun `setting keepsakes out leaves what was set out elsewhere meanwhile`() = runBlocking {
+        val backend = signedIn()
+        service.answer("GET /rest/v1/user_settings", """[{"bookcase_keepsakes":["quill","mug"]}]""")
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        val look = ShelfLook(ShelfStyle.Oak, keepsakes = listOf(Keepsake.Cat, Keepsake.Plant))
+        assertEquals("the plant was put away elsewhere", listOf(Keepsake.Cat, Keepsake.Mug), backend.saveShelfLook(look, listOf(Keepsake.Plant)))
+        assertEquals("eq.$ME", one("GET /rest/v1/user_settings").param("user_id"))
+        assertEquals(json("""["cat","quill","mug"]"""), written().jsonObject["bookcase_keepsakes"])
+    }
+
+    private fun written() = json(service.asked("POST /rest/v1/user_settings").last().body).let { (it as? JsonArray)?.single() ?: it }
+
+    @Test fun `a keepsake is moved, and the others stay where they are`() = runBlocking {
+        val backend = signedIn()
+        service.answer("GET /rest/v1/user_settings", """[{"bookcase_keepsake_spots":{"quill":{"section":"2026"},"plant":{"section":"want"},"cat":{"section":"reading","order":2}}}]""")
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        backend.moveKeepsake(Keepsake.Plant, KeepsakeSpot("did_not_finish", "c1", -1.0))
+        assertEquals("eq.$ME", one("GET /rest/v1/user_settings").param("user_id"))
+        assertEquals(json("""{"user_id":"$ME","bookcase_keepsake_spots":{"quill":{"section":"2026"},"plant":{"section":"did_not_finish","before":"c1","order":-1.0},"cat":{"section":"reading","order":2}}}"""), written())
+        service.answer("GET /rest/v1/user_settings", """[{"bookcase_keepsake_spots":{"plant":{"section":"want"}}}]""")
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        backend.moveKeepsake(Keepsake.Plant, null)
+        assertEquals("it finds its own shelf again", json("""{"user_id":"$ME","bookcase_keepsake_spots":{}}"""), written())
+        service.answer("GET /rest/v1/user_settings", "[]")
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        backend.moveKeepsake(Keepsake.Cat, KeepsakeSpot("want"))
+        assertEquals("nothing saved yet", json("""{"user_id":"$ME","bookcase_keepsake_spots":{"cat":{"section":"want"}}}"""), written())
+    }
+
+    @Test fun `a keepsake is put away, and the others stay out`() = runBlocking {
+        val backend = signedIn()
+        service.answer("GET /rest/v1/user_settings", """[{"bookcase_keepsakes":["cat","quill","plant"]}]""")
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        backend.putAway(Keepsake.Cat)
+        assertEquals(json("""{"user_id":"$ME","bookcase_keepsakes":["quill","plant"]}"""), written())
+        service.answer("GET /rest/v1/user_settings", """[{"bookcase_keepsakes":["quill","plant"]}]""")
+        backend.putAway(Keepsake.Cat)
+        assertEquals("it was already", 1, service.asked("POST /rest/v1/user_settings").size)
     }
 
     // Series

@@ -1,0 +1,11 @@
+{"from": "src/domain/shelf-look.ts", "cases": [
+  {"in":{"sections":[],"out":["tome","cat","plant","mug","candle","globe","inkwell"],"spots":{}},"out":[]},
+  {"in":{"sections":["reading","finished-2026","want"],"out":[],"spots":{}},"out":[[],[],[]]},
+  {"in":{"sections":["reading","finished-2026","want"],"out":["tome","cat","plant","mug","candle","globe","inkwell"],"spots":{}},"out":[["tome","mug","inkwell"],["cat","candle"],["plant","globe"]]},
+  {"in":{"sections":["reading"],"out":["tome","cat","plant","mug","candle","globe","inkwell"],"spots":{}},"out":[["tome","cat","plant","mug","candle","globe","inkwell"]]},
+  {"in":{"sections":["reading","finished-2026","want"],"out":["plant","bookends","mug","bookend_left"],"spots":{}},"out":[["plant"],["bookend_left","bookends"],["mug"]]},
+  {"in":{"sections":["reading","finished-2026","want"],"out":["bookend_left"],"spots":{}},"out":[["bookend_left"],[],[]]},
+  {"in":{"sections":["reading","finished-2026","want"],"out":["plant","bookends","mug","bookend_left"],"spots":{"bookend_left":{"section":"want"},"mug":{"section":"reading","before":"a"}}},"out":[["plant","mug"],["bookends"],["bookend_left"]]},
+  {"in":{"sections":["reading","finished-2026","want"],"out":["tome","cat","plant","mug","candle","globe","inkwell"],"spots":{"tome":{"section":"want","order":4},"cat":{"section":"want","order":1.5},"plant":{"section":"series-gone","before":"a","order":-3}}},"out":[["mug","inkwell"],["candle"],["cat","plant","tome","globe"]]},
+  {"in":{"sections":["reading","want"],"out":["plant","cat","mug"],"spots":{"plant":{"section":"want","order":1},"cat":{"section":"want","order":1},"mug":{"section":"want","order":1}}},"out":[[],["plant","cat","mug"]]}
+]}

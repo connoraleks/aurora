@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 import live.bookworms.app.R
 import live.bookworms.app.design.Choice
 import live.bookworms.app.design.CoverShape
@@ -52,6 +54,9 @@ import live.bookworms.app.search.yours
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.Tab.Search
 import live.bookworms.rules.BookKind
+import live.bookworms.rules.Keepsake
+import live.bookworms.rules.KeepsakeSpot
+import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.SpinePalette
 import live.bookworms.rules.StackRef
 
@@ -74,7 +79,9 @@ fun LibraryScreen(
     val list = rememberLazyListState()
     val seen = remember { toTop }
     LaunchedEffect(toTop) { if (toTop != seen) if (discovering) list.animateScrollToItem(0) else grid.animateScrollToItem(0) }
-    val view by library.view.collectAsStateWithLifecycle()
+    val books by library.view.collectAsStateWithLifecycle()
+    val look by looks.look.collectAsStateWithLifecycle()
+    val view = remember(books, look) { books?.withKeepsakes(look) }
     val picking = view?.picked != null
     LaunchedEffect(discovering) { if (discovering) library.done() }
     // Which shelf of yours "Add books" is open for.
@@ -92,6 +99,28 @@ fun LibraryScreen(
     BackHandler(picking, library::done)
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val moves = missingMoves(adding, open) { problem = it }
+    var building by rememberSaveable { mutableStateOf(false) }
+    var upClose by rememberSaveable { mutableStateOf<Keepsake?>(null) }
+    val scope = rememberCoroutineScope()
+    fun run(told: String? = null, change: suspend () -> Outcome) {
+        scope.launch {
+            when (val outcome = change()) {
+                is Outcome.Failed -> problem = outcome.words
+                Outcome.Saved -> told?.let(mine.notes::show)
+                Outcome.Busy -> {}
+            }
+        }
+    }
+    val keepsakes = remember(view, look) {
+        view?.let {
+            KeepsakeMoves(
+                look, it, open = { keepsake -> upClose = keepsake },
+                move = { keepsake, to -> run(if (to == null) "${keepsake.label} finds its own shelf now" else "${keepsake.label} moved to ${to.title}") { looks.move(keepsake, to?.let { shelf -> KeepsakeSpot(shelf.key) }) } },
+                putAway = { keepsake -> run("${keepsake.label} put away") { looks.putAway(keepsake) } },
+                customize = { building = true },
+            )
+        }
+    }
     val loads by model.loads.collectAsStateWithLifecycle()
     val by = view?.arrangement?.by
     LaunchedEffect(loads, by) { library.findMissing() }
@@ -113,7 +142,7 @@ fun LibraryScreen(
             val width = maxWidth - start - end
             val shelves = shelfRoom(width, palettes)
             KeepsTheTop(grid, view, shelves)
-            DragArea(grid, carrying(model, view, drops)) { LazyVerticalGrid(
+            DragArea(grid, carrying(model, view, look, drops) { run { looks.move(it.keepsake, it.spot) } }) { LazyVerticalGrid(
                 GridCells.Fixed(coverColumns(width)), Modifier.fillMaxSize().imePadding(), grid,
                 contentPadding = PaddingValues(start, room.calculateTopPadding() + 20.dp, end, room.calculateBottomPadding() + 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(coverGap(width)),
@@ -138,7 +167,7 @@ fun LibraryScreen(
                         now.shelf?.let { shelf -> line("about") { Box(Modifier.padding(top = 10.dp, bottom = 10.dp)) { shelf.description?.let { Hint(it) } } } }
                         if (now.sections.isEmpty() && (now.narrowed || now.shelf != null)) line("nothing") { NothingMatches(now, find) }
                         now.genreNote?.let { words -> line("genres") { Hint(words, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) } }
-                        shelves(now, shelves, moves, ShelfDoors(open, { stack(it, now.kind) }, library::pick, library::fold) { section, row ->
+                        shelves(now, shelves, moves, ShelfDoors(open, { stack(it, now.kind) }, library::pick, library::fold, keepsakes) { section, row ->
                             if (drops != null && section.on.size > 1 && now.arranges(section)) Choice("Move in My order…", R.drawable.sort) { placing = Placing(section.key, row.id) } else null
                         })
                         if (now.shelf != null && !now.narrowed && !picking) {
@@ -151,13 +180,15 @@ fun LibraryScreen(
         }
     }
     val now = view
-    var building by rememberSaveable { mutableStateOf(false) }
     if (options && now != null) {
         LibraryOptions(now, library, looks, bookcase = {
             options = false
             building = true
         }) { options = false }
     }
+    val earned by looks.earned.collectAsStateWithLifecycle()
+    // It may have been put away somewhere else, which is known once your account has answered.
+    upClose?.let { if (keepsakes != null) KeepsakeCard(it, look, keepsakes, away = earned != null && it !in look.keepsakes) { upClose = null } }
     if (building) BookcaseLook(looks, mine.notes) { building = false }
     if (now != null) ShelfTasks(task, now, library, mine) { task = null }
     placing?.let { (key, id) ->
@@ -174,13 +205,14 @@ fun LibraryScreen(
     problem?.let { Problem(it) { problem = null } }
 }
 
-/** Your books can be carried, but not while you're picking several. */
+/** Your books and keepsakes can be carried, but not while you're picking several. */
 @Composable
-private fun carrying(shelf: ShelfModel, view: LibraryView?, drops: Drops?): Carrying? {
+private fun carrying(shelf: ShelfModel, view: LibraryView?, look: ShelfLook, drops: Drops?, set: (Drop.Stand) -> Unit): Carrying? {
     val menu = LocalBookMenu.current
     if (view == null || view.picked != null || drops == null || menu == null) return null
     return Carrying(
         view.layout == Layout.List, view.shelves.filter { it.id != view.shelf?.id },
+        stand = { keepsake, section, beside, after -> view.stand(keepsake, look, section, beside, after) }, set = set,
         decide = { row, spot, x, y -> shelf.row(row.id)?.let { view.drop(it, spot, x, y, LocalDate.now().toString()) } },
         let = { drop, row -> menu.does { drops.run(drop, row, menu::finishOn) } },
     )

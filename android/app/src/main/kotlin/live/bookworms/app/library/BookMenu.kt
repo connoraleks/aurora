@@ -206,14 +206,20 @@ internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, place: Choice? 
 internal fun HeldStack(stackId: String?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Held(stackId, { choices(it) }, modifier, content)
 
 @Composable
-private fun <T> Held(what: T?, choices: BookMenu.(T) -> List<Choice>, modifier: Modifier, content: @Composable (Hold?) -> Unit) = Box(modifier) {
+private fun <T> Held(what: T?, choices: BookMenu.(T) -> List<Choice>, modifier: Modifier, content: @Composable (Hold?) -> Unit) {
     val menu = LocalBookMenu.current
+    HeldFor(if (what == null || menu == null) null else ({ menu.choices(what) }), modifier, content)
+}
+
+/** The same for anything with [choices] of its own. */
+@Composable
+internal fun HeldFor(choices: (() -> List<Choice>)?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Box(modifier) {
     var open by remember { mutableStateOf(false) }
     // The finger that held it moved on with it.
     val carrying = LocalBookDrag.current?.carried != null
     LaunchedEffect(carrying) { if (carrying) open = false }
-    content(if (what == null || menu == null) null else Hold("More options") { open = true })
-    if (what != null && menu != null) ChoiceMenu(open && !carrying, { open = false }, menu.choices(what))
+    content(if (choices == null) null else Hold("More options") { open = true })
+    if (choices != null) ChoiceMenu(open && !carrying, { open = false }, choices())
 }
 
 /** The same menu for who doesn't know about holding. */

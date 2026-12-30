@@ -256,7 +256,7 @@ private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () ->
         }
         TitledCard("Add another way") {
             Column {
-                ActionRow(R.drawable.download, "Import from Goodreads and more", "StoryGraph, Hardcover, Audible", import)
+                ActionRow(R.drawable.download, "Import from Goodreads and more", "StoryGraph, Hardcover, Audible", onClick = import)
                 RowDivider()
                 ActionRow(R.drawable.edit, "Add a book by hand", onClick = byHand)
             }

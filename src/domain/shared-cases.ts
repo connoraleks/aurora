@@ -10,6 +10,7 @@ import { formatStars } from "./reviews";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { BOOK_CASES } from "./shared-cases-book";
 import { FIND_CASES } from "./shared-cases-find";
+import { KEEPSAKE_CASES } from "./shared-cases-keepsakes";
 import { LIBRARY_CASES } from "./shared-cases-library";
 import { LOOK_CASES } from "./shared-cases-looks";
 import { bookShelfLabel } from "./shelf-label";
@@ -290,4 +291,5 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...FIND_CASES,
   ...LIBRARY_CASES,
   ...LOOK_CASES,
+  ...KEEPSAKE_CASES,
 };

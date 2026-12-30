@@ -2,6 +2,8 @@ package live.bookworms.app.data
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import live.bookworms.rules.Keepsake
+import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
@@ -40,13 +42,22 @@ interface LibraryBackend {
     suspend fun spineColors(): SpineAnswer
 
     /** How your bookcase is built. It's the one everybody starts with until you choose. */
-    suspend fun shelfLook(): ShelfLook
+    suspend fun bookcase(): Bookcase
 
     /** Stands your books on other boards. The rest of your look and your keepsakes stay as they are. */
     suspend fun saveShelfStyle(style: ShelfStyle)
 
-    /** Your keepsakes stay as they are. */
-    suspend fun saveShelfLook(look: ShelfLook)
+    /**
+     * Which keepsakes are out stays as it is unless you changed them from [before], and where they stand
+     * always does. Answers with those that are out now, because others may have been set out meanwhile.
+     */
+    suspend fun saveShelfLook(look: ShelfLook, before: List<Keepsake>?): List<Keepsake>?
+
+    /** Stands a keepsake somewhere else, or lets it find its own shelf again. The others stay where they are. */
+    suspend fun moveKeepsake(keepsake: Keepsake, spot: KeepsakeSpot?)
+
+    /** The others stay out. */
+    suspend fun putAway(keepsake: Keepsake)
 
     /** Read is read before, on a day you don't remember. Fails when nothing moved at all. */
     suspend fun moveBooks(shelfIds: List<String>, status: String): Moves
@@ -63,3 +74,6 @@ interface LibraryBackend {
     /** Your library as a CSV that Goodreads, StoryGraph and Hardcover can import. */
     suspend fun goodreadsFile(): ByteArray
 }
+
+/** How your bookcase is built, with only the keepsakes whose stamp you have, and all that are [earned]. */
+data class Bookcase(val look: ShelfLook, val earned: List<Keepsake>)

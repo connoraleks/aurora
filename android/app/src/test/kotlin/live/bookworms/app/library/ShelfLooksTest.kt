@@ -5,11 +5,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesIn
+import live.bookworms.rules.Keepsake
+import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.ShelfBack
 import live.bookworms.rules.ShelfEdge
 import live.bookworms.rules.ShelfLook
@@ -110,7 +114,7 @@ class ShelfLooksTest {
     @Test fun `an answer from before you picked doesn't undo it`() = runBlocking {
         val looks = opened()
         val answered = CompletableDeferred<Unit>()
-        service.after = { if (it == "shelfLook") answered.await() }
+        service.after = { if (it == "bookcase") answered.await() }
         val asking = async { looks.load() }
         yield()
         looks.pick(ShelfStyle.Oak)
@@ -134,5 +138,149 @@ class ShelfLooksTest {
         assertEquals(Outcome.Saved, saving.await())
         assertEquals(walnut, looks.look.value)
         assertEquals(walnut, service.built)
+    }
+
+    // Keepsakes
+
+    private val plant = Keepsake.Plant
+    private val cat = Keepsake.Cat
+    private val out = ShelfLook(ShelfStyle.Oak, keepsakes = listOf(cat, plant, Keepsake.Mug), spots = mapOf(cat to KeepsakeSpot("want")))
+    private val spot = KeepsakeSpot("reading", "c1", 0.5)
+    private suspend fun set() = opened().apply {
+        service.built = out
+        service.earned = listOf(plant, cat, Keepsake.Mug)
+        load()
+    }
+
+    @Test fun `your keepsakes, and last time's before it answers`() = runBlocking {
+        val first = opened()
+        assertNull("until they're known", first.earned.value)
+        service.built = out.moving(plant, spot)
+        service.earned = listOf(plant, cat)
+        first.load()
+        assertEquals(service.built, first.look.value)
+        assertEquals(listOf(plant, cat), first.earned.value)
+        service.before = { throw BackendError(null, "offline", "") }
+        val next = opened()
+        assertEquals(service.built, next.look.value)
+        assertNull(next.earned.value)
+    }
+
+    @Test fun `a look kept before there were keepsakes still opens`() = runBlocking {
+        copies.write(ME, "shelf-look", ListSerializer(String.serializer()), listOf("oak", "wood", "thin"))
+        assertEquals(ShelfLook(ShelfStyle.Oak, ShelfBack.Wood, ShelfEdge.Thin), opened().look.value)
+    }
+
+    @Test fun `one you move stands there at once`() = runBlocking {
+        val looks = set()
+        val answered = CompletableDeferred<Unit>()
+        service.before = { answered.await() }
+        val moving = async { looks.move(plant, spot) }
+        yield()
+        assertEquals(out.moving(plant, spot), looks.look.value)
+        answered.complete(Unit)
+        assertEquals(Outcome.Saved, moving.await())
+        assertEquals(out.moving(plant, spot), looks.look.value)
+        assertEquals(looks.look.value, service.built)
+        assertEquals("kept for the next time", looks.look.value, opened().look.value)
+    }
+
+    @Test fun `one that can't be moved goes back, and so does one that can't be put away`() = runBlocking {
+        val looks = set()
+        service.before = { if (!it.startsWith("bookcase")) throw BackendError(500, "x", "No") }
+        assertEquals("Couldn't move the plant. Try again.", (looks.move(plant, spot) as Outcome.Failed).words)
+        assertEquals("Couldn't move the cat. Try again.", (looks.move(cat, null) as Outcome.Failed).words)
+        assertEquals("Couldn't put the cat away. Try again.", (looks.putAway(cat) as Outcome.Failed).words)
+        assertEquals("the cat is the first again", out, looks.look.value)
+    }
+
+    @Test fun `when only the answer was lost, the account is asked`() = runBlocking {
+        val looks = set()
+        service.after = { if (it != "bookcase") throw BackendError(null, "lost", "") }
+        assertEquals(Outcome.Saved, looks.move(plant, spot))
+        assertEquals(Outcome.Saved, looks.putAway(cat))
+        assertEquals(out.moving(plant, spot).copy(keepsakes = listOf(plant, Keepsake.Mug)), looks.look.value)
+        service.before = { if (it != "bookcase") throw BackendError(null, "lost", "") }
+        assertTrue(looks.move(plant, null) is Outcome.Failed)
+        assertEquals(spot, looks.look.value.spots[plant])
+    }
+
+    @Test fun `two moves, a style and one put away all count`() = runBlocking {
+        val looks = set()
+        val answered = CompletableDeferred<Unit>()
+        service.before = { answered.await() }
+        val all = listOf(async { looks.move(plant, spot) }, async { looks.move(plant, KeepsakeSpot("want")) }, async { looks.putAway(cat) })
+        yield()
+        looks.pick(ShelfStyle.Glass)
+        val last = out.moving(plant, KeepsakeSpot("want")).copy(style = ShelfStyle.Glass, keepsakes = listOf(plant, Keepsake.Mug))
+        assertEquals(last, looks.look.value)
+        answered.complete(Unit)
+        assertEquals(List(3) { Outcome.Saved }, all.map { it.await() })
+        assertEquals(last, looks.look.value)
+        assertEquals(last, service.built)
+    }
+
+    @Test fun `the first of two moves failing doesn't undo the second`() = runBlocking {
+        val looks = set()
+        val answered = CompletableDeferred<Unit>()
+        service.before = {
+            answered.await()
+            if (spot.before!! in it) throw BackendError(500, "x", "No")
+        }
+        val first = async { looks.move(plant, spot) }
+        val second = async { looks.move(plant, KeepsakeSpot("want")) }
+        yield()
+        answered.complete(Unit)
+        assertTrue(first.await() is Outcome.Failed)
+        assertEquals(Outcome.Saved, second.await())
+        assertEquals(KeepsakeSpot("want"), looks.look.value.spots[plant])
+    }
+
+    @Test fun `saving the look leaves where they stand, and them too unless you changed them`() = runBlocking {
+        val looks = set()
+        service.built = service.built.moving(plant, spot)
+        looks.move(cat, KeepsakeSpot("reading"))
+        assertEquals(Outcome.Saved, looks.save(walnut))
+        assertEquals(out.keepsakes, looks.look.value.keepsakes)
+        assertEquals(KeepsakeSpot("reading"), looks.look.value.spots[cat])
+        service.after = { if (it != "bookcase") throw BackendError(null, "lost", "") }
+        assertEquals("only the answer was lost", Outcome.Saved, looks.save(walnut.copy(keepsakes = listOf(plant)), before = out.keepsakes))
+        assertEquals(listOf(plant), looks.look.value.keepsakes)
+        assertEquals(listOf(plant), service.built.keepsakes)
+    }
+
+    @Test fun `what another phone set out or put away meanwhile stays so`() = runBlocking {
+        val looks = set()
+        service.built = service.built.copy(keepsakes = listOf(plant, Keepsake.Mug, Keepsake.Candle))
+        service.earned = Keepsake.entries
+        looks.load()
+        service.built = service.built.copy(keepsakes = listOf(plant, Keepsake.Candle, Keepsake.Globe))
+        assertEquals(Outcome.Saved, looks.save(walnut.copy(keepsakes = listOf(plant, Keepsake.Mug, cat)), before = listOf(plant, Keepsake.Mug, Keepsake.Candle)))
+        assertEquals(listOf(plant, cat, Keepsake.Globe), service.built.keepsakes)
+        assertEquals(service.built, looks.look.value)
+        service.after = { if (it != "bookcase") throw BackendError(null, "lost", "") }
+        service.built = service.built.copy(keepsakes = listOf(plant, cat, Keepsake.Tome))
+        assertEquals("only the answer was lost", Outcome.Saved, looks.save(walnut.copy(keepsakes = listOf(cat)), before = listOf(plant, cat, Keepsake.Globe)))
+        assertEquals(listOf(cat, Keepsake.Tome), looks.look.value.keepsakes)
+        service.before = { if (it != "bookcase") throw BackendError(null, "lost", "") }
+        assertTrue("it never came", looks.save(walnut.copy(keepsakes = emptyList()), before = listOf(cat, Keepsake.Tome)) is Outcome.Failed)
+        assertEquals(listOf(cat, Keepsake.Tome), looks.look.value.keepsakes)
+    }
+
+    @Test fun `leaving while one moves doesn't stop it, and a failure is told`() = runBlocking {
+        val looks = set()
+        val answered = CompletableDeferred<Unit>()
+        service.before = {
+            answered.await()
+            throw BackendError(500, "x", "No")
+        }
+        val moving = async { looks.move(plant, spot) }
+        yield()
+        moving.cancel()
+        assertNull(notes.now.value)
+        answered.complete(Unit)
+        yield()
+        assertEquals("Couldn't move the plant. Try again.", notes.now.value?.text)
+        assertEquals(out, looks.look.value)
     }
 }

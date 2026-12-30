@@ -100,6 +100,10 @@ class Phone {
                         way = Direction.reverse(way)
                         left = swipes * 2
                     }
+                } else if (way == Direction.UP) {
+                    // At the top, or nothing scrolls.
+                    way = Direction.DOWN
+                    left = maxOf(5, swipes * 2)
                 }
             } catch (_: StaleObjectException) {
                 // The page changed under the finger.
@@ -118,11 +122,13 @@ class Phone {
         return true
     }
 
-    /** Back up as TalkBack does it: a finger that comes to the top of a sheet pulls it closed. */
+    /** Back up one screen as TalkBack does it: a finger that comes to the top of a sheet pulls it closed. False when it can't go further. */
     private fun back(): Boolean {
-        val page = node { it.isScrollable } ?: return false
-        page.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-        return true
+        instrumentation.uiAutomation.clearCache() // The window it knows can be the one under the sheet.
+        val moved = node { AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD in it.actionList }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+        // It glides there, and the next one would send it on before what's in between was looked at.
+        if (moved) SystemClock.sleep(500)
+        return moved
     }
 
     /** The first on the screen that is [right], as TalkBack comes to it. */
@@ -207,13 +213,17 @@ class Phone {
     private fun still(what: BySelector, first: Direction = Direction.DOWN): UiObject2 {
         var found = reaches(what, first)
         var covered = false
-        until({ if (covered) "$what stayed under the keyboard" else "$what never stood still" }) {
+        var looks = 0
+        val end = SystemClock.uptimeMillis() + 15_000
+        while (true) {
             val before = found.visibleBounds
             SystemClock.sleep(300)
             found = reaches(what)
             covered = keyboard()?.contains(found.visibleCenter.x, found.visibleCenter.y) == true
             if (covered) Log.i("phone", "$what is under the keyboard")
-            found.visibleBounds == before && !covered
+            if (found.visibleBounds == before && !covered) break
+            // When the phone is slow and it has to be looked for again, the time alone is over after one look.
+            if (++looks >= STILL && SystemClock.uptimeMillis() > end) throw AssertionError(if (covered) "$what stayed under the keyboard" else "$what never stood still")
         }
         Log.i("phone", "Taps $what at ${found.visibleBounds.toShortString()}")
         return found
@@ -260,12 +270,10 @@ class Phone {
         work()
     }
 
-    fun until(problem: String, within: Long = 15_000, done: () -> Boolean) = until({ problem }, within, done)
-
-    private fun until(problem: () -> String, within: Long = 15_000, done: () -> Boolean) {
+    fun until(problem: String, within: Long = 15_000, done: () -> Boolean) {
         val end = SystemClock.uptimeMillis() + within
         while (!done()) {
-            if (SystemClock.uptimeMillis() > end) throw AssertionError(problem())
+            if (SystemClock.uptimeMillis() > end) throw AssertionError(problem)
             SystemClock.sleep(150)
         }
     }
@@ -292,6 +300,9 @@ class Phone {
 
         /** So many swipes come to both ends of a long page. */
         private const val BOTH_WAYS = 15
+
+        /** So many times it's looked at before it never stood still. */
+        private const val STILL = 5
     }
 }
 

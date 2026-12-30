@@ -87,7 +87,7 @@ class ShelfLookScreenTest {
         service.built = look
         page.setContent { BookWormsTheme { Box(Modifier.width(wide)) { MainScreen(service, copies, account, places) {} } } }
         there(book("Piranesi"))
-        until { "shelfLook" in service.asked }
+        until { "bookcase" in service.asked }
     }
 
     private fun there(what: SemanticsMatcher) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }

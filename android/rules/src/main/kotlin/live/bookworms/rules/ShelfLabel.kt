@@ -18,6 +18,9 @@ data class ShelfLabel(
         /** A book of a series that you don't have. */
         fun missing(title: String, number: Double?) = ShelfLabel(number?.let { "#${Series.number(it)}" }, title, SecondLine.Text("Not in your library"), null)
 
+        /** With the stamp it came with. */
+        fun keepsake(keepsake: Keepsake) = ShelfLabel(null, keepsake.label, SecondLine.Text(keepsake.stampName), null)
+
         /** A stack's own stars: what its rated books have together, to the nearest half. */
         fun rating(ratings: List<Int?>): Int? = ratings.filterNotNull().takeIf { it.isNotEmpty() }?.let { Math.round(it.average()).toInt() }
     }

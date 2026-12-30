@@ -87,7 +87,7 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, looks: ShelfL
                         }
                     }
                 }
-                ActionRow(R.drawable.shelves, "Bookcase look", if (boards && style != ShelfStyle.None) "Shelf edge and back" else "Shelf style, edge and back", bookcase)
+                ActionRow(R.drawable.shelves, "Bookcase look", if (boards && style != ShelfStyle.None) "Shelf edge, back and keepsakes" else "Shelf style and keepsakes", onClick = bookcase)
                 RowDivider()
                 val shelf = now.shelf
                 if (shelf == null) Group("Group by", beside) { for (by in GroupBy.entries) PickChip(by.label, by == now.arrangement.by, { model.group(by) }) }

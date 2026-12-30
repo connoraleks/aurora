@@ -1,0 +1,6 @@
+{"from": "src/domain/shelf-look.ts", "cases": [
+  {"in":[],"out":[]},
+  {"in":["plant","unicorn","plant","cat"],"out":["plant","cat"]},
+  {"in":["bookend_left","bookends","plant","candle","mug","hourglass","globe","inkwell","trophy","cat","tome"],"out":["bookend_left","bookends","plant","candle","mug","hourglass","globe"]},
+  {"in":[null,3,"mug"],"out":["mug"]}
+]}

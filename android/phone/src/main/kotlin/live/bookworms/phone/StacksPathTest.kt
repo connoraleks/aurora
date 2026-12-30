@@ -3,13 +3,14 @@ package live.bookworms.phone
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import java.util.regex.Pattern
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Stacks: one made of three books, opened, named, a book out and back in, and taken apart. Then every series as one, and the books as spines. */
+/** Stacks: one made of three books, opened, named, a book out and back in, and taken apart. Then every series as one, and the books as spines on oak, with a keepsake among them. */
 @RunWith(AndroidJUnit4::class)
 class StacksPathTest : PhoneTest() {
     private val reader = reader("stacking")
@@ -76,20 +77,31 @@ class StacksPathTest : PhoneTest() {
         phone.sees(book("Harbor Lights"))
         phone.doesNotSee(series)
 
-        // Spine-out on oak, also the next time.
+        // Spine-out on oak, also the next time. The bookend beside them comes with a stamp the app has counted by itself.
         val cover = phone.wide(book("Harbor Lights"))
         phone.tap(By.desc("Filter and view"))
         phone.tap("Spines")
         phone.tap("Oak")
-        phone.until("the shelves' style isn't kept") { shelfStyle() == "oak" }
-        phone.tap(By.desc("Close"))
+        phone.until("the shelves' style isn't kept") { settings("bookcase_shelf") == "oak" }
+        phone.until("the app never had the stamps counted") { stamps().contains("bookworm") }
+        phone.tap("Bookcase look")
+        phone.tap(By.desc("Right bookend, Bookworm stamp"))
+        phone.sees(By.desc("Right bookend, Bookworm stamp, Number 1 on the shelf"))
+        phone.tap("Save")
+        phone.tap(bookend)
+        phone.sees("Earned by: finish your first book")
+        phone.tap("Move to")
+        phone.tap(By.text("Want to read").hasAncestor(By.checkable(true)))
+        phone.until("where the bookend stands isn't kept") { settings("bookcase_keepsake_spots->bookends->>section") == "want_to_read" }
+        assertEquals("""["bookends"]""", settings("bookcase_keepsakes"))
         val asSpine = { phone.wide(book("Harbor Lights")) < cover / 2 }
         phone.until("the books don't stand spine-out", done = asSpine)
         phone.closeInBackground()
         phone.open()
         phone.sees(By.desc("Filter and view"))
         phone.until("the books don't stand spine-out after the app was closed", done = asSpine)
-        phone.tap(By.desc("Filter and view"))
+        phone.reaches(bookend)
+        phone.tap(By.desc("Filter and view"), Direction.UP)
         // What is picked is told to Android as checked, for all but a tab.
         phone.sees(By.checked(true).hasDescendant(By.text("Oak")))
         phone.tap(By.desc("Close"))
@@ -105,9 +117,13 @@ class StacksPathTest : PhoneTest() {
 
     private fun book(title: String): BySelector = By.descStartsWith("$title by ")
 
+    private val bookend = By.desc("Right bookend, a keepsake from the Bookworm stamp")
+
     /** What the service has of their bookcase. */
-    private fun shelfStyle(): String? =
-        JSONArray(asks("GET", "rest/v1/user_settings?select=bookcase_shelf&user_id=eq.${reader.id}", reader = reader)).optJSONObject(0)?.optString("bookcase_shelf")
+    private fun settings(what: String): String? =
+        JSONArray(asks("GET", "rest/v1/user_settings?select=it:${what.replace(">", "%3E")}&user_id=eq.${reader.id}", reader = reader)).optJSONObject(0)?.optString("it")
+
+    private fun stamps(): String = asks("GET", "rest/v1/user_achievements?select=key&user_id=eq.${reader.id}", reader = reader)
 
     /** What the service has: each stack's name, and how many books are in it. */
     private fun stacks(): List<Pair<String, Int>> =

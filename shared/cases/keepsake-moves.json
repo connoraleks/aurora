@@ -1,0 +1,5 @@
+{"from": "src/domain/shelf-look.ts", "cases": [
+  {"in":{"spots":{},"keepsake":"plant","spot":{"section":"want","before":"a","order":1}},"out":{"plant":{"section":"want","before":"a","order":1}}},
+  {"in":{"spots":{"plant":{"section":"want"},"cat":{"section":"reading","before":"b"}},"keepsake":"plant","spot":null},"out":{"cat":{"section":"reading","before":"b"}}},
+  {"in":{"spots":{"plant":{"section":"want"},"cat":{"section":"reading","before":"b"}},"keepsake":"cat","spot":{"section":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},"out":{"plant":{"section":"want"},"cat":{"section":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}}
+]}
