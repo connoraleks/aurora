@@ -100,6 +100,10 @@ class Phone {
                         way = Direction.reverse(way)
                         left = swipes * 2
                     }
+                } else if (way == Direction.UP) {
+                    // At the top, or nothing scrolls.
+                    way = Direction.DOWN
+                    left = maxOf(5, swipes * 2)
                 }
             } catch (_: StaleObjectException) {
                 // The page changed under the finger.
@@ -118,11 +122,13 @@ class Phone {
         return true
     }
 
-    /** Back up as TalkBack does it: a finger that comes to the top of a sheet pulls it closed. */
+    /** Back up one screen as TalkBack does it: a finger that comes to the top of a sheet pulls it closed. False when it can't go further. */
     private fun back(): Boolean {
-        val page = node { it.isScrollable } ?: return false
-        page.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-        return true
+        instrumentation.uiAutomation.clearCache() // The window it knows can be the one under the sheet.
+        val moved = node { AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD in it.actionList }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+        // It glides there, and the next one would send it on before what's in between was looked at.
+        if (moved) SystemClock.sleep(500)
+        return moved
     }
 
     /** The first on the screen that is [right], as TalkBack comes to it. */
