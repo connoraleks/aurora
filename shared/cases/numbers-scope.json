@@ -1,0 +1,4 @@
+{"from": "src/domain/book-numbers.ts", "cases": [
+  {"in":{"kind":"all"},"out":{"param":"all","label":"All time"}},
+  {"in":{"kind":"year","year":2026},"out":{"param":"2026","label":"2026"}}
+]}

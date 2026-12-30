@@ -1,0 +1,7 @@
+{"from": "src/domain/finish-times.ts", "cases": [
+  {"in":{"pages":357,"days":4},"out":{"aDay":"89 a day","detail":"357 pages in 4 days"}},
+  {"in":{"pages":1,"days":1},"out":{"aDay":"1 a day","detail":"1 page in 1 day"}},
+  {"in":{"pages":100,"days":200},"out":{"aDay":"1 a day","detail":"100 pages in 200 days"}},
+  {"in":{"pages":12345,"days":2},"out":{"aDay":"6,173 a day","detail":"12,345 pages in 2 days"}},
+  {"in":{"pages":5,"days":2},"out":{"aDay":"3 a day","detail":"5 pages in 2 days"}}
+]}
