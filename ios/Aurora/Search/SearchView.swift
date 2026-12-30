@@ -274,7 +274,7 @@ struct SearchView: View {
                     AddingWay(symbol: "square.and.pencil", title: "Add a book by hand") { byHand = ByHandRequest(title: "") }
                 }
                 // The rows bring their own room above and below.
-                .padding(.vertical, -10)
+                .padding(.vertical, -AddingWay.room)
             }
             if !friendBooks.isEmpty {
                 BookPageCard(title: "Your friends are reading") {
@@ -819,6 +819,9 @@ private struct AddingWay: View {
     var detail: String?
     let action: () -> Void
 
+    /// Above and below its words, the same as on the website.
+    static let room: CGFloat = 12
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
@@ -837,6 +840,8 @@ private struct AddingWay: View {
                     .foregroundStyle(Theme.inkFaint)
                     .accessibilityHidden(true)
             }
+            // Inside the least height, so a title on two lines keeps clear of the lines between rows.
+            .padding(.vertical, AddingWay.room)
             .frame(minHeight: 56)
             .contentShape(Rectangle())
         }
