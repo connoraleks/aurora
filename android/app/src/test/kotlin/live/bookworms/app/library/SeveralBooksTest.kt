@@ -7,11 +7,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.MainNow
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesIn
 import live.bookworms.rules.Format
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -28,7 +28,7 @@ class SeveralBooksTest {
     private val service = FakeBackend().apply {
         books = listOf(row("Piranesi", percent = 41.0, id = "c1"), row("Circe", "want_to_read", id = "c2"), row("Emma", "finished", 100.0, finished = "2026-05-01", id = "c3").copy(format = "ebook"))
     }
-    private val shelf by lazy { main.kept(ShelfModel(service, SavedCopies(File(folder.root, "copies")), ME) { 0L }) }
+    private val shelf by lazy { main.kept(ShelfModel(service, copiesIn(File(folder.root, "copies")), ME) { 0L }) }
     private val notes = Notes()
     private val actions by lazy { main.kept(BookActions(service, shelf, notes, today = { "2026-12-29" })) }
 

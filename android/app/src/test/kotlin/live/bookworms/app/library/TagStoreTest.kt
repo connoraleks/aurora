@@ -10,7 +10,7 @@ import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesIn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -22,7 +22,7 @@ class TagStoreTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val service = FakeBackend().apply { tags = mapOf("a" to listOf("beach")) }
-    private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
 
     private fun store() = main.kept(TagStore(service, copies, ME))
     private fun TagStore.on(id: String) = index.value!!.on(id)

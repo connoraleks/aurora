@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
-import java.io.File
 import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
@@ -26,9 +25,9 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReaderReview
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.RunningTimer
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
@@ -45,7 +44,6 @@ import live.bookworms.rules.TextChapter
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -68,7 +66,7 @@ class BookPagePictures {
     }
 
     private fun draw(name: String, shown: String, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = hasText(shown), then = then) {
-        val copies = remember { SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")) }
+        val copies = remember { copiesHere() }
         val places = remember {
             Places().apply {
                 select(Tab.Library)
@@ -231,7 +229,7 @@ class BookPagePictures {
         service.chapters = lists
         // The book's name and its lists come one after the other, in either order.
         picture(name, until = hasText(shown), then = { waitUntilAtLeastOneExists(hasText("The Lantern Keeper"), 5_000); then() }) {
-            val copies = remember { SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")) }
+            val copies = remember { copiesHere() }
             val places = remember {
                 Places().apply {
                     select(Tab.Library)

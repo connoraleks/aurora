@@ -29,7 +29,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
-import java.io.File
 import java.time.LocalDateTime
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
@@ -41,8 +40,8 @@ import live.bookworms.app.data.ImportCheck
 import live.bookworms.app.data.Imports
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
@@ -67,7 +66,7 @@ class MainScreenTest {
     @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
 
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { me = Me("Sam Reed", "sam") }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
     private val places = Places()
     private var signedOut = 0
 
@@ -137,6 +136,7 @@ class MainScreenTest {
     @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
     fun `from 600 wide they stand at the side`() {
         show()
+        appears("Good evening, Sam.")
         val places = listOf("Home", "Library", "Social", "You", "Search").map { tab(it).getUnclippedBoundsInRoot() }
         assertTrue(places.all { it.right < 100.dp })
         assertEquals(places.map { it.top }.sorted(), places.map { it.top })

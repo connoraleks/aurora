@@ -9,14 +9,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import live.bookworms.app.MainNow
 import live.bookworms.app.data.AuthorAnswer
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
-import live.bookworms.app.MainNow
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
@@ -38,7 +38,7 @@ class AuthorModelTest {
         books = listOf(row("Emma", "finished", author = "Jane Austen", rating = 8, id = "c1"), row("Circe", author = "Madeline Miller", id = "c2"))
         author = AuthorAnswer(books = listOf(byAusten("Emma", "OL1W"), byAusten("Persuasion", "OL2W")), favorite = false)
     }
-    private val shelf by lazy { main.kept(ShelfModel(service, SavedCopies(File(folder.root, "copies")), ME) { 0L }) }
+    private val shelf by lazy { main.kept(ShelfModel(service, copiesIn(File(folder.root, "copies")), ME) { 0L }) }
     private val adding by lazy { main.kept(Adding(service, shelf, main.kept(BookActions(service, shelf, Notes())))) }
     private val model by lazy { main.kept(AuthorModel(service, shelf, AuthorKey("Jane Austen", "OL9A"))) }
 

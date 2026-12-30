@@ -41,6 +41,8 @@ They run on the computer (Robolectric), with no phone and no network.
   `./gradlew :app:recordRoborazziDebug --tests '*Pictures*'`. With `PICTURES_TO=/some/folder` they go there instead.
   When GitHub finds a difference it keeps the comparison with the run ("android-pictures-that-differ").
 - A new screen gets `everyTargetIsBigEnough()` and pictures, as the ones here have.
+- **Waiting:** what the phone keeps is read at once in tests (`copiesHere()`), and the Library is laid out on another
+  thread, so a test waits for what it looks for. GitHub's machines are slower than yours: one that only looks fails there.
 
 ## On a simulated phone
 

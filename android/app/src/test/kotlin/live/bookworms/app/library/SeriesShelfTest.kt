@@ -23,7 +23,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -32,7 +31,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.GenreFill
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.search.series
@@ -46,7 +45,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -69,7 +67,7 @@ class SeriesShelfTest {
     }
 
     private fun show(by: GroupBy, layout: Layout = Layout.Covers) {
-        val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+        val copies = copiesHere()
         shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
         val adding = Adding(service, shelf, BookActions(service, shelf, notes))

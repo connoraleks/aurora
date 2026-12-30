@@ -31,14 +31,13 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.lifecycleScope
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Adding
@@ -58,7 +57,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -92,7 +90,7 @@ class SearchScreenTest {
     private val ready = mutableStateOf<String?>(null)
 
     private fun show(put: (@Composable () -> Unit) -> Unit = page::setContent) {
-        val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+        val copies = copiesHere()
         shelf = ShelfModel(service, copies, ME)
         actions = BookActions(service, shelf, notes) { "2026-12-29" }
         val adding = Adding(service, shelf, actions) { "2026-12-29" }

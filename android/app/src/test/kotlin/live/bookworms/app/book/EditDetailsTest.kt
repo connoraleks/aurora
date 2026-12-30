@@ -21,13 +21,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import java.io.File
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CopyChange
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.BookActions
@@ -43,7 +42,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -55,7 +53,7 @@ class EditDetailsTest {
         books = listOf(row("Red Rising", id = "c1").let { it.copy(book = it.book.copy(seriesName = "Red Rising", seriesPosition = 1.0, subjects = listOf("fantasy"))) })
     }
     private val notes = Notes()
-    private val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
+    private val shelf = ShelfModel(service, copiesHere(), ME)
     private val actions = BookActions(service, shelf, notes) { "2026-12-29" }
     private var open by mutableStateOf(true)
     private val turns by lazy { StateRestorationTester(page) }

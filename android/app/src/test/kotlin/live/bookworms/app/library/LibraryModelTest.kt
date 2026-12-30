@@ -12,8 +12,8 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.GenreFill
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesIn
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.InsideOrder
@@ -39,7 +39,7 @@ class LibraryModelTest {
         )
         tags = mapOf("Circe" to listOf("beach"), "Dune" to listOf("Beach", "Mom's"))
     }
-    private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private val shelf by lazy { main.kept(ShelfModel(service, copies, ME) { 0 }) }
     private val tags by lazy { main.kept(TagStore(service, copies, ME)) }
 

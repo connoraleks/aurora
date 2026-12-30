@@ -5,15 +5,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
-import java.io.File
 import java.time.LocalDateTime
 import live.bookworms.app.data.AwardAnswer
 import live.bookworms.app.data.AwardSummary
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.AwardKey
@@ -28,13 +27,12 @@ import live.bookworms.rules.SuggestionRow
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 class AwardPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { me = Me("Sam Reed", "sam") }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
 
     private fun won(title: String, author: String, reason: String = "Won for Fiction", up: Boolean = false, shelf: String? = null) =
         Suggestion(title, shelf?.let { "book-$title" }, FoundBook(title, authors = listOf(author), openLibraryId = title), reason, OutsideRating(4.1, 900, "Open Library"), 312, shelf = shelf, whole = true, runnerUp = up)

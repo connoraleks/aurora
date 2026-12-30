@@ -8,7 +8,7 @@ import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesIn
 import live.bookworms.rules.FinishMoment
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -19,7 +19,7 @@ class FinishStyleTest {
     @get:Rule val main = MainNow()
     @get:Rule val folder = TemporaryFolder()
     private val service = FakeBackend()
-    private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private fun opened() = main.kept(FinishStyle(service, copies, ME))
 
     @Test fun `your account's, and without an answer the one from last time`() = runBlocking {

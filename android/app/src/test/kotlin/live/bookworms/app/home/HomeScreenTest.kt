@@ -25,7 +25,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
-import java.io.File
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -34,7 +33,7 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.ReadingStats
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.discover.Dismissals
@@ -73,7 +72,7 @@ class HomeScreenTest {
     private val service = FakeBackend().apply {
         stats = ReadingStats("2026-12-29", mapOf("Piranesi" to FinishEstimate("160 pages left", 4.0, 1, "2026-12-30"), "Emma" to FinishEstimate("9h left")))
     }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
     private val opened = mutableListOf<String>()
     private val toTop = mutableIntStateOf(0)
     private var me by mutableStateOf<Me?>(Me("Ana Maria Lopez", "ana"))
