@@ -122,7 +122,7 @@ class Phone {
         return true
     }
 
-    /** Back up one screen as TalkBack does it: a finger that comes to the top of a sheet pulls it closed. False when it can't go further. */
+    /** Back up one screen as TalkBack does it: a finger that comes to the top of a sheet pulls it closed, and this doesn't. False when it can't go further. */
     private fun back(): Boolean {
         instrumentation.uiAutomation.clearCache() // The window it knows can be the one under the sheet.
         val moved = node { AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD in it.actionList }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
