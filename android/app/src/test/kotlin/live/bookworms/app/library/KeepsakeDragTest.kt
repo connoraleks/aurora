@@ -3,6 +3,9 @@ package live.bookworms.app.library
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -12,12 +15,14 @@ import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.abs
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -33,6 +38,7 @@ import live.bookworms.rules.Keepsake
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,8 +61,8 @@ class KeepsakeDragTest {
     private val cat = hasContentDescription("Cat, a keepsake from the", substring = true)
     private val plant = hasContentDescription("Plant, a keepsake from the", substring = true)
 
-    private fun start(direction: LayoutDirection = LayoutDirection.Ltr) {
-        page.setContent { BookWormsTheme { CompositionLocalProvider(LocalLayoutDirection provides direction) { MainScreen(service, copies, Account(ME, "sam@example.com"), places) {} } } }
+    private fun start(direction: () -> LayoutDirection = { LayoutDirection.Ltr }) {
+        page.setContent { BookWormsTheme { CompositionLocalProvider(LocalLayoutDirection provides direction()) { MainScreen(service, copies, Account(ME, "sam@example.com"), places) {} } } }
         there(book("Piranesi"))
         there(cat)
     }
@@ -223,8 +229,24 @@ class KeepsakeDragTest {
         sends("cat want_to_read later 39")
     }
 
+    @Test fun `what you carry is under your finger, from right to left too`() {
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        start { direction }
+        for (way in LayoutDirection.entries) {
+            direction = way
+            page.waitForIdle()
+            val to = bounds(section("Want to read")).at(0.3f, 0.5f)
+            for (one in listOf(plant, book("Dune"))) {
+                holding(one)
+                move(to)
+                assertTrue("$way", bounds(hasTestTag("carried")).run { to.x in left..right && abs(to.x - center.x) < 2 })
+                finger { cancel() }
+            }
+        }
+    }
+
     @Test fun `from right to left, before is on the right`() {
-        start(LayoutDirection.Rtl)
+        start { LayoutDirection.Rtl }
         carry(plant) { bounds(book("Dune")).at(0.9f, 0.4f) }
         sends("plant want_to_read dune")
         until { bounds(plant).run { left > bounds(book("Dune")).left && right < bounds(book("Circe")).right } }

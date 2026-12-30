@@ -1,8 +1,10 @@
 package live.bookworms.app.library
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.FakeBackend
@@ -51,7 +54,7 @@ class DragPictures {
 
     private fun places(open: StackKey? = null) = Places().apply { if (open == null) select(Tab.Library) else open(open) }
 
-    private fun draw(name: String, layout: Layout = Layout.Covers, carried: String = "Paper Boats", open: StackKey? = null, to: ComposeUiTest.() -> Offset) {
+    private fun draw(name: String, layout: Layout = Layout.Covers, carried: String = "Paper Boats", open: StackKey? = null, mirrored: Boolean = false, to: ComposeUiTest.() -> Offset) {
         inList = layout == Layout.List && open == null
         runBlocking {
             val shelf = ShelfModel(service, copies, ME) { 0 }
@@ -69,7 +72,9 @@ class DragPictures {
             val there = to()
             page.performTouchInput { moveTo(there) }
             waitForIdle()
-        }) { MainScreen(service, copies, Account(ME, "sam@example.com"), remember { places(open) }) {} }
+        }) {
+            CompositionLocalProvider(LocalLayoutDirection provides if (mirrored) LayoutDirection.Rtl else LayoutDirection.Ltr) { MainScreen(service, copies, Account(ME, "sam@example.com"), remember { places(open) }) {} }
+        }
     }
 
     private fun book(title: String) = if (inList) hasText(title) and hasClickAction() else hasContentDescription(title, substring = true) and hasClickAction()
@@ -99,12 +104,13 @@ class DragPictures {
         onNode(hasText("Move in My order…")).performSemanticsAction(SemanticsActions.OnClick)
     }) { MainScreen(service, copies, Account(ME, "sam@example.com"), remember { places() }) {} }
 
-    private fun keepsake(name: String, layout: Layout = Layout.Covers, to: ComposeUiTest.() -> Offset) {
+    private fun keepsake(name: String, layout: Layout = Layout.Covers, mirrored: Boolean = false, to: ComposeUiTest.() -> Offset) {
         service.built = ShelfLook(ShelfStyle.Oak, keepsakes = listOf(Keepsake.Plant))
-        draw(name, layout, "Plant", to = to)
+        draw(name, layout, "Plant", mirrored = mirrored, to = to)
     }
 
     @Test fun `a keepsake beside a book`() = keepsake("drag-keepsake") { at(book("Violet Hour")).share(0.1f, 0.5f) }
+    @Test fun `from right to left`() = keepsake("drag-keepsake-mirrored", mirrored = true) { at(book("Violet Hour")).share(0.9f, 0.5f) }
     @Test fun `a keepsake beside a spine`() = keepsake("drag-keepsake-spines", Layout.Spines) { at(book("Violet Hour")).share(0.2f, 0.4f) }
     @Test fun `a keepsake to the end of a shelf`() = keepsake("drag-keepsake-end") { at(isHeading() and hasText("Want to read")).center }
 

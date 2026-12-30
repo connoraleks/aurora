@@ -78,5 +78,5 @@ internal fun SpineKeepsake(piece: Piece.Keep, room: ShelfRoom, modifier: Modifie
 /** A tap shows it up close, and holding it opens its menu. Without [moves] it only stands there. */
 @Composable
 private fun KeepsakeTap(keepsake: Keepsake, moves: KeepsakeMoves?, modifier: Modifier, size: Modifier, content: @Composable () -> Unit) = HeldFor(moves?.let { { it.choices(keepsake) } }, modifier) { hold ->
-    CoverTap(keepsake.says, { moves?.open(keepsake) }, size, enabled = moves != null, hold = hold) { content() }
+    CoverTap(keepsake.says, { moves?.open(keepsake) }, size, enabled = moves != null, hold = hold, tap = "Look closer") { content() }
 }

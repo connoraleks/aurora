@@ -20,6 +20,7 @@ import live.bookworms.rules.GetACopy
 import live.bookworms.rules.HeardFrom
 import live.bookworms.rules.Keepsake
 import live.bookworms.rules.KeepsakeSpot
+import live.bookworms.rules.Keepsakes
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.ReportReason
@@ -631,10 +632,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         after("saveShelfStyle ${style.key}")
     }
 
-    override suspend fun saveShelfLook(look: ShelfLook, keepsakes: Boolean) {
-        ask("saveShelfLook ${look.style.key} ${look.back.key} ${look.edge.key}" + if (keepsakes) look.keepsakes.joinToString("") { " ${it.key}" } else "")
-        built = look.copy(keepsakes = if (keepsakes) look.keepsakes else built.keepsakes, spots = built.spots)
+    override suspend fun saveShelfLook(look: ShelfLook, before: List<Keepsake>?): List<Keepsake>? {
+        ask("saveShelfLook ${look.style.key} ${look.back.key} ${look.edge.key}" + if (before != null) look.keepsakes.joinToString("") { " ${it.key}" } else "")
+        val out = before?.let { Keepsakes.shown(built.keepsakes, it, look.keepsakes) }
+        built = look.copy(keepsakes = out ?: built.keepsakes, spots = built.spots)
         after("saveShelfLook")
+        return out
     }
 
     override suspend fun moveKeepsake(keepsake: Keepsake, spot: KeepsakeSpot?) {

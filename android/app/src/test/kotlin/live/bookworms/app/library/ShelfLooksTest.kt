@@ -244,9 +244,27 @@ class ShelfLooksTest {
         assertEquals(out.keepsakes, looks.look.value.keepsakes)
         assertEquals(KeepsakeSpot("reading"), looks.look.value.spots[cat])
         service.after = { if (it != "bookcase") throw BackendError(null, "lost", "") }
-        assertEquals("only the answer was lost", Outcome.Saved, looks.save(walnut.copy(keepsakes = listOf(plant)), keepsakes = true))
+        assertEquals("only the answer was lost", Outcome.Saved, looks.save(walnut.copy(keepsakes = listOf(plant)), before = out.keepsakes))
         assertEquals(listOf(plant), looks.look.value.keepsakes)
         assertEquals(listOf(plant), service.built.keepsakes)
+    }
+
+    @Test fun `what another phone set out or put away meanwhile stays so`() = runBlocking {
+        val looks = set()
+        service.built = service.built.copy(keepsakes = listOf(plant, Keepsake.Mug, Keepsake.Candle))
+        service.earned = Keepsake.entries
+        looks.load()
+        service.built = service.built.copy(keepsakes = listOf(plant, Keepsake.Candle, Keepsake.Globe))
+        assertEquals(Outcome.Saved, looks.save(walnut.copy(keepsakes = listOf(plant, Keepsake.Mug, cat)), before = listOf(plant, Keepsake.Mug, Keepsake.Candle)))
+        assertEquals(listOf(plant, cat, Keepsake.Globe), service.built.keepsakes)
+        assertEquals(service.built, looks.look.value)
+        service.after = { if (it != "bookcase") throw BackendError(null, "lost", "") }
+        service.built = service.built.copy(keepsakes = listOf(plant, cat, Keepsake.Tome))
+        assertEquals("only the answer was lost", Outcome.Saved, looks.save(walnut.copy(keepsakes = listOf(cat)), before = listOf(plant, cat, Keepsake.Globe)))
+        assertEquals(listOf(cat, Keepsake.Tome), looks.look.value.keepsakes)
+        service.before = { if (it != "bookcase") throw BackendError(null, "lost", "") }
+        assertTrue("it never came", looks.save(walnut.copy(keepsakes = emptyList()), before = listOf(cat, Keepsake.Tome)) is Outcome.Failed)
+        assertEquals(listOf(cat, Keepsake.Tome), looks.look.value.keepsakes)
     }
 
     @Test fun `leaving while one moves doesn't stop it, and a failure is told`() = runBlocking {

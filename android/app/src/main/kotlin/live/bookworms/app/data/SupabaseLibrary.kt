@@ -4,8 +4,11 @@ import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import java.time.ZoneId
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -97,7 +100,10 @@ internal class SupabaseLibrary(private val door: SupabaseDoor, private val websi
 
     override suspend fun bookcase(): Bookcase = door.signedIn { me ->
         coroutineScope {
-            val stamps = async { door.rows(client.from("user_achievements").select(Columns.raw("key")) { filter { eq("user_id", me) } }.data).mapNotNull { (it as? JsonObject)?.text("key") } }
+            val stamps = async {
+                counted()
+                door.rows(client.from("user_achievements").select(Columns.raw("key")) { filter { eq("user_id", me) } }.data).mapNotNull { (it as? JsonObject)?.text("key") }
+            }
             val row = settings(me, Reads.SHELF_LOOK_COLUMNS)
             val look = ShelfLook.of(row?.text("bookcase_shelf"), row?.text("bookcase_back"), row?.text("bookcase_edge"), row?.get(KEEPSAKES), row?.get(SPOTS))
             val earned = Keepsakes.earned(stamps.await())
@@ -105,12 +111,21 @@ internal class SupabaseLibrary(private val door: SupabaseDoor, private val websi
         }
     }
 
+    /** A stamp is only there once somebody has asked for it to be counted. Without an answer you have those from before. */
+    private suspend fun counted() {
+        try {
+            withTimeoutOrNull(4.seconds) { door.asked { door.call("sync_achievements", "p_tz" to JsonPrimitive(ZoneId.systemDefault().id)) } }
+        } catch (_: BackendError) {
+        }
+    }
+
     override suspend fun saveShelfStyle(style: ShelfStyle) = door.signedIn { me -> built(me, "bookcase_shelf" to JsonPrimitive(style.key)) }
 
-    override suspend fun saveShelfLook(look: ShelfLook, keepsakes: Boolean) = door.signedIn { me ->
+    override suspend fun saveShelfLook(look: ShelfLook, before: List<Keepsake>?) = door.signedIn { me ->
         val how = listOf("bookcase_shelf" to JsonPrimitive(look.style.key), "bookcase_back" to JsonPrimitive(look.back.key), "bookcase_edge" to JsonPrimitive(look.edge.key))
-        val out = if (keepsakes) listOf(KEEPSAKES to texts(look.keepsakes.map { it.key })) else emptyList()
-        built(me, *(how + out).toTypedArray())
+        val out = before?.let { Keepsakes.merged(keys(me).mapNotNull { (it as? JsonPrimitive)?.takeIf { it.isString }?.content }, it, look.keepsakes) }
+        built(me, *(how + listOfNotNull(out?.let { KEEPSAKES to texts(it) })).toTypedArray())
+        out?.mapNotNull(Keepsake::of)
     }
 
     // What a newer version set out or moved is written back as it was.
@@ -121,10 +136,12 @@ internal class SupabaseLibrary(private val door: SupabaseDoor, private val websi
     }
 
     override suspend fun putAway(keepsake: Keepsake) = door.signedIn { me ->
-        val now = (settings(me, KEEPSAKES)?.get(KEEPSAKES) as? JsonArray).orEmpty()
+        val now = keys(me)
         val left = now - JsonPrimitive(keepsake.key)
         if (left.size < now.size) built(me, KEEPSAKES to JsonArray(left))
     }
+
+    private suspend fun keys(me: String) = (settings(me, KEEPSAKES)?.get(KEEPSAKES) as? JsonArray).orEmpty()
 
     private suspend fun settings(me: String, columns: String) = door.rows(client.from("user_settings").select(Columns.raw(columns)) { filter { eq("user_id", me) } }.data).firstOrNull() as? JsonObject
 

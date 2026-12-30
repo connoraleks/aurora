@@ -1,16 +1,12 @@
 package live.bookworms.app.library
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,7 +38,6 @@ import live.bookworms.app.design.ActionRow
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.Choice
 import live.bookworms.app.design.FoldRow
-import live.bookworms.app.design.KeepsakeFace
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.ShelfSample
 import live.bookworms.app.design.TextIcon

@@ -1,7 +1,7 @@
 // Makes seven readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
-// stacks and has the stamp a keepsake comes with, one moves books by dragging, and one has no books yet. Prints what the tests are told, as Gradle properties.
+// stacks and has finished enough for a keepsake, one moves books by dragging, and one has no books yet. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -88,7 +88,6 @@ async function signUpWithSeries(name) {
 }
 const shelving = await signUpWithSeries("Shelving Reader");
 const stacking = await signUpWithSeries("Stacking Reader");
-await add("user_achievements", { user_id: stacking.id, key: "on_a_roll", level: 1 });
 
 const arranging = await signUp("Arranging Reader");
 await addCopies(arranging.id, await addBooks(arranging.id, [

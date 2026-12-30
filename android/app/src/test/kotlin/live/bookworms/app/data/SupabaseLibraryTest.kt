@@ -30,6 +30,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.ZoneId
 
 /** What the app asks and saves about your whole library, compared with what the iPhone app sends. */
 @RunWith(RobolectricTestRunner::class)
@@ -110,6 +111,28 @@ class SupabaseLibraryTest {
         assertEquals("what this version doesn't know", ShelfLook(), backend.bookcase().look)
     }
 
+    @Test fun `your stamps are counted before they're read, so one you just earned is there`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/rpc/sync_achievements", "[]")
+        service.answer("/user_achievements", """[{"key":"on_a_roll"}]""")
+        service.answer("/user_settings", "[]")
+        assertEquals(listOf(Keepsake.Plant), backend.bookcase().earned)
+        val asked = service.asked("/rest/v1/").map { it.path.substringAfterLast("/") }
+        assertTrue("$asked", asked.indexOf("sync_achievements") in 0..<asked.indexOf("user_achievements"))
+        assertEquals(json("""{"p_tz":"${ZoneId.systemDefault().id}"}"""), json(one("/rpc/sync_achievements").body))
+    }
+
+    @Test fun `when they can't be counted, those you had are there`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/user_achievements", """[{"key":"on_a_roll"}]""")
+        service.answer("/user_settings", "[]")
+        service.answer("/rpc/sync_achievements", """{"message":"No"}""", 500)
+        assertEquals(listOf(Keepsake.Plant), backend.bookcase().earned)
+        service.silentOn = "/rpc/sync_achievements"
+        service.answer("/rpc/sync_achievements", "[]")
+        assertEquals("nor when they take forever", listOf(Keepsake.Plant), withTimeout(20_000) { backend.bookcase().earned })
+    }
+
     @Test fun `a style is saved alone, and keepsakes with a look only when you set them out`() = runBlocking {
         val backend = signedIn()
         service.answer("POST /rest/v1/user_settings", "", 201)
@@ -119,11 +142,22 @@ class SupabaseLibraryTest {
         assertEquals(json("""{"user_id":"$ME","bookcase_shelf":"glass"}"""), json(style.body).let { (it as? JsonArray)?.single() ?: it })
         service.answer("POST /rest/v1/user_settings", "", 201)
         val look = ShelfLook(ShelfStyle.Oak, ShelfBack.Color, ShelfEdge.Thin, listOf(Keepsake.Cat, Keepsake.Plant), mapOf(Keepsake.Cat to KeepsakeSpot("want")))
-        backend.saveShelfLook(look, keepsakes = false)
+        assertNull(backend.saveShelfLook(look, null))
         assertEquals(json("""{"user_id":"$ME","bookcase_shelf":"oak","bookcase_back":"color","bookcase_edge":"thin"}"""), written())
         service.answer("POST /rest/v1/user_settings", "", 201)
-        backend.saveShelfLook(look, keepsakes = true)
+        service.answer("GET /rest/v1/user_settings", """[{"bookcase_keepsakes":["plant"]}]""")
+        assertEquals(listOf(Keepsake.Cat, Keepsake.Plant), backend.saveShelfLook(look, listOf(Keepsake.Plant)))
         assertEquals("where they stand is saved as you move them", json("""{"user_id":"$ME","bookcase_shelf":"oak","bookcase_back":"color","bookcase_edge":"thin","bookcase_keepsakes":["cat","plant"]}"""), written())
+    }
+
+    @Test fun `setting keepsakes out leaves what was set out elsewhere meanwhile`() = runBlocking {
+        val backend = signedIn()
+        service.answer("GET /rest/v1/user_settings", """[{"bookcase_keepsakes":["quill","mug"]}]""")
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        val look = ShelfLook(ShelfStyle.Oak, keepsakes = listOf(Keepsake.Cat, Keepsake.Plant))
+        assertEquals("the plant was put away elsewhere", listOf(Keepsake.Cat, Keepsake.Mug), backend.saveShelfLook(look, listOf(Keepsake.Plant)))
+        assertEquals("eq.$ME", one("GET /rest/v1/user_settings").param("user_id"))
+        assertEquals(json("""["cat","quill","mug"]"""), written().jsonObject["bookcase_keepsakes"])
     }
 
     private fun written() = json(service.asked("POST /rest/v1/user_settings").last().body).let { (it as? JsonArray)?.single() ?: it }

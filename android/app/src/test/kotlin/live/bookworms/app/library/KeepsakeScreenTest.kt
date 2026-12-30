@@ -13,12 +13,12 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -123,6 +123,8 @@ class KeepsakeScreenTest {
         start()
         there(plant)
         assertEquals(listOf(listOf("Plant, a keepsake from the On a roll stamp")), page.onAllNodes(plant).fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription] })
+        val says = page.onNode(plant).fetchSemanticsNode().config
+        assertEquals(listOf("Look closer", "More options"), listOf(says[SemanticsActions.OnClick].label, says[SemanticsActions.OnLongClick].label))
     }
 
     @Test fun `a list has none`() {
@@ -138,7 +140,7 @@ class KeepsakeScreenTest {
         options { tap(row("Select books")) }
         gone(hasText("Show as"))
         there(plant)
-        page.onNode(plant).assertIsNotEnabled()
+        there(plant and isNotEnabled())
         assertFalse(SemanticsActions.OnLongClick in page.onNode(plant).fetchSemanticsNode().config)
     }
 

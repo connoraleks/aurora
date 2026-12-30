@@ -16,6 +16,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.lifecycle.Lifecycle
+import java.time.Duration
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
@@ -37,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 
 /** Setting keepsakes out in Bookcase look. */
 @RunWith(RobolectricTestRunner::class)
@@ -53,12 +56,13 @@ class KeepsakeChoicesTest {
     private val copies = copiesHere()
     private val turned = StateRestorationTester(page)
 
-    private fun start(vararg out: Keepsake, style: ShelfStyle = ShelfStyle.Oak, spots: Map<Keepsake, KeepsakeSpot> = emptyMap()) {
+    private fun start(vararg out: Keepsake, style: ShelfStyle = ShelfStyle.Oak, spots: Map<Keepsake, KeepsakeSpot> = emptyMap(), beforeOpening: () -> Unit = {}) {
         service.built = ShelfLook(style, keepsakes = out.toList(), spots = spots)
         turned.setContent { BookWormsTheme { MainScreen(service, copies, account, places) {} } }
         there(book("Piranesi"))
         until { "bookcase" in service.asked }
         for (keepsake in out) reach(standing(keepsake))
+        beforeOpening()
         openLook()
     }
 
@@ -210,10 +214,42 @@ class KeepsakeChoicesTest {
         gone(hasText("Shelf style"))
     }
 
-    @Test fun `which ones you earned isn't guessed while your account can't be asked`() {
+    @Test fun `one set out on another phone while you choose stays out`() {
+        start()
+        tap(plant)
+        there(plant(1))
+        service.built = service.built.copy(keepsakes = listOf(Keepsake.Cat))
+        page.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(2))
+        page.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        there(choice("Cat, Regular stamp, Number 2 on the shelf"))
+        there(plant(1))
+        service.built = service.built.copy(keepsakes = listOf(Keepsake.Cat, Keepsake.Mug))
+        save()
+        assertEquals(listOf(Keepsake.Plant, Keepsake.Cat, Keepsake.Mug), service.built.keepsakes)
+        reach(standing(Keepsake.Mug))
+    }
+
+    @Test fun `when your account can't be asked which ones you earned, it says so and asks again`() {
         service.before = { if (it == "bookcase") throw BackendError(null, "x", "Offline") }
         start()
-        there(hasText("Shelf style"))
-        gone(hasText("Keepsakes"))
+        there(hasText("Couldn't load your keepsakes.") and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        gone(hasText("of 7 set out", substring = true))
+        val times = service.asked.count { it == "bookcase" }
+        tap(named("Try again"))
+        until { service.asked.count { it == "bookcase" } > times }
+        there(hasText("Couldn't load your keepsakes."))
+        service.before = {}
+        tap(named("Try again"))
+        there(hasText("0 of 7 set out"))
+        gone(hasText("Couldn't load your keepsakes."))
+        tap(plant)
+        there(plant(1))
+    }
+
+    @Test fun `opening it asks again by itself`() {
+        service.before = { if (it == "bookcase") throw BackendError(null, "x", "Offline") }
+        start(beforeOpening = { service.before = {} })
+        there(hasText("0 of 7 set out"))
     }
 }

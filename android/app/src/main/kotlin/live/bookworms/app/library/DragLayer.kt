@@ -9,12 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -52,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -125,11 +127,11 @@ private fun BoxScope.InTheAir(drag: BookDrag, what: Carried, grid: LazyGridState
     if (shelves.isNotEmpty()) ShelfNames(drag, shelves, names)
     if (inStack) WayOut(drag)
     Box(
-        Modifier.offset {
+        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset {
             // Around the finger, but never over the words it's on.
             val up = if (drag.barBounds()?.contains(drag.at) == true) -28.dp.toPx() else if (drag.over?.drop == Drop.Out) tall + 36.dp.toPx() else if (what is Carried.Keep) tall * 0.7f else Cover.toPx() * 1.1f
             IntOffset((drag.at.x - Cover.toPx() / 2).roundToInt(), (drag.at.y - up).roundToInt())
-        }.width(Cover).onSizeChanged { tall = it.height }.alpha(0.9f).clearAndSetSemantics {},
+        }.width(Cover).onSizeChanged { tall = it.height }.alpha(0.9f).clearAndSetSemantics { testTag = "carried" },
         Alignment.TopCenter,
     ) {
         when (what) {

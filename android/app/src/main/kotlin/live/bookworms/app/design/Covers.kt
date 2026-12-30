@@ -110,9 +110,9 @@ fun CoverRound(@DrawableRes icon: Int, says: String, onClick: () -> Unit, modifi
     }
 }
 
-/** A cover to tap, and what belongs to it. TalkBack [says] it all at once. [hold]ing it does something else, which a button of its own does too. While several are being picked it's [picked] or not. */
+/** A cover to tap, and what belongs to it. TalkBack [says] it all at once. [hold]ing it does something else, which a button of its own does too. While several are being picked it's [picked] or not. TalkBack says what a [tap] does where that isn't plain. */
 @Composable
-fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, hold: Hold? = null, picked: ToggleableState? = null, content: @Composable () -> Unit) {
+fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, hold: Hold? = null, picked: ToggleableState? = null, tap: String? = null, content: @Composable () -> Unit) {
     val touches = remember { MutableInteractionSource() }
     val pressed by touches.collectIsPressedAsState()
     val focused by touches.collectIsFocusedAsState()
@@ -123,7 +123,7 @@ fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enab
                 contentDescription = says
                 role = if (picked == null) Role.Button else Role.Checkbox
                 if (picked != null) toggleableState = picked
-                if (enabled) onClick { open(); true } else disabled()
+                if (enabled) onClick(tap) { open(); true } else disabled()
                 if (enabled && hold != null) onLongClick(hold.says) { hold.act(); true }
             },
     ) { content() }

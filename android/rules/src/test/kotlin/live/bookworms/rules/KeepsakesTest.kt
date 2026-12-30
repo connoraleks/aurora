@@ -58,6 +58,18 @@ class KeepsakesTest {
         }
     }
 
+    @Test fun `what was set out or put away elsewhere meanwhile still counts`() {
+        fun merged(now: String, before: String, look: String) = Keepsakes.merged(now.keys(), before.keys().map(::of), look.keys().map(::of)).joinToString(" ")
+        assertEquals("nobody else did anything", "plant mug", merged("cat plant", "cat plant", "plant mug"))
+        assertEquals("one more elsewhere comes after yours", "plant mug cat", merged("plant cat", "plant", "plant mug"))
+        assertEquals("one put away elsewhere stays away", "mug", merged("", "plant", "plant mug"))
+        assertEquals("both set out the same one", "plant mug", merged("plant mug", "plant", "plant mug"))
+        assertEquals("one this version doesn't know", "plant quill", merged("quill cat", "cat", "plant"))
+        assertEquals("your order counts", "mug plant", merged("plant mug", "plant mug", "mug plant"))
+        assertEquals("no more than fit, and yours first", "plant candle mug hourglass globe inkwell trophy", merged("cat tome", "", "plant candle mug hourglass globe inkwell trophy"))
+    }
+    private fun String.keys() = split(" ").filter { it.isNotEmpty() }
+
     @Serializable
     data class Standing(val sections: List<String>, val out: List<String>, val spots: Map<String, Spot>)
 

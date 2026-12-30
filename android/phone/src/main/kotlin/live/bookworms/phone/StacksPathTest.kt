@@ -77,29 +77,29 @@ class StacksPathTest : PhoneTest() {
         phone.sees(book("Harbor Lights"))
         phone.doesNotSee(series)
 
-        // Spine-out on oak with the plant beside them, also the next time.
+        // Spine-out on oak, also the next time. The bookend beside them comes with a stamp the app has counted by itself.
         val cover = phone.wide(book("Harbor Lights"))
         phone.tap(By.desc("Filter and view"))
         phone.tap("Spines")
         phone.tap("Oak")
         phone.until("the shelves' style isn't kept") { settings("bookcase_shelf") == "oak" }
         phone.tap("Bookcase look")
-        phone.tap(By.desc("Plant, On a roll stamp"))
-        phone.sees(By.desc("Plant, On a roll stamp, Number 1 on the shelf"))
+        phone.tap(By.desc("Right bookend, Bookworm stamp"))
+        phone.sees(By.desc("Right bookend, Bookworm stamp, Number 1 on the shelf"))
         phone.tap("Save")
-        phone.tap(plant)
-        phone.sees("Earned by: read 7 days in a row")
+        phone.tap(bookend)
+        phone.sees("Earned by: finish your first book")
         phone.tap("Move to")
         phone.tap(By.text("Want to read").hasAncestor(By.checkable(true)))
-        phone.until("where the plant stands isn't kept") { settings("bookcase_keepsake_spots->plant->>section") == "want_to_read" }
-        assertEquals("""["plant"]""", settings("bookcase_keepsakes"))
+        phone.until("where the bookend stands isn't kept") { settings("bookcase_keepsake_spots->bookends->>section") == "want_to_read" }
+        assertEquals("""["bookends"]""", settings("bookcase_keepsakes"))
         val asSpine = { phone.wide(book("Harbor Lights")) < cover / 2 }
         phone.until("the books don't stand spine-out", done = asSpine)
         phone.closeInBackground()
         phone.open()
         phone.sees(By.desc("Filter and view"))
         phone.until("the books don't stand spine-out after the app was closed", done = asSpine)
-        phone.reaches(plant)
+        phone.reaches(bookend)
         phone.tap(By.desc("Filter and view"), Direction.UP)
         // What is picked is told to Android as checked, for all but a tab.
         phone.sees(By.checked(true).hasDescendant(By.text("Oak")))
@@ -116,7 +116,7 @@ class StacksPathTest : PhoneTest() {
 
     private fun book(title: String): BySelector = By.descStartsWith("$title by ")
 
-    private val plant = By.desc("Plant, a keepsake from the On a roll stamp")
+    private val bookend = By.desc("Right bookend, a keepsake from the Bookworm stamp")
 
     /** What the service has of their bookcase. */
     private fun settings(what: String): String? =

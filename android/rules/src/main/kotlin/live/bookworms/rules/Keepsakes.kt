@@ -111,6 +111,19 @@ object Keepsakes {
         else -> Toggled.Out(out + keepsake)
     }
 
+    /**
+     * The keys to store when you made [before] into [look], while the account has [now]. What was put away
+     * elsewhere meanwhile stays away, and what was set out there, or by a newer version, comes after yours.
+     */
+    fun merged(now: List<String>, before: List<Keepsake>, look: List<Keepsake>): List<String> {
+        val yours = look.filter { it.key in now || it !in before }.map { it.key }
+        val had = before.map { it.key }
+        return (yours + now.filter { it !in had && it !in yours }).take(MOST)
+    }
+
+    /** The same with the ones this version knows, to show. */
+    fun shown(now: List<Keepsake>, before: List<Keepsake>, look: List<Keepsake>): List<Keepsake> = merged(now.map { it.key }, before, look).mapNotNull(Keepsake::of)
+
     /** Its place in the order they were set out. Two bookends share the earlier of theirs, so that a pair nobody moved is dealt to one section. */
     private fun turn(keepsake: Keepsake, out: List<Keepsake>): Int = when (keepsake) {
         Keepsake.BookendLeft, Keepsake.Bookends -> listOf(Keepsake.BookendLeft, Keepsake.Bookends).map(out::indexOf).filter { it >= 0 }.minOrNull() ?: -1

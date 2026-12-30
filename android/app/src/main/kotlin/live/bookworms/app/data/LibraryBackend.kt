@@ -47,8 +47,11 @@ interface LibraryBackend {
     /** Stands your books on other boards. The rest of your look and your keepsakes stay as they are. */
     suspend fun saveShelfStyle(style: ShelfStyle)
 
-    /** Which [keepsakes] are out stays as it is unless you ask, and where they stand always does. */
-    suspend fun saveShelfLook(look: ShelfLook, keepsakes: Boolean)
+    /**
+     * Which keepsakes are out stays as it is unless you changed them from [before], and where they stand
+     * always does. Answers with those that are out now, because others may have been set out meanwhile.
+     */
+    suspend fun saveShelfLook(look: ShelfLook, before: List<Keepsake>?): List<Keepsake>?
 
     /** Stands a keepsake somewhere else, or lets it find its own shelf again. The others stay where they are. */
     suspend fun moveKeepsake(keepsake: Keepsake, spot: KeepsakeSpot?)

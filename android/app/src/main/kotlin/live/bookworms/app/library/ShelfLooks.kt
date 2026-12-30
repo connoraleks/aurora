@@ -139,22 +139,23 @@ class ShelfLooks(private val backend: Backend, private val copies: SavedCopies, 
         }
     }
 
-    /** All of it at once. It shows once it's saved. Your [keepsakes] are left as they are unless you changed them, and where they stand always is. */
-    suspend fun save(look: ShelfLook, keepsakes: Boolean = false): Outcome {
+    /** All of it at once. It shows once it's saved. Which keepsakes are out is left as it is unless you changed them from [before], and where they stand always is. */
+    suspend fun save(look: ShelfLook, before: List<Keepsake>? = null): Outcome {
         if (saving) return Outcome.Busy
         saving = true
         return viewModelScope.outlasting(notes) {
             try {
                 turn.withLock {
-                    fun and(kept: ShelfLook) = look.copy(keepsakes = if (keepsakes) look.keepsakes else kept.keepsakes, spots = kept.spots)
-                    try {
-                        backend.saveShelfLook(look, keepsakes)
+                    val out = try {
+                        backend.saveShelfLook(look, before)?.filter { it in has.value.orEmpty() || it in look.keepsakes } ?: saved.keepsakes
                     } catch (e: BackendError) {
-                        if (!e.isUnsure || ask()?.look?.let { it == and(it) } != true) return@withLock Outcome.Failed(if (e.isOffline) BookActions.OFFLINE else BookActions.DIDNT_SAVE)
+                        val fresh = if (e.isUnsure) ask()?.look else null
+                        fresh?.takeIf { it == look.copy(keepsakes = before?.let { had -> Keepsakes.shown(it.keepsakes, had, look.keepsakes) } ?: it.keepsakes, spots = it.spots) }?.keepsakes
+                            ?: return@withLock Outcome.Failed(if (e.isOffline) BookActions.OFFLINE else BookActions.DIDNT_SAVE)
                     }
                     changes++
                     told.value = null
-                    known(and(saved))
+                    known(look.copy(keepsakes = out, spots = saved.spots))
                     Outcome.Saved
                 }
             } finally {

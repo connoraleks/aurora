@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import live.bookworms.app.design.AppSheet
+import live.bookworms.app.design.Beside
 import live.bookworms.app.design.Choices
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.Hint
@@ -47,6 +49,7 @@ import live.bookworms.app.design.ShelfFace
 import live.bookworms.app.design.ShelfSample
 import live.bookworms.app.design.ShelfStyles
 import live.bookworms.app.design.Stars
+import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.ThinName
 import live.bookworms.app.design.rememberSaving
@@ -74,7 +77,9 @@ internal fun BookcaseLook(looks: ShelfLooks, notes: Notes, close: () -> Unit) {
     var changed by rememberSaveable(stateSaver = asKeys) { mutableStateOf(null) }
     // The same for which keepsakes are out. Where they stand is changed on the shelves.
     var out by rememberSaveable { mutableStateOf<List<Keepsake>?>(null) }
-    val look = (changed ?: now).copy(keepsakes = out ?: now.keepsakes, spots = now.spots)
+    // Those that were out when you last changed them, so what another device does meanwhile isn't undone.
+    var before by rememberSaveable { mutableStateOf(emptyList<Keepsake>()) }
+    val look = (changed ?: now).copy(keepsakes = out?.let { Keepsakes.shown(now.keepsakes, before, it) } ?: now.keepsakes, spots = now.spots)
     val unsaved = look != now
     fun change(to: ShelfLook) {
         changed = to
@@ -82,9 +87,10 @@ internal fun BookcaseLook(looks: ShelfLooks, notes: Notes, close: () -> Unit) {
     }
     fun setOut(keepsakes: List<Keepsake>) {
         out = keepsakes
+        before = now.keepsakes
         saving.told()
     }
-    fun save() = saving.run { looks.save(look, keepsakes = look.keepsakes != now.keepsakes) }
+    fun save() = saving.run { looks.save(look, before = now.keepsakes.takeIf { it != look.keepsakes }) }
     AppSheet(
         "Bookcase look",
         close = {
@@ -108,7 +114,25 @@ internal fun BookcaseLook(looks: ShelfLooks, notes: Notes, close: () -> Unit) {
                 }
             }
         }
-        earned?.let { SetOut(look.keepsakes, it, still, ::setOut) }
+        val has = earned
+        if (has != null) SetOut(look.keepsakes, has, still, ::setOut) else Unasked(looks::load)
+    }
+}
+
+/** Until your account says which stamps you have, there's nothing to choose from. It's asked again as this opens. */
+@Composable
+private fun Unasked(ask: suspend () -> Unit) {
+    var tries by remember { mutableIntStateOf(1) }
+    var failed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tries) {
+        ask()
+        failed = tries
+    }
+    if (failed > 0) Part("Keepsakes") {
+        Beside(Modifier.fillMaxWidth()) {
+            Text("Couldn't load your keepsakes.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
+            TextButton("Try again", { tries++ }, enabled = failed == tries, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+        }
     }
 }
 
