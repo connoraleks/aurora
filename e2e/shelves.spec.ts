@@ -61,3 +61,23 @@ test("add a book from the Library, change your mind, and one step back is the Li
   await page.waitForURL("**/shelf");
   await expect(page.getByRole("main").getByRole("link", { name: /The Lantern Keeper/ }).first()).toBeVisible();
 });
+
+test("a book's ⋯ goes under the top bar when the page scrolls", async ({ reader }) => {
+  const { page } = await reader("Robin Tester", noStamps);
+  await addToLibrary(page, "The Lantern Keeper");
+  await page.goto("/shelf");
+  const more = page.getByRole("main").getByRole("button", { name: "More for The Lantern Keeper" }).first();
+  await more.waitFor({ state: "attached" });
+  // Few books here, so the page gets room to scroll; then the ⋯ goes to the middle of the bar.
+  const over = await more.evaluate(async (button) => {
+    document.body.style.paddingBottom = "3000px";
+    const bar = document.querySelector("header")!;
+    const middle = (el: Element) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
+    window.scrollBy({ top: middle(button) - middle(bar), behavior: "instant" });
+    await new Promise(requestAnimationFrame);
+    const box = button.getBoundingClientRect();
+    return { apart: Math.abs(middle(button) - middle(bar)), onTop: bar.contains(document.elementFromPoint(box.left + box.width / 2, middle(button))) };
+  });
+  expect(over.apart).toBeLessThan(2);
+  expect(over.onTop, "the bar isn't above the book's button").toBe(true);
+});

@@ -316,7 +316,7 @@ export function BookNumbersView({
           label="Average rating"
           value={numbers.all.average != null ? numbers.all.average.toFixed(1) : "None"}
         />
-        <StatTile label="Pages read" value={formatCount(numbers.pages)} />
+        <StatTile label="Pages in those books" value={formatCount(numbers.pages)} />
         <StatTile label="Listened" value={formatHours(numbers.seconds)} />
       </section>
 

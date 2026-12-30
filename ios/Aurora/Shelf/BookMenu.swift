@@ -110,12 +110,24 @@ final class BookActions {
 
     func setShelf(_ collection: ShelfCollection, entry: ShelfEntry, on: Bool) {
         Task {
-            await perform(binding(\.error)) { try await self.api.setOnCollection(collection.id, entryId: entry.id, on: on) }
+            var place: [AuroraAPI.ShelfPlace] = []
+            await perform(binding(\.error)) {
+                if on {
+                    try await self.api.setOnCollection(collection.id, entryId: entry.id, on: true)
+                } else {
+                    place = try await self.api.takeOff(collection.id, entryId: entry.id)
+                }
+            }
             await shelf?.reloadCollections()
             guard error == nil else { return }
             Haptics.success()
-            show(on ? "Added to \(collection.name)" : "Taken off \(collection.name)") {
-                try? await self.api.setOnCollection(collection.id, entryId: entry.id, on: !on)
+            let was = place
+            ShelfUndo.shared.show(on ? "Added to \(collection.name)" : "Taken off \(collection.name)") {
+                if on {
+                    try await self.api.setOnCollection(collection.id, entryId: entry.id, on: false)
+                } else {
+                    try await self.api.putBack(was, on: collection.id)
+                }
                 await self.shelf?.reloadCollections()
             }
         }

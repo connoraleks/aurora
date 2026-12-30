@@ -208,7 +208,7 @@ export function PeopleCard({
       status: p.status,
       line: personLine(p),
       note: personNote(p),
-      rating: p.rating,
+      rating: p.rating ?? cardBy.get(p.user_id)?.rating ?? null,
       review: reviewBy.get(p.user_id) ?? null,
       card: cardBy.get(p.user_id) ?? null,
     })),
@@ -227,7 +227,7 @@ export function PeopleCard({
   ];
   // One written review stays in view; everyone else folds into a single line, so the card
   // is short however many friends have the book. A lone person needs no fold.
-  const featured = rows.find((r) => r.review?.review);
+  const featured = rows.find((r) => r.review?.review || r.card?.review);
   const rest = rows.filter((r) => r !== featured);
   const shown = featured ? [featured] : rest.length === 1 ? rest : [];
   const folded = rest.length === 1 && !featured ? [] : rest;
@@ -381,7 +381,7 @@ function PersonRow({
           ) : (
             <p className="text-sm whitespace-pre-line text-ink-muted">{displayText(review.review, filterProfanity)}</p>
           ))}
-        {review?.review && (
+        {(review?.review || card?.review) && (
           <div className="-ml-3.5">
             <ReportButton subjectType="user" subjectId={userId} label="Report review" />
           </div>
