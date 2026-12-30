@@ -26,9 +26,9 @@ class QuotesPathTest : PhoneTest() {
         phone.tap("Save")
         phone.doesNotSee(By.text("Save a quote"))
         phone.reaches(By.text("“The house is kind.”"))
-        // Where they are in the book, which they didn't have to say.
+        // Where they are in the book, which they didn't have to say. Another test reads on in it.
         kept().getJSONObject(0).run {
-            assertEquals(41.86, getDouble("percent"), 0.01)
+            assertEquals(copy(reader, "Piranesi").getDouble("progress_percent"), getDouble("percent"), 0.01)
             assertEquals("shelf", getString("visibility"))
             assertEquals("My favorite", getString("note"))
         }
