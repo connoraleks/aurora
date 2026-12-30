@@ -1,5 +1,6 @@
 package live.bookworms.app.library
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -48,7 +49,9 @@ class LibraryPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true))
     private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
 
-    private fun draw(name: String, shown: String, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = hasText(shown), then = then) {
+    /** [then] can change the library, so each size [fill]s it anew. */
+    private fun draw(name: String, shown: String, fill: () -> Unit = {}, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = hasText(shown), then = then) {
+        remember { fill() }
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Library) }) {}
     }
 
@@ -215,9 +218,8 @@ class LibraryPictures {
     }
 
     @Test fun `adding books to a shelf`() {
-        fillShelves()
         service.found = { listOf(FoundBook("The Rain in the Orchard", authors = listOf("Theo Vance"), publishedYear = 2019, openLibraryId = "OL1W"), FoundBook("Rain Over Every Roof in the Long City of Small Wet Birds", authors = listOf("P. Q. Abernathy-Featherstone"), publishedYear = 2021, googleBooksId = "g1")) }
-        draw("library-shelf-fill", "12 books") {
+        draw("library-shelf-fill", "12 books", ::fillShelves) {
             shelves("Rainy days (4)")
             wait(hasText("4 books"))
             onNode(hasContentDescription("Add books")).performClick()
@@ -227,8 +229,7 @@ class LibraryPictures {
             wait(hasText("Some results powered by Google."))
             onNode(hasContentDescription("Add The Rain in the Orchard")).performSemanticsAction(SemanticsActions.OnClick)
             wait(hasText("On Want to read too"))
-            // Without it again for the next size.
-            fillShelves()
+            wait(hasText("5 books")) // On the page under it.
         }
     }
 
