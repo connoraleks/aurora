@@ -29,6 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -37,6 +43,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -95,17 +102,28 @@ fun CoverRound(@DrawableRes icon: Int, says: String, onClick: () -> Unit, modifi
 
 /** A cover to tap, and what belongs to it. TalkBack [says] it all at once. [hold]ing it does something else, which a button of its own does too. */
 @Composable
-fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, hold: (() -> Unit)? = null, content: @Composable () -> Unit) {
+fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, hold: Hold? = null, content: @Composable () -> Unit) {
     val touches = remember { MutableInteractionSource() }
     val pressed by touches.collectIsPressedAsState()
     val focused by touches.collectIsFocusedAsState()
     Column(
         modifier.alpha(if (pressed) 0.7f else 1f).then(if (focused) Modifier.border(3.dp, Theme.colors.focus, CoverShape) else Modifier)
-            .combinedClickable(touches, null, enabled, onLongClick = hold, onClick = open)
+            .combinedClickable(touches, null, enabled, onLongClick = hold?.act, onClick = open)
             .clearAndSetSemantics {
                 contentDescription = says
                 role = Role.Button
                 if (enabled) onClick { open(); true } else disabled()
+                if (enabled && hold != null) onLongClick(hold.says) { hold.act(); true }
             },
     ) { content() }
+}
+
+/** The dashed edge of a place where a cover could stand. */
+@Composable
+fun Modifier.emptyPlace(): Modifier {
+    val line = Theme.colors.lineStrong
+    return drawBehind {
+        val wide = 1.5.dp.toPx()
+        drawRoundRect(line, Offset(wide / 2, wide / 2), Size(size.width - wide, size.height - wide), CornerRadius(6.dp.toPx()), Stroke(wide, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+    }
 }

@@ -29,15 +29,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import live.bookworms.app.design.CoverShape
 import live.bookworms.app.design.EmptyNote
+import live.bookworms.app.design.Hint
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
+import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Theme
 import live.bookworms.app.search.yours
 import live.bookworms.app.shell.LocalPageRoom
@@ -49,11 +54,11 @@ import live.bookworms.app.shell.Tab.Search
  * [import] to bringing books in from another app. [checks] of those wait for you to look at. [toTop]
  * goes up with each tap on the open tab, which brings the page back to its top.
  *
- * [model] knows how your books came, and [library] how they stand.
+ * [model] knows how your books came, and [library] how they stand. [adding] brings in the ones your series still miss.
  */
 @Composable
 fun LibraryScreen(
-    model: ShelfModel, library: LibraryModel, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
+    model: ShelfModel, library: LibraryModel, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
     discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, open: (bookId: String) -> Unit,
 ) {
     // Each half keeps its place while the other one shows.
@@ -68,6 +73,12 @@ fun LibraryScreen(
     val words by library.words.collectAsStateWithLifecycle()
     var options by rememberSaveable { mutableStateOf(false) }
     BackHandler(words != null, library::closeSearch)
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    val moves = missingMoves(adding, open) { problem = it }
+    val loads by model.loads.collectAsStateWithLifecycle()
+    val by = view?.arrangement?.by
+    LaunchedEffect(loads, by) { library.findMissing() }
+    LaunchedEffect(loads > 0, by) { library.findGenres() }
 
     BooksPage(model) { state, trying, again ->
         BoxWithConstraints {
@@ -99,7 +110,8 @@ fun LibraryScreen(
                         state.old?.let { old -> line("old") { OutOfDate(old, Modifier.padding(top = 6.dp)) } }
                         line("note") { Narrowing(now, library) }
                         if (now.sections.isEmpty() && now.narrowed) line("nothing") { NothingMatches(now, find) }
-                        shelves(now, library::fold, open)
+                        now.genreNote?.let { words -> line("genres") { Hint(words, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) } }
+                        shelves(now, library::fold, moves, open)
                     }
                     else -> waiting()
                 }
@@ -108,6 +120,7 @@ fun LibraryScreen(
     }
     val now = view
     if (options && now != null) LibraryOptions(now, library) { options = false }
+    problem?.let { Problem(it) { problem = null } }
 }
 
 /** From here a row takes four. */

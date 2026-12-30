@@ -65,6 +65,13 @@ data class LibraryView(
     /** "Read, Comics", without what you typed. */
     val filterName: String? get() = listOfNotNull(status?.let(Bookcase::title), kind?.label, tag).joinToString().ifEmpty { null }
 
+    /** While it's by genre: that they're being looked up, or how to set one yourself. */
+    val genreNote: String? get() = when {
+        findingGenres != null -> "Finding genres for ${Words.counted(findingGenres, "book")}… Shelves fill in as they’re found."
+        sections.any { it.key == "genre-none" } -> "To shelve a book yourself, open it and choose Edit details in its ⋯ menu."
+        else -> null
+    }
+
     /** "“dune”, Read: 1 of 52 books". */
     val note: String get() = "${listOfNotNull(query.ifEmpty { null }?.let { "“$it”" }, filterName).joinToString()}: ${Words.formatCount(shown)} of ${Words.counted(total, "book")}"
 }

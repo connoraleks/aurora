@@ -1,0 +1,110 @@
+package live.bookworms.app.library
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.add
+import live.bookworms.app.design.ChoiceMenu
+import live.bookworms.app.design.CoverTap
+import live.bookworms.app.design.Hold
+import live.bookworms.app.design.Theme
+import live.bookworms.app.design.emptyPlace
+import live.bookworms.app.search.CatalogMoves
+import live.bookworms.app.search.addingChoices
+import live.bookworms.rules.FoundBook
+import live.bookworms.rules.MissingBook
+import live.bookworms.rules.Series
+
+/** What a book of your series that you don't have can do. A problem is [say]d. */
+@Composable
+internal fun missingMoves(adding: Adding, open: (bookId: String) -> Unit, say: (String) -> Unit): CatalogMoves {
+    val busy by adding.busy.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    return CatalogMoves(
+        emptySet(), busy, copy = adding::copy,
+        open = { book -> book.bookId?.let(open) },
+        add = { book, status -> scope.launch { (adding.add(book, status) as? Outcome.Failed)?.let { say(it.words) } } },
+    )
+}
+
+private val MissingBook.found get() = FoundBook(title, coverUrl = coverUrl, bookId = id, seriesPosition = position)
+private val MissingBook.place get() = position?.let(Series::number)
+
+/** Where a book of the series would stand (MissingSeriesTile on the iPhone). It opens its page, and "+ Add" puts it on Want to read from here. */
+@Composable
+internal fun MissingTile(book: MissingBook, moves: CatalogMoves) = Box {
+    var menu by remember { mutableStateOf(false) }
+    val found = book.found
+    val busy = found.key in moves.busy
+    val spoken = listOfNotNull(book.title, book.place?.let { "book $it" }, "not in your library").joinToString()
+    CoverTap(spoken, { moves.open(found) }, enabled = !busy, hold = Hold("More ways to add") { menu = true }) {
+        Column(
+            Modifier.fillMaxWidth().aspectRatio(2f / 3).emptyPlace().padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            book.place?.let { Text("#$it", color = Theme.colors.inkMuted, style = Theme.footnote) }
+            Text(book.title, Modifier.weight(1f, fill = false), color = Theme.colors.inkMuted, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = Theme.footnote)
+        }
+        Text("Not in your library", Modifier.heightIn(min = 36.dp).padding(top = 6.dp, bottom = 6.dp), color = Theme.colors.inkMuted, style = Theme.footnote)
+    }
+    // At the foot of the place, whatever is written under it.
+    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3), contentAlignment = Alignment.BottomCenter) { AddMissing(found, moves, Modifier.fillMaxWidth()) }
+    ChoiceMenu(menu, { menu = false }, addingChoices(found, moves))
+}
+
+/** The same in a list. */
+@Composable
+internal fun MissingLine(book: MissingBook, moves: CatalogMoves) = Row(verticalAlignment = Alignment.CenterVertically) {
+    var menu by remember { mutableStateOf(false) }
+    val found = book.found
+    Box(Modifier.weight(1f)) {
+        Box(
+            Modifier.fillMaxWidth()
+                .combinedClickable(enabled = found.key !in moves.busy, role = Role.Button, onLongClickLabel = "More ways to add", onLongClick = { menu = true }) { moves.open(found) }
+                .heightIn(min = 56.dp).padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) { Text("${book.place?.let { "#$it " }.orEmpty()}${book.title}", color = Theme.colors.inkMuted, maxLines = if (Theme.largeText) 5 else 2, overflow = TextOverflow.Ellipsis, style = Theme.callout) }
+        ChoiceMenu(menu, { menu = false }, addingChoices(found, moves))
+    }
+    AddMissing(found, moves)
+}
+
+@Composable
+private fun AddMissing(book: FoundBook, moves: CatalogMoves, modifier: Modifier = Modifier) {
+    val busy = book.key in moves.busy
+    Box(
+        modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = !busy, role = Role.Button) { moves.add(book, "want_to_read") }
+            .semantics { contentDescription = "Add ${book.title}" }.defaultMinSize(48.dp, 48.dp).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text("+ Add", Modifier.clearAndSetSemantics {}.alpha(if (busy) 0.7f else 1f), color = Theme.colors.ink, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold)) }
+}

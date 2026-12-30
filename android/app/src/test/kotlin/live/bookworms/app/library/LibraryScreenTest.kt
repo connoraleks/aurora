@@ -87,7 +87,7 @@ class LibraryScreenTest {
         library = LibraryModel(service, model, tags, copies, ME)
         page.setContent {
             LaunchedEffect(Unit) { tags.load() }
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, library, discovering, { discovering = it }, finds::add, { imports++ }, checks, toTop.intValue, { list, head -> LongPage(null, list = list) { item("head") { head() }; item("rows") { Text("Books for you") } } }, opened::add) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, library, Adding(service, model, BookActions(service, model, Notes())), discovering, { discovering = it }, finds::add, { imports++ }, checks, toTop.intValue, { list, head -> LongPage(null, list = list) { item("head") { head() }; item("rows") { Text("Books for you") } } }, opened::add) } }
         }
     }
 

@@ -1,7 +1,15 @@
 package live.bookworms.app.library
 
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import java.io.File
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -12,21 +20,26 @@ import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
+import live.bookworms.rules.GroupBy
+import live.bookworms.rules.LibraryArrangement
+import live.bookworms.rules.MissingBook
+import live.bookworms.rules.Series
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
+@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 class LibraryPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true))
     private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
 
-    private fun draw(name: String, shown: String) = picture(name, until = hasText(shown)) {
+    private fun draw(name: String, shown: String, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = hasText(shown), then = then) {
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Library) }) {}
     }
 
-    @Test fun library() {
+    private fun fill() {
         service.books = listOf(
             row("The Lantern Keeper", percent = 42.0, author = "Mara Ellison", updated = "2026-12-09"),
             row("The Glass Orchard", percent = 63.0, author = "Theo Vance", updated = "2026-12-08"),
@@ -41,7 +54,48 @@ class LibraryPictures {
             row("A Map of Rain", "want_to_read", author = "Sol Vega", updated = "2026-12-03"),
             row("Clockmaker's Son", "did_not_finish", 12.0, "E. Marsh", rating = 3),
         )
-        draw("library", "12 books, 4 read")
+    }
+
+    @Test fun library() {
+        fill()
+        draw("library", "12 books")
+    }
+
+    /** With the catalog's books of its series, and a number for each. */
+    private fun fillSeries() {
+        fun one(title: String, status: String, position: Double, rating: Int? = null, percent: Double = if (status == "finished") 100.0 else 0.0) = row(title, status, percent, "Brandon Sanderson", rating)
+            .let { it.copy(book = it.book.copy(seriesName = "The Stormlight Archive", seriesPosition = position, seriesCount = 5, series = JsonPrimitive("997"))) }
+        fill()
+        service.books += listOf(one("The Way of Kings", "finished", 1.0, 9), one("Words of Radiance", "finished", 2.0), one("Edgedancer", "did_not_finish", 2.5, percent = 41.0))
+        service.inSeries = mapOf("997" to (Series.key("The Stormlight Archive") to listOf(MissingBook("oath", "Oathbringer", null, 3.0), MissingBook("rhythm", "Rhythm of War", null, 4.0), MissingBook("wind", "Wind and Truth: Book Five of the Stormlight Archive", null, null))))
+    }
+
+    /** What was picked the last time stands again. */
+    private fun left(arrangement: LibraryArrangement, layout: Layout) = runBlocking {
+        val shelf = ShelfModel(service, copies, ME) { 0 }
+        LibraryModel(service, shelf, TagStore(service, copies, ME), copies, ME).apply {
+            arrange(arrangement)
+            show(layout)
+        }
+        // Whatever is asked of the copies next waits until that's written.
+        copies.remove(ME, "nothing")
+    }
+
+    @Test fun `library by series`() {
+        fillSeries()
+        left(LibraryArrangement(GroupBy.Series), Layout.Covers)
+        draw("library-series", "15 books", then = { onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Wind and Truth", substring = true)) })
+    }
+
+    @Test fun `library as a list`() {
+        fillSeries()
+        left(LibraryArrangement(GroupBy.Series), Layout.List)
+        draw("library-list", "15 books", then = { onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Add Wind and Truth", substring = true)) })
+    }
+
+    @Test fun `library's options`() {
+        fillSeries()
+        draw("library-options", "15 books", then = { onNode(hasContentDescription("Filter and view")).performClick() })
     }
 
     @Test fun `library, first start without a connection`() {

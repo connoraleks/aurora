@@ -48,6 +48,7 @@ import live.bookworms.app.design.ProgressLine
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.Stars
 import live.bookworms.app.design.Theme
+import live.bookworms.app.search.CatalogMoves
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.Days
 import live.bookworms.rules.Percent
@@ -55,16 +56,25 @@ import live.bookworms.rules.SecondLine
 import live.bookworms.rules.Words
 
 /** Every shelf with its books, as covers or as a list. Only what's on the screen is laid out. */
-internal fun LazyGridScope.shelves(now: LibraryView, fold: (key: String) -> Unit, open: (bookId: String) -> Unit) {
+internal fun LazyGridScope.shelves(now: LibraryView, fold: (key: String) -> Unit, moves: CatalogMoves, open: (bookId: String) -> Unit) {
     for (shelf in now.sections) {
         item("shelf ${shelf.key}", { GridItemSpan(maxLineSpan) }, "shelf") { ShelfName(shelf, if (now.folds) ({ fold(shelf.key) }) else null) }
         if (shelf.folded) continue
         // A book can stand on more than one shelf.
         val key = { standing: Standing -> "${shelf.key} ${standing.row.id}" }
         when (now.layout) {
-            Layout.Covers -> items(shelf.books, key, contentType = { "book" }) { Tile(it) { open(it.row.bookId) } }
-            Layout.List -> itemsIndexed(shelf.books, { _, it -> key(it) }, { _, _ -> GridItemSpan(maxLineSpan) }, { _, _ -> "row" }) { i, it ->
-                Line(it, first = i == 0, last = i == shelf.books.lastIndex) { open(it.row.bookId) }
+            Layout.Covers -> {
+                items(shelf.books, key, contentType = { "book" }) { Tile(it) { open(it.row.bookId) } }
+                items(shelf.missing, { "${shelf.key} missing ${it.id}" }, contentType = { "missing" }) { MissingTile(it, moves) }
+            }
+            Layout.List -> {
+                val last = shelf.books.size + shelf.missing.size - 1
+                itemsIndexed(shelf.books, { _, it -> key(it) }, { _, _ -> GridItemSpan(maxLineSpan) }, { _, _ -> "row" }) { i, it ->
+                    ListPart(i == 0, i == last) { Line(it) { open(it.row.bookId) } }
+                }
+                itemsIndexed(shelf.missing, { _, it -> "${shelf.key} missing ${it.id}" }, { _, _ -> GridItemSpan(maxLineSpan) }, { _, _ -> "missing row" }) { i, it ->
+                    ListPart(first = false, last = shelf.books.size + i == last) { MissingLine(it, moves) }
+                }
             }
         }
     }
@@ -107,10 +117,11 @@ private val SecondLine.says: String? get() = when (this) {
 private fun Tile(standing: Standing, open: () -> Unit) {
     val row = standing.row
     val second = standing.second()
-    CoverButton(row, listOfNotNull(row.named, second.says).joinToString(), open) {
-        Box(Modifier.fillMaxWidth().height(36.dp).padding(top = 9.dp)) {
+    CoverButton(row, listOfNotNull(row.named, standing.place?.let { "book ${it.drop(1)}" }, second.says).joinToString(), open) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            standing.place?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.footnote) }
             when (second) {
-                is SecondLine.Progress -> ProgressLine(second.percent)
+                is SecondLine.Progress -> ProgressLine(second.percent, Modifier.weight(1f).padding(top = 3.dp))
                 is SecondLine.Stars -> Stars(second.rating)
                 is SecondLine.Text -> {}
             }
@@ -118,33 +129,39 @@ private fun Tile(standing: Standing, open: () -> Unit) {
     }
 }
 
-/** A book as a line of a list, which stands on one card with the others of its shelf. */
+/** The books of a shelf's list stand on one card. */
 @Composable
-private fun Line(standing: Standing, first: Boolean, last: Boolean, open: () -> Unit) = OnCard {
+private fun ListPart(first: Boolean, last: Boolean, content: @Composable () -> Unit) = OnCard {
+    Column(Modifier.fillMaxWidth().padding(bottom = if (last) 18.dp else 0.dp).cardPart(first, last)) {
+        content()
+        if (!last) RowDivider(Modifier.padding(horizontal = 14.dp))
+    }
+}
+
+/** A book as a line of a list. */
+@Composable
+private fun Line(standing: Standing, open: () -> Unit) {
     val row = standing.row
     val large = Theme.largeText
-    Column(Modifier.fillMaxWidth().padding(bottom = if (last) 18.dp else 0.dp).cardPart(first, last)) {
-        Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.width(44.dp).clearAndSetSemantics {}) { BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl, small = true) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(row.book.title, color = Theme.colors.ink, maxLines = if (large) 5 else 2, overflow = TextOverflow.Ellipsis, style = Theme.display(17))
-                if (row.book.authors.isNotEmpty()) Text(row.book.authors.joinToString(), color = Theme.colors.inkMuted, maxLines = if (large) 3 else 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
-                val second = standing.second()
-                val day = row.finishedOn
-                when {
-                    second is SecondLine.Progress -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ProgressLine(second.percent, Modifier.weight(1f, fill = false).widthIn(max = 280.dp))
-                        Text(Percent.text(second.percent), color = Theme.colors.inkMuted, style = Theme.footnote)
-                    }
-                    second is SecondLine.Stars -> Box(Modifier.semantics { contentDescription = Words.formatStars(second.rating) }) { Stars(second.rating, size = 14.dp) }
-                    row.status == "finished" && day != null -> Text("Finished ${Days.text(day, "MMM d, yyyy")}", color = Theme.colors.inkMuted, style = Theme.footnote)
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(44.dp).clearAndSetSemantics {}) { BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl, small = true) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("${standing.place?.let { "$it " }.orEmpty()}${row.book.title}", color = Theme.colors.ink, maxLines = if (large) 5 else 2, overflow = TextOverflow.Ellipsis, style = Theme.display(17))
+            if (row.book.authors.isNotEmpty()) Text(row.book.authors.joinToString(), color = Theme.colors.inkMuted, maxLines = if (large) 3 else 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
+            val second = standing.second()
+            val day = row.finishedOn
+            when {
+                second is SecondLine.Progress -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ProgressLine(second.percent, Modifier.weight(1f, fill = false).widthIn(max = 280.dp))
+                    Text(Percent.text(second.percent), color = Theme.colors.inkMuted, style = Theme.footnote)
                 }
+                second is SecondLine.Stars -> Box(Modifier.semantics { contentDescription = Words.formatStars(second.rating) }) { Stars(second.rating, size = 14.dp) }
+                row.status == "finished" && day != null -> Text("Finished ${Days.text(day, "MMM d, yyyy")}", color = Theme.colors.inkMuted, style = Theme.footnote)
             }
         }
-        if (!last) RowDivider(Modifier.padding(horizontal = 14.dp))
     }
 }
 
