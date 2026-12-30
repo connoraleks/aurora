@@ -78,7 +78,7 @@ class TagsRowTest {
         page.onNodeWithText("Your own labels for this book, like comfort read or borrowed from Mom. Only you see them.").assertExists()
         page.onNodeWithText("Tags you use").assertExists()
         page.everyTargetIsBigEnough()
-        named("Add tag Mom's").performScrollTo().performClick()
+        named("Add tag Mom's").performSemanticsAction(SemanticsActions.OnClick) // The tabs float over it.
         until { service.tags["c1"] == listOf("beach", "Mom's") }
         page.onNode(row and hasText("beach, Mom's")).assertExists()
         page.onNode(hasText("Tags you use")).assertDoesNotExist()
@@ -139,7 +139,7 @@ class TagsRowTest {
         service.before = { if ("Tag" in it) throw BackendError(null, "", "") }
         show()
         open()
-        named("Add tag Mom's").performScrollTo().performClick()
+        named("Add tag Mom's").performSemanticsAction(SemanticsActions.OnClick) // The tabs float over it.
         there(hasText("OK"))
         page.onNodeWithText("OK").performClick()
         page.onNode(row and hasText("beach")).assertExists()
