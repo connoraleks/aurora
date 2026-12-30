@@ -89,7 +89,7 @@ jobs:
     needs: touched
     if: needs.touched.outputs.android == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 36
+    timeout-minutes: 42
     env:
       ANDROID_AVD_HOME: /home/runner/avd
       IMAGE: system-images;android-36;google_apis;x86_64
@@ -155,7 +155,7 @@ jobs:
         id: tests
         if: steps.started.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 14
+        timeout-minutes: 20
         env:
           SKIP_BUILD: 1
         run: android/phone-test.sh

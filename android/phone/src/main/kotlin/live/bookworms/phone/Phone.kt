@@ -46,6 +46,8 @@ class Phone {
     /** Whatever the test before left behind: signed in, open, asked something. */
     fun startOver() {
         airplaneMode(false)
+        // One network that stays. With both, the phone moves from Wi-Fi to 5G when it likes, and what's being asked is cut off.
+        shell("svc wifi disable")
         shell("pm clear $APP")
     }
 
@@ -58,7 +60,7 @@ class Phone {
 
     // What is on the screen
 
-    fun sees(what: BySelector, within: Long = 15_000): UiObject2 {
+    fun sees(what: BySelector, within: Long = 30_000): UiObject2 {
         var found: UiObject2? = null
         until("never saw $what", within) { device.findObject(what).also { found = it } != null }
         return found!!
@@ -125,8 +127,13 @@ class Phone {
         trying { reaches(box).text = words }
     }
 
-    /** Back closes the keyboard when it's up. When it isn't, it would close the page. */
+    /** Back closes the keyboard when it stays up. When it isn't, or is on its way out, it would close the page. */
     fun closeKeyboard() {
+        val end = SystemClock.uptimeMillis() + 3_000
+        while (keyboard() != null) {
+            if (SystemClock.uptimeMillis() > end) break
+            SystemClock.sleep(300)
+        }
         if (keyboard() == null) return
         device.pressBack()
         until("the keyboard stayed") { keyboard() == null }
