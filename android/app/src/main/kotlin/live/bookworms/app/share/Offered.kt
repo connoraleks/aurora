@@ -48,6 +48,7 @@ private val Moment.icon: Int get() = when (this) {
     is Moment.Streak -> R.drawable.flame
     is Moment.YearColor -> R.drawable.squares
     is Moment.Month -> R.drawable.calendar
+    is Moment.Quote -> R.drawable.quote
     is Moment.Reading -> when (picture) {
         ReadingPicture.Bookmark -> R.drawable.bookmark
         ReadingPicture.Stack -> R.drawable.stack

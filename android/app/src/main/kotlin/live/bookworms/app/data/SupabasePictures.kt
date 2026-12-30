@@ -17,8 +17,18 @@ import live.bookworms.rules.WrapMonth
 
 /** Pictures to share, which the website draws for all three. */
 internal class SupabasePictures(private val door: SupabaseDoor, private val website: Website) : PicturesBackend {
-    override suspend fun picture(moment: Moment, shape: PictureShape, look: PictureLook, zone: ZoneId): ByteArray =
-        website.picture("share-card", JsonObject(asked(moment, zone) + mapOf("shape" to JsonPrimitive(shape.key), "theme" to JsonPrimitive(look.key))))
+    override suspend fun picture(moment: Moment, shape: PictureShape, look: PictureLook, zone: ZoneId): ByteArray = website.picture(
+        if (moment is Moment.Quote) "quote-card" else "share-card",
+        JsonObject((if (moment is Moment.Quote) said(moment) else asked(moment, zone)) + mapOf("shape" to JsonPrimitive(shape.key), "theme" to JsonPrimitive(look.key))),
+    )
+
+    /** A quote is drawn from its words, which may not be saved anywhere. */
+    private fun said(quote: Moment.Quote): JsonObject = buildJsonObject {
+        put("body", quote.body)
+        put("title", quote.title)
+        put("author", quote.author)
+        put("coverUrl", quote.coverUrl)
+    }
 
     private fun asked(moment: Moment, zone: ZoneId): JsonObject = buildJsonObject {
         put("kind", moment.kind)
@@ -31,7 +41,7 @@ internal class SupabasePictures(private val door: SupabaseDoor, private val webs
                 putJsonArray("show") { moment.show.forEach { add(it) } }
                 put("covers", moment.covers)
             }
-            is Moment.Streak, is Moment.Reading -> Unit
+            is Moment.Streak, is Moment.Reading, is Moment.Quote -> Unit
         }
         // The others go by dates that are already days.
         if (moment !is Moment.Finished && moment !is Moment.Year) put("tz", zone.id)
