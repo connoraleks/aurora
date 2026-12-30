@@ -36,6 +36,11 @@ import live.bookworms.app.design.reaching
 import live.bookworms.app.home.twoColumns
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.share.MonthWrapModel
+import live.bookworms.app.share.OfferedSheets
+import live.bookworms.app.share.PictureStudio
+import live.bookworms.app.share.SharePicturesCard
+import live.bookworms.app.share.rememberOffered
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.Days
 import live.bookworms.rules.ReadingDays
@@ -46,7 +51,7 @@ class StatsDoors(val history: (day: String?) -> Unit, val book: (String) -> Unit
 
 /** All your numbers (StatsView on the iPhone): today and this week, then the year. */
 @Composable
-fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors: StatsDoors, back: () -> Unit) {
+fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors: StatsDoors, studio: PictureStudio, months: MonthWrapModel, back: () -> Unit) {
     val stats by shelf.stats.collectAsStateWithLifecycle()
     val lost by shelf.statsLost.collectAsStateWithLifecycle()
     // It may be the first page after Android closed the app.
@@ -55,6 +60,8 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors
     // Whenever your books come: one was finished, rated or logged.
     LaunchedEffect(shelf, extras, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.loads.collectLatest { extras.load() } } }
     val scope = rememberCoroutineScope()
+    val pictures = rememberOffered()
+    OfferedSheets(pictures, studio, months)
     SubPage(back, "Stats", 1100.dp, again = { shelf.refresh() }) {
         val known = stats?.takeIf { it.known }
         if (known == null) {
@@ -62,7 +69,7 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors
             return@SubPage
         }
         lost?.let { OutOfDate(it, what = "stats") }
-        val week = @Composable { Now(known, fix, extras, doors) }
+        val week = @Composable { Now(known, fix, extras, doors) { SharePicturesCard(known, pictures) } }
         val year = @Composable { Longer(known, shelf, extras, doors) }
         val column = @Composable { room: Modifier, cards: @Composable () -> Unit -> Column(room, verticalArrangement = Arrangement.spacedBy(20.dp)) { cards() } }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -83,7 +90,7 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors
 
 /** Today and this week. */
 @Composable
-private fun Now(stats: ReadingStats, fix: StreakFixModel, extras: StatsExtras, doors: StatsDoors) {
+private fun Now(stats: ReadingStats, fix: StreakFixModel, extras: StatsExtras, doors: StatsDoors, share: @Composable () -> Unit) {
     Text(ReadingDays.streak(stats.streaks.current, stats.streaks.atRisk, stats.lastSevenDays), color = Theme.colors.inkMuted, style = Theme.callout)
     if (stats.rings.isNotEmpty()) RingsCard(stats.rings, doors.goals)
     val year = stats.year
@@ -94,6 +101,7 @@ private fun Now(stats: ReadingStats, fix: StreakFixModel, extras: StatsExtras, d
         StatTile("In ${year.year}", Words.formatCount(year.booksFinished), (if (year.booksFinished == 1) "book" else "books") + if (year.issuesFinished > 0) " + ${Words.counted(year.issuesFinished, "issue")}" else "", room)
     }
     StreakFixCard(fix, stats.hasActivity)
+    share()
     val teaser by extras.teaser.collectAsStateWithLifecycle()
     teaser?.let { NumbersCard(it, doors.numbers) }
     TitledCard("Last 7 days") { WeekBars(stats.lastSevenDays, stats.today) { doors.history(it) } }

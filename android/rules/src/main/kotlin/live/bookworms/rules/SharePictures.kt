@@ -1,0 +1,174 @@
+package live.bookworms.rules
+
+import java.text.Normalizer
+import java.util.Locale
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Square for a feed, tall for a story (src/domain/quote-card.ts). [aspect] is wide over tall. */
+enum class PictureShape(val key: String, val label: String, val aspect: Float) {
+    Square("square", "Square", 1f),
+    Tall("tall", "Tall (stories)", 1080f / 1920);
+
+    companion object {
+        fun of(key: String?): PictureShape? = entries.find { it.key == key }
+    }
+}
+
+enum class PictureLook(val key: String, val label: String) {
+    Night("night", "Night"),
+    Paper("paper", "Paper");
+
+    companion object {
+        fun of(key: String?): PictureLook? = entries.find { it.key == key }
+    }
+}
+
+/** Three pictures drawn as things you own (src/domain/reading-pictures.ts). */
+enum class ReadingPicture(val key: String, val label: String, val note: String, val alt: String, internal val file: String) {
+    Bookmark(
+        "bookmark", "Today's bookmark", "It has no background. Copy it, then paste it over a photo in your story.",
+        "A bookmark with what you read today, to put over your own photo", "bookmark",
+    ),
+    Stack(
+        "stack", "My latest finishes, stacked", "Each spine is as thick as its page count makes the book. Private books stay off.",
+        "Your latest finished books as a stack of spines beside a ruler", "book-stack",
+    ),
+    TopShelf(
+        "top_shelf", "My top shelf", "Your best-rated books. When two have the same stars, the one you finished last goes first. Private books stay off.",
+        "Your best-rated books on a bookcase", "top-shelf",
+    ),
+}
+
+/** Something of your reading that the website draws as a picture to share (src/domain/share-card.ts). None names you. */
+@Serializable
+sealed interface Moment {
+    /** What the website calls it. */
+    val kind: String
+
+    /** On its button. */
+    val label: String
+
+    /** Under the picture. */
+    val note: String
+
+    /** What TalkBack says for the picture. */
+    val alt: String
+    val fileName: String
+
+    /** One shape without a background, to go over a photo of your own. */
+    val cutOut: Boolean get() = false
+
+    /** A page to send along, since nobody can tap what's written in a picture. */
+    fun link(website: String): String = website
+
+    @Serializable
+    @SerialName("finished")
+    data class Finished(val bookId: String, val title: String) : Moment {
+        override val kind get() = "finished"
+        override val label get() = "Share as picture"
+        override val note get() = "The picture shows the book, your rating and how long it took. It doesn't name you."
+        override val alt get() = "$title, finished, on a picture"
+        override val fileName get() = "${SharePictures.slug(title, "book")}-finished.png"
+        override fun link(website: String) = "$website/books/$bookId"
+    }
+
+    @Serializable
+    @SerialName("streak")
+    data class Streak(val days: Int) : Moment {
+        override val kind get() = "streak"
+        override val label get() = "My $days-day streak"
+        override val note get() = "The picture shows your streak and the last four weeks. It doesn't name you."
+        override val alt get() = "A $days-day reading streak on a picture"
+        override val fileName get() = "reading-streak.png"
+    }
+
+    @Serializable
+    @SerialName("year")
+    data class Year(val year: Int) : Moment {
+        override val kind get() = "year"
+        override val label get() = "My $year in books"
+        override val note get() = "Every book you finished that year counts, imports included. It doesn't name you."
+        override val alt get() = "The books you finished in $year on a picture"
+        override val fileName get() = "$year-in-books.png"
+    }
+
+    /** A square for every day, in the color of the book you were reading (src/domain/year-color.ts). */
+    @Serializable
+    @SerialName("year_color")
+    data class YearColor(val year: Int) : Moment {
+        override val kind get() = "year_color"
+        override val label get() = "My $year in color"
+        override val note get() = "Days come from what you logged and, for books you brought in, from their start and finish dates. Days in a private book are plain."
+        override val alt get() = "Your year as a square for every day, colored by the book you were reading"
+        override val fileName get() = "$year-in-color.png"
+    }
+
+    @Serializable
+    @SerialName("reading")
+    data class Reading(val picture: ReadingPicture) : Moment {
+        override val kind get() = picture.key
+        override val label get() = picture.label
+        override val note get() = picture.note
+        override val alt get() = picture.alt
+        override val fileName get() = "${picture.file}.png"
+        override val cutOut get() = picture == ReadingPicture.Bookmark
+    }
+
+    /** A [month] (YYYY-MM) with the numbers to [show] and its covers or not ([MonthWraps]). */
+    @Serializable
+    @SerialName("month")
+    data class Month(val month: String, val title: String, val show: List<String>, val covers: Boolean) : Moment {
+        override val kind get() = "month"
+        override val label get() = MonthWraps.TITLE
+        override val note get() = "Imported books count as finished. Pages, time and days come from what you logged. It doesn't name you."
+        override val alt get() = "Your reading in $title on a picture"
+        override val fileName get() = "${SharePictures.slug(title, "month")}-in-books.png"
+    }
+}
+
+/** The days with reading and the books finished in some time. */
+@Serializable
+data class Counted(val activeDays: Int, val booksFinished: Int)
+
+/** Which pictures are worth offering. */
+object SharePictures {
+    /** A shelf of favorites needs a few to choose from. */
+    private const val TOP_SHELF = 3
+
+    /** Before this many, a year in color is mostly blank squares. */
+    private const val COLOR_DAYS = 30
+    private const val COLOR_BOOKS = 5
+
+    /** What Stats has a button for, but for the month, which has choices of its own. [last] is today. */
+    fun offered(today: String, last: DayActivity?, streak: Int, year: Counted, all: Counted): List<Moment> =
+        things(last, all.booksFinished).map(Moment::Reading) + listOfNotNull(Moment.Streak(streak).takeIf { streak > 0 }) +
+            years(today, year.booksFinished).map(Moment::Year) + inColor(today, year, all).map(Moment::YearColor)
+
+    /** A bookmark once something is read today, a stack once a book is finished, a top shelf once there are a few. */
+    fun things(today: DayActivity?, finished: Int): List<ReadingPicture> = listOfNotNull(
+        ReadingPicture.Bookmark.takeIf { today != null && today.fills }, ReadingPicture.Stack.takeIf { finished > 0 }, ReadingPicture.TopShelf.takeIf { finished >= TOP_SHELF },
+    )
+
+    /** Whether there's anything to print on a bookmark. */
+    private val DayActivity.fills get() = pages + listenedPages > 0 || seconds >= 60 || percent >= 1 || (minutes ?: 0) > 0
+
+    /** The year so far, and in January last year too: that's when a year in books gets shared. */
+    private fun years(today: String, finished: Int): List<Int> = year(today).let { now -> listOfNotNull((now - 1).takeIf { january(today) }, now.takeIf { finished > 0 }) }
+
+    fun inColor(today: String, year: Counted, all: Counted): List<Int> {
+        fun Counted.enough() = activeDays >= COLOR_DAYS || booksFinished >= COLOR_BOOKS
+        val now = year(today)
+        return listOfNotNull((now - 1).takeIf { january(today) && all.enough() }, now.takeIf { year.enough() })
+    }
+
+    private fun year(day: String) = day.take(4).toInt()
+    private fun january(day: String) = day.substring(5, 7) == "01"
+
+    private val ODD = Regex("[^A-Za-z0-9_\\s-]")
+    private val GAPS = Regex("[\\s_-]+")
+
+    /** "les-miserables", or [or] when nothing of the [text] can be in a file's name. */
+    internal fun slug(text: String, or: String): String =
+        Normalizer.normalize(text, Normalizer.Form.NFKD).replace(ODD, "").trim().lowercase(Locale.ROOT).replace(GAPS, "-").take(40).trim('-').ifEmpty { or }
+}

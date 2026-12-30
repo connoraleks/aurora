@@ -101,13 +101,6 @@ class MainPathTest : PhoneTest() {
         asks("PATCH", "rest/v1/user_books?id=eq.${copy(reader, title).getString("id")}", JSONObject(mapOf("progress_percent" to percent)), reader)
     }
 
-    private fun signOut() {
-        phone.tap("Sign out")
-        phone.sees("Sign out of Book Worms?")
-        phone.tap(By.clickable(true).hasDescendant(By.text("Sign out")).hasAncestor(By.hasDescendant(By.text("Cancel"))))
-        phone.sees("Welcome in")
-    }
-
     /** The 6-digit code the local mail catcher got for this address. */
     private fun emailedCode(email: String): String {
         val mail = "http://${Tunnel.COMPUTER}:${Phone.MAILPIT}/api/v1"

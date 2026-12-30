@@ -79,6 +79,8 @@ import live.bookworms.app.library.TagStore
 import live.bookworms.app.library.key
 import live.bookworms.app.log.LogSheet
 import live.bookworms.app.log.Timed
+import live.bookworms.app.share.PictureStudio
+import live.bookworms.app.share.SharePictureSheet
 import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.AwardKey
 import live.bookworms.app.shell.ChaptersKey
@@ -87,9 +89,10 @@ import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Moment
 
 /** What lies over a book's page. */
-private enum class Over { Log, FinishDate, FinishBy, Review, Details, Cover, Remove }
+private enum class Over { Log, FinishDate, FinishBy, Review, Details, Cover, Picture, Remove }
 
 /** Runs a change, and says when it didn't happen. */
 private class Doing(private val scope: CoroutineScope, val say: (String) -> Unit) {
@@ -117,7 +120,7 @@ private class Doing(private val scope: CoroutineScope, val say: (String) -> Unit
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: TimerModel, tags: TagStore, goals: Goals, open: (OpenedPage) -> Unit, openTag: (tag: String) -> Unit, back: () -> Unit, leave: () -> Unit, alike: @Composable (MoreLike) -> Unit = {}) {
+fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: TimerModel, tags: TagStore, goals: Goals, studio: PictureStudio, open: (OpenedPage) -> Unit, openTag: (tag: String) -> Unit, back: () -> Unit, leave: () -> Unit, alike: @Composable (MoreLike) -> Unit = {}) {
     val now by model.state.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.shown() } }
@@ -214,6 +217,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
             Over.Review -> ReviewSheet(copy, actions, { if (over == Over.Review) over = null }, removeBook = if (copy.status == "finished") ({ over = Over.Remove }) else null)
             Over.Details -> EditDetailsSheet(copy, remember { model.titleSeries(copy.id) }, state.canSetKind, actions) { over = null }
             Over.Cover -> CoverSheet(copy, actions, { doing.run { actions.chooseCover(copy, it) } }) { over = null }
+            Over.Picture -> SharePictureSheet(Moment.Finished(model.bookId, state.title), studio) { over = null }
             Over.Remove -> Question(
                 "Remove this book from your library?", "Remove", { doing.run { actions.remove(copy) } },
                 message = "Its progress history, rating and review go too.",
@@ -267,6 +271,7 @@ private fun Cards(
                     startTimer = if (timed?.shelfId == copy.id) null else ({ scope.launch { timer.start(copy) } }),
                     rate = { doing.run { actions.rate(copy, it) } },
                     review = { open(Over.Review) },
+                    share = if (state.private == false) ({ open(Over.Picture) }) else null,
                 ),
                 doing.finishing,
             )

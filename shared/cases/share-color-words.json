@@ -1,0 +1,4 @@
+{"from": "src/domain/year-color.ts", "cases": [
+  {"in":2026,"out":{"label":"My 2026 in color","note":"Days come from what you logged and, for books you brought in, from their start and finish dates. Days in a private book are plain.","alt":"Your year as a square for every day, colored by the book you were reading"}},
+  {"in":2027,"out":{"label":"My 2027 in color","note":"Days come from what you logged and, for books you brought in, from their start and finish dates. Days in a private book are plain.","alt":"Your year as a square for every day, colored by the book you were reading"}}
+]}

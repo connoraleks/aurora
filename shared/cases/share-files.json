@@ -1,0 +1,17 @@
+{"from": "src/domain/share-card-files.ts", "cases": [
+  {"in":["finished","Piranesi"],"out":"piranesi-finished.png"},
+  {"in":["finished","Les Misérables: Édition intégrale"],"out":"les-miserables-edition-integrale-finished.png"},
+  {"in":["finished","The Handmaid's Tale"],"out":"the-handmaids-tale-finished.png"},
+  {"in":["finished","  1984 -- a_novel  "],"out":"1984-a-novel-finished.png"},
+  {"in":["finished","ノルウェイの森"],"out":"book-finished.png"},
+  {"in":["finished","The Hundred-Year-Old Man Who Climbed Out of the Window and Disappeared"],"out":"the-hundred-year-old-man-who-climbed-out-finished.png"},
+  {"in":["finished","Of a title that is cut right at the hyphen, here"],"out":"of-a-title-that-is-cut-right-at-the-hyph-finished.png"},
+  {"in":["finished",""],"out":"book-finished.png"},
+  {"in":["streak",""],"out":"reading-streak.png"},
+  {"in":["year",2026],"out":"2026-in-books.png"},
+  {"in":["year_color",2026],"out":"2026-in-color.png"},
+  {"in":["month","November 2026"],"out":"november-2026-in-books.png"},
+  {"in":["bookmark",""],"out":"bookmark.png"},
+  {"in":["stack",""],"out":"book-stack.png"},
+  {"in":["top_shelf",""],"out":"top-shelf.png"}
+]}

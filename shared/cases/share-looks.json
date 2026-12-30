@@ -1,0 +1,4 @@
+{"from": "src/domain/quote-card.ts", "cases": [
+  {"in":"shapes","out":["square","tall"]},
+  {"in":"looks","out":["night","paper"]}
+]}

@@ -78,6 +78,8 @@ internal class BookMoves(
     /** Half stars, 1 to 10. */
     val rate: (Int?) -> Unit,
     val review: () -> Unit,
+    /** As a picture. A private book stays off those, so this is null for one, and until it's known. */
+    val share: (() -> Unit)?,
 )
 
 /** Where you are with the book, and what comes next. [finishing] while that's being saved. */
@@ -88,7 +90,7 @@ internal fun StateCard(state: BookState, copy: ShelfRow, moves: BookMoves, finis
         when (copy.status) {
             "reading" -> Reading(state, copy, status)
             "want_to_read" -> OnYourList(copy, status)
-            else -> Done(state, copy, status)
+            else -> Done(state, copy, moves.share, status)
         }
         if (state.speeds.isNotEmpty()) {
             RowDivider()
@@ -172,7 +174,7 @@ private fun OnYourList(copy: ShelfRow, status: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Done(state: BookState, copy: ShelfRow, status: @Composable () -> Unit) {
+private fun Done(state: BookState, copy: ShelfRow, share: (() -> Unit)?, status: @Composable () -> Unit) {
     val finished = copy.status == "finished"
     val lines = if (finished) BookWords.finished(copy.startedOn, copy.finishedOn, state.log.orEmpty().map { Days.dayKey(it.createdAt, ZoneId.systemDefault().id) }, state.today) else null
     val title = lines?.title?.let { if (state.isIssue) it.replace("Finished", "Read") else it } ?: "Didn't finish"
@@ -182,6 +184,7 @@ private fun Done(state: BookState, copy: ShelfRow, status: @Composable () -> Uni
         percent > 0 -> "Stopped at $percent%"
         else -> "Set aside"
     }
+    val picture = @Composable { modifier: Modifier -> if (finished && share != null) SmallPill("Share as picture", share, modifier, icon = R.drawable.share) }
     val words = @Composable { modifier: Modifier -> Text(detail, modifier, color = Theme.colors.inkMuted, style = Theme.callout) }
     if (Theme.largeText) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,6 +192,7 @@ private fun Done(state: BookState, copy: ShelfRow, status: @Composable () -> Uni
             Text(title, style = Theme.display(20))
             words(Modifier)
             status()
+            picture(Modifier)
         }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -200,6 +204,7 @@ private fun Done(state: BookState, copy: ShelfRow, status: @Composable () -> Uni
                 status()
             }
             words(Modifier.padding(start = 48.dp))
+            picture(Modifier.padding(start = 48.dp, top = 8.dp))
         }
     }
 }

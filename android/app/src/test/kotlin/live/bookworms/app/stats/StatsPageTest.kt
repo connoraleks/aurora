@@ -1,20 +1,34 @@
 package live.bookworms.app.stats
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -33,9 +47,17 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.share.MonthWrapModel
+import live.bookworms.app.share.PictureFiles
+import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.DayActivity
+import live.bookworms.rules.Moment
+import live.bookworms.rules.MonthWraps
 import live.bookworms.rules.ReadingSpeed
+import live.bookworms.rules.WrapLine
+import live.bookworms.rules.WrapMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -58,13 +80,21 @@ class StatsPageTest {
     private var backs = 0
 
     private lateinit var shelf: ShelfModel
+    private val turn = StateRestorationTester(page)
+    private var width by mutableStateOf(Dp.Unspecified)
 
     private fun show(copies: SavedCopies = copiesHere()) {
         shelf = ShelfModel(service, copies, ME)
         val fix = StreakFixModel(service, shelf, Notes())
         val extras = StatsExtras(service)
-        page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { StatsPage(shelf, fix, extras, StatsDoors(opened::add, books::add, { numbers++ }, { goals++ })) { backs++ } } }
+        val studio = PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME)
+        val months = MonthWrapModel(service)
+        turn.setContent {
+            BookWormsTheme {
+                CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
+                    Box(Modifier.width(width)) { StatsPage(shelf, fix, extras, StatsDoors(opened::add, books::add, { numbers++ }, { goals++ }), studio, months) { backs++ } }
+                }
+            }
         }
     }
 
@@ -76,7 +106,7 @@ class StatsPageTest {
     private fun isGone(words: String) = page.onNodeWithText(words).assertDoesNotExist()
     private fun SemanticsNodeInteraction.place() = getUnclippedBoundsInRoot()
 
-    private val cards = listOf("Daily rings", "Missed a day?", "Last 7 days", "The year", "Every day")
+    private val cards = listOf("Daily rings", "Missed a day?", "Share as a picture", "Last 7 days", "The year", "Every day")
 
     @Test fun `your numbers, one card under the other`() {
         show()
@@ -90,6 +120,37 @@ class StatsPageTest {
         for (fact in listOf("7,420" to "pages finished", "25h" to "listened", "212" to "reading days")) page.onNode(hasText(fact.first) and hasText(fact.second)).assertExists()
         page.onNodeWithText("71 books · 5 comic issues · 19,004 pages · 75h listened · 611 days").assertExists()
         page.everyTargetIsBigEnough(narrow = hasContentDescription("day: ", substring = true))
+    }
+
+    // Pictures to share
+
+    /** Its buttons, in order. */
+    private fun offered() = page.onAllNodes(hasClickAction()).fetchSemanticsNodes().mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { words -> words.text } }
+        .filter { it.startsWith("My ") || it == "Today's bookmark" }
+
+    @Test fun `what you read can be shared as a picture`() {
+        show()
+        appears("Share as a picture")
+        page.onNodeWithText("For your story or a group chat. It doesn't name you.").assertExists()
+        assertEquals(listOf("Today's bookmark", "My latest finishes, stacked", "My top shelf", "My 5-day streak", "My 2026 in books", "My 2026 in color", "My month in books"), offered())
+        button("My 5-day streak").performScrollTo().performClick()
+        appears("Share as picture")
+        page.waitUntil(5_000) { page.waitForIdle(); "picture ${Moment.Streak(5)} square night" in service.asked }
+    }
+
+    @Test fun `a month has choices of its own first`() {
+        show()
+        appears("Share as a picture")
+        button("My month in books").performScrollTo().performClick()
+        appears("Nothing to wrap yet")
+    }
+
+    @Test fun `what there's nothing of isn't offered`() {
+        service.stats = someStats.copy(streaks = ReadingStats.Streaks(), lastSevenDays = someStats.lastSevenDays.map { DayActivity(it.date) }, year = ReadingStats.Year(2026), allTime = ReadingStats.AllTime(), hasActivity = false)
+        show()
+        appears("Last 7 days")
+        isGone("Share as a picture")
+        assertEquals(emptyList<String>(), offered())
     }
 
     @Test fun `the rings lead to your goals`() {
@@ -287,6 +348,41 @@ class StatsPageTest {
         assertTrue(heading("The year").place().left > heading("Daily rings").place().right)
         assertTrue(heading("The year").place().top < heading("Last 7 days").place().top)
         page.everyTargetIsBigEnough(narrow = hasContentDescription("day: ", substring = true))
+    }
+
+    /** From one column to two, or back. */
+    private fun turned(to: Dp) {
+        width = to
+        turn.emulateSavedInstanceStateRestore()
+        page.waitForIdle()
+    }
+
+    @Test @Config(qualifiers = "w891dp-h1200dp-xhdpi")
+    fun `a picture stays open when the phone is turned`() {
+        width = 411.dp
+        show()
+        appears("Share as a picture")
+        button(Moment.Streak(5).label).performScrollTo().performClick()
+        appears("Share as picture")
+        turned(891.dp)
+        appears("Share as picture")
+        turned(411.dp)
+        appears("Share as picture")
+        assertEquals("not drawn twice", 1, service.asked.count { it.startsWith("picture") })
+    }
+
+    @Test @Config(qualifiers = "w891dp-h1200dp-xhdpi")
+    fun `a month's choices stay as they were when the phone is turned`() {
+        width = 411.dp
+        service.wraps = listOf(WrapMonth("2026-12", "December 2026", listOf(WrapLine("pages", "90 pages read"), WrapLine("days", "2 days reading"))))
+        show()
+        appears("Share as a picture")
+        button(MonthWraps.TITLE).performScrollTo().performClick()
+        appears("90 pages read")
+        page.onNode(isToggleable() and hasText("90 pages read")).performSemanticsAction(SemanticsActions.OnClick)
+        turned(891.dp)
+        appears("90 pages read")
+        page.onNode(isToggleable() and hasText("90 pages read")).assertIsOff()
     }
 
     @Test fun `with large text the tiles and the facts go under each other`() {

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
@@ -67,6 +68,8 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.TagStore
 import live.bookworms.app.library.row
+import live.bookworms.app.share.PictureFiles
+import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.LocalPageRoom
@@ -78,6 +81,7 @@ import live.bookworms.rules.DailyAverage
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FinishGoal
 import live.bookworms.rules.GetACopy
+import live.bookworms.rules.Moment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -85,6 +89,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -127,7 +132,7 @@ class BookPageTest {
         val tags = TagStore(service, copiesHere(), ME)
         val goals = Goals(service, shelf, MyShelves(service, shelf.books, { shelf.refresh() }, copiesHere(), ME, notes), notes)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, tags, goals, opened::add, {}, back = { left++ }, leave = { left++ }) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, tags, goals, PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copiesHere(), ME), opened::add, {}, back = { left++ }, leave = { left++ }) } }
         }
         appears(waitFor)
     }
@@ -309,6 +314,35 @@ class BookPageTest {
         appears("Dec 3 to Dec 13 · 2 sittings")
         isGone("Log progress")
         assertEquals(listOf("Reading it again", "Want to read", "Change finish date…", "Didn't finish"), menu(named("Status: Finished")))
+    }
+
+    @Test fun `a finished book can be shared as a picture`() {
+        have(copy("finished", 100.0, finished = "2026-12-13"))
+        show()
+        appears("Share as picture")
+        button("Share as picture").inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "picture ${Moment.Finished("book-c1", "Piranesi")} square night" in service.asked }
+        appears("The picture shows the book, your rating and how long it took. It doesn't name you.")
+    }
+
+    @Test fun `a private book can't, nor one that isn't known to be private or not`() {
+        have(copy("finished", 100.0, finished = "2026-12-13"))
+        val known = CompletableDeferred<Unit>()
+        service.private = setOf("c1")
+        service.before = { if (it == "privateIds") known.await() }
+        show()
+        appears("Read in 11 days")
+        isGone("Share as picture")
+        known.complete(Unit)
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(isToggleable() and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        isGone("Share as picture")
+    }
+
+    @Test fun `nor one you stopped reading`() {
+        have(copy("did_not_finish", 40.0))
+        show()
+        appears("Didn't finish")
+        isGone("Share as picture")
     }
 
     @Test fun `how fast you read it, once it's finished`() {

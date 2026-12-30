@@ -1,0 +1,8 @@
+{"from": "src/domain/year-color.ts", "cases": [
+  {"in":{"today":"2026-12-24","year":{"activeDays":29,"booksFinished":4},"allTime":{"activeDays":400,"booksFinished":90}},"out":[]},
+  {"in":{"today":"2026-12-24","year":{"activeDays":30,"booksFinished":0},"allTime":{"activeDays":30,"booksFinished":0}},"out":[2026]},
+  {"in":{"today":"2026-12-24","year":{"activeDays":0,"booksFinished":5},"allTime":{"activeDays":0,"booksFinished":5}},"out":[2026]},
+  {"in":{"today":"2027-01-02","year":{"activeDays":2,"booksFinished":0},"allTime":{"activeDays":400,"booksFinished":90}},"out":[2026]},
+  {"in":{"today":"2027-01-31","year":{"activeDays":31,"booksFinished":0},"allTime":{"activeDays":31,"booksFinished":0}},"out":[2026,2027]},
+  {"in":{"today":"2027-01-02","year":{"activeDays":2,"booksFinished":1},"allTime":{"activeDays":12,"booksFinished":4}},"out":[]}
+]}

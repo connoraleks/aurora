@@ -6,7 +6,7 @@ and which of it is here. How it is put together: "Android app" in [docs/architec
 | Folder | What's in it |
 | --- | --- |
 | `rules` | Plain Kotlin without Android: rules, words, and the generated `Tokens.kt` and `Reads.kt` |
-| `app` | The app: `auth`, `shell` (tabs and pages), `home`, `library`, `search`, `discover`, `awards`, `author`, `series`, `pick` (friends vote on your next read), `importing`, `book` (a book's page), `stats` (your numbers, the books behind them and your reading history), `goals`, `log`, `timer`, `finish`, `design`, `data` (the service and what the phone keeps) |
+| `app` | The app: `auth`, `shell` (tabs and pages), `home`, `library`, `search`, `discover`, `awards`, `author`, `series`, `pick` (friends vote on your next read), `importing`, `book` (a book's page), `stats` (your numbers, the books behind them and your reading history), `goals`, `share` (your reading as pictures), `log`, `timer`, `finish`, `design`, `data` (the service and what the phone keeps) |
 | `phone` | Tests that use the app from the outside, on a simulated phone |
 
 ## Building
@@ -46,12 +46,12 @@ They run on the computer (Robolectric), with no phone and no network.
 
 ## On a simulated phone
 
-`phone-test.sh` starts a local Supabase (needs Docker) and a copy of the website with a made-up catalog, makes seven
+`phone-test.sh` starts a local Supabase (needs Docker) and a copy of the website with a made-up catalog, makes eight
 readers, and does what everybody does: signs up with an emailed code, comes back with a password, looks at the Library, closes the app and opens it
 again, loses the connection, signs out, and checks that nothing of theirs is left on the phone. It finds a book by its name and adds it, and brings books from a Goodreads file.
 It searches the Library, puts a series together, moves two books at once and back, tags one, and saves the library as a file.
 It makes a shelf for two books at once, adds a third, renames it and deletes it. It stacks books, renames the stack, takes one out and back,
-takes the stack apart, and stacks every series by itself. It stands the books spine-out on oak shelves, sets a keepsake out among them and moves it to another shelf, and finds it all so after the app was closed. It carries one book before another with a finger, puts one onto another, and takes it out again. It puts a picture of its own on a book and takes it off. It also logs a place,
+takes the stack apart, and stacks every series by itself. It stands the books spine-out on oak shelves, sets a keepsake out among them and moves it to another shelf, and finds it all so after the app was closed. It carries one book before another with a finger, puts one onto another, and takes it out again. It puts a picture of its own on a book and takes it off. It shares what it read as a picture the website draws, keeps one in the phone's photos and hands one to Android's share sheet. It also logs a place,
 times some reading, finishes a book and takes that back, finds the entry in its reading history from the week on Home and deletes it, and fills in a log from screenshots of a player. Those are
 made up: `node android/phone/player-pictures.mjs` draws them and holds the website's reader to the same words. Run it
 after changing `src/lib/ocr.ts` or `clearPicture`.
