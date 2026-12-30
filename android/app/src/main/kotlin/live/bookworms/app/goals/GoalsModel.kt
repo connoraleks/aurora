@@ -2,6 +2,7 @@ package live.bookworms.app.goals
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import live.bookworms.app.data.BackendError
@@ -27,6 +28,11 @@ import live.bookworms.rules.PaceGoal
  */
 class Goals(private val backend: GoalsBackend, private val shelf: ShelfModel, private val mine: MyShelves, val notes: Notes) : ViewModel() {
     private val turn = Mutex()
+
+    /** Your own shelves, some of which you want to read. Null until they're known. */
+    val shelves: StateFlow<List<MyShelf>?> get() = mine.all
+
+    suspend fun askShelves() = mine.load()
 
     /** Names of which nobody could say whether their list got made, each with the shelves there were before. */
     private val unsure = HashMap<String, Set<String>>()

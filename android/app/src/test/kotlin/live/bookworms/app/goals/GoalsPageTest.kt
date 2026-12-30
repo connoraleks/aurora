@@ -1,78 +1,33 @@
 package live.bookworms.app.goals
 
-import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
-import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadingStats
-import live.bookworms.app.data.copiesHere
-import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
-import live.bookworms.app.library.MyShelves
-import live.bookworms.app.library.Notes
-import live.bookworms.app.library.ShelfModel
-import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.GoalPace
 import live.bookworms.rules.UpcomingGoal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h891dp-xhdpi")
-class GoalsPageTest {
-    @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
-
-    private val service = FakeBackend().apply { stats = december }
+class GoalsPageTest : OnGoalsPage() {
     private val changes get() = service.asked.filter { it.startsWith("setYearGoal") || it.startsWith("saveDailyGoal") }
-    private var backs = 0
-    private val copies = copiesHere()
-    private val turn = StateRestorationTester(page)
 
-    private fun show() {
-        val shelf = ShelfModel(service, copies, ME)
-        val notes = Notes()
-        val goals = Goals(service, shelf, MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes), notes)
-        turn.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { GoalsPage(shelf, goals, {}) { backs++ } } }
-        }
+    init {
+        service.stats = december
     }
-
-    private fun until(what: () -> Boolean) = page.waitUntil(5_000) { page.waitForIdle(); what() }
-    private fun appears(words: String) = until { page.onAllNodes(hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty() }
-    private fun goes(words: String) = until { page.onAllNodes(hasText(words)).fetchSemanticsNodes().isEmpty() }
-    private fun heading(name: String) = page.onNode(isHeading() and hasText(name))
-    private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
-    private fun called(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))
-    private fun more(name: String) = called("More, $name")
-    private fun isGone(words: String) = page.onNodeWithText(words).assertDoesNotExist()
-    private fun type(number: String) = page.onNode(hasSetTextAction()).performTextReplacement(number)
-    private fun SemanticsNodeInteraction.place() = getUnclippedBoundsInRoot()
 
     // The year
 

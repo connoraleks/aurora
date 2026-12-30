@@ -47,10 +47,14 @@ fun GoalsPage(shelf: ShelfModel, goals: Goals, open: (bookId: String) -> Unit, b
         if (known.rings.isNotEmpty()) DailyGoalCard(known, goals)
         val library = books
         when {
-            library != null -> FinishByCard(known, library, goals, open)
+            library != null -> {
+                FinishByCard(known, library, goals, open)
+                ShelfGoalsCard(known, library, goals, open)
+            }
             now is ShelfState.Failed -> EmptyNote("Your books couldn't load", "Check your connection and try again.") { PillButton("Try again", { scope.launch { shelf.refresh() } }) }
             else -> Waiting("Loading your books")
         }
+        PaceGoalCard(known, goals)
     }
 }
 
