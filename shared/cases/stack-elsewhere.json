@@ -1,0 +1,6 @@
+{"from": "src/domain/bookcase.ts", "cases": [
+  {"in":{"count":3,"alone":false,"home":"Read in 2026","kind":null},"out":"3 more in your “Dune” stack, under Read in 2026"},
+  {"in":{"count":1,"alone":true,"home":"Read in 2026","kind":null},"out":"1 book in your “Dune” stack, under Read in 2026"},
+  {"in":{"count":2,"alone":true,"home":null,"kind":"comics"},"out":"2 comics in your “Dune” stack"},
+  {"in":{"count":1,"alone":true,"home":null,"kind":"comics"},"out":"1 comic in your “Dune” stack"}
+]}

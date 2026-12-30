@@ -1,0 +1,13 @@
+{"from": "src/domain/bookcase.ts", "cases": [
+  {"in":["messiah","dune"],"out":{"order":["dune","messiah"],"years":"2025–26","name":"Dune","series":"Dune"}},
+  {"in":["god","heretics","dune"],"out":{"order":["dune","god","heretics"],"years":null,"name":"Dune","series":"Dune"}},
+  {"in":["emma","persuasion","maus"],"out":{"order":["maus","persuasion","emma"],"years":"2024–26","name":"Stack","series":null}},
+  {"in":["eyre","emma"],"out":{"order":["eyre","emma"],"years":"2025–26","name":"Stack","series":null}},
+  {"in":["saga","elan","elbow"],"out":{"order":["elan","saga","elbow"],"years":null,"name":"Stack","series":null}},
+  {"in":["elbow","lost","found"],"out":{"order":["lost","found","elbow"],"years":null,"name":"Stack","series":null}},
+  {"in":["orbit","planet"],"out":{"order":["planet","orbit"],"years":"2023–26","name":"wayfarers","series":"wayfarers"}},
+  {"in":["planet"],"out":{"order":["planet"],"years":null,"name":"Wayfarers","series":"Wayfarers"}},
+  {"in":["god","heretics"],"out":{"order":["god","heretics"],"years":null,"name":"Dune","series":"Dune"}},
+  {"in":["maus"],"out":{"order":["maus"],"years":null,"name":"Art Spiegelman","series":null}},
+  {"in":[],"out":{"order":[],"years":null,"name":"Stack","series":null}}
+]}

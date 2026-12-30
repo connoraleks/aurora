@@ -1,0 +1,6 @@
+{"from": "src/domain/bookcase.ts", "cases": [
+  {"in":0,"out":{"scale":0.84,"shift":0,"tilt":0}},
+  {"in":1,"out":{"scale":0.8099999999999999,"shift":0.06,"tilt":2.5}},
+  {"in":2,"out":{"scale":0.78,"shift":0.12,"tilt":5}},
+  {"in":3,"out":{"scale":0.75,"shift":0.18,"tilt":7.5}}
+]}
