@@ -126,8 +126,8 @@ internal fun LazyGridScope.spineShelf(shelf: SectionView, room: ShelfRoom, moves
                             Spine(standing, piece.wide, face, picked?.contains(standing.row.id), Modifier.spot(Spot.On(shelf, piece.placed), gap = Between / 2, face = face), doors.place(shelf, standing.row)) { tap(standing) }
                         }
                         is Piece.Pile -> SpineStack(piece, room, picked?.let(piece.placed.stack::picked), Modifier.spot(Spot.On(shelf, piece.placed), gap = Between / 2)) { enter(piece.placed.stack) }
-                        is Piece.Gap -> Box(Modifier.spot(Spot.On(shelf))) { MissingSpine(piece.book, piece.wide, room.tall * piece.spine.height.toFloat(), moves, enabled = picked == null, back = room.back) }
-                        is Piece.Keep -> SpineKeepsake(piece, room, Modifier.spot(Spot.On(shelf)), doors.keepsakes.takeIf { picked == null })
+                        is Piece.Gap -> Box(Modifier.spot(Spot.On(shelf, stands = Stands.Missing(piece.book)), gap = Between / 2)) { MissingSpine(piece.book, piece.wide, room.tall * piece.spine.height.toFloat(), moves, enabled = picked == null, back = room.back) }
+                        is Piece.Keep -> SpineKeepsake(piece, room, Modifier.spot(Spot.On(shelf, stands = Stands.Keep(piece.keepsake, piece.last)), gap = Between / 2), doors.keepsakes.takeIf { picked == null })
                     }
                 }
             }

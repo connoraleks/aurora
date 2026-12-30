@@ -105,8 +105,8 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
                                 is Placed.One -> Tile(on.standing, picked?.contains(on.standing.row.id), room.face, under, Modifier.spot(Spot.On(shelf, on), isCover = true), doors.place(shelf, on.standing.row)) { tap(on.standing) }
                                 is Placed.Stacked -> StackTile(on.stack, picked?.let(on.stack::picked), room.face, under, Modifier.spot(Spot.On(shelf, on), isCover = true)) { enter(on.stack) }
                             }
-                            is Stands.Missing -> Box(Modifier.spot(Spot.On(shelf))) { MissingTile(it.book, moves, enabled = !picking, room.face, room.back, under) }
-                            is Stands.Keep -> KeepsakeTile(it.keepsake, room, rows[i / room.columns], Modifier.spot(Spot.On(shelf)), doors.keepsakes.takeIf { !picking })
+                            is Stands.Missing -> Box(Modifier.spot(Spot.On(shelf, stands = it), isCover = true)) { MissingTile(it.book, moves, enabled = !picking, room.face, room.back, under) }
+                            is Stands.Keep -> KeepsakeTile(it.keepsake, room, rows[i / room.columns], Modifier.spot(Spot.On(shelf, stands = it), tall = room.tall(rows[i / room.columns])), doors.keepsakes.takeIf { !picking })
                         }
                     }
                 }

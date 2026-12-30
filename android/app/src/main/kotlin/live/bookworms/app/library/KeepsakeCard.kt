@@ -108,8 +108,7 @@ internal fun KeepsakeCard(keepsake: Keepsake, look: ShelfLook, moves: KeepsakeMo
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
             val light = Theme.colors.accent
             ShelfSample(ShelfLook(look.style, ShelfBack.None), Modifier.padding(top = 30.dp, bottom = 12.dp).drawBehind { glow(light) }.width(140.dp)) {
-                // Only its own height takes room, without the empty top of its drawing.
-                Box(Modifier.height(UP_CLOSE * keepsake.tall.toFloat()), Alignment.BottomCenter) { KeepsakeFace(keepsake, Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true).size(UP_CLOSE, UP_CLOSE * 1.5f), shadow = look.style == ShelfStyle.None) }
+                KeepsakeStanding(keepsake, UP_CLOSE, shadow = look.style == ShelfStyle.None)
             }
             Text(
                 buildAnnotatedString {

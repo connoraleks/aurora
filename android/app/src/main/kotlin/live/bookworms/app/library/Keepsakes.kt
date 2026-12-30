@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.design.CoverTap
 import live.bookworms.app.design.EdgeLabel
@@ -49,6 +51,12 @@ internal fun LibraryView.withKeepsakes(look: ShelfLook): LibraryView {
     if (look.keepsakes.isEmpty() || layout == Layout.List || narrowed || shelf != null) return this
     val standing = holding.map { it.key }.zip(Keepsakes.standing(holding.map { it.key }, look.keepsakes, look.spots)).toMap()
     return copy(sections = sections.map { section -> standing[section.key]?.takeIf { it.isNotEmpty() }?.let { section.copy(gaps = Keepsakes.gaps(section.key, section.stands.map { it.ids }, it, look.spots)) } ?: section })
+}
+
+/** One [wide] that takes only the height it has, without the empty top of its drawing. */
+@Composable
+internal fun KeepsakeStanding(keepsake: Keepsake, wide: Dp, shadow: Boolean = false) = Box(Modifier.width(wide).height(wide * keepsake.tall.toFloat()), Alignment.BottomCenter) {
+    KeepsakeFace(keepsake, Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true).size(wide, wide * 1.5f), shadow)
 }
 
 /** A keepsake among covers: as much room as a cover takes, or less in a [row] of keepsakes alone, and its label on a board that has them. */

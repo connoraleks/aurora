@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -66,11 +67,13 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.floating
 import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.rules.Keepsake
 
 /** How to say what a carried book would do, and what does it. */
 internal class Carrying(
     val inList: Boolean, /** Your shelves, which come to the top while a book is carried. */ val shelves: List<ShelfCount>,
     /** They're in a stack, which they can leave. */ val inStack: Boolean = false,
+    /** For keepsakes, where they can be carried. */ val stand: (Keepsake, SectionView, beside: Stands?, after: Boolean) -> Drop.Stand? = { _, _, _, _ -> null }, val set: (Drop.Stand) -> Unit = {},
     val decide: (ShelfRow, Spot, x: Double, y: Double) -> Drop?, val let: (Drop, ShelfRow) -> Unit,
 )
 
@@ -87,6 +90,8 @@ internal fun DragArea(grid: LazyGridState, carrying: Carrying?, content: @Compos
     val touch = LocalHapticFeedback.current
     drag.inList = carrying?.inList == true
     drag.gap = with(density) { 8.dp.toPx() }
+    drag.mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
+    drag.stand = { keepsake, section, beside, after -> now?.stand?.invoke(keepsake, section, beside, after) }
     drag.decide = { row, spot, x, y -> now?.decide?.invoke(row, spot, x, y) }
     Box(
         Modifier.fillMaxSize().clipToBounds()
@@ -95,17 +100,19 @@ internal fun DragArea(grid: LazyGridState, carrying: Carrying?, content: @Compos
                 drag.clear = with(density) { Rect(0f, room.calculateTopPadding().toPx(), it.size.width.toFloat(), it.size.height - room.calculateBottomPadding().toPx()) }
             }
             // A finger that stops the page as it goes on by itself is there to scroll.
-            .pointerInput(drag, grid) { carries(drag, { now != null && !grid.isScrollInProgress }, { touch.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }) { drop, row -> now?.let?.invoke(drop, row) } },
+            .pointerInput(drag, grid) { carries(drag, { now != null && !grid.isScrollInProgress }, { touch.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }) { drop, what ->
+                if (what is Carried.Book) now?.let?.invoke(drop, what.row) else if (drop is Drop.Stand) now?.set?.invoke(drop)
+            } },
     ) {
         CompositionLocalProvider(LocalBookDrag provides drag) {
             content()
-            drag.carried?.let { Carried(drag, it, grid, carrying?.shelves.orEmpty(), carrying?.inStack == true) }
+            drag.carried?.let { InTheAir(drag, it, grid, carrying?.shelves.orEmpty().takeIf { _ -> it is Carried.Book }.orEmpty(), carrying?.inStack == true) }
         }
     }
 }
 
 @Composable
-private fun BoxScope.Carried(drag: BookDrag, row: ShelfRow, grid: LazyGridState, shelves: List<ShelfCount>, inStack: Boolean) {
+private fun BoxScope.InTheAir(drag: BookDrag, what: Carried, grid: LazyGridState, shelves: List<ShelfCount>, inStack: Boolean) {
     val names = rememberScrollState()
     val density = LocalDensity.current
     val touch = LocalHapticFeedback.current
@@ -120,11 +127,16 @@ private fun BoxScope.Carried(drag: BookDrag, row: ShelfRow, grid: LazyGridState,
     Box(
         Modifier.offset {
             // Around the finger, but never over the words it's on.
-            val up = if (drag.barBounds()?.contains(drag.at) == true) -28.dp.toPx() else if (drag.over?.drop == Drop.Out) tall + 36.dp.toPx() else Cover.toPx() * 1.1f
+            val up = if (drag.barBounds()?.contains(drag.at) == true) -28.dp.toPx() else if (drag.over?.drop == Drop.Out) tall + 36.dp.toPx() else if (what is Carried.Keep) tall * 0.7f else Cover.toPx() * 1.1f
             IntOffset((drag.at.x - Cover.toPx() / 2).roundToInt(), (drag.at.y - up).roundToInt())
         }.width(Cover).onSizeChanged { tall = it.height }.alpha(0.9f).clearAndSetSemantics {},
         Alignment.TopCenter,
-    ) { drag.face?.invoke() ?: BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl) }
+    ) {
+        when (what) {
+            is Carried.Book -> drag.face?.invoke() ?: what.row.run { BookCover(book.title, book.authors.firstOrNull(), coverUrl) }
+            is Carried.Keep -> KeepsakeStanding(what.keepsake, Cover)
+        }
+    }
     // Over the cover, which would hide a bar between two books.
     Box(Modifier.fillMaxSize().drawBehind { drag.over?.mark?.let { mark(it, accent) } })
 }

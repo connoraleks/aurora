@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,9 @@ import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.StackKey
 import live.bookworms.app.shell.Tab
+import live.bookworms.rules.Keepsake
+import live.bookworms.rules.ShelfLook
+import live.bookworms.rules.ShelfStyle
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -94,6 +98,15 @@ class DragPictures {
         waitForIdle()
         onNode(hasText("Move in My order…")).performSemanticsAction(SemanticsActions.OnClick)
     }) { MainScreen(service, copies, Account(ME, "sam@example.com"), remember { places() }) {} }
+
+    private fun keepsake(name: String, layout: Layout = Layout.Covers, to: ComposeUiTest.() -> Offset) {
+        service.built = ShelfLook(ShelfStyle.Oak, keepsakes = listOf(Keepsake.Plant))
+        draw(name, layout, "Plant", to = to)
+    }
+
+    @Test fun `a keepsake beside a book`() = keepsake("drag-keepsake") { at(book("Violet Hour")).share(0.1f, 0.5f) }
+    @Test fun `a keepsake beside a spine`() = keepsake("drag-keepsake-spines", Layout.Spines) { at(book("Violet Hour")).share(0.2f, 0.4f) }
+    @Test fun `a keepsake to the end of a shelf`() = keepsake("drag-keepsake-end") { at(isHeading() and hasText("Want to read")).center }
 
     @Test fun `beside a book in a list`() = draw("drag-list", Layout.List, "Hollow Pines") { at(book("The Lantern Keeper")).share(0.5f, 0.1f) }
 }
