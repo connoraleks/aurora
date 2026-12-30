@@ -20,7 +20,8 @@ import {
   type CopyDay,
   type FinishedCopy,
 } from "./reading-pictures";
-import { SHARE_CARD_EMPTY, SHARE_CARD_KINDS, shareCardFileName } from "./share-card";
+import { SHARE_CARD_EMPTY, SHARE_CARD_KINDS } from "./share-card";
+import { shareCardFileName } from "./share-card-files";
 import { fallbackPalette, spinePaint } from "./spines";
 import type { DayActivity } from "./stats";
 

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setBuddyScheduleAction } from "@/app/(app)/books/friend-note-actions";
+import { StartFinishDates, datesFit } from "@/components/start-finish-dates";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
@@ -74,17 +75,7 @@ export function BuddySchedule({ read, viewerId, chapters, pageCount, today }: { 
   if (editing) {
     return (
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 text-sm text-ink-muted">
-            Start
-            <Input type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm text-ink-muted">
-            Finish by
-            <Input type="date" value={endsOn} min={startsOn || undefined} onChange={(e) => setEndsOn(e.target.value)} />
-          </label>
-        </div>
-        {startsOn && endsOn && !datesOk && <p className="text-sm text-danger">Pick a finish date after the start.</p>}
+        <StartFinishDates startsOn={startsOn} endsOn={endsOn} onStart={setStartsOn} onFinish={setEndsOn} />
         {datesOk && (
           <div className="flex flex-col gap-2">
             <div>
@@ -119,7 +110,7 @@ export function BuddySchedule({ read, viewerId, chapters, pageCount, today }: { 
         )}
         {error && <Alert tone="danger">{error}</Alert>}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" disabled={pending || (!!startsOn && !!endsOn && !datesOk) || weeks.some((w) => !w.label.trim())} onClick={() => save()}>
+          <Button type="button" size="sm" disabled={pending || !datesFit(startsOn, endsOn) || weeks.some((w) => !w.label.trim())} onClick={() => save()}>
             {pending ? "Saving…" : "Save"}
           </Button>
           <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setEditing(false)}>

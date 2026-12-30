@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { Bookcase } from "@/components/bookcase";
-import { ProfileActions } from "@/components/profile-actions";
+import { ProfileActions } from "@/components/own-profile-actions";
 import { TrophyCase } from "@/components/trophy-case";
 import { ReaderPicture } from "@/components/reader-picture";
 import { Badge } from "@/components/ui/badge";

@@ -10,11 +10,8 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { showNote } from "@/components/ui/note";
 import type { QuickList } from "@/components/use-quick-shelve";
-import { knownLabel, type BookCandidate } from "@/domain/book-search";
+import { candidateKey, knownLabel, type BookCandidate } from "@/domain/book-search";
 import { cn } from "@/lib/cn";
-
-/** One catalog result, told apart from the others in a list. */
-export const candidateKey = (b: BookCandidate) => `${b.openLibraryId ?? b.googleBooksId ?? ""}-${b.isbn13 ?? b.title}`;
 
 const LISTED: Record<QuickList, string> = { want_to_read: "Added to Want to read", reading: "Reading now", finished: "Added to Read" };
 

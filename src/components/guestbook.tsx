@@ -16,7 +16,8 @@ import { Textarea } from "@/components/ui/field";
 import type { Bookplate } from "@/domain/bookplate";
 import { bookplateIsPicture } from "@/domain/profile-picture";
 import { displayText } from "@/domain/moderation";
-import { GUESTBOOK_MAX, noteTime } from "@/domain/profile-space";
+import { GUESTBOOK_MAX } from "@/domain/profile-space";
+import { noteTime } from "@/domain/note-time";
 import { cn } from "@/lib/cn";
 
 export interface GuestbookNoteView {

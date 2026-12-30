@@ -22,7 +22,8 @@ import {
   wrapTile,
   type MonthWrapData,
 } from "./month-wrap";
-import { shareCardFileName, type YearShelfRow } from "./share-card";
+import { type YearShelfRow } from "./share-card";
+import { shareCardFileName } from "./share-card-files";
 import type { DayActivity } from "./stats";
 
 const row = (over: Partial<YearShelfRow>): YearShelfRow => ({

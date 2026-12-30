@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Wordmark } from "@/components/brand";
 import { MakeYourOwn } from "@/components/make-your-own";
+import { PublicPageHeader } from "@/components/public-page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { UsageStatsMount } from "@/components/usage-stats-mount";
 import { inviteDevice } from "@/domain/invites";
@@ -41,14 +41,7 @@ export default async function PickVotePage({ params }: PageProps<"/pick/[code]">
   return (
     <div className="mx-auto flex min-h-dvh max-w-4xl flex-col gap-8 px-5 py-6">
       {viewer && <UsageStatsMount />}
-      <header className="flex items-center justify-between gap-4">
-        <Wordmark href={viewer ? "/home" : "/"} />
-        {!viewer && (
-          <ButtonLink href="/sign-in" variant="secondary" size="sm">
-            Sign in
-          </ButtonLink>
-        )}
-      </header>
+      <PublicPageHeader signedIn={Boolean(viewer)} />
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col gap-10">
         {gone ? (
           <section className="glass flex flex-col items-start gap-4 rounded-[28px] p-card">

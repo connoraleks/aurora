@@ -5,12 +5,10 @@ import { MIN_CONTRAST, cardFill, contrast, mix, pagePlain, resolveAccent, textMo
 import { BOOKPLATE_INKS, INK_COLORS } from "./bookplate";
 import { NO_CLUB_LOOK } from "./club-look";
 import {
-  CLUB_CARD,
   CLUB_CARD_COVERS,
   DEFAULT_ROOM_LOOK,
   ROOM_WORDS,
   clubCard,
-  clubCardAlt,
   clubTheme,
   memberBadge,
   memberLine,
@@ -22,12 +20,10 @@ import {
   roomPortraits,
   roomShelf,
   roomStats,
-  sharedEmpty,
-  sharedLine,
-  sharedReaders,
   toggleRoomKeepsake,
-  type SharedBook,
 } from "./club-room";
+import { CLUB_CARD, clubCardAlt } from "./club-card";
+import { sharedEmpty, sharedLine, sharedReaders, type SharedBook } from "./club-shared-books";
 import { NO_SUPERLATIVES } from "./club-superlatives";
 
 const book = (id: string, title = `Book ${id}`, readers = ["a", "b"]): SharedBook => ({ id, title, authors: [], cover_url: null, readers });

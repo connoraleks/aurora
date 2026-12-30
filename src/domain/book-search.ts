@@ -23,6 +23,9 @@ export interface BookCandidate {
   knownReaders?: number;
 }
 
+/** One catalog result, told apart from the others in a list. */
+export const candidateKey = (b: Pick<BookCandidate, "openLibraryId" | "googleBooksId" | "isbn13" | "title">): string => `${b.openLibraryId ?? b.googleBooksId ?? ""}-${b.isbn13 ?? b.title}`;
+
 const clean = (value: unknown, max: number): string | null => {
   if (typeof value !== "string") return null;
   const trimmed = value.replace(/\s+/g, " ").trim();
