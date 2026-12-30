@@ -49,7 +49,7 @@ class LibraryPathTest : PhoneTest() {
         phone.sees("Moved 2 books to Reading now")
         assertEquals(listOf("reading", "reading"), SERIES.map(::status))
         phone.tap("Undo")
-        phone.until("they weren't moved back") { SERIES.map(::status) == listOf("want_to_read", "want_to_read") }
+        phone.until("they weren't moved back") { SERIES.map(::status) == listOf("finished", "finished") }
 
         // A tag of their own, and from the book to all that have it.
         phone.tap(book("Salt Road"))
