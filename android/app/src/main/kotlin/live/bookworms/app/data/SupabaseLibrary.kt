@@ -4,15 +4,21 @@ import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
+import live.bookworms.rules.Keepsake
+import live.bookworms.rules.KeepsakeSpot
+import live.bookworms.rules.Keepsakes
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Reads
 import live.bookworms.rules.Series
@@ -89,18 +95,43 @@ internal class SupabaseLibrary(private val door: SupabaseDoor, private val websi
 
     // How your bookcase is built
 
-    override suspend fun shelfLook(): ShelfLook = door.signedIn { me ->
-        val row = door.rows(client.from("user_settings").select(Columns.raw(Reads.SHELF_LOOK_COLUMNS)) { filter { eq("user_id", me) } }.data).firstOrNull() as? JsonObject
-        fun kept(column: String) = (row?.get(column) as? JsonPrimitive)?.takeIf { it.isString }?.content
-        ShelfLook.of(kept("bookcase_shelf"), kept("bookcase_back"), kept("bookcase_edge"))
+    override suspend fun bookcase(): Bookcase = door.signedIn { me ->
+        coroutineScope {
+            val stamps = async { door.rows(client.from("user_achievements").select(Columns.raw("key")) { filter { eq("user_id", me) } }.data).mapNotNull { (it as? JsonObject)?.text("key") } }
+            val row = settings(me, Reads.SHELF_LOOK_COLUMNS)
+            val look = ShelfLook.of(row?.text("bookcase_shelf"), row?.text("bookcase_back"), row?.text("bookcase_edge"), row?.get(KEEPSAKES), row?.get(SPOTS))
+            val earned = Keepsakes.earned(stamps.await())
+            Bookcase(look.copy(keepsakes = look.keepsakes.filter { it in earned }), earned)
+        }
     }
 
-    override suspend fun saveShelfStyle(style: ShelfStyle) = built("bookcase_shelf" to style.key)
-    override suspend fun saveShelfLook(look: ShelfLook) = built("bookcase_shelf" to look.style.key, "bookcase_back" to look.back.key, "bookcase_edge" to look.edge.key)
+    override suspend fun saveShelfStyle(style: ShelfStyle) = door.signedIn { me -> built(me, "bookcase_shelf" to JsonPrimitive(style.key)) }
 
-    private suspend fun built(vararg how: Pair<String, String>) = door.signedIn { me ->
-        client.from("user_settings").upsert(JsonObject((how.toList() + ("user_id" to me)).associate { (column, value) -> column to JsonPrimitive(value) })) { onConflict = "user_id" }
-        Unit
+    override suspend fun saveShelfLook(look: ShelfLook, keepsakes: Boolean) = door.signedIn { me ->
+        val how = listOf("bookcase_shelf" to JsonPrimitive(look.style.key), "bookcase_back" to JsonPrimitive(look.back.key), "bookcase_edge" to JsonPrimitive(look.edge.key))
+        val out = if (keepsakes) listOf(KEEPSAKES to texts(look.keepsakes.map { it.key })) else emptyList()
+        built(me, *(how + out).toTypedArray())
+    }
+
+    // What a newer version set out or moved is written back as it was.
+
+    override suspend fun moveKeepsake(keepsake: Keepsake, spot: KeepsakeSpot?) = door.signedIn { me ->
+        val now = (settings(me, SPOTS)?.get(SPOTS) as? JsonObject).orEmpty()
+        built(me, SPOTS to JsonObject(if (spot == null) now - keepsake.key else now + Keepsakes.json(mapOf(keepsake to spot))))
+    }
+
+    override suspend fun putAway(keepsake: Keepsake) = door.signedIn { me ->
+        val now = (settings(me, KEEPSAKES)?.get(KEEPSAKES) as? JsonArray).orEmpty()
+        val left = now - JsonPrimitive(keepsake.key)
+        if (left.size < now.size) built(me, KEEPSAKES to JsonArray(left))
+    }
+
+    private suspend fun settings(me: String, columns: String) = door.rows(client.from("user_settings").select(Columns.raw(columns)) { filter { eq("user_id", me) } }.data).firstOrNull() as? JsonObject
+
+    private fun JsonObject.text(column: String) = (get(column) as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private suspend fun built(me: String, vararg how: Pair<String, JsonElement>) {
+        client.from("user_settings").upsert(JsonObject(how.toMap() + ("user_id" to JsonPrimitive(me)))) { onConflict = "user_id" }
     }
 
     // Several books
@@ -149,6 +180,8 @@ internal class SupabaseLibrary(private val door: SupabaseDoor, private val websi
     override suspend fun goodreadsFile(): ByteArray = door.asked { website.file("me/export/goodreads") }
 
     private companion object {
+        const val KEEPSAKES = "bookcase_keepsakes"
+        const val SPOTS = "bookcase_keepsake_spots"
         /** The database moves a book at a time, and 500 at most. */
         const val MOVED_AT_ONCE = 100
 

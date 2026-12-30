@@ -1,5 +1,7 @@
 package live.bookworms.rules
 
+import kotlinx.serialization.json.JsonElement
+
 /** A board seen a little from above: the light along its [top], its front from its upper edge to its lower one, and the dark [edge] under it. */
 data class BoardColors(val top: Tint, val from: Tint, val to: Tint, val edge: Tint)
 
@@ -46,9 +48,10 @@ data class ShelfLook(
 
     companion object {
         /** As it's stored. What can't be read is the look everybody starts with. */
-        fun of(style: String?, back: String?, edge: String?): ShelfLook = ShelfLook().let { plain ->
+        fun of(style: String?, back: String?, edge: String?, keepsakes: JsonElement? = null, spots: JsonElement? = null): ShelfLook = ShelfLook().let { plain ->
             ShelfLook(
                 ShelfStyle.entries.find { it.key == style } ?: plain.style, ShelfBack.entries.find { it.key == back } ?: plain.back, ShelfEdge.entries.find { it.key == edge } ?: plain.edge,
+                Keepsakes.clean(keepsakes), Keepsakes.cleanSpots(spots),
             )
         }
     }

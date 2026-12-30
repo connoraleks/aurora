@@ -18,6 +18,8 @@ import live.bookworms.rules.Dismissal
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.GetACopy
 import live.bookworms.rules.HeardFrom
+import live.bookworms.rules.Keepsake
+import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.ReportReason
@@ -615,9 +617,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** How your bookcase is built. */
     var built = ShelfLook()
 
-    override suspend fun shelfLook(): ShelfLook {
-        ask("shelfLook")
-        return built.also { after("shelfLook") }
+    /** The keepsakes your stamps come with. */
+    var earned = emptyList<Keepsake>()
+
+    override suspend fun bookcase(): Bookcase {
+        ask("bookcase")
+        return Bookcase(built, earned).also { after("bookcase") }
     }
 
     override suspend fun saveShelfStyle(style: ShelfStyle) {
@@ -626,10 +631,23 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         after("saveShelfStyle ${style.key}")
     }
 
-    override suspend fun saveShelfLook(look: ShelfLook) {
-        ask("saveShelfLook ${look.style.key} ${look.back.key} ${look.edge.key}")
-        built = look
+    override suspend fun saveShelfLook(look: ShelfLook, keepsakes: Boolean) {
+        ask("saveShelfLook ${look.style.key} ${look.back.key} ${look.edge.key}" + if (keepsakes) look.keepsakes.joinToString("") { " ${it.key}" } else "")
+        built = look.copy(keepsakes = if (keepsakes) look.keepsakes else built.keepsakes, spots = built.spots)
         after("saveShelfLook")
+    }
+
+    override suspend fun moveKeepsake(keepsake: Keepsake, spot: KeepsakeSpot?) {
+        val what = "moveKeepsake ${keepsake.key} " + (spot?.run { listOfNotNull(section, before, order).joinToString(" ") } ?: "anywhere")
+        ask(what)
+        built = built.moving(keepsake, spot)
+        after(what)
+    }
+
+    override suspend fun putAway(keepsake: Keepsake) {
+        ask("putAway ${keepsake.key}")
+        built = built.copy(keepsakes = built.keepsakes - keepsake)
+        after("putAway ${keepsake.key}")
     }
 
     /** What each ask for your covers' colors answers. */
