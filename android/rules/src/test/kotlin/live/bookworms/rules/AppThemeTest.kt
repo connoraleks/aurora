@@ -31,7 +31,13 @@ class AppThemeTest {
     )
 
     @Serializable
-    data class InMode(val page: List<String>?, val bg: String, val raised: String, val card: String?, val text: Tones?, val soft: String)
+    data class Haze(val color: String, val alpha: Double)
+
+    @Serializable
+    data class Shelf(val back: String, val color: String, val haze: Haze?)
+
+    @Serializable
+    data class InMode(val page: List<String>?, val bg: String, val raised: String, val card: String?, val text: Tones?, val soft: String, val shelf: Shelf)
 
     @Serializable
     data class Accent(val night: String, val paper: String, val page: String?)
@@ -50,6 +56,7 @@ class AppThemeTest {
         return InMode(
             AppTheme.pageColors(theme, mode), plain.bg, plain.raised, AppTheme.cardFill(theme, mode), tones(theme, place),
             AppTheme.softOn(plain.raised, "#5b8def", mode),
+            Shelf(AppTheme.shelfBack(theme, mode), AppTheme.shelfColor(theme, mode), AppTheme.shelfHaze(theme, mode)?.run { Haze(color, alpha) }),
         )
     }
 

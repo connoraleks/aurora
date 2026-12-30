@@ -114,7 +114,7 @@ class SpinesTest {
         names.value = mapOf("t1" to "Sand")
         suspend fun pile(pages: Int): Piece.Pile {
             service.books = List(30) { row("Volume $it", "finished", 100.0).of(null, pages).copy(stackId = "t1") }
-            return model().now.sections.single().spineRows(SpineRoom(371.dp, emptyMap(), Density(1f))).single().single() as Piece.Pile
+            return model().now.sections.single().spineRows(ShelfRoom(371.dp, emptyMap(), Density(1f))).single().single() as Piece.Pile
         }
         val thick = pile(1000)
         assertTrue("${thick.spines.size} in ${thick.wide}", thick.spines.size in 5..11 && thick.wide <= 363.dp)
@@ -126,7 +126,7 @@ class SpinesTest {
         service.books = List(300) { i -> row("Volume $i", if (i < 30) "finished" else "want_to_read").of(null, 100 + 37 * i % 900).copy(stackId = "t1".takeIf { i < 30 }) }
         val now = model().now
         for (density in listOf(2.625f, 2.75f, 3.5f)) for (width in 320..430 step 5) with(Density(density)) {
-            val room = SpineRoom(width.dp, emptyMap(), this)
+            val room = ShelfRoom(width.dp, emptyMap(), this)
             val across = floor(width * density).toInt() - 2 * 4.dp.roundToPx()
             for (row in now.sections.flatMap { it.spineRows(room) }) {
                 val used = row.sumOf { it.wide.roundToPx() } + (row.size - 1) * 2.dp.roundToPx()

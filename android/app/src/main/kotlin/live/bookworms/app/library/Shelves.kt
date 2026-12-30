@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,7 +46,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import live.bookworms.app.R
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookCover
@@ -54,6 +58,7 @@ import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.PickMark
 import live.bookworms.app.design.ProgressLine
 import live.bookworms.app.design.RowDivider
+import live.bookworms.app.design.ShelfFace
 import live.bookworms.app.design.Stars
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
@@ -62,6 +67,7 @@ import live.bookworms.rules.Bookcase
 import live.bookworms.rules.Days
 import live.bookworms.rules.Percent
 import live.bookworms.rules.SecondLine
+import live.bookworms.rules.ShelfLabel
 import live.bookworms.rules.StackRef
 import live.bookworms.rules.Words
 
@@ -72,12 +78,12 @@ internal class ShelfDoors(
 )
 
 /** Every shelf with its books, as covers, as spines or as a list. Only what's on the screen is laid out. */
-internal fun LazyGridScope.shelves(now: LibraryView, room: SpineRoom, moves: CatalogMoves, doors: ShelfDoors) =
+internal fun LazyGridScope.shelves(now: LibraryView, room: ShelfRoom, moves: CatalogMoves, doors: ShelfDoors) =
     // An open one has its name over all of it.
     shelves(now.sections, now.layout, room, moves, doors, now.picked, named = now.shelf == null, folds = now.folds)
 
 /** While some are [picked], or none yet, a tap on a book picks it, and one on a stack all that's in it. */
-internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, room: SpineRoom, moves: CatalogMoves, doors: ShelfDoors, picked: Set<String>? = null, named: Boolean = true, folds: Boolean = false) {
+internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, room: ShelfRoom, moves: CatalogMoves, doors: ShelfDoors, picked: Set<String>? = null, named: Boolean = true, folds: Boolean = false) {
     val picking = picked != null
     val tap = { standing: Standing -> if (picking) doors.pick(setOf(standing.row.id)) else doors.open(standing.row.bookId) }
     val enter = { stack: StackView -> if (picking) doors.pick(stack.ids) else doors.stack(stack.ref) }
@@ -89,13 +95,19 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
         when (shelf.standsAs(layout)) {
             Layout.Spines -> spineShelf(shelf, room, moves, doors, picked, tap, enter)
             Layout.Covers -> {
-                items(shelf.on, key, contentType = { if (it is Placed.One) "book" else "stack" }) {
-                    when (it) {
-                        is Placed.One -> Tile(it.standing, picked?.contains(it.standing.row.id), Modifier.spot(Spot.On(shelf, it), isCover = true), doors.place(shelf, it.standing.row)) { tap(it.standing) }
-                        is Placed.Stacked -> StackTile(it.stack, picked?.let(it.stack::picked), Modifier.spot(Spot.On(shelf, it), isCover = true)) { enter(it.stack) }
+                val rows = shelf.coverRows(room.columns)
+                val under = room.wordsTall(shelf)
+                itemsIndexed(shelf.on, { _, it -> key(it) }, contentType = { _, it -> if (it is Placed.One) "book" else "stack" }) { i, it ->
+                    OnShelf(rows, i, room, under) {
+                        when (it) {
+                            is Placed.One -> Tile(it.standing, picked?.contains(it.standing.row.id), room.face, under, Modifier.spot(Spot.On(shelf, it), isCover = true), doors.place(shelf, it.standing.row)) { tap(it.standing) }
+                            is Placed.Stacked -> StackTile(it.stack, picked?.let(it.stack::picked), room.face, under, Modifier.spot(Spot.On(shelf, it), isCover = true)) { enter(it.stack) }
+                        }
                     }
                 }
-                items(shelf.missing, { "${shelf.key} missing ${it.id}" }, contentType = { "missing" }) { Box(Modifier.spot(Spot.On(shelf))) { MissingTile(it, moves, enabled = !picking) } }
+                itemsIndexed(shelf.missing, { _, it -> "${shelf.key} missing ${it.id}" }, contentType = { _, _ -> "missing" }) { i, it ->
+                    OnShelf(rows, shelf.on.size + i, room, under) { Box(Modifier.spot(Spot.On(shelf))) { MissingTile(it, moves, enabled = !picking, room.face, room.back, under) } }
+                }
             }
             Layout.List -> {
                 val last = shelf.on.size + shelf.missing.size - 1
@@ -166,25 +178,39 @@ private val SecondLine.says: String? get() = when (this) {
 /** What TalkBack says of a book on its shelf. */
 internal val Standing.says: String get() = listOfNotNull(row.named, place?.let { "book ${it.drop(1)}" }, year?.let { "read in $it" }, second().says).joinToString()
 
+/** On the board under it. */
+internal val Standing.label: ShelfLabel get() = ShelfLabel.book(row.book.title, row.book.authors.firstOrNull(), row.status, row.percent, row.rating, place, year)
+
 /** "#2 · 2025". */
 private val Standing.note: String get() = listOfNotNull(place, year).joinToString(" · ")
 
 /** A book on its shelf: its cover, and under it how far you are or your stars. */
 @Composable
-private fun Tile(standing: Standing, picked: Boolean?, modifier: Modifier, place: Choice?, tap: () -> Unit) {
+private fun Tile(standing: Standing, picked: Boolean?, face: ShelfFace?, under: Dp, modifier: Modifier, place: Choice?, tap: () -> Unit) {
     val row = standing.row
-    val second = standing.second()
-    CoverButton(row, standing.says, tap, modifier, picked = picked, place = place) {
+    CoverButton(row, standing.says, tap, modifier, picked = picked, place = place, onShelf = true) {
+        if (face != null) return@CoverButton UnderCover(face, under, standing.label, null, CoverOf(row.book.title, row.coverUrl)) {
+            if (standing.year != null) Note(standing.note)
+            Stars(standing)
+        }
         // Both don't fit beside what else stands under a book.
         if (standing.year != null) Text(standing.note, Modifier.padding(top = 6.dp), color = Theme.colors.inkMuted, style = Theme.footnote)
-        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(top = if (standing.year == null) 6.dp else 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (standing.year == null) standing.place?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.footnote) }
-            when (second) {
-                is SecondLine.Progress -> ProgressLine(second.percent, Modifier.weight(1f).padding(top = 3.dp))
-                is SecondLine.Stars -> Stars(second.rating)
-                is SecondLine.Text -> {}
-            }
-        }
+        Stars(standing, Modifier.heightIn(min = 36.dp).padding(top = if (standing.year == null) 6.dp else 2.dp))
+    }
+}
+
+/** Which one it is and when you read it, on one line. It gets smaller where that's too narrow: a year without its end is another year. */
+@Composable
+internal fun Note(words: String) = BasicText(words, style = Theme.footnote.copy(color = Theme.colors.inkMuted), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(7.sp, Theme.footnote.fontSize, 0.5.sp))
+
+/** Its stars or how far you are, after its number where there's no year to say it with. */
+@Composable
+private fun Stars(standing: Standing, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (standing.year == null) standing.place?.let { Text(it, color = Theme.colors.inkMuted, maxLines = 1, style = Theme.footnote) }
+    when (val second = standing.second()) {
+        is SecondLine.Progress -> ProgressLine(second.percent, Modifier.weight(1f).padding(top = 3.dp))
+        is SecondLine.Stars -> Stars(second.rating)
+        is SecondLine.Text -> {}
     }
 }
 

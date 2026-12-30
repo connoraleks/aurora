@@ -118,11 +118,11 @@ internal const val NotPicked = 0.6f
 
 /** A cover to tap, or to hold for its menu. What's [under] it belongs to it, so a tap there opens the book too. TalkBack [says] it all at once. While several are being picked it's [picked] or not. */
 @Composable
-internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, picked: Boolean? = null, place: Choice? = null, under: @Composable () -> Unit) = Held(row.takeIf { picked == null }, modifier, place) { hold ->
+internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, picked: Boolean? = null, place: Choice? = null, onShelf: Boolean = false, under: @Composable () -> Unit) = Held(row.takeIf { picked == null }, modifier, place) { hold ->
     val mark = picked?.let(::ToggleableState)
     CoverTap(says, open, if (picked == false) Modifier.alpha(NotPicked) else Modifier, hold = hold, picked = mark) {
         Box {
-            BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl)
+            BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl, lit = onShelf)
             if (mark != null) PickMark(mark, Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         under()

@@ -1,0 +1,4 @@
+{"from": "src/domain/shelf-look.ts", "cases": [
+  {"in":"backs","out":[["none","None"],["blur","Blur"],["wood","Wood"],["color","Color"]]},
+  {"in":"edges","out":[["labels","Labels"],["thin","Thin with ratings"],["names","Thin with names"]]}
+]}

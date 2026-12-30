@@ -15,9 +15,9 @@ import androidx.compose.ui.unit.dp
  */
 internal data class TopRow(val index: Int, val offset: Int, val wide: Dp, val section: String, val row: Int, /** The first thing on it. */ val piece: String)
 
-private fun SectionView.standing(room: SpineRoom): List<List<Piece>> = if (folded || spines.isEmpty()) emptyList() else spineRows(room)
+private fun SectionView.standing(room: ShelfRoom): List<List<Piece>> = if (folded || spines.isEmpty()) emptyList() else spineRows(room)
 
-private fun LazyGridState.topRow(sections: List<SectionView>, room: SpineRoom): TopRow? {
+private fun LazyGridState.topRow(sections: List<SectionView>, room: ShelfRoom): TopRow? {
     val first = layoutInfo.visibleItemsInfo.find { it.index == firstVisibleItemIndex } ?: return null
     val key = first.key as? String ?: return null
     for (section in sections) {
@@ -28,7 +28,7 @@ private fun LazyGridState.topRow(sections: List<SectionView>, room: SpineRoom): 
 }
 
 /** Where [top] is now: the rows over it hold more or fewer books than they did too. */
-private fun List<SectionView>.indexOf(top: TopRow, room: SpineRoom): Int? {
+private fun List<SectionView>.indexOf(top: TopRow, room: ShelfRoom): Int? {
     var index = top.index
     for (section in this) {
         val rows = section.standing(room)
@@ -46,7 +46,7 @@ private val saver = listSaver<Top, Any>({ top -> top.look()?.run { listOf(index,
 
 /** The same books are at the top after the phone was turned or unfolded. */
 @Composable
-internal fun KeepsTheTop(grid: LazyGridState, view: LibraryView?, room: SpineRoom) {
+internal fun KeepsTheTop(grid: LazyGridState, view: LibraryView?, room: ShelfRoom) {
     val sections = view?.takeIf { it.layout == Layout.Spines }?.sections.orEmpty()
     val top = rememberSaveable(saver = saver) { Top(null) }
     SideEffect { top.look = { grid.topRow(sections, room) } }

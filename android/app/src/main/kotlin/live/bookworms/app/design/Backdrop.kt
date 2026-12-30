@@ -122,13 +122,13 @@ fun rememberGlow(books: List<GlowBook>): GlowArt? {
     return art
 }
 
-private suspend fun small(context: Context, url: String): Bitmap? {
+internal suspend fun small(context: Context, url: String): Bitmap? {
     val ask = ImageRequest.Builder(context).data(coverAddress(url)).size(96).allowHardware(false).build()
     return (context.imageLoader.execute(ask) as? SuccessResult)?.image?.toBitmap()
 }
 
 /** A book without a cover glows in its stand-in's color, and keeps its place. */
-private fun tone(title: String): Bitmap {
+internal fun tone(title: String): Bitmap {
     val (top, bottom) = coverTone(title)
     return Bitmap.createBitmap(20, 30, Bitmap.Config.ARGB_8888).apply {
         for (y in 0 until height) for (x in 0 until width) setPixel(x, y, lerp(top, bottom, y / 29f).toArgb())

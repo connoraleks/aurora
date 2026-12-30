@@ -175,6 +175,7 @@ class SpinesScreenTest {
         service.stacks = mapOf("t1" to "Sand")
         start()
         fun fits(what: SemanticsMatcher) = to(what).let { assertTrue("$it", it.left >= 0 && it.right <= wide.value * density && it.width > 10 * density) }
+        there(book("Stack Sand, 4 books"))
         fits(book("Stack Sand, 4 books"))
         for (title in listOf("The Very Long", ": A Novel", "—", "I\nII")) fits(book(title))
         page.onRoot().captureToImage()
@@ -215,7 +216,7 @@ class SpinesScreenTest {
     @Test fun `what isn't bound yet shows its covers`() {
         val shelf = SectionView("stack", "Read", "1 book", listOf(Standing(row("Dune", "finished"), null, null)))
         page.setContent {
-            BookWormsTheme { LazyVerticalGrid(GridCells.Fixed(3)) { shelves(listOf(shelf), Layout.Spines, SpineRoom(411.dp, emptyMap(), Density(1f)), CatalogMoves(emptySet(), emptySet(), { null }, {}, {}) { _, _, _ -> }, ShelfDoors({})) } }
+            BookWormsTheme { LazyVerticalGrid(GridCells.Fixed(3)) { shelves(listOf(shelf), Layout.Spines, ShelfRoom(411.dp, emptyMap(), Density(1f)), CatalogMoves(emptySet(), emptySet(), { null }, {}, {}) { _, _, _ -> }, ShelfDoors({})) } }
         }
         there(book("Dune"))
     }

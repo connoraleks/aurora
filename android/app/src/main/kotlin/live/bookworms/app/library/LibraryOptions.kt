@@ -15,12 +15,16 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import live.bookworms.app.R
 import live.bookworms.app.design.ActionRow
 import live.bookworms.app.design.AppSheet
@@ -29,20 +33,28 @@ import live.bookworms.app.design.PickChip
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.Segments
 import live.bookworms.app.design.SheetAction
+import live.bookworms.app.design.ShelfStyles
 import live.bookworms.app.design.SwitchRow
 import live.bookworms.app.design.Theme
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.ShelfOrder
+import live.bookworms.rules.ShelfStyle
 
 /** From this wide a name stands beside its choices: the five statuses fit in a line there. */
 private val Beside = 550.dp
 
 /** Which books show, and how. Each choice applies at once, behind the sheet. */
 @Composable
-internal fun LibraryOptions(now: LibraryView, model: LibraryModel, close: () -> Unit) {
+internal fun LibraryOptions(now: LibraryView, model: LibraryModel, looks: ShelfLooks, bookcase: () -> Unit, close: () -> Unit) {
+    val style = looks.look.collectAsStateWithLifecycle().value.style
+    val problem by looks.problem.collectAsStateWithLifecycle()
     val filtered = now.filterName != null
+    DisposableEffect(looks) {
+        looks.told()
+        onDispose(looks::told)
+    }
     AppSheet("Filter and view", close, way = "Close", action = if (filtered) SheetAction("Clear filter") { model.status(null); model.kind(null); model.tag(null) } else null) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val beside = maxWidth >= Beside && !Theme.largeText
@@ -65,6 +77,18 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, close: () -> 
                 }
                 RowDivider()
                 Named("Show as", beside) { Segments("Show as", Layout.entries, now.layout, { it.label }, Modifier.widthIn(max = 420.dp), pick = model::show) }
+                // A list has no boards.
+                val boards = now.layout != Layout.List
+                if (boards) {
+                    Named("Shelf style", beside) {
+                        Column(Modifier.widthIn(max = 480.dp), Arrangement.spacedBy(8.dp)) {
+                            ShelfStyles(style, across = 5, pick = looks::pick)
+                            problem?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, color = Theme.colors.danger, style = Theme.callout) }
+                        }
+                    }
+                }
+                ActionRow(R.drawable.shelves, "Bookcase look", if (boards && style != ShelfStyle.None) "Shelf edge and back" else "Shelf style, edge and back", bookcase)
+                RowDivider()
                 val shelf = now.shelf
                 if (shelf == null) Group("Group by", beside) { for (by in GroupBy.entries) PickChip(by.label, by == now.arrangement.by, { model.group(by) }) }
                 val orders = now.arrangement.by.orders

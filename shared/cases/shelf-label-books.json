@@ -1,0 +1,6 @@
+{"from": "src/domain/shelf-label.ts", "cases": [
+  {"in":{"title":"Dune","author":"Frank Herbert","status":"reading","percent":41.2,"rating":7,"number":1,"year":null},"out":{"number":"#1","title":"Dune","stars":null,"percent":41.2,"text":null,"end":null}},
+  {"in":{"title":"Dune","author":"Frank Herbert","status":"finished","percent":100,"rating":9,"number":2.5,"year":"2025"},"out":{"number":"#2.5","title":"Dune","stars":9,"percent":null,"text":null,"end":"2025"}},
+  {"in":{"title":"Dune","author":null,"status":"finished","percent":100,"rating":null,"number":null,"year":null},"out":{"number":null,"title":"Dune","stars":null,"percent":null,"text":"","end":null}},
+  {"in":{"title":"Dune","author":"Frank Herbert","status":"want_to_read","percent":0,"rating":null,"number":0,"year":null},"out":{"number":"#0","title":"Dune","stars":null,"percent":null,"text":"Frank Herbert","end":null}}
+]}

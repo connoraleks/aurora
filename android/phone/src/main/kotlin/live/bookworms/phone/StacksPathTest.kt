@@ -76,10 +76,12 @@ class StacksPathTest : PhoneTest() {
         phone.sees(book("Harbor Lights"))
         phone.doesNotSee(series)
 
-        // Spine-out, also the next time.
+        // Spine-out on oak, also the next time.
         val cover = phone.wide(book("Harbor Lights"))
         phone.tap(By.desc("Filter and view"))
         phone.tap("Spines")
+        phone.tap("Oak")
+        phone.until("the shelves' style isn't kept") { shelfStyle() == "oak" }
         phone.tap(By.desc("Close"))
         val asSpine = { phone.wide(book("Harbor Lights")) < cover / 2 }
         phone.until("the books don't stand spine-out", done = asSpine)
@@ -87,6 +89,10 @@ class StacksPathTest : PhoneTest() {
         phone.open()
         phone.sees(By.desc("Filter and view"))
         phone.until("the books don't stand spine-out after the app was closed", done = asSpine)
+        phone.tap(By.desc("Filter and view"))
+        // What is picked is told to Android as checked, for all but a tab.
+        phone.sees(By.checked(true).hasDescendant(By.text("Oak")))
+        phone.tap(By.desc("Close"))
         phone.tap(book("Harbor Lights"))
         phone.reaches(By.desc("Status: Finished"))
     }
@@ -98,6 +104,10 @@ class StacksPathTest : PhoneTest() {
     }
 
     private fun book(title: String): BySelector = By.descStartsWith("$title by ")
+
+    /** What the service has of their bookcase. */
+    private fun shelfStyle(): String? =
+        JSONArray(asks("GET", "rest/v1/user_settings?select=bookcase_shelf&user_id=eq.${reader.id}", reader = reader)).optJSONObject(0)?.optString("bookcase_shelf")
 
     /** What the service has: each stack's name, and how many books are in it. */
     private fun stacks(): List<Pair<String, Int>> =

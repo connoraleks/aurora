@@ -16,6 +16,8 @@ import kotlinx.serialization.json.put
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Reads
 import live.bookworms.rules.Series
+import live.bookworms.rules.ShelfLook
+import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.Spines
 
 /** Your library as a whole, at the database and at the website: the same questions and changes as the iPhone app's. */
@@ -83,6 +85,22 @@ internal class SupabaseLibrary(private val door: SupabaseDoor, private val websi
     override suspend fun spineColors(): SpineAnswer = door.asked {
         val answer = json.decodeFromJsonElement<SpineColors>(website.post("spine-colors", JsonObject(emptyMap())))
         SpineAnswer(answer.palettes.mapNotNull { (cover, colors) -> Spines.checked(colors.base, colors.accent, colors.ink)?.let { cover to it } }.toMap(), answer.pending)
+    }
+
+    // How your bookcase is built
+
+    override suspend fun shelfLook(): ShelfLook = door.signedIn { me ->
+        val row = door.rows(client.from("user_settings").select(Columns.raw(Reads.SHELF_LOOK_COLUMNS)) { filter { eq("user_id", me) } }.data).firstOrNull() as? JsonObject
+        fun kept(column: String) = (row?.get(column) as? JsonPrimitive)?.takeIf { it.isString }?.content
+        ShelfLook.of(kept("bookcase_shelf"), kept("bookcase_back"), kept("bookcase_edge"))
+    }
+
+    override suspend fun saveShelfStyle(style: ShelfStyle) = built("bookcase_shelf" to style.key)
+    override suspend fun saveShelfLook(look: ShelfLook) = built("bookcase_shelf" to look.style.key, "bookcase_back" to look.back.key, "bookcase_edge" to look.edge.key)
+
+    private suspend fun built(vararg how: Pair<String, String>) = door.signedIn { me ->
+        client.from("user_settings").upsert(JsonObject((how.toList() + ("user_id" to me)).associate { (column, value) -> column to JsonPrimitive(value) })) { onConflict = "user_id" }
+        Unit
     }
 
     // Several books

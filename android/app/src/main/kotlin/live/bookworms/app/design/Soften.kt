@@ -106,22 +106,24 @@ class GlowArt(val top: Bitmap?, val shelf: List<Bitmap>) {
         private fun circle(cover: Bitmap): Bitmap {
             val across = CIRCLE / CELL.toFloat()
             val whole = (across * ROOM).roundToInt()
-            val paint = filling(cover, across, across, (whole - across) / 2).apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.5f) }) }
+            val paint = filling(cover, across, across, (whole - across) / 2, (whole - across) / 2).apply { colorFilter = saturated(1.5f) }
             return soften(canvas(whole, whole) { drawCircle(whole / 2f, whole / 2f, across / 2, paint) }, CIRCLE_BLUR / CELL.toFloat())
-        }
-
-        /** [cover] over a [w] by [h] space that starts [at] in from the corner, cut where it's too long. */
-        private fun filling(cover: Bitmap, w: Float, h: Float, at: Float = 0f): Paint {
-            val scale = max(w / cover.width, h / cover.height)
-            val place = Matrix().apply {
-                setScale(scale, scale)
-                postTranslate(at + (w - cover.width * scale) / 2, at + (h - cover.height * scale) / 2)
-            }
-            return Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
-                shader = BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(place) }
-            }
         }
 
         private inline fun canvas(w: Int, h: Int, draw: Canvas.() -> Unit): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { Canvas(it).draw() }
     }
 }
+
+/** [cover] over a [w] by [h] space that starts at [x] and [y], cut where it's too long: of one wider than [wideFrom], the right side stays, its front. */
+internal fun filling(cover: Bitmap, w: Float, h: Float, x: Float = 0f, y: Float = 0f, wideFrom: Float = Float.MAX_VALUE): Paint {
+    val scale = max(w / cover.width, h / cover.height)
+    val place = Matrix().apply {
+        setScale(scale, scale)
+        postTranslate(x + (w - cover.width * scale) / if (cover.width > cover.height * wideFrom) 1 else 2, y + (h - cover.height * scale) / 2)
+    }
+    return Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        shader = BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(place) }
+    }
+}
+
+internal fun saturated(by: Float) = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(by) })

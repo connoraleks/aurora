@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -176,7 +175,7 @@ private fun OpenedStack(
     }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val moves = missingMoves(adding, open) { problem = it }
-    val density = LocalDensity.current
+    val room = shelfRoom(palettes)
     GridPage(back, title, again = { shelf.refresh() }, end = end, frame = frame) { width ->
         // While it closes it shows what it had.
         val on = now ?: stood.on
@@ -184,7 +183,7 @@ private fun OpenedStack(
             if (about != null) line("about") { Hint(about, Modifier.padding(bottom = 8.dp)) }
             if (how != null) line("how") { Hint(how, Modifier.padding(bottom = 8.dp)) }
             on.summary?.let { line("summary") { Text(it, Modifier.padding(bottom = 10.dp), color = Theme.colors.inkMuted, style = Theme.callout) } }
-            shelves(listOf(on), layout, SpineRoom(width, palettes, density), moves, ShelfDoors(open, place = place), named = on.summary == null)
+            shelves(listOf(on), layout, room(width), moves, ShelfDoors(open, place = place), named = on.summary == null)
         }
     }
     problem?.let { Problem(it) { problem = null } }

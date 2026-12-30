@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -67,7 +66,7 @@ import live.bookworms.rules.StackRef
  */
 @Composable
 fun LibraryScreen(
-    model: ShelfModel, library: LibraryModel, mine: MyShelves, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
+    model: ShelfModel, library: LibraryModel, mine: MyShelves, looks: ShelfLooks, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
     fill: @Composable (shelfId: String, say: (String) -> Unit, close: () -> Unit) -> Unit, discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, stack: (StackRef, among: BookKind?) -> Unit, drops: Drops? = null, palettes: Map<String, SpinePalette> = emptyMap(), open: (bookId: String) -> Unit,
 ) {
     // Each half keeps its place while the other one shows.
@@ -112,8 +111,8 @@ fun LibraryScreen(
             val start = room.calculateStartPadding(direction)
             val end = room.calculateEndPadding(direction)
             val width = maxWidth - start - end
-            val spines = SpineRoom(width, palettes, LocalDensity.current)
-            KeepsTheTop(grid, view, spines)
+            val shelves = shelfRoom(width, palettes)
+            KeepsTheTop(grid, view, shelves)
             DragArea(grid, carrying(model, view, drops)) { LazyVerticalGrid(
                 GridCells.Fixed(coverColumns(width)), Modifier.fillMaxSize().imePadding(), grid,
                 contentPadding = PaddingValues(start, room.calculateTopPadding() + 20.dp, end, room.calculateBottomPadding() + 24.dp),
@@ -139,7 +138,7 @@ fun LibraryScreen(
                         now.shelf?.let { shelf -> line("about") { Box(Modifier.padding(top = 10.dp, bottom = 10.dp)) { shelf.description?.let { Hint(it) } } } }
                         if (now.sections.isEmpty() && (now.narrowed || now.shelf != null)) line("nothing") { NothingMatches(now, find) }
                         now.genreNote?.let { words -> line("genres") { Hint(words, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) } }
-                        shelves(now, spines, moves, ShelfDoors(open, { stack(it, now.kind) }, library::pick, library::fold) { section, row ->
+                        shelves(now, shelves, moves, ShelfDoors(open, { stack(it, now.kind) }, library::pick, library::fold) { section, row ->
                             if (drops != null && section.on.size > 1 && now.arranges(section)) Choice("Move in My order…", R.drawable.sort) { placing = Placing(section.key, row.id) } else null
                         })
                         if (now.shelf != null && !now.narrowed && !picking) {
@@ -152,7 +151,14 @@ fun LibraryScreen(
         }
     }
     val now = view
-    if (options && now != null) LibraryOptions(now, library) { options = false }
+    var building by rememberSaveable { mutableStateOf(false) }
+    if (options && now != null) {
+        LibraryOptions(now, library, looks, bookcase = {
+            options = false
+            building = true
+        }) { options = false }
+    }
+    if (building) BookcaseLook(looks, mine.notes) { building = false }
     if (now != null) ShelfTasks(task, now, library, mine) { task = null }
     placing?.let { (key, id) ->
         val section = now?.sections?.find { it.key == key && now.arranges(it) }

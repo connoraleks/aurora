@@ -1,0 +1,7 @@
+{"from": "src/domain/shelf-look.ts", "cases": [
+  {"in":{"bookcase_shelf":"oak","bookcase_back":"wood","bookcase_edge":"thin"},"out":{"shelf":"oak","back":"wood","edge":"thin"}},
+  {"in":{"bookcase_shelf":"glass","bookcase_back":"none","bookcase_edge":"names"},"out":{"shelf":"glass","back":"none","edge":"names"}},
+  {"in":{"bookcase_shelf":"none","bookcase_back":"color","bookcase_edge":"labels"},"out":{"shelf":"none","back":"color","edge":"labels"}},
+  {"in":{"bookcase_shelf":"marble","bookcase_back":"fog","bookcase_edge":"gilded"},"out":{"shelf":"none","back":"blur","edge":"labels"}},
+  {"in":{"bookcase_shelf":null,"bookcase_back":null,"bookcase_edge":null},"out":{"shelf":"none","back":"blur","edge":"labels"}}
+]}
