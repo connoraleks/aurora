@@ -203,6 +203,17 @@ class LibraryPictures {
         }
     }
 
+    @Test fun `library by your shelves`() {
+        fillShelves()
+        draw("library-by-shelf", "12 books") {
+            onNode(hasContentDescription("Filter and view")).performClick()
+            wait(hasText("My shelves"))
+            onNode(hasText("My shelves")).performScrollTo().performClick()
+            onNode(hasContentDescription("Close")).performClick()
+            wait(hasText("Rainy days"))
+        }
+    }
+
     @Test fun `adding books to a shelf`() {
         fillShelves()
         service.found = { listOf(FoundBook("The Rain in the Orchard", authors = listOf("Theo Vance"), publishedYear = 2019, openLibraryId = "OL1W"), FoundBook("Rain Over Every Roof in the Long City of Small Wet Birds", authors = listOf("P. Q. Abernathy-Featherstone"), publishedYear = 2021, googleBooksId = "g1")) }
