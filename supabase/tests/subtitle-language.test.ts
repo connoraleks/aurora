@@ -27,7 +27,7 @@ it("replaces only the translations' subtitles, and forgets searches that list th
 
   await db.admin(CLEAN_UP);
 
-  expect(await db.admin("select title, subtitle from public.books order by title")).toEqual([
+  expect(await db.admin("select title, subtitle from public.books order by title collate \"C\"")).toEqual([
     { title: "As Terras Devastadas", subtitle: "As Terras Devastadas" },
     { title: "Perfume", subtitle: "My own words" },
     { title: "The Waste Lands", subtitle: "The Dark Tower III" },
@@ -36,5 +36,5 @@ it("replaces only the translations' subtitles, and forgets searches that list th
     { lang: "eng", subtitle: null },
     { lang: "ger", subtitle: "Der Tragödie erster Teil" },
   ]);
-  expect(await db.admin("select key from public.book_search_cache order by key")).toEqual([{ key: "_seed|popular" }, { key: "eng|dune" }]);
+  expect(await db.admin("select key from public.book_search_cache order by key collate \"C\"")).toEqual([{ key: "_seed|popular" }, { key: "eng|dune" }]);
 });
