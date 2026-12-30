@@ -661,11 +661,13 @@ struct BookRaceLine: View {
     let rows: [RaceRow]
     let faces: [UUID: Face]
     let me: UUID?
+    /// "Priya passed you this week." under the line. Off on Home's book card, which has no room.
+    var showsPassed = true
 
     private let photo: CGFloat = 26
 
     var body: some View {
-        let passed = RaceRow.passedYou(rows, me: me)
+        let passed = showsPassed ? RaceRow.passedYou(rows, me: me) : []
         VStack(alignment: .leading, spacing: 8) {
             RaceTrack(rows: rows, me: me, photo: photo, name: { name($0) }) { face($0) }
                 .frame(height: photo + 4)
@@ -685,7 +687,8 @@ struct BookRaceLine: View {
             .overlay(Circle().strokeBorder(id == me ? Theme.accent : Theme.lineStrong, lineWidth: id == me ? 2 : 1))
     }
 
-    private func name(_ id: UUID) -> String { id == me ? "You" : (faces[id]?.name ?? "A clubmate") }
+    private func name(_ id: UUID) -> String { Self.name(id, faces: faces, me: me) }
+    static func name(_ id: UUID, faces: [UUID: Face], me: UUID?) -> String { id == me ? "You" : (faces[id]?.name ?? "A clubmate") }
     private func firstName(_ id: UUID) -> String { faces[id].map { Words.firstName($0.name) } ?? "Someone" }
 }
 

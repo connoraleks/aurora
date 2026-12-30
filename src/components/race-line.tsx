@@ -18,11 +18,104 @@ const PHOTO_ROOM = 38; // px from one photo's middle to the next: 28, its ring o
 const nameOf = (p: RacePerson | undefined) => (p ? firstName(p.display_name) : "Someone");
 
 /**
- * The club's current read as one line, with everyone's photo at their place. Your photo has
- * an accent ring; anyone reading right now has a green one. Positions only, no spoilers.
- * Photos never cover each other: people close together stand side by side (`raceLeft`).
- * `filled` colors the line up to you and leaves the flag off: the club's room, where it stands
- * right under the book.
+ * The line itself, with everyone's photo at their place in the book. Your photo has an accent
+ * ring; anyone reading right now has a green one. Positions only, no spoilers. Photos never cover
+ * each other: people close together stand side by side (`raceLeft`). RaceTrack in the iPhone app.
+ * `flag` puts the finish at the end, `filled` colors the line up to you, `plain` does neither.
+ */
+export function RaceTrack({
+  rows,
+  people,
+  viewerId,
+  readingIds,
+  look = "plain",
+  links = false,
+  className = "h-11",
+}: {
+  rows: RaceRow[];
+  people: Map<string, RacePerson>;
+  viewerId: string | null;
+  readingIds?: Set<string>;
+  look?: "flag" | "filled" | "plain";
+  /** Each photo opens that person. Off where the line stands inside a link of its own. */
+  links?: boolean;
+  /** Its height. */
+  className?: string;
+}) {
+  const spots = raceSpots(rows, viewerId);
+  const flag = look === "flag";
+  const mine = look === "filled" ? spots.find((s) => s.user_ids[0] === viewerId)?.position : undefined;
+
+  return (
+    <div
+      className={cn("relative ml-4", flag ? "mr-10" : "mr-4", className)}
+      // Only a club too big for the width squeezes them closer than a photo.
+      style={{ "--race-gap": `min(${PHOTO_ROOM}px, 100% / ${Math.max(1, spots.length - 1)})` } as CSSProperties}
+      // A group, not an image: each photo inside is a link to that member, named with their place.
+      // Without the links they are part of the link around them, which says who is where itself.
+      {...(links && { role: "group", "aria-label": "Everyone's place in the book" })}
+    >
+      {/* A photo is 28px tall and sits 6px up, so its middle is 20px up. The line and the flag share it. */}
+      <div className={cn("absolute bottom-[17px] h-1.5 rounded-full bg-surface-sunken", flag ? "inset-x-0" : "-inset-x-4")} />
+      {mine ? <div className="absolute bottom-[17px] -left-4 h-1.5 rounded-full bg-accent" style={{ width: `calc(${mine}% + 1rem)` }} /> : null}
+      {flag && (
+        <span className="absolute -right-10 bottom-2 text-base leading-6" aria-hidden>
+          🏁
+        </span>
+      )}
+      {spots.map((spot, i) => {
+        const [id] = spot.user_ids;
+        const person = people.get(id);
+        const me = id === viewerId;
+        const at = spot.position >= 100 ? "finished" : percentText(spot.position);
+        const names = listed(spot.user_ids.map((u) => people.get(u)?.display_name ?? "Member"));
+        const more = spot.user_ids.length > 1;
+        const photo = (
+          <span
+            className={cn(
+              "inline-flex rounded-full ring-offset-2 ring-offset-bg",
+              me ? "ring-2 ring-accent" : !more && readingIds?.has(id) ? "ring-2 ring-success" : "ring-1 ring-line-strong",
+            )}
+          >
+            {more ? (
+              <span className="grid size-7 place-items-center rounded-full bg-surface-raised text-xs font-semibold text-ink">
+                <span aria-hidden>+{formatCount(spot.user_ids.length)}</span>
+                <span className="sr-only">{names}</span>
+              </span>
+            ) : (
+              <Avatar name={names} src={person?.avatar_url} size="sm" />
+            )}
+          </span>
+        );
+        return (
+          <span
+            key={id}
+            className="absolute bottom-1.5 -translate-x-1/2"
+            style={{ left: raceLeft(spots, i, "var(--race-gap)"), zIndex: me ? spots.length + 1 : spots.length - i }}
+            title={`${names} · ${at}`}
+          >
+            {/* The photo carries the name; the place follows it for screen readers. */}
+            {links && person && !more ? (
+              <Link href={`/people/${person.username}`} className="inline-flex rounded-full">
+                {photo}
+                <span className="sr-only">, {at}</span>
+              </Link>
+            ) : (
+              <>
+                {photo}
+                <span className="sr-only">, {at}</span>
+              </>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The club's current read as one line, and who passed you on it this week. `filled` colors the
+ * line up to you and leaves the flag off: the club's room, where it stands right under the book.
  */
 export function RaceLine({
   rows,
@@ -38,75 +131,11 @@ export function RaceLine({
   filled?: boolean;
 }) {
   if (rows.length === 0) return null;
-  const spots = raceSpots(rows, viewerId);
   const passed = passedYou(rows, viewerId);
-  const mine = filled ? spots.find((s) => s.user_ids[0] === viewerId)?.position : undefined;
 
   return (
     <div className="flex flex-col gap-3">
-      <div
-        className={cn("relative ml-4 h-11", filled ? "mr-4" : "mr-10")}
-        // Only a club too big for the width squeezes them closer than a photo.
-        style={{ "--race-gap": `min(${PHOTO_ROOM}px, 100% / ${Math.max(1, spots.length - 1)})` } as CSSProperties}
-        // A group, not an image: each photo inside is a link to that member, named with their place.
-        role="group"
-        aria-label="Everyone's place in the book"
-      >
-        {/* A photo is 28px tall and sits 6px up, so its middle is 20px up. The line and the flag share it. */}
-        <div className={cn("absolute bottom-[17px] h-1.5 rounded-full bg-surface-sunken", filled ? "-inset-x-4" : "inset-x-0")} />
-        {mine ? <div className="absolute bottom-[17px] -left-4 h-1.5 rounded-full bg-accent" style={{ width: `calc(${mine}% + 1rem)` }} /> : null}
-        {!filled && (
-          <span className="absolute -right-10 bottom-2 text-base leading-6" aria-hidden>
-            🏁
-          </span>
-        )}
-        {spots.map((spot, i) => {
-          const [id] = spot.user_ids;
-          const person = people.get(id);
-          const me = id === viewerId;
-          const at = spot.position >= 100 ? "finished" : percentText(spot.position);
-          const names = listed(spot.user_ids.map((u) => people.get(u)?.display_name ?? "Member"));
-          const more = spot.user_ids.length > 1;
-          const photo = (
-            <span
-              className={cn(
-                "inline-flex rounded-full ring-offset-2 ring-offset-bg",
-                me ? "ring-2 ring-accent" : !more && readingIds.has(id) ? "ring-2 ring-success" : "ring-1 ring-line-strong",
-              )}
-            >
-              {more ? (
-                <span className="grid size-7 place-items-center rounded-full bg-surface-raised text-xs font-semibold text-ink">
-                  <span aria-hidden>+{formatCount(spot.user_ids.length)}</span>
-                  <span className="sr-only">{names}</span>
-                </span>
-              ) : (
-                <Avatar name={names} src={person?.avatar_url} size="sm" />
-              )}
-            </span>
-          );
-          return (
-            <span
-              key={id}
-              className="absolute bottom-1.5 -translate-x-1/2"
-              style={{ left: raceLeft(spots, i, "var(--race-gap)"), zIndex: me ? spots.length + 1 : spots.length - i }}
-              title={`${names} · ${at}`}
-            >
-              {/* The photo carries the name; the place follows it for screen readers. */}
-              {person && !more ? (
-                <Link href={`/people/${person.username}`} className="inline-flex rounded-full">
-                  {photo}
-                  <span className="sr-only">, {at}</span>
-                </Link>
-              ) : (
-                <>
-                  {photo}
-                  <span className="sr-only">, {at}</span>
-                </>
-              )}
-            </span>
-          );
-        })}
-      </div>
+      <RaceTrack rows={rows} people={people} viewerId={viewerId} readingIds={readingIds} look={filled ? "filled" : "flag"} links />
       {passed.length > 0 && (
         <p className="text-sm text-ink-muted">
           <span aria-hidden>🏃 </span>

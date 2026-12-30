@@ -17,8 +17,9 @@ enum ShowcaseBook {
         try? epub().write(to: url)
         var book = LocalBook(id: id, fileName: fileName, title: ShowcaseFixtures.lanternTitle, authors: ["Mara Ellison"], addedAt: Date())
         book.percent = percent
-        // With the long title, a chapter line too: Home's card shows both.
-        if Showcase.homeState.contains("longtitle") { book.chapter = "Chapter 57" }
+        // Home's card names it, and with `-showcaseHome noclubs` what is left of it.
+        book.chapter = Showcase.homeState.contains("longtitle") ? "Chapter 57" : "Chapter 12"
+        book.chapterPagesLeft = 8
         book.lastSyncedPercent = percent
         book.lastNotedShelfPercent = percent
         book.shelfEntryId = entryId

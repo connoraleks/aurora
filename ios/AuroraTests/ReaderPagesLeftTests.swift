@@ -29,4 +29,43 @@ final class ReaderPagesLeftTests: XCTestCase {
         XCTAssertEqual(ReaderPagesLeft.line(chapterPages: 0, bookTime: 60), "Last page in chapter · 1 min left in book")
         XCTAssertNil(ReaderPagesLeft.line(chapterPages: nil, bookTime: 0))
     }
+
+    // MARK: What Home says about the book on this phone
+
+    private func localBook() -> LocalBook {
+        LocalBook(id: UUID(), fileName: "stoner.epub", title: "Stoner", authors: ["John Williams"], addedAt: Date(timeIntervalSince1970: 0))
+    }
+
+    func testWhatIsLeftOfTheChapterOnHome() {
+        var book = localBook()
+        XCTAssertNil(ReaderPagesLeft.inChapter(of: book), "no place yet")
+        book.chapter = "Chapter I"
+        XCTAssertNil(ReaderPagesLeft.inChapter(of: book), "a place from before this was kept")
+        book.chapterPagesLeft = 8
+        XCTAssertEqual(ReaderPagesLeft.inChapter(of: book), "8 pages left in chapter")
+        book.pendingShelfPercent = 40
+        XCTAssertNil(ReaderPagesLeft.inChapter(of: book), "logged another way since")
+        book.pendingShelfPercent = nil
+        book.chapterSecondsLeft = 12 * 60
+        XCTAssertEqual(ReaderPagesLeft.inChapter(of: book), "12 min left in chapter")
+    }
+
+    /// Whoever moves the place without knowing what is left of the chapter doesn't leave an old number behind.
+    func testANewPlaceForgetsWhatWasLeft() {
+        var book = localBook()
+        book.chapter = "Chapter I"
+        book.chapterPagesLeft = 8
+        book.chapterSecondsLeft = 60
+        book.chapter = "Chapter I"
+        XCTAssertNil(book.chapterPagesLeft)
+        XCTAssertNil(book.chapterSecondsLeft)
+    }
+
+    /// A library saved by an older app has neither number, and one saved now keeps them.
+    func testTheyAreSavedWithTheBook() throws {
+        var book = localBook()
+        book.chapter = "Chapter I"
+        book.chapterPagesLeft = 8
+        XCTAssertEqual(try JSONDecoder().decode(LocalBook.self, from: JSONEncoder().encode(book)).chapterPagesLeft, 8)
+    }
 }

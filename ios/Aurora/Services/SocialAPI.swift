@@ -429,6 +429,25 @@ enum ClubCardCopy {
     }
 
     static func roundAction(voting: Bool) -> String { voting ? "Vote" : "Nominate" }
+
+    /// The club to show on the card of the book you're reading: one that is on it now. With several,
+    /// the one that meets first, then the one with the most readers (`clubReading` on the website).
+    static func reading(_ bookId: UUID, in cards: some Collection<ClubCard>) -> ClubCard? {
+        cards.filter { $0.bookId == bookId && $0.clubBookId != nil }.min { a, b in
+            let (first, second) = (a.meetingStart ?? .distantFuture, b.meetingStart ?? .distantFuture)
+            if first != second { return first < second }
+            if a.readers != b.readers { return a.readers > b.readers }
+            return a.clubId.uuidString < b.clubId.uuidString
+        }
+    }
+
+    /// The line under the club's faces on that card: its next meeting, or the day it wants to be
+    /// done by, or just which club it is (`bookCardClubLine` on the website).
+    static func bookCardLine(clubName: String, meeting: Date?, finishBy: String?, today: String = DateFormatting.today(), zone: TimeZone = .current) -> String {
+        if let meeting { return "Your club meets \(DateFormatting.text(meeting, "EEE, MMM d", zone: zone))" }
+        if let finishBy, finishBy >= today, let day = DateFormatting.monthDay(finishBy) { return "Your club finishes by \(day)" }
+        return "With \(clubName)"
+    }
 }
 
 struct ClubMember: Decodable, Identifiable {

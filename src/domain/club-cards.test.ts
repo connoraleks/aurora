@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ClubCard, clubMenuLinks, clubMenuReading, clubProgressLabel, myProgressLabel, newCommentsLabel, roundAction, roundLine } from "./club-cards";
+import { type ClubCard, bookCardClubLine, clubMenuLinks, clubMenuReading, clubProgressLabel, clubReading, myProgressLabel, newCommentsLabel, roundAction, roundLine } from "./club-cards";
 
 describe("club card words", () => {
   it("counts new comments", () => {
@@ -65,5 +65,51 @@ describe("the menu behind a club's card", () => {
     expect(clubMenuReading({ ...card, myPercent: 100 })).toBeNull();
     expect(clubMenuReading({ ...card, bookId: null, myPercent: null })).toBeNull();
     expect(clubMenuReading(undefined)).toBeNull();
+  });
+});
+
+// The same cases as testTheClubOnTheBookCard and testTheBookCardsClubLine in ClubCardsDiscussionTests.swift.
+describe("the club on the card of the book you're reading", () => {
+  const card = (clubId: string, over: Partial<ClubCard> = {}): ClubCard => ({
+    clubId,
+    clubBookId: `${clubId}-book`,
+    bookId: "stoner",
+    bookTitle: "Stoner",
+    bookAuthors: [],
+    coverUrl: null,
+    myPercent: 2,
+    averagePercent: 20,
+    readers: 2,
+    newComments: 0,
+    meeting: null,
+    round: null,
+    ...over,
+  });
+  const meets = (startsAt: string) => ({ meeting: { id: "m", title: "Halfway", startsAt, timeZone: "UTC" } });
+
+  it("is one that reads this book now", () => {
+    expect(clubReading("stoner", [])).toBeNull();
+    expect(clubReading("stoner", [card("a", { bookId: "dune" }), card("b", { clubBookId: null })])).toBeNull();
+    expect(clubReading("stoner", [card("a", { bookId: "dune" }), card("b")])?.clubId).toBe("b");
+  });
+
+  it("is the one that meets first, then the one with most readers", () => {
+    const soon = card("soon", meets("2027-01-10T19:00:00Z"));
+    const later = card("later", { ...meets("2027-01-20T19:00:00Z"), readers: 9 });
+    const big = card("big", { readers: 5 });
+    expect(clubReading("stoner", [big, later, soon])?.clubId).toBe("soon");
+    expect(clubReading("stoner", [card("small"), big])?.clubId).toBe("big");
+    expect(clubReading("stoner", [card("b"), card("a")])?.clubId).toBe("a");
+  });
+
+  it("says when it meets, or by when it finishes, or who it is", () => {
+    const line = (meetingAt: string | null, finishBy: string | null) =>
+      bookCardClubLine({ clubName: "The Night Readers", meetingAt, finishBy, today: "2026-12-30", timeZone: "America/New_York" });
+    // 1 AM in London on the 11th is still the 10th in New York.
+    expect(line("2027-01-11T01:00:00Z", "2027-01-16")).toBe("Your club meets Sun, Jan 10");
+    expect(line(null, "2027-01-16")).toBe("Your club finishes by Jan 16");
+    expect(line(null, "2026-12-30")).toBe("Your club finishes by Dec 30");
+    expect(line(null, "2026-12-29")).toBe("With The Night Readers");
+    expect(line(null, null)).toBe("With The Night Readers");
   });
 });

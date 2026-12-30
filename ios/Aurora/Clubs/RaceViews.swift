@@ -22,6 +22,13 @@ struct RaceRow: Decodable, Identifiable {
         case weekAgoPercent = "week_ago_percent"
     }
 
+    /// "Ana 71%, You 42%": the line for VoiceOver, furthest ahead first.
+    static func spoken(_ rows: [RaceRow], me: UUID?, name: (UUID) -> String) -> String {
+        spots(rows, me: me).flatMap { spot in
+            spot.userIds.map { "\(name($0)) \(spot.position >= 100 ? "finished" : Percent.text(spot.position))" }
+        }.joined(separator: ", ")
+    }
+
     /// Clubmates who moved from behind you to ahead of you in the last week.
     static func passedYou(_ rows: [RaceRow], me: UUID?) -> [UUID] {
         guard let mine = rows.first(where: { $0.userId == me }),
@@ -155,9 +162,7 @@ struct RaceTrack<Face: View>: View {
             .frame(maxHeight: .infinity)
         }
         .accessibilityElement()
-        .accessibilityLabel(spots.flatMap { spot in
-            spot.userIds.map { "\(name($0)) \(spot.position >= 100 ? "finished" : Percent.text(spot.position))" }
-        }.joined(separator: ", "))
+        .accessibilityLabel(RaceRow.spoken(rows, me: me, name: name))
     }
 
     private func more(_ count: Int) -> some View {

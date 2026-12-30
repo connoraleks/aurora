@@ -85,6 +85,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "home-also-up-next", name: "See the other books you have going and what's next on your list", android: true },
     { id: "home-week", name: "See your week, your streak and your goal on Home" },
     { id: "home-clubs", name: "See your clubs and their next meetings on Home", stage: "people" },
+    { id: "home-book-club", name: "See where your club is in the book you're reading, on Home", stage: "people" },
     { id: "home-friends-now", name: "See friends who are reading right now, and cheer them on", stage: "people" },
     { id: "arrange-home", name: "Put Home's cards in your own order or hide some" },
     // On Android the club and friend steps come with "people".
