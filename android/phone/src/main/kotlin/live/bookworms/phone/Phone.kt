@@ -22,6 +22,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import java.io.File
 import java.net.URL
+import java.util.regex.Pattern
 import kotlin.math.abs
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
@@ -67,15 +68,18 @@ class Phone {
 
     // What is on the screen
 
+    /** As it is now. What UiAutomator knows of the screen can be from before something on it changed. */
+    fun afresh(): UiDevice = device.also { instrumentation.uiAutomation.clearCache() }
+
     fun sees(what: BySelector, within: Long = 30_000): UiObject2 {
         var found: UiObject2? = null
-        until("never saw $what", within) { device.findObject(what).also { found = it } != null }
+        until("never saw $what", within) { afresh().findObject(what).also { found = it } != null }
         return found!!
     }
 
     fun sees(words: String) = sees(By.text(words))
 
-    fun doesNotSee(what: BySelector) = until("$what is still there") { !device.hasObject(what) }
+    fun doesNotSee(what: BySelector) = until("$what is still there") { !afresh().hasObject(what) }
 
     /** Finds it further down the page, or up, when it isn't on the screen. It looks that way [first]. */
     fun reaches(what: BySelector, first: Direction = Direction.DOWN): UiObject2 {
@@ -88,7 +92,7 @@ class Phone {
         // On a slow machine four swipes took a minute, so it isn't over before it looked both ways.
         // Where nothing scrolls anymore it never swipes that often, so that has an end too.
         while (SystemClock.uptimeMillis().let { it < end || swipes in 1..<BOTH_WAYS && it < end + 120_000 }) {
-            device.findObject(what)?.let { return it }
+            afresh().findObject(what)?.let { return it }
             // What was just opened can still be on its way, and a swipe would carry it past.
             if (SystemClock.uptimeMillis() < start + 1_500) {
                 SystemClock.sleep(150)
@@ -113,12 +117,26 @@ class Phone {
             }
             SystemClock.sleep(300)
         }
+        Log.i("phone", "What went by instead: ${passes().joinToString(" | ")}")
         throw AssertionError("never reached $what in $swipes swipes")
+    }
+
+    /** What stands on this page from one end to the other, for the log: the thing may be there under another name. */
+    private fun passes(): Set<String> = buildSet {
+        for (way in listOf(::back, ::down)) for (swipe in 1..8) {
+            try {
+                addAll(afresh().findObjects(By.pkg(APP).desc(Pattern.compile(".+"))).map { it.contentDescription })
+                if (!way()) break
+            } catch (_: StaleObjectException) {
+                // The page changed meanwhile.
+            }
+            SystemClock.sleep(300)
+        }
     }
 
     /** A finger takes the page further down. False when nothing there scrolls. */
     private fun down(): Boolean {
-        val page = device.findObject(By.pkg(APP).scrollable(true)) ?: return false
+        val page = afresh().findObject(By.pkg(APP).scrollable(true)) ?: return false
         // Away from the edges: a finger that starts at the bottom one leaves the app.
         page.setGestureMarginPercentage(0.2f)
         page.swipe(Direction.UP, 0.9f)
@@ -127,11 +145,34 @@ class Phone {
 
     /** Back up one screen as TalkBack does it: a finger that comes to the top of a sheet pulls it closed, and this doesn't. False when it can't go further. */
     private fun back(): Boolean {
-        instrumentation.uiAutomation.clearCache() // The window it knows can be the one under the sheet.
+        val before = layout()
         val moved = node { AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD in it.actionList }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
         // It glides there, and the next one would send it on before what's in between was looked at.
-        if (moved) SystemClock.sleep(500)
+        // A slow phone only sets off after a second.
+        if (moved) settled(before)
         return moved
+    }
+
+    /** Waits until the page is somewhere else than [before] and stands still. */
+    private fun settled(before: List<String>) {
+        val end = SystemClock.uptimeMillis() + 4_000
+        var last = before
+        while (SystemClock.uptimeMillis() < end) {
+            SystemClock.sleep(150)
+            val now = layout()
+            if (now == last && now != before) return
+            last = now
+        }
+    }
+
+    /** What stands where. */
+    private fun layout(): List<String> = buildList {
+        instrumentation.uiAutomation.clearCache() // The window it knows can be the one under the sheet.
+        fun note(node: AccessibilityNodeInfo) {
+            add("${node.contentDescription ?: node.text} ${Rect().also(node::getBoundsInScreen).toShortString()}")
+            for (at in 0 until node.childCount) node.getChild(at)?.let(::note)
+        }
+        instrumentation.uiAutomation.rootInActiveWindow?.let(::note)
     }
 
     /** The first on the screen that is [right], as TalkBack comes to it. */
@@ -345,7 +386,7 @@ class KeepsPictures(private val phone: Phone, private val putBack: () -> Unit) :
             folder.mkdirs()
             phone.device.takeScreenshot(folder.resolve("${description.methodName}.png"))
             val page = folder.resolve("${description.methodName}.xml")
-            phone.device.dumpWindowHierarchy(page)
+            phone.afresh().dumpWindowHierarchy(page)
             // In the log too, which can be read where the pictures can't be fetched.
             Log.i("phone", "On the screen: " + Regex("(?:text|content-desc)=\"([^\"]+)\"").findAll(page.readText()).joinToString(" | ") { it.groupValues[1] }.take(3_000))
         }.onFailure { Log.w("phone", "No picture", it) }
