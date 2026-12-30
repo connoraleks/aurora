@@ -14,6 +14,7 @@ import {
 } from "@/app/(app)/books/friend-note-actions";
 import { shelveBookAction } from "@/app/(app)/books/actions";
 import { BookMenu } from "@/components/book-menu";
+import { usePickFriend } from "@/components/pick-friend";
 import { ReportForm } from "@/components/report-button";
 import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import { openOwnMenu } from "@/components/ui/right-click-menu";
@@ -49,13 +50,11 @@ import { firstName } from "@/domain/words";
 
 /** Tick the friends something goes to. */
 function FriendPicker({ friends, chosen, onChange, max }: { friends: NotePerson[]; chosen: Set<string>; onChange: (next: Set<string>) => void; max?: number }) {
-  const [q, setQ] = useState("");
-  const needle = q.trim().toLowerCase();
-  const shown = friends.filter((f) => !needle || f.display_name.toLowerCase().includes(needle) || f.username.toLowerCase().includes(needle));
+  const { box, shown, none } = usePickFriend(friends);
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="pb-2 text-sm font-medium text-ink">To</legend>
-      {friends.length > 8 && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your friends" aria-label="Search your friends" />}
+      {friends.length > 8 && box}
       {/* -mx-2: each row is padded 8px for its hover fill, so the checkboxes start under "To". */}
       <ul className="-mx-2 flex max-h-64 flex-col overflow-y-auto">
         {shown.map((f) => {
@@ -84,8 +83,8 @@ function FriendPicker({ friends, chosen, onChange, max }: { friends: NotePerson[
             </li>
           );
         })}
-        {shown.length === 0 && <li className="px-2 text-sm text-ink-muted">No friends match.</li>}
       </ul>
+      {none}
     </fieldset>
   );
 }

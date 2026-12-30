@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ClubSuperlativesCard } from "@/components/club-superlatives";
 import { Leaderboard, type RacePerson } from "@/components/race-line";
+import { PersonName } from "@/components/person-name";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
@@ -79,10 +80,7 @@ export default async function ClubPeoplePage({ params }: PageProps<"/clubs/[club
                         className="flex min-w-0 flex-1 items-center gap-3 hover:text-accent"
                       >
                         <Avatar name={name} src={m.profile?.avatar_url} size="sm" />
-                        <span className="flex min-w-0 flex-col">
-                          <span className="truncate text-sm font-medium">{name}</span>
-                          {m.profile && <span className="truncate text-xs text-ink-faint">@{m.profile.username}</span>}
-                        </span>
+                        <PersonName name={name} username={m.profile?.username} />
                       </Link>
                       {m.role !== "member" && (
                         <Badge tone={m.role === "owner" ? "accent" : "neutral"} className="capitalize">
