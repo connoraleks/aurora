@@ -377,13 +377,13 @@ class LogSheetTest {
         show()
         choice("Time left").assertIsSelected()
         field("Time left").performTextInput("5:00")
-        page.onNodeWithText("Saves as 50% · Two").performScrollTo().assertIsDisplayed()
+        page.onNodeWithText("Saves as 50% · Chapter Two").performScrollTo().assertIsDisplayed()
         choice("Chapter").performScrollTo().performClick()
-        named("Chapter: Two").performClick()
+        named("Chapter: Chapter Two").performClick()
         page.waitForIdle()
-        choice("Three").performClick()
+        choice("Chapter Three").performClick()
         page.waitForIdle()
-        named("Chapter: Three").assertExists()
+        named("Chapter: Chapter Three").assertExists()
         choice("in").assertIsSelected()
         field("Time in the chapter").performTextInput("10:00")
         field("Chapter length").performTextInput("20:00")
@@ -468,10 +468,10 @@ class LogSheetTest {
         page.onNodeWithText("Piranesi 4").assertDoesNotExist()
         assertEquals(1, service.asked.count { it == "findAudible book-c1 Piranesi Ana Writer" })
         named("Use this: Piranesi 1").performScrollTo().performClick()
-        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasContentDescription("Chapter: Two")).fetchSemanticsNodes().isNotEmpty() }
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasContentDescription("Chapter: Chapter Two")).fetchSemanticsNodes().isNotEmpty() }
         button("Save").performClick()
         closes()
-        assertEquals("Two", service.logged.single().chapter)
+        assertEquals("Chapter Two", service.logged.single().chapter)
     }
 
     @Test fun `with no match there's another search, and typing them in`() {
@@ -488,7 +488,7 @@ class LogSheetTest {
         page.onAllNodes(hasClickAction() and hasText("Save")).onLast().performClick()
         appears("Saved 1 chapter.")
         page.onAllNodes(hasContentDescription("Cancel")).onLast().performClick()
-        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasContentDescription("Chapter: One")).fetchSemanticsNodes().isNotEmpty() }
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasContentDescription("Chapter: Chapter One")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun `without a connection it doesn't claim there are none`() {
@@ -499,7 +499,7 @@ class LogSheetTest {
         service.before = {}
         service.chapters = ChapterLists(text = listOf(TextChapter("One", 0.0)))
         button("Try again").performClick()
-        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasContentDescription("Chapter: One")).fetchSemanticsNodes().isNotEmpty() }
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasContentDescription("Chapter: Chapter One")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(service.asked.none { it.startsWith("findAudible") })
     }
 }

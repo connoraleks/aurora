@@ -187,9 +187,9 @@ class LogFormTest {
         assertEquals(1, form.chapterIndex)
         assertEquals("2:46", form.length.typed)
         form.pick(LogMode.Chapter)
-        assertEquals("Saves as 40% · Two", form.summary)
+        assertEquals("Saves as 40% · Chapter Two", form.summary)
         form.chapterTime.type("25:00")
-        assertEquals(NewLog("audiobook", 55.0, positionSeconds = 5500, chapter = "Two", copy = NewLog.Copy(totalSeconds = 10_000)), form.log())
+        assertEquals(NewLog("audiobook", 55.0, positionSeconds = 5500, chapter = "Chapter Two", copy = NewLog.Copy(totalSeconds = 10_000)), form.log())
     }
 
     @Test fun `chapters that come late change nothing you picked`() {
