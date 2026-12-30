@@ -18,6 +18,7 @@ import live.bookworms.rules.Series
 import live.bookworms.rules.ShelfBook
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.ShelfSection
+import live.bookworms.rules.SpineLayout
 import live.bookworms.rules.StackRef
 import live.bookworms.rules.StackedShelf
 import live.bookworms.rules.Stacks
@@ -26,7 +27,7 @@ import live.bookworms.rules.TagIndex
 import live.bookworms.rules.Words
 
 /** How the books on a shelf show. */
-enum class Layout(val key: String, val label: String) { Covers("covers", "Covers"), List("list", "List") }
+enum class Layout(val key: String, val label: String) { Covers("covers", "Covers"), Spines("spines", "Spines"), List("list", "List") }
 
 /** A book on its shelf. [place] is its number in its series there, "#2.5", and [year] when it was read, in a stack that reaches over several. */
 data class Standing(val row: ShelfRow, val place: String? = null, val year: String? = null)
@@ -68,7 +69,15 @@ data class SectionView(
     /** What stands there: books, and stacks of them. */
     val on: List<Placed> = books.map(Placed::One),
     val elsewhere: List<ElsewhereLine> = emptyList(),
-)
+    /** How they stand spine-out, by the copy's id, and a missing one's by the book's. Only while they do. */
+    val spines: Map<String, SpineLayout> = emptyMap(),
+) {
+    /** What you're reading keeps its covers among the spines, with how far you are under them. */
+    fun shownAs(layout: Layout): Layout = if (layout == Layout.Spines && key == "reading") Layout.Covers else layout
+
+    /** The same, but its covers too until its [spines] are known. */
+    fun standsAs(layout: Layout): Layout = shownAs(layout).let { if (it == Layout.Spines && spines.isEmpty()) Layout.Covers else it }
+}
 
 /** One of your own shelves, to open, and how many of your books are on it. */
 data class ShelfCount(val id: String, val name: String, val books: Int)
@@ -105,6 +114,8 @@ data class LibraryView(
     val shelves: List<ShelfCount> = emptyList(),
     /** Then it's all that shows, and [total] counts its books. */
     val shelf: OpenShelf? = null,
+    /** While the layout is [Layout.Spines]. */
+    val bindery: Bindery? = null,
 ) {
     /** Only some of your books show. */
     val narrowed: Boolean get() = query.isNotEmpty() || status != null || kind != null || tag != null
@@ -154,6 +165,7 @@ internal class Layouter {
         val books: List<ShelfBook> = rows.shelfBooks()
         val bookById = books.associateBy { it.id }
         val bookIds = rows.mapTo(HashSet()) { it.bookId }
+        val bindery by lazy { Bindery(books) }
         val places by lazy { books.associate { it.id to Series.of(it.about)?.position?.let { place -> "#${Series.number(place)}" } } }
     }
 
@@ -184,11 +196,12 @@ internal class Layouter {
         val names = if (narrowed || open != null) emptyMap() else asked.stacks
         val bySeries = asked.arrangement.stackSeries && !searching && open == null
         val stacked = if (names.isEmpty() && !bySeries) null else Stacks.layout(sections, library.books, names, bySeries)
+        val bindery = if (asked.layout == Layout.Spines) library.bindery else null
         return LibraryView(
             sections = sections.mapIndexed { i, it ->
                 val section = section(it, library, thing, folded = folds && it.key in asked.folded)
                 stacked?.get(i)?.let { there -> section.stacked(there, library, asked.kind) { key -> sections.find { it.key == key }?.title } } ?: section
-            },
+            }.map { bindery?.bind(it) ?: it },
             query = query,
             status = asked.status,
             kind = asked.kind,
@@ -206,6 +219,7 @@ internal class Layouter {
             offer = asked.arrangement.offer()?.takeIf { it.places && !narrowed && open == null && rows.size > 1 },
             shelves = asked.shelves.orEmpty().map { shelf -> ShelfCount(shelf.id, shelf.name, shelf.books.count { it in library.byId }) },
             shelf = open?.run { OpenShelf(id, name, description, asked.shelfOrder) },
+            bindery = bindery,
         )
     }
 

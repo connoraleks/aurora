@@ -73,6 +73,7 @@ class DragPictures {
     private fun Rect.share(x: Float, y: Float) = Offset(left + width * x, top + height * y)
 
     @Test fun `beside a book`() = draw("drag-beside") { at(book("Violet Hour")).share(0.1f, 0.5f) }
+    @Test fun `beside a spine`() = draw("drag-spines", Layout.Spines) { at(book("Violet Hour")).share(0.2f, 0.4f) }
     @Test fun `onto a book`() = draw("drag-stack", carried = "A Map of Rain") { at(book("The Quiet Tide")).share(0.5f, 0.45f) }
     @Test fun `to another section`() = draw("drag-section", carried = "The Quiet Tide") { at(book("Hollow Pines")).center }
     @Test fun `onto a shelf`() = draw("drag-shelf", carried = "The Quiet Tide") { at(hasText("Loaned out")).center }
@@ -80,6 +81,12 @@ class DragPictures {
         service.books = service.books.mapIndexed { i, book -> if (book.status == "want_to_read") book.copy(stackId = "t1", stackPlace = i) else book }
         service.stacks = mapOf("t1" to "By the sea")
         draw("drag-out", carried = "Violet Hour", open = StackKey("t1")) { at(hasText("Take out of the stack")).center }
+    }
+
+    @Test fun `a spine out of a stack`() {
+        service.books = service.books.mapIndexed { i, book -> if (book.status == "want_to_read") book.copy(stackId = "t1", stackPlace = i) else book }
+        service.stacks = mapOf("t1" to "By the sea")
+        draw("drag-spines-out", Layout.Spines, "Violet Hour", StackKey("t1")) { at(hasText("Take out of the stack")).center }
     }
 
     @Test fun `without dragging`() = picture("move-in-order", until = book("Paper Boats"), then = {

@@ -26,8 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -111,15 +114,17 @@ private fun BoxScope.Carried(drag: BookDrag, row: ShelfRow, grid: LazyGridState,
     LaunchedEffect(drag, grid) { snapshotFlow { grid.layoutInfo }.collect { drag.look() } }
     LaunchedEffect(drag) { snapshotFlow { drag.over?.drop }.collect { if (it != null) touch.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) } }
     val accent = Theme.colors.accent
+    var tall by remember { mutableIntStateOf(0) }
     if (shelves.isNotEmpty()) ShelfNames(drag, shelves, names)
     if (inStack) WayOut(drag)
     Box(
         Modifier.offset {
             // Around the finger, but never over the words it's on.
-            val up = if (drag.barBounds()?.contains(drag.at) == true) -28.dp.toPx() else if (drag.over?.drop == Drop.Out) Cover.toPx() * 1.5f + 36.dp.toPx() else Cover.toPx() * 1.1f
+            val up = if (drag.barBounds()?.contains(drag.at) == true) -28.dp.toPx() else if (drag.over?.drop == Drop.Out) tall + 36.dp.toPx() else Cover.toPx() * 1.1f
             IntOffset((drag.at.x - Cover.toPx() / 2).roundToInt(), (drag.at.y - up).roundToInt())
-        }.width(Cover).alpha(0.9f).clearAndSetSemantics {},
-    ) { BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl) }
+        }.width(Cover).onSizeChanged { tall = it.height }.alpha(0.9f).clearAndSetSemantics {},
+        Alignment.TopCenter,
+    ) { drag.face?.invoke() ?: BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl) }
     // Over the cover, which would hide a bar between two books.
     Box(Modifier.fillMaxSize().drawBehind { drag.over?.mark?.let { mark(it, accent) } })
 }

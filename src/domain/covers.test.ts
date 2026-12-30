@@ -244,6 +244,37 @@ describe("covers", () => {
     expect(pickEdition(few, "Pride and Prejudice", "eng", [14348537])?.coverId).toBe(14348537);
   });
 
+  it("shows today's printing of an ISBN that kept being reprinted", () => {
+    // Dune (OL893414W): Ace's paperback has had one ISBN since 1990 and is on Open Library
+    // three times. The 1990 picture came up beside today's covers of the other five books.
+    const ace = (id: number, date: string | null, more: Partial<Edition> = {}) => ({
+      ...ed("Dune", id, "eng", "Ace Books", date ?? "", "Paperback"),
+      publishDate: date,
+      isbn13: "9780441172719",
+      readers: 9000,
+      ...more,
+    });
+    const dune = [
+      ace(15245289, "2010"),
+      ace(284504, "September 1990"),
+      ace(77, null),
+      ace(15110282, "2020", { publisher: "Ace" }),
+      ace(14565843, "August 2, 2005", { isbn13: "9780441013593", readers: 4000 }),
+      ace(12375564, "1965", { publisher: "Chilton Books", isbn13: null, readers: 0 }),
+    ];
+    const order = (list: Edition[]) => rankEditions(list, "Dune", "eng", null).map((r) => r.e.coverId);
+    expect(order(dune)).toEqual([15110282, 284504, 15245289, 77, 14565843, 12375564]);
+    expect(order([...dune].reverse())).toEqual([15110282, 284504, 15245289, 77, 14565843, 12375564]);
+    // Listed twice within a few years: the same book, so the first one stays.
+    expect(order([ace(1, "1990"), ace(2, "1992")])).toEqual([1, 2]);
+    // The cover the librarians set for the work still leads its ISBN.
+    expect(pickEdition(dune, "Dune", "eng", [284504])?.coverId).toBe(284504);
+    // Between different ISBNs nothing changes: the earliest is the original art, and an ISBN
+    // counts from its first printing.
+    const tied = dune.map((e) => ({ ...e, publisher: "Ace", readers: 0 }));
+    expect(order(tied).slice(0, 2)).toEqual([12375564, 15110282]);
+  });
+
   it("turns ISBN-10s into ISBN-13s", () => {
     expect(isbn10to13("0765350386")).toBe("9780765350381");
     expect(isbn10to13("076531178X")).toBe("9780765311788");

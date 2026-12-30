@@ -3,6 +3,7 @@ package live.bookworms.app.data
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import live.bookworms.rules.MissingBook
+import live.bookworms.rules.SpinePalette
 
 /** A book that moved with others, and how it stood before. */
 @Serializable
@@ -14,6 +15,9 @@ data class Moves(val done: List<MovedBook>, val failed: BackendError? = null)
 /** How many books were looked up just now, and how many never were. */
 @Serializable
 data class GenreFill(val checked: Int, val remaining: Int)
+
+/** Colors by cover address, and how many covers are still to be read. */
+data class SpineAnswer(val palettes: Map<String, SpinePalette>, val pending: Int)
 
 /** Everything the app asks and saves about your library as a whole, by the rules of [BookBackend]. */
 interface LibraryBackend {
@@ -29,6 +33,9 @@ interface LibraryBackend {
 
     /** Has the website look up the genres of a few of your books it never asked about. */
     suspend fun findGenres(): GenreFill
+
+    /** The colors of your books' covers. The website reads a couple of dozen new ones each time. */
+    suspend fun spineColors(): SpineAnswer
 
     /** Read is read before, on a day you don't remember. Fails when nothing moved at all. */
     suspend fun moveBooks(shelfIds: List<String>, status: String): Moves

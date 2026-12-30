@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.auth.TestKeys
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Series
+import live.bookworms.rules.SpinePalette
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -126,6 +127,16 @@ class SupabaseLibraryTest {
         service.answer("POST /api/v1/me/library/genres", """{"checked":8,"found":5,"remaining":12}""")
         assertEquals(GenreFill(checked = 8, remaining = 12), backend.findGenres())
         assertEquals("Bearer access-1", one("/api/v1/me/library/genres").bearer)
+    }
+
+    @Test fun `the website reads your covers' colors, and what can't be read is left out`() = runBlocking {
+        val backend = signedIn()
+        service.answer(
+            "POST /api/v1/spine-colors",
+            """{"palettes":{"https://a/1.jpg":{"base":"#040603","accent":"#26F307","ink":"#26f307"},"https://a/2.jpg":{"base":"#444444","accent":"#ffffff","ink":"#555555"},"https://a/3.jpg":{"base":null}},"pending":3}""",
+        )
+        assertEquals(SpineAnswer(mapOf("https://a/1.jpg" to SpinePalette("#040603", "#26f307", "#26f307")), pending = 3), backend.spineColors())
+        assertEquals("Bearer access-1", one("/api/v1/spine-colors").bearer)
     }
 
     // Several books

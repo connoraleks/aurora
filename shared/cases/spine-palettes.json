@@ -1,0 +1,7 @@
+{"from": "src/domain/spines.ts", "cases": [
+  {"in":{"base":"#040603","accent":"#26F307","ink":"#26F307"},"out":{"base":"#040603","accent":"#26f307","ink":"#26f307"}},
+  {"in":{"base":"#444444","accent":"#ffffff","ink":"#555555"},"out":null},
+  {"in":{"base":"red","accent":"#ffffff","ink":"#ffffff"},"out":null},
+  {"in":{"base":"#fff","accent":"#000000","ink":"#000000"},"out":null},
+  {"in":{"base":"#000000","accent":null,"ink":"#ffffff"},"out":null}
+]}

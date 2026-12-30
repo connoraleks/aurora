@@ -1,0 +1,7 @@
+{"from": "src/domain/series-shelf.ts", "cases": [
+  {"in":[],"out":{}},
+  {"in":[{"series":"Dune","genre":null}],"out":{}},
+  {"in":[{"series":null,"genre":"fantasy"}],"out":{}},
+  {"in":[{"series":"Dune","genre":"science-fiction"},{"series":"The Dune Series","genre":"fantasy"},{"series":"Dune","genre":"fantasy"},{"series":"Discworld","genre":"humor"}],"out":{"dune":"fantasy","discworld":"humor"}},
+  {"in":[{"series":"Dune","genre":"science-fiction"},{"series":"Dune","genre":"adventure"}],"out":{"dune":"adventure"}}
+]}

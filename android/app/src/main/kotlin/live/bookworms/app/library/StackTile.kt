@@ -38,10 +38,13 @@ import live.bookworms.app.search.authors
 import live.bookworms.rules.Stacks
 import live.bookworms.rules.Words
 
+/** What TalkBack says of it. */
+internal val StackView.named: String get() = "Stack $name, $says"
+
 /** A stack on its shelf: its first covers leaning behind each other, its name, and how many books. Yours has a menu when it's held. */
 @Composable
 internal fun StackTile(stack: StackView, picked: ToggleableState?, modifier: Modifier = Modifier, tap: () -> Unit) = HeldStack(stack.own.takeIf { picked == null }, modifier) { hold ->
-    CoverTap("Stack ${stack.name}, ${stack.says}", tap, if (picked == ToggleableState.Off) Modifier.alpha(NotPicked) else Modifier, hold = hold, picked = picked) {
+    CoverTap(stack.named, tap, if (picked == ToggleableState.Off) Modifier.alpha(NotPicked) else Modifier, hold = hold, picked = picked) {
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(2f / 3)) {
             val wide = maxWidth
             stack.rows.take(Stacks.MOST_COVERS).withIndex().reversed().forEach { (back, row) ->

@@ -473,6 +473,7 @@ class DraggingScreenTest {
         tap(inSheet("Circe"))
         gone(hasText("Move “Emma”"))
         until { changes("orderLibrary") == listOf("orderLibrary Emma,Circe,Dune,Maus,Nox") }
+        until { bounds(book("Emma")).left < bounds(book("Circe")).left }
         menu("Circe")
         tap(inMyOrder)
         tap(inSheet("At the end"))

@@ -10,15 +10,18 @@ import { Forward } from "@/components/ui/menu-icons";
  */
 export function BookCoverLink({
   book,
+  at = "",
   className,
 }: {
   book: { id: string; title: string; authors: string[]; cover_url: string | null };
+  /** The part of its page to open on, such as "#quotes". */
+  at?: string;
   className?: string;
 }) {
   return (
     // Right-click or hold it for the book's menu, as on any cover.
     <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
-      <Link href={`/books/${book.id}`} className="block" tabIndex={-1} aria-hidden>
+      <Link href={`/books/${book.id}${at}`} className="block" tabIndex={-1} aria-hidden>
         <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className={className} />
       </Link>
     </BookMenu>

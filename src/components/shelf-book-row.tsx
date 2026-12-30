@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BookMenu } from "@/components/book-menu";
+import { BookCoverLink } from "@/components/book-links";
 import { BookCover } from "@/components/ui/book-cover";
 import { displayText } from "@/domain/moderation";
 import { shelfMark, type ShelfBook } from "@/domain/shelves";
@@ -31,7 +31,6 @@ export function ShelfBookRow({
   under?: ReactNode;
 }) {
   const { book } = entry;
-  const cover = <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-10" />;
   return (
     <>
       {number !== undefined && (
@@ -40,13 +39,11 @@ export function ShelfBookRow({
         </span>
       )}
       {linked ? (
-        <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
-          <Link href={`/books/${book.id}`} className="block" tabIndex={-1} aria-hidden>
-            {cover}
-          </Link>
-        </BookMenu>
+        <BookCoverLink book={book} className="w-10" />
       ) : (
-        <span className="shrink-0">{cover}</span>
+        <span className="shrink-0">
+          <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-10" />
+        </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         {number !== undefined && <span className="sr-only">Number {number}.</span>}
