@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,24 +23,35 @@ import live.bookworms.rules.MonthWraps
 import live.bookworms.rules.ReadingPicture
 import live.bookworms.rules.SharePictures
 
+/** What of your reading is on show over Stats. The page holds it: a card moves when the phone is turned, and forgets. */
+class OfferedPictures internal constructor(picture: MutableState<Moment?>, wrapping: MutableState<Boolean>) {
+    internal var picture by picture
+    internal var wrapping by wrapping
+}
+
+@Composable
+fun rememberOffered() = OfferedPictures(rememberSaveable(stateSaver = keptAsText<Moment?>()) { mutableStateOf(null) }, rememberSaveable { mutableStateOf(false) })
+
 /** Today's bookmark, the stack, the top shelf, the streak, the year and a month as pictures, each once there's something to draw ("Share as a picture" in the iPhone's Stats). */
 @Composable
-fun SharePicturesCard(stats: ReadingStats, studio: PictureStudio, months: MonthWrapModel) {
-    var picture by rememberSaveable(stateSaver = keptAsText<Moment?>()) { mutableStateOf(null) }
-    var wrapping by rememberSaveable { mutableStateOf(false) }
+fun SharePicturesCard(stats: ReadingStats, show: OfferedPictures) {
     val offered = SharePictures.offered(stats.today, stats.lastSevenDays.lastOrNull(), stats.streaks.current, Counted(stats.year.activeDays, stats.year.booksFinished), Counted(stats.allTime.activeDays, stats.allTime.booksFinished))
     // Which months have anything is the sheet's to find out.
     val hasMonths = stats.hasActivity || stats.allTime.booksFinished > 0
     if (offered.isNotEmpty() || hasMonths) TitledCard("Share as a picture") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (moment in offered) SmallPill(moment.label, { picture = moment }, icon = moment.icon)
-            if (hasMonths) SmallPill(MonthWraps.TITLE, { wrapping = true }, icon = R.drawable.calendar)
+            for (moment in offered) SmallPill(moment.label, { show.picture = moment }, icon = moment.icon)
+            if (hasMonths) SmallPill(MonthWraps.TITLE, { show.wrapping = true }, icon = R.drawable.calendar)
         }
         Text("For your story or a group chat. It doesn't name you.", color = Theme.colors.inkMuted, style = Theme.footnote)
     }
-    // Outside the card: what's on show stays when your stats come back with less to offer.
-    picture?.let { SharePictureSheet(it, studio) { picture = null } }
-    if (wrapping) MonthWrapSheet(months, studio) { wrapping = false }
+}
+
+/** The sheets that card opens. */
+@Composable
+fun OfferedSheets(show: OfferedPictures, studio: PictureStudio, months: MonthWrapModel) {
+    show.picture?.let { SharePictureSheet(it, studio) { show.picture = null } }
+    if (show.wrapping) MonthWrapSheet(months, studio) { show.wrapping = false }
 }
 
 @get:DrawableRes

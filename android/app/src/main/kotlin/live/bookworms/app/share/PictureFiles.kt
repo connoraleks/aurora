@@ -13,6 +13,7 @@ import java.io.IOException
 import java.time.Duration
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -25,12 +26,24 @@ class PictureFiles(context: Context) {
 
     /** Yesterday's are cleared away. */
     @Throws(IOException::class)
-    suspend fun keep(name: String, png: ByteArray): File = withContext(Dispatchers.IO) {
+    suspend fun keep(name: String, png: ByteArray): File = inTurn {
         val old = System.currentTimeMillis() - Duration.ofDays(1).toMillis()
         folder.listFiles()?.filter { it.lastModified() < old }?.forEach { it.deleteRecursively() }
         val own = File(folder, UUID.randomUUID().toString())
         if (!own.mkdirs()) throw IOException("No room for the picture")
         File(own, name).apply { writeBytes(png) }
+    }
+
+    /** For signing out. */
+    suspend fun clear() = inTurn {
+        folder.deleteRecursively()
+        Unit
+    }
+
+    /** One at a time, and whoever was stopped while waiting does nothing: signing out stops the drawing, then clears. */
+    private suspend fun <T> inTurn(work: () -> T): T = withContext(turns) {
+        ensureActive()
+        work()
     }
 
     /** Null when it's gone, or no picture. */
@@ -67,4 +80,9 @@ class PictureFiles(context: Context) {
 
     /** What another app is given in place of the file's path. */
     fun address(file: File): Uri = FileProvider.getUriForFile(app, "${app.packageName}.pictures", file)
+
+    private companion object {
+        /** For the one folder, whoever writes to it. */
+        val turns = Dispatchers.IO.limitedParallelism(1)
+    }
 }

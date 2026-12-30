@@ -84,7 +84,7 @@ class PictureStudio(private val backend: PicturesBackend, val files: PictureFile
                 val file = files.keep(wanted.moment.fileName, backend.picture(wanted.moment, wanted.shape, wanted.look, ZoneId.systemDefault()))
                 files.open(file)?.let { Drawing(wanted, file, it) } ?: Drawing(wanted, wrong = CANT, again = true)
             } catch (e: BackendError) {
-                Drawing(wanted, wrong = e.forReader ?: if (e.isOffline) OFFLINE else CANT, again = e.forReader == null)
+                Drawing(wanted, wrong = e.forReader ?: if (e.isOffline) OFFLINE else CANT, again = e.forReader == null || (e.status ?: 0) >= 500)
             } catch (_: IOException) {
                 // No room on the phone.
                 Drawing(wanted, wrong = CANT, again = true)

@@ -16,6 +16,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.SupabaseBackend
 import live.bookworms.app.design.AppThemeStore
+import live.bookworms.app.share.PictureFiles
 
 /** The app while it runs: one connection to the service for every screen. */
 open class BookWorms : Application() {
@@ -27,13 +28,15 @@ open class BookWorms : Application() {
     val copies by lazy { SavedCopies(noBackupFilesDir.resolve("copies")) }
     val themes by lazy { AppThemeStore(backend, copies) }
 
-    /** Covers and faces the app has shown, in memory and on the phone. */
-    suspend fun forgetPictures() = withContext(Dispatchers.IO) {
-        SingletonImageLoader.get(this@BookWorms).run {
-            memoryCache?.clear()
-            diskCache?.clear()
+    /** Covers and faces the app has shown, in memory and on the phone, and the pictures made to be shared. */
+    suspend fun forgetPictures() {
+        PictureFiles(this).clear()
+        withContext(Dispatchers.IO) {
+            SingletonImageLoader.get(this@BookWorms).run {
+                memoryCache?.clear()
+                diskCache?.clear()
+            }
         }
-        Unit
     }
 
     protected open fun connect(): Backend = SupabaseBackend(

@@ -339,6 +339,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "app-icon", name: "Pick the app's icon" },
     { id: "links-open-app", name: "Open Book Worms links in the app", stage: "people" },
     { id: "open-with", name: "Open a downloaded book in Book Worms from the phone's files", stage: "reader" },
+    // A club's, a friend's, a vote's, your portrait and your library card come with the people stage.
     { id: "save-share-picture", name: "Save or share any share picture", stage: "books", android: true },
     { id: "wallet", name: "Keep your library card in Apple Wallet", instead: "Google Wallet." },
     { id: "fold-book-mode", name: "Read across a folding phone like a book, or see the cover when it's folded", instead: "The same on Android's folding phones. Their sizes differ." },

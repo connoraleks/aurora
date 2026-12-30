@@ -37,8 +37,10 @@ import live.bookworms.app.home.twoColumns
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.share.MonthWrapModel
+import live.bookworms.app.share.OfferedSheets
 import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.share.SharePicturesCard
+import live.bookworms.app.share.rememberOffered
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.Days
 import live.bookworms.rules.ReadingDays
@@ -58,6 +60,8 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors
     // Whenever your books come: one was finished, rated or logged.
     LaunchedEffect(shelf, extras, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.loads.collectLatest { extras.load() } } }
     val scope = rememberCoroutineScope()
+    val pictures = rememberOffered()
+    OfferedSheets(pictures, studio, months)
     SubPage(back, "Stats", 1100.dp, again = { shelf.refresh() }) {
         val known = stats?.takeIf { it.known }
         if (known == null) {
@@ -65,7 +69,7 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors
             return@SubPage
         }
         lost?.let { OutOfDate(it, what = "stats") }
-        val week = @Composable { Now(known, fix, extras, doors) { SharePicturesCard(known, studio, months) } }
+        val week = @Composable { Now(known, fix, extras, doors) { SharePicturesCard(known, pictures) } }
         val year = @Composable { Longer(known, shelf, extras, doors) }
         val column = @Composable { room: Modifier, cards: @Composable () -> Unit -> Column(room, verticalArrangement = Arrangement.spacedBy(20.dp)) { cards() } }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
