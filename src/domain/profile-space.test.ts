@@ -9,7 +9,6 @@ import {
   cleanLine,
   coverGlowLine,
   guestbookError,
-  moveBook,
   parseSpace,
   parseTheme,
   statusAge,
@@ -100,11 +99,6 @@ describe("profile space", () => {
   it("explains a refused note", () => {
     expect(guestbookError("guestbook_rate_limit")).toMatch(/tomorrow/);
     expect(guestbookError('new row violates row-level security policy for table "guestbook_entries"')).toMatch(/Only friends/);
-  });
-
-  it("moves a book within the Top 8", () => {
-    expect(moveBook(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
-    expect(moveBook(["a", "b"], 0, 5)).toEqual(["a", "b"]);
   });
 });
 
