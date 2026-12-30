@@ -193,7 +193,7 @@ class BookActions(
 
     // Your copy
 
-    suspend fun rate(row: ShelfRow, stars: Int?): Outcome = saveCopy(row, "rate $stars", listOf(CopyChange.Rating(stars))) { "Couldn't save your rating. Try again." }
+    suspend fun rate(row: ShelfRow, stars: Int?): Outcome = saveCopy(row, "rate $stars", listOf(CopyChange.Rating(stars))) { "Couldn't save your rating. Try again." }.then { again() }
 
     suspend fun saveReview(row: ShelfRow, review: CopyChange.Review): Outcome = saveCopy(row, "review", listOf(review)) { "Couldn't save your review. ${reason(it)}" }
 
@@ -316,6 +316,7 @@ class BookActions(
             }
         }
         shelf.gone(row.id)
+        again()
         Outcome.Saved
     }
 
@@ -390,6 +391,7 @@ class BookActions(
         val left = if (failed == null) emptyList() else if (shelf.refresh()) ids.filter { shelf.saved(it) != null } else ids
         removed -= left.toSet()
         shelf.gone(ids.toSet() - left.toSet())
+        if (failed == null) again()
         if (failed != null && left.isNotEmpty()) return@several notAll(ids.size, left.size, "weren't removed", failed)
         notes.show("Removed ${Words.counted(ids.size, "book")}")
         Outcome.Saved

@@ -77,7 +77,7 @@ fun NumbersPage(model: NumbersModel, shelf: ShelfModel, doors: NumbersDoors, bac
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val ask: suspend () -> Unit = {
         val wanted = picked
-        if (!model.load(wanted) && wanted != null && model.now.value.run { page(wanted) == null && page(before) != null }) {
+        if (!model.load(wanted) && wanted != null && wanted == picked && model.now.value.run { page(wanted) == null && page(before) != null }) {
             problem = "Couldn't load ${if (wanted == ALL) "all time" else wanted}."
             picked = before
         }
@@ -112,13 +112,16 @@ fun NumbersPage(model: NumbersModel, shelf: ShelfModel, doors: NumbersDoors, bac
         }
         val open = { chart: NumbersChart, key: String -> doors.books(NumbersBooksKey(numbers.scope.param, chart, key)) }
         val column = @Composable { room: Modifier, cards: @Composable () -> Unit -> Column(room, verticalArrangement = Arrangement.spacedBy(20.dp)) { cards() } }
+        // Kept here, since one column and two have a place of their own for each card.
+        val genres = rememberRanked()
+        val authors = rememberRanked()
         val first = @Composable {
             Totals(numbers, open)
             Ratings(numbers.ratings, open)
-            Genres(numbers.genres, open)
+            Genres(numbers.genres, genres, open)
         }
         val second = @Composable {
-            Authors(numbers, open)
+            Authors(numbers, authors, open)
             if (numbers.decades.bars.isNotEmpty()) Decades(numbers.decades, open, doors.book)
             Length(numbers.length, open, doors.book)
         }
@@ -206,16 +209,16 @@ private fun Ratings(ratings: BookNumbers.Ratings, open: (NumbersChart, String) -
 }
 
 @Composable
-private fun Genres(genres: BookNumbers.Genres, open: (NumbersChart, String) -> Unit) = RankedCard(
-    "Genres", genres.most, genres.best, "No genres known yet.", "A genre is ranked here once three of its books are rated.", { "Show all $it genres" },
+private fun Genres(genres: BookNumbers.Genres, ranked: Ranked, open: (NumbersChart, String) -> Unit) = RankedCard(
+    "Genres", ranked, genres.most, genres.best, "No genres known yet.", "A genre is ranked here once three of its books are rated.", { "Show all $it genres" },
     foot = { genres.none?.let { none -> NoGenre(none) { open(NumbersChart.GENRE, none.key) } } },
 ) { NumberBar(it) { open(NumbersChart.GENRE, it.key) } }
 
 @Composable
-private fun Authors(numbers: BookNumbers, open: (NumbersChart, String) -> Unit) {
+private fun Authors(numbers: BookNumbers, ranked: Ranked, open: (NumbersChart, String) -> Unit) {
     val authors = numbers.authors
     RankedCard(
-        "Authors", authors.most, authors.best, null, "An author is ranked here once two of their books are rated.", { "Show more authors" },
+        "Authors", ranked, authors.most, authors.best, null, "An author is ranked here once two of their books are rated.", { "Show more authors" },
         foot = {
             RowDivider()
             NumberFact("Authors you read", Words.formatCount(authors.count))

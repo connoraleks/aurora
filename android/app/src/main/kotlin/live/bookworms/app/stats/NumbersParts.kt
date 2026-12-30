@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -134,7 +135,7 @@ internal fun NumberBar(group: NumbersGroup, showsAverage: Boolean = true, open: 
                 if (stars != null) Average(stars)
             }
         }
-        ProgressLine(group.bar * 100, height = 6.dp)
+        ProgressLine(group.bar * 100, height = 6.dp, least = if (group.books > 0) 6.dp else 0.dp)
     }
 }
 
@@ -169,26 +170,38 @@ internal fun NumberAuthor(group: NumbersGroup, library: Map<String, NumbersBook>
 }
 
 /** What a genre's or author's place comes from. */
-private enum class Rank(val label: String) { Most("Most read"), Best("Highest rated") }
+internal enum class Rank(val label: String) { Most("Most read"), Best("Highest rated") }
 
 private const val FIRST = 5
+
+/** Which way a card ranks its things, and which of the two lists show all of them. */
+internal class Ranked(rank: MutableState<Rank>, private val read: MutableState<Boolean>, private val rated: MutableState<Boolean>) {
+    var by by rank
+    val all get() = shown.value
+
+    fun showAll() {
+        shown.value = true
+    }
+
+    private val shown get() = if (by == Rank.Most) read else rated
+}
+
+@Composable
+internal fun rememberRanked() = Ranked(rememberSaveable { mutableStateOf(Rank.Most) }, rememberSaveable { mutableStateOf(false) }, rememberSaveable { mutableStateOf(false) })
 
 /** The same things ranked two ways. The first five show, and with [more] the rest. */
 @Composable
 internal fun RankedCard(
-    title: String, most: List<NumbersGroup>, best: List<NumbersGroup>, noneRead: String?, noneRated: String, more: (Int) -> String,
+    title: String, ranked: Ranked, most: List<NumbersGroup>, best: List<NumbersGroup>, noneRead: String?, noneRated: String, more: (Int) -> String,
     foot: @Composable () -> Unit, line: @Composable (NumbersGroup) -> Unit,
 ) = TitledCard(title) {
-    var rank by rememberSaveable { mutableStateOf(Rank.Most) }
-    var allRead by rememberSaveable { mutableStateOf(false) }
-    var allRated by rememberSaveable { mutableStateOf(false) }
-    Segments("$title by", Rank.entries, rank, Rank::label) { rank = it }
+    val rank = ranked.by
+    Segments("$title by", Rank.entries, rank, Rank::label) { ranked.by = it }
     val list = if (rank == Rank.Most) most else best
-    val all = if (rank == Rank.Most) allRead else allRated
     Column {
         if (list.isEmpty()) (if (rank == Rank.Most) noneRead else noneRated)?.let { Hint(it, Modifier.padding(bottom = 12.dp)) }
-        Lines(if (all) list else list.take(FIRST), { it.key }, line)
-        if (list.size > FIRST && !all) CardAction(more(list.size)) { if (rank == Rank.Most) allRead = true else allRated = true }
+        Lines(if (ranked.all) list else list.take(FIRST), { it.key }, line)
+        if (list.size > FIRST && !ranked.all) CardAction(more(list.size), onClick = ranked::showAll)
         foot()
     }
 }

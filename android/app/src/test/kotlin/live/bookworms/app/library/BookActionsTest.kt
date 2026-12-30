@@ -528,6 +528,19 @@ class BookActionsTest {
         assertNull(shelf.row("c1"))
     }
 
+    @Test fun `what counts your books is asked again after one leaves or gets its stars`() {
+        for ((name, change) in listOf<Pair<String, suspend () -> Outcome>>(
+            "rate" to { actions.rate(shown("c2"), 8) },
+            "remove" to { actions.remove(shown()) },
+            "several" to { actions.removeAll(listOf(shown("c2"))) },
+        )) opened {
+            val loads = shelf.loads.value
+            assertEquals(name, Outcome.Saved, change())
+            until { shelf.loads.value == loads + 1 }
+            assertTrue(name, asked("stats").isNotEmpty())
+        }
+    }
+
     @Test fun `a book that's gone elsewhere leaves here too`() = opened {
         service.books = service.books.drop(1)
         val row = shown()
@@ -551,11 +564,13 @@ class BookActionsTest {
         service.instead = { if (asked("library").size == 1) old else null }
         val loading = launch { shelf.load(force = true) }
         until { asked("library").isNotEmpty() }
-        actions.rate(shown(), 9)
+        // A change that asks for nothing itself.
+        assertFalse(shown().spoilerShield)
+        actions.setSpoilerShield(shown(), true)
         answer.complete(Unit)
         loading.join()
         until { asked("library").size == 2 }
-        assertEquals(9, shown().rating)
+        assertTrue(shown().spoilerShield)
     }
 
     @Test fun `the page that asked may go away, and signing out ends it all`() = opened {

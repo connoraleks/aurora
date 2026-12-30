@@ -52,8 +52,10 @@ import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.NumbersChart
+import live.bookworms.rules.NumbersGroup
 import live.bookworms.rules.PickVotes
 import live.bookworms.rules.QuickRead
+import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import org.junit.Assert.assertEquals
@@ -290,6 +292,22 @@ class MainScreenTest {
         page.onNodeWithContentDescription("More options for The Ninth Lantern").assertDoesNotExist()
         button("Salt and Starlight").performClick()
         assertEquals(listOf(StatsKey, NumbersKey, NumbersBooksKey("2026", NumbersChart.ALL), BookKey(mine.bookId)), places.stack(places.tab).drop(1))
+    }
+
+    @Test fun `a book removed from the list behind a number leaves it, and the last one leaves nothing`() {
+        val none = THIS_YEAR.numbers.ratings.unrated.copy(books = 0, ids = emptyList())
+        val one = none.copy(books = 1, ids = listOf("00000000-0000-4000-8000-000000000105"))
+        val left = { group: NumbersGroup -> mapOf<String?, ReaderNumbers>(null to THIS_YEAR.copy(numbers = THIS_YEAR.numbers.run { copy(ratings = ratings.copy(unrated = group)) })) }
+        service.books = listOf(row("Salt and Starlight", "finished", 100.0).let { it.copy(book = it.book.copy(id = one.ids.single())) })
+        service.numbers = left(one)
+        service.before = { if (it.startsWith("removeCopy")) service.numbers = left(none) }
+        places.open(NumbersBooksKey("2026", NumbersChart.RATING, "unrated"))
+        show()
+        appears("More options for Salt and Starlight")
+        page.onNodeWithContentDescription("More options for Salt and Starlight").performClick()
+        button("Remove from library").performClick()
+        button("Remove").performClick()
+        appears("Nothing here now")
     }
 
     private fun suggested(title: String, id: String? = null) = Suggestion(title, id, FoundBook(title, authors = listOf("Ana Writer"), openLibraryId = title), "Because")

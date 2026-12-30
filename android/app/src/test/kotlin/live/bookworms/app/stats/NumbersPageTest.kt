@@ -1,14 +1,22 @@
 package live.bookworms.app.stats
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isHeading
@@ -17,6 +25,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +39,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.THIS_YEAR
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.Theme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.shell.LocalPageRoom
@@ -38,6 +49,7 @@ import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.NumbersScope
 import live.bookworms.rules.ReaderNumbers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +57,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-xhdpi")
@@ -199,6 +212,56 @@ class NumbersPageTest {
         pill("All time").performClick()
         appears("9,786")
         isGone("Couldn't load all time.")
+    }
+
+    @Test fun `an old question that fails doesn't undo a newer pick`() {
+        show()
+        appears("27")
+        val old = CompletableDeferred<Unit>()
+        service.numbers = service.numbers + ("2025" to THIS_YEAR.with { copy(scope = NumbersScope("year", 2025), pages = 1_234) })
+        service.before = { if (it == "numbers 2025") old.await() }
+        page.onNode(hasClickAction() and hasContentDescription("Earlier years")).performClick()
+        button("2025").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "numbers 2025" in service.asked }
+        page.onNode(hasScrollAction()).performTouchInput { swipeDown(startY = top + 50, endY = bottom - 50, durationMillis = 600) }
+        page.waitUntil(5_000) { page.waitForIdle(); service.asked.count { it == "numbers 2025" } == 2 }
+        pill("All time").performClick()
+        appears("9,786")
+        old.completeExceptionally(BackendError(500, "x", "No"))
+        page.waitForIdle()
+        appears("9,786")
+        isGone("Couldn't load 2025.")
+        pill("All time").assertIsSelected()
+    }
+
+    @Test fun `the order and what's open stay when the page gets another layout`() {
+        val width = mutableStateOf(400.dp)
+        shelf = ShelfModel(service, copiesHere(), ME)
+        val model = NumbersModel(service)
+        page.setContent {
+            BookWormsTheme { Box(Modifier.requiredWidth(width.value)) { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { NumbersPage(model, shelf, NumbersDoors({}, {}) {}) {} } } }
+        }
+        appears("27")
+        button("Show all 9 genres").performScrollTo().performClick()
+        page.onAllNodes(hasClickAction() and hasText("Highest rated"))[1].performScrollTo().performClick()
+        val apart = { heading("Authors").getUnclippedBoundsInRoot().left - heading("Genres").getUnclippedBoundsInRoot().left }
+        assertEquals(0.dp, apart())
+        width.value = 900.dp
+        page.waitForIdle()
+        assertTrue(apart() > 300.dp)
+        books("Memoir: 2 books, average 4.0 stars").assertExists()
+        page.onAllNodes(hasClickAction() and hasText("Highest rated"))[1].assertIsSelected()
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `one book of hundreds still shows on its bar`() {
+        page.setContent { BookWormsTheme { Box(Modifier.background(Theme.colors.bg)) { NumberBar(THIS_YEAR.numbers.genres.most.first().copy(books = 1, average = null, bar = 0.004)) {} } } }
+        page.waitForIdle()
+        val picture = page.onNode(hasContentDescription("Fantasy: 1 book")).captureToImage().asAndroidBitmap()
+        // From below, the line comes first: its start is filled, its end isn't.
+        val x = picture.width - 20
+        val line = (0 until picture.height).last { picture.getPixel(x, it) != picture.getPixel(x, picture.height - 1) } - 5
+        assertNotEquals(picture.getPixel(x, line), picture.getPixel(6, line))
     }
 
     @Test fun `one year has no other to pick, and without a day there's none`() {
