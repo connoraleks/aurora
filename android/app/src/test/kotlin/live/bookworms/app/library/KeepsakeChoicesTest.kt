@@ -247,6 +247,20 @@ class KeepsakeChoicesTest {
         there(plant(1))
     }
 
+    @Test fun `a stamp you got since your Library loaded counts as it opens`() {
+        start(beforeOpening = { service.earned = service.earned + Keepsake.Globe })
+        tap(choice("Globe, Explorer stamp"))
+        there(choice("Globe, Explorer stamp, Number 1 on the shelf"))
+    }
+
+    @Test fun `what you have stays to choose from when it can't be asked as it opens`() {
+        start(beforeOpening = { service.before = { if (it == "bookcase") throw BackendError(null, "x", "Offline") } })
+        until { service.asked.count { it == "bookcase" } > 1 }
+        tap(plant)
+        there(plant(1))
+        gone(hasText("Couldn't load your keepsakes."))
+    }
+
     @Test fun `opening it asks again by itself`() {
         service.before = { if (it == "bookcase") throw BackendError(null, "x", "Offline") }
         start(beforeOpening = { service.before = {} })

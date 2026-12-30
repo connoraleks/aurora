@@ -37,7 +37,14 @@ async function twoBooks(page: Page) {
   await addToLibrary(page, "The Lantern Keeper");
   await addToLibrary(page, "The Salt Road");
   await page.goto("/shelf");
+  await booksStand(page);
+}
+
+/** Both books are where a mouse can find them. They're counted sooner, while they come in unseen behind the page that says it's loading. */
+async function booksStand(page: Page) {
   await expect(tilesOf(page)).toHaveCount(2);
+  await expect(tilesOf(page).nth(0)).toBeVisible();
+  await expect(tilesOf(page).nth(1)).toBeVisible();
 }
 
 test("drag a book in front of another in the Library, and it stays there", async ({ reader }) => {
@@ -63,6 +70,7 @@ test("drag a book onto another section, and Undo puts it back in its place", asy
   await page.goto("/shelf");
   const wanted = page.locator("section").filter({ has: page.getByRole("heading", { name: "Want to read" }) }).locator("[data-tile]");
   await expect(wanted).toHaveCount(1);
+  await booksStand(page);
   await expect.poll(() => names(page)).toEqual(["Lantern", "Salt"]);
 
   await dropOnSection(page, 0, "Want to read");
@@ -111,7 +119,7 @@ test("undo a stack made by accident, and drag a book out of one", async ({ reade
   await expect(tilesOf(page)).toHaveCount(1);
   await tilesOf(page).first().getByRole("link").first().click();
   await page.waitForURL(/stack=/);
-  await expect(tilesOf(page)).toHaveCount(2);
+  await booksStand(page);
   const inStack = await names(page);
   await pickUp(page, 0);
   const out = page.locator('[data-shelf-drop="out"]');
