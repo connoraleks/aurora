@@ -5,10 +5,12 @@ import { useId, useState } from "react";
 import { removeShelfGoalAction, saveShelfGoalAction } from "@/app/(app)/goals/actions";
 import { BookMenu } from "@/components/book-menu";
 import { GoalDayRow, GoalFormEnd, useGoalSave } from "@/components/goal-form";
+import { BookBox } from "@/components/find-book";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { QuietButton } from "@/components/ui/quiet-button";
+import { matchScore, searchSays } from "@/domain/search";
 import { countFinished, goalOrder, shelfGoalLine, shelfGoalPace, type ShelfGoal } from "@/domain/shelf-goals";
 import { cn } from "@/lib/cn";
 
@@ -162,8 +164,8 @@ function ShelfGoalForm({
   // What's on the list already, then what's still ahead: reading now, then want to read.
   const rank = (b: ShelfGoalBook) => (onShelf.has(b.id) ? 0 : b.status === "reading" ? 1 : b.status === "want_to_read" ? 2 : 3);
   const choices = books.filter((b) => rank(b) < 3).sort((a, b) => rank(a) - rank(b));
-  const needle = query.trim().toLowerCase();
-  const found = choices.filter((b) => !needle || [b.title, ...b.authors].some((t) => t.toLowerCase().includes(needle)));
+  const typed = query.trim() !== "";
+  const found = typed ? choices.filter((b) => matchScore(query, b.title, b.authors) > 0) : choices;
   const count = countFinished(books.filter((b) => (used ? used.entryIds.includes(b.id) : picked.has(b.id))).map((b) => b.status));
   const pace = shelfGoalPace(count, day || null, today);
 
@@ -209,7 +211,7 @@ function ShelfGoalForm({
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium text-ink">Books{picked.size > 0 ? ` (${picked.size})` : ""}</legend>
           {choices.length > SEARCH_FROM && (
-            <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your library" aria-label="Search your library" />
+            <BookBox value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your library" aria-label="Search your library" />
           )}
           <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-xl border border-line">
             {found.map((book) => (
@@ -235,7 +237,7 @@ function ShelfGoalForm({
               </li>
             ))}
             {found.length === 0 && (
-              <li className="p-3 text-sm text-ink-muted">{needle ? "No matches in your library." : "Add books to Want to read and they show up here."}</li>
+              <li className="p-3 text-sm text-ink-muted">{typed ? searchSays("done", { found: 0 }) : "Add books to Want to read and they show up here."}</li>
             )}
           </ul>
         </fieldset>

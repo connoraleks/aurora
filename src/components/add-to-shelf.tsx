@@ -3,19 +3,16 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { addBooksToShelfAction, addCandidateToShelfAction, shelfPicksAction, takeOffShelfAction } from "@/app/(app)/shelf/actions";
+import { BookBox, catalogPick, GoogleBooksCredit, PickList, PickRow, SearchSays, useBookSearch } from "@/components/find-book";
 import { Alert } from "@/components/ui/alert";
-import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { ErrorText } from "@/components/ui/error-text";
-import { Input } from "@/components/ui/field";
 import { themeRoot } from "@/components/ui/theme-root";
-import { useCatalogSearch } from "@/components/use-catalog-search";
 import { libraryPicks, type ShelfPick } from "@/domain/add-to-shelf";
-import { candidateKey, knownLabel, type BookCandidate } from "@/domain/book-search";
-import { bookKey, LIBRARY_STATUS_LABELS, MIN_QUERY, withoutShown } from "@/domain/search";
+import { candidateKey, type BookCandidate } from "@/domain/book-search";
+import { bookKey, LIBRARY_STATUS_LABELS, withoutShown } from "@/domain/search";
 import { DIDNT_SAVE } from "@/domain/shelve";
-import { useNoResultsSignal } from "@/lib/usage-client";
 
 interface OpenShelf {
   id: string;
@@ -74,14 +71,9 @@ function AddToShelfDialog({ shelf, onClose }: { shelf: OpenShelf; onClose: () =>
   const [adding, setAdding] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
-  const q = query.trim();
-  const typed = q.length >= MIN_QUERY;
-  const search = useCatalogSearch("books", q, { waitMs: 150, instant: true });
+  const search = useBookSearch(query);
   const mine = libraryPicks(query, library ?? [], { opened, fromCatalog: new Set(made.values()) });
-  const found = search.found?.results ?? [];
-  const others = typed ? withoutShown(found, mine.map((e) => bookKey(e.book.title, e.book.authors[0]))).slice(0, CATALOG_SHOWN) : [];
-  const nothing = typed && library !== null && search.status === "done" && mine.length + others.length === 0;
-  useNoResultsSignal("book", typed && search.status === "done" && found.length === 0);
+  const others = withoutShown(search.books, mine.map((e) => bookKey(e.book.title, e.book.authors[0]))).slice(0, CATALOG_SHOWN);
 
   const isOn = (entryId: string) => taps.get(entryId) ?? shelf.entryIds.includes(entryId);
 
@@ -123,17 +115,7 @@ function AddToShelfDialog({ shelf, onClose }: { shelf: OpenShelf; onClose: () =>
         </h2>
         <DialogClose onClick={onClose} />
       </div>
-      <Input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Title, author or ISBN"
-        aria-label={`Search for books to add to ${shelf.name}`}
-        autoFocus
-        autoComplete="off"
-        enterKeyHint="search"
-        className="shrink-0"
-      />
+      <BookBox value={query} onChange={(e) => setQuery(e.target.value)} aria-label={`Search for books to add to ${shelf.name}`} autoFocus className="shrink-0" />
       {error && <Alert tone="danger">{error}</Alert>}
       {/* The same height whatever it holds, so the box doesn't move under your fingers as you type. */}
       <div className="-mx-1 flex h-[60dvh] min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-1 sm:h-[26rem]">
@@ -146,109 +128,49 @@ function AddToShelfDialog({ shelf, onClose }: { shelf: OpenShelf; onClose: () =>
           </div>
         )}
         {mine.length > 0 && (
-          <Group title="In your library">
+          <PickList title="In your library">
             {mine.map((e) => (
-              <Row
+              <PickRow
                 key={e.id}
-                title={e.book.title}
-                authors={e.book.authors}
-                cover={e.book.cover}
-                facts={[e.book.authors.join(", "), LIBRARY_STATUS_LABELS[e.status]]}
-                on={isOn(e.id)}
-                onTap={() => void tap(e.id)}
+                book={e.book}
+                line={[e.book.authors.join(", "), LIBRARY_STATUS_LABELS[e.status]].filter(Boolean).join(" · ")}
+                {...onOff(e.book.title, isOn(e.id))}
+                onPick={() => void tap(e.id)}
               />
             ))}
-          </Group>
+          </PickList>
         )}
         {others.length > 0 && (
-          <Group title="More books">
+          <PickList title="More books">
             {others.map((book) => {
               const key = candidateKey(book);
               const entryId = made.get(key);
+              const pick = catalogPick(book);
               return (
-                <Row
+                <PickRow
                   key={key}
-                  title={book.title}
-                  authors={book.authors}
-                  cover={book.coverUrl}
-                  facts={[book.authors.join(", "), book.publishedYear]}
-                  note={(entryId && !book.shelf ? "On Want to read too" : knownLabel(book)) ?? undefined}
-                  on={!!entryId && isOn(entryId)}
+                  {...pick}
+                  note={entryId && !book.shelf ? "On Want to read too" : pick.note}
+                  {...onOff(book.title, !!entryId && isOn(entryId))}
                   busy={adding.has(key)}
-                  onTap={() => void (entryId ? tap(entryId) : addNew(book))}
+                  onPick={() => void (entryId ? tap(entryId) : addNew(book))}
                 />
               );
             })}
-          </Group>
+          </PickList>
         )}
-        <p role="status" className="text-sm text-ink-muted empty:hidden">
-          {!library && !failed
-            ? "Loading your library…"
-            : !typed
-              ? library && mine.length === 0
-                ? "Every book in your library is on this shelf. Search for a new one."
-                : ""
-              : nothing
-                ? "No books match. Try fewer words."
-                : search.status === "error"
-                  ? "Book search isn't responding. Try again in a moment."
-                  : search.status !== "done" && others.length === 0
-                    ? "Searching…"
-                    : ""}
-        </p>
-        {others.some((b) => b.googleBooksId) && (
-          <p className="text-xs text-ink-faint">
-            Some results powered by{" "}
-            <a href="https://books.google.com" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink-muted">
-              Google
-            </a>
-            .
+        {library || failed ? (
+          <SearchSays search={search} found={others.length} listed={mine.length + others.length} idle={library && mine.length === 0 && "Every book in your library is on this shelf. Search for a new one."} />
+        ) : (
+          <p role="status" className="text-sm text-ink-muted">
+            Loading your library…
           </p>
         )}
+        <GoogleBooksCredit books={others} />
       </div>
     </Dialog>
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <h3 className="text-sm font-semibold text-ink-muted">{title}</h3>
-      <ul className="flex flex-col divide-y divide-line">{children}</ul>
-    </section>
-  );
-}
-
-function Row({
-  title,
-  authors,
-  cover,
-  facts,
-  note,
-  on,
-  busy = false,
-  onTap,
-}: {
-  title: string;
-  authors: string[];
-  cover: string | null;
-  facts: (string | number | null | undefined)[];
-  note?: string;
-  on: boolean;
-  busy?: boolean;
-  onTap: () => void;
-}) {
-  return (
-    <li className="flex items-center gap-3 py-2.5">
-      <BookCover title={title} authors={authors} src={cover} className="w-10 shrink-0" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="line-clamp-2 font-medium text-ink">{title}</span>
-        <span className="truncate text-sm text-ink-muted">{facts.filter(Boolean).join(" · ")}</span>
-        {note && <span className="text-xs font-medium text-ink">{note}</span>}
-      </span>
-      <Button size="sm" variant={on ? "primary" : "secondary"} disabled={busy} onClick={onTap} aria-label={on ? `Added. Take ${title} off this shelf` : `Add ${title}`}>
-        {busy ? "Adding…" : on ? "Added" : "Add"}
-      </Button>
-    </li>
-  );
-}
+/** A row that puts a book on the shelf, or takes it off again. */
+const onOff = (title: string, on: boolean) => (on ? { on, action: "Added", label: `Added. Take ${title} off this shelf` } : { on });

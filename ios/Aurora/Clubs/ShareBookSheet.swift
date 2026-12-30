@@ -46,13 +46,7 @@ struct ShareBookSheet: View {
 
     @ViewBuilder
     private var list: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
-            TextField("Title or author", text: $query)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-        }
-        .glassField()
+        SearchField(prompt: "Title or author", text: $query)
         if found.isEmpty {
             EmptyNote("No matches", detail: "Try fewer words.")
         } else {

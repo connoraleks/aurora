@@ -25,13 +25,7 @@ struct AddFreeBookSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
-                        TextField("Title or author", text: $query)
-                            .autocorrectionDisabled()
-                            .submitLabel(.search)
-                    }
-                    .glassField()
+                    SearchField(prompt: "Title or author", text: $query)
                     if searching, books.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(.top, 20) }
                     if let failure { Text(failure).font(.subheadline).foregroundStyle(Theme.inkMuted) }
                     if nothing { EmptyNote("No free edition found", detail: "Try fewer words, or the original title.") }
@@ -68,36 +62,16 @@ struct AddFreeBookSheet: View {
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 4)
             }
-            ForEach(books) { book in
-                row(book)
-                if book.id != books.last?.id { RowDivider() }
-            }
+            DividedRows(books) { row($0) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
     }
 
     private func row(_ book: FreeBook) -> some View {
-        HStack(spacing: 14) {
-            BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 40)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(3)
-                Text(book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
-                Text(book.editions.text).font(.caption2).foregroundStyle(Theme.inkFaint)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            if book.inLibrary || added.contains(book.id) {
-                Text("In the library").font(.footnote).foregroundStyle(Theme.inkMuted)
-            } else {
-                Button(saving.contains(book.id) ? "Adding…" : "Add") { add(book) }
-                    .buttonStyle(.smallPill)
-                    .disabled(saving.contains(book.id))
-                    .accessibilityLabel("Add \(book.title)")
-            }
-        }
-        .padding(.vertical, 8)
+        let here = book.inLibrary || added.contains(book.id)
+        return PickRow(title: book.title, authors: book.authors, coverURL: book.coverUrl, detail: book.editions.text,
+                       action: here ? "In the library" : "Add", busy: saving.contains(book.id), tap: here ? nil : { add(book) })
     }
 
     /// Waits for a pause in the typing. One letter is too little to search with.

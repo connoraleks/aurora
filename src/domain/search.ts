@@ -123,6 +123,27 @@ export function searchScope(value: unknown): SearchScope {
 /** Searches need two letters (the catalogs reject one). */
 export const MIN_QUERY = 2;
 
+export interface SearchWords {
+  /** How many of what was looked for are showing. */
+  found: number;
+  /** With anything else that fits and is listed above them, such as your own books. */
+  listed?: number;
+  /** What else to do when it isn't there: "add it by hand below". */
+  orElse?: string;
+}
+
+/**
+ * What a book search says under its results, or "" when the books speak for themselves. A search
+ * that failed says so even with books showing: they may not be all of them. The iPhone app has
+ * the same (Domain/SearchMatch.swift).
+ */
+export function searchSays(status: "idle" | "loading" | "error" | "done", { found, listed = found, orElse }: SearchWords): string {
+  const or = orElse ? `, or ${orElse}` : "";
+  if (status === "error") return `Book search isn't responding. Try again in a moment${or}.`;
+  if (status === "done") return listed === 0 ? `No books match. Try fewer words${or}.` : "";
+  return found === 0 ? "Searching…" : "";
+}
+
 /** Recent searches kept on this device, newest first, without repeats (case ignored). */
 export function rememberSearch(recent: string[], query: string, keep = 8): string[] {
   const q = query.trim().replace(/\s+/g, " ").slice(0, 100);

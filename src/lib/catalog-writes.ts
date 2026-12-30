@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 type CatalogWrite =
   | "set_book_details"
+  | "replace_book_description"
   | "set_book_subjects"
   | "set_book_sources"
   | "add_free_editions"

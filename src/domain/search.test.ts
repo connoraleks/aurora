@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookKey, byHandHref, matchClubs, matchLibrary, matchPlaces, matchScore, rememberSearch, SEARCH_PLACES, searchScope, searchWords, withoutShown } from "./search";
+import { bookKey, byHandHref, matchClubs, matchLibrary, matchPlaces, matchScore, rememberSearch, SEARCH_PLACES, searchSays, searchScope, searchWords, withoutShown } from "./search";
 
 const book = (title: string, authors: string[] = [], series_name: string | null = null) => ({ book: { title, authors, series_name } });
 
@@ -79,6 +79,28 @@ describe("matchClubs", () => {
     expect(matchClubs("worm", clubs).map((c) => c.name)).toEqual(["Book Worms"]);
     expect(matchClubs("fantasy", clubs).map((c) => c.name)).toEqual(["Book Worms"]);
     expect(matchClubs("zzz", clubs)).toEqual([]);
+  });
+});
+
+describe("searchSays", () => {
+  it("says it's looking only while there's nothing to show", () => {
+    expect(searchSays("idle", { found: 0 })).toBe("Searching…");
+    expect(searchSays("loading", { found: 0 })).toBe("Searching…");
+    // Your own books are there already; the catalog's aren't.
+    expect(searchSays("loading", { found: 0, listed: 3 })).toBe("Searching…");
+    expect(searchSays("loading", { found: 2 })).toBe("");
+  });
+  it("says nothing fits only when nothing at all is listed", () => {
+    expect(searchSays("done", { found: 0 })).toBe("No books match. Try fewer words.");
+    expect(searchSays("done", { found: 0, listed: 1 })).toBe("");
+    expect(searchSays("done", { found: 4 })).toBe("");
+  });
+  it("says a search failed, with or without books showing", () => {
+    expect(searchSays("error", { found: 0 })).toBe("Book search isn't responding. Try again in a moment.");
+    expect(searchSays("error", { found: 5 })).toBe("Book search isn't responding. Try again in a moment.");
+  });
+  it("adds the other way to get the book", () => {
+    expect(searchSays("done", { found: 0, orElse: "add it by hand below" })).toBe("No books match. Try fewer words, or add it by hand below.");
   });
 });
 

@@ -3,9 +3,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { cache } from "react";
-import { cleanDescription, descriptionSourceUrl, sortPeople, type BookPerson, type DescriptionSource } from "@/domain/book-page";
+import { cleanDescription, descriptionSourceUrl, editionDescription, isEnglish, sortPeople, type BookPerson, type DescriptionSource } from "@/domain/book-page";
 import { chapterCount, mergeChapters } from "@/domain/chapters";
 import { COMICS_GENRE, genre, genresFromSubjects } from "@/domain/genres";
+import { sameTitle } from "@/domain/get-a-copy";
 import { inTime } from "@/domain/wait";
 import { awardsOf, type BookAward } from "@/lib/award-lists";
 import { loadBookRatings, type BookRatings } from "@/lib/discovery";
@@ -79,8 +80,8 @@ const labels = (slugs: readonly string[] | null | undefined) =>
     return g ? [{ slug, label: g.label }] : [];
   });
 
-/** Open Library's work record: the description and the subjects, in one request. */
-async function openLibraryWork(book: DetailsRow): Promise<{ description: string | null; subjects: unknown } | null> {
+/** Open Library's work record: the description, in whatever language it has, and the subjects. */
+async function openLibraryWork(book: DetailsRow): Promise<{ id: string; description: string | null; subjects: unknown } | null> {
   let workId = book.open_library_id && /^OL\d+W$/.test(book.open_library_id) ? book.open_library_id : null;
   if (!workId && book.isbn13) {
     const found = (await getJson(`https://openlibrary.org/search.json?q=isbn:${book.isbn13}&fields=key&limit=1`)) as { docs?: { key?: unknown }[] };
@@ -89,22 +90,28 @@ async function openLibraryWork(book: DetailsRow): Promise<{ description: string 
   }
   if (!workId) return null;
   const work = (await getJson(`https://openlibrary.org/works/${workId}.json`)) as { description?: unknown; subjects?: unknown };
-  return { description: cleanDescription(work.description), subjects: work.subjects };
+  return { id: workId, description: cleanDescription(work.description), subjects: work.subjects };
 }
 
 async function googleDescription(book: DetailsRow): Promise<string | null> {
-  const q = book.isbn13 ? `isbn:${book.isbn13}` : `intitle:${book.title}${book.authors[0] ? ` inauthor:${book.authors[0]}` : ""}`;
-  const params = new URLSearchParams({ q, maxResults: "3", printType: "books", fields: "items(volumeInfo(title,description))" });
-  const key = process.env.GOOGLE_BOOKS_API_KEY;
-  if (key) params.set("key", key);
-  const json = (await getJson(`https://www.googleapis.com/books/v1/volumes?${params}`)) as {
-    items?: { volumeInfo?: { description?: unknown } }[];
+  const ask = async (search: Record<string, string>) => {
+    const params = new URLSearchParams({ ...search, maxResults: "3", printType: "books", fields: "items(volumeInfo(title,description))" });
+    const key = process.env.GOOGLE_BOOKS_API_KEY;
+    if (key) params.set("key", key);
+    const json = (await getJson(`https://www.googleapis.com/books/v1/volumes?${params}`)) as {
+      items?: { volumeInfo?: { title?: unknown; description?: unknown } }[];
+    };
+    return (json.items ?? []).flatMap(({ volumeInfo }) => {
+      const text = cleanDescription(volumeInfo?.description);
+      return text && isEnglish(text) ? [{ title: String(volumeInfo?.title ?? ""), text }] : [];
+    });
   };
-  for (const item of json.items ?? []) {
-    const text = cleanDescription(item.volumeInfo?.description);
-    if (text) return text;
-  }
-  return null;
+  const byName = { q: `intitle:${book.title}${book.authors[0] ? ` inauthor:${book.authors[0]}` : ""}`, langRestrict: "en" };
+  if (!book.isbn13) return (await ask(byName))[0]?.text ?? null;
+  const [exact] = await ask({ q: `isbn:${book.isbn13}` });
+  if (exact) return exact.text;
+  // The ISBN can be a translation's. An English edition has another, so it goes by its name.
+  return (await ask(byName)).find((found) => sameTitle(found.title, book.title))?.text ?? null;
 }
 
 async function attempt<T>(work: () => Promise<T>, what: string): Promise<T | null> {
@@ -117,7 +124,30 @@ async function attempt<T>(work: () => Promise<T>, what: string): Promise<T | nul
 }
 
 /**
- * What the book page says about the book itself: description, genres, year and pages.
+ * A description in English, from the first catalog that has one: Open Library's work, its
+ * editions (the work's own text can be in any language), then Google Books. `answered` is
+ * false when Open Library knows the book and couldn't be reached, or nobody could.
+ */
+async function findDescription(book: DetailsRow) {
+  const work = await attempt(() => openLibraryWork(book), "Open Library work");
+  if (work?.description && isEnglish(work.description)) return { text: work.description, source: "open_library" as const, answered: true, work };
+
+  const editions = work
+    ? await attempt(
+        async () => ({ text: editionDescription(await getJson(`https://openlibrary.org/works/${work.id}/editions.json?limit=200`), book.isbn13) }),
+        "Open Library editions",
+      )
+    : null;
+  if (editions?.text) return { text: editions.text, source: "open_library" as const, answered: true, work };
+
+  const google = await attempt(async () => ({ text: await googleDescription(book) }), "Google Books description");
+  const known = /^OL\d+W$/.test(book.open_library_id ?? "");
+  const answered = editions !== null || (!known && (google !== null || (!book.open_library_id && !book.isbn13)));
+  return { text: google?.text ?? null, source: google?.text ? ("google_books" as const) : null, answered, work };
+}
+
+/**
+ * What the book page says about the book itself: description (in English), genres, year and pages.
  * The first visit looks the description (and genres) up and the server saves them on the catalog row;
  * later visits read the row. Never throws: an unreachable catalog just means no description
  * this time, and the next visit tries again. The audiobook is looked up beside it, and waited on
@@ -145,23 +175,19 @@ export async function loadBookDetails(supabase: SupabaseClient, bookId: string):
   if (audio) after(() => audio);
   const audioWait = audio ? inTime(audio, AUDIO_WAIT_MS, "late" as const) : null;
 
-  if (migrated && !description && !book.details_checked_at) {
-    const work = await attempt(() => openLibraryWork(book), "Open Library work");
-    let reached = work !== null || (!book.open_library_id && !book.isbn13);
-    if (work?.description) {
-      description = work.description;
-      source = "open_library";
-    } else {
-      const google = await attempt(async () => ({ text: await googleDescription(book) }), "Google Books description");
-      reached = reached || google !== null;
-      if (google?.text) {
-        description = google.text;
-        source = "google_books";
-      }
-    }
+  // Saved before the language was checked, or taken over from a joined entry: look again.
+  const foreign = description !== null && source !== null && !isEnglish(description) ? description : null;
+  if (foreign !== null) description = source = null;
+
+  if (migrated && !description && (foreign !== null || !book.details_checked_at)) {
+    const { text, source: from, answered, work } = await findDescription(book);
+    description = text;
+    source = from;
     // Only remember "nothing found" when a catalog actually answered.
-    if (description || reached) {
-      await saveToCatalog("set_book_details", { p_book: book.id, p_description: description, p_source: source });
+    if (description || answered) {
+      const answer = { p_book: book.id, p_description: description, p_source: source };
+      if (foreign !== null) await saveToCatalog("replace_book_description", { ...answer, p_was: foreign });
+      else await saveToCatalog("set_book_details", answer);
     }
     if (work && subjects.length === 0 && !book.subjects_checked_at) {
       const found = genresFromSubjects(work.subjects);

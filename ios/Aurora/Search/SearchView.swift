@@ -15,9 +15,7 @@ struct SearchView: View {
     @State private var customizingTheme = false
     @State private var error: String?
     // What the last search found.
-    @State private var books: [BookCandidate] = []
-    @State private var booksQuery = ""
-    @State private var booksState = LoadState.idle
+    @State private var finder = BookFinder()
     @State private var authors: [AuthorSummary] = []
     @State private var authorsQuery = ""
     @State private var series: [SeriesSummary] = []
@@ -135,7 +133,7 @@ struct SearchView: View {
                 }
             }
             .usageScreen("Search")
-            .usageNoResults(.book, when: searching && (all || scope == .books) && booksState == .done && books.isEmpty)
+            .usageNoResults(.book, when: searching && (all || scope == .books) && finder.state == .done && finder.books.isEmpty)
             .usageNoResults(.comic, when: searching && scope == .comics && comicsState == .done && comicSeries.isEmpty && comicIssues.isEmpty)
             .usageNoResults(.people, when: searching && scope == .people && peopleQuery == trimmed && peopleMatches.isEmpty)
             // Opening anything from the results counts as using the search.
@@ -313,12 +311,12 @@ struct SearchView: View {
     /// What the catalogs found. Until these words are answered, what's left of the last answer
     /// shows only where it still fits.
     private var foundBooks: [BookCandidate] {
-        booksQuery == trimmed ? books : books.filter { SearchMatch.score(trimmed, title: $0.title, others: $0.authors) > 0 }
+        finder.answered == trimmed ? finder.books : finder.books.filter { SearchMatch.score(trimmed, title: $0.title, others: $0.authors) > 0 }
     }
 
     /// Your own books. One you added from this list stays where it was in it, so it isn't here too.
     private var libraryMatches: [ShelfEntry] {
-        let kept = Set(books.compactMap { added[$0]?.bookId })
+        let kept = Set(finder.books.compactMap { added[$0]?.bookId })
         return SearchMatch.library(trimmed, in: shelf.entries, limit: 100).filter { !kept.contains($0.bookId) }
     }
 
@@ -342,12 +340,13 @@ struct SearchView: View {
     private var comicsCurrent: Bool { comicsQuery == trimmed }
     private var clubMatches: [ClubSummary] { SearchMatch.clubs(trimmed, in: clubs, limit: 20) }
 
-    private var booksFailed: Bool { booksState == .failed }
+    private var booksAnswered: Bool { finder.state == .done || booksFailed }
+    private var booksFailed: Bool { finder.state == .failed }
 
     /// Every lookup has answered for these words (series, authors and comics only run from three letters).
     private var settled: Bool {
         let short = trimmed.count < SearchMatch.minLookup
-        return (booksState == .done || booksFailed) && peopleQuery == trimmed
+        return booksAnswered && peopleQuery == trimmed
             && (short || (authorsQuery == trimmed && seriesQuery == trimmed && comicsCurrent && comicsState != .loading))
     }
 
@@ -465,8 +464,8 @@ struct SearchView: View {
                 DividedRows(rows) { topRow($0) }
                     // The rows bring their own room above and below.
                     .padding(.vertical, -8)
-                if booksFailed { hint("Book search isn't responding. Try again in a moment.") }
-                if booksState == .done || booksFailed { byHandRow }
+                if booksFailed { FinderSays(state: .failed, found: rows.count) }
+                if booksAnswered { byHandRow }
                 GoogleBooksCredit(books: found)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -476,7 +475,7 @@ struct SearchView: View {
         } else if !settled {
             ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
         } else {
-            hint(booksFailed ? "Book search isn't responding. Try again in a moment."
+            hint(booksFailed ? SearchMatch.says(.failed, found: 0)
                  : "Nothing matches “\(trimmed)”. Try fewer words, or add a book by hand.")
             byHandCard
         }
@@ -534,19 +533,14 @@ struct SearchView: View {
     @ViewBuilder private func booksSection(_ fresh: [BookCandidate]) -> some View {
         let shown = Array(fresh.prefix(12))
         // No card when all the catalogs found is listed above.
-        if !(booksState == .done && fresh.isEmpty && !books.isEmpty) {
+        if !(finder.state == .done && fresh.isEmpty && !finder.books.isEmpty) {
             BookPageCard(title: "Books") {
-                if shown.isEmpty {
-                    switch booksState {
-                    case .loading, .idle: ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
-                    case .failed: hint("Book search isn't responding. Try again in a moment.")
-                    case .done: hint("No books match. Try fewer words.")
-                    }
-                } else {
+                if !shown.isEmpty {
                     CandidateRows(api: api, books: shown, added: added)
                     GoogleBooksCredit(books: shown)
                 }
-                if booksState == .done || booksState == .failed { byHandRow }
+                FinderSays(state: finder.state, found: shown.count)
+                if booksAnswered { byHandRow }
             }
         }
     }
@@ -704,17 +698,15 @@ struct SearchView: View {
     private func search() async {
         let q = trimmed
         guard q.count >= SearchMatch.minQuery else {
-            books = []
-            booksQuery = ""
-            booksState = .idle
+            finder.clear()
             return
         }
         try? await Task.sleep(for: .milliseconds(300))
         if Task.isCancelled { return }
-        let wantsBooks = (scope == .all || scope == .books) && booksQuery != q
+        let wantsBooks = scope == .all || scope == .books
         let wantsAuthors = (scope == .all || scope == .authors) && authorsQuery != q && q.count >= SearchMatch.minLookup
         let wantsPeople = (scope == .all || scope == .people) && peopleQuery != q
-        async let booksDone: Void = wantsBooks ? searchBooks(q) : ()
+        async let booksDone: Void = wantsBooks ? finder.look(for: q, wait: .zero, ask: api.searchBooks) : ()
         async let authorsDone: Void = wantsAuthors ? searchAuthors(q) : ()
         async let peopleDone: Void = wantsPeople ? searchPeople(q) : ()
         _ = await (booksDone, authorsDone, peopleDone)
@@ -775,23 +767,6 @@ struct SearchView: View {
         Motion.run {
             people = found
             peopleQuery = q
-        }
-    }
-
-    private func searchBooks(_ q: String) async {
-        booksState = .loading
-        // Nothing on hand is the answer to these words yet, so going back to the last ones asks again.
-        booksQuery = ""
-        // The instant half (our own title index) shows first; the full answer replaces it.
-        async let quick = try? api.searchBooks(q, suggest: true)
-        async let full = try? api.searchBooks(q)
-        if let quick = await quick, !quick.isEmpty, !Task.isCancelled, booksState == .loading { Motion.run { books = quick } }
-        let found = await full
-        if Task.isCancelled { return }
-        Motion.run {
-            books = found ?? []
-            booksQuery = found == nil ? "" : q
-            booksState = found == nil ? .failed : .done
         }
     }
 

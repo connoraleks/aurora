@@ -34,10 +34,9 @@ struct BookSearchSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showsByHand = false
     @State private var query = ""
-    @State private var results: [BookCandidate] = []
+    @State private var finder = BookFinder()
+    /// A comic search is on its way.
     @State private var searching = false
-    /// The last book search didn't get an answer (offline, or the catalogs are down).
-    @State private var searchFailed = false
     @State private var picked: BookCandidate?
     @State private var clubStatus = "current"
     @State private var appliedInitialStatus = false
@@ -109,7 +108,7 @@ struct BookSearchSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .usageScreen("Find a book")
-            .usageNoResults(.book, when: mode == .books && hasQuery && !searching && !searchFailed && results.isEmpty)
+            .usageNoResults(.book, when: mode == .books && finder.state == .done && finder.books.isEmpty)
             .usageNoResults(.comic, when: mode == .comics && hasQuery && !searching && comicError == nil && openSeries == nil && comicSeries.isEmpty && comicIssues.isEmpty)
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -155,32 +154,19 @@ struct BookSearchSheet: View {
 
     private var search: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
-                TextField("Title, author or ISBN", text: $query)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-            }
-            .glassField()
+            SearchField(prompt: "Title, author or ISBN", text: $query)
             if !hasQuery, case .nominate(let roundId) = purpose, let wished, !wished.books.isEmpty {
                 fromWishlists(wished, roundId: roundId)
             }
-            if searching && results.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(.top, 20) }
-            if !results.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(results) { c in
-                        Button { picked = c } label: { CandidateChoice(candidate: c) }
-                            .buttonStyle(.plain)
-                        if c.id != results.last?.id { RowDivider() }
+            if hasQuery {
+                if !finder.books.isEmpty {
+                    DividedRows(finder.books) { book in
+                        PickRow(book, pages: true, action: "Pick") { picked = book }
                     }
+                    .glassPanel(padding: 14)
+                    GoogleBooksCredit(books: finder.books)
                 }
-                .glassPanel(padding: 14)
-                GoogleBooksCredit(books: results)
-            } else if !searching && query.trimmingCharacters(in: .whitespaces).count >= 2 {
-                Text(searchFailed
-                    ? "Search isn't responding. Try again in a moment, or add the book by hand \(startsByHand ? "above" : "below")."
-                    : "No matches. Try fewer words, or add it by hand \(startsByHand ? "above" : "below").")
-                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+                FinderSays(state: finder.state, found: finder.books.count, orElse: "add it by hand \(startsByHand ? "above" : "below")")
             }
             if !startsByHand { byHand }
         }
@@ -243,13 +229,7 @@ struct BookSearchSheet: View {
 
     private var comicSearch: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
-                TextField("Series, or series and issue (Saga 12)", text: $query)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-            }
-            .glassField()
+            SearchField(prompt: "Series, or series and issue (Saga 12)", text: $query)
             if let comicError { Text(comicError).font(.footnote).foregroundStyle(Theme.danger) }
             if let openSeries {
                 seriesIssueList(openSeries)
@@ -276,7 +256,7 @@ struct BookSearchSheet: View {
                         }
                     }
                     .glassPanel(padding: 14)
-                } else if !searching && comicError == nil && query.trimmingCharacters(in: .whitespaces).count >= 2 {
+                } else if !searching && comicError == nil && hasQuery {
                     Text("No series found. Try the series name alone, or look for collected editions under Books.")
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
@@ -406,7 +386,7 @@ struct BookSearchSheet: View {
 
     private func placement(_ c: BookCandidate) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            CandidateChoice(candidate: c, large: true)
+            PickedBook(candidate: c)
             placementControls
         }
     }
@@ -470,55 +450,32 @@ struct BookSearchSheet: View {
         }
     }
 
-    /// Long enough to search (the same rule as `runSearch`).
-    private var hasQuery: Bool { query.trimmingCharacters(in: .whitespaces).count >= 2 }
+    private var hasQuery: Bool { BookFinder.isTyped(query) }
 
     private func runSearch() async {
+        guard mode == .comics else { return await finder.look(for: query, ask: api.searchBooks) }
         let q = query
-        guard q.trimmingCharacters(in: .whitespaces).count >= 2 else {
-            results = []
+        guard hasQuery else {
             comicSeries = []
             comicIssues = []
             return
         }
         searching = true
         defer { if !Task.isCancelled { searching = false } }
-        try? await Task.sleep(for: .milliseconds(mode == .comics ? 500 : 250))
+        try? await Task.sleep(for: .milliseconds(500))
         guard !Task.isCancelled else { return }
-        if mode == .comics {
-            do {
-                let found = try await api.searchComics(q)
-                guard !Task.isCancelled else { return }
-                comicSeries = found.series
-                comicIssues = found.issues
-                // The first search only fills the list behind the series the sheet opened on.
-                if let openSeries, comicStart == .series(openSeries), q == initialQuery { return }
-                openSeries = nil
-                comicError = nil
-            } catch {
-                guard !Task.isCancelled else { return }
-                comicError = (error as? SocialError)?.errorDescription ?? "Comic search isn't responding."
-            }
-            return
-        }
         do {
-            // Instant matches from Book Worms' own list of books first; the full catalog
-            // answer replaces them when it lands.
-            async let quick = try? api.searchBooks(q, suggest: true)
-            async let full = api.searchBooks(q)
-            if let first = await quick, !first.isEmpty, !Task.isCancelled {
-                results = first
-                searchFailed = false
-            }
-            let found = try await full
+            let found = try await api.searchComics(q)
             guard !Task.isCancelled else { return }
-            results = found
-            searchFailed = false
+            comicSeries = found.series
+            comicIssues = found.issues
+            // The first search only fills the list behind the series the sheet opened on.
+            if let openSeries, comicStart == .series(openSeries), q == initialQuery { return }
+            openSeries = nil
+            comicError = nil
         } catch {
-            // Typing on cancels the request in flight; that isn't a failure.
             guard !Task.isCancelled else { return }
-            results = []
-            searchFailed = true
+            comicError = (error as? SocialError)?.errorDescription ?? "Comic search isn't responding."
         }
     }
 
@@ -587,15 +544,15 @@ private struct ComicIssueRow: View {
     }
 }
 
-private struct CandidateChoice: View {
+/// The book picked, above where it goes.
+private struct PickedBook: View {
     let candidate: BookCandidate
-    var large = false
 
     var body: some View {
         HStack(spacing: 14) {
-            BookCoverView(title: candidate.title, author: candidate.authors.first, url: candidate.coverUrl.flatMap(URL.init(string:)), width: large ? 72 : 40)
+            BookCoverView(title: candidate.title, author: candidate.authors.first, url: candidate.coverUrl.flatMap(URL.init(string:)), width: 72)
             VStack(alignment: .leading, spacing: 3) {
-                Text(candidate.title).font(large ? Theme.display(22) : .subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(3)
+                Text(candidate.title).font(Theme.display(22)).foregroundStyle(Theme.ink).lineLimit(3)
                 if !candidate.authors.isEmpty {
                     Text(candidate.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
                 }
