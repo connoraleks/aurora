@@ -124,6 +124,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
     val tags = viewModel(account) { TagStore(backend, copies, account.userId, actions.notes) }
+    val file = viewModel(account) { LibraryFile(backend, actions.notes) }
     val library = viewModel(account) { LibraryModel(backend, shelf, tags, copies, account.userId) }
     // What was searched for and picked there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
@@ -195,7 +196,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                         }),
                         places.toTop, places.finding, places::found,
                     )
-                    Tab.You -> YouPage(you, account.email, signOut)
+                    Tab.You -> YouPage(you, file, account.email, { now().toLocalDate() }, signOut)
                 }
             }) { opened ->
                 when (opened) {

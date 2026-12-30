@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -63,7 +64,7 @@ class YouModel(private val backend: Backend, private val copies: SavedCopies, pr
 }
 
 @Composable
-fun YouPage(model: YouModel, email: String?, signOut: () -> Unit) {
+fun YouPage(model: YouModel, file: LibraryFile, email: String?, today: () -> LocalDate, signOut: () -> Unit) {
     val me by model.me.collectAsStateWithLifecycle()
     var asks by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(model) {
@@ -78,6 +79,7 @@ fun YouPage(model: YouModel, email: String?, signOut: () -> Unit) {
                 me?.let { Text("@${it.username}", color = Theme.colors.inkMuted) }
             }
         }
+        LibraryFileButton(file, today, Modifier.widthIn(max = 440.dp).fillMaxWidth())
         PillButton("Sign out", { asks = true }, Modifier.widthIn(max = 440.dp).fillMaxWidth(), PillKind.Secondary)
     }
     if (asks) Question("Sign out of Book Worms?", "Sign out", signOut) { asks = false }
