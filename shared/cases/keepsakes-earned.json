@@ -1,0 +1,4 @@
+{"from": "src/domain/shelf-look.ts", "cases": [
+  {"in":[],"out":[]},
+  {"in":["on_a_roll","beginnings","night_owl","regular","on_a_roll"],"out":["bookend_left","plant","cat"]}
+]}

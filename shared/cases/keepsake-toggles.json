@@ -1,0 +1,8 @@
+{"from": "src/domain/shelf-look.ts", "cases": [
+  {"in":{"out":[],"keepsake":"plant","earned":["plant"]},"out":{"out":["plant"],"error":null}},
+  {"in":{"out":["cat","plant","mug"],"keepsake":"plant","earned":["plant"]},"out":{"out":["cat","mug"],"error":null}},
+  {"in":{"out":["cat"],"keepsake":"plant","earned":["cat"]},"out":{"out":null,"error":"Plant comes with the On a roll stamp: read 7 days in a row."}},
+  {"in":{"out":["cat"],"keepsake":"bookends","earned":["cat"]},"out":{"out":null,"error":"Right bookend comes with the Bookworm stamp: finish your first book."}},
+  {"in":{"out":["tome","cat","plant","mug","candle","globe","inkwell"],"keepsake":"trophy","earned":["bookend_left","bookends","plant","candle","mug","hourglass","globe","inkwell","trophy","cat","tome"]},"out":{"out":null,"error":"You can set out 7 keepsakes. Put one away first."}},
+  {"in":{"out":["tome","cat","plant","mug","candle","globe","inkwell"],"keepsake":"candle","earned":["bookend_left","bookends","plant","candle","mug","hourglass","globe","inkwell","trophy","cat","tome"]},"out":{"out":["tome","cat","plant","mug","globe","inkwell"],"error":null}}
+]}

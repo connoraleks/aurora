@@ -1,0 +1,13 @@
+{"from": "src/domain/shelf-look.ts", "cases": [
+  {"in":"bookend_left","out":{"name":"Left bookend","stamp":"beginnings","stampName":"Beginnings","goal":"Start your first book","tall":0.8333333333333334,"label":[null,"Left bookend","Beginnings",null]}},
+  {"in":"bookends","out":{"name":"Right bookend","stamp":"bookworm","stampName":"Bookworm","goal":"Finish your first book","tall":0.8333333333333334,"label":[null,"Right bookend","Bookworm",null]}},
+  {"in":"plant","out":{"name":"Plant","stamp":"on_a_roll","stampName":"On a roll","goal":"Read 7 days in a row","tall":1.1666666666666667,"label":[null,"Plant","On a roll",null]}},
+  {"in":"candle","out":{"name":"Candle","stamp":"page_turner","stampName":"Page turner","goal":"Read 1,000 pages, in any format","tall":1.1041666666666667,"label":[null,"Candle","Page turner",null]}},
+  {"in":"mug","out":{"name":"Mug","stamp":"ready_for_book_club","stampName":"Ready for book club","goal":"Finish the club read before the meeting","tall":0.7479166666666667,"label":[null,"Mug","Ready for book club",null]}},
+  {"in":"hourglass","out":{"name":"Hourglass","stamp":"time_traveller","stampName":"Time traveler","goal":"Finish a book first published before 1900","tall":0.875,"label":[null,"Hourglass","Time traveler",null]}},
+  {"in":"globe","out":{"name":"Globe","stamp":"explorer","stampName":"Explorer","goal":"Finish books in 5 different genres","tall":0.7729166666666667,"label":[null,"Globe","Explorer",null]}},
+  {"in":"inkwell","out":{"name":"Inkwell","stamp":"critic","stampName":"Critic","goal":"Write your first review","tall":1.1666666666666667,"label":[null,"Inkwell","Critic",null]}},
+  {"in":"trophy","out":{"name":"Trophy","stamp":"goal_getter","stampName":"Goal getter","goal":"Reach your yearly reading goal","tall":0.8125,"label":[null,"Trophy","Goal getter",null]}},
+  {"in":"cat","out":{"name":"Cat","stamp":"regular","stampName":"Regular","goal":"Read on 5 days a week, 4 weeks","tall":0.5416666666666666,"label":[null,"Cat","Regular",null]}},
+  {"in":"tome","out":{"name":"Tome","stamp":"doorstopper","stampName":"Doorstopper","goal":"Finish a book of 600 pages or more","tall":0.5,"label":[null,"Tome","Doorstopper",null]}}
+]}

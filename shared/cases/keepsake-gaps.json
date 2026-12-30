@@ -1,0 +1,8 @@
+{"from": "src/domain/shelf-look.ts", "cases": [
+  {"in":{"section":"want","tiles":[["a"],["b","c"],["d"]],"standing":["plant","cat"],"spots":{}},"out":[[],[],[],["plant","cat"]]},
+  {"in":{"section":"want","tiles":[["a"],["b","c"],["d"]],"standing":["plant","cat","mug"],"spots":{"plant":{"section":"want","before":"c"},"cat":{"section":"want","before":"gone"},"mug":{"section":"reading","before":"a"}}},"out":[[],["plant"],[],["cat","mug"]]},
+  {"in":{"section":"want","tiles":[["a"],["b"]],"standing":["bookend_left","bookends"],"spots":{}},"out":[["bookend_left"],[],["bookends"]]},
+  {"in":{"section":"want","tiles":[["a"],["b"]],"standing":["bookend_left","bookends"],"spots":{"bookend_left":{"section":"want"},"bookends":{"section":"want","before":"a"}}},"out":[["bookends"],[],["bookend_left"]]},
+  {"in":{"section":"want","tiles":[["a"],["b"]],"standing":["bookend_left"],"spots":{"bookend_left":{"section":"reading","before":"b"}}},"out":[["bookend_left"],[],[]]},
+  {"in":{"section":"want","tiles":[],"standing":["bookend_left","bookends"],"spots":{}},"out":[["bookend_left","bookends"]]}
+]}
