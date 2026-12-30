@@ -6,7 +6,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.rules.AudioChapter
-import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.Rated
 import live.bookworms.rules.Ratings
 import live.bookworms.rules.Reviews
@@ -76,10 +75,6 @@ data class BookRatings(val bookWorms: BookWorms? = null, val openLibrary: OpenLi
     )
 }
 
-/** What the website works out from your log. [today] is your own day; [estimates] go by copy. */
-@Serializable
-data class ReadingStats(val today: String, val estimates: Map<String, FinishEstimate> = emptyMap())
-
 /** A book's chapters, which its readers share. */
 data class ChapterLists(
     val text: List<TextChapter> = emptyList(),
@@ -108,6 +103,8 @@ data class LogEvent(
     val note: String? = null,
     @SerialName("created_at") val createdAt: String,
     val minutes: Int? = null,
+    /** The page of the entry before it in the same book. Only your history says it. */
+    @SerialName("previous_page") val pageBefore: Int? = null,
 )
 
 /**

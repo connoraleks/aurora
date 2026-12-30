@@ -6,7 +6,6 @@ import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
-import java.time.ZoneId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
@@ -43,8 +42,6 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
     override suspend fun details(bookId: String): BookDetails? = door.asked { website.find("books/$bookId/details")?.let { json.decodeFromJsonElement<BookDetails>(it) } }
 
     override suspend fun ratings(bookId: String): BookRatings = door.asked { json.decodeFromJsonElement(website.get("books/$bookId/ratings")) }
-
-    override suspend fun stats(zone: ZoneId): ReadingStats = door.asked { json.decodeFromJsonElement(website.get("stats", "tz" to zone.id)) }
 
     @Serializable
     private data class ChapterRow(val kind: String, val title: String, @SerialName("start_percent") val percent: Double = 0.0, @SerialName("start_seconds") val seconds: Double = 0.0)

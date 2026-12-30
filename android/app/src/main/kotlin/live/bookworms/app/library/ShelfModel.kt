@@ -67,8 +67,17 @@ class ShelfModel(
 
     private val pace = MutableStateFlow<ReadingStats?>(null)
 
-    /** When you'll finish each book. They come after your books, from the website. */
+    /** Your numbers, and when you'll finish each book. They come after your books, from the website. */
     val stats: StateFlow<ReadingStats?> = pace.asStateFlow()
+
+    private val statsLost = MutableStateFlow(false)
+
+    /** Your numbers couldn't be asked for, and there are none from before. */
+    val statsFailed: StateFlow<Boolean> = statsLost.asStateFlow()
+
+    /** How often they were asked for, and which of those the ones that show are from. */
+    private var statsAsked = 0
+    private var statsFrom = 0
 
     private val hidden = MutableStateFlow<Set<String>?>(null)
 
@@ -151,11 +160,7 @@ class ShelfModel(
             }
         }
         // Slower, and your books don't wait for them. What can't be asked stays as it was.
-        launch {
-            val fresh = orNull { backend.stats(zone()) } ?: return@launch
-            pace.value = fresh
-            copies.write(userId, STATS, ReadingStats.serializer(), fresh)
-        }
+        launch { askStats() }
         launch {
             nowPrivate(orNull { backend.privateIds() } ?: return@launch)
         }
@@ -178,6 +183,24 @@ class ShelfModel(
         draw(here = false)
         came.value++
         keepCopy().join()
+    }
+
+    /** Asks for your numbers alone. False when they didn't come: those from before stay. */
+    suspend fun askStats(): Boolean {
+        val turn = ++statsAsked
+        statsLost.value = false
+        val fresh = orNull { backend.stats(zone()) }
+        if (fresh == null) {
+            if (turn == statsAsked) statsLost.value = pace.value?.known != true
+            return false
+        }
+        // One that was asked later can have come already.
+        if (turn < statsFrom) return true
+        statsFrom = turn
+        statsLost.value = false
+        pace.value = fresh
+        copies.write(userId, STATS, ReadingStats.serializer(), fresh)
+        return true
     }
 
     private suspend fun <T : Any> orNull(ask: suspend () -> T): T? = try {
