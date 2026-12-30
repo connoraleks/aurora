@@ -175,6 +175,7 @@ class SpinesScreenTest {
         service.stacks = mapOf("t1" to "Sand")
         start()
         fun fits(what: SemanticsMatcher) = to(what).let { assertTrue("$it", it.left >= 0 && it.right <= wide.value * density && it.width > 10 * density) }
+        there(book("Stack Sand, 4 books"))
         fits(book("Stack Sand, 4 books"))
         for (title in listOf("The Very Long", ": A Novel", "—", "I\nII")) fits(book(title))
         page.onRoot().captureToImage()

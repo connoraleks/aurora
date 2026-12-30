@@ -181,9 +181,9 @@ fun DrawScope.shelfPanel(paint: BackPaint, at: Rect, joined: Boolean) {
 @Composable
 fun LabelText(face: ShelfFace, content: @Composable () -> Unit) = CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, face.text), content = content)
 
-/** The label set into a board under what stands there: its name, then stars, how far you are, or a few words. */
+/** The label set into a board under what stands there: its name, then stars, how far you are, or a few words. Where those have to stay [whole], what's at the end makes way for them. */
 @Composable
-fun EdgeLabel(label: ShelfLabel, face: ShelfFace, modifier: Modifier = Modifier) = LabelText(face) {
+fun EdgeLabel(label: ShelfLabel, face: ShelfFace, modifier: Modifier = Modifier, whole: Boolean = false) = LabelText(face) {
     val shape = RoundedCornerShape(3.dp)
     val quiet = face.labels.quiet.color()
     val star = face.labels.star.color()
@@ -206,8 +206,7 @@ fun EdgeLabel(label: ShelfLabel, face: ShelfFace, modifier: Modifier = Modifier)
         // One height for stars, line and words, so the names along a shelf stand level.
         val end = label.end
         val second = label.second
-        // How many books come first: without room for both, the years stay away.
-        if (end != null && second is SecondLine.Text) return@Column FlowRow(Modifier.fillMaxWidth().height(face.labelHeight * 0.42f), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically, maxLines = 1) {
+        if (whole && end != null && second is SecondLine.Text) return@Column FlowRow(Modifier.fillMaxWidth().height(face.labelHeight * 0.42f), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically, maxLines = 1) {
             Text(second.text, Modifier.padding(end = 4.dp), color = quiet, maxLines = 1, style = words)
             Text(end, color = quiet, maxLines = 1, softWrap = false, style = words)
         }

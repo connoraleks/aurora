@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.Choices
+import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.OutlinedChoice
 import live.bookworms.app.design.SheetAction
@@ -70,18 +71,18 @@ internal fun BookcaseLook(looks: ShelfLooks, notes: Notes, close: () -> Unit) {
         },
         unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, ::save), save = ::save,
     ) {
-        (saving.answer as? Outcome.Failed)?.let { Text(it.words, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, color = Theme.colors.danger, style = Theme.callout) }
-        ShelfSample(look, Modifier.fillMaxWidth().clearAndSetSemantics {}, if (look.edge == ShelfEdge.Labels) sample("Book title") else null, start = true)
-        Part("Shelf style") { ShelfStyles(look.style, across = 5) { change(look.copy(style = it)) } }
+        val still = !saving.busy
+        FormPart(wrong = (saving.answer as? Outcome.Failed)?.words) { ShelfSample(look, Modifier.fillMaxWidth().clearAndSetSemantics {}, if (look.edge == ShelfEdge.Labels) sample("Book title") else null, start = true) }
+        Part("Shelf style") { ShelfStyles(look.style, across = 5, still) { change(look.copy(style = it)) } }
         if (look.style == ShelfStyle.None) return@AppSheet
         Part("Shelf edge", "Labels put each book’s title and stars on the shelf. Thin shelves show one thing below every book: its rating, with progress for what you’re reading, or its name.") {
             Choices("Shelf edge", ShelfEdge.entries, if (Theme.largeText) 1 else 3) { edge, room ->
-                OutlinedChoice(edge.label, edge == look.edge, { change(look.copy(edge = edge)) }, room) { Edge(look.style, edge) }
+                OutlinedChoice(edge.label, edge == look.edge, { change(look.copy(edge = edge)) }, room, still) { Edge(look.style, edge) }
             }
         }
         Part("Shelf back", "What’s behind your books, so pale ones stand out. Blur follows your background color, and Color your cards.") {
             Choices("Shelf back", ShelfBack.entries, 2) { back, room ->
-                OutlinedChoice(back.label, back == look.back, { change(look.copy(back = back)) }, room) { ShelfSample(ShelfLook(look.style, back), Modifier.fillMaxWidth().padding(horizontal = 8.dp)) }
+                OutlinedChoice(back.label, back == look.back, { change(look.copy(back = back)) }, room, still) { ShelfSample(ShelfLook(look.style, back), Modifier.fillMaxWidth().padding(horizontal = 8.dp)) }
             }
         }
     }

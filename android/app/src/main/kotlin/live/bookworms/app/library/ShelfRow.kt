@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
@@ -206,7 +207,9 @@ private fun DrawScope.things(things: List<Thing>, glows: List<Soft?>, room: Shel
     fun place(i: Int, wide: Float = 1f, tall: Float = 1f): Rect {
         val left = if (layoutDirection == LayoutDirection.Ltr) whole.left + i * step else whole.right - i * step - room.coverWide.toPx()
         val foot = top + room.coverTall.toPx()
-        return Rect(left, foot - room.coverTall.toPx() * tall, left + room.coverWide.toPx() * wide, foot)
+        // What's narrower than a cover stands at the start of its place.
+        val from = if (layoutDirection == LayoutDirection.Ltr) left else left + room.coverWide.toPx() * (1 - wide)
+        return Rect(from, foot - room.coverTall.toPx() * tall, from + room.coverWide.toPx() * wide, foot)
     }
     val haze = room.back?.takeIf { it.kind == BackPaint.Kind.Haze }?.haze
     if (haze != null) things.forEachIndexed { i, it -> soft(ShelfShade.of(DpSize(room.coverWide * it.wide, room.coverTall * it.tall)), place(i, it.wide, it.tall).inflate(ShelfShade.Spread.toPx()), haze.alpha, haze.copy(alpha = 1f)) }
@@ -220,7 +223,8 @@ internal fun Modifier.spinesBehind(rows: List<List<Piece>>, index: Int, room: Sh
     val paint = room.back
     val night = Theme.colors.mode == Mode.Night
     val rise = paint?.rise ?: 0.dp
-    val shades = remember(rows, index, room) { if (paint?.kind == BackPaint.Kind.Haze) listOf(room.shade(rows[index]), rows.getOrNull(index + 1)?.let(room::shade)) else null }
+    val direction = LocalLayoutDirection.current
+    val shades = remember(rows, index, room, direction) { if (paint?.kind == BackPaint.Kind.Haze) listOf(room.shade(rows[index], direction), rows.getOrNull(index + 1)?.let { room.shade(it, direction) }) else null }
     return drawBehind {
         val whole = room.across(this)
         val line = (rise + room.tall).toPx()
@@ -238,7 +242,7 @@ internal fun Modifier.spinesBehind(rows: List<List<Piece>>, index: Int, room: Sh
 }
 
 /** One outline for the row: its spines stand shoulder to shoulder. */
-private fun ShelfRoom.shade(row: List<Piece>): Soft {
+private fun ShelfRoom.shade(row: List<Piece>, direction: LayoutDirection): Soft {
     var left = whole(AtTheEnds)
     val parts = row.flatMap { piece ->
         val spines = when (piece) {
@@ -250,7 +254,7 @@ private fun ShelfRoom.shade(row: List<Piece>): Soft {
         left += piece.wide + whole(Between)
         spines.map { (wide, height) -> DpRect(at, tall * (1 - height.toFloat()), at + wide, tall).also { at += wide + whole(InStack) } }
     }
-    return ShelfShade.of(parts, DpSize(wide, tall))
+    return ShelfShade.of(if (direction == LayoutDirection.Ltr) parts else parts.map { DpRect(wide - it.right, it.top, wide - it.left, it.bottom) }, DpSize(wide, tall))
 }
 
 /** How strong the light behind a book is: your theme's "Cover glow". */
@@ -282,7 +286,7 @@ private fun glows(things: List<Thing>, on: Boolean): List<Soft?> {
 internal fun UnderCover(face: ShelfFace, tall: Dp, label: ShelfLabel, count: Int?, mirrored: CoverOf?, words: @Composable () -> Unit) {
     val mirror = mirrored?.takeIf { face.mirrors }
     if (face.edge == ShelfEdge.Labels) {
-        Box { mirror?.let { CoverMirror(it.title, it.url, face.height) }; EdgeLabel(label, face) }
+        Box { mirror?.let { CoverMirror(it.title, it.url, face.height) }; EdgeLabel(label, face, whole = count != null) }
     } else {
         Box(Modifier.fillMaxWidth().height(face.height + UnderBoard)) { mirror?.let { CoverMirror(it.title, it.url, face.height) } }
         Column(Modifier.fillMaxWidth().padding(top = UnderThin).height(tall)) { if (face.edge == ShelfEdge.Names) ThinName(face, label.number, label.title, count) else words() }

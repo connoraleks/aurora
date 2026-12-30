@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -51,9 +53,12 @@ import live.bookworms.rules.ShelfLabel
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
 
+private val Between = 8.dp
+private val Inside = 6.dp
+
 /** One of a few drawn choices, with its name under it. The picked one has the heavier outline. */
 @Composable
-fun OutlinedChoice(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, drawing: @Composable () -> Unit) {
+fun OutlinedChoice(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, drawing: @Composable () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
@@ -62,10 +67,10 @@ fun OutlinedChoice(label: String, picked: Boolean, onClick: () -> Unit, modifier
         modifier.clip(shape)
             .border(if (picked) 2.dp else 1.dp, if (picked) colors.ink else colors.fieldEdge, shape)
             .then(if (focused) Modifier.border(3.dp, colors.focus, shape) else Modifier)
-            .clickable(touches, ripple(color = colors.ink), role = Role.Button, onClick = onClick)
+            .clickable(touches, ripple(color = colors.ink), enabled, role = Role.Button, onClick = onClick)
             .semantics { selected = picked }
             .defaultMinSize(48.dp, 48.dp)
-            .padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 8.dp),
+            .padding(start = Inside, end = Inside, top = 10.dp, bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.clearAndSetSemantics {}) { drawing() }
@@ -76,19 +81,24 @@ fun OutlinedChoice(label: String, picked: Boolean, onClick: () -> Unit, modifier
 
 /** A few of them in rows of [across], those of a row as tall as each other. */
 @Composable
-fun <T> Choices(name: String, all: List<T>, across: Int, choice: @Composable (T, Modifier) -> Unit) = Column(Modifier.semantics { contentDescription = name }.selectableGroup(), Arrangement.spacedBy(8.dp)) {
+fun <T> Choices(name: String, all: List<T>, across: Int, choice: @Composable (T, Modifier) -> Unit) = Column(Modifier.semantics { contentDescription = name }.selectableGroup(), Arrangement.spacedBy(Between)) {
     for (row in all.chunked(across)) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(Between)) {
             for (one in row) choice(one, Modifier.weight(1f).fillMaxHeight())
             repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
 
-/** The boards your books can stand on, each with a few books on it. */
+/** The boards your books can stand on, each with a few books on it: [across] in a row, or three where a name wouldn't fit. */
 @Composable
-fun ShelfStyles(now: ShelfStyle, across: Int, pick: (ShelfStyle) -> Unit) = Choices("Shelf style", ShelfStyle.entries, if (Theme.largeText) 3 else across) { style, room ->
-    OutlinedChoice(style.label, style == now, { pick(style) }, room) { ShelfSample(ShelfLook(style, ShelfBack.None), Modifier.fillMaxWidth()) }
+fun ShelfStyles(now: ShelfStyle, across: Int, enabled: Boolean = true, pick: (ShelfStyle) -> Unit) = BoxWithConstraints {
+    val ruler = rememberTextMeasurer()
+    val room = (maxWidth - Between * (across - 1)) / across - Inside * 2
+    val fits = with(LocalDensity.current) { ShelfStyle.entries.all { ruler.measure(it.label, Theme.footnote).size.width < room.toPx() } }
+    Choices("Shelf style", ShelfStyle.entries, if (fits) across else 3) { style, place ->
+        OutlinedChoice(style.label, style == now, { pick(style) }, place, enabled) { ShelfSample(ShelfLook(style, ShelfBack.None), Modifier.fillMaxWidth()) }
+    }
 }
 
 /**

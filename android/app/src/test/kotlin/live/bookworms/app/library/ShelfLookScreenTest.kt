@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -25,11 +27,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
@@ -39,6 +44,7 @@ import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.EdgeLabel
 import live.bookworms.app.design.ShelfFace
+import live.bookworms.app.design.ShelfStyles
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
@@ -109,6 +115,7 @@ class ShelfLookScreenTest {
 
     @Test fun `books on a shelf are as tall as each other at every width`() {
         start(ShelfLook(ShelfStyle.Oak, ShelfBack.Wood))
+        there(book("Stack Rainy days"))
         for (width in 405..420) {
             wide = width.dp
             page.waitForIdle()
@@ -156,6 +163,31 @@ class ShelfLookScreenTest {
         there(picked("None"))
     }
 
+    @Test fun `why it went back is only said until the options close`() {
+        fun fails() {
+            tap(named("Oak"))
+            there(hasText("Couldn't change your shelves. Try again."))
+        }
+        start()
+        openOptions()
+        service.before = { if (it.startsWith("saveShelfStyle")) throw BackendError(500, "x", "No") }
+        fails()
+        tap(named("Close"))
+        gone(hasText("Show as"))
+        openOptions()
+        there(named("Oak"))
+        page.onNodeWithText("Couldn't change your shelves. Try again.").assertDoesNotExist()
+        fails()
+        tap(hasText("Bookcase look", substring = true) and hasClickAction())
+        gone(hasText("Show as"))
+        there(hasText("Shelf style"))
+        tap(named("Cancel"))
+        gone(hasText("Shelf style"))
+        openOptions()
+        there(named("Oak"))
+        page.onNodeWithText("Couldn't change your shelves. Try again.").assertDoesNotExist()
+    }
+
     @Test fun `a list has no boards to change, but Bookcase look is there`() {
         start()
         openOptions()
@@ -200,6 +232,36 @@ class ShelfLookScreenTest {
         assertEquals(ShelfStyle.Glass, service.built.style)
     }
 
+    @Config(qualifiers = "w360dp-h480dp-xhdpi")
+    @Test fun `why it can't be saved shows wherever you are in the sheet`() {
+        wide = 360.dp
+        start(ShelfLook(ShelfStyle.Oak))
+        openLook()
+        there(named("Wood"))
+        page.onNode(named("Wood")).performScrollTo().assertIsDisplayed()
+        tap(named("Wood"))
+        service.before = { if (it.startsWith("saveShelfLook")) throw BackendError(500, "x", "No") }
+        tap(named("Save"))
+        there(hasText(BookActions.DIDNT_SAVE))
+        page.waitForIdle()
+        page.onNodeWithText(BookActions.DIDNT_SAVE).assertIsDisplayed()
+    }
+
+    @Test fun `nothing can be changed while it's being saved`() {
+        val answer = CompletableDeferred<Unit>()
+        start(ShelfLook(ShelfStyle.Oak))
+        openLook()
+        tap(named("Walnut"))
+        tap(named("Thin with names"))
+        service.before = { if (it.startsWith("saveShelfLook")) answer.await() }
+        tap(named("Save"))
+        until { asked.isNotEmpty() }
+        for (choice in listOf("Glass", "Labels", "Wood")) page.onNode(named(choice)).assertIsNotEnabled()
+        answer.complete(Unit)
+        gone(hasText("Shelf style"))
+        assertEquals(ShelfLook(ShelfStyle.Walnut, edge = ShelfEdge.Names), service.built)
+    }
+
     @Test fun `closing it with changes asks first`() {
         start(ShelfLook(ShelfStyle.Oak))
         openLook()
@@ -238,24 +300,46 @@ class ShelfLookScreenTest {
         there(picked("Glass"))
     }
 
-    private fun label(width: Int, text: Float) = page.setContent {
-        BookWormsTheme {
-            CompositionLocalProvider(LocalDensity provides Density(2f, text)) {
-                Box(Modifier.width(width.dp)) { EdgeLabel(ShelfLabel(null, "Rainy days", SecondLine.Text("3 books"), "2025–26"), ShelfFace.of(ShelfLook(ShelfStyle.Oak), text)!!) }
-            }
-        }
+    private fun shown(width: Int, text: Float, what: @Composable () -> Unit) = page.setContent {
+        BookWormsTheme { CompositionLocalProvider(LocalDensity provides Density(2f, text)) { Box(Modifier.width(width.dp)) { what() } } }
     }
+    private fun label(width: Int, text: Float) = shown(width, text) { EdgeLabel(ShelfLabel(null, "Rainy days", SecondLine.Text("3 books"), "2025–26"), ShelfFace.of(ShelfLook(ShelfStyle.Oak), text)!!, whole = true) }
 
-    private fun cut(text: String): Boolean {
+    private fun laid(text: String): TextLayoutResult {
         val laid = mutableListOf<TextLayoutResult>()
-        val _ = page.onNode(hasText(text)).assertIsDisplayed().fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(laid)
-        return laid.single().let { it.multiParagraph.intrinsics.maxIntrinsicWidth > it.size.width + 1 }
+        val _ = page.onNode(hasText(text), useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(laid)
+        return laid.single()
     }
+    private fun cut(text: String) = laid(text).let { it.multiParagraph.intrinsics.maxIntrinsicWidth > it.size.width + 1 }
 
     @Test fun `a stack's label has its years at the end`() {
         label(120, 1f)
         assertFalse(cut("3 books"))
         assertEquals(2 * 114f, page.onNode(hasText("2025–26")).fetchSemanticsNode().boundsInRoot.right, 1f)
+    }
+
+    @Test fun `a book's label keeps its year, and a long author ends in dots`() {
+        shown(97, 1f) { EdgeLabel(ShelfLabel(null, "A Wizard of Earthsea", SecondLine.Text("Ursula K. Le Guin"), "2025"), ShelfFace.of(ShelfLook(ShelfStyle.Oak), 1f)!!) }
+        page.onNode(hasText("2025")).assertIsDisplayed()
+        assertFalse(cut("2025"))
+        val (author, year) = listOf("Ursula K. Le Guin", "2025").map { page.onNode(hasText(it)).fetchSemanticsNode().boundsInRoot }
+        assertTrue("$author beside $year", author.right <= year.left)
+        assertTrue("it ends in dots", laid("Ursula K. Le Guin").let { it.isLineEllipsized(0) })
+    }
+
+    @Test fun `the names of the styles stay whole when text is a little larger`() {
+        var text by mutableStateOf(1f)
+        page.setContent { BookWormsTheme { CompositionLocalProvider(LocalDensity provides Density(2f, text)) { Box(Modifier.width(312.dp)) { ShelfStyles(ShelfStyle.Oak, across = 5) {} } } } }
+        for (size in listOf(1f, 1.15f, 1.3f, 1.8f, 2f)) {
+            text = size
+            page.waitForIdle()
+            for (style in ShelfStyle.entries) assertEquals("${style.label} at $size", 1, laid(style.label).lineCount)
+        }
+    }
+
+    @Test fun `a number and a year fit under a cover at any text size`() {
+        shown(97, 2f) { Note("#10 · 2025") }
+        assertFalse(cut("#10 · 2025"))
     }
 
     @Test fun `the years make way for how many there are`() {

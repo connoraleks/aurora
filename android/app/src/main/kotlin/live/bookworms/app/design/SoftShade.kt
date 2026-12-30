@@ -42,12 +42,13 @@ object ShelfShade {
     private const val CELL = 4f
     private const val ROOM = 40f
     private val made = LruCache<DpSize, Soft>(12)
+    private val rows = LruCache<Pair<List<DpRect>, DpSize>, Soft>(24)
 
     /** For a cover, or a stack's outline, of this size. */
     fun of(size: DpSize): Soft = made.get(size) ?: soft(listOf(DpRect(0.dp, 0.dp, size.width + Spread * 2, size.height + Spread * 2)), DpSize(size.width + Spread * 2, size.height + Spread * 2), corner = 4 + Spread.value).also { made.put(size, it) }
 
-    /** For spines, which stand shoulder to shoulder: one outline for them all. */
-    fun of(spines: List<DpRect>, size: DpSize): Soft = soft(spines, size, 0f)
+    /** For spines, which stand shoulder to shoulder: one outline for them all. The row above asks for it too, and so does a page that's drawn again. */
+    fun of(spines: List<DpRect>, size: DpSize): Soft = (spines to size).let { row -> rows.get(row) ?: soft(spines, size, 0f).also { rows.put(row, it) } }
 
     private fun soft(parts: List<DpRect>, size: DpSize, corner: Float): Soft {
         val w = ceil((size.width.value + 2 * ROOM) / CELL).toInt()

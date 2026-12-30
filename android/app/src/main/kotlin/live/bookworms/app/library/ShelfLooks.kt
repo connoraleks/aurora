@@ -56,6 +56,11 @@ class ShelfLooks(private val backend: Backend, private val copies: SavedCopies, 
         if (changes == before) known(fresh)
     }
 
+    /** You saw it, or left. */
+    fun told() {
+        told.value = null
+    }
+
     fun pick(style: ShelfStyle) {
         told.value = null
         if (style == drawn.value.style) return

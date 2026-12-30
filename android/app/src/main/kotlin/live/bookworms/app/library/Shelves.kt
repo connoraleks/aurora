@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +48,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import live.bookworms.app.R
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookCover
@@ -187,7 +190,7 @@ private fun Tile(standing: Standing, picked: Boolean?, face: ShelfFace?, under: 
     val row = standing.row
     CoverButton(row, standing.says, tap, modifier, picked = picked, place = place, onShelf = true) {
         if (face != null) return@CoverButton UnderCover(face, under, standing.label, null, CoverOf(row.book.title, row.coverUrl)) {
-            if (standing.year != null) Text(standing.note, color = Theme.colors.inkMuted, maxLines = 1, style = Theme.footnote)
+            if (standing.year != null) Note(standing.note)
             Stars(standing)
         }
         // Both don't fit beside what else stands under a book.
@@ -195,6 +198,10 @@ private fun Tile(standing: Standing, picked: Boolean?, face: ShelfFace?, under: 
         Stars(standing, Modifier.heightIn(min = 36.dp).padding(top = if (standing.year == null) 6.dp else 2.dp))
     }
 }
+
+/** Which one it is and when you read it, on one line. It gets smaller where that's too narrow: a year without its end is another year. */
+@Composable
+internal fun Note(words: String) = BasicText(words, style = Theme.footnote.copy(color = Theme.colors.inkMuted), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(7.sp, Theme.footnote.fontSize, 0.5.sp))
 
 /** Its stars or how far you are, after its number where there's no year to say it with. */
 @Composable

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -50,6 +51,10 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, looks: ShelfL
     val style = looks.look.collectAsStateWithLifecycle().value.style
     val problem by looks.problem.collectAsStateWithLifecycle()
     val filtered = now.filterName != null
+    DisposableEffect(looks) {
+        looks.told()
+        onDispose(looks::told)
+    }
     AppSheet("Filter and view", close, way = "Close", action = if (filtered) SheetAction("Clear filter") { model.status(null); model.kind(null); model.tag(null) } else null) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val beside = maxWidth >= Beside && !Theme.largeText
@@ -77,7 +82,7 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, looks: ShelfL
                 if (boards) {
                     Named("Shelf style", beside) {
                         Column(Modifier.widthIn(max = 480.dp), Arrangement.spacedBy(8.dp)) {
-                            ShelfStyles(style, across = 5, looks::pick)
+                            ShelfStyles(style, across = 5, pick = looks::pick)
                             problem?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, color = Theme.colors.danger, style = Theme.callout) }
                         }
                     }
