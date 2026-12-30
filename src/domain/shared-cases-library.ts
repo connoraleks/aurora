@@ -18,6 +18,7 @@ import {
   filterEntries,
   KIND_LABELS,
   KINDS,
+  dropIntent,
   libraryLayout,
   offersKindFilter,
   parseSort,
@@ -26,6 +27,8 @@ import {
   SORT_NOTES,
   sortEntries,
   SORTS,
+  sectionDrop,
+  sectionTakesDrops,
   stackFan,
   stackName,
   stackOrder,
@@ -239,6 +242,25 @@ interface Arranged {
   shelves: boolean;
 }
 
+const LANDINGS = [0, 0.33, 0.34, 0.35, 0.36, 0.49, 0.5, 0.64, 0.65, 0.66, 0.67, 1].flatMap((x) =>
+  [0, 0.25, 0.26, 0.34, 0.49, 0.5, 0.66, 0.67, 0.74, 0.75, 1].flatMap((y) => [false, true].flatMap((inList) => [false, true].map((canStack) => ({ x, y, inList, canStack })))),
+);
+
+const DROP_SECTIONS = [
+  "reading", "want_to_read", "did_not_finish", "finished", "finished-undated", "finished-2027", "finished-2026", "finished-2024", "finished-2023",
+  "series-dune", "series", "standalone", "author-frank-herbert", "genre-classics", "shelf-s1", "unshelved",
+];
+
+const CARRIED: { status: BookcaseStatus; finishedOn: string | null }[] = [
+  { status: "reading", finishedOn: null },
+  { status: "want_to_read", finishedOn: null },
+  { status: "did_not_finish", finishedOn: "2026-03-01" },
+  { status: "finished", finishedOn: null },
+  { status: "finished", finishedOn: "2024-02-29" },
+  { status: "finished", finishedOn: "2026-12-24" },
+  { status: "finished", finishedOn: "2026-01-05" },
+];
+
 const arrangements = (stacks: readonly boolean[]) =>
   ARRANGEMENTS.flatMap((by) => (ordersFor(by).length > 0 ? ordersFor(by) : INSIDE_ORDERS.slice(0, 2)).flatMap((order) => stacks.map((stackSeries) => serializeArrangement({ by, order, stackSeries }))));
 
@@ -346,6 +368,14 @@ export const LIBRARY_CASES: Record<string, SharedCases> = {
       { count: 1, alone: true, home: null, kind: "comics" as const },
     ],
     ({ count, alone, home, kind }) => elsewhereLabel({ id: "d", name: "Dune", count, home: "finished-2026" }, alone, home, kind),
+  ),
+  // Each edge of the middle of a cover, and of a list's row.
+  "drag-landings": ask("src/domain/bookcase.ts", LANDINGS, ({ x, y, inList, canStack }) => dropIntent(x, y, inList, canStack)),
+  "drag-takes": ask("src/domain/bookcase.ts", DROP_SECTIONS, sectionTakesDrops),
+  "drag-moves": ask(
+    "src/domain/bookcase.ts",
+    DROP_SECTIONS.flatMap((section) => CARRIED.map((carried) => ({ section, ...carried, today: "2027-02-10" }))),
+    (q) => sectionDrop(q.section, { status: q.status, finished_on: q.finishedOn }, q.today),
   ),
   "stack-fans": ask("src/domain/bookcase.ts", [0, 1, 2, 3], stackFan),
 
