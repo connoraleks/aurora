@@ -83,6 +83,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "tabs", name: "Move between Home, Library, Social and You, and come back to where you were", stage: "base", android: true },
     { id: "home-continue", name: "See the book you're in on Home and pick it up again", screens: ["Home"], android: true },
     { id: "home-also-up-next", name: "See the other books you have going and what's next on your list", android: true },
+    // On Android the week and the streak are there; the goal comes with "goal-year".
     { id: "home-week", name: "See your week, your streak and your goal on Home" },
     { id: "home-clubs", name: "See your clubs and their next meetings on Home", stage: "people" },
     { id: "home-book-club", name: "See where your club is in the book you're reading, on Home", stage: "people" },
@@ -164,15 +165,15 @@ export const APP_FEATURES: readonly AppFeature[] = [
   ]),
 
   ...area("Stats and goals", "books", [
-    { id: "stats", name: "See your streak, your week, your year and your reading time", screens: ["Stats"] },
+    { id: "stats", name: "See your streak, your week, your year and your reading time", screens: ["Stats"], android: true },
     { id: "reading-speed", name: "See your own pages an hour, reading and listening, and your quickest reads" },
-    { id: "history", name: "See what you read on any day, and delete an entry", screens: ["Reading history"] },
+    { id: "history", name: "See what you read on any day, and delete an entry", screens: ["Reading history"], android: true },
     {
       id: "books-in-numbers",
       name: "See your finished books by rating, genre, author, decade and length, for a year or all time, and a friend's",
       screens: ["Books in numbers"],
     },
-    { id: "streak-fix", name: "Fix a day you read but forgot to log" },
+    { id: "streak-fix", name: "Fix a day you read but forgot to log", android: true },
     { id: "goal-year", name: "Set a goal for the year in books, pages or hours", screens: ["Goals"] },
     { id: "goal-daily", name: "Set a goal for the day and how many days make a week" },
     { id: "goal-books", name: "Pick books or a shelf to finish, by a day if you like" },

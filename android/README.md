@@ -52,7 +52,7 @@ again, loses the connection, signs out, and checks that nothing of theirs is lef
 It searches the Library, puts a series together, moves two books at once and back, tags one, and saves the library as a file.
 It makes a shelf for two books at once, adds a third, renames it and deletes it. It stacks books, renames the stack, takes one out and back,
 takes the stack apart, and stacks every series by itself. It stands the books spine-out on oak shelves, sets a keepsake out among them and moves it to another shelf, and finds it all so after the app was closed. It carries one book before another with a finger, puts one onto another, and takes it out again. It puts a picture of its own on a book and takes it off. It also logs a place,
-times some reading, finishes a book and takes that back, and fills in a log from screenshots of a player. Those are
+times some reading, finishes a book and takes that back, finds the entry in its reading history from the week on Home and deletes it, and fills in a log from screenshots of a player. Those are
 made up: `node android/phone/player-pictures.mjs` draws them and holds the website's reader to the same words. Run it
 after changing `src/lib/ocr.ts` or `clearPicture`.
 
