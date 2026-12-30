@@ -148,10 +148,10 @@ class SettingsModel(private val backend: AccountBackend, private val copies: Sav
     }
 
     /** What you say about yourself was saved. */
-    fun saw(profile: Profile) {
+    fun saw(change: ProfileChanges) {
         val had = saved ?: return
         changes++
-        viewModelScope.launch { known(had.copy(profile = profile)) }
+        viewModelScope.launch { known(had.copy(profile = change.on(had.profile))) }
     }
 
     private suspend fun ask() = Mine(backend.profile(), backend.settings() ?: AccountSettings())

@@ -535,13 +535,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
             changes.genres?.let { "genres=${it.joinToString("+")}" }, changes.filterProfanity?.let { "filter=$it" },
         )
         changing("saveProfile ${said.joinToString()}") {
-            profile = profile.copy(
-                username = changes.username ?: profile.username,
-                displayName = changes.displayName ?: profile.displayName,
-                bio = if (changes.bio != null) changes.bio.ifEmpty { null } else profile.bio,
-                genres = changes.genres ?: profile.genres,
-                filterProfanity = changes.filterProfanity ?: profile.filterProfanity,
-            )
+            profile = changes.on(profile)
             me = me?.copy(displayName = profile.displayName, username = profile.username, filterProfanity = profile.filterProfanity)
         }
     }

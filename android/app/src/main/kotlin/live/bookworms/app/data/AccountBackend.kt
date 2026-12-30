@@ -22,7 +22,16 @@ data class ProfileChanges(
     val bio: String? = null,
     val genres: List<String>? = null,
     val filterProfanity: Boolean? = null,
-)
+) {
+    /** What [profile] is once they're saved. */
+    fun on(profile: Profile) = profile.copy(
+        username = username ?: profile.username,
+        displayName = displayName ?: profile.displayName,
+        bio = if (bio != null) bio.ifEmpty { null } else profile.bio,
+        genres = genres ?: profile.genres,
+        filterProfanity = filterProfanity ?: profile.filterProfanity,
+    )
+}
 
 /** The choices on your account that this app has a use for. Somebody who never chose has these (src/domain/settings.ts). */
 @Serializable

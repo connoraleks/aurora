@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -65,5 +66,8 @@ abstract class OnSettings {
 
     /** From the menu that is open. */
     protected fun pick(name: String) = page.onNode(hasText(name) and hasClickAction() and hasAnyAncestor(isPopup())).performClick()
+
+    /** In the question that is open. */
+    protected fun dialog(name: String) = page.onNode(hasText(name) and hasClickAction() and hasAnyAncestor(isDialog()))
     protected val sent get() = service.asked.filter { it.startsWith("save") }
 }

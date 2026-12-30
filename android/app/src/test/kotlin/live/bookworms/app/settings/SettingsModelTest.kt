@@ -15,6 +15,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Profile
+import live.bookworms.app.data.ProfileChanges
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
@@ -176,7 +177,7 @@ class SettingsModelTest {
 
     @Test fun `what you say about yourself comes along when it was saved`() {
         val model = opened().apply { load() }
-        model.saw(service.profile.copy(displayName = "Sam R", filterProfanity = true))
+        model.saw(ProfileChanges(displayName = "Sam R"))
         assertEquals("Sam R", model.now.value?.profile?.displayName)
         assertEquals("Sam R", opened().now.value?.profile?.displayName)
     }

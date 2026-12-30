@@ -29,25 +29,28 @@ import live.bookworms.rules.WEEKLY_PICKS_HINT
 import live.bookworms.rules.WhoSees
 
 /** Where Settings leads. */
-class SettingsDoors(val import: () -> Unit)
+class SettingsDoors(val import: () -> Unit, val genres: () -> Unit)
 
 /** Settings (SettingsView on the iPhone), a card for each of its sections. */
 @Composable
-fun SettingsPage(model: SettingsModel, doors: SettingsDoors, back: () -> Unit) = SubPage(back, "Settings") {
+fun SettingsPage(model: SettingsModel, profile: ProfileModel, doors: SettingsDoors, back: () -> Unit) = SubPage(leaving(profile, back), "Settings", end = { SaveProfile(profile) }) {
     val mine by model.now.collectAsStateWithLifecycle()
     val trouble by model.trouble.collectAsStateWithLifecycle()
     val problem by model.problem.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.load() }
-    DisposableEffect(model) { onDispose { model.left() } }
+    DisposableEffect(model, profile) {
+        onDispose {
+            model.left()
+            profile.left()
+        }
+    }
     fun wrong(vararg of: Setting) = problem?.takeIf { it.first in of }?.second
     when (val known = mine) {
-        null -> trouble.let {
-            if (it == null) WhenSlow { Waiting("Loading your settings") }
-            else EmptyNote(if (it == Old.Offline) "You're not connected. Connect to see your settings." else "Couldn't load your settings.") { PillButton("Try again", model::load, Modifier.widthIn(min = 160.dp)) }
-        }
+        null -> NoSettings(model)
         else -> {
             trouble?.let { OutOfDate(it, what = "settings") }
             val settings = known.settings
+            ProfileCard(profile, doors.genres)
             SettingsCard("Appearance", {
                 PickRow("Icon size", IconSize.of(settings.iconSize), IconSize.entries, "Large makes the round buttons and the tabs bigger, and the website's buttons too.", wrong(Setting.Icons)) { model.set(Setting.Icons, it) }
             })
@@ -74,6 +77,16 @@ fun SettingsPage(model: SettingsModel, doors: SettingsDoors, back: () -> Unit) =
                 { SettingSwitch("Picked for you each week", WEEKLY_PICKS_HINT, settings.weeklyPicks, wrong(Setting.Picks)) { model.set(Setting.Picks, it) } },
             )
         }
+    }
+}
+
+/** Until they're there, or while they can't be. */
+@Composable
+internal fun NoSettings(model: SettingsModel) {
+    val trouble by model.trouble.collectAsStateWithLifecycle()
+    trouble.let {
+        if (it == null) WhenSlow { Waiting("Loading your settings") }
+        else EmptyNote(if (it == Old.Offline) "You're not connected. Connect to see your settings." else "Couldn't load your settings.") { PillButton("Try again", model::load, Modifier.widthIn(min = 160.dp)) }
     }
 }
 

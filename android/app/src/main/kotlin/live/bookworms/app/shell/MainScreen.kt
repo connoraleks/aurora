@@ -120,7 +120,9 @@ import live.bookworms.app.search.SeriesModel
 import live.bookworms.app.search.SeriesPage
 import live.bookworms.app.series.BookSeriesModel
 import live.bookworms.app.series.BookSeriesPage
+import live.bookworms.app.settings.GenresPage
 import live.bookworms.app.settings.LocalSettingsDoor
+import live.bookworms.app.settings.ProfileModel
 import live.bookworms.app.settings.SettingsDoors
 import live.bookworms.app.settings.SettingsModel
 import live.bookworms.app.settings.SettingsPage
@@ -171,6 +173,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     // Your books and all that changes them, for every page.
     val shelf = viewModel(account) { ShelfModel(backend, copies, account.userId) }
     val you = viewModel(account) { YouModel(backend, copies, account.userId) }
+    val profile = viewModel(account) { ProfileModel(backend, settings, timer.notes, saved = you::saw) }
+    // What you typed there comes back after Android closed the app.
+    rememberSaveable(saver = Saver({ it.kept() }, { kept -> profile.also { it.back(kept) } })) { profile }
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
     val tags = viewModel(account) { TagStore(backend, copies, account.userId, actions.notes) }
@@ -288,7 +293,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
-                    SettingsKey -> SettingsPage(settings, SettingsDoors(import = { places.open(ImportKey) })) { places.back() }
+                    SettingsKey -> SettingsPage(settings, profile, SettingsDoors(import = { places.open(ImportKey) }, genres = { places.open(GenresKey) })) { places.back() }
+                    GenresKey -> GenresPage(settings, profile) { places.back() }
                     GoalsKey -> GoalsPage(shelf, goals, { places.open(BookKey(it)) }) { places.back() }
                     NumbersKey -> NumbersPage(numbers, shelf, NumbersDoors(places::open, { places.open(BookKey(it)) }, places::tagged)) { places.back() }
                     is NumbersBooksKey -> NumbersBooksPage(opened, numbers, shelf, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }

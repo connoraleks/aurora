@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.Profile
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.PillButton
@@ -56,6 +57,13 @@ class YouModel(private val backend: Backend, private val copies: SavedCopies, pr
                 // What it was last time stays.
             }
         }
+    }
+
+    /** You changed them here. */
+    fun saw(profile: Profile) {
+        val fresh = now.value?.copy(displayName = profile.displayName, username = profile.username) ?: return
+        now.value = fresh
+        viewModelScope.launch { copies.write(userId, COPY, Me.serializer(), fresh) }
     }
 
     private companion object {

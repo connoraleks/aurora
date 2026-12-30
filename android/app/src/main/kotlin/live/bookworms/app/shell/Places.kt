@@ -128,6 +128,11 @@ data class NumbersBooksKey(val scope: String, val chart: NumbersChart, val key: 
 @SerialName("settings")
 data object SettingsKey : OpenedPage
 
+/** Your favorite genres, from your settings. */
+@Serializable
+@SerialName("genres")
+data object GenresKey : OpenedPage
+
 /** The vote on what you read next. */
 @Serializable
 @SerialName("pick")
