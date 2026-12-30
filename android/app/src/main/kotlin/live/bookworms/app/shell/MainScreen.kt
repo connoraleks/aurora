@@ -194,7 +194,10 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                 }
             }) { opened ->
                 when (opened) {
-                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, adding, timer, places::open, back = { places.back() }, leave = { places.leave(opened.bookId) }) { like ->
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId) }, actions, adding, timer, tags, places::open, openTag = {
+                        library.openTag(it)
+                        places.tagged()
+                    }, back = { places.back() }, leave = { places.leave(opened.bookId) }) { like ->
                         MoreLikeThis(viewModel(key = "alike") { MoreLikeModel(backend, parts, like) }, suggested)
                     }
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }

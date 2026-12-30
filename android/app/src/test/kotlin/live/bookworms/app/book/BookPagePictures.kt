@@ -106,6 +106,16 @@ class BookPagePictures {
         }
     }
 
+    @Test fun `with your tags, open to change them`() {
+        have("reading", 41.8) { it.copy(startedOn = "2026-12-20") }
+        service.tags = mapOf("c1" to listOf("borrowed from Mom", "comfort read", "beach"), "c2" to listOf("book club", "beach"), "c3" to listOf("signed", "to reread one winter day"))
+        draw("book-tags", "About this book") {
+            onNode(hasText("Tags")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+            onNode(hasText("Add tag")).performScrollTo()
+        }
+    }
+
     @Test fun `a comic issue on your list, with a long name`() {
         have("want_to_read", 0.0, "The Unlikely Captain Meridian and the Clockwork Parliament of Birds #12") { it.copy(book = it.book.copy(comicKind = Comics.ISSUE)) }
         service.details = BookDetails(publishedYear = 2013)

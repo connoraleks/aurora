@@ -63,6 +63,7 @@ import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.TagStore
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.ChaptersKey
@@ -118,8 +119,9 @@ class BookPageTest {
         val actions = BookActions(service, shelf, notes, timed = timer::logged) { "2026-12-29" }
         val adding = Adding(service, shelf, actions) { "2026-12-29" }
         val model = BookModel(service, shelf, bookId)
+        val tags = TagStore(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, opened::add, back = { left++ }, leave = { left++ }) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, tags, opened::add, {}, back = { left++ }, leave = { left++ }) } }
         }
         appears(waitFor)
     }

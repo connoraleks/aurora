@@ -210,4 +210,15 @@ class PlacesTest {
         val saved = places.save().apply { putString("tab", "Clubs") }
         assertEquals(Home, Places.of(saved).apply { restore("ana") }.tab)
     }
+
+    @Test fun `to your books with a tag, from wherever it's tapped`() {
+        val places = Places()
+        places.select(Tab.Library)
+        places.turn(true)
+        places.open(BookKey("a"))
+        places.tagged()
+        assertEquals(Tab.Library, places.tab)
+        assertEquals("its first page", 1, places.stack(Tab.Library).size)
+        assertFalse("your own books", places.discovering)
+    }
 }

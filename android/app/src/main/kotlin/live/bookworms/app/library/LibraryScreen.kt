@@ -78,6 +78,13 @@ fun LibraryScreen(
     val loads by model.loads.collectAsStateWithLifecycle()
     val by = view?.arrangement?.by
     LaunchedEffect(loads, by) { library.findMissing() }
+    // A tag from a book's page shows its books from the first on, wherever you were here.
+    val tag = view?.tag
+    var stood by rememberSaveable { mutableStateOf(tag) }
+    LaunchedEffect(tag) {
+        if (tag != null && tag != stood) grid.scrollToItem(0)
+        if (view != null) stood = tag
+    }
     LaunchedEffect(loads > 0, by) { library.findGenres() }
 
     BooksPage(model) { state, trying, again ->

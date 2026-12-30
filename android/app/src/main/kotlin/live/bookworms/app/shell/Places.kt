@@ -166,6 +166,12 @@ class Places {
         discovering = true
     }
 
+    /** To the Library, at your own books, which the tag you tapped narrows. */
+    fun tagged() {
+        discover()
+        discovering = false
+    }
+
     /** A book left your library, and its pages go wherever they're open. */
     fun leave(bookId: String) = Tab.entries.forEach { tab -> stack(tab).removeAll { it is OpenedPage && it.bookId == bookId } }
 
