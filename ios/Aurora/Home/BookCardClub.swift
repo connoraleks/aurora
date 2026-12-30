@@ -86,6 +86,13 @@ struct BookCardClubView: View {
         }
         .buttonStyle(.plain)
         .padding(.vertical, -reach)
+        // A button reads out its words but leaves out a drawn line, so it says who is where itself.
+        .accessibilityLabel(spoken)
         .accessibilityHint("Opens the club")
+    }
+
+    private var spoken: String {
+        guard hasFaces else { return club.line }
+        return RaceRow.spoken(rows, me: club.me) { BookRaceLine.name($0, faces: club.faces, me: club.me) } + ". " + club.line
     }
 }

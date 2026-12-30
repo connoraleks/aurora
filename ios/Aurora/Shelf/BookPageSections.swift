@@ -687,7 +687,8 @@ struct BookRaceLine: View {
             .overlay(Circle().strokeBorder(id == me ? Theme.accent : Theme.lineStrong, lineWidth: id == me ? 2 : 1))
     }
 
-    private func name(_ id: UUID) -> String { id == me ? "You" : (faces[id]?.name ?? "A clubmate") }
+    private func name(_ id: UUID) -> String { Self.name(id, faces: faces, me: me) }
+    static func name(_ id: UUID, faces: [UUID: Face], me: UUID?) -> String { id == me ? "You" : (faces[id]?.name ?? "A clubmate") }
     private func firstName(_ id: UUID) -> String { faces[id].map { Words.firstName($0.name) } ?? "Someone" }
 }
 
