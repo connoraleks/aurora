@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,17 +36,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.library.label
+import live.bookworms.rules.Keepsake
 import live.bookworms.rules.Mode
 import live.bookworms.rules.ShelfBack
 import live.bookworms.rules.ShelfEdge
@@ -56,9 +60,9 @@ import live.bookworms.rules.ShelfStyle
 private val Between = 8.dp
 private val Inside = 6.dp
 
-/** One of a few drawn choices, with its name under it. The picked one has the heavier outline. */
+/** One of a few drawn choices, with its name under it, and what there is to say [about] it. The picked one has the heavier outline. */
 @Composable
-fun OutlinedChoice(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, drawing: @Composable () -> Unit) {
+fun OutlinedChoice(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, about: String? = null, drawing: @Composable () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
@@ -74,19 +78,22 @@ fun OutlinedChoice(label: String, picked: Boolean, onClick: () -> Unit, modifier
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.clearAndSetSemantics {}) { drawing() }
-        Spacer(Modifier.weight(1f).heightIn(min = 6.dp))
-        Text(label, color = if (picked) colors.ink else colors.inkMuted, textAlign = TextAlign.Center, style = Theme.footnote)
+        // Names alone stand at the foot of a row, and those with more to say start beside each other.
+        Spacer(if (about == null) Modifier.weight(1f).heightIn(min = 6.dp) else Modifier.height(6.dp))
+        Text(label, color = if (picked || about != null) colors.ink else colors.inkMuted, textAlign = TextAlign.Center, style = if (about == null) Theme.footnote else Theme.callout.copy(fontWeight = FontWeight.Medium))
+        if (about != null) Text(about, Modifier.padding(top = 2.dp), color = colors.inkMuted, textAlign = TextAlign.Center, style = Theme.footnote)
     }
 }
 
-/** A few of them in rows of [across], those of a row as tall as each other. */
+/** A few of them in rows of [across], those of a row as tall as each other. [under] is what there is to say below a row. */
 @Composable
-fun <T> Choices(name: String, all: List<T>, across: Int, choice: @Composable (T, Modifier) -> Unit) = Column(Modifier.semantics { contentDescription = name }.selectableGroup(), Arrangement.spacedBy(Between)) {
+fun <T> Choices(name: String, all: List<T>, across: Int, under: @Composable (List<T>) -> Unit = {}, choice: @Composable (T, Modifier) -> Unit) = Column(Modifier.semantics { contentDescription = name }.selectableGroup(), Arrangement.spacedBy(Between)) {
     for (row in all.chunked(across)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(Between)) {
             for (one in row) choice(one, Modifier.weight(1f).fillMaxHeight())
             repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
         }
+        under(row)
     }
 }
 
@@ -102,7 +109,7 @@ fun ShelfStyles(now: ShelfStyle, across: Int, enabled: Boolean = true, pick: (Sh
 }
 
 /**
- * A piece of shelf with three books on it (ShelfSample on the iPhone), as [look] builds it. With a
+ * A piece of shelf with three books and [look]'s keepsakes on it (ShelfSample on the iPhone), as [look] builds it. With a
  * [label] the board is tall, else thin. [start]: they stand at its beginning, for one as wide as the page.
  * [things] can stand there instead.
  */
@@ -121,18 +128,31 @@ fun ShelfSample(look: ShelfLook, modifier: Modifier = Modifier, label: ShelfLabe
         },
         horizontalAlignment = side,
     ) {
-        if (things != null) things() else ThreeBooks(back, Modifier.padding(top = if (start) 14.dp else 6.dp, start = if (start) ShelfFace.Past else 0.dp))
+        if (things != null) things() else Row(Modifier.padding(top = if (start) 14.dp else 6.dp, start = if (start) ShelfFace.Past else 0.dp), Arrangement.spacedBy(6.dp), Alignment.Bottom) {
+            ThreeBooks(back)
+            for (keepsake in look.keepsakes) SmallKeepsake(keepsake, back, shadow = face == null, Modifier.weight(1f, fill = false))
+        }
         if (face != null && label != null) EdgeLabel(label, face, Modifier.padding(horizontal = ShelfFace.Past).widthIn(max = 116.dp * face.text)) else Spacer(Modifier.height(tall))
     }
 }
 
 /** Three spines, to show a board with something on it. */
 @Composable
-private fun ThreeBooks(back: BackPaint?, modifier: Modifier) {
-    val haze = back?.takeIf { it.kind == BackPaint.Kind.Haze }?.haze
+private fun ThreeBooks(back: BackPaint?) {
+    val haze = back?.soft
     val colors = Theme.colors
     val all = listOf(DpSize(9.dp, 32.dp) to if (back == null) colors.inkMuted else shelfInk(0.88f), DpSize(11.dp, 40.dp) to colors.accent, DpSize(9.dp, 28.dp) to if (back == null) colors.inkFaint else shelfInk(0.6f))
-    Row(modifier.drawBehind { if (haze != null) soft(ShelfShade.of(DpSize(35.dp, 40.dp)), size.toRect().inflate(ShelfShade.Spread.toPx()), haze.alpha, haze.copy(alpha = 1f)) }, Arrangement.spacedBy(3.dp), Alignment.Bottom) {
+    Row(Modifier.drawBehind { if (haze != null) soft(ShelfShade.of(DpSize(35.dp, 40.dp)), size.toRect().inflate(ShelfShade.Spread.toPx()), haze.alpha, haze.copy(alpha = 1f)) }, Arrangement.spacedBy(3.dp), Alignment.Bottom) {
         for ((size, color) in all) Box(Modifier.size(size).background(color, RoundedCornerShape(2.dp)))
     }
 }
+
+/** One that stands beside them, narrower when there are many. */
+@Composable
+private fun SmallKeepsake(keepsake: Keepsake, back: BackPaint?, shadow: Boolean, modifier: Modifier) {
+    val haze = back?.soft
+    KeepsakeFace(keepsake, modifier.widthIn(max = 34.dp).aspectRatio(2 / 3f).drawBehind { if (haze != null) soft(KeepsakeShade.of(keepsake, size.width.toDp()), size.toRect(), haze.alpha, haze.copy(alpha = 1f)) }, shadow)
+}
+
+/** The color of what's soft around each thing, when that's what is behind them. */
+private val BackPaint.soft: Color? get() = haze.takeIf { kind == BackPaint.Kind.Haze }

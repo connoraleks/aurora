@@ -143,4 +143,22 @@ class ShelfPictures {
     @Test fun `where a keepsake can go`() = close("card-move", ShelfStyle.White) { tap(named("Move to")); onNode(named("Bookcase look")).performScrollTo() }
     @Test fun `a keepsake's menu`() = close("menu", act = SemanticsActions.OnLongClick)
     @Test fun `keepsakes from right to left`() = keeps("mirrored", ShelfStyle.White, layout = Layout.Spines, mirrored = true)
+
+    // Setting them out in Bookcase look
+
+    private fun set(name: String, look: ShelfLook, theme: PageTheme? = null, then: ComposeUiTest.() -> Unit) {
+        service.earned = look.keepsakes + Keepsake.Inkwell
+        draw("keepsakes-$name", look, theme = theme) {
+            build()
+            waitUntil(null, 5_000) { waitForIdle(); onAllNodes(named("Inkwell, Critic stamp")).fetchSemanticsNodes().isNotEmpty() }
+            then()
+        }
+    }
+
+    @Test fun `the bookcase's look with keepsakes`() = set("build", ShelfLook(ShelfStyle.Oak, keepsakes = out)) {}
+    @Test fun `setting keepsakes out`() = set("choose", ShelfLook(ShelfStyle.Oak, keepsakes = listOf(Keepsake.Plant, Keepsake.Cat, Keepsake.BookendLeft))) {
+        tap(named("Globe, Not yet: finish books in 5 different genres"))
+        onNode(hasContentDescription("Hourglass", substring = true)).performScrollTo()
+    }
+    @Test fun `keepsakes in a look without a style`() = set("build-plain", ShelfLook(keepsakes = listOf(Keepsake.Plant, Keepsake.Trophy)), PageTheme(backdrop = "custom", backdropColor = "#7fb5a0")) {}
 }

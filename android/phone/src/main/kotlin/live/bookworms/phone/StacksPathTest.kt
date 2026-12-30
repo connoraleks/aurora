@@ -3,13 +3,14 @@ package live.bookworms.phone
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import java.util.regex.Pattern
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Stacks: one made of three books, opened, named, a book out and back in, and taken apart. Then every series as one, and the books as spines. */
+/** Stacks: one made of three books, opened, named, a book out and back in, and taken apart. Then every series as one, and the books as spines on oak, with a keepsake among them. */
 @RunWith(AndroidJUnit4::class)
 class StacksPathTest : PhoneTest() {
     private val reader = reader("stacking")
@@ -76,20 +77,30 @@ class StacksPathTest : PhoneTest() {
         phone.sees(book("Harbor Lights"))
         phone.doesNotSee(series)
 
-        // Spine-out on oak, also the next time.
+        // Spine-out on oak with the plant beside them, also the next time.
         val cover = phone.wide(book("Harbor Lights"))
         phone.tap(By.desc("Filter and view"))
         phone.tap("Spines")
         phone.tap("Oak")
-        phone.until("the shelves' style isn't kept") { shelfStyle() == "oak" }
-        phone.tap(By.desc("Close"))
+        phone.until("the shelves' style isn't kept") { settings("bookcase_shelf") == "oak" }
+        phone.tap("Bookcase look")
+        phone.tap(By.desc("Plant, On a roll stamp"))
+        phone.sees(By.desc("Plant, On a roll stamp, Number 1 on the shelf"))
+        phone.tap("Save")
+        phone.tap(plant)
+        phone.sees("Earned by: read 7 days in a row")
+        phone.tap("Move to")
+        phone.tap(By.text("Want to read").hasAncestor(By.checkable(true)))
+        phone.until("where the plant stands isn't kept") { settings("bookcase_keepsake_spots->plant->>section") == "want_to_read" }
+        assertEquals("""["plant"]""", settings("bookcase_keepsakes"))
         val asSpine = { phone.wide(book("Harbor Lights")) < cover / 2 }
         phone.until("the books don't stand spine-out", done = asSpine)
         phone.closeInBackground()
         phone.open()
         phone.sees(By.desc("Filter and view"))
         phone.until("the books don't stand spine-out after the app was closed", done = asSpine)
-        phone.tap(By.desc("Filter and view"))
+        phone.reaches(plant)
+        phone.tap(By.desc("Filter and view"), Direction.UP)
         phone.sees(By.selected(true).hasDescendant(By.text("Oak")))
         phone.tap(By.desc("Close"))
         phone.tap(book("Harbor Lights"))
@@ -104,9 +115,11 @@ class StacksPathTest : PhoneTest() {
 
     private fun book(title: String): BySelector = By.descStartsWith("$title by ")
 
+    private val plant = By.desc("Plant, a keepsake from the On a roll stamp")
+
     /** What the service has of their bookcase. */
-    private fun shelfStyle(): String? =
-        JSONArray(asks("GET", "rest/v1/user_settings?select=bookcase_shelf&user_id=eq.${reader.id}", reader = reader)).optJSONObject(0)?.optString("bookcase_shelf")
+    private fun settings(what: String): String? =
+        JSONArray(asks("GET", "rest/v1/user_settings?select=it:${what.replace(">", "%3E")}&user_id=eq.${reader.id}", reader = reader)).optJSONObject(0)?.optString("it")
 
     /** What the service has: each stack's name, and how many books are in it. */
     private fun stacks(): List<Pair<String, Int>> =

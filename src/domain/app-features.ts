@@ -108,7 +108,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "stack-series", name: "Stack every series by itself", android: true },
     { id: "series-shelf", name: "See a series in reading order, with the books you don't have yet", android: true },
     { id: "bookcase-look", name: "Pick your shelves' style, back and edge", android: true },
-    { id: "keepsakes", name: "Set out keepsakes you've earned on your shelves, and move them" },
+    { id: "keepsakes", name: "Set out keepsakes you've earned on your shelves, and move them", android: true },
     { id: "library-select", name: "Select several books and change them together: shelf, status or format", android: true },
     { id: "library-undo", name: "Undo a move or a change you just made", android: true },
     { id: "book-menu", name: "Hold a book for its menu: log, move, stack, share or remove it", android: true },
