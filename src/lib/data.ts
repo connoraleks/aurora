@@ -1605,7 +1605,7 @@ export async function getOperatorReports(): Promise<OperatorReport[] | null> {
 export interface OperatorFeedback {
   id: string;
   body: string;
-  platform: "web" | "ios";
+  platform: "web" | "ios" | "android";
   screen: string | null;
   app_version: string | null;
   device: string | null;

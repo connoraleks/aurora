@@ -211,7 +211,7 @@ export interface NotificationData {
   reason?: string;
   subject_type?: string;
   /** feedback: where it was sent from. */
-  platform?: "web" | "ios";
+  platform?: "web" | "ios" | "android";
   source?: "app" | "testflight";
   /** Duels: what decides it, how long, and how it ended for the person being told. */
   metric?: string;
@@ -597,7 +597,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
             ? `${count} new feedback notes`
             : d.source === "testflight"
               ? "New TestFlight feedback"
-              : `New feedback from the ${d.platform === "web" ? "website" : "iPhone app"}`,
+              : `New feedback from the ${d.platform === "web" ? "website" : d.platform === "android" ? "Android app" : "iPhone app"}`,
         body: count <= 1 && d.snippet ? `“${d.snippet}”` : "Read them in the inbox.",
         href: "/reports#feedback",
       };

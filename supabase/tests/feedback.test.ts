@@ -43,6 +43,12 @@ describe("in-app feedback", () => {
     expect(notes[0].data.count).toBe(2);
   });
 
+  it("takes one from each app, and the website", async () => {
+    await send(reader, "The gear is easy to find", "android");
+    const notes = await db.as(operator, (q) => q<Row>("select * from public.operator_feedback()"));
+    expect(notes.find((n) => n.body === "The gear is easy to find")?.platform).toBe("android");
+  });
+
   it("keeps notes private: readers can't read them back, even their own", async () => {
     await expect(db.as(reader, (q) => q("select * from public.feedback"))).rejects.toThrow();
     await expect(db.as(reader, (q) => q("select * from public.operator_feedback()"))).rejects.toThrow(/operators only/);
@@ -53,7 +59,7 @@ describe("in-app feedback", () => {
       db.as(reader, (q) => q("insert into public.feedback (user_id, body, platform) values ($1, 'hi', 'web')", [other])),
     ).rejects.toThrow();
     await expect(send(reader, "   ")).rejects.toThrow();
-    await expect(db.as(reader, (q) => q("insert into public.feedback (body, platform) values ('hi', 'android')"))).rejects.toThrow();
+    await expect(db.as(reader, (q) => q("insert into public.feedback (body, platform) values ('hi', 'windows')"))).rejects.toThrow();
     // Only the TestFlight copier (service role) sets the source.
     await expect(
       db.as(reader, (q) => q("insert into public.feedback (body, platform, source, external_id) values ('hi', 'ios', 'testflight', 'x')")),
@@ -74,7 +80,7 @@ describe("in-app feedback", () => {
 
   it("shows operators every note with who sent it, and lets them mark it handled", async () => {
     const rows = await db.as(operator, (q) => q<Row>("select * from public.operator_feedback()"));
-    expect(rows.map((r) => r.body).sort()).toEqual(["Love the page curl", "The log button is hard to find"]);
+    expect(rows.map((r) => r.body).sort()).toEqual(["Love the page curl", "The gear is easy to find", "The log button is hard to find"]);
     expect(rows.find((r) => r.body.startsWith("The log"))?.sender_name).toBe("Rae Reader");
 
     const id = rows[0].id;

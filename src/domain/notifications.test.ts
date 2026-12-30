@@ -327,6 +327,8 @@ describe("feedback for the people who run Book Worms", () => {
   it("quotes a single note and counts several", () => {
     const one = describeNotification({ kind: "feedback", club_id: null, subject_id: null, data: { count: 1, platform: "ios", snippet: "Love it" } });
     expect(one).toEqual({ title: "New feedback from the iPhone app", body: "“Love it”", href: "/reports#feedback" });
+    const android = describeNotification({ kind: "feedback", club_id: null, subject_id: null, data: { count: 1, platform: "android" } });
+    expect(android.title).toBe("New feedback from the Android app");
     const many = describeNotification({ kind: "feedback", club_id: null, subject_id: null, data: { count: 4, platform: "web" } });
     expect(many.title).toBe("4 new feedback notes");
   });

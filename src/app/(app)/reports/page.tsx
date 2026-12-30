@@ -142,7 +142,7 @@ function FeedbackList({ notes }: { notes: OperatorFeedback[] }) {
             ? "No notes yet. Readers send them from Settings → Help improve Book Worms."
             : open === 0
               ? "All read."
-              : `${open} new. Notes from Send feedback on the website and the iPhone app.`}
+              : `${open} new. Notes from Send feedback on the website and in the apps.`}
         </p>
       </div>
       <ul className="flex flex-col gap-3">
@@ -151,7 +151,7 @@ function FeedbackList({ notes }: { notes: OperatorFeedback[] }) {
             <Card className={n.handled_at ? "opacity-70" : undefined}>
               <CardBody className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <Badge tone={n.handled_at ? "neutral" : "accent"}>{n.source === "testflight" ? "TestFlight" : n.platform === "ios" ? "iPhone" : "Web"}</Badge>
+                  <Badge tone={n.handled_at ? "neutral" : "accent"}>{n.source === "testflight" ? "TestFlight" : n.platform === "ios" ? "iPhone" : n.platform === "android" ? "Android" : "Web"}</Badge>
                   <span className="text-ink-faint">
                     {n.sender_username ? (
                       <Link href={`/people/${n.sender_username}`} className="font-semibold text-accent">
