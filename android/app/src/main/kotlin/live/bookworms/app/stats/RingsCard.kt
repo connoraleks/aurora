@@ -2,10 +2,12 @@ package live.bookworms.app.stats
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -19,6 +21,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.CardAction
+import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.reaching
@@ -60,6 +64,22 @@ internal fun RingsCard(rings: List<ReadingStats.Ring>, goals: () -> Unit) = Titl
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Rings(rings, colors)
             legend(Modifier.weight(1f))
+        }
+    }
+}
+
+/** The [rings] small, beside what today comes to: "22 of 30 pages today". TalkBack hears all three. */
+@Composable
+internal fun RingsToday(rings: List<ReadingStats.Ring>) {
+    val today = rings.find { it.key == "today" } ?: return
+    val says = rings.joinToString(". ") { "${it.label}: ${it.caption}${if (it.closed) ", done" else ""}" }
+    Row(Modifier.clearAndSetSemantics { contentDescription = says }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Rings(rings, rings.map { ringColor(it.key) }, 24.dp)
+        OnCard {
+            Text(
+                "${today.caption} today", Modifier.background(Theme.card.surface, CircleShape).border(1.dp, Theme.card.line, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
+                color = Theme.colors.ink, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold),
+            )
         }
     }
 }

@@ -94,18 +94,19 @@ fun PickMark(picked: ToggleableState, modifier: Modifier = Modifier) = Box(
 
 /** A plus on a cover's corner that adds the book. */
 @Composable
-fun CoverPlus(says: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = CoverRound(R.drawable.plus, says, onClick, modifier, busy, enabled)
+fun CoverPlus(says: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = CoverRound(R.drawable.plus, says, onClick, modifier, busy, enabled, filled = true)
 
-/** A small round button on a cover's corner. It takes a finger all around it. */
+/** A small round button on a cover's corner. It takes a finger all around it. A [filled] one is what most will want. */
 @Composable
-fun CoverRound(@DrawableRes icon: Int, says: String, onClick: () -> Unit, modifier: Modifier = Modifier, busy: Boolean = false, enabled: Boolean = true) = Box(
+fun CoverRound(@DrawableRes icon: Int, says: String, onClick: () -> Unit, modifier: Modifier = Modifier, busy: Boolean = false, enabled: Boolean = true, filled: Boolean = false) = Box(
     modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick).semantics { contentDescription = says },
     contentAlignment = Alignment.Center,
 ) {
     OnCard {
-        Box(Modifier.size(32.dp).background(Theme.card.surfaceRaised, CircleShape).border(1.dp, Theme.card.lineStrong, CircleShape), contentAlignment = Alignment.Center) {
-            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Theme.colors.ink, strokeWidth = 2.dp)
-            else Icon(painterResource(icon), null, Modifier.size(20.dp), tint = Theme.colors.ink)
+        val ink = if (filled) Theme.colors.primaryInk else Theme.colors.ink
+        Box(Modifier.size(32.dp).then(if (filled) Modifier.background(Theme.colors.primary, CircleShape) else Modifier.background(Theme.card.surfaceRaised, CircleShape).border(1.dp, Theme.card.lineStrong, CircleShape)), contentAlignment = Alignment.Center) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = ink, strokeWidth = 2.dp)
+            else Icon(painterResource(icon), null, Modifier.size(20.dp), tint = ink)
         }
     }
 }

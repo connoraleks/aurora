@@ -410,6 +410,31 @@ class HomeScreenTest {
         assertTrue(card.none { "in 2026" in it })
     }
 
+    private val today = hasContentDescription("Today: 67 of 30 pages, done. This week: 4 of 5 days. Streak: 5 of 7 days")
+
+    @Test fun `under the greeting stands what today comes to`() {
+        withStats()
+        val row = page.onNode(today)
+        row.assertIsDisplayed()
+        page.onNodeWithText("67 of 30 pages today", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(row.place().top >= heading("Good morning, Ana.").place().bottom && row.place().bottom <= opens("Piranesi").place().top)
+    }
+
+    @Test fun `yesterday's pages aren't told as today's`() {
+        service.stats = someStats.copy(today = "2026-12-28")
+        show()
+        appears("This week")
+        page.onNode(today).assertDoesNotExist()
+        page.onNodeWithText("pages today", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun `without rings nothing is said of today`() {
+        service.stats = someStats.copy(rings = emptyList())
+        show()
+        appears("This week")
+        page.onNodeWithText("today", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
     @Test fun `the goal under the week is a button of its own`() {
         withStats()
         opens("23 of 24 books in 2026").assert(hasText("1 to go, 2 days left.") and hasText("See your goals")).performScrollTo().performClick()
