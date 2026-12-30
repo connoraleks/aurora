@@ -26,6 +26,10 @@ struct HomeView: View {
     @State private var logging: ShelfEntry?
     @State private var clubs: [ClubSummary]?
     @State private var clubCards: [UUID: ClubCard] = [:]
+    /// The club that is on the book in Continue reading, for its card.
+    @State private var bookClub: BookCardClub?
+    /// Goes up with every load of the clubs, so the card's club is asked for again too.
+    @State private var socialLoads = 0
     @State private var friendCount: Int?
     /// For "Invite a friend or your club": logged anything yet, and put the card away?
     @State private var invitePrompt: (hasLogged: Bool, done: Bool)?
@@ -100,6 +104,7 @@ struct HomeView: View {
             }
             .task { await shelf.load() }
             .task { await loadSocial() }
+            .task(id: BookClubLoad(bookId: shelf.reading.first?.bookId, loads: socialLoads)) { await loadBookClub() }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { otherAudioPlaying = ListeningNudge.otherAudioPlaying }
             }
@@ -209,6 +214,7 @@ struct HomeView: View {
             // Left as it was on failure (offline, or the columns aren't live yet).
             if let home, home.cached != arrangementCache { arrangementCache = home.cached }
             clubCards = newCards
+            socialLoads += 1
         }
         // A failed load gets one more try, then keeps what was showing (as clubs do). It used
         // to clear the row, so "Almost there" went missing until the next refresh.
@@ -220,6 +226,27 @@ struct HomeView: View {
             me = you
             lastWeekLeague = league
         }
+    }
+
+    private struct BookClubLoad: Equatable { let bookId: UUID?; let loads: Int }
+
+    /// Who in your club is where in the book you're reading. Asked for once both the shelf and the
+    /// clubs are in; its place beside the cover is empty until then, so nothing on the page moves.
+    private func loadBookClub() async {
+        guard let bookId = shelf.reading.first?.bookId, let card = ClubCardCopy.reading(bookId, in: clubCards.values),
+              let club = clubs?.first(where: { $0.id == card.clubId }) else {
+            bookClub = nil
+            return
+        }
+        var fresh = await api.bookCardClub(card, clubName: club.name, myName: shelf.displayName, myPhoto: shelf.avatarUrl)
+        guard !Task.isCancelled else { return }
+        // Places that didn't load (offline) stay as they were.
+        if let old = bookClub, old.clubBookId == fresh?.clubBookId, fresh?.race.isEmpty == true {
+            fresh?.race = old.race
+            fresh?.faces = old.faces
+            fresh?.me = old.me
+        }
+        Motion.run { bookClub = fresh }
     }
 
     /// How last week's friend league ended, on Mondays only (nil on other days or on failure).
@@ -769,6 +796,7 @@ struct HomeView: View {
                     local: localBook(for: current),
                     estimate: shelf.stats?.estimate(for: current.id),
                     today: shelf.stats?.today,
+                    club: bookClub?.bookId == current.bookId ? bookClub : nil,
                     fillsHeight: fillsHeight,
                     isWide: HomeLayout.stackedColumns(width: width)
                 ) { local in
@@ -777,6 +805,8 @@ struct HomeView: View {
                     logging = current
                 } onOpen: {
                     path.append(current)
+                } onClub: { club in
+                    path.append(ClubRoute.club(club))
                 }
             } else if shelf.isLoading {
                 loadingHero
@@ -1125,6 +1155,8 @@ struct ContinueReadingCard: View {
     let local: LocalBook?
     let estimate: ReadingStats.FinishEstimate?
     let today: String?
+    /// Your club, when it is on this book too: its faces and next date go under the chapter.
+    var club: BookCardClub?
     /// In Home's two-column rows the card is as tall as This week: cover and title stay at the
     /// top, the progress line and buttons move to the bottom.
     var fillsHeight = false
@@ -1139,6 +1171,7 @@ struct ContinueReadingCard: View {
     /// Continue and Log buttons keep their own one-tap actions: a Button wins its own taps
     /// over the card's tap gesture.
     var onOpen: () -> Void = {}
+    var onClub: (UUID) -> Void = { _ in }
     @Environment(LibraryStore.self) private var library
     /// At accessibility sizes the author wraps instead of being cut to "Bram St…".
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1161,8 +1194,7 @@ struct ContinueReadingCard: View {
                 // At accessibility sizes the cover goes above the title, which otherwise had a
                 // column so narrow it broke "Dracula" mid-word.
                 AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 18))) {
-                    // Beside This week, the size that makes both cards the same height.
-                    cover(width: fillsHeight ? HomeLayout.pairedCoverWidth : 96)
+                    cover(width: coverWidth)
                     titleBlock
                 }
                 // Whatever This week still has over goes above the percent.
@@ -1223,7 +1255,32 @@ struct ContinueReadingCard: View {
         )
     }
 
-    private var titleBlock: some View {
+    /// Beside This week, the size that makes both cards the same height.
+    private var coverWidth: CGFloat { fillsHeight ? HomeLayout.pairedCoverWidth : 96 }
+
+    /// What goes under the chapter: your club, or more about the book.
+    private enum Extras { case all, oneLine, none }
+
+    /// The title and, in the space it leaves beside the cover, as much of the rest as fits: a long
+    /// title keeps the card the height it was. Where the title isn't beside the cover, all of it.
+    @ViewBuilder private var titleBlock: some View {
+        if typeSize.isAccessibilitySize || isColumn {
+            titleLines(.all)
+        } else {
+            titleLines(.none)
+                .hidden()
+                .frame(maxWidth: .infinity, minHeight: coverWidth * 1.5, alignment: .topLeading)
+                .overlay(alignment: .topLeading) {
+                    ViewThatFits(in: .vertical) {
+                        titleLines(.all)
+                        titleLines(.oneLine)
+                        titleLines(.none)
+                    }
+                }
+        }
+    }
+
+    private func titleLines(_ extras: Extras) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Overline("Continue reading", color: Theme.accent)
             Text(entry.book.title)
@@ -1234,10 +1291,31 @@ struct ContinueReadingCard: View {
             if let chapter = local?.chapter {
                 Text(chapter).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
             } else {
-                Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                author.font(.subheadline)
+            }
+            if extras != .none {
+                if let club {
+                    BookCardClubView(club: club, myPercent: entry.progressPercent, showsFaces: extras == .all) { onClub(club.clubId) }
+                } else if let local, local.chapter != nil {
+                    aboutTheBook(local, all: extras == .all)
+                }
             }
         }
+    }
+
+    private var author: some View {
+        Text(entry.book.authors.joined(separator: ", ")).foregroundStyle(Theme.inkMuted)
+            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+    }
+
+    /// With no club on the book: who wrote it (the line above is the chapter) and what is left of the chapter.
+    @ViewBuilder private func aboutTheBook(_ local: LocalBook, all: Bool) -> some View {
+        let left = ReaderPagesLeft.inChapter(of: local)
+        VStack(alignment: .leading, spacing: 4) {
+            if all || left == nil { author }
+            if let left { Text(left).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
+        }
+        .font(.footnote)
     }
 
     private var progress: some View {

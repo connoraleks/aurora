@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
 import { ProgressBar } from "@/components/ui/progress";
+import { ClubOnBook } from "@/components/continue-reading-club";
 import { Leaderboard, RaceLine, type RacePerson } from "@/components/race-line";
 import { PresenceAvatar } from "@/components/reading-now";
 import { AddQuote, QuoteItem, type QuoteBook } from "@/components/quotes";
@@ -186,6 +187,8 @@ export default function DesignPage() {
             <RaceLine rows={SAMPLE_RACE} people={SAMPLE_PEOPLE} viewerId="me" readingIds={new Set(["kit"])} />
             <RaceLine rows={SAMPLE_CLOSE_RACE} people={SAMPLE_PEOPLE} viewerId="me" readingIds={new Set()} filled />
             <RaceLine rows={SAMPLE_BIG_RACE} people={SAMPLE_PEOPLE} viewerId="me" readingIds={new Set()} filled />
+            {/* On Home's Continue reading card. */}
+            <ClubOnBook clubId="sample" line="Your club meets Sun, Jan 10" race={SAMPLE_RACE} people={SAMPLE_PEOPLE} viewerId="me" />
             <Leaderboard rows={SAMPLE_BOARD} people={SAMPLE_PEOPLE} viewerId="me" />
           </CardBody>
         </Card>

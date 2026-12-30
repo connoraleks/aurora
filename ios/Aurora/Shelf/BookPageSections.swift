@@ -661,11 +661,13 @@ struct BookRaceLine: View {
     let rows: [RaceRow]
     let faces: [UUID: Face]
     let me: UUID?
+    /// "Priya passed you this week." under the line. Off on Home's book card, which has no room.
+    var showsPassed = true
 
     private let photo: CGFloat = 26
 
     var body: some View {
-        let passed = RaceRow.passedYou(rows, me: me)
+        let passed = showsPassed ? RaceRow.passedYou(rows, me: me) : []
         VStack(alignment: .leading, spacing: 8) {
             RaceTrack(rows: rows, me: me, photo: photo, name: { name($0) }) { face($0) }
                 .frame(height: photo + 4)

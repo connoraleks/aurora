@@ -289,10 +289,12 @@ final class ReaderModel {
         let json = PositionCodec.encode(position)
         let percent = percent
         let chapter = chapter
+        let chapterPagesLeft = chapterPagesLeft
         library.update(bookId) {
             $0.lastLocatorJSON = json
             $0.percent = percent
             $0.chapter = chapter
+            $0.chapterPagesLeft = chapterPagesLeft
             if moved { $0.placeMoved(now: now) }
         }
         if moved { PlaceSync.shared.changed() }
