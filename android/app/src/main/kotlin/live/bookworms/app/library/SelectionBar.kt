@@ -75,7 +75,7 @@ internal fun rememberSeveral(account: ViewModelStoreOwner, picking: Boolean, not
  * be done with all of them (SelectionBar on the iPhone). When that worked, the picking is over.
  */
 @Composable
-internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, mine: MyShelves, actions: BookActions, saving: Several, modifier: Modifier = Modifier) = OnCard {
+internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: BookActions, saving: Several, modifier: Modifier = Modifier) = OnCard {
     val view by library.view.collectAsStateWithLifecycle()
     val books by shelf.books.collectAsStateWithLifecycle()
     val picked = view?.picked.orEmpty()
@@ -102,6 +102,11 @@ internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, mine: MyShel
     }
     val ready = rows.isNotEmpty() && !saving.busy
     fun move(status: String, says: String = Bookcase.title(status)) = Choice(says) { saving.run { actions.moveAll(rows, status) } }
+    fun stack() {
+        // What can't be one stack stays picked.
+        stacks.refuses(rows)?.let { return actions.notes.show(it) }
+        saving.run { stacks.stack(rows) }
+    }
     fun format(format: Format?, first: Boolean) = Choice(format?.label ?: "Not set", apart = format == null, under = "Format".takeIf { first }) { saving.run { actions.setFormats(rows, format) } }
 
     val many = @Composable { room: Modifier ->
@@ -134,7 +139,9 @@ internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, mine: MyShel
             }
             Box {
                 BarButton(R.drawable.more, "More for these books", ready) { opened = Opened.More }
-                ChoiceMenu(opened == Opened.More, { opened = null }, (Format.entries + null).mapIndexed { i, it -> format(it, i == 0) })
+                val alone = rows.size < 2
+                val together = Choice("Stack", R.drawable.stack, note = "Pick two or more books first".takeIf { alone }, enabled = !alone, pick = ::stack)
+                ChoiceMenu(opened == Opened.More, { opened = null }, listOf(together) + (Format.entries + null).mapIndexed { i, it -> format(it, i == 0) })
             }
             BarButton(R.drawable.remove, "Remove from library", ready) { asks = true }
         }

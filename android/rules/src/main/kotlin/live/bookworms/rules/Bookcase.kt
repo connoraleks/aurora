@@ -21,6 +21,10 @@ data class ShelfBook(
     val comicKind: String? = null,
     /** The genre it stands under ([Genres.of]). */
     val genre: String? = null,
+    /** The stack of yours it's in. */
+    val stackId: String? = null,
+    /** Your own place for it there. 0 is not placed. */
+    val stackPlace: Int = 0,
 )
 
 /** Comics are single issues, collected editions, graphic novels and manga. */

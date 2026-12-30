@@ -23,6 +23,8 @@ import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.Bookcase
+import live.bookworms.rules.Series
+import live.bookworms.rules.ShelfBook
 
 /** Why the books on the page are from last time. */
 enum class Old { Offline, Failed }
@@ -87,6 +89,11 @@ class ShelfModel(
     /** Counts the changes taken back, so an open page asks again for what else went back with them. */
     val undone: StateFlow<Int> = back.asStateFlow()
 
+    private val ended = HashSet<String>()
+
+    /** Whether it's a change made here that ended this stack, not one made elsewhere. */
+    fun endedHere(stackId: String): Boolean = stackId in ended
+
     private val lists = MutableStateFlow<Map<String, Int>>(emptyMap())
 
     /** Counts the changes made here to a book's chapters, for whoever shows them. It starts with what it stands at. */
@@ -140,7 +147,7 @@ class ShelfModel(
             // An empty copy could be long out of date, so that one waits for the answer.
             copies.read(userId, COPY, all)?.takeIf { it.isNotEmpty() }?.let {
                 rows = it
-                draw()
+                draw(here = false)
             }
         }
         // Slower, and your books don't wait for them. What can't be asked stays as it was.
@@ -162,13 +169,13 @@ class ShelfModel(
             } else {
                 old = if (error.isOffline) Old.Offline else Old.Failed
             }
-            return@coroutineScope draw()
+            return@coroutineScope draw(here = false)
         }
         loadedAt = clock()
         old = null
         failed = null
         rows = fresh
-        draw()
+        draw(here = false)
         came.value++
         keepCopy().join()
     }
@@ -252,15 +259,24 @@ class ShelfModel(
         if (asking?.isActive == true) viewModelScope.launch { load(force = true) }
     }
 
-    /** What the database said, as the page shows it: with every change that has no answer yet. */
-    private fun draw() {
-        val books = rows?.map { row -> waiting.fold(row) { it, shown -> if (row.id in shown.ids) shown.change(it) else it } }
+    /** What the database said, as the page shows it: with every change that has no answer yet. [here] is false when it only said something new. */
+    private fun draw(here: Boolean = true) {
+        val books = rows?.map { row -> waiting.fold(row) { it, shown -> if (row.id in shown.ids) shown.change(it) else it } }?.let(::apart)
+        val stacks = books.orEmpty().mapNotNullTo(HashSet()) { it.stackId }
+        if (here) mine.value.orEmpty().mapNotNullTo(ended) { it.stackId }
+        ended -= stacks
         mine.value = books
         now.value = when {
             books == null -> failed ?: ShelfState.Loading
             books.isEmpty() -> ShelfState.Empty
             else -> ShelfState.Books(old)
         }
+    }
+
+    /** A stack left with one book comes apart. */
+    private fun apart(books: List<ShelfRow>): List<ShelfRow> {
+        val sizes = books.mapNotNull { it.stackId }.groupingBy { it }.eachCount()
+        return if (1 !in sizes.values) books else books.map { if (sizes[it.stackId] == 1) it.copy(stackId = null, stackPlace = 0) else it }
     }
 
     private fun keepCopy(): Job {
@@ -278,6 +294,9 @@ class ShelfModel(
         val ids = SetSerializer(String.serializer())
     }
 }
+
+/** As the Library's shelves sort them. Which series a title names takes the whole library to tell. */
+fun List<ShelfRow>.shelfBooks(): List<ShelfBook> = Series.byTitle(associate { it.id to it.seriesSource() }).let { named -> map { it.shelfBook(named[it.id]) } }
 
 /** What you're reading, the book you were last in first: Home's main book. */
 fun List<ShelfRow>.reading(): List<ShelfRow> = Bookcase.byRecentActivity(filter { it.status == "reading" }, { it.lastActiveAt }, { it.updatedAt })

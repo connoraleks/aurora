@@ -29,6 +29,7 @@ import live.bookworms.app.design.PickChip
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.Segments
 import live.bookworms.app.design.SheetAction
+import live.bookworms.app.design.SwitchRow
 import live.bookworms.app.design.Theme
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.Bookcase
@@ -74,9 +75,10 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, close: () -> 
                 } else {
                     Group("Sort by", beside) { for (order in orders) PickChip(order.label, order == now.arrangement.order, { model.sort(order) }) }
                 }
+                if (shelf == null || now.picked == null) RowDivider()
+                if (shelf == null) SwitchRow("Stack series", "Each series shows as one stack", now.arrangement.stackSeries, model::stackSeries)
                 if (now.picked == null) {
-                    RowDivider()
-                    ActionRow(R.drawable.select, "Select books", "Move or remove several at once") {
+                    ActionRow(R.drawable.select, "Select books", "Move, shelve or stack several at once") {
                         close()
                         model.select()
                     }

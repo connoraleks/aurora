@@ -42,8 +42,10 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import live.bookworms.app.R
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.Chevron
 import live.bookworms.app.design.OnCard
@@ -51,41 +53,76 @@ import live.bookworms.app.design.PickMark
 import live.bookworms.app.design.ProgressLine
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.Stars
+import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.search.CatalogMoves
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.Days
 import live.bookworms.rules.Percent
 import live.bookworms.rules.SecondLine
+import live.bookworms.rules.StackRef
 import live.bookworms.rules.Words
 
-/** Every shelf with its books, as covers or as a list. Only what's on the screen is laid out. While you're picking books a tap [pick]s one. */
-internal fun LazyGridScope.shelves(now: LibraryView, fold: (key: String) -> Unit, moves: CatalogMoves, pick: (shelfId: String) -> Unit, open: (bookId: String) -> Unit) {
-    val picking = now.picked != null
-    val picked = { standing: Standing -> now.picked?.let { standing.row.id in it } }
-    val tap = { standing: Standing -> if (picking) pick(standing.row.id) else open(standing.row.bookId) }
-    for (shelf in now.sections) {
-        // An open one has its name over all of it.
-        if (now.shelf == null) item("shelf ${shelf.key}", { GridItemSpan(maxLineSpan) }, "shelf") { ShelfName(shelf, if (now.folds) ({ fold(shelf.key) }) else null) }
+/** Where a tap on a shelf leads. */
+internal class ShelfDoors(val open: (bookId: String) -> Unit, val stack: (StackRef) -> Unit = {}, /** One while you're picking. */ val pick: (shelfIds: Set<String>) -> Unit = {}, val fold: (key: String) -> Unit = {})
+
+/** Every shelf with its books, as covers or as a list. Only what's on the screen is laid out. */
+internal fun LazyGridScope.shelves(now: LibraryView, moves: CatalogMoves, doors: ShelfDoors) =
+    // An open one has its name over all of it.
+    shelves(now.sections, now.layout, moves, doors, now.picked, named = now.shelf == null, folds = now.folds)
+
+/** While some are [picked], or none yet, a tap on a book picks it, and one on a stack all that's in it. */
+internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, moves: CatalogMoves, doors: ShelfDoors, picked: Set<String>? = null, named: Boolean = true, folds: Boolean = false) {
+    val picking = picked != null
+    val tap = { standing: Standing -> if (picking) doors.pick(setOf(standing.row.id)) else doors.open(standing.row.bookId) }
+    val enter = { stack: StackView -> if (picking) doors.pick(stack.ids) else doors.stack(stack.ref) }
+    for (shelf in sections) {
+        if (named) item("shelf ${shelf.key}", { GridItemSpan(maxLineSpan) }, "shelf") { ShelfName(shelf, if (folds) ({ doors.fold(shelf.key) }) else null) }
         if (shelf.folded) continue
         // A book can stand on more than one shelf.
-        val key = { standing: Standing -> "${shelf.key} ${standing.row.id}" }
-        when (now.layout) {
+        val key = { placed: Placed -> "${shelf.key} ${placed.key}" }
+        when (layout) {
             Layout.Covers -> {
-                items(shelf.books, key, contentType = { "book" }) { Tile(it, picked(it)) { tap(it) } }
+                items(shelf.on, key, contentType = { if (it is Placed.One) "book" else "stack" }) {
+                    when (it) {
+                        is Placed.One -> Tile(it.standing, picked?.contains(it.standing.row.id)) { tap(it.standing) }
+                        is Placed.Stacked -> StackTile(it.stack, picked?.let(it.stack::picked)) { enter(it.stack) }
+                    }
+                }
                 items(shelf.missing, { "${shelf.key} missing ${it.id}" }, contentType = { "missing" }) { MissingTile(it, moves, enabled = !picking) }
             }
             Layout.List -> {
-                val last = shelf.books.size + shelf.missing.size - 1
-                itemsIndexed(shelf.books, { _, it -> key(it) }, { _, _ -> GridItemSpan(maxLineSpan) }, { _, _ -> "row" }) { i, it ->
-                    ListPart(i == 0, i == last) { Line(it, picked(it)) { tap(it) } }
+                val last = shelf.on.size + shelf.missing.size - 1
+                itemsIndexed(shelf.on, { _, it -> key(it) }, { _, _ -> GridItemSpan(maxLineSpan) }, { _, it -> if (it is Placed.One) "row" else "stack row" }) { i, it ->
+                    ListPart(i == 0, i == last) {
+                        when (it) {
+                            is Placed.One -> Line(it.standing, picked?.contains(it.standing.row.id)) { tap(it.standing) }
+                            is Placed.Stacked -> StackLine(it.stack, picked?.let(it.stack::picked)) { enter(it.stack) }
+                        }
+                    }
                 }
                 itemsIndexed(shelf.missing, { _, it -> "${shelf.key} missing ${it.id}" }, { _, _ -> GridItemSpan(maxLineSpan) }, { _, _ -> "missing row" }) { i, it ->
-                    ListPart(first = false, last = shelf.books.size + i == last) { MissingLine(it, moves, enabled = !picking) }
+                    ListPart(first = false, last = shelf.on.size + i == last) { MissingLine(it, moves, enabled = !picking) }
                 }
             }
         }
+        items(shelf.elsewhere, { "${shelf.key} elsewhere ${it.ref}" }, { GridItemSpan(maxLineSpan) }, { "elsewhere" }) { ElsewhereRow(it.words, enabled = !picking) { doors.stack(it.ref) } }
     }
+}
+
+private val Placed.key: String get() = when (this) {
+    is Placed.One -> standing.row.id
+    is Placed.Stacked -> "stack ${stack.ref}"
+}
+
+/** Leads to the stack that has the others of this shelf's books. */
+@Composable
+private fun ElsewhereRow(words: String, enabled: Boolean, open: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = open).alpha(if (enabled) 1f else NotPicked).heightIn(min = 48.dp).padding(vertical = 6.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    TextIcon(R.drawable.stack, 18.dp, Theme.colors.inkMuted)
+    Text(words, color = Theme.colors.inkMuted, style = Theme.footnote)
 }
 
 /** A shelf's name and how many stand on it. A tap [fold]s it, and opens it again. */
@@ -120,14 +157,19 @@ private val SecondLine.says: String? get() = when (this) {
     is SecondLine.Text -> null
 }
 
+/** "#2 · 2025". */
+private val Standing.note: String get() = listOfNotNull(place, year).joinToString(" · ")
+
 /** A book on its shelf: its cover, and under it how far you are or your stars. */
 @Composable
 private fun Tile(standing: Standing, picked: Boolean?, tap: () -> Unit) {
     val row = standing.row
     val second = standing.second()
-    CoverButton(row, listOfNotNull(row.named, standing.place?.let { "book ${it.drop(1)}" }, second.says).joinToString(), tap, picked = picked) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            standing.place?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.footnote) }
+    CoverButton(row, listOfNotNull(row.named, standing.place?.let { "book ${it.drop(1)}" }, standing.year?.let { "read in $it" }, second.says).joinToString(), tap, picked = picked) {
+        // Both don't fit beside what else stands under a book.
+        if (standing.year != null) Text(standing.note, Modifier.padding(top = 6.dp), color = Theme.colors.inkMuted, style = Theme.footnote)
+        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(top = if (standing.year == null) 6.dp else 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (standing.year == null) standing.place?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.footnote) }
             when (second) {
                 is SecondLine.Progress -> ProgressLine(second.percent, Modifier.weight(1f).padding(top = 3.dp))
                 is SecondLine.Stars -> Stars(second.rating)
@@ -168,11 +210,14 @@ private fun Line(standing: Standing, picked: Boolean?, tap: () -> Unit) = Held(s
                     ProgressLine(second.percent, Modifier.weight(1f, fill = false).widthIn(max = 280.dp))
                     Text(Percent.text(second.percent), color = Theme.colors.inkMuted, style = Theme.footnote)
                 }
-                second is SecondLine.Stars -> Box(Modifier.semantics { contentDescription = Words.formatStars(second.rating) }) { Stars(second.rating, size = 14.dp) }
+                second is SecondLine.Stars -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.semantics { contentDescription = Words.formatStars(second.rating) }) { Stars(second.rating, size = 14.dp) }
+                    standing.year?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.footnote) }
+                }
                 row.status == "finished" && day != null -> Text("Finished ${Days.text(day, "MMM d, yyyy")}", color = Theme.colors.inkMuted, style = Theme.footnote)
             }
         }
-        if (picked == null) MoreButton(row) else PickMark(picked)
+        if (picked == null) MoreButton(row) else PickMark(ToggleableState(picked))
     }
 }
 

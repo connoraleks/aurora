@@ -14,15 +14,22 @@ import {
 } from "./arrangement";
 import { libraryPicks } from "./add-to-shelf";
 import {
+  elsewhereLabel,
   filterEntries,
   KIND_LABELS,
   KINDS,
+  libraryLayout,
   offersKindFilter,
   parseSort,
+  sharedSeries,
   SORT_LABELS,
   SORT_NOTES,
   sortEntries,
   SORTS,
+  stackFan,
+  stackName,
+  stackOrder,
+  stackYears,
   toggleCollapsed,
   USE_MY_ORDER,
   validateShelfName,
@@ -58,6 +65,8 @@ interface LibraryBook {
   ownSeries: string | null;
   ownPosition: number | null;
   titleSeries: { name: string; position: number | null; count: number | null } | null;
+  stackId: string | null;
+  stackPlace: number;
 }
 
 const book = (id: string, status: BookcaseStatus, title: string, author: string | null, over: Partial<LibraryBook> = {}): LibraryBook => ({
@@ -81,6 +90,8 @@ const book = (id: string, status: BookcaseStatus, title: string, author: string 
   ownSeries: null,
   ownPosition: null,
   titleSeries: null,
+  stackId: null,
+  stackPlace: 0,
   ...over,
 });
 
@@ -91,6 +102,8 @@ const stormlight = (bookPosition: number | null, over: Partial<LibraryBook> = {}
   subjects: ["fantasy"],
   ...over,
 });
+
+const inDune = (bookPosition: number, over: Partial<LibraryBook> = {}): Partial<LibraryBook> => ({ bookSeries: "Dune", bookPosition, bookCount: 6, subjects: ["science-fiction"], ...over });
 
 const LIBRARIES: Record<string, LibraryBook[]> = {
   big: [
@@ -123,6 +136,26 @@ const LIBRARIES: Record<string, LibraryBook[]> = {
   "one series, read": [
     book("a", "finished", "A Wizard of Earthsea", "Ursula K. Le Guin", { bookSeries: "Earthsea", bookPosition: 1, bookCount: 2, finishedOn: "2026-01-01" }),
     book("b", "finished", "The Tombs of Atuan", "Ursula K. Le Guin", { bookSeries: "Earthsea Cycle", bookPosition: 2, bookCount: 2, finishedOn: "2026-01-02" }),
+  ],
+  // "years" and "alone" are stacks of your own, "dune" is one that is exactly a series, and "gone" has no name here.
+  stacks: [
+    book("messiah", "finished", "Dune Messiah", "Frank Herbert", { ...inDune(2), finishedOn: "2026-02-01", stackId: "dune", readPlace: 3 }),
+    book("dune", "finished", "Dune", "Frank Herbert", { ...inDune(1), finishedOn: "2025-11-01", stackId: "dune", readPlace: 1 }),
+    book("children", "reading", "Children of Dune", "Frank Herbert", inDune(3)),
+    book("god", "want_to_read", "God Emperor of Dune", "Frank Herbert", { ...inDune(4), libraryPlace: 2 }),
+    book("heretics", "want_to_read", "Heretics of Dune", "Frank Herbert", { ...inDune(5), libraryPlace: 1 }),
+    book("emma", "finished", "Emma", "Jane Austen", { finishedOn: "2026-05-01", subjects: ["classics"], stackId: "years", readPlace: 2 }),
+    book("persuasion", "finished", "Persuasion", "Jane Austen", { finishedOn: "2024-05-01", subjects: ["classics"], stackId: "years" }),
+    book("maus", "finished", "Maus", "Art Spiegelman", { finishedOn: null, comicKind: "graphic_novel", stackId: "years" }),
+    book("eyre", "finished", "Jane Eyre", "Charlotte Brontë", { finishedOn: "2025-06-01", subjects: ["classics"] }),
+    book("oil", "did_not_finish", "Oil!", "Upton Sinclair", { stackId: "alone" }),
+    book("saga", "want_to_read", "Saga, Volume One", "Brian K. Vaughan", { bookSeries: "Saga", bookPosition: 1, comicKind: "collection", stackId: "wishes", stackPlace: 2 }),
+    book("elan", "want_to_read", "Élan Vital", "Ursula K. Le Guin", { stackId: "wishes", stackPlace: 1, updatedAt: "2026-07-01T00:00:00+00:00" }),
+    book("elbow", "want_to_read", "Elbow Room", "James Alan McPherson", { stackId: "wishes", libraryPlace: 3 }),
+    book("lost", "want_to_read", "Lost Horizon", "James Hilton", { stackId: "gone" }),
+    book("found", "want_to_read", "Foundling", "Diane Setterfield", { stackId: "gone" }),
+    book("orbit", "finished", "A Closed and Common Orbit", "Becky Chambers", { ownSeries: "wayfarers", ownPosition: 2, finishedOn: "2026-08-01" }),
+    book("planet", "finished", "The Long Way to a Small, Angry Planet (Wayfarers, #1)", "Becky Chambers", { finishedOn: "2023-08-01" }),
   ],
   "nothing read": [book("a", "want_to_read", "Dune", "Frank Herbert", { subjects: ["science-fiction"] })],
   "no groups": [book("a", "finished", "Dune", "Frank Herbert", { finishedOn: "2026-01-01" })],
@@ -159,6 +192,8 @@ function entry(b: LibraryBook): BookcaseEntry {
     series_position: b.ownPosition,
     title_series: b.titleSeries,
     genre: b.ownGenre,
+    stack_id: b.stackId,
+    stack_position: b.stackPlace,
     book: {
       title: b.title,
       subtitle: b.subtitle,
@@ -171,6 +206,31 @@ function entry(b: LibraryBook): BookcaseEntry {
     },
   };
 }
+
+const STACKS: Record<string, string> = { dune: "Dune, again", years: "Comfort reads", alone: "By itself", wishes: "Wishes" };
+const STACK_SHELVES: ArrangeShelf[] = [{ id: "s1", name: "Lent out", entryIds: ["emma", "persuasion", "dune", "messiah", "elan"] }];
+
+interface Laid {
+  arrangement: string;
+  /** Without these, as a filter leaves them out. */
+  without: string[];
+}
+
+/** The books of a stack, and in what order they are given. */
+const STACKED: string[][] = [
+  ["messiah", "dune"],
+  ["god", "heretics", "dune"],
+  ["emma", "persuasion", "maus"],
+  ["eyre", "emma"],
+  ["saga", "elan", "elbow"],
+  ["elbow", "lost", "found"],
+  ["orbit", "planet"],
+  ["planet"],
+  ["god", "heretics"],
+  ["maus"],
+  [],
+];
+const stacked = (ids: string[]) => ids.map((id) => entry(LIBRARIES.stacks.find((b) => b.id === id)!));
 
 interface Arranged {
   library: string;
@@ -249,6 +309,45 @@ export const LIBRARY_CASES: Record<string, SharedCases> = {
         count: s.count ?? null,
       })),
   ),
+
+  "stack-layouts": ask(
+    "src/domain/bookcase.ts",
+    [
+      ...arrangements([false, true]).map((arrangement): Laid => ({ arrangement, without: [] })),
+      ...["status.mine.0", "year.mine.0", "year.mine.1"].flatMap((arrangement) => [["maus", "emma"], ["dune"]].map((without): Laid => ({ arrangement, without }))),
+    ],
+    ({ arrangement, without }) => {
+      const by = parseArrangement(arrangement);
+      const books = LIBRARIES.stacks.filter((b) => !without.includes(b.id)).map(entry);
+      const sections = arrangedSections(books as (BookcaseEntry & { id: string })[], by, { missing: {}, shelves: STACK_SHELVES });
+      const layout = libraryLayout(sections, STACKS, { stackSeries: normalizeArrangement(by).stackSeries });
+      return sections.map((s) => ({
+        key: s.key,
+        items: layout[s.key].items.map((item) =>
+          item.kind === "book" ? { book: item.entry.id } : { stack: item.series ? null : item.id, series: item.series ?? null, name: item.name, books: item.entries.map((e) => e.id) },
+        ),
+        elsewhere: layout[s.key].elsewhere.map((e) => ({ stack: e.series ? null : e.id, series: e.series ?? null, name: e.name, count: e.count, home: e.home })),
+      }));
+    },
+  ),
+  "stack-books": ask("src/domain/bookcase.ts", STACKED, (ids) => {
+    const books = stacked(ids);
+    return { order: stackOrder(books).map((e) => (e as { id?: string }).id), years: stackYears(books), name: stackName(books), series: sharedSeries(books) };
+  }),
+  "stack-years": ask("src/domain/bookcase.ts", [["1999-12-31", "2003-01-01"], ["2003-01-01", "2024-02-02", null], ["2024-01-01", "2024-02-02"], [null], []], (days) =>
+    stackYears(days.map((finished_on) => ({ status: "finished", finished_on }))),
+  ),
+  "stack-elsewhere": ask(
+    "src/domain/bookcase.ts",
+    [
+      { count: 3, alone: false, home: "Read in 2026", kind: null as BookcaseKind | null },
+      { count: 1, alone: true, home: "Read in 2026", kind: null as BookcaseKind | null },
+      { count: 2, alone: true, home: null, kind: "comics" as const },
+      { count: 1, alone: true, home: null, kind: "comics" as const },
+    ],
+    ({ count, alone, home, kind }) => elsewhereLabel({ id: "d", name: "Dune", count, home: "finished-2026" }, alone, home, kind),
+  ),
+  "stack-fans": ask("src/domain/bookcase.ts", [0, 1, 2, 3], stackFan),
 
   "library-choices": ask("src/domain/arrangement.ts", ["choices"], () => ({
     by: ARRANGEMENTS.map((by) => ({ key: by, label: ARRANGE_LABELS[by], orders: [...ordersFor(by)] })),

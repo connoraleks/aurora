@@ -48,6 +48,8 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.search.yours
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.Tab.Search
+import live.bookworms.rules.BookKind
+import live.bookworms.rules.StackRef
 
 /**
  * Your books on their shelves, or [discover]: books for you, under the same head. A tap on one
@@ -56,12 +58,12 @@ import live.bookworms.app.shell.Tab.Search
  * goes up with each tap on the open tab, which brings the page back to its top.
  *
  * [model] knows how your books came, [library] how they stand, and [mine] the shelves you made. [adding] brings in the ones your series still miss,
- * and [fill] shows "Add books" for one of your own shelves.
+ * and [fill] shows "Add books" for one of your own shelves. A tap on a [stack] opens that, among your books or your comics alone when only those show.
  */
 @Composable
 fun LibraryScreen(
     model: ShelfModel, library: LibraryModel, mine: MyShelves, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
-    fill: @Composable (shelfId: String, say: (String) -> Unit, close: () -> Unit) -> Unit, discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, open: (bookId: String) -> Unit,
+    fill: @Composable (shelfId: String, say: (String) -> Unit, close: () -> Unit) -> Unit, discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, stack: (StackRef, among: BookKind?) -> Unit, open: (bookId: String) -> Unit,
 ) {
     // Each half keeps its place while the other one shows.
     val grid = rememberLazyGridState()
@@ -105,9 +107,9 @@ fun LibraryScreen(
             val end = room.calculateEndPadding(direction)
             val width = maxWidth - start - end
             LazyVerticalGrid(
-                GridCells.Fixed(columns(width)), Modifier.fillMaxSize().imePadding(), grid,
+                GridCells.Fixed(coverColumns(width)), Modifier.fillMaxSize().imePadding(), grid,
                 contentPadding = PaddingValues(start, room.calculateTopPadding() + 20.dp, end, room.calculateBottomPadding() + 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (width < Wide) 14.dp else 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(coverGap(width)),
             ) {
                 line("title") { head() }
                 if (checks > 0) line("checks") { ToCheck(checks, import) }
@@ -129,7 +131,7 @@ fun LibraryScreen(
                         now.shelf?.let { shelf -> line("about") { Box(Modifier.padding(top = 10.dp, bottom = 10.dp)) { shelf.description?.let { Hint(it) } } } }
                         if (now.sections.isEmpty() && (now.narrowed || now.shelf != null)) line("nothing") { NothingMatches(now, find) }
                         now.genreNote?.let { words -> line("genres") { Hint(words, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) } }
-                        shelves(now, library::fold, moves, library::pick, open)
+                        shelves(now, moves, ShelfDoors(open, { stack(it, now.kind) }, library::pick, library::fold))
                         if (now.shelf != null && !now.narrowed && !picking) {
                             line("fill") { Box(Modifier.padding(top = 20.dp), contentAlignment = Alignment.Center) { PillButton("Add books", { filling = now.shelf.id }, kind = PillKind.Secondary) } }
                         }
@@ -150,7 +152,9 @@ fun LibraryScreen(
 private val Wide = 440.dp
 
 /** Three on a phone. On a wide screen four, and more once a cover would grow past its own size. */
-private fun columns(width: Dp): Int = if (width < Wide) 3 else maxOf(4, (width / 150.dp).toInt())
+internal fun coverColumns(width: Dp): Int = if (width < Wide) 3 else maxOf(4, (width / 150.dp).toInt())
+
+internal fun coverGap(width: Dp): Dp = if (width < Wide) 14.dp else 16.dp
 
 /** Something as wide as the page. */
 internal fun LazyGridScope.line(key: String, content: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }, key) { content() }

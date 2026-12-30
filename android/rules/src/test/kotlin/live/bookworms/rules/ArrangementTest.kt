@@ -10,6 +10,7 @@ internal data class KnownCopy(
     val id: String, val status: String, val updatedAt: String, val finishedOn: String?, val title: String, val subtitle: String?, val authors: List<String>, val rating: Int?,
     val percent: Double, val libraryPlace: Int, val readPlace: Int, val comicKind: String?, val ownGenre: String?, val subjects: List<String>,
     val bookSeries: String?, val bookPosition: Double?, val bookCount: Int?, val ownSeries: String?, val ownPosition: Double?, val titleSeries: Named?,
+    val stackId: String?, val stackPlace: Int,
 ) {
     @Serializable
     data class Named(val name: String, val position: Double?, val count: Int?)
@@ -17,7 +18,7 @@ internal data class KnownCopy(
     fun book() = ShelfBook(
         id, status, updatedAt, finishedOn,
         SeriesSource(title, subtitle, authors, bookSeries, bookPosition, bookCount, ownSeries, ownPosition, titleSeries?.run { TitleSeries(name, position, count) }),
-        rating, percent, libraryPlace, readPlace, comicKind, Genres.of(ownGenre, subjects, comicKind),
+        rating, percent, libraryPlace, readPlace, comicKind, Genres.of(ownGenre, subjects, comicKind), stackId, stackPlace,
     )
 }
 

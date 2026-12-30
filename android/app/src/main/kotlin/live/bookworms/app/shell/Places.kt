@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.MoreLike
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookKind
 import live.bookworms.rules.ComicSeries
 
 enum class Tab { Home, Library, Social, You, Search }
@@ -68,6 +69,16 @@ data class BookSeriesKey(val name: String, val author: String? = null) : OpenedP
 @Serializable
 @SerialName("series")
 data class SeriesKey(val series: ComicSeries) : OpenedPage
+
+/** One of your stacks. */
+@Serializable
+@SerialName("stack")
+data class StackKey(val stackId: String) : OpenedPage
+
+/** All of a series that you have, as Stack series stacks it: its books, its comics, or both. */
+@Serializable
+@SerialName("series stack")
+data class SeriesStackKey(val series: String, val kind: BookKind? = null) : OpenedPage
 
 /** Every book award. */
 @Serializable
@@ -174,6 +185,9 @@ class Places {
 
     /** A book left your library, and its pages go wherever they're open. */
     fun leave(bookId: String) = Tab.entries.forEach { tab -> stack(tab).removeAll { it is OpenedPage && it.bookId == bookId } }
+
+    /** What a page showed is gone, and the page goes wherever it's open. */
+    fun close(page: OpenedPage) = Tab.entries.forEach { stack(it).remove(page) }
 
     /** Closes the top page, else goes to Home. False when there's nothing left but to leave the app. */
     fun back(): Boolean {

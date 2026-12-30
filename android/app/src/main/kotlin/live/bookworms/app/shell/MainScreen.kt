@@ -85,12 +85,17 @@ import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.BookMenus
 import live.bookworms.app.library.FillShelf
+import live.bookworms.app.library.Layout
 import live.bookworms.app.library.LibraryModel
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.MyShelves
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.SelectionBar
+import live.bookworms.app.library.SeriesStackModel
+import live.bookworms.app.library.SeriesStackPage
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.StackPage
+import live.bookworms.app.library.StackStore
 import live.bookworms.app.library.TagStore
 import live.bookworms.app.library.rememberSeveral
 import live.bookworms.app.pick.PickVoteModel
@@ -108,6 +113,7 @@ import live.bookworms.app.timer.StoppedLog
 import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.SearchPlace
+import live.bookworms.rules.StackRef
 
 /** From this wide the tabs stand at the side: an open foldable, a tablet, a phone on its side. */
 private val Wide = 600.dp
@@ -128,13 +134,15 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
     val tags = viewModel(account) { TagStore(backend, copies, account.userId, actions.notes) }
     val mine = viewModel(account) { MyShelves(backend, shelf.books, { shelf.refresh() }, copies, account.userId, actions.notes) }
+    val stacks = viewModel(account) { StackStore(backend, shelf, actions, copies, account.userId, actions.notes) }
     val file = viewModel(account) { LibraryFile(backend, actions.notes) }
-    val library = viewModel(account) { LibraryModel(backend, shelf, tags, mine.all, copies, account.userId) }
+    val library = viewModel(account) { LibraryModel(backend, shelf, tags, mine.all, stacks.names, copies, account.userId) }
     // What was searched for and picked there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
-    // Your tags and your own shelves come with your books.
+    // Your tags, your own shelves and your stacks' names come with your books.
     LaunchedEffect(shelf, tags) { shelf.loads.collect { if (it > 0) tags.load() } }
     LaunchedEffect(shelf, mine) { shelf.loads.collect { if (it > 0) mine.load() } }
+    LaunchedEffect(shelf, stacks) { shelf.loads.collect { if (it > 0) stacks.load() } }
     val adding = viewModel(account) { Adding(backend, shelf, actions) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val tastes = viewModel(account) { Tastes(backend, actions.notes) }
@@ -178,7 +186,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     )
     Box(Modifier.page()) {
         CompositionLocalProvider(LocalPageRoom provides room) {
-            BookMenus(shelf, mine, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
+            BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
                         shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, places.toTop, now,
@@ -190,6 +198,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                             shelf, library, mine, adding, places.discovering, places::turn, places::find, { places.open(ImportKey) }, importing.state.collectAsStateWithLifecycle().value.overview.checks.size, places.toTop,
                             fill = { id, say, close -> FillShelf(id, shelf, mine, adding, filler, say, close) },
                             discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
+                            stack = { ref, among -> places.open(if (ref is StackRef.Own) StackKey(ref.id) else SeriesStackKey((ref as StackRef.OfSeries).key, among)) },
                         ) { places.open(BookKey(it)) }
                     }
                     Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
@@ -220,6 +229,10 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
                     is BookSeriesKey -> BookSeriesPage(viewModel { BookSeriesModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
+                    is StackKey -> StackPage(opened.stackId, shelf, stacks, books?.layout ?: Layout.Covers, adding, { places.open(BookKey(it)) }, { places.close(opened) }) { places.back() }
+                    is SeriesStackKey -> SeriesStackPage(
+                        opened.series, opened.kind, viewModel { SeriesStackModel(backend, shelf, opened.series) }, shelf, actions.notes, books?.layout ?: Layout.Covers, adding, { places.open(BookKey(it)) }, { places.close(opened) },
+                    ) { places.back() }
                     is SeriesKey -> SeriesPage(viewModel { SeriesModel(backend, opened.series) }, adding, actions.notes) { places.back() }
                     AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
                     is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
@@ -237,7 +250,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         TimerBar(timer, { id, minutes -> stopped = Stopped(id, minutes) }, middle.padding(bottom = foot + 10.dp).onSizeChanged { timerHeight = with(density) { it.height.toDp() } })
         if (picking) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
-                SelectionBar(library, shelf, mine, actions, several, middle.padding(bottom = timerFoot + 10.dp).widthIn(max = 640.dp).onSizeChanged { pickHeight = with(density) { it.height.toDp() } })
+                SelectionBar(library, shelf, mine, stacks, actions, several, middle.padding(bottom = timerFoot + 10.dp).widthIn(max = 640.dp).onSizeChanged { pickHeight = with(density) { it.height.toDp() } })
             }
         }
         NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))

@@ -4,6 +4,7 @@ import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive
@@ -57,7 +58,7 @@ class LibraryModelTest {
         shelf.load()
         tags.load()
         mine.load()
-        val model = main.kept(LibraryModel(service, shelf, tags, mine.all, copies, ME, EmptyCoroutineContext))
+        val model = main.kept(LibraryModel(service, shelf, tags, mine.all, MutableStateFlow(null), copies, ME, EmptyCoroutineContext))
         left?.let(model::back)
         until { model.view.value != null }
         return model
@@ -166,7 +167,7 @@ class LibraryModelTest {
         model.search("e")
         model.status("finished")
         model.select()
-        model.pick("Circe")
+        model.pick(setOf("Circe"))
         val back = model(model.left())
         assertEquals(listOf("e", "“e”, Read: 2 of 5 books", setOf("Circe")), listOf(back.words.value, back.now.note, back.now.picked))
         assertEquals(listOf(null, null), model().let { listOf(it.words.value, it.now.picked) })
@@ -261,9 +262,9 @@ class LibraryModelTest {
         assertNull(model.now.picked)
         model.select()
         assertEquals(emptySet<String>(), model.now.picked)
-        model.pick("Circe")
-        model.pick("Dune")
-        model.pick("Circe")
+        model.pick(setOf("Circe"))
+        model.pick(setOf("Dune"))
+        model.pick(setOf("Circe"))
         assertEquals(setOf("Dune"), model.now.picked)
         model.status("finished")
         assertEquals("only what shows can be changed", emptySet<String>(), model.now.picked)
@@ -383,7 +384,7 @@ class LibraryModelTest {
     @Test fun `an empty library has nothing to show`() = runBlocking {
         service.books = emptyList()
         shelf.load()
-        val model = main.kept(LibraryModel(service, shelf, tags, mine.all, copies, ME, EmptyCoroutineContext))
+        val model = main.kept(LibraryModel(service, shelf, tags, mine.all, MutableStateFlow(null), copies, ME, EmptyCoroutineContext))
         until { model.view.value != null }
         assertEquals(0 to emptyList<SectionView>(), model.now.total to model.now.sections)
     }

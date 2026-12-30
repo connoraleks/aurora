@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -117,10 +118,11 @@ internal const val NotPicked = 0.6f
 /** A cover to tap, or to hold for its menu. What's [under] it belongs to it, so a tap there opens the book too. TalkBack [says] it all at once. While several are being picked it's [picked] or not. */
 @Composable
 internal fun CoverButton(row: ShelfRow, says: String, open: () -> Unit, modifier: Modifier = Modifier, picked: Boolean? = null, under: @Composable () -> Unit) = Held(row.takeIf { picked == null }, modifier) { hold ->
-    CoverTap(says, open, if (picked == false) Modifier.alpha(NotPicked) else Modifier, hold = hold, picked = picked) {
+    val mark = picked?.let(::ToggleableState)
+    CoverTap(says, open, if (picked == false) Modifier.alpha(NotPicked) else Modifier, hold = hold, picked = mark) {
         Box {
             BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl)
-            if (picked != null) PickMark(picked, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            if (mark != null) PickMark(mark, Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         under()
     }

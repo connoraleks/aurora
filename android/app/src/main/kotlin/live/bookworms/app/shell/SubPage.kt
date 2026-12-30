@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -46,6 +49,9 @@ import live.bookworms.app.R
 import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.page
+import live.bookworms.app.library.coverColumns
+import live.bookworms.app.library.coverGap
+import live.bookworms.app.library.line
 
 /** How a page of its own is held up: its [page], pulled down to ask [again], and the buttons that stay while it moves. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,6 +128,28 @@ internal fun LongPage(
     back: (() -> Unit)?, title: String? = null, width: Dp = 900.dp, list: LazyListState = rememberLazyListState(), gap: Dp = 24.dp,
     again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, content: LazyListScope.(width: Dp) -> Unit,
 ) = Frame(back, again, end) {
+    Middle(width, if (back == null) 20.dp else 4.dp) { across, around ->
+        LazyColumn(Modifier.fillMaxSize(), list, around, verticalArrangement = Arrangement.spacedBy(gap)) {
+            if (back != null) item("title") { PageName(title) }
+            content(across)
+        }
+    }
+}
+
+/** And for a long page of covers. */
+@Composable
+internal fun GridPage(back: () -> Unit, title: String, width: Dp = 900.dp, again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, content: LazyGridScope.() -> Unit) = Frame(back, again, end) {
+    Middle(width, 4.dp) { across, around ->
+        LazyVerticalGrid(GridCells.Fixed(coverColumns(across)), Modifier.fillMaxSize(), contentPadding = around, horizontalArrangement = Arrangement.spacedBy(coverGap(across))) {
+            line("title") { PageName(title) }
+            content()
+        }
+    }
+}
+
+/** A column down the middle, no wider than [width]: how wide it is, and what room there is around it. */
+@Composable
+private fun Middle(width: Dp, top: Dp, content: @Composable (across: Dp, around: PaddingValues) -> Unit) {
     val room = LocalPageRoom.current
     val direction = LocalLayoutDirection.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -129,13 +157,6 @@ internal fun LongPage(
         val end = room.calculateEndPadding(direction)
         val across = minOf(maxWidth - start - end, width)
         val side = (maxWidth - start - end - across) / 2
-        LazyColumn(
-            Modifier.fillMaxSize(), list,
-            PaddingValues(start = start + side, end = end + side, top = room.calculateTopPadding() + if (back == null) 20.dp else 4.dp, bottom = room.calculateBottomPadding() + 40.dp),
-            verticalArrangement = Arrangement.spacedBy(gap),
-        ) {
-            if (back != null) item("title") { PageName(title) }
-            content(across)
-        }
+        content(across, PaddingValues(start = start + side, end = end + side, top = room.calculateTopPadding() + top, bottom = room.calculateBottomPadding() + 40.dp))
     }
 }

@@ -91,7 +91,7 @@ class BookActions(
         var point: JsonElement? = null
         // Picked again meanwhile: the last pick is the one to tell.
         val told = { if (shelf.waiting(row.id) > 0) again() else moved(row, status, point, words) }
-        return change(row, "status $status", { it.copy(status = status) }, told) {
+        return change(row, "status $status", { it.on(status) }, told) {
             point = pointBefore(row)
             save(row, { DIDNT_SAVE.unlessOffline(it) }, done = { it.status == status }) { backend.setStatus(row.id, status) }
         }
@@ -107,7 +107,7 @@ class BookActions(
     /** Read before, on [day] (YYYY-MM-DD) or on one you don't remember. Also changes the day of a finished book. */
     suspend fun finishEarlier(row: ShelfRow, day: String?, words: String? = null): Outcome = change(row, "earlier") {
         val point = if (row.status == FINISHED) null else pointBefore(row)
-        val finished = { it: ShelfRow -> it.copy(status = FINISHED, percent = 100.0, finishedOn = day) }
+        val finished = { it: ShelfRow -> it.on(FINISHED).copy(percent = 100.0, finishedOn = day) }
         save(row, { "Couldn't save. ${reason(it)}" }, done = { it.status == FINISHED && it.finishedOn == day }) { backend.finishEarlier(row.id, day) }.then {
             shelf.changed(row.id, finished)
             // Another day for a finished book is no news.
@@ -161,9 +161,8 @@ class BookActions(
     private fun logged(row: ShelfRow, log: NewLog, point: JsonElement?): Outcome {
         val finishes = log.percent >= 100 && row.status != FINISHED
         shelf.changed(row.id) {
-            it.copy(
+            it.on(if (log.percent >= 100) FINISHED else "reading").copy(
                 percent = Percent.clamp(log.percent),
-                status = if (log.percent >= 100) FINISHED else "reading",
                 finishedOn = if (finishes) today() else it.finishedOn,
                 format = if (log.copy != null) log.format else it.format,
                 totalPages = log.copy?.totalPages ?: it.totalPages,
@@ -260,7 +259,7 @@ class BookActions(
             return Outcome.Saved
         }
         // A day comes with Read, so that one shows once it's saved.
-        val shown = { it: ShelfRow -> it.copy(status = status) }.takeIf { status != FINISHED }
+        val shown = { it: ShelfRow -> it.on(status) }.takeIf { status != FINISHED }
         return several(moving, shown) {
             val ids = moving.map { it.id }
             val (done, failed) = try {
@@ -270,7 +269,7 @@ class BookActions(
             }
             val moved = if (failed?.isUnsure == true && shelf.refresh()) ids.filter { shelf.saved(it)?.status == status } else done.map { it.id }
             shelf.changed(moved.toSet()) {
-                if (status == FINISHED) it.copy(status = status, percent = 100.0, finishedOn = null) else it.copy(status = status)
+                if (status == FINISHED) it.on(status).copy(percent = 100.0, finishedOn = null) else it.on(status)
             }
             again()
             if (moved.isNotEmpty()) {
@@ -348,7 +347,8 @@ class BookActions(
         }
     }
 
-    private suspend fun <T> inTurn(ids: Set<String>, work: suspend () -> T): T {
+    /** Does [work] once the changes to these copies that came before are saved. */
+    internal suspend fun <T> inTurn(ids: Set<String>, work: suspend () -> T): T {
         val held = mutableListOf<Mutex>()
         try {
             // Always in the same order, so that two never wait for each other.

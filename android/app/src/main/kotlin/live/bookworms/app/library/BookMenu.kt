@@ -7,6 +7,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,15 +54,16 @@ import live.bookworms.rules.WebLinks
 val LocalBookMenu = staticCompositionLocalOf<BookMenu?> { null }
 
 /** What a menu asks before anything is changed. */
-private enum class Asks { Log, FinishDate, NewShelf, Remove }
+private enum class Asks { Log, FinishDate, NewShelf, Remove, RenameStack, Unstack }
 
-private data class Asking(val what: Asks, val shelfId: String) : Serializable
+/** [id] is the copy's, or the stack's. */
+private data class Asking(val what: Asks, val id: String) : Serializable
 
 /** The choices for a book of yours (BookMenuItems on the iPhone). */
 class BookMenu internal constructor(
     private val log: (ShelfRow) -> Unit, private val finishToday: (ShelfRow) -> Unit, private val finishEarlier: (ShelfRow) -> Unit,
     private val move: (ShelfRow, status: String) -> Unit, private val share: (ShelfRow) -> Unit, private val takeOut: (ShelfRow) -> Unit,
-    internal val shelves: ShelfMoves,
+    internal val shelves: ShelfMoves, private val stacks: StackMoves,
 ) {
     fun choices(row: ShelfRow): List<Choice> = buildList {
         if (row.status == "finished") {
@@ -75,28 +78,47 @@ class BookMenu internal constructor(
             add(if (status == "finished") Choice("Read…", apart = apart, under = MOVE.takeIf { apart }) { finishEarlier(row) } else Choice(Bookcase.title(status), apart = apart, under = MOVE.takeIf { apart }) { move(row, status) })
         }
         shelves.choice(row)?.let(::add)
+        leaveStack(row)?.let(::add)
         add(Choice("Share", R.drawable.share, apart = true) { share(row) })
         add(Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { takeOut(row) })
     }
+
+    /** Out of the stack it's in, when it is in one. */
+    internal fun leaveStack(row: ShelfRow): Choice? = stacks.leave(row)
+
+    /** What a stack of yours offers. */
+    fun choices(stackId: String): List<Choice> = stacks.choices(stackId)
 
     private companion object {
         const val MOVE = "Move to"
     }
 }
 
+/** What can be done with your stacks from a menu. */
+internal class StackMoves(private val names: State<Map<String, String>?>, private val takeOut: (ShelfRow) -> Unit, private val rename: (stackId: String) -> Unit, private val takeApart: (stackId: String) -> Unit) {
+    /** For a book in one. */
+    fun leave(row: ShelfRow): Choice? = names.value?.get(row.stackId)?.let { name -> Choice("Take out of “$name”", R.drawable.unstack) { takeOut(row) } }
+
+    fun choices(stackId: String): List<Choice> = listOf(
+        Choice("Rename…", R.drawable.edit) { rename(stackId) },
+        Choice("Unstack all", R.drawable.unstack, danger = true, apart = true) { takeApart(stackId) },
+    )
+}
+
 /**
- * Gives every book of yours in [content] its menu, and shows what that asks over all of it, so a
+ * Gives every book and every stack of yours in [content] its menu, and shows what that asks over all of it, so a
  * sheet stays when its book moves to another shelf or the page goes away. [owner] keeps what a sheet
  * knows when the phone turns.
  */
 @Composable
-fun BookMenus(shelf: ShelfModel, mine: MyShelves, actions: BookActions, timer: TimerModel, chapters: suspend (bookId: String) -> ChapterLists, owner: ViewModelStoreOwner, content: @Composable () -> Unit) {
+fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: BookActions, timer: TimerModel, chapters: suspend (bookId: String) -> ChapterLists, owner: ViewModelStoreOwner, content: @Composable () -> Unit) {
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val shelves = mine.all.collectAsStateWithLifecycle()
-    val menu = remember(actions, scope, context, shelves) {
+    val names = stacks.names.collectAsStateWithLifecycle()
+    val menu = remember(actions, scope, context, shelves, names) {
         fun run(change: suspend () -> Outcome) {
             scope.launch { (change() as? Outcome.Failed)?.let { problem = it.words } }
         }
@@ -113,15 +135,33 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, actions: BookActions, timer: T
                 put = { copyId, on -> mine.put(on, listOf(copyId), tell = true) },
                 make = { asking = Asking(Asks.NewShelf, it.id) },
             ),
+            stacks = StackMoves(names, { run { stacks.takeOut(listOf(it)) } }, { asking = Asking(Asks.RenameStack, it) }, { asking = Asking(Asks.Unstack, it) }),
         )
     }
     CompositionLocalProvider(LocalBookMenu provides menu, content = content)
 
     asking?.let { (what, id) ->
+        val close = { asking = null }
+        if (what == Asks.RenameStack || what == Asks.Unstack) {
+            val all = names.value ?: return@let
+            val name = all[id]
+            LaunchedEffect(name == null) {
+                // It went while this was open.
+                if (name != null) return@LaunchedEffect
+                if (what == Asks.RenameStack) problem = StackStore.GONE
+                close()
+            }
+            if (name == null) return@let
+            if (what == Asks.RenameStack) {
+                CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { StackNameSheet(id, name, stacks, close) }
+            } else {
+                Question("Unstack “$name”?", "Unstack all", { scope.launch { (stacks.takeApart(id) as? Outcome.Failed)?.let { problem = it.words } } }, "Every book stays in your library.", close = close)
+            }
+            return@let
+        }
         val books by shelf.books.collectAsStateWithLifecycle()
         // It may have been removed somewhere else.
         val row = books?.find { it.id == id } ?: return@let
-        val close = { asking = null }
         when (what) {
             Asks.Log -> {
                 // As it was when the sheet opened.
@@ -145,6 +185,7 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, actions: BookActions, timer: T
                 },
                 message = "Its progress history, rating and review go too.", close = close,
             )
+            Asks.RenameStack, Asks.Unstack -> {}
         }
     }
     problem?.let { Problem(it) { problem = null } }
@@ -152,23 +193,33 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, actions: BookActions, timer: T
 
 /** Gives [content] what holding it does, when the book is yours. */
 @Composable
-internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Box(modifier) {
+internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Held(row, { choices(it) }, modifier, content)
+
+/** The same for a stack of yours. */
+@Composable
+internal fun HeldStack(stackId: String?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Held(stackId, { choices(it) }, modifier, content)
+
+@Composable
+private fun <T> Held(what: T?, choices: BookMenu.(T) -> List<Choice>, modifier: Modifier, content: @Composable (Hold?) -> Unit) = Box(modifier) {
     val menu = LocalBookMenu.current
     var open by remember { mutableStateOf(false) }
-    content(if (row == null || menu == null) null else Hold("More options") { open = true })
-    if (row != null && menu != null) ChoiceMenu(open, { open = false }, menu.choices(row))
+    content(if (what == null || menu == null) null else Hold("More options") { open = true })
+    if (what != null && menu != null) ChoiceMenu(open, { open = false }, menu.choices(what))
 }
 
 /** The same menu for who doesn't know about holding. */
 @Composable
-internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier) {
+internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier) = MoreButton("More options for ${row.book.title}", modifier) { choices(row) }
+
+@Composable
+internal fun MoreButton(says: String, modifier: Modifier = Modifier, choices: BookMenu.() -> List<Choice>) {
     val menu = LocalBookMenu.current ?: return
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Box(
-            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { open = true }.semantics { contentDescription = "More options for ${row.book.title}" },
+            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { open = true }.semantics { contentDescription = says },
             contentAlignment = Alignment.Center,
         ) { Icon(painterResource(R.drawable.more), null, Modifier.size(22.dp), tint = Theme.colors.inkMuted) }
-        ChoiceMenu(open, { open = false }, menu.choices(row))
+        ChoiceMenu(open, { open = false }, menu.choices())
     }
 }

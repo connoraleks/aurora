@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
@@ -72,13 +73,13 @@ class SeriesShelfTest {
         val notes = Notes()
         val adding = Adding(service, shelf, BookActions(service, shelf, notes))
         val mine = MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes)
-        library = LibraryModel(service, shelf, TagStore(service, copies, ME), mine.all, copies, ME)
+        library = LibraryModel(service, shelf, TagStore(service, copies, ME), mine.all, MutableStateFlow(null), copies, ME)
         library.group(by)
         library.show(layout)
         page.setContent {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
-                    LibraryScreen(shelf, library, mine, adding, false, {}, finds::add, {}, fill = { _, _, _ -> }, discover = { _, _ -> }, open = opened::add)
+                    LibraryScreen(shelf, library, mine, adding, false, {}, finds::add, {}, fill = { _, _, _ -> }, discover = { _, _ -> }, stack = { _, _ -> }, open = opened::add)
                 }
             }
         }
