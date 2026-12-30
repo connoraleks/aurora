@@ -32,6 +32,12 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -94,7 +100,7 @@ fun AppSheet(
         sheetState = sheet, dragHandle = null, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = Theme.card.surfaceRaised, contentColor = Theme.card.ink,
     ) {
-        Column(Modifier.fillMaxWidth().imePadding()) {
+        Column(Modifier.fillMaxWidth().staysUnlessPulled().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(::leave, Modifier.size(48.dp).semantics { contentDescription = way }) { Icon(painterResource(R.drawable.close), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
                 Text(title, Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(20, most = 1.3f))
@@ -114,6 +120,24 @@ fun AppSheet(
         if (save == null) Question("Discard what you wrote?", "Discard", discard, keep = "Keep writing") { asking = false }
         else Question("Save your changes?", "Discard", discard, keep = "Keep editing", other = "Save" to save, loses = false) { asking = false }
     }
+}
+
+/**
+ * Scrolling back past the top of what's in a sheet pulls the sheet along. With a finger that closes
+ * it, but TalkBack and a mouse wheel would leave it halfway down or off the screen, still open.
+ */
+@Composable
+fun Modifier.staysUnlessPulled(): Modifier {
+    val pull = remember { Pull() }
+    return nestedScroll(pull).pointerInput(pull) {
+        awaitPointerEventScope { while (true) pull.finger = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } }
+    }
+}
+
+private class Pull : NestedScrollConnection {
+    var finger = false
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = if (source == NestedScrollSource.UserInput && !finger) available else Offset.Zero
 }
 
 @Composable

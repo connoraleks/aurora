@@ -32,6 +32,7 @@ import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.staysUnlessPulled
 
 /** After signing in with a code: a password, so the next phone needs no code. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,7 +51,7 @@ fun SetPasswordSheet(model: AuthModel, email: String?) {
         contentColor = Theme.card.ink,
     ) {
         Column(
-            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 488.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp),
+            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 488.dp).fillMaxWidth().staysUnlessPulled().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text("Add a password?", Modifier.semantics { heading() }, style = Theme.display(28))
