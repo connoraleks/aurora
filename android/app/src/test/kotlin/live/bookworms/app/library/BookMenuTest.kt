@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.AuthorAnswer
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.CoverOption
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Session
@@ -99,7 +100,7 @@ class BookMenuTest {
     @Test fun `each status has its own choices`() {
         inLibrary(row("Reading", "reading", 20.0), row("Wanted", "want_to_read"), row("Done", "finished", 100.0, finished = "2026-11-02"), row("Left", "did_not_finish", 12.0))
         val log = listOf("Log progress", "Finished it today")
-        val end = listOf("Add to shelf…", "Share", "Remove from library")
+        val end = listOf("Add to shelf…", "Choose cover art", "Share", "Remove from library")
         for ((title, offers) in listOf(
             "Reading" to log + listOf("Want to read", "Read…", "Didn't finish") + end,
             "Wanted" to log + listOf("Reading now", "Read…", "Didn't finish") + end,
@@ -127,6 +128,24 @@ class BookMenuTest {
         assertEquals("reading", service.books.single().status)
         page.onNodeWithText("Undo").performClick()
         page.waitUntil(5_000) { page.waitForIdle(); service.books.single().status == "want_to_read" }
+    }
+
+    @Test fun `its cover can be chosen, and what can't be saved is said`() {
+        service.covers = listOf(CoverOption("https://covers.example/2.jpg", "Otava · 2021", "fin"))
+        service.before = { if (it.startsWith("chooseCover") && it.endsWith("2.jpg")) throw BackendError(500, "", "") }
+        inLibrary(row("Dune", "reading", 80.0).copy(ownCoverUrl = "https://covers.example/1.jpg"))
+        hold(cover("Dune by"))
+        choose("Choose cover art")
+        appears("Otava · 2021 · fin")
+        page.onNodeWithContentDescription("Otava · 2021 · fin").performClick()
+        appears("Couldn't change the cover.")
+        page.onNodeWithText("OK").performClick()
+        hold(cover("Dune by"))
+        choose("Choose cover art")
+        appears("Go back to the standard cover")
+        page.onNodeWithText("Go back to the standard cover").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); service.books.single().ownCoverUrl == null }
+        gone(hasText("Upload your own"))
     }
 
     @Test fun `TalkBack has the hold as an action, and a line of the list a button too`() {

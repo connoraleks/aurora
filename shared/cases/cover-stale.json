@@ -1,0 +1,6 @@
+{"from": "src/domain/uploaded-covers.ts", "cases": [
+  {"in":{"files":["a.jpg","b.jpg"],"used":["https://made-up.supabase.co/storage/v1/object/public/covers/u1/b.jpg",null,"https://covers.openlibrary.org/b/id/1-L.jpg"]},"out":["a.jpg"]},
+  {"in":{"files":["a.jpg"],"used":["https://made-up.supabase.co/storage/v1/object/public/covers/u2/a.jpg"]},"out":["a.jpg"]},
+  {"in":{"files":[],"used":["https://made-up.supabase.co/storage/v1/object/public/covers/u1/a.jpg"]},"out":[]},
+  {"in":{"files":["a.jpg","b.jpg"],"used":[]},"out":["a.jpg","b.jpg"]}
+]}

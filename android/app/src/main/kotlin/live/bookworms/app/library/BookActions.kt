@@ -4,18 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import live.bookworms.app.data.AudibleEdition
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ChapterKind
 import live.bookworms.app.data.CopyChange
+import live.bookworms.app.data.CoverOption
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.Moves
 import live.bookworms.app.data.NewLog
@@ -73,6 +76,9 @@ class BookActions(
 ) : ViewModel() {
     private val saving = mutableListOf<String>()
     private val turns = HashMap<String, Mutex>()
+
+    /** Held from sending a picture of yours until a book shows it, so that it isn't tidied away before. */
+    private val pictures = Mutex()
 
     /** A log whose answer got lost, and when its book had last changed before it. */
     private class Unsure(val log: NewLog, val since: String)
@@ -212,6 +218,69 @@ class BookActions(
         saved.then {
             shelf.changed(row.id) { shown(it).let { copy -> if (kind == null) copy else copy.copy(book = copy.book.copy(comicKind = kind)) } }
             again()
+        }
+    }
+
+    /** What your copy shows, or null for the book's own cover. */
+    suspend fun chooseCover(row: ShelfRow, coverUrl: String?): Outcome = showCover(row, coverUrl) { "Couldn't change the cover. Try again.".unlessOffline(it) }
+
+    /** Every edition's cover for a book, best first. */
+    suspend fun coverOptions(bookId: String): List<CoverOption> = backend.coverOptions(bookId)
+
+    /**
+     * Keeps a picture of yours and shows it as your copy's cover. [open] may have to fetch it from an
+     * album first, for a minute at most; null when it can't. [kept] gets its address before it shows.
+     */
+    suspend fun uploadCover(row: ShelfRow, open: suspend () -> ByteArray?, kept: (address: String) -> Unit = {}): Outcome {
+        val key = "${row.id} upload"
+        if (key in saving) return Outcome.Busy
+        saving += key
+        return viewModelScope.outlasting(notes) {
+            val words = { e: BackendError -> "Couldn't upload that picture. Try again.".unlessOffline(e) }
+            try {
+                // On its own, because an album that hangs can't be told to stop.
+                val opening = viewModelScope.async { open() }
+                val jpeg = try {
+                    withTimeoutOrNull(1.minutes) { opening.await() }
+                } finally {
+                    opening.cancel()
+                } ?: return@outlasting Outcome.Failed("Couldn't read that picture. Try another one.")
+                pictures.withLock {
+                    val address = try {
+                        backend.uploadCover(row.bookId, jpeg)
+                    } catch (e: BackendError) {
+                        // It may have got there all the same.
+                        if (e.isUnsure) tidyCovers()
+                        return@withLock Outcome.Failed(words(e))
+                    }
+                    kept(address)
+                    var unsure = false
+                    val shown = showCover(row, address) { unsure = it.isUnsure; words(it) }
+                    // One that may still turn out to be chosen stays.
+                    if (shown != Outcome.Saved && !unsure) tidyCovers()
+                    shown
+                }
+            } finally {
+                saving -= key
+            }
+        }
+    }
+
+    private suspend fun showCover(row: ShelfRow, coverUrl: String?, words: (BackendError) -> String): Outcome =
+        change(row, "cover $coverUrl", { it.copy(ownCoverUrl = coverUrl) }, told = {
+            again()
+            tidyCovers()
+        }) { save(row, words, done = { it.ownCoverUrl == coverUrl }) { backend.chooseCover(row.bookId, coverUrl) } }
+
+    /** A picture of yours that no book shows is of no use. One left behind bothers nobody. */
+    private fun tidyCovers() {
+        viewModelScope.launch {
+            pictures.withLock {
+                try {
+                    backend.tidyCovers()
+                } catch (_: BackendError) {
+                }
+            }
         }
     }
 
@@ -525,6 +594,9 @@ class BookActions(
 
         /** What a change to several books is known by while it's saved. */
         private const val SEVERAL = "several"
+
+        /** In the address of every cover picture readers bring themselves. */
+        private const val PICTURES = "/storage/v1/object/public/covers/"
         const val DIDNT_SAVE = "That didn't save. Try again."
         const val GONE = "This book isn't in your library anymore."
         const val OFFLINE = "You're offline. Check your connection and try again."

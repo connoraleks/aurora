@@ -110,6 +110,14 @@ fun CoverRound(@DrawableRes icon: Int, says: String, onClick: () -> Unit, modifi
     }
 }
 
+/** On a cover that a tap changes. */
+@Composable
+fun CoverPencil(modifier: Modifier = Modifier) = OnCard {
+    Box(modifier.size(28.dp).background(Theme.card.surfaceRaised, CircleShape).border(1.dp, Theme.card.lineStrong, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.edit), null, Modifier.size(16.dp), tint = Theme.colors.ink)
+    }
+}
+
 /** A cover to tap, and what belongs to it. TalkBack [says] it all at once. [hold]ing it does something else, which a button of its own does too. While several are being picked it's [picked] or not. TalkBack says what a [tap] does where that isn't plain. */
 @Composable
 fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, hold: Hold? = null, picked: ToggleableState? = null, tap: String? = null, content: @Composable () -> Unit) {

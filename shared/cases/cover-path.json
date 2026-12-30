@@ -1,0 +1,3 @@
+{"from": "src/domain/uploaded-covers.ts", "cases": [
+  {"in":{"me":"u1","bookId":"b1","now":1735545600123},"out":"u1/b1-1735545600123.jpg"}
+]}

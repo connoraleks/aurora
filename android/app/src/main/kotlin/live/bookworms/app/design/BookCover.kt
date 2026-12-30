@@ -1,5 +1,6 @@
 package live.bookworms.app.design
 
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -47,10 +48,15 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.Image as CoilImage
+import coil3.SingletonImageLoader
+import coil3.asImage
 import coil3.compose.AsyncImagePainter
+import coil3.compose.asPainter
 import coil3.compose.ConstraintsSizeResolver
 import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.toBitmap
 import java.util.Locale
@@ -75,7 +81,7 @@ fun BookCover(title: String, author: String?, url: String?, modifier: Modifier =
     ) { CoverArt(title, author, url, small, space) }
 }
 
-/** A cover's picture alone, filling its space. [words] are the ones on a stand-in. */
+/** A cover's picture alone, filling its space. Until it's here, a smaller one of it that was already seen shows. [words] are the ones on a stand-in. */
 @Composable
 internal fun CoverArt(title: String, author: String?, url: String?, small: Boolean = false, space: ConstraintsSizeResolver, words: Boolean = true) {
     val context = LocalContext.current
@@ -83,8 +89,21 @@ internal fun CoverArt(title: String, author: String?, url: String?, small: Boole
     val state by painter.state.collectAsState()
     when (val now = state) {
         is AsyncImagePainter.State.Success -> Art(painter, now.result.image.run { width to height }) { now.result.image.toBitmap() }
-        else -> StandIn(title, author, words = words)
+        else -> {
+            val seen = remember(url) { url?.let { seen(context, it) } }
+            if (seen == null) StandIn(title, author, words = words) else Art(remember(seen) { seen.asPainter(context) }, seen.width to seen.height) { seen.toBitmap() }
+        }
     }
+}
+
+/** Shows [image] for a cover until its own file is here. */
+internal fun keepCover(context: Context, url: String, image: Bitmap) {
+    SingletonImageLoader.get(context).memoryCache?.set(MemoryCache.Key(coverAddress(url)), MemoryCache.Value(image.asImage()))
+}
+
+/** This cover as it was last drawn, in either of its files. */
+private fun seen(context: Context, url: String): CoilImage? = SingletonImageLoader.get(context).memoryCache?.let { cache ->
+    listOf(false, true).firstNotNullOfOrNull { small -> cache[MemoryCache.Key(coverAddress(url, small))]?.image }
 }
 
 /**

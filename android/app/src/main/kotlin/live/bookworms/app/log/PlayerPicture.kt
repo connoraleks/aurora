@@ -3,7 +3,6 @@ package live.bookworms.app.log
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.net.Uri
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -36,7 +35,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Duration
@@ -56,6 +54,7 @@ import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.TextIcon
+import live.bookworms.app.design.openPicture
 import live.bookworms.app.design.Theme
 import live.bookworms.rules.PlayerPicture
 import live.bookworms.rules.PlayerText
@@ -140,19 +139,10 @@ class PlayerPictureReader(private val context: Context, private val most: Durati
 
     /** The picture as the reader likes it, as a PNG. Null when it can't be opened. */
     private fun cleared(picture: Uri): ByteArray? {
-        val bitmap = try {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, picture)) { decoder, info, _ ->
-                // To get at its dots.
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                decoder.isMutableRequired = true
-                val scale = LARGEST / max(info.size.width, info.size.height)
-                if (scale < 1) decoder.setTargetSize((info.size.width * scale).roundToInt().coerceAtLeast(1), (info.size.height * scale).roundToInt().coerceAtLeast(1))
-            }
-        } catch (_: IOException) {
-            return null
-        } catch (_: SecurityException) {
-            return null
-        }
+        val bitmap = context.openPicture(picture) { width, height ->
+            val scale = minOf(1.0, LARGEST / max(width, height))
+            (width * scale).roundToInt() to (height * scale).roundToInt()
+        } ?: return null
         val pixels = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
         PlayerPicture.clear(pixels)

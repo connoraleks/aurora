@@ -49,6 +49,7 @@ import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRatings
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.Collects
+import live.bookworms.app.data.CoverOption
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
@@ -309,13 +310,13 @@ class BookPageTest {
 
     @Test fun `the menu for a book you're reading`() {
         show()
-        assertEquals(listOf("Rate or review", "Edit details", "Remove from library"), menu(named("More")))
+        assertEquals(listOf("Rate or review", "Edit details", "Choose cover art", "Remove from library"), menu(named("More")))
     }
 
     @Test fun `the menu for a finished one`() {
         have(copy("finished", 100.0))
         show()
-        assertEquals(listOf("Log progress", "Edit details", "Remove from library"), menu(named("More")))
+        assertEquals(listOf("Log progress", "Edit details", "Choose cover art", "Remove from library"), menu(named("More")))
     }
 
     @Test fun `removing asks first, and then the page closes`() {
@@ -762,6 +763,45 @@ class BookPageTest {
         menu(named("More"))
         page.onNode(hasClickAction() and hasText("Edit details") and hasAnyAncestor(isPopup())).performClick()
         appears("Genre")
+    }
+
+    // Its cover
+
+    private val another = "https://covers.example/2.jpg"
+
+    private fun chooseAnother() {
+        service.covers = listOf(CoverOption(another, "Otava · 2021", "fin"))
+        appears("Upload your own")
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasContentDescription("Otava · 2021 · fin")).fetchSemanticsNodes().isNotEmpty() }
+        named("Otava · 2021 · fin").performClick()
+        goes("Upload your own")
+    }
+
+    @Test fun `a tap on your book's cover chooses another`() {
+        service.covers = listOf(CoverOption(another, "Otava · 2021", "fin"))
+        show()
+        named("Choose cover art").performClick()
+        chooseAnother()
+        assertEquals(listOf("chooseCover book-c1 $another"), service.asked.filter { it.startsWith("chooseCover") })
+        assertEquals(another, service.books.single().ownCoverUrl)
+    }
+
+    @Test fun `a cover that isn't saved is said, from the menu too`() {
+        service.covers = listOf(CoverOption(another, "Otava · 2021", "fin"))
+        service.before = { if (it.startsWith("chooseCover")) throw BackendError(500, "", "") }
+        show()
+        menu(named("More"))
+        page.onNode(hasClickAction() and hasText("Choose cover art") and hasAnyAncestor(isPopup())).performClick()
+        chooseAnother()
+        appears("Couldn't change the cover.")
+        assertNull(service.books.single().ownCoverUrl)
+    }
+
+    @Test fun `only a book of yours has its cover to choose`() {
+        have(null)
+        show()
+        page.onNodeWithContentDescription("Piranesi by Susanna Clarke").assertExists()
+        page.onNodeWithContentDescription("Choose cover art").assertDoesNotExist()
     }
 
     private fun left(words: String) = page.onNodeWithText(words).getUnclippedBoundsInRoot().left

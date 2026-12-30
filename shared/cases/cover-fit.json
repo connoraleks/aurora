@@ -1,0 +1,9 @@
+{"from": "src/domain/uploaded-covers.ts", "cases": [
+  {"in":[3024,4032],"out":{"width":1350,"height":1800}},
+  {"in":[4000,3000],"out":{"width":1800,"height":1350}},
+  {"in":[600,900],"out":{"width":600,"height":900}},
+  {"in":[1800,1800],"out":{"width":1800,"height":1800}},
+  {"in":[1801,7],"out":{"width":1800,"height":7}},
+  {"in":[9000,2],"out":{"width":1800,"height":0}},
+  {"in":[2701,1799],"out":{"width":1800,"height":1199}}
+]}

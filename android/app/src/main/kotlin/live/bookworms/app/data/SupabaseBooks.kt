@@ -4,6 +4,8 @@ import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import java.time.ZoneId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -15,6 +17,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 import live.bookworms.rules.AudioChapter
@@ -23,6 +26,7 @@ import live.bookworms.rules.ReadingTimer
 import live.bookworms.rules.Reads
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.TextChapter
+import live.bookworms.rules.UploadedCovers
 
 /** Books, at the database and at the website: the same questions and changes as the iPhone app's. */
 internal class SupabaseBooks(private val door: SupabaseDoor, private val website: Website) : BookBackend {
@@ -215,6 +219,43 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
     override suspend fun setComicKind(bookId: String, kind: String) = door.signedIn {
         door.call("set_book_comic_kind", "p_book" to JsonPrimitive(bookId), "p_kind" to JsonPrimitive(kind))
         Unit
+    }
+
+    override suspend fun coverOptions(bookId: String): List<CoverOption> = door.asked { json.decodeFromJsonElement((website.get("books/$bookId/covers") as JsonObject).getValue("options")) }
+
+    override suspend fun chooseCover(bookId: String, coverUrl: String?) = door.asked {
+        try {
+            website.post("books/$bookId/covers", buildJsonObject { put("coverUrl", coverUrl) })
+        } catch (e: BackendError) {
+            // Only for a book in your library.
+            throw if (e.status == 403) BackendError(404, BackendError.GONE, "No such copy") else e
+        }
+        Unit
+    }
+
+    override suspend fun uploadCover(bookId: String, jpeg: ByteArray): String = door.signedIn { me ->
+        val path = UploadedCovers.path(me, bookId, System.currentTimeMillis())
+        client.storage.from("covers").run {
+            upload(path, jpeg) { contentType = ContentType.Image.JPEG }
+            publicUrl(path)
+        }
+    }
+
+    override suspend fun tidyCovers() = door.signedIn { me ->
+        val pictures = client.storage.from("covers")
+        // The files first: one that's chosen after that is still among the used.
+        val files = pictures.list(me).map { it.name }
+        if (files.isNotEmpty()) {
+            val shown = client.from("user_books").select(Columns.raw("cover_url")) {
+                filter {
+                    eq("user_id", me)
+                    like("cover_url", "%/covers/$me/%")
+                }
+            }
+            val used = door.rows(shown.data).map { ((it as JsonObject)["cover_url"] as? JsonPrimitive)?.contentOrNull }
+            val stale = UploadedCovers.stale(files, used, pictures.publicUrl("$me/"))
+            if (stale.isNotEmpty()) pictures.delete(stale.map { "$me/$it" })
+        }
     }
 
     override suspend fun findAudible(bookId: String, words: String): List<AudibleEdition> = door.asked {

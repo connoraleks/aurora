@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import live.bookworms.app.R
 import live.bookworms.app.design.BookCover
+import live.bookworms.app.design.CoverPencil
+import live.bookworms.app.design.CoverTap
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
@@ -47,12 +49,21 @@ import live.bookworms.rules.Comics
 import live.bookworms.rules.HeadlineRating
 import live.bookworms.rules.Words
 
-/** The cover, and beside it what the book is: its genres, title, authors, year and length, and what readers give it. */
+/** The cover, which a tap changes when [onCover] is there, and beside it what the book is: its genres, title, authors, year and length, and what readers give it. */
 @Composable
-internal fun BookHero(state: BookState, tags: TagMoves?, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, modifier: Modifier = Modifier) {
+internal fun BookHero(state: BookState, tags: TagMoves?, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, modifier: Modifier = Modifier, onCover: (() -> Unit)? = null) {
     // Large text gets the width of the page, with the cover over it.
     val stacked = Theme.largeText
-    val cover = @Composable { BookCover(state.title, state.authors.firstOrNull(), state.coverUrl, Modifier.width(if (wide || stacked) 140.dp else 112.dp)) }
+    val cover = @Composable {
+        val art = @Composable { BookCover(state.title, state.authors.firstOrNull(), state.coverUrl, Modifier.width(if (wide || stacked) 140.dp else 112.dp)) }
+        if (onCover == null) art() else CoverTap("Choose cover art", onCover) {
+            Box {
+                art()
+                // At the top: a cover drawn from the title has its words at the foot.
+                CoverPencil(Modifier.align(Alignment.TopEnd).padding(6.dp))
+            }
+        }
+    }
     if (stacked) {
         Column(modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             cover()

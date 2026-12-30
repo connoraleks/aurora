@@ -514,4 +514,84 @@ class SupabaseBooksTest {
         assertEquals("user_id", saved.param("on_conflict"))
         assertTrue(saved.body, "\"user_id\":\"$ME\"" in saved.body && "\"finish_moment\":\"none\"" in saved.body)
     }
+
+    // Cover art
+
+    @Test fun `a book's editions come with what's said of them`() = runBlocking {
+        val backend = signedIn()
+        service.answer(
+            "GET /api/v1/books/b1/covers",
+            """{"options":[
+                {"coverUrl":"https://covers.openlibrary.org/b/id/1-L.jpg","label":"Penguin · 2024","language":"eng","recommended":true,"current":true},
+                {"coverUrl":"https://covers.openlibrary.org/b/id/2-L.jpg","label":"Nova · 2010","language":"spa","recommended":false},
+                {"coverUrl":"https://covers.openlibrary.org/b/id/3-L.jpg","label":"Otava","language":"fin","recommended":false,"current":false},
+                {"coverUrl":"https://covers.openlibrary.org/b/id/4-L.jpg","label":"Paperback","language":null,"recommended":false}
+            ],"custom":true,"defaultCoverUrl":null}""",
+        )
+        val answer = backend.coverOptions("b1")
+        assertEquals(listOf("Penguin · 2024", "Nova · 2010 · Spanish", "Otava · fin", "Paperback"), answer.map { it.says() })
+        assertEquals(listOf(true, false, false, false), answer.map { it.current })
+        assertEquals(listOf(true, false, false, false), answer.map { it.recommended })
+        assertEquals("Suggested by the language you read in", "de-DE, en-US", one("/covers").request.headers["Accept-Language"])
+
+        service.answer("GET /api/v1/books/b1/covers", """{"options":[]}""")
+        assertEquals(emptyList<CoverOption>(), backend.coverOptions("b1"))
+        service.answer("GET /api/v1/books/b1/covers", """{"error":"Open Library didn't answer. Try again in a minute."}""", 502)
+        assertEquals(502, failure { backend.coverOptions("b1") }.status)
+    }
+
+    @Test fun `your pick goes to the website, and going back is a null`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /api/v1/books/b1/covers", """{"coverUrl":null}""")
+        backend.chooseCover("b1", "https://covers.openlibrary.org/b/id/2-L.jpg")
+        backend.chooseCover("b1", null)
+        assertEquals(listOf("""{"coverUrl":"https://covers.openlibrary.org/b/id/2-L.jpg"}""", """{"coverUrl":null}"""), service.asked("/covers").map { it.body })
+    }
+
+    @Test fun `a book that isn't in your library anymore is known as gone`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /api/v1/books/b1/covers", """{"error":"add the book to your shelf first"}""", 403)
+        assertEquals(BackendError.GONE, failure { backend.chooseCover("b1", null) }.code)
+        service.answer("POST /api/v1/books/b1/covers", """{"error":"covers must come from Open Library or your own upload"}""", 400)
+        assertEquals("website", failure { backend.chooseCover("b1", "https://elsewhere.example/1.jpg") }.code)
+    }
+
+    @Test fun `your own picture goes into your folder, and nothing is chosen yet`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /storage/v1/object/covers/$ME/b1-", """{"Key":"covers/x.jpg","Id":"1"}""")
+        val address = backend.uploadCover("b1", byteArrayOf(1, 2, 3))
+        val sent = one("/storage/v1/object/covers/")
+        assertTrue(sent.path, Regex("/storage/v1/object/covers/$ME/b1-[0-9]{13}\\.jpg").matches(sent.path))
+        assertEquals("https://made-up.supabase.co/storage/v1/object/public/covers/${sent.path.substringAfter("/covers/")}", address)
+        assertEquals("image/jpeg", sent.request.body.contentType.toString())
+        assertEquals(emptyList<Any>(), service.asked("/api/v1/books"))
+    }
+
+    private fun picture(name: String) =
+        """{"name":"$name","id":"$ME","updated_at":"2026-12-01T10:00:00.000Z","created_at":"2026-12-01T10:00:00.000Z","last_accessed_at":"2026-12-01T10:00:00.000Z","metadata":{"size":3}}"""
+
+    @Test fun `pictures of yours that no book shows go`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /storage/v1/object/list/covers", "[${picture("b1-1.jpg")},${picture("b1-2.jpg")},${picture("b2-3.jpg")}]")
+        service.answer("GET /rest/v1/user_books", """[{"cover_url":"https://made-up.supabase.co/storage/v1/object/public/covers/$ME/b1-2.jpg"},{"cover_url":null}]""")
+        service.answer("DELETE /storage/v1/object/covers", "[]")
+        backend.tidyCovers()
+        assertEquals("eq.$ME", one("GET /rest/v1/user_books").param("user_id"))
+        assertEquals("like.%/covers/$ME/%", one("GET /rest/v1/user_books").param("cover_url"))
+        val gone = one("DELETE /storage/v1/object/covers").body
+        assertTrue(gone, "$ME/b1-1.jpg" in gone && "$ME/b2-3.jpg" in gone && "b1-2.jpg" !in gone)
+        val order = service.asked.map { it.path }.filter { "covers" in it || "user_books" in it }
+        assertTrue("The files are read before what's used, so one picked meanwhile stays", "list" in order[0] && "user_books" in order[1])
+    }
+
+    @Test fun `with no pictures of yours nothing more is asked`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /storage/v1/object/list/covers", "[]")
+        backend.tidyCovers()
+        assertEquals(emptyList<Any>(), service.asked("user_books"))
+        service.answer("POST /storage/v1/object/list/covers", "[${picture("b1-2.jpg")}]")
+        service.answer("GET /rest/v1/user_books", """[{"cover_url":"https://made-up.supabase.co/storage/v1/object/public/covers/$ME/b1-2.jpg"}]""")
+        backend.tidyCovers()
+        assertEquals(emptyList<Any>(), service.asked("DELETE"))
+    }
 }

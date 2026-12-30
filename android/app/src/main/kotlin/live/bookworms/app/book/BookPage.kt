@@ -87,7 +87,7 @@ import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.FoundBook
 
 /** What lies over a book's page. */
-private enum class Over { Log, FinishDate, Review, Details, Remove }
+private enum class Over { Log, FinishDate, Review, Details, Cover, Remove }
 
 /** Runs a change, and says when it didn't happen. */
 private class Doing(private val scope: CoroutineScope, val say: (String) -> Unit) {
@@ -210,6 +210,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
             Over.FinishDate -> FinishDateSheet(copy, actions) { over = null }
             Over.Review -> ReviewSheet(copy, actions, { if (over == Over.Review) over = null }, removeBook = if (copy.status == "finished") ({ over = Over.Remove }) else null)
             Over.Details -> EditDetailsSheet(copy, remember { model.titleSeries(copy.id) }, state.canSetKind, actions) { over = null }
+            Over.Cover -> CoverSheet(copy, actions, { doing.run { actions.chooseCover(copy, it) } }) { over = null }
             Over.Remove -> Question(
                 "Remove this book from your library?", "Remove", { doing.run { actions.remove(copy) } },
                 message = "Its progress history, rating and review go too.",
@@ -250,7 +251,7 @@ private fun Cards(
         }
     }
 
-    val hero = @Composable { BookHero(state, tags, wide = layout == BookPageLayout.TwoCards, onRating = ::showReaders, author, genre) }
+    val hero = @Composable { BookHero(state, tags, wide = layout == BookPageLayout.TwoCards, onRating = ::showReaders, author, genre, onCover = if (state.copy == null) null else ({ open(Over.Cover) })) }
     val standing = @Composable {
         state.copy?.let { copy ->
             StateCard(
@@ -370,6 +371,7 @@ private fun MoreMenu(copy: ShelfRow, modifier: Modifier, open: (Over) -> Unit) {
                 if (done) Choice("Log progress", R.drawable.plus) { open(Over.Log) } else null,
                 if (!copy.showsReview) Choice("Rate or review", R.drawable.star) { open(Over.Review) } else null,
                 Choice("Edit details", R.drawable.edit) { open(Over.Details) },
+                Choice("Choose cover art", R.drawable.picture) { open(Over.Cover) },
                 menu?.leaveStack(copy),
                 Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { open(Over.Remove) },
             ),

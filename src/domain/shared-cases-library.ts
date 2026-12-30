@@ -43,6 +43,7 @@ import {
 import { cleanTag, knownSpelling, tagIndex, tagProblem, tagsLine, tagSuggestions, type TagCount } from "./book-tags";
 import type { MissingBook } from "./series-shelf";
 import { ask, type SharedCases } from "./shared-cases-ask";
+import { fitWithin, staleUploads, uploadedCoverPath, uploadedCoverPrefix } from "./uploaded-covers";
 
 // The rules of the Library (shared-cases.ts says what these are for).
 
@@ -296,6 +297,9 @@ const MANY = Array.from({ length: 34 }, (_, i) => ({ id: `b${i + 1}`, book: { ti
 
 const ALL_TAGS: TagCount[] = tagIndex(TAGS).all;
 
+/** Where one reader's own cover pictures are. */
+const COVERS = uploadedCoverPrefix("https://made-up.supabase.co", "u1");
+
 export const LIBRARY_CASES: Record<string, SharedCases> = {
   // How the website's `localeCompare` puts titles and names in order.
   sorting: ask(
@@ -500,4 +504,28 @@ export const LIBRARY_CASES: Record<string, SharedCases> = {
   ),
   "tags-spelling": ask("src/domain/book-tags.ts", ["beach", "BEACH ", "mom", "ÉCLAIR", "eclair", "New one"], (typed) => knownSpelling(ALL_TAGS, typed)),
   "tags-line": ask("src/domain/book-tags.ts", [[], ["Beach"], ["comfort read", "beach"]], tagsLine),
+  "cover-path": ask("src/domain/uploaded-covers.ts", [{ me: "u1", bookId: "b1", now: 1735545600123 }], ({ me, bookId, now }) => uploadedCoverPath(me, bookId, now)),
+  "cover-fit": ask(
+    "src/domain/uploaded-covers.ts",
+    [
+      [3024, 4032],
+      [4000, 3000],
+      [600, 900],
+      [1800, 1800],
+      [1801, 7],
+      [9000, 2],
+      [2701, 1799],
+    ] satisfies [number, number][],
+    ([width, height]) => fitWithin(width, height),
+  ),
+  "cover-stale": ask(
+    "src/domain/uploaded-covers.ts",
+    [
+      { files: ["a.jpg", "b.jpg"], used: [`${COVERS}b.jpg`, null, "https://covers.openlibrary.org/b/id/1-L.jpg"] },
+      { files: ["a.jpg"], used: [uploadedCoverPrefix("https://made-up.supabase.co", "u2") + "a.jpg"] },
+      { files: [], used: [`${COVERS}a.jpg`] },
+      { files: ["a.jpg", "b.jpg"], used: [] },
+    ],
+    ({ files, used }) => staleUploads(files, used, COVERS),
+  ),
 };

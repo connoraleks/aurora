@@ -298,6 +298,35 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun setComicKind(bookId: String, kind: String) = ask("setComicKind $bookId $kind")
 
+    var covers = emptyList<CoverOption>()
+
+    /** The cover pictures of yours that are kept. */
+    val pictures = mutableListOf<String>()
+
+    override suspend fun coverOptions(bookId: String): List<CoverOption> {
+        ask("coverOptions $bookId")
+        return covers
+    }
+
+    override suspend fun chooseCover(bookId: String, coverUrl: String?) {
+        ask("chooseCover $bookId $coverUrl")
+        books = books.map { if (it.bookId == bookId) it.copy(ownCoverUrl = coverUrl) else it }
+        after("chooseCover $bookId $coverUrl")
+    }
+
+    override suspend fun uploadCover(bookId: String, jpeg: ByteArray): String {
+        ask("uploadCover $bookId ${jpeg.size}")
+        return "https://made-up.supabase.co/storage/v1/object/public/covers/$ME/$bookId-${pictures.size + 1}.jpg".also {
+            pictures += it
+            after("uploadCover $bookId")
+        }
+    }
+
+    override suspend fun tidyCovers() {
+        ask("tidyCovers")
+        pictures.retainAll(books.mapNotNull { it.ownCoverUrl }.toSet())
+    }
+
     override suspend fun findAudible(bookId: String, words: String): List<AudibleEdition> {
         ask("findAudible $bookId $words")
         return editions
