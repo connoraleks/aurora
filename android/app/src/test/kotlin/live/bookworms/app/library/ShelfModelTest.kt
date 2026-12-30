@@ -15,6 +15,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesIn
 import live.bookworms.rules.FinishEstimate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,7 +30,7 @@ class ShelfModelTest {
 
     private val service = FakeBackend().apply { books = listOf(row("Piranesi", percent = 41.0), row("Circe", "finished", 100.0)) }
     private val root by lazy { File(folder.root, "copies") }
-    private val copies by lazy { SavedCopies(root) }
+    private val copies by lazy { copiesIn(root) }
     private var clock = 0L
 
     private fun model() = main.kept(ShelfModel(service, copies, ME) { clock })
@@ -42,18 +43,11 @@ class ShelfModelTest {
     private fun loads() = service.asked.count { it == "library" }
 
     private suspend fun until(what: () -> Boolean) = withTimeout(2_000) { while (!what()) delay(5) }
-    private fun ShelfModel.titles() = (state.value as? ShelfState.Books)?.shelves?.flatMap { it.books }?.map { it.book.title }
+    private fun ShelfModel.titles() = books.value?.map { it.book.title }
     private suspend fun saved() = copies.read(ME, "library", ListSerializer(ShelfRow.serializer()))?.map { it.id }
 
     /** As when it was open before. */
     private suspend fun openedBefore() = model().load()
-
-    @Test fun `your books stand on a shelf for each status, and are counted`() = runBlocking {
-        val model = model().apply { load() }
-        val books = model.state.value as ShelfState.Books
-        assertEquals(listOf("Reading now" to listOf("Piranesi"), "Read" to listOf("Circe")), books.shelves.map { shelf -> shelf.title to shelf.books.map { it.book.title } })
-        assertEquals(listOf(2, 1, null), books.run { listOf(count, read, old) })
-    }
 
     @Test fun `last time's show first, then the new ones`() = runBlocking {
         openedBefore()
@@ -108,7 +102,7 @@ class ShelfModelTest {
     /** A status from a newer version has no shelf here, but its book is one of yours. */
     @Test fun `a book this version can't place doesn't make the library empty`() = runBlocking {
         service.books = listOf(row("Emma", status = "lent_to_the_moon"))
-        assertEquals(ShelfState.Books(emptyList(), count = 1, read = 0), model().apply { load() }.state.value)
+        assertEquals(ShelfState.Books(), model().apply { load() }.state.value)
     }
 
     @Test fun `an older load that ends last is dropped`() = runBlocking {

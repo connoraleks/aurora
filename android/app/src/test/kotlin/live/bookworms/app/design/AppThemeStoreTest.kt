@@ -9,8 +9,8 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.GlowBook
 import live.bookworms.app.data.Look
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.SavedTheme
+import live.bookworms.app.data.copiesIn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,7 +28,7 @@ class AppThemeStoreTest {
         theme = rain
         glow = this@AppThemeStoreTest.books
     }
-    private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
 
     /** As when the app is opened again. */
     private fun store() = AppThemeStore(service, copies)

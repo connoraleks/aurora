@@ -1,0 +1,4 @@
+{"from": "src/domain/series-shelf.ts", "cases": [
+  {"in":"stormlightarchive","out":[{"id":"oathbringer","title":"Oathbringer","coverUrl":"https://covers.example/3.jpg","position":3},{"id":"kings again","title":"The Way of Kings, Part One","coverUrl":null,"position":1},{"id":"same title","title":"EDGEDANCER","coverUrl":null,"position":null},{"id":"warbreaker","title":"Warbreaker","coverUrl":null,"position":null}]},
+  {"in":"earthsea","out":[{"id":"shore","title":"The Farthest Shore","coverUrl":null,"position":3}]}
+]}

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,11 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -31,18 +34,24 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import live.bookworms.app.R
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.ChoiceMenu
 import live.bookworms.app.design.Hold
+import live.bookworms.app.design.NO_SHARING
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.OpenRow
 import live.bookworms.app.design.SeriesStack
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.shareWords
+import live.bookworms.app.library.Adding
+import live.bookworms.app.library.Held
+import live.bookworms.app.library.MoreButton
 import live.bookworms.app.library.key
 import live.bookworms.rules.Author
 import live.bookworms.rules.AuthorSearch
@@ -54,6 +63,7 @@ import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.SeriesSearch
+import live.bookworms.rules.WebLinks
 
 /** The pictures' column, as wide as a book's cover: every line's words start at one place. */
 private val LEAD = 48.dp
@@ -66,13 +76,23 @@ private fun Lead(picture: @Composable () -> Unit) = Box(Modifier.width(LEAD).cle
 @Composable
 private fun Cover(title: String, authors: List<String>, url: String?) = Lead { BookCover(title, authors.firstOrNull(), url, Modifier.width(LEAD), small = true) }
 
-/** A book of yours. */
+/** A book of yours. It has its menu once this phone knows your copy, [row]. */
 @Composable
-internal fun LibraryLine(title: String, authors: List<String>, coverUrl: String?, facts: List<String>, name: String = title, open: () -> Unit) =
-    OpenRow(name, facts, open, chevron = false) { Cover(title, authors, coverUrl) }
+internal fun LibraryLine(title: String, authors: List<String>, coverUrl: String?, facts: List<String>, row: ShelfRow?, name: String = title, open: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Held(row, Modifier.weight(1f)) { hold -> OpenRow(name, facts, open, chevron = false, hold = hold) { Cover(title, authors, coverUrl) } }
+    if (row != null) MoreButton(row, Modifier.offset(x = 10.dp))
+}
 
 /** What the rows of found books can do. [added] holds the ones added right here, by their key. */
-internal class CatalogMoves(val added: Set<String>, val busy: Set<String>, val copy: (FoundBook) -> ShelfRow?, val open: (FoundBook) -> Unit, val add: (FoundBook, status: String) -> Unit)
+internal class CatalogMoves(val added: Set<String>, val busy: Set<String>, val copy: (FoundBook) -> ShelfRow?, val open: (FoundBook) -> Unit, val share: (FoundBook) -> Unit, val add: (FoundBook, status: String) -> Unit)
+
+/** Shares the address of a book that's in no library yet. The catalog has to know it first. */
+@Composable
+internal fun sharing(adding: Adding, say: (String) -> Unit): (FoundBook) -> Unit {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    return { book -> scope.launch { adding.idTo("share", book, say)?.let { if (!context.shareWords(WebLinks.book(it))) say(NO_SHARING) } } }
+}
 
 /**
  * A book from the catalogs. It opens its page, so you can look before you add it, or goes straight
@@ -93,7 +113,7 @@ internal fun CatalogLine(book: FoundBook, moves: CatalogMoves, facts: List<Strin
     val free = !added && copy == null && book.shelf == null
     var menu by remember { mutableStateOf(false) }
     val line = @Composable { modifier: Modifier ->
-        Box(modifier) {
+        Held(copy, modifier) { own ->
             OpenRow(
                 title, facts, { moves.open(book) }, enabled = !busy, chevron = false,
                 strong = when {
@@ -101,7 +121,7 @@ internal fun CatalogLine(book: FoundBook, moves: CatalogMoves, facts: List<Strin
                     copy != null -> book.copy(shelf = copy.status).knownLabel
                     else -> book.knownLabel
                 },
-                hold = if (free) Hold("More ways to add") { menu = true } else null,
+                hold = own ?: if (free) Hold("More ways to add") { menu = true } else null,
             ) { Cover(book.title, book.authors, book.coverUrl) }
             ChoiceMenu(menu, { menu = false }, addingChoices(book, moves))
         }

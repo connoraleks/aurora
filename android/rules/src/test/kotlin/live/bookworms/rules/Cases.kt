@@ -25,3 +25,6 @@ inline fun <reified I, reified O> replay(name: String, answer: (I) -> O) {
     }
     if (wrong.isNotEmpty()) fail("$name: ${wrong.size} answers differ\n  ${wrong.joinToString("\n  ")}")
 }
+
+/** What the website has under each name, for questions that only name it. */
+inline fun <reified T> known(name: String): Map<String, T> = cases(name).associate { (asked, has) -> Json.decodeFromJsonElement<String>(asked) to Json.decodeFromJsonElement<T>(has) }

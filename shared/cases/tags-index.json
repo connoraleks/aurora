@@ -1,0 +1,4 @@
+{"from": "src/domain/book-tags.ts", "cases": [
+  {"in":{"a":["Beach","comfort read"],"b":["beach","Éclair"," , "],"c":["Beach","borrowed from Mom","zoo","Zoo"],"d":[],"e":[" , "],"f":["éclair","ÉCLAIR","Apple"]},"out":{"byBook":{"a":["Beach","comfort read"],"b":["beach","Éclair"],"c":["Beach","borrowed from Mom","zoo","Zoo"],"f":["éclair","ÉCLAIR","Apple"]},"all":[{"tag":"Beach","books":3},{"tag":"éclair","books":3},{"tag":"zoo","books":2},{"tag":"Apple","books":1},{"tag":"borrowed from Mom","books":1},{"tag":"comfort read","books":1}]}},
+  {"in":{},"out":{"byBook":{},"all":[]}}
+]}

@@ -1,0 +1,14 @@
+{"from": "src/domain/book-tags.ts", "cases": [
+  {"in":"","out":""},
+  {"in":" , ,, ","out":""},
+  {"in":"Beach","out":"Beach"},
+  {"in":"  comfort \t read\n","out":"comfort read"},
+  {"in":"a, b,c","out":"a b c"},
+  {"in":"borrowed from  Mom","out":"borrowed from Mom"},
+  {"in":"exactly twenty-four long!","out":"exactly twenty-four long"},
+  {"in":"exactly twenty-five long!!","out":"exactly twenty-five long"},
+  {"in":"ends at a space, and more words","out":"ends at a space and more"},
+  {"in":"éclair and other very sweet things","out":"éclair and other very sw"},
+  {"in":"👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧","out":"👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍"},
+  {"in":"xxxxxxxxxxxxxxxxxxxxxx👨‍👩‍👧","out":"xxxxxxxxxxxxxxxxxxxxxx👨‍"}
+]}

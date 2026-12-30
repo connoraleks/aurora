@@ -1,0 +1,6 @@
+{"from": "src/domain/bookcase.ts", "cases": [
+  {"in":["emma","Emma","Élan","elan","Elbow","éclair","Zoo","1984","11/22/63","9","(500) Days","“Quoted”","'Salem's Lot","Ångström","apple","Apple pie","applesauce"],"out":["'Salem's Lot","“Quoted”","(500) Days","11/22/63","1984","9","Ångström","apple","Apple pie","applesauce","éclair","elan","Élan","Elbow","emma","Emma","Zoo"]},
+  {"in":["le guin ursula","le guin, ursula","leguin","le-guin","le  guin","Le Guin"],"out":["le  guin","Le Guin","le guin ursula","le guin, ursula","le-guin","leguin"]},
+  {"in":[""," ","a","A","á","Á","ab","aB","Ab"],"out":[""," ","a","A","á","Á","ab","aB","Ab"]},
+  {"in":["What If?","What If","What If: 2","What If! No","What If… Yes","What If & Why","C# in Depth","C in Depth","C++"],"out":["C in Depth","C# in Depth","C++","What If","What If & Why","What If: 2","What If! No","What If?","What If… Yes"]}
+]}

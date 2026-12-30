@@ -21,14 +21,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
-import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ComicPage
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Adding
@@ -45,7 +44,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -61,7 +59,7 @@ class ComicTest {
     private val notes = Notes()
 
     private fun show(what: @Composable (Adding) -> Unit) {
-        val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
+        val shelf = ShelfModel(service, copiesHere(), ME)
         val adding = Adding(service, shelf, BookActions(service, shelf, notes) { "2026-12-29" }) { "2026-12-29" }
         page.setContent { BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { what(adding) } } }
         page.waitForIdle()

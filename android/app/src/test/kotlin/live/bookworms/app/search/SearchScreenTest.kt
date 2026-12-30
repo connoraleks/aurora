@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -30,14 +31,13 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.lifecycleScope
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Adding
@@ -57,7 +57,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -88,10 +87,10 @@ class SearchScreenTest {
     private lateinit var actions: BookActions
     private val opened = mutableListOf<Any>()
     private val toTop = mutableIntStateOf(0)
-    private val ready = mutableStateOf(false)
+    private val ready = mutableStateOf<String?>(null)
 
     private fun show(put: (@Composable () -> Unit) -> Unit = page::setContent) {
-        val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+        val copies = copiesHere()
         shelf = ShelfModel(service, copies, ME)
         actions = BookActions(service, shelf, notes) { "2026-12-29" }
         val adding = Adding(service, shelf, actions) { "2026-12-29" }
@@ -99,7 +98,7 @@ class SearchScreenTest {
         put {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp())) {
-                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add), toTop.intValue, ready.value) { ready.value = false }
+                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add), toTop.intValue, ready.value) { ready.value = null }
                 }
             }
         }
@@ -439,12 +438,19 @@ class SearchScreenTest {
         show()
         type("saga", waitFor = "Saga Land")
         scope("Authors")
-        ready.value = true
-        page.waitUntil(5_000) { page.waitForIdle(); !ready.value }
+        ready.value = ""
+        page.waitUntil(5_000) { page.waitForIdle(); ready.value == null }
         page.waitForIdle()
         button("Top Results").assertIsSelected()
         box.assertIsFocused()
         heading("Add another way").assertIsDisplayed()
-        assertTrue(!ready.value)
+        assertEquals(null, ready.value)
+    }
+
+    @Test fun `asked for words that none of your books have, it looks everywhere`() {
+        show()
+        ready.value = "saga"
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("Saga Land")).fetchSemanticsNodes().isNotEmpty() }
+        box.assert(hasText("saga")).assertIsNotFocused()
     }
 }

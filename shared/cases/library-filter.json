@@ -1,0 +1,23 @@
+{"from": "src/domain/bookcase.ts", "cases": [
+  {"in":{"library":"big","query":"","status":null,"kind":null},"out":["words","emma","kings","edge","arcanum","forest","body","eyre","villette","persuasion","beowulf","blank","maus","saga","own","none","hobbit","elan","elbow","oil","oath"]},
+  {"in":{"library":"big","query":"   ","status":null,"kind":null},"out":["words","emma","kings","edge","arcanum","forest","body","eyre","villette","persuasion","beowulf","blank","maus","saga","own","none","hobbit","elan","elbow","oil","oath"]},
+  {"in":{"library":"big","query":"!?","status":null,"kind":null},"out":["words","emma","kings","edge","arcanum","forest","body","eyre","villette","persuasion","beowulf","blank","maus","saga","own","none","hobbit","elan","elbow","oil","oath"]},
+  {"in":{"library":"big","query":"bronte","status":null,"kind":null},"out":["eyre","villette"]},
+  {"in":{"library":"big","query":"BRONTË jane","status":null,"kind":null},"out":["eyre"]},
+  {"in":{"library":"big","query":"way kings","status":null,"kind":null},"out":["kings"]},
+  {"in":{"library":"big","query":"kings way","status":null,"kind":null},"out":["kings"]},
+  {"in":{"library":"big","query":"stormlight","status":null,"kind":null},"out":["words","kings","edge","arcanum"]},
+  {"in":{"library":"big","query":"wayfarers","status":null,"kind":null},"out":["own"]},
+  {"in":{"library":"big","query":"something else","status":null,"kind":null},"out":[]},
+  {"in":{"library":"big","query":"middle earth","status":null,"kind":null},"out":["none"]},
+  {"in":{"library":"big","query":"austen emma dune","status":null,"kind":null},"out":[]},
+  {"in":{"library":"big","query":"1984","status":null,"kind":null},"out":["oath"]},
+  {"in":{"library":"big","query":"élan","status":null,"kind":null},"out":["elan"]},
+  {"in":{"library":"big","query":"three-body","status":null,"kind":null},"out":["forest","body"]},
+  {"in":{"library":"big","query":"j r r","status":null,"kind":null},"out":["eyre","persuasion","none","elbow"]},
+  {"in":{"library":"big","query":"","status":"finished","kind":null},"out":["kings","edge","forest","body","eyre","villette","persuasion","beowulf","blank","maus","own","none"]},
+  {"in":{"library":"big","query":"","status":null,"kind":"comics"},"out":["maus","saga"]},
+  {"in":{"library":"big","query":"","status":null,"kind":"books"},"out":["words","emma","kings","edge","arcanum","forest","body","eyre","villette","persuasion","beowulf","blank","own","none","hobbit","elan","elbow","oil","oath"]},
+  {"in":{"library":"big","query":"austen","status":"reading","kind":"books"},"out":["emma"]},
+  {"in":{"library":"big","query":"maus","status":"want_to_read","kind":null},"out":[]}
+]}

@@ -62,6 +62,7 @@ import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
+import live.bookworms.app.design.Hold
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.Overline
 import live.bookworms.app.design.PillButton
@@ -259,7 +260,7 @@ private fun SuggestionCard(item: Suggestion, moves: SuggestionMoves, modifier: M
         Place.None, Place.Wanted -> null
     }
     val says = listOfNotNull(item.named, if (fresh) "New suggestion" else null, standing, item.reason.ifEmpty { null }, item.social, item.meta).joinToString(". ")
-    CoverTap(says, { moves.open(item) }, enabled = !moves.busy(item), hold = { menu = true }) {
+    CoverTap(says, { moves.open(item) }, enabled = !moves.busy(item), hold = Hold("More options") { menu = true }) {
         BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.fillMaxWidth())
         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(16, most = 1.5f))
@@ -325,7 +326,7 @@ private fun FeaturedCard(item: Suggestion, over: String, moves: SuggestionMoves)
     val place = moves.place(item)
     val busy = moves.busy(item)
     val cover = @Composable {
-        CoverTap("Open ${book.title}", { moves.open(item) }, Modifier.width(96.dp), enabled = !busy, hold = { menu = true }) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl) }
+        CoverTap("Open ${book.title}", { moves.open(item) }, Modifier.width(96.dp), enabled = !busy, hold = Hold("More options") { menu = true }) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl) }
     }
     val words = @Composable { modifier: Modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {

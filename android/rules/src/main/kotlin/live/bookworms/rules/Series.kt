@@ -109,7 +109,7 @@ object Series {
     fun ofBook(source: SeriesSource): SeriesPlacement? = of(source.copy(ownSeries = null, ownPosition = null))
 
     /** What a book says by itself: the reader's pick, the catalog, then its title. */
-    private fun stated(source: SeriesSource): SeriesPlacement? {
+    internal fun stated(source: SeriesSource): SeriesPlacement? {
         fun Double?.counts() = this?.takeIf { it > 0 }
         val catalog = source.bookSeries?.trim()?.ifEmpty { null }
         source.ownSeries?.let { own ->

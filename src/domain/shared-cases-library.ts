@@ -1,0 +1,322 @@
+import {
+  ARRANGE_LABELS,
+  arrangedSections,
+  ARRANGEMENTS,
+  INSIDE_ORDER_LABELS,
+  INSIDE_ORDERS,
+  normalizeArrangement,
+  orderOffer,
+  ordersFor,
+  parseArrangement,
+  serializeArrangement,
+  type ArrangeShelf,
+  type LibraryArrangement,
+} from "./arrangement";
+import { filterEntries, KIND_LABELS, KINDS, offersKindFilter, toggleCollapsed, type BookcaseEntry, type BookcaseKind, type BookcaseStatus } from "./bookcase";
+import { cleanTag, knownSpelling, tagIndex, tagProblem, tagsLine, tagSuggestions, type TagCount } from "./book-tags";
+import type { MissingBook } from "./series-shelf";
+import { ask, type SharedCases } from "./shared-cases-ask";
+
+// The rules of the Library (shared-cases.ts says what these are for).
+
+/** A book as Android's rules know it. */
+interface LibraryBook {
+  id: string;
+  status: BookcaseStatus;
+  updatedAt: string;
+  finishedOn: string | null;
+  title: string;
+  subtitle: string | null;
+  authors: string[];
+  rating: number | null;
+  percent: number;
+  libraryPlace: number;
+  readPlace: number;
+  comicKind: string | null;
+  ownGenre: string | null;
+  subjects: string[];
+  bookSeries: string | null;
+  bookPosition: number | null;
+  bookCount: number | null;
+  ownSeries: string | null;
+  ownPosition: number | null;
+  titleSeries: { name: string; position: number | null; count: number | null } | null;
+}
+
+const book = (id: string, status: BookcaseStatus, title: string, author: string | null, over: Partial<LibraryBook> = {}): LibraryBook => ({
+  id,
+  status,
+  updatedAt: "2026-06-01T00:00:00+00:00",
+  finishedOn: null,
+  title,
+  subtitle: null,
+  authors: author == null ? [] : [author],
+  rating: null,
+  percent: status === "finished" ? 100 : 0,
+  libraryPlace: 0,
+  readPlace: 0,
+  comicKind: null,
+  ownGenre: null,
+  subjects: [],
+  bookSeries: null,
+  bookPosition: null,
+  bookCount: null,
+  ownSeries: null,
+  ownPosition: null,
+  titleSeries: null,
+  ...over,
+});
+
+const stormlight = (bookPosition: number | null, over: Partial<LibraryBook> = {}): Partial<LibraryBook> => ({
+  bookSeries: "The Stormlight Archive",
+  bookPosition,
+  bookCount: 10,
+  subjects: ["fantasy"],
+  ...over,
+});
+
+const LIBRARIES: Record<string, LibraryBook[]> = {
+  big: [
+    book("words", "reading", "Words of Radiance", "Brandon Sanderson", { ...stormlight(2), percent: 41.8, updatedAt: "2026-12-20T00:00:00+00:00" }),
+    book("emma", "reading", "Emma", "Jane Austen", { percent: 5, rating: 8, subjects: ["classics", "romance"], updatedAt: "2026-12-21T00:00:00+00:00", libraryPlace: 2 }),
+    book("kings", "finished", "The Way of Kings", "Brandon Sanderson", { ...stormlight(1), rating: 10, finishedOn: "2025-03-02", updatedAt: "2025-03-02T00:00:00+00:00", readPlace: 1 }),
+    book("edge", "finished", "Edgedancer", "Brandon Sanderson", { ...stormlight(2.5), rating: 7, finishedOn: "2025-04-02", updatedAt: "2025-04-02T00:00:00+00:00", libraryPlace: 3 }),
+    book("arcanum", "want_to_read", "Arcanum Unbounded", "Brandon Sanderson", { ...stormlight(null), updatedAt: "2026-02-01T00:00:00+00:00" }),
+    book("forest", "finished", "The Dark Forest (The Three-Body Problem Series, 2)", "Cixin Liu", { finishedOn: "2026-02-02", subjects: ["science-fiction"], readPlace: 2 }),
+    book("body", "finished", "The Three-Body Problem", "Cixin Liu", {
+      finishedOn: "2026-01-02",
+      subjects: ["science-fiction"],
+      titleSeries: { name: "The Three-Body Problem Series", position: 1, count: null },
+    }),
+    book("eyre", "finished", "Jane Eyre", "Charlotte Brontë", { rating: 9, finishedOn: "2026-05-05", subjects: ["classics"] }),
+    book("villette", "finished", "Villette", "charlotte brontë", { finishedOn: "2026-05-05", subjects: ["classics"], updatedAt: "2026-05-06T00:00:00+00:00" }),
+    book("persuasion", "finished", "Persuasion", "Jane Austen", { finishedOn: null, rating: 9, libraryPlace: 1 }),
+    book("beowulf", "finished", "beowulf", null, { finishedOn: null }),
+    book("blank", "finished", "An Untitled Book", "  ", { rating: 1, finishedOn: "2024-12-31" }),
+    book("maus", "finished", "Maus", "Art Spiegelman", { comicKind: "graphic_novel", rating: 10, finishedOn: "2024-01-01" }),
+    book("saga", "want_to_read", "Saga, Volume One", "Brian K. Vaughan", { comicKind: "collection", bookSeries: "Saga", bookPosition: 1, libraryPlace: 1 }),
+    book("own", "finished", "A Closed and Common Orbit", "Becky Chambers", { ownSeries: "Wayfarers", ownPosition: 2, bookSeries: "Something else", ownGenre: "science-fiction", finishedOn: "2026-08-01" }),
+    book("none", "finished", "The Hobbit", "J. R. R. Tolkien", { ownSeries: "", bookSeries: "Middle-earth", bookPosition: 0, ownGenre: "nonsense", subjects: ["nonsense", "adventure"], finishedOn: "2026-08-02", rating: 6 }),
+    book("hobbit", "want_to_read", "Hobbit, the Game", "Ursula K. Le Guin", { updatedAt: "2026-03-01T00:00:00+00:00", libraryPlace: 2 }),
+    book("elan", "want_to_read", "Élan Vital", "Ursula K. Le Guin", { updatedAt: "2026-03-02T00:00:00+00:00", rating: 4 }),
+    book("elbow", "want_to_read", "Elbow Room", "James Alan McPherson", { updatedAt: "2026-03-02T00:00:00+00:00" }),
+    book("oil", "did_not_finish", "Oil!", "Upton Sinclair", { percent: 12, rating: 2, updatedAt: "2026-01-02T00:00:00+00:00" }),
+    book("oath", "did_not_finish", "1984", "George Orwell", { percent: 30, updatedAt: "2026-01-03T00:00:00+00:00", libraryPlace: 1 }),
+  ],
+  "one series, read": [
+    book("a", "finished", "A Wizard of Earthsea", "Ursula K. Le Guin", { bookSeries: "Earthsea", bookPosition: 1, bookCount: 2, finishedOn: "2026-01-01" }),
+    book("b", "finished", "The Tombs of Atuan", "Ursula K. Le Guin", { bookSeries: "Earthsea Cycle", bookPosition: 2, bookCount: 2, finishedOn: "2026-01-02" }),
+  ],
+  "nothing read": [book("a", "want_to_read", "Dune", "Frank Herbert", { subjects: ["science-fiction"] })],
+  "no groups": [book("a", "finished", "Dune", "Frank Herbert", { finishedOn: "2026-01-01" })],
+  empty: [],
+};
+
+const MISSING: Record<string, MissingBook[]> = {
+  stormlightarchive: [
+    { id: "oathbringer", title: "Oathbringer", cover_url: "https://covers.example/3.jpg", position: 3 },
+    { id: "kings again", title: "The Way of Kings, Part One", cover_url: null, position: 1 },
+    { id: "same title", title: "EDGEDANCER", cover_url: null, position: null },
+    { id: "warbreaker", title: "Warbreaker", cover_url: null, position: null },
+  ],
+  earthsea: [{ id: "shore", title: "The Farthest Shore", cover_url: null, position: 3 }],
+};
+
+const SHELVES: ArrangeShelf[] = [
+  { id: "s1", name: "Lent out", entryIds: ["emma", "gone", "maus", "eyre"] },
+  { id: "s2", name: "Empty", entryIds: ["gone"] },
+  { id: "s3", name: "Favorites", entryIds: ["maus", "elan", "kings"] },
+];
+
+function entry(b: LibraryBook): BookcaseEntry {
+  return {
+    id: b.id,
+    status: b.status,
+    rating: b.rating,
+    finished_on: b.finishedOn,
+    updated_at: b.updatedAt,
+    progress_percent: b.percent,
+    library_position: b.libraryPlace,
+    read_position: b.readPlace,
+    series_name: b.ownSeries,
+    series_position: b.ownPosition,
+    title_series: b.titleSeries,
+    genre: b.ownGenre,
+    book: {
+      title: b.title,
+      subtitle: b.subtitle,
+      authors: b.authors,
+      series_name: b.bookSeries,
+      series_position: b.bookPosition,
+      series_count: b.bookCount,
+      comic_kind: b.comicKind,
+      subjects: b.subjects,
+    },
+  };
+}
+
+interface Arranged {
+  library: string;
+  arrangement: string;
+  missing: boolean;
+  shelves: boolean;
+}
+
+const arrangements = (stacks: readonly boolean[]) =>
+  ARRANGEMENTS.flatMap((by) => (ordersFor(by).length > 0 ? ordersFor(by) : INSIDE_ORDERS.slice(0, 2)).flatMap((order) => stacks.map((stackSeries) => serializeArrangement({ by, order, stackSeries }))));
+
+const plain = (arrangement: LibraryArrangement) => ({ by: arrangement.by, order: arrangement.order, stackSeries: arrangement.stackSeries });
+
+const FILTERED = ["big"] as const;
+
+const FAMILY = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+const TYPED_TAGS = [
+  "",
+  " , ,, ",
+  "Beach",
+  "  comfort \t read\n",
+  "a, b,c",
+  "borrowed\u00a0from  Mom",
+  "exactly twenty-four long!",
+  "exactly twenty-five long!!",
+  "ends at a space, and more words",
+  "éclair and other very sweet things",
+  FAMILY.repeat(6),
+  `${"x".repeat(22)}${FAMILY}`,
+];
+const TAGS: Record<string, string[]> = {
+  a: ["Beach", "comfort read"],
+  b: ["beach", "Éclair", " , "],
+  c: ["Beach", "borrowed from Mom", "zoo", "Zoo"],
+  d: [],
+  e: [" , "],
+  f: ["éclair", "ÉCLAIR", "Apple"],
+};
+const ALL_TAGS: TagCount[] = tagIndex(TAGS).all;
+
+export const LIBRARY_CASES: Record<string, SharedCases> = {
+  // How the website's `localeCompare` puts titles and names in order.
+  sorting: ask(
+    "src/domain/bookcase.ts",
+    [
+      ["emma", "Emma", "Élan", "elan", "Elbow", "éclair", "Zoo", "1984", "11/22/63", "9", "(500) Days", "“Quoted”", "'Salem's Lot", "Ångström", "apple", "Apple pie", "applesauce"],
+      ["le guin ursula", "le guin, ursula", "leguin", "le-guin", "le  guin", "Le Guin"],
+      ["", " ", "a", "A", "á", "Á", "ab", "aB", "Ab"],
+      ["What If?", "What If", "What If: 2", "What If! No", "What If… Yes", "What If & Why", "C# in Depth", "C in Depth", "C++"],
+    ],
+    (words) => [...words].sort((a, b) => a.localeCompare(b, "en")),
+  ),
+
+  "library-books": ask("src/domain/bookcase.ts", Object.keys(LIBRARIES), (name) => LIBRARIES[name]),
+  "library-shelves": ask("src/domain/arrangement.ts", ["shelves"], () => SHELVES),
+  "library-missing": ask("src/domain/series-shelf.ts", Object.keys(MISSING), (key) => MISSING[key].map(({ id, title, cover_url, position }) => ({ id, title, coverUrl: cover_url, position }))),
+
+  "library-arranged": ask(
+    "src/domain/arrangement.ts",
+    [
+      ...arrangements([false, true]).map((arrangement): Arranged => ({ library: "big", arrangement, missing: false, shelves: true })),
+      ...["series.recent.0", "series.recent.1"].map((arrangement): Arranged => ({ library: "big", arrangement, missing: true, shelves: false })),
+      ...Object.keys(LIBRARIES)
+        .slice(1)
+        .flatMap((library) => arrangements([false]).map((arrangement): Arranged => ({ library, arrangement, missing: true, shelves: false }))),
+    ],
+    (q) =>
+      arrangedSections(LIBRARIES[q.library].map(entry), parseArrangement(q.arrangement), { missing: q.missing ? MISSING : {}, shelves: q.shelves ? SHELVES : [] }).map((s) => ({
+        key: s.key,
+        title: s.title,
+        ids: s.entries.map((e) => e.id),
+        series: s.series ? { key: s.series.key, summary: s.series.summary, missing: s.series.missing.map((m) => m.id) } : null,
+        count: s.count ?? null,
+      })),
+  ),
+
+  "library-choices": ask("src/domain/arrangement.ts", ["choices"], () => ({
+    by: ARRANGEMENTS.map((by) => ({ key: by, label: ARRANGE_LABELS[by], orders: [...ordersFor(by)] })),
+    orders: INSIDE_ORDERS.map((order) => ({ key: order, label: INSIDE_ORDER_LABELS[order] })),
+    kinds: KINDS.map((kind) => ({ key: kind, label: KIND_LABELS[kind] })),
+  })),
+
+  "library-arrangement": ask("src/domain/arrangement.ts", [null, "", "status", "nonsense.title.1", "year.nonsense.1", "genre.mine.0", "author.rating", "series.mine.1", ...arrangements([false, true])], (raw) => {
+    const arrangement = parseArrangement(raw);
+    const offer = orderOffer(arrangement);
+    return {
+      arrangement: plain(arrangement),
+      text: serializeArrangement(arrangement),
+      normal: plain(normalizeArrangement(arrangement)),
+      offer: offer ? { why: offer.why, button: offer.button, to: serializeArrangement(offer.arrangement), places: offer.places } : null,
+    };
+  }),
+
+  "library-filter": ask(
+    "src/domain/bookcase.ts",
+    FILTERED.flatMap((library) => [
+      ...["", "   ", "!?", "bronte", "BRONTË jane", "way kings", "kings way", "stormlight", "wayfarers", "something else", "middle earth", "austen emma dune", "1984", "élan", "three-body", "j r r"].map((query) => ({
+        library,
+        query,
+        status: null as BookcaseStatus | null,
+        kind: null as BookcaseKind | null,
+      })),
+      { library, query: "", status: "finished" as const, kind: null },
+      { library, query: "", status: null, kind: "comics" as const },
+      { library, query: "", status: null, kind: "books" as const },
+      { library, query: "austen", status: "reading" as const, kind: "books" as const },
+      { library, query: "maus", status: "want_to_read" as const, kind: null },
+    ]),
+    (q) => filterEntries(LIBRARIES[q.library].map(entry), q).map((e) => e.id),
+  ),
+
+  "library-kinds": ask(
+    "src/domain/bookcase.ts",
+    [
+      { comics: 0, books: 0, picked: null },
+      { comics: 2, books: 0, picked: null },
+      { comics: 0, books: 2, picked: null },
+      { comics: 1, books: 1, picked: null },
+      { comics: 0, books: 2, picked: "comics" as const },
+    ],
+    (q) => offersKindFilter([...Array(q.comics).fill({ book: { title: "", authors: [], comic_kind: "issue" } }), ...Array(q.books).fill({ book: { title: "", authors: [] } })], q.picked),
+  ),
+
+  "library-folds": ask(
+    "src/domain/bookcase.ts",
+    [
+      { folded: [], key: "reading", fold: true },
+      { folded: ["reading", "finished"], key: "reading", fold: true },
+      { folded: ["reading", "finished"], key: "reading", fold: false },
+      { folded: ["finished"], key: "reading", fold: false },
+      { folded: Array.from({ length: 60 }, (_, i) => `finished-${i}`), key: "reading", fold: true },
+    ],
+    (q) => toggleCollapsed(q.folded, q.key, q.fold),
+  ),
+
+  "tags-clean": ask("src/domain/book-tags.ts", TYPED_TAGS, cleanTag),
+  "tags-problem": ask(
+    "src/domain/book-tags.ts",
+    [
+      { typed: "  ", onBook: [] },
+      { typed: "beach", onBook: ["Beach"] },
+      { typed: "Beach", onBook: ["zoo"] },
+      { typed: "new", onBook: "abcdefghij".split("") },
+      { typed: "A", onBook: "abcdefghij".split("") },
+      { typed: "new", onBook: "abcdefghi".split("") },
+    ],
+    ({ typed, onBook }) => tagProblem(typed, onBook),
+  ),
+  "tags-index": ask("src/domain/book-tags.ts", [TAGS, {}], (raw) => {
+    const { byEntry, all } = tagIndex(raw);
+    return { byBook: byEntry, all };
+  }),
+  "tags-suggest": ask(
+    "src/domain/book-tags.ts",
+    [
+      { onBook: [], typed: "", limit: 8 },
+      { onBook: ["beach"], typed: "", limit: 8 },
+      { onBook: [], typed: "", limit: 2 },
+      { onBook: [], typed: "  MO ", limit: 8 },
+      { onBook: ["ZOO"], typed: "z", limit: 8 },
+    ],
+    ({ onBook, typed, limit }) => tagSuggestions(ALL_TAGS, onBook, typed, limit),
+  ),
+  "tags-spelling": ask("src/domain/book-tags.ts", ["beach", "BEACH ", "mom", "ÉCLAIR", "eclair", "New one"], (typed) => knownSpelling(ALL_TAGS, typed)),
+  "tags-line": ask("src/domain/book-tags.ts", [[], ["Beach"], ["comfort read", "beach"]], tagsLine),
+};

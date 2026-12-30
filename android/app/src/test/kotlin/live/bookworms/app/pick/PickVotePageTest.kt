@@ -21,7 +21,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
-import java.io.File
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.launch
@@ -29,7 +28,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.PickVote
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Notes
@@ -45,7 +44,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -67,7 +65,7 @@ class PickVotePageTest {
     )
 
     private fun show() {
-        shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME)
+        shelf = ShelfModel(service, copiesHere(), ME)
         val model = PickVoteModel(service, Notes())
         page.setContent { BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { PickVotePage(model, shelf, opened::add) {} } } }
         page.waitForIdle()

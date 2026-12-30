@@ -8,6 +8,7 @@ import live.bookworms.app.shell.Tab.Social
 import live.bookworms.app.shell.Tab.You
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -150,9 +151,16 @@ class PlacesTest {
         places.select(Library)
         places.find()
         assertEquals(Search to first(Search), places.tab to places.stack(Search).toList())
-        assertTrue(places.finding)
+        assertEquals("", places.finding)
         places.found()
-        assertFalse(places.finding)
+        assertNull(places.finding)
+        places.find("dune")
+        assertEquals("dune", places.finding)
+        places.found()
+        assertEquals(Search, places.tab)
+        places.select(Library)
+        places.find()
+        places.found()
         assertEquals("What lies under Search is where you came from", Library, places.under)
         val back = reopened().apply { restore("ana") }
         assertEquals(Library, back.under)
@@ -201,5 +209,16 @@ class PlacesTest {
         assertEquals(Home, Places.of(null).tab)
         val saved = places.save().apply { putString("tab", "Clubs") }
         assertEquals(Home, Places.of(saved).apply { restore("ana") }.tab)
+    }
+
+    @Test fun `to your books with a tag, from wherever it's tapped`() {
+        val places = Places()
+        places.select(Tab.Library)
+        places.turn(true)
+        places.open(BookKey("a"))
+        places.tagged()
+        assertEquals(Tab.Library, places.tab)
+        assertEquals("its first page", 1, places.stack(Tab.Library).size)
+        assertFalse("your own books", places.discovering)
     }
 }

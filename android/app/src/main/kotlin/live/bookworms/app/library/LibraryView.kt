@@ -1,0 +1,159 @@
+package live.bookworms.app.library
+
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.Arrangement
+import live.bookworms.rules.BookKind
+import live.bookworms.rules.BookTags
+import live.bookworms.rules.Bookcase
+import live.bookworms.rules.GroupBy
+import live.bookworms.rules.LibraryArrangement
+import live.bookworms.rules.MissingBook
+import live.bookworms.rules.OrderOffer
+import live.bookworms.rules.Series
+import live.bookworms.rules.ShelfBook
+import live.bookworms.rules.ShelfSection
+import live.bookworms.rules.TagCount
+import live.bookworms.rules.TagIndex
+import live.bookworms.rules.Words
+
+/** How the books on a shelf show. */
+enum class Layout(val key: String, val label: String) { Covers("covers", "Covers"), List("list", "List") }
+
+/** A book on its shelf. [place] is its number in its series there, "#2.5". */
+data class Standing(val row: ShelfRow, val place: String? = null)
+
+data class SectionView(
+    val key: String,
+    val title: String,
+    /** "12 books". */
+    val count: String,
+    val books: List<Standing>,
+    /** How far you are in the series this shelf is, in place of the count. */
+    val summary: String? = null,
+    val missing: List<MissingBook> = emptyList(),
+    val folded: Boolean = false,
+)
+
+/** What the Library shows: your books on their shelves, what narrows them, and what you picked. */
+data class LibraryView(
+    val sections: List<SectionView>,
+    val query: String,
+    val status: String?,
+    val kind: BookKind?,
+    val tag: String?,
+    /** Every tag you use, to narrow by. */
+    val tags: List<TagCount>,
+    /** You have books and comics. */
+    val offersKind: Boolean,
+    val arrangement: LibraryArrangement,
+    val layout: Layout,
+    /** A shelf can be folded. Not in a search, which shows every book it found. */
+    val folds: Boolean,
+    val total: Int,
+    val shown: Int,
+    /** The picked books among those that show. Null when you aren't picking. */
+    val picked: Set<String>? = null,
+    /** How many books have no genre yet, while they're looked up. */
+    val findingGenres: Int? = null,
+    /** How to get back to your own order. */
+    val offer: OrderOffer? = null,
+) {
+    /** Only some of your books show. */
+    val narrowed: Boolean get() = query.isNotEmpty() || status != null || kind != null || tag != null
+    val allPicked: Boolean get() = picked?.size == shown
+
+    /** "Read, Comics", without what you typed. */
+    val filterName: String? get() = listOfNotNull(status?.let(Bookcase::title), kind?.label, tag).joinToString().ifEmpty { null }
+
+    /** While it's by genre: that they're being looked up, or how to set one yourself. */
+    val genreNote: String? get() = when {
+        findingGenres != null -> "Finding genres for ${Words.counted(findingGenres, "book")}… Shelves fill in as they’re found."
+        sections.any { it.key == "genre-none" } -> "To shelve a book yourself, open it and choose Edit details in its ⋯ menu."
+        else -> null
+    }
+
+    /** "“dune”, Read: 1 of 52 books". */
+    val note: String get() = "${listOfNotNull(query.ifEmpty { null }?.let { "“$it”" }, filterName).joinToString()}: ${Words.formatCount(shown)} of ${Words.counted(total, "book")}"
+}
+
+/** What a [LibraryView] is made of. */
+internal data class Asked(
+    val rows: List<ShelfRow>? = null,
+    val tags: TagIndex? = null,
+    val query: String = "",
+    val status: String? = null,
+    val kind: BookKind? = null,
+    val tag: String? = null,
+    val picked: Set<String>? = null,
+    val arrangement: LibraryArrangement = LibraryArrangement(),
+    val layout: Layout = Layout.Covers,
+    val folded: List<String> = emptyList(),
+    /** The catalog's books of your series, by the series' key. */
+    val inSeries: Map<String, List<MissingBook>> = emptyMap(),
+    val findingGenres: Boolean = false,
+)
+
+/** Lays a library out. It keeps what depends on your books alone, so typing in the search box doesn't work it out again. */
+internal class Layouter {
+    private class Library(val rows: List<ShelfRow>) {
+        val byId = rows.associateBy { it.id }
+        val books: List<ShelfBook> = Series.byTitle(rows.associate { it.id to it.seriesSource() }).let { named -> rows.map { it.shelfBook(named[it.id]) } }
+        val bookIds = rows.mapTo(HashSet()) { it.bookId }
+        val places by lazy { books.associate { it.id to Series.of(it.about)?.position?.let { place -> "#${Series.number(place)}" } } }
+    }
+
+    private var library: Library? = null
+
+    fun view(asked: Asked, rows: List<ShelfRow>): LibraryView {
+        val library = library?.takeIf { it.rows === rows } ?: Library(rows).also { library = it }
+        val query = asked.query.trim().takeIf { Bookcase.searchKey(it).isNotEmpty() }.orEmpty()
+        // Until your tags are known, none can say which books to leave out.
+        val tag = asked.tag?.let { asked.tags?.all?.find { known -> BookTags.key(known.tag) == BookTags.key(it) }?.tag }
+        val searching = query.isNotEmpty() || asked.status != null || tag != null
+        val narrowed = searching || asked.kind != null
+
+        val tagged = tag?.let { asked.tags?.books(it) }
+        val shown = Bookcase.matches(library.books, query, asked.status, asked.kind).filter { Bookcase.knows(it.status) && (tagged == null || it.id in tagged) }
+        val missing = if (narrowed) emptyMap() else asked.inSeries.mapValues { (_, books) -> books.filter { it.id !in library.bookIds } }
+        val folds = !searching && asked.picked == null
+        val thing = if (asked.kind == BookKind.Comics) "comic" else "book"
+        val ids = asked.picked?.let { shown.mapTo(HashSet()) { book -> book.id } }
+        return LibraryView(
+            sections = Arrangement.sections(shown, asked.arrangement, missing).eachItsOwnKey().map { section(it, library, thing, folded = folds && it.key in asked.folded) },
+            query = query,
+            status = asked.status,
+            kind = asked.kind,
+            tag = tag,
+            tags = asked.tags?.all.orEmpty(),
+            offersKind = Bookcase.offersKind(library.books, asked.kind),
+            arrangement = asked.arrangement,
+            layout = asked.layout,
+            folds = folds,
+            total = rows.size,
+            shown = shown.size,
+            picked = asked.picked?.filterTo(LinkedHashSet()) { it in ids!! },
+            findingGenres = if (asked.findingGenres && !narrowed && asked.arrangement.by == GroupBy.Genre) rows.count { it.book.needsGenre }.takeIf { it > 0 } else null,
+            offer = asked.arrangement.offer()?.takeIf { it.places && !narrowed && rows.size > 1 },
+        )
+    }
+
+    /** "George R.R. Martin" and "George R. R. Martin" are two shelves whose keys come out the same, and a page can't show one key twice. */
+    private fun List<ShelfSection>.eachItsOwnKey(): List<ShelfSection> {
+        val seen = HashMap<String, Int>()
+        return map { section ->
+            val before = seen[section.key] ?: 0
+            seen[section.key] = before + 1
+            if (before == 0) section else section.copy(key = "${section.key} ${before + 1}")
+        }
+    }
+
+    private fun section(section: ShelfSection, library: Library, thing: String, folded: Boolean) = SectionView(
+        section.key,
+        section.title,
+        section.count ?: Words.counted(section.ids.size, thing),
+        section.ids.map { Standing(library.byId.getValue(it), if (section.series != null) library.places[it] else null) },
+        section.series?.summary,
+        section.series?.missing.orEmpty(),
+        folded,
+    )
+}

@@ -49,25 +49,25 @@ import live.bookworms.rules.Words
 
 /** The cover, and beside it what the book is: its genres, title, authors, year and length, and what readers give it. */
 @Composable
-internal fun BookHero(state: BookState, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, modifier: Modifier = Modifier) {
+internal fun BookHero(state: BookState, tags: TagMoves?, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, modifier: Modifier = Modifier) {
     // Large text gets the width of the page, with the cover over it.
     val stacked = Theme.largeText
     val cover = @Composable { BookCover(state.title, state.authors.firstOrNull(), state.coverUrl, Modifier.width(if (wide || stacked) 140.dp else 112.dp)) }
     if (stacked) {
         Column(modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             cover()
-            About(state, wide, onRating, author, genre)
+            About(state, tags, wide, onRating, author, genre)
         }
     } else {
         Row(modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             cover()
-            About(state, wide, onRating, author, genre, Modifier.weight(1f))
+            About(state, tags, wide, onRating, author, genre, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun About(state: BookState, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, modifier: Modifier = Modifier) {
+private fun About(state: BookState, tags: TagMoves?, wide: Boolean, onRating: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, modifier: Modifier = Modifier) {
     val colors = Theme.colors
     val details = state.details
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -91,6 +91,7 @@ private fun About(state: BookState, wide: Boolean, onRating: () -> Unit, author:
             }
         }
         state.ratings?.rated()?.let(BookWords::headlineRating)?.let { Headline(it, onRating) }
+        if (tags != null) TagRibbons(tags)
     }
 }
 

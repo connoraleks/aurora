@@ -38,7 +38,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
@@ -55,14 +54,15 @@ import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReaderReview
 import live.bookworms.app.data.ReadingStats
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.TagStore
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.ChaptersKey
@@ -78,7 +78,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -113,13 +112,14 @@ class BookPageTest {
     }
 
     private fun show(bookId: String = "book-c1", waitFor: String = "Piranesi", with: (ShelfModel) -> Unit = {}) {
-        val shelf = ShelfModel(service, SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies")), ME).also(with)
+        val shelf = ShelfModel(service, copiesHere(), ME).also(with)
         val timer = TimerModel(service, notes) { Instant.parse(service.now) }
         val actions = BookActions(service, shelf, notes, timed = timer::logged) { "2026-12-29" }
         val adding = Adding(service, shelf, actions) { "2026-12-29" }
         val model = BookModel(service, shelf, bookId)
+        val tags = TagStore(service, copiesHere(), ME)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, opened::add, back = { left++ }, leave = { left++ }) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, tags, opened::add, {}, back = { left++ }, leave = { left++ }) } }
         }
         appears(waitFor)
     }

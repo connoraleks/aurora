@@ -124,7 +124,7 @@ class MainPathTest : PhoneTest() {
     }
 
     private companion object {
-        val COUNT = By.text("5 books, 1 read")
+        val COUNT = By.text("5 books")
         val OUT_OF_DATE = By.text("These may be out of date. You're not connected.")
 
         /** reader.mjs makes these. */

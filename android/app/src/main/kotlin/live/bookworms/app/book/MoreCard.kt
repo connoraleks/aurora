@@ -13,11 +13,16 @@ import live.bookworms.app.design.TitledCard
 
 /** Everything else about your copy, a row each. */
 @Composable
-internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
+internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, tags: TagMoves?, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
     Column {
         RowDivider()
         ActionRow(R.drawable.list, "Chapters", "Pages and audio", openChapters)
         RowDivider()
+        // Until yours are known, none can be said.
+        if (tags != null) {
+            TagsRow(tags)
+            RowDivider()
+        }
         SwitchRow(
             "Private",
             when (state.private) {

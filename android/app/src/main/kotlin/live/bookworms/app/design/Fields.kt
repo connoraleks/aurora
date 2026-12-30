@@ -37,15 +37,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,7 +70,7 @@ fun FormPart(note: String? = null, wrong: String? = null, content: @Composable C
 
 /** One of a few, beside each other. When their words don't fit, two in a line, and then one. [name] is what's picked, for TalkBack. */
 @Composable
-fun <T> Segments(name: String, choices: List<T>, picked: T?, label: (T) -> String, modifier: Modifier = Modifier, pick: (T) -> Unit) {
+fun <T> Segments(name: String, choices: List<T>, picked: T?, label: (T) -> String, modifier: Modifier = Modifier, enabled: Boolean = true, pick: (T) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Layout(
         {
@@ -81,13 +82,13 @@ fun <T> Segments(name: String, choices: List<T>, picked: T?, label: (T) -> Strin
                 Box(
                     Modifier.clip(inner).then(if (on) Modifier.background(Theme.colors.primary, inner) else Modifier)
                         .then(if (focused) Modifier.border(3.dp, Theme.colors.focus, inner) else Modifier)
-                        .selectable(on, touches, ripple(), role = Role.RadioButton) { pick(choice) }
+                        .selectable(on, touches, ripple(), enabled, role = Role.RadioButton) { pick(choice) }
                         .defaultMinSize(48.dp, 48.dp).padding(horizontal = 6.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text(label(choice), color = if (on) Theme.colors.primaryInk else Theme.colors.ink, textAlign = TextAlign.Center, style = Theme.callout.copy(fontWeight = FontWeight.Medium)) }
             }
         },
-        modifier.fillMaxWidth().background(Theme.colors.surfaceSunken, shape).border(1.dp, Theme.colors.line, shape).padding(3.dp).semantics { contentDescription = name }.selectableGroup(),
+        modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f).background(Theme.colors.surfaceSunken, shape).border(1.dp, Theme.colors.line, shape).padding(3.dp).semantics { contentDescription = name }.selectableGroup(),
     ) { parts, room ->
         val wants = parts.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0
         val across = listOf(parts.size, 2, 1).first { it == 1 || wants * it <= room.maxWidth }

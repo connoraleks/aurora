@@ -1,12 +1,30 @@
 package live.bookworms.rules
 
+import java.text.Normalizer
 import java.time.Instant
 
-/** A copy in your library, as far as its shelf and place there depend on it. */
-data class ShelfBook(val id: String, val status: String, val updatedAt: String, val finishedOn: String?)
+/** A copy in your library, as far as its shelf, its place there and a search depend on it. */
+data class ShelfBook(
+    val id: String,
+    val status: String,
+    val updatedAt: String,
+    val finishedOn: String?,
+    /** Its title and authors, and what's known of its series. */
+    val about: SeriesSource = SeriesSource(""),
+    /** In half stars, 1 to 10. */
+    val rating: Int? = null,
+    val percent: Double = 0.0,
+    /** Your own place for it on its status' or year's shelf. 0 is not placed. */
+    val libraryPlace: Int = 0,
+    /** Your own place for it on the one Read shelf. */
+    val readPlace: Int = 0,
+    val comicKind: String? = null,
+    /** The genre it stands under ([Genres.of]). */
+    val genre: String? = null,
+)
 
-/** One shelf of the Library, with its books' ids in order. */
-data class ShelfSection(val key: String, val title: String, val ids: List<String>)
+/** Comics are single issues, collected editions, graphic novels and manga. */
+enum class BookKind(val key: String, val label: String) { Books("books", "Books"), Comics("comics", "Comics") }
 
 /** What stands under a book: your stars (1 to 10 halves), how far you are, or the author. */
 sealed interface SecondLine {
@@ -15,7 +33,7 @@ sealed interface SecondLine {
     data class Text(val text: String) : SecondLine
 }
 
-/** How a library stands on its shelves (src/domain/arrangement.ts and shelf-label.ts). */
+/** How a library stands on its shelves (src/domain/bookcase.ts and shelf-label.ts). */
 object Bookcase {
     private val shelves = listOf(
         "reading" to "Reading now",
@@ -27,22 +45,36 @@ object Bookcase {
     /** What a status is called, everywhere it's named. */
     fun title(status: String): String = shelves.firstOrNull { it.first == status }?.second ?: status
 
-    /** The latest change first. */
-    private val byChange = compareByDescending<ShelfBook> { it.updatedAt }
+    /** In the order you pick from them. */
+    val statuses: List<String> = listOf("reading", "want_to_read", "finished", "did_not_finish")
 
-    /** The latest finished first, and books without a date last. */
-    private val byFinish = compareByDescending<ShelfBook> { it.finishedOn.orEmpty() }.then(byChange)
+    fun knows(status: String): Boolean = status in statuses
 
-    /**
-     * One shelf per status. A shelf without books is left out, and so is a book whose status
-     * only a newer version knows.
-     */
-    fun byStatus(books: List<ShelfBook>): List<ShelfSection> {
-        val at = books.groupBy { it.status }
-        return shelves.mapNotNull { (status, title) ->
-            at[status]?.let { on -> ShelfSection(status, title, on.sortedWith(if (status == "finished") byFinish else byChange).map { it.id }) }
+    private val ACCENTS = Regex("[\\u0300-\\u036f]")
+    private val NOT_A_LETTER = Regex("""[^\p{L}\p{N}]+""")
+    private const val MAX_FOLDED = 60
+
+    private fun kind(book: ShelfBook) = if (book.comicKind == null) BookKind.Books else BookKind.Comics
+
+    /** Without accents and punctuation, so that "bronte" finds "Brontë". */
+    fun searchKey(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD).replace(ACCENTS, "").lowercase().replace(NOT_A_LETTER, " ").trim()
+
+    /** The books with every typed word in their title, subtitle, authors or series, in the order they came. */
+    fun matches(books: List<ShelfBook>, query: String, status: String?, kind: BookKind?): List<ShelfBook> {
+        val words = searchKey(query).split(" ").filter { it.isNotEmpty() }
+        return books.filter { book ->
+            (status == null || book.status == status) && (kind == null || kind(book) == kind) && (words.isEmpty() || searched(book.about).let { text -> words.all { it in text } })
         }
     }
+
+    private fun searched(about: SeriesSource): String =
+        searchKey((listOf(about.title, about.subtitle) + about.authors + about.ownSeries.orEmpty().ifEmpty { about.bookSeries }).filterNot { it.isNullOrEmpty() }.joinToString(" "))
+
+    /** Whether to ask for books or comics: there are both, or one is picked. */
+    fun offersKind(books: List<ShelfBook>, picked: BookKind?): Boolean = picked != null || books.distinctBy(::kind).size > 1
+
+    /** The folded shelves after folding or opening one, the last folded last. */
+    fun toggleFold(folded: List<String>, key: String, fold: Boolean): List<String> = (if (fold) folded - key + key else folded - key).takeLast(MAX_FOLDED)
 
     /**
      * Home's order for the books you're reading: the one you were last in first, then the latest

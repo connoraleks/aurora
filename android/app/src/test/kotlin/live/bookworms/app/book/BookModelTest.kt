@@ -15,7 +15,7 @@ import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
 import org.junit.Assert.assertEquals
@@ -36,7 +36,7 @@ class BookModelTest {
         details = BookDetails(description = "A house of statues.", pageCount = 272)
         log = listOf(LogEvent(1, "physical", 41.0, page = 112, createdAt = "2026-12-01T10:00:00Z"))
     }
-    private val shelf by lazy { main.kept(ShelfModel(service, SavedCopies(File(folder.root, "copies")), ME) { 0L }) }
+    private val shelf by lazy { main.kept(ShelfModel(service, copiesIn(File(folder.root, "copies")), ME) { 0L }) }
 
     private fun test(work: suspend CoroutineScope.() -> Unit) = runBlocking { work() }
     private suspend fun until(what: () -> Boolean) = withTimeout(2_000) { while (!what()) delay(5) }

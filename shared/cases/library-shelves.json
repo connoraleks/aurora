@@ -1,0 +1,3 @@
+{"from": "src/domain/arrangement.ts", "cases": [
+  {"in":"shelves","out":[{"id":"s1","name":"Lent out","entryIds":["emma","gone","maus","eyre"]},{"id":"s2","name":"Empty","entryIds":["gone"]},{"id":"s3","name":"Favorites","entryIds":["maus","elan","kings"]}]}
+]}

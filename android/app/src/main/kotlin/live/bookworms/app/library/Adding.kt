@@ -140,14 +140,17 @@ class Adding(
     }
 
     /** The id to open a book's page with. Null when there's none to be had, and then [say] tells why. */
-    suspend fun open(book: FoundBook, say: (String) -> Unit): String? {
+    suspend fun open(book: FoundBook, say: (String) -> Unit): String? = idTo("open", book, say)
+
+    /** The same, to [verb] it with. */
+    suspend fun idTo(verb: String, book: FoundBook, say: (String) -> Unit): String? {
         var id: String? = null
         val outcome = once(book.key, told = false) {
             try {
                 id = inCatalog(book)
                 Outcome.Saved
             } catch (e: BackendError) {
-                Outcome.Failed("Couldn't open ${book.title}. ${BookActions.reason(e)}")
+                Outcome.Failed("Couldn't $verb ${book.title}. ${BookActions.reason(e)}")
             }
         }
         if (outcome is Outcome.Failed) say(outcome.words)

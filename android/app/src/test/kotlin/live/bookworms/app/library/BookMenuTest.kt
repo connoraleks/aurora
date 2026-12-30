@@ -1,0 +1,262 @@
+package live.bookworms.app.library
+
+import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.espresso.Espresso
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonPrimitive
+import live.bookworms.app.data.AuthorAnswer
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.Session
+import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.copiesHere
+import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.search.authors
+import live.bookworms.app.search.yours
+import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.AuthorKey
+import live.bookworms.app.shell.BookSeriesKey
+import live.bookworms.app.shell.MainScreen
+import live.bookworms.app.shell.Places
+import live.bookworms.app.shell.Tab
+import live.bookworms.app.shell.Tab.Home
+import live.bookworms.app.shell.Tab.Library
+import live.bookworms.app.shell.Tab.Search
+import live.bookworms.rules.FoundBook
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-xhdpi")
+class BookMenuTest {
+    @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
+
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true))
+    private val copies = copiesHere()
+    private val places = Places()
+
+    @Composable
+    private fun App() = BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places) {} }
+
+    private fun show() = page.setContent { App() }
+
+    private fun there(what: SemanticsMatcher) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
+    private fun gone(what: SemanticsMatcher) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(what).fetchSemanticsNodes().isEmpty() }
+    private fun appears(words: String) = there(hasText(words) or hasContentDescription(words))
+
+    /** The menu is a window of its own, the last one. */
+    private fun choices() = page.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].single().text }
+    private fun choose(what: String) = page.onNode(hasText(what) and hasClickAction() and hasAnyAncestor(isPopup())).performClick()
+    private fun hold(what: SemanticsMatcher) {
+        there(what)
+        page.onAllNodes(hasScrollToNodeAction()).onFirst().let { if (page.onAllNodes(what).fetchSemanticsNodes().isEmpty()) it.performScrollToNode(what) }
+        page.onNode(what).performTouchInput { longClick() }
+        there(hasText("Remove from library"))
+    }
+    private fun back() = page.runOnUiThread { Espresso.pressBackUnconditionally() }
+    private fun cover(title: String) = hasContentDescription(title, substring = true) and hasClickAction() and hasAnyAncestor(isPopup()).not()
+    private fun inLibrary(vararg rows: ShelfRow) {
+        service.books = rows.toList()
+        places.select(Tab.Library)
+        show()
+    }
+
+    @Test fun `each status has its own choices`() {
+        inLibrary(row("Reading", "reading", 20.0), row("Wanted", "want_to_read"), row("Done", "finished", 100.0, finished = "2026-11-02"), row("Left", "did_not_finish", 12.0))
+        val log = listOf("Log progress", "Finished it today")
+        val end = listOf("Share", "Remove from library")
+        for ((title, offers) in listOf(
+            "Reading" to log + listOf("Want to read", "Read…", "Didn't finish") + end,
+            "Wanted" to log + listOf("Reading now", "Read…", "Didn't finish") + end,
+            "Done" to listOf("Change finish date…", "Reading now", "Want to read", "Didn't finish") + end,
+            "Left" to log + listOf("Reading now", "Want to read", "Read…") + end,
+        )) {
+            page.waitForIdle()
+            there(hasScrollToNodeAction())
+            page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("4 books")).fetchSemanticsNodes().isNotEmpty() }
+            page.onNode(hasScrollToNodeAction()).performScrollToNode(cover("$title by"))
+            hold(cover("$title by"))
+            assertEquals(title, offers, choices())
+            page.onNode(isHeading() and hasText("Move to")).assertExists()
+            page.everyTargetIsBigEnough()
+            back()
+            gone(isPopup())
+        }
+    }
+
+    @Test fun `moving it shows at once, with Undo`() {
+        inLibrary(row("Dune", "want_to_read"))
+        hold(cover("Dune by"))
+        choose("Reading now")
+        appears("Moved to Reading now")
+        assertEquals("reading", service.books.single().status)
+        page.onNodeWithText("Undo").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); service.books.single().status == "want_to_read" }
+    }
+
+    @Test fun `TalkBack has the hold as an action, and a line of the list a button too`() {
+        inLibrary(row("Dune", "want_to_read"))
+        there(cover("Dune by"))
+        assertEquals("More options", page.onNode(cover("Dune by")).fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
+        page.onNodeWithContentDescription("Filter and view").performClick()
+        there(hasText("List"))
+        page.onNodeWithText("List").performClick()
+        page.onNodeWithContentDescription("Close").performClick()
+        there(hasContentDescription("More options for Dune"))
+        assertEquals("More options", page.onNode(hasText("Dune") and hasClickAction()).fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
+        page.onNodeWithContentDescription("More options for Dune").performClick()
+        there(isPopup())
+        assertEquals("Log progress", choices().first())
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `Finished it today, and what can't be saved is said`() {
+        service.before = { if (it.startsWith("saveLog")) throw BackendError(null, "", "") }
+        inLibrary(row("Dune", "reading", 80.0))
+        hold(cover("Dune by"))
+        choose("Finished it today")
+        appears("OK")
+        page.onNodeWithText("OK").performClick()
+        service.before = {}
+        hold(cover("Dune by"))
+        choose("Finished it today")
+        page.waitUntil(5_000) { page.waitForIdle(); service.books.single().status == "finished" }
+    }
+
+    @Test fun `the log, and the question when you read it, stay when the phone turns`() {
+        service.books = listOf(row("Dune", "reading", 80.0))
+        places.select(Tab.Library)
+        val turning = StateRestorationTester(page)
+        turning.setContent { App() }
+        hold(cover("Dune by"))
+        choose("Log progress")
+        appears("Log progress")
+        turning.emulateSavedInstanceStateRestore()
+        appears("Log progress")
+        page.onNodeWithContentDescription("Cancel").performClick()
+        gone(hasContentDescription("Cancel"))
+        hold(cover("Dune by"))
+        choose("Read…")
+        appears("Read it before")
+        turning.emulateSavedInstanceStateRestore()
+        appears("Read it before")
+    }
+
+    @Test fun `Remove asks first, says it did, and closes the book's page`() {
+        inLibrary(row("Dune", "want_to_read"), row("Emma", "want_to_read"))
+        there(cover("Dune by"))
+        page.onNode(cover("Dune by")).performClick()
+        there(hasContentDescription("Back"))
+        places.select(Tab.Home)
+        hold(cover("Dune by"))
+        choose("Remove from library")
+        appears("Remove “Dune” from your library?")
+        page.onNodeWithText("Its progress history, rating and review go too.").assertIsDisplayed()
+        page.onNodeWithText("Remove").performClick()
+        appears("Removed Dune")
+        assertEquals(listOf("Emma"), service.books.map { it.book.title })
+        places.select(Tab.Library)
+        there(cover("Emma by"))
+        gone(hasContentDescription("Back"))
+    }
+
+    @Test fun `Share offers the book's address`() {
+        inLibrary(row("Dune", "want_to_read"))
+        hold(cover("Dune by"))
+        choose("Share")
+        page.waitForIdle()
+        val sent = shadowOf(page.activity).nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals("https://bookworms.live/books/book-Dune", sent?.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    // Everywhere
+
+    @Test fun `on Home the book you're in, the others and what's next all have it`() {
+        service.books = listOf(row("Dune", "reading", 80.0, updated = "2026-12-05T10:00:00Z"), row("Emma", "reading", 10.0, updated = "2026-12-04T10:00:00Z"), row("Circe", "want_to_read"))
+        show()
+        for (title in listOf("Dune", "Emma", "Circe")) {
+            val what = (hasText(title) or hasContentDescription(title, substring = true)) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+            there(what)
+            page.onNode(what).performScrollTo()
+            hold(what)
+            back()
+            gone(isPopup())
+        }
+        page.onNodeWithContentDescription("More options for Emma").assertExists()
+    }
+
+    @Test fun `in Search yours have it, and one that isn't can be shared`() {
+        service.books = listOf(row("Saga One", "reading"))
+        service.found = { listOf(FoundBook("Saga Land", authors = listOf("Sam Roe"), openLibraryId = "OL1W")) }
+        places.select(Tab.Search)
+        show()
+        there(hasSetTextAction())
+        page.onNode(hasSetTextAction()).performTextInput("saga")
+        there(hasText("Saga Land"))
+        hold(hasText("Saga One") and hasClickAction())
+        assertTrue("Didn't finish" in choices())
+        back()
+        gone(isPopup())
+        page.onNode(hasText("Saga Land") and hasClickAction()).performScrollTo().performTouchInput { longClick() }
+        there(hasText("See the book"))
+        choose("Share")
+        page.waitUntil(5_000) { page.waitForIdle(); shadowOf(page.activity).peekNextStartedActivity() != null }
+        val sent = shadowOf(page.activity).nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals("https://bookworms.live/books/cat-Saga%20Land", sent?.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test fun `on an author's page and a series' too`() {
+        val dune = row("Dune", "finished", 100.0)
+        service.books = listOf(dune.copy(book = dune.book.copy(seriesName = "Dune Saga", seriesPosition = 1.0, series = JsonPrimitive("5"))), row("Emma", "want_to_read"))
+        service.author = AuthorAnswer(books = listOf(FoundBook("Hellstrom", authors = listOf("Ana Writer"), openLibraryId = "OL2W")))
+        places.open(AuthorKey("Ana Writer"))
+        show()
+        hold(cover("Emma"))
+        back()
+        gone(isPopup())
+        there(cover("Hellstrom") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+        page.onNode(cover("Hellstrom") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).performScrollTo().performTouchInput { longClick() }
+        there(hasText("See the book"))
+        choose("Reading now")
+        page.waitUntil(5_000) { page.waitForIdle(); service.books.any { it.status == "reading" } }
+        page.runOnIdle { places.open(BookSeriesKey("Dune Saga", "Ana Writer")) }
+        val line = hasText("Dune", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        hold(line)
+        assertTrue("Change finish date…" in choices())
+    }
+}

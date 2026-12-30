@@ -1,0 +1,7 @@
+{"from": "src/domain/book-tags.ts", "cases": [
+  {"in":{"onBook":[],"typed":"","limit":8},"out":["Beach","éclair","zoo","Apple","borrowed from Mom","comfort read"]},
+  {"in":{"onBook":["beach"],"typed":"","limit":8},"out":["éclair","zoo","Apple","borrowed from Mom","comfort read"]},
+  {"in":{"onBook":[],"typed":"","limit":2},"out":["Beach","éclair"]},
+  {"in":{"onBook":[],"typed":"  MO ","limit":8},"out":["borrowed from Mom"]},
+  {"in":{"onBook":["ZOO"],"typed":"z","limit":8},"out":[]}
+]}

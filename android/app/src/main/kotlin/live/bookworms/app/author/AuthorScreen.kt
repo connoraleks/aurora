@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import live.bookworms.app.R
 import live.bookworms.app.data.AuthorAnswer
+import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.CardAction
@@ -62,8 +63,10 @@ import live.bookworms.app.design.CoverPlus
 import live.bookworms.app.design.CoverTap
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
+import live.bookworms.app.design.Hold
 import live.bookworms.app.design.LinkText
 import live.bookworms.app.design.NO_BROWSER
+import live.bookworms.app.design.NO_SHARING
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Stars
@@ -76,9 +79,13 @@ import live.bookworms.app.design.coverWidth
 import live.bookworms.app.design.openLink
 import live.bookworms.app.design.shareWords
 import live.bookworms.app.library.Adding
+import live.bookworms.app.library.Held
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.key
+import live.bookworms.app.search.CatalogMoves
 import live.bookworms.app.search.GoogleCredit
+import live.bookworms.app.search.addingChoices
+import live.bookworms.app.search.sharing
 import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.AuthorNumbers
@@ -87,14 +94,18 @@ import live.bookworms.rules.AuthorSearch
 import live.bookworms.rules.AuthorSeries
 import live.bookworms.rules.AuthorSort
 import live.bookworms.rules.AuthorTile
+import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.UpNext
 import live.bookworms.rules.WebLinks
 import live.bookworms.rules.Words
 
 /** What a tap does with a book on the page. [busy] holds the keys of the ones being added or opened. */
-private class TileMoves(val busy: Set<String>, val open: (AuthorTile) -> Unit, val want: (AuthorTile) -> Unit) {
-    fun busy(tile: AuthorTile) = tile.candidate?.key in busy
+private class TileMoves(val catalog: CatalogMoves, val open: (AuthorTile) -> Unit, val want: (AuthorTile) -> Unit) {
+    fun busy(tile: AuthorTile) = tile.candidate?.key in catalog.busy
+
+    /** Your copy of it. */
+    fun copy(tile: AuthorTile): ShelfRow? = tile.bookId?.let { catalog.copy(FoundBook(tile.title, bookId = it)) }
 }
 
 /**
@@ -109,7 +120,10 @@ fun AuthorScreen(model: AuthorModel, adding: Adding, open: (bookId: String) -> U
     val scope = rememberCoroutineScope()
     val space = state.space
     val moves = TileMoves(
-        busy,
+        CatalogMoves(
+            emptySet(), busy, adding::copy, open = { found -> scope.launch { adding.open(found) { problem = it }?.let(open) } }, share = sharing(adding) { problem = it },
+            add = { found, status -> scope.launch { (adding.add(found, status) as? Outcome.Failed)?.let { problem = it.words } } },
+        ),
         open = { tile ->
             val found = tile.candidate
             if (found == null) tile.bookId?.let(open) else scope.launch { adding.open(found) { problem = it }?.let(open) }
@@ -169,7 +183,7 @@ private fun Header(author: AuthorKey, state: AuthorState, favorite: (Boolean) ->
             FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 val on = state.favorite == true
                 SmallPill("Favorite", { favorite(!on) }, icon = if (on) R.drawable.heart_filled else R.drawable.heart, enabled = state.favorite != null && !state.saving, on = on)
-                SmallPill("Share", { if (!context.shareWords(WebLinks.author(author.name, key))) say("There's no app here to share it with.") }, icon = R.drawable.share)
+                SmallPill("Share", { if (!context.shareWords(WebLinks.author(author.name, key))) say(NO_SHARING) }, icon = R.drawable.share)
             }
         }
     }
@@ -357,9 +371,14 @@ private fun BookTile(tile: AuthorTile, moves: TileMoves) = Column(verticalArrang
 /** A cover that opens its book: ticked once it's read, with a bookmark while it waits in Want to read. */
 @Composable
 private fun TileCover(tile: AuthorTile, moves: TileMoves, modifier: Modifier = Modifier, dimmed: Boolean = false) = Box(modifier) {
-    CoverTap(AuthorPage.spoken(tile), { moves.open(tile) }, enabled = !moves.busy(tile)) {
-        BookCover(tile.title, tile.authors.firstOrNull(), tile.coverUrl, Modifier.fillMaxWidth().alpha(if (dimmed) 0.45f else 1f))
+    var menu by remember { mutableStateOf(false) }
+    val found = tile.candidate
+    Held(moves.copy(tile)) { own ->
+        CoverTap(AuthorPage.spoken(tile), { moves.open(tile) }, enabled = !moves.busy(tile), hold = own ?: if (tile.status == null && found != null) Hold("More ways to add") { menu = true } else null) {
+            BookCover(tile.title, tile.authors.firstOrNull(), tile.coverUrl, Modifier.fillMaxWidth().alpha(if (dimmed) 0.45f else 1f))
+        }
     }
+    if (found != null) ChoiceMenu(menu, { menu = false }, addingChoices(found, moves.catalog))
     val mark = when (tile.status) {
         "finished" -> R.drawable.check
         "want_to_read" -> R.drawable.bookmark

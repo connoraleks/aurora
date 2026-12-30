@@ -28,13 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -65,6 +59,7 @@ import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
+import live.bookworms.app.design.NO_SHARING
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.ProgressLine
@@ -76,6 +71,7 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.copyWords
+import live.bookworms.app.design.emptyPlace
 import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.design.shareWords
 import live.bookworms.app.library.LibraryPicker
@@ -178,12 +174,8 @@ private fun RowScope.Place(does: String, says: String, onClick: () -> Unit, ink:
 
 @Composable
 private fun EmptyPlace(content: @Composable () -> Unit = {}) {
-    val line = Theme.colors.lineStrong
     Box(
-        Modifier.fillMaxWidth().aspectRatio(2f / 3).drawBehind {
-            val wide = 1.5.dp.toPx()
-            drawRoundRect(line, Offset(wide / 2, wide / 2), Size(size.width - wide, size.height - wide), CornerRadius(6.dp.toPx()), Stroke(wide, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
-        },
+        Modifier.fillMaxWidth().aspectRatio(2f / 3).emptyPlace(),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -204,7 +196,7 @@ private fun Standing(vote: PickVote, saving: Saving, model: PickVoteModel, open:
         for (book in vote.books) key(book.id) { Votes(book, vote.total) { open(book.id) } }
         if (!vote.closed) {
             SelectionContainer { Hint("Send friends the link: ${PickVotes.address(vote.code)}") }
-            PillButton("Share the link", { if (!context.shareWords("${PickVotes.heading(vote.name)} ${WebLinks.pickVote(vote.code)}")) say("There's no app here to share it with.") }, Modifier.fillMaxWidth())
+            PillButton("Share the link", { if (!context.shareWords("${PickVotes.heading(vote.name)} ${WebLinks.pickVote(vote.code)}")) say(NO_SHARING) }, Modifier.fillMaxWidth())
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (!vote.closed) {

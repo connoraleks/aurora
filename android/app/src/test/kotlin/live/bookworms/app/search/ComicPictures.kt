@@ -6,15 +6,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilExactlyOneExists
-import java.io.File
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.map
 import live.bookworms.app.data.ComicPage
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
-import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
@@ -25,13 +24,12 @@ import live.bookworms.rules.ComicSeries
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ComicPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { me = Me("Sam Reed", "sam") }
-    private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
+    private val copies = copiesHere()
     private val run = ComicSeries("33", "Tidebreakers (2019)", "Harbor Comics", 2019, null, 72, "issue")
 
     private fun draw(name: String, then: ComposeUiTest.() -> Unit = {}) {

@@ -1,0 +1,5 @@
+{"from": "src/domain/book-tags.ts", "cases": [
+  {"in":[],"out":"Add a tag"},
+  {"in":["Beach"],"out":"Beach"},
+  {"in":["comfort read","beach"],"out":"comfort read, beach"}
+]}

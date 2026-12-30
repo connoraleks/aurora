@@ -68,6 +68,13 @@ class PretendService {
         answers[part] = status to body
     }
 
+    private val lost = mutableMapOf<String, Int>()
+
+    /** Requests with this in their line get no answer once [after] of them were answered. */
+    fun fail(part: String, after: Int) {
+        lost[part] = after
+    }
+
     fun asked(part: String): List<Asked> = synchronized(asked) { asked.filter { part in line(it.request) } }
 
     private fun line(request: HttpRequestData) = "${request.method.value} ${request.url.encodedPath}?${request.url.encodedQuery}"
@@ -77,7 +84,7 @@ class PretendService {
     private suspend fun MockRequestHandleScope.reply(request: HttpRequestData): HttpResponseData {
         val body = request.body.toByteArray().toString(Charsets.ISO_8859_1)
         synchronized(asked) { asked += Asked(request, body) }
-        if (offline) throw IOException("no network")
+        if (offline || lost.any { (part, after) -> part in line(request) && asked(part).size > after }) throw IOException("no network")
         if (silentOn?.let { it in line(request) } == true) awaitCancellation()
         val (status, text) = answers.entries.lastOrNull { it.key in line(request) }?.value ?: (404 to """{"message":"no answer for ${line(request)}"}""")
         return respond(text, HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, "application/json"))

@@ -31,6 +31,9 @@ fun Context.openLink(address: String): Boolean = start(Intent(Intent.ACTION_VIEW
 /** Android's own sheet to send [words] with. */
 fun Context.shareWords(words: String): Boolean = start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words), null))
 
+/** What's said when there isn't. */
+const val NO_SHARING = "There's no app here to share it with."
+
 /** Puts [words] where they can be pasted. */
 fun Context.copyWords(words: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, words))
 

@@ -10,6 +10,8 @@ object WebLinks {
     fun author(name: String, key: String?): String =
         "$SITE/authors/${part(name)}" + if (AuthorSearch.isOpenLibraryKey(key)) "?key=$key" else ""
 
+    fun book(id: String): String = "$SITE/books/${part(id)}"
+
     fun openLibraryAuthor(key: String): String = "https://openlibrary.org/authors/$key"
 
     /** Where friends vote. */
