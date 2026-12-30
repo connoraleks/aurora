@@ -26,6 +26,7 @@ internal fun Context.openPicture(picture: Uri, size: (width: Int, height: Int) -
     }
 } catch (_: IOException) {
     null
-} catch (_: SecurityException) {
+} catch (_: RuntimeException) {
+    // An album may refuse, or break in its own way.
     null
 }

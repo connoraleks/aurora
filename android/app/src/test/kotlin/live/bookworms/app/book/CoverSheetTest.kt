@@ -74,11 +74,13 @@ class CoverSheetTest {
             }
         }
     }
+    /** One in a cloud album takes a while. */
+    private var opening = CompletableDeferred(Unit)
     private var photo: CoverPhoto? = CoverPhoto(byteArrayOf(1, 2, 3), Bitmap.createBitmap(20, 30, Bitmap.Config.ARGB_8888))
 
     private fun show() {
         turns.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides gallery, LocalCoverPhotos provides CoverPhotos { photo }) {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides gallery, LocalCoverPhotos provides CoverPhotos { opening.await(); photo }) {
                 BookWormsTheme { if (open) CoverSheet(service.books[0], actions, { picks += it }) { open = false } }
             }
         }
@@ -204,6 +206,36 @@ class CoverSheetTest {
         named("Otava · 2021 · fin").assertIsEnabled()
         assertTrue(open)
         assertNull(notes.now.value)
+    }
+
+    @Test fun `it's sent though it was still being fetched from an album when you left the page`() {
+        opening = CompletableDeferred()
+        show()
+        covers()
+        button("Upload your own").performClick()
+        appears("Uploading…")
+        named("Cancel").performClick()
+        closes()
+        page.runOnUiThread { page.activity.viewModelStore.clear() }
+        opening.complete(Unit)
+        page.waitUntil(5_000) { page.waitForIdle(); service.books[0].ownCoverUrl != null }
+        assertEquals(service.pictures.single(), service.books[0].coverUrl)
+        assertNull(notes.now.value)
+    }
+
+    @Test fun `it's said that it couldn't be opened though you left the page`() {
+        opening = CompletableDeferred()
+        photo = null
+        show()
+        covers()
+        button("Upload your own").performClick()
+        appears("Uploading…")
+        named("Cancel").performClick()
+        closes()
+        page.runOnUiThread { page.activity.viewModelStore.clear() }
+        opening.complete(Unit)
+        page.waitUntil(5_000) { page.waitForIdle(); notes.now.value != null }
+        assertEquals("Couldn't read that picture. Try another one.", notes.now.value?.text)
     }
 
     @Test fun `it's sent though you close the sheet, and a note tells when it failed`() {

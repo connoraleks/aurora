@@ -98,9 +98,11 @@ fun CoverSheet(row: ShelfRow, actions: BookActions, pick: (coverUrl: String?) ->
     val photos = LocalCoverPhotos.current ?: remember(context) { PhoneCoverPhotos(context) }
     val gallery = rememberLauncherForActivityResult(PickVisualMedia()) { picture ->
         if (picture != null) sending.run {
-            val photo = photos.open(picture) ?: return@run Outcome.Failed("Couldn't read that picture. Try another one.")
-            // It's here already, so it needn't be loaded to be shown.
-            actions.uploadCover(row, photo.jpeg) { address -> keepCover(context, address, photo.image) }
+            var photo: CoverPhoto? = null
+            actions.uploadCover(row, { photos.open(picture)?.also { photo = it }?.jpeg }) { address ->
+                // It's here already, so it needn't be loaded to be shown.
+                photo?.let { keepCover(context, address, it.image) }
+            }
         }
     }
     var picked by remember { mutableStateOf(false) }
