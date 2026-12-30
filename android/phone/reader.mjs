@@ -1,7 +1,7 @@
-// Makes eight readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes nine readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
-// stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, and one has no books yet. Prints what the tests are told, as Gradle properties.
+// stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, and one has no books yet. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -116,6 +116,8 @@ await addCopies(aiming.id, await addBooks(aiming.id, [{ title: "The Lantern Keep
   "The Lantern Keeper": { status: "reading", format: "physical", total_pages: 310, progress_percent: 20, started_on: "2026-12-01" },
 });
 
+const settling = await signUp("Settling Reader");
+
 const finding = await signUp("Finding Reader");
 
 const args = {
@@ -126,6 +128,7 @@ const args = {
   stackingEmail: stacking.email, stackingPassword: stacking.password, stackingUserId: stacking.id,
   draggingEmail: dragging.email, draggingPassword: dragging.password, draggingUserId: dragging.id,
   aimingEmail: aiming.email, aimingPassword: aiming.password, aimingUserId: aiming.id,
+  settlingEmail: settling.email, settlingPassword: settling.password, settlingUserId: settling.id,
   findingEmail: finding.email, findingPassword: finding.password, findingUserId: finding.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));
