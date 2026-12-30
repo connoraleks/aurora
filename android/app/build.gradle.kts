@@ -13,6 +13,8 @@ plugins {
 fun setting(name: String, otherwise: String = ""): String =
     providers.environmentVariable(name).orElse(providers.gradleProperty(name)).getOrElse(otherwise)
 
+val cases = rootProject.layout.projectDirectory.dir("../shared/cases")
+
 android {
     namespace = "live.bookworms.app"
     // Compose 1.13 needs 37.1.
@@ -46,6 +48,9 @@ android {
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
             it.systemProperty("robolectric.dependency.repo.id", "central")
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
+            // Answers the website's own code gave, for screens that only draw them.
+            it.inputs.dir(cases).withPathSensitivity(PathSensitivity.RELATIVE)
+            it.systemProperty("shared.cases", cases.asFile.absolutePath)
             it.maxHeapSize = "3g"
             it.maxParallelForks = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
         }
