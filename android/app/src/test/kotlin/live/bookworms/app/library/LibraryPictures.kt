@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performClick
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +32,7 @@ import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
+import live.bookworms.rules.FoundBook
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.LibraryArrangement
 import live.bookworms.rules.MissingBook
@@ -197,6 +200,24 @@ class LibraryPictures {
             onNode(hasText("Shelves")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             wait(hasText("New shelf"))
             onNode(hasText("New shelf")).performScrollTo()
+        }
+    }
+
+    @Test fun `adding books to a shelf`() {
+        fillShelves()
+        service.found = { listOf(FoundBook("The Rain in the Orchard", authors = listOf("Theo Vance"), publishedYear = 2019, openLibraryId = "OL1W"), FoundBook("Rain Over Every Roof in the Long City of Small Wet Birds", authors = listOf("P. Q. Abernathy-Featherstone"), publishedYear = 2021, googleBooksId = "g1")) }
+        draw("library-shelf-fill", "12 books") {
+            shelves("Rainy days (4)")
+            wait(hasText("4 books"))
+            onNode(hasContentDescription("Add books")).performClick()
+            wait(hasText("Add to Rainy days"))
+            onNode(hasSetTextAction()).performTextInput("rain")
+            wait(hasText("More books"))
+            wait(hasText("Some results powered by Google."))
+            onNode(hasContentDescription("Add The Rain in the Orchard")).performSemanticsAction(SemanticsActions.OnClick)
+            wait(hasText("On Want to read too"))
+            // Without it again for the next size.
+            fillShelves()
         }
     }
 

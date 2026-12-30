@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -54,12 +55,13 @@ import live.bookworms.app.shell.Tab.Search
  * [import] to bringing books in from another app. [checks] of those wait for you to look at. [toTop]
  * goes up with each tap on the open tab, which brings the page back to its top.
  *
- * [model] knows how your books came, [library] how they stand, and [mine] the shelves you made. [adding] brings in the ones your series still miss.
+ * [model] knows how your books came, [library] how they stand, and [mine] the shelves you made. [adding] brings in the ones your series still miss,
+ * and [fill] shows "Add books" for one of your own shelves.
  */
 @Composable
 fun LibraryScreen(
     model: ShelfModel, library: LibraryModel, mine: MyShelves, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
-    discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, open: (bookId: String) -> Unit,
+    fill: @Composable (shelfId: String, say: (String) -> Unit, close: () -> Unit) -> Unit, discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, open: (bookId: String) -> Unit,
 ) {
     // Each half keeps its place while the other one shows.
     val grid = rememberLazyGridState()
@@ -69,7 +71,10 @@ fun LibraryScreen(
     val view by library.view.collectAsStateWithLifecycle()
     val picking = view?.picked != null
     LaunchedEffect(discovering) { if (discovering) library.done() }
-    val head = @Composable { Head(discovering, turn, picking && !discovering) { find("") } }
+    // Which shelf of yours "Add books" is open for.
+    var filling by rememberSaveable { mutableStateOf<String?>(null) }
+    val shelf = view?.shelf?.takeIf { !discovering }
+    val head = @Composable { Head(discovering, turn, picking && !discovering, if (shelf == null) "Add a book" else "Add books") { if (shelf == null) find("") else filling = shelf.id } }
     if (discovering) return discover(list, head)
 
     val words by library.words.collectAsStateWithLifecycle()
@@ -125,6 +130,9 @@ fun LibraryScreen(
                         if (now.sections.isEmpty() && (now.narrowed || now.shelf != null)) line("nothing") { NothingMatches(now, find) }
                         now.genreNote?.let { words -> line("genres") { Hint(words, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) } }
                         shelves(now, library::fold, moves, library::pick, open)
+                        if (now.shelf != null && !now.narrowed && !picking) {
+                            line("fill") { Box(Modifier.padding(top = 20.dp), contentAlignment = Alignment.Center) { PillButton("Add books", { filling = now.shelf.id }, kind = PillKind.Secondary) } }
+                        }
                     }
                     else -> waiting()
                 }
@@ -134,6 +142,7 @@ fun LibraryScreen(
     val now = view
     if (options && now != null) LibraryOptions(now, library) { options = false }
     if (now != null) ShelfTasks(task, now, library, mine) { task = null }
+    if (shelf != null && filling == shelf.id) fill(shelf.id, { problem = it }) { filling = null }
     problem?.let { Problem(it) { problem = null } }
 }
 

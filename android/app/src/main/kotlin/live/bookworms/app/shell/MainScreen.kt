@@ -84,6 +84,7 @@ import live.bookworms.app.importing.ImportPage
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.BookMenus
+import live.bookworms.app.library.FillShelf
 import live.bookworms.app.library.LibraryModel
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.MyShelves
@@ -144,6 +145,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val gettingStarted = viewModel(account) { GettingStarted(copies, account.userId) }
     val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }
     val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
+    val filler = viewModel(account, "add books") { SearchModel(backend, copies, account.userId) }
     val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
     val life = LocalLifecycleOwner.current
@@ -186,6 +188,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
                         LaunchedEffect(importing) { importing.look() }
                         LibraryScreen(
                             shelf, library, mine, adding, places.discovering, places::turn, places::find, { places.open(ImportKey) }, importing.state.collectAsStateWithLifecycle().value.overview.checks.size, places.toTop,
+                            fill = { id, say, close -> FillShelf(id, shelf, mine, adding, filler, say, close) },
                             discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
                         ) { places.open(BookKey(it)) }
                     }

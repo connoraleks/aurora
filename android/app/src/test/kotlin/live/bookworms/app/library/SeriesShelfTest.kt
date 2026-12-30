@@ -80,7 +80,7 @@ class SeriesShelfTest {
         page.setContent {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
-                    LibraryScreen(shelf, library, mine, adding, false, {}, finds::add, {}, discover = { _, _ -> }, open = opened::add)
+                    LibraryScreen(shelf, library, mine, adding, false, {}, finds::add, {}, fill = { _, _, _ -> }, discover = { _, _ -> }, open = opened::add)
                 }
             }
         }

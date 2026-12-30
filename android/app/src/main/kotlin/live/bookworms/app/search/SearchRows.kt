@@ -75,7 +75,7 @@ private val GAP = 12.dp
 private fun Lead(picture: @Composable () -> Unit) = Box(Modifier.width(LEAD).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { picture() }
 
 @Composable
-private fun Cover(title: String, authors: List<String>, url: String?) = Lead { BookCover(title, authors.firstOrNull(), url, Modifier.width(LEAD), small = true) }
+internal fun Cover(title: String, authors: List<String>, url: String?) = Lead { BookCover(title, authors.firstOrNull(), url, Modifier.width(LEAD), small = true) }
 
 /** A book of yours. It has its menu once this phone knows your copy, [row]. */
 @Composable

@@ -374,14 +374,20 @@ fun OpenRow(
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     start()
+    RowWords(title, facts, strong, Modifier.weight(1f))
+    if (chevron) Chevron()
+}
+
+/** A book's line in words: its [title], [facts] under that, and what's [strong]er than those. */
+@Composable
+fun RowWords(title: String, facts: List<String>, strong: String?, modifier: Modifier = Modifier) {
     val large = Theme.largeText
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, color = Theme.colors.ink, maxLines = if (large) 5 else 2, overflow = TextOverflow.Ellipsis, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
         val line = facts.filter { it.isNotEmpty() }.joinToString(" · ")
         if (line.isNotEmpty()) Text(line, color = Theme.colors.inkMuted, maxLines = if (large) 5 else 2, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
         if (strong != null) Text(strong, color = Theme.colors.ink, style = Theme.footnote.copy(fontWeight = FontWeight.Medium))
     }
-    if (chevron) Chevron()
 }
 
 /** Leads to the rest of a card's list. */

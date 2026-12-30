@@ -55,13 +55,14 @@ class SheetAction(val label: String, val working: Boolean = false, val run: () -
  * A sheet over the page. Its top line stays while the rest scrolls, also over the keyboard. With
  * something [unsaved] every way out asks first: the ✕, a swipe, Back and a tap beside it. Once
  * it's [done] it goes by itself. [close] is called when it's off the screen. [way] is what TalkBack calls
- * the ✕, for a sheet with nothing to cancel.
+ * the ✕, for a sheet with nothing to cancel. A [full] one is as high as it can be from the start,
+ * so what you type in stays in place while the rest comes and goes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSheet(
     title: String, close: () -> Unit, unsaved: Boolean = false, done: Boolean = false, action: SheetAction? = null,
-    scroll: ScrollState = rememberScrollState(), way: String = "Cancel", content: @Composable ColumnScope.() -> Unit,
+    scroll: ScrollState = rememberScrollState(), way: String = "Cancel", full: Boolean = false, content: @Composable ColumnScope.() -> Unit,
 ) = OnCard {
     var asking by remember { mutableStateOf(false) }
     var going by remember { mutableStateOf(false) }
@@ -98,7 +99,7 @@ fun AppSheet(
                 if (action == null) Box(Modifier.size(48.dp)) else Action(action)
             }
             Column(
-                Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+                Modifier.weight(1f, fill = full).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp), content = content,
             )
         }
