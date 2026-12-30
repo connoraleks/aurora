@@ -12,7 +12,24 @@ import {
   type ArrangeShelf,
   type LibraryArrangement,
 } from "./arrangement";
-import { filterEntries, KIND_LABELS, KINDS, offersKindFilter, toggleCollapsed, type BookcaseEntry, type BookcaseKind, type BookcaseStatus } from "./bookcase";
+import { libraryPicks } from "./add-to-shelf";
+import {
+  filterEntries,
+  KIND_LABELS,
+  KINDS,
+  offersKindFilter,
+  parseSort,
+  SORT_LABELS,
+  SORT_NOTES,
+  sortEntries,
+  SORTS,
+  toggleCollapsed,
+  USE_MY_ORDER,
+  validateShelfName,
+  type BookcaseEntry,
+  type BookcaseKind,
+  type BookcaseStatus,
+} from "./bookcase";
 import { cleanTag, knownSpelling, tagIndex, tagProblem, tagsLine, tagSuggestions, type TagCount } from "./book-tags";
 import type { MissingBook } from "./series-shelf";
 import { ask, type SharedCases } from "./shared-cases-ask";
@@ -192,6 +209,9 @@ const TAGS: Record<string, string[]> = {
   e: [" , "],
   f: ["éclair", "ÉCLAIR", "Apple"],
 };
+/** More than "Add books" shows before you type. */
+const MANY = Array.from({ length: 34 }, (_, i) => ({ id: `b${i + 1}`, book: { title: `Harbor ${i + 1}`, authors: [i % 2 ? "Ida Moss" : "Ines Duarte"], series_name: null } }));
+
 const ALL_TAGS: TagCount[] = tagIndex(TAGS).all;
 
 export const LIBRARY_CASES: Record<string, SharedCases> = {
@@ -288,6 +308,38 @@ export const LIBRARY_CASES: Record<string, SharedCases> = {
     ],
     (q) => toggleCollapsed(q.folded, q.key, q.fold),
   ),
+
+  "own-shelf-orders": ask("src/domain/bookcase.ts", ["custom", null, "", "nonsense", ...SORTS], (kept) => {
+    const sort = parseSort(kept, true);
+    return { key: sort, label: SORT_LABELS[sort], note: sort === "custom" ? null : SORT_NOTES[sort], button: USE_MY_ORDER };
+  }),
+  "own-shelf-sorts": ask(
+    "src/domain/bookcase.ts",
+    Object.keys(LIBRARIES).flatMap((library) => SORTS.map((sort) => ({ library, sort }))),
+    ({ library, sort }) => sortEntries(LIBRARIES[library].map(entry), sort).map((e) => e.id),
+  ),
+  "own-shelf-names": ask(
+    "src/domain/bookcase.ts",
+    ["", "   ", "\u00a0", "Cozy", "  Cozy \n fantasy ", "FAVORITES", " favorites ", "\u00c9t\u00e9", "\u00e9T\u00c9", "a".repeat(60), "a".repeat(61), FAMILY, FAMILY.repeat(8)].map((typed) => ({ typed, taken: ["Favorites", "\u00e9t\u00e9 "] })),
+    ({ typed, taken }) => {
+      const checked = validateShelfName(typed, taken);
+      return "name" in checked ? { name: checked.name, wrong: null } : { name: null, wrong: checked.error };
+    },
+  ),
+  "own-shelf-picks": ask(
+    "src/domain/add-to-shelf.ts",
+    [
+      { typed: "", opened: [], fromCatalog: [] },
+      { typed: " ", opened: ["b2", "b4"], fromCatalog: [] },
+      { typed: "h", opened: ["b2"], fromCatalog: ["b1"] },
+      { typed: "harbor", opened: ["b2"], fromCatalog: [] },
+      { typed: "harbor 3", opened: [], fromCatalog: ["b3"] },
+      { typed: "moss", opened: [], fromCatalog: [] },
+      { typed: "zz", opened: [], fromCatalog: [] },
+    ],
+    ({ typed, opened, fromCatalog }) => libraryPicks(typed, MANY, { opened: new Set(opened), fromCatalog: new Set(fromCatalog) }).map((e) => e.id),
+  ),
+  "own-shelf-library": ask("src/domain/add-to-shelf.ts", ["many"], () => MANY.map((e) => ({ id: e.id, title: e.book.title, authors: e.book.authors }))),
 
   "tags-clean": ask("src/domain/book-tags.ts", TYPED_TAGS, cleanTag),
   "tags-problem": ask(

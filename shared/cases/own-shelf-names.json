@@ -1,0 +1,15 @@
+{"from": "src/domain/bookcase.ts", "cases": [
+  {"in":{"typed":"","taken":["Favorites","été "]},"out":{"name":null,"wrong":"Give the shelf a name."}},
+  {"in":{"typed":"   ","taken":["Favorites","été "]},"out":{"name":null,"wrong":"Give the shelf a name."}},
+  {"in":{"typed":" ","taken":["Favorites","été "]},"out":{"name":null,"wrong":"Give the shelf a name."}},
+  {"in":{"typed":"Cozy","taken":["Favorites","été "]},"out":{"name":"Cozy","wrong":null}},
+  {"in":{"typed":"  Cozy \n fantasy ","taken":["Favorites","été "]},"out":{"name":"Cozy fantasy","wrong":null}},
+  {"in":{"typed":"FAVORITES","taken":["Favorites","été "]},"out":{"name":null,"wrong":"You already have a shelf with that name."}},
+  {"in":{"typed":" favorites ","taken":["Favorites","été "]},"out":{"name":null,"wrong":"You already have a shelf with that name."}},
+  {"in":{"typed":"Été","taken":["Favorites","été "]},"out":{"name":null,"wrong":"You already have a shelf with that name."}},
+  {"in":{"typed":"éTÉ","taken":["Favorites","été "]},"out":{"name":null,"wrong":"You already have a shelf with that name."}},
+  {"in":{"typed":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","taken":["Favorites","été "]},"out":{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","wrong":null}},
+  {"in":{"typed":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","taken":["Favorites","été "]},"out":{"name":null,"wrong":"Keep shelf names under 60 characters."}},
+  {"in":{"typed":"👨‍👩‍👧","taken":["Favorites","été "]},"out":{"name":"👨‍👩‍👧","wrong":null}},
+  {"in":{"typed":"👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧","taken":["Favorites","été "]},"out":{"name":null,"wrong":"Keep shelf names under 60 characters."}}
+]}

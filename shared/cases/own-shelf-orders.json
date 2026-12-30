@@ -1,0 +1,13 @@
+{"from": "src/domain/bookcase.ts", "cases": [
+  {"in":"custom","out":{"key":"custom","label":"My order","note":null,"button":"Use My order"}},
+  {"in":null,"out":{"key":"custom","label":"My order","note":null,"button":"Use My order"}},
+  {"in":"","out":{"key":"custom","label":"My order","note":null,"button":"Use My order"}},
+  {"in":"nonsense","out":{"key":"custom","label":"My order","note":null,"button":"Use My order"}},
+  {"in":"recent","out":{"key":"recent","label":"Recently updated","note":"Recently updated first","button":"Use My order"}},
+  {"in":"title","out":{"key":"title","label":"Title","note":"Sorted by title","button":"Use My order"}},
+  {"in":"author","out":{"key":"author","label":"Author","note":"Sorted by author","button":"Use My order"}},
+  {"in":"series","out":{"key":"series","label":"Series","note":"Sorted by series","button":"Use My order"}},
+  {"in":"rating","out":{"key":"rating","label":"Rating","note":"Sorted by rating","button":"Use My order"}},
+  {"in":"finished","out":{"key":"finished","label":"Date finished","note":"Sorted by date finished","button":"Use My order"}},
+  {"in":"custom","out":{"key":"custom","label":"My order","note":null,"button":"Use My order"}}
+]}
