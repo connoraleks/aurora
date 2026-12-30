@@ -3,8 +3,11 @@ package live.bookworms.app.book
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -14,9 +17,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.flow.map
+import live.bookworms.app.auth.keyboard
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
@@ -32,6 +38,7 @@ import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,6 +108,24 @@ class TagsRowTest {
         box.performImeAction()
         page.waitForIdle()
         assertEquals(1, service.asked.count { it.startsWith("addTag") })
+    }
+
+    /** The row stands near the page's end, where the keyboard comes. */
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun `what's typed stays over the keyboard, and all under it can be reached`() {
+        show()
+        page.onNode(row).performSemanticsAction(SemanticsActions.OnClick) // The tabs float over it.
+        val box = page.onNode(hasSetTextAction() and hasText("New tag"))
+        there(hasSetTextAction() and hasText("New tag"))
+        box.performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        page.keyboard(300)
+        page.waitForIdle()
+        fun seen(what: SemanticsNodeInteraction) = what.getUnclippedBoundsInRoot().let { assertTrue("from ${it.top} to ${it.bottom}", it.top >= 0.dp && it.bottom <= 341.dp) }
+        val line = box.getUnclippedBoundsInRoot().run { (top + bottom) / 2 }
+        assertTrue("typed at $line", line in 0.dp..<341.dp)
+        seen(box.performScrollTo())
+        seen(page.onNodeWithText("Add tag").performScrollTo())
+        seen(page.onNodeWithText("Reading log").performScrollTo())
     }
 
     @Test fun `ten are the most`() {

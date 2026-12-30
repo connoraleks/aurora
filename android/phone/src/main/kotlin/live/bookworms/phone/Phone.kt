@@ -75,6 +75,8 @@ class Phone {
         val end = SystemClock.uptimeMillis() + 60_000
         var way = Direction.DOWN
         var swipes = 0
+        // Each way it looks further than the last time, so it comes to both ends of a long page.
+        var left = 5
         while (SystemClock.uptimeMillis() < end) {
             device.findObject(what)?.let { return it }
             try {
@@ -82,15 +84,19 @@ class Phone {
                     // Away from the edges: a finger that starts at the bottom one leaves the app.
                     page.setGestureMarginPercentage(0.2f)
                     page.swipe(if (way == Direction.DOWN) Direction.UP else Direction.DOWN, 0.9f)
+                    Log.i("phone", "Swipe ${++swipes}, ${way.name.lowercase()} for $what")
                     // Whether the page moved isn't always told, so it turns around after a few.
-                    if (++swipes % 5 == 0) way = Direction.reverse(way)
+                    if (--left == 0) {
+                        way = Direction.reverse(way)
+                        left = swipes * 2
+                    }
                 }
             } catch (_: StaleObjectException) {
                 // The page changed under the finger.
             }
             SystemClock.sleep(300)
         }
-        throw AssertionError("never reached $what")
+        throw AssertionError("never reached $what in $swipes swipes")
     }
 
     /** A button or tab that says this and can be pressed. */
