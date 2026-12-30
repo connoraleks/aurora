@@ -101,11 +101,14 @@ private fun Press(@DrawableRes icon: Int, name: String, enabled: Boolean, press:
     contentAlignment = Alignment.Center,
 ) { Icon(painterResource(icon), null, Modifier.size(22.dp), tint = Theme.colors.ink) }
 
-/** As many digits as the largest number needs, and nothing else. */
-private val Digits = InputTransformation {
-    val digits = asCharSequence().filter { it in '0'..'9' }.take(7)
+/** Up to [most] digits, and nothing else. */
+fun digits(most: Int) = InputTransformation {
+    val digits = asCharSequence().filter { it in '0'..'9' }.take(most)
     if (digits.length != length) replace(0, length, digits)
 }
+
+/** As many as the largest number needs. */
+private val Digits = digits(7)
 
 /** 5,000 */
 private val Commas = OutputTransformation { for (at in length - 3 downTo 1 step 3) insert(at, ",") }

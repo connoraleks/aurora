@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
@@ -163,12 +164,14 @@ private fun NoChapters(failed: Boolean, wrong: String?, again: () -> Unit) = For
 
 /** A number you may type, and the [name] TalkBack gives it. */
 @Composable
-private fun NumberField(text: TextFieldState, hint: String, name: String, wrong: Boolean, modifier: Modifier = Modifier, type: KeyboardType = KeyboardType.Number, next: Boolean = false) =
-    GlassField(text, hint, modifier, name = name, wrong = wrong, keyboard = KeyboardOptions(keyboardType = type, imeAction = if (next) ImeAction.Next else ImeAction.Done))
+internal fun NumberField(
+    text: TextFieldState, hint: String, name: String, wrong: Boolean, modifier: Modifier = Modifier, type: KeyboardType = KeyboardType.Number, next: Boolean = false,
+    typed: InputTransformation? = null, onChange: () -> Unit = {},
+) = GlassField(text, hint, modifier, name = name, wrong = wrong, typed = typed, onChange = onChange, keyboard = KeyboardOptions(keyboardType = type, imeAction = if (next) ImeAction.Next else ImeAction.Done))
 
 /** Words, the field they're about, and what it counts. With large text the words go over it. */
 @Composable
-private fun Labeled(words: String, unit: String?, field: @Composable (Modifier) -> Unit) {
+internal fun Labeled(words: String, unit: String?, field: @Composable (Modifier) -> Unit) {
     val rest = @Composable { modifier: Modifier ->
         Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             field(Modifier.weight(1f))
