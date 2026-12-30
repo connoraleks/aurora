@@ -34,14 +34,15 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.rules.AccountChoice
 
-/** One of Settings' sections, with a line between its [rows]. */
+/** One of Settings' sections, with a line between its [rows] and a [note] under them all. */
 @Composable
-internal fun SettingsCard(title: String, vararg rows: (@Composable () -> Unit)?) = TitledCard(title) {
+internal fun SettingsCard(title: String, vararg rows: (@Composable () -> Unit)?, note: String? = null) = TitledCard(title) {
     Column {
         rows.filterNotNull().forEachIndexed { i, row ->
             if (i > 0) RowDivider(Modifier.padding(vertical = 4.dp))
             row()
         }
+        if (note != null) Text(note, Modifier.padding(top = 8.dp), color = Theme.colors.inkMuted, style = Theme.footnote)
     }
 }
 

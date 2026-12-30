@@ -507,13 +507,10 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun finishMoment(): String? {
         ask("finishMoment")
-        return moment
+        return moment.also { after("finishMoment") }
     }
 
-    override suspend fun saveFinishMoment(key: String) {
-        ask("saveFinishMoment $key")
-        moment = key
-    }
+    override suspend fun saveFinishMoment(key: String) = changing("saveFinishMoment $key") { moment = key }
 
     // Settings and your account
 

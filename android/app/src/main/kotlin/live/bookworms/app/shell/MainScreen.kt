@@ -176,7 +176,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val profile = viewModel(account) { ProfileModel(backend, settings, timer.notes, saved = you::saw) }
     // What you typed there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.kept() }, { kept -> profile.also { it.back(kept) } })) { profile }
-    val finish = viewModel(account) { FinishStyle(backend, copies, account.userId) }
+    val finish = viewModel(account) { FinishStyle(backend, copies, account.userId, timer.notes) }
     val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
     val tags = viewModel(account) { TagStore(backend, copies, account.userId, actions.notes) }
     val fixes = viewModel(account) { StreakFixModel(backend, shelf, actions.notes) }
@@ -293,7 +293,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
-                    SettingsKey -> SettingsPage(settings, profile, SettingsDoors(import = { places.open(ImportKey) }, genres = { places.open(GenresKey) })) { places.back() }
+                    SettingsKey -> SettingsPage(settings, profile, finish, { now().toLocalDate() }, SettingsDoors(import = { places.open(ImportKey) }, genres = { places.open(GenresKey) })) { places.back() }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     GoalsKey -> GoalsPage(shelf, goals, { places.open(BookKey(it)) }) { places.back() }
                     NumbersKey -> NumbersPage(numbers, shelf, NumbersDoors(places::open, { places.open(BookKey(it)) }, places::tagged)) { places.back() }
@@ -327,7 +327,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             }
         }
         NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))
-        FinishOverlay(actions.notes)
+        FinishOverlay(actions.notes, finish.buzzes.collectAsStateWithLifecycle().value)
     }
     comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
     stopped?.let { (id, minutes) ->

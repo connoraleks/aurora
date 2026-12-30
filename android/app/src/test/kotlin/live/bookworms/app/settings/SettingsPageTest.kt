@@ -121,6 +121,24 @@ class SettingsPageTest : OnSettings() {
         assertTrue(was < 54.dp)
     }
 
+    @Test fun `what plays when you finish a book is picked here, and plays once`() {
+        service.moment = "confetti"
+        open()
+        button("Celebrate with").performScrollTo().assertTextContains("Confetti")
+        tap("Celebrate with")
+        pick("Nothing")
+        appears("The book moves to Read, and that's all.")
+        until { service.moment == "none" }
+        page.onAllNodes(hasText("See it again")).assertCountEquals(0)
+        page.onAllNodes(hasText("Buzz as it lands")).assertCountEquals(0)
+        page.onNode(hasText("Saved to your account, so the website matches.")).performScrollTo().assertIsDisplayed()
+        service.before = { if (it.startsWith("save")) throw offline }
+        tap("Celebrate with")
+        pick("A quiet stamp")
+        appears("Couldn't save that. Check your connection and pick it again.")
+        button("Celebrate with").assertTextContains("Nothing")
+    }
+
     @Test fun `bringing books in is one tap away`() {
         open()
         tap("Import from Goodreads and more")

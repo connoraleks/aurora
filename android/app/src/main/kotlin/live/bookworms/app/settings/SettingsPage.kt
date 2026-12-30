@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.design.ActionRow
@@ -15,6 +16,7 @@ import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.SwitchRow
 import live.bookworms.app.design.Waiting
+import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.WhenSlow
@@ -33,15 +35,18 @@ class SettingsDoors(val import: () -> Unit, val genres: () -> Unit)
 
 /** Settings (SettingsView on the iPhone), a card for each of its sections. */
 @Composable
-fun SettingsPage(model: SettingsModel, profile: ProfileModel, doors: SettingsDoors, back: () -> Unit) = SubPage(leaving(profile, back), "Settings", end = { SaveProfile(profile) }) {
+fun SettingsPage(
+    model: SettingsModel, profile: ProfileModel, finish: FinishStyle, today: () -> LocalDate, doors: SettingsDoors, back: () -> Unit,
+) = SubPage(leaving(profile, back), "Settings", end = { SaveProfile(profile) }) {
     val mine by model.now.collectAsStateWithLifecycle()
     val trouble by model.trouble.collectAsStateWithLifecycle()
     val problem by model.problem.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.load() }
-    DisposableEffect(model, profile) {
+    DisposableEffect(model, profile, finish) {
         onDispose {
             model.left()
             profile.left()
+            finish.left()
         }
     }
     fun wrong(vararg of: Setting) = problem?.takeIf { it.first in of }?.second
@@ -62,6 +67,7 @@ fun SettingsPage(model: SettingsModel, profile: ProfileModel, doors: SettingsDoo
                 { SettingSwitch("Filter strong language", null, known.profile.filterProfanity, wrong(Setting.FilterWords)) { model.set(Setting.FilterWords, it) } },
                 { ActionRow(null, "Import from Goodreads and more", onClick = doors.import) },
             )
+            FinishCard(finish, today)
             val sees = WhoSees.of(settings.shelfVisibility)
             SettingsCard(
                 "Privacy",
