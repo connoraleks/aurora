@@ -20,6 +20,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import java.io.File
 import java.net.URL
+import kotlin.math.abs
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 
@@ -152,7 +153,8 @@ class Phone {
 
     /**
      * Once it stands still and nothing lies over it: the keyboard moves things as it comes and goes,
-     * and what's under it can be found all the same, but a tap there is a tap on the keyboard.
+     * and what's under it can be found all the same, but a tap there is a tap on the keyboard. The
+     * tabs float over the foot of a page the same way.
      */
     fun tap(what: BySelector, first: Direction = Direction.DOWN) = trying {
         val thing = still(what, first)
@@ -212,21 +214,35 @@ class Phone {
 
     private fun still(what: BySelector, first: Direction = Direction.DOWN): UiObject2 {
         var found = reaches(what, first)
-        var covered = false
+        var over: String? = null
         var looks = 0
         val end = SystemClock.uptimeMillis() + 15_000
         while (true) {
             val before = found.visibleBounds
             SystemClock.sleep(300)
             found = reaches(what)
-            covered = keyboard()?.contains(found.visibleCenter.x, found.visibleCenter.y) == true
-            if (covered) Log.i("phone", "$what is under the keyboard")
-            if (found.visibleBounds == before && !covered) break
+            over = when {
+                keyboard()?.contains(found.visibleCenter.x, found.visibleCenter.y) == true -> "the keyboard"
+                underTabs(found) -> "the tabs"
+                else -> null
+            }
+            if (over != null) Log.i("phone", "$what is under $over")
+            if (found.visibleBounds == before && over == null) break
+            if (over == "the tabs") device.run { swipe(displayWidth / 2, displayHeight * 6 / 10, displayWidth / 2, displayHeight * 4 / 10, 40) }
             // When the phone is slow and it has to be looked for again, the time alone is over after one look.
-            if (++looks >= STILL && SystemClock.uptimeMillis() > end) throw AssertionError(if (covered) "$what stayed under the keyboard" else "$what never stood still")
+            if (++looks >= STILL && SystemClock.uptimeMillis() > end) throw AssertionError(if (over != null) "$what stayed under $over" else "$what never stood still")
         }
         Log.i("phone", "Taps $what at ${found.visibleBounds.toShortString()}")
         return found
+    }
+
+    /** Whether the tabs along the foot lie over it. Under a sheet they lie over nothing. */
+    private fun underTabs(thing: UiObject2): Boolean {
+        val tab = Rect()
+        node { it.text?.toString() == "Social" }?.parent?.getBoundsInScreen(tab) ?: return false
+        val under = tab.top > device.displayHeight * 3 / 4 && thing.visibleCenter.y >= tab.top
+        // The tabs themselves, and Search beside them, stand in one row.
+        return under && generateSequence(thing) { it.parent }.none { abs(it.visibleBounds.top - tab.top) <= 2 && abs(it.visibleBounds.bottom - tab.bottom) <= 2 }
     }
 
     /** Types into the box with this name. */
