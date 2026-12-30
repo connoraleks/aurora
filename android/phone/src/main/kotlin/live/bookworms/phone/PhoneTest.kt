@@ -27,7 +27,13 @@ abstract class PhoneTest {
     @Before fun startOver() {
         phone.startOver()
         tunnels = listOf(Phone.SUPABASE, Phone.WEBSITE).map(::Tunnel)
-        phone.until("the database never answered the phone", within = 180_000) { answers() }
+        // Three in a row: a phone that has just started, or changed networks, answers once and then not for a while.
+        var answered = 0
+        phone.until("the database never kept answering the phone", within = 180_000) {
+            answered = if (answers()) answered + 1 else 0
+            if (answered in 1..2) SystemClock.sleep(1_000)
+            answered == 3
+        }
         phone.open()
     }
 
