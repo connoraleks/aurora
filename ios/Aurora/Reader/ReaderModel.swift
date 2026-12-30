@@ -116,7 +116,8 @@ final class ReaderModel {
     /// reader's place with the book closed.
     @ObservationIgnored private var narratedMark: Int?
 
-    private static let paceKey = "reader.secondsPerPosition"
+    /// A new name when the pace went from pages to letters: the old number means nothing now.
+    private static let paceKey = "reader.secondsPerCharacter"
     /// A pause this long ends the sitting; the next page turn starts a new one.
     private static let sessionIdleGap: TimeInterval = 10 * 60
 
@@ -298,7 +299,11 @@ final class ReaderModel {
             if moved { $0.placeMoved(now: now) }
         }
         if moved { PlaceSync.shared.changed() }
-        let isPageRead = pace.record(position: info.bookPage ?? info.pageInChapter, at: now)
+        // Until every chapter is measured, places are counted within the chapter.
+        let isPageRead = info.charactersPerPage.map {
+            pace.record(position: session?.progress?.characters(at: position) ?? position.offset, perPage: $0, at: now)
+        } ?? false
+        updateTimeLeft(at: position)
         // A page laid out again (a new text size) isn't a move.
         if isOpening { pageTimer.start(at: percent, now) }
         // Pages a narrator turns are timed by what they read (`heard`).
@@ -1215,11 +1220,13 @@ final class ReaderModel {
         )
         bookPage = info.bookPage
         bookPageCount = info.bookPageCount
-        if let page = info.bookPage, let count = info.bookPageCount {
-            bookTimeLeft = pace.timeLeft(positions: max(0, count - 1 - page))
-        } else {
-            bookTimeLeft = nil
-        }
+        updateTimeLeft(at: position)
+    }
+
+    /// By the text left, not the pages: turning the phone changes how many pages that is, never
+    /// how long it takes to read.
+    private func updateTimeLeft(at position: Position) {
+        bookTimeLeft = session?.progress.flatMap { pace.timeLeft(positions: max(0, $0.total - $0.characters(at: position))) }
     }
 
     /// Where the next contents entry starts in the file being read, for a file that holds

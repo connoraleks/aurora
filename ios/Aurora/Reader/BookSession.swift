@@ -17,6 +17,8 @@ struct PageInfo {
     var bookPage: Int?
     var bookPageCount: Int?
     var isEstimate: Bool
+    /// How much text a page holds, about, as the book is laid out now.
+    var charactersPerPage: Double?
     /// True when the reader jumped here (contents, a link) rather than turning a page.
     var isJump = false
     /// 2 on a two-page spread.
