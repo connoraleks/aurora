@@ -1,0 +1,44 @@
+package live.bookworms.app.data
+
+import java.time.ZoneId
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import live.bookworms.rules.Moment
+import live.bookworms.rules.MonthWraps
+import live.bookworms.rules.PictureLook
+import live.bookworms.rules.PictureShape
+import live.bookworms.rules.WrapMonth
+
+/** Pictures to share, which the website draws for all three. */
+internal class SupabasePictures(private val door: SupabaseDoor, private val website: Website) : PicturesBackend {
+    override suspend fun picture(moment: Moment, shape: PictureShape, look: PictureLook, zone: ZoneId): ByteArray =
+        website.picture("share-card", JsonObject(asked(moment, zone) + mapOf("shape" to JsonPrimitive(shape.key), "theme" to JsonPrimitive(look.key))))
+
+    private fun asked(moment: Moment, zone: ZoneId): JsonObject = buildJsonObject {
+        put("kind", moment.kind)
+        when (moment) {
+            is Moment.Finished -> put("bookId", moment.bookId)
+            is Moment.Year -> put("year", moment.year)
+            is Moment.YearColor -> put("year", moment.year)
+            is Moment.Month -> {
+                put("month", moment.month)
+                putJsonArray("show") { moment.show.forEach { add(it) } }
+                put("covers", moment.covers)
+            }
+            is Moment.Streak, is Moment.Reading -> Unit
+        }
+        // The others go by dates that are already days.
+        if (moment !is Moment.Finished && moment !is Moment.Year) put("tz", zone.id)
+    }
+
+    @Serializable
+    private class Months(val months: List<WrapMonth> = emptyList())
+
+    override suspend fun monthWraps(zone: ZoneId): List<WrapMonth> = door.asked { MonthWraps.known(door.json.decodeFromJsonElement<Months>(website.get("month-wrap", "tz" to zone.id)).months) }
+}

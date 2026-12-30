@@ -29,9 +29,12 @@ import live.bookworms.rules.Keepsake
 import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.Keepsakes
 import live.bookworms.rules.MissingBook
+import live.bookworms.rules.Moment
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.PaceGoal
 import live.bookworms.rules.PickVoteBook
+import live.bookworms.rules.PictureLook
+import live.bookworms.rules.PictureShape
 import live.bookworms.rules.QuickRead
 import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.ReportReason
@@ -41,6 +44,7 @@ import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import live.bookworms.rules.UpcomingGoal
+import live.bookworms.rules.WrapMonth
 
 /** The service for tests of screens and models: set what it answers, then look at [asked]. */
 class FakeBackend(start: Session = Session.SignedOut()) : Backend {
@@ -216,6 +220,22 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun ratings(bookId: String): BookRatings {
         ask("ratings $bookId")
         return ratings
+    }
+
+    /** What the website draws, whatever it is of. */
+    var drawn: ByteArray = byteArrayOf()
+
+    /** Months to make a picture of, newest first. */
+    var wraps: List<WrapMonth> = emptyList()
+
+    override suspend fun picture(moment: Moment, shape: PictureShape, look: PictureLook, zone: ZoneId): ByteArray {
+        ask("picture $moment ${shape.key} ${look.key}")
+        return drawn.also { after("picture") }
+    }
+
+    override suspend fun monthWraps(zone: ZoneId): List<WrapMonth> {
+        ask("monthWraps")
+        return wraps
     }
 
     override suspend fun stats(zone: ZoneId): ReadingStats {

@@ -58,6 +58,10 @@ internal class Website(private val door: SupabaseDoor, engine: HttpClientEngine,
     suspend fun post(path: String, body: JsonObject, within: Duration? = null): JsonElement =
         ask(HttpMethod.Post, path, emptyArray(), body.toString().encodeToByteArray(), ContentType.Application.Json, within).json()
 
+    /** A picture it draws from what [body] says. */
+    suspend fun picture(path: String, body: JsonObject): ByteArray =
+        ask(HttpMethod.Post, path, emptyArray(), body.toString().encodeToByteArray(), ContentType.Application.Json).let { door.asked { it.bodyAsBytes() } }
+
     /** A file, as it is. */
     suspend fun post(path: String, file: ByteArray, vararg query: Pair<String, String>, within: Duration? = null): JsonElement =
         ask(HttpMethod.Post, path, query, file, ContentType.Application.OctetStream, within).json()
@@ -87,9 +91,11 @@ internal class Website(private val door: SupabaseDoor, engine: HttpClientEngine,
 
     private fun token() = door.client.auth.currentAccessTokenOrNull() ?: throw BackendError(null, "no_session", "The sign-in couldn't be renewed yet")
 
-    /** A sentence is for the reader; "not_found" and the like are for the app. */
+    /** A sentence is for the reader; "not_found", "bad request" and the like are for the app. */
     private suspend fun refused(answer: HttpResponse): BackendError {
-        val said = runCatching { ((door.json.parseToJsonElement(answer.bodyAsText()) as JsonObject)["error"] as JsonPrimitive).content }.getOrNull()
-        return BackendError(answer.status.value, "website", "The website said ${answer.status.value}", forReader = said?.takeIf { ' ' in it })
+        val said = runCatching { door.json.parseToJsonElement(answer.bodyAsText()) as JsonObject }.getOrNull()
+        // Some answers have the sentence beside the word for the app, others in its place.
+        val words = (said?.get("message") ?: said?.get("error")) as? JsonPrimitive
+        return BackendError(answer.status.value, "website", "The website said ${answer.status.value}", forReader = words?.content?.takeIf { ' ' in it && it.first().isUpperCase() })
     }
 }
