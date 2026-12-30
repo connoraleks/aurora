@@ -22,6 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.design.CardAction
@@ -40,14 +41,19 @@ import live.bookworms.rules.Days
 import live.bookworms.rules.ReadingDays
 import live.bookworms.rules.Words
 
-/** All your numbers (StatsView on the iPhone): today and this week, then the year. [history] opens a day of your log, or this month without one. */
+/** Where Stats leads: a day of your log, or this month without one, a book's page, and your books in numbers. */
+class StatsDoors(val history: (day: String?) -> Unit, val book: (String) -> Unit, val numbers: () -> Unit)
+
+/** All your numbers (StatsView on the iPhone): today and this week, then the year. */
 @Composable
-fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, history: (day: String?) -> Unit, back: () -> Unit) {
+fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, extras: StatsExtras, doors: StatsDoors, back: () -> Unit) {
     val stats by shelf.stats.collectAsStateWithLifecycle()
     val lost by shelf.statsLost.collectAsStateWithLifecycle()
     // It may be the first page after Android closed the app.
     val life = LocalLifecycleOwner.current
     LaunchedEffect(shelf, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.load() } }
+    // Whenever your books come: one was finished, rated or logged.
+    LaunchedEffect(shelf, extras, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.loads.collectLatest { extras.load() } } }
     val scope = rememberCoroutineScope()
     SubPage(back, "Stats", 1100.dp, again = { shelf.refresh() }) {
         val known = stats?.takeIf { it.known }
@@ -56,8 +62,8 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, history: (day: String?) ->
             return@SubPage
         }
         lost?.let { OutOfDate(it, what = "stats") }
-        val week = @Composable { Now(known, fix, history) }
-        val year = @Composable { Longer(known) { history(null) } }
+        val week = @Composable { Now(known, fix, extras, doors) }
+        val year = @Composable { Longer(known, shelf, extras, doors) }
         val column = @Composable { room: Modifier, cards: @Composable () -> Unit -> Column(room, verticalArrangement = Arrangement.spacedBy(20.dp)) { cards() } }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (twoColumns(maxWidth + 40.dp, Theme.largeText)) {
@@ -77,7 +83,7 @@ fun StatsPage(shelf: ShelfModel, fix: StreakFixModel, history: (day: String?) ->
 
 /** Today and this week. */
 @Composable
-private fun Now(stats: ReadingStats, fix: StreakFixModel, history: (day: String?) -> Unit) {
+private fun Now(stats: ReadingStats, fix: StreakFixModel, extras: StatsExtras, doors: StatsDoors) {
     Text(ReadingDays.streak(stats.streaks.current, stats.streaks.atRisk, stats.lastSevenDays), color = Theme.colors.inkMuted, style = Theme.callout)
     if (stats.rings.isNotEmpty()) RingsCard(stats.rings)
     val year = stats.year
@@ -88,12 +94,14 @@ private fun Now(stats: ReadingStats, fix: StreakFixModel, history: (day: String?
         StatTile("In ${year.year}", Words.formatCount(year.booksFinished), (if (year.booksFinished == 1) "book" else "books") + if (year.issuesFinished > 0) " + ${Words.counted(year.issuesFinished, "issue")}" else "", room)
     }
     StreakFixCard(fix, stats.hasActivity)
-    TitledCard("Last 7 days") { WeekBars(stats.lastSevenDays, stats.today) { history(it) } }
+    val teaser by extras.teaser.collectAsStateWithLifecycle()
+    teaser?.let { NumbersCard(it, doors.numbers) }
+    TitledCard("Last 7 days") { WeekBars(stats.lastSevenDays, stats.today) { doors.history(it) } }
 }
 
 /** The year, and everything before it. */
 @Composable
-private fun Longer(stats: ReadingStats, history: () -> Unit) {
+private fun Longer(stats: ReadingStats, shelf: ShelfModel, extras: StatsExtras, doors: StatsDoors) {
     val year = stats.year
     TitledCard("The year") {
         MonthBars(year.finishedByMonth, Days.text(stats.today, "M").toInt() - 1)
@@ -103,7 +111,13 @@ private fun Longer(stats: ReadingStats, history: () -> Unit) {
             Fact(Words.formatCount(year.activeDays), "reading days", room)
         }
     }
-    TitledCard("Every day", end = { CardAction("History", Modifier.reaching(), history) }) { YearOfSquares(stats.heatmap) }
+    val speeds by extras.speeds.collectAsStateWithLifecycle()
+    speeds?.let { YourSpeedCard(it, doors.book) }
+    val quickest by extras.quickest.collectAsStateWithLifecycle()
+    // Their menus come with your books.
+    val books by shelf.books.collectAsStateWithLifecycle()
+    if (quickest.isNotEmpty()) QuickestReadsCard(quickest, { id -> books?.find { it.bookId == id } }, doors.book)
+    TitledCard("Every day", end = { CardAction("History", Modifier.reaching()) { doors.history(null) } }) { YearOfSquares(stats.heatmap) }
     val all = stats.allTime
     Column(Modifier.padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Overline("All time")
@@ -117,7 +131,7 @@ private fun Longer(stats: ReadingStats, history: () -> Unit) {
 
 /** A few small things on a line, each with the same room, or one under the other at large text. */
 @Composable
-private fun Few(modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
+internal fun Few(modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
     if (Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { content(Modifier.fillMaxWidth()) }
     else Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) { content(Modifier.weight(1f).fillMaxHeight()) }
 }

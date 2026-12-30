@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import java.time.LocalDateTime
 import live.bookworms.app.data.BackendError
@@ -41,14 +42,20 @@ import live.bookworms.app.data.Imports
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.THIS_YEAR
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
+import live.bookworms.app.stats.someStats
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.NumbersChart
+import live.bookworms.rules.NumbersGroup
 import live.bookworms.rules.PickVotes
+import live.bookworms.rules.QuickRead
+import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import org.junit.Assert.assertEquals
@@ -251,6 +258,58 @@ class MainScreenTest {
         appears("saga 12")
     }
 
+    @Test fun `a book you read quickly has its menu on Stats, and opens`() {
+        val mine = row("Salt Road", "finished", 100.0)
+        service.books = listOf(mine)
+        service.stats = someStats
+        service.quickest = listOf(QuickRead(mine.bookId, "Salt Road", null, 357, 4), QuickRead("elsewhere", "Hollow Pines", null, 40, 1))
+        places.open(StatsKey)
+        show()
+        appears("More options for Salt Road")
+        // It isn't on this phone.
+        page.onNodeWithContentDescription("More options for Hollow Pines").assertDoesNotExist()
+        // Clear of the tabs.
+        heading("Every day").performScrollTo()
+        button("Salt Road").performClick()
+        assertEquals(BookKey(mine.bookId), places.stack(places.tab).last())
+    }
+
+    @Test fun `from Stats to your books in numbers, the books behind one, and one of them`() {
+        val mine = row("Salt and Starlight", "finished", 100.0).let { it.copy(book = it.book.copy(id = "00000000-0000-4000-8000-000000000105")) }
+        service.books = listOf(mine)
+        service.stats = someStats
+        service.teaser = THIS_YEAR.teaser
+        places.open(StatsKey)
+        show()
+        appears("You read most in 2026")
+        heading("Last 7 days").performScrollTo()
+        button("See all").performClick()
+        appears("PAGES IN THOSE BOOKS")
+        button("BOOKS FINISHED").performClick()
+        appears("Books finished in 2026")
+        appears("More options for Salt and Starlight")
+        // It isn't on this phone.
+        page.onNodeWithContentDescription("More options for The Ninth Lantern").assertDoesNotExist()
+        button("Salt and Starlight").performClick()
+        assertEquals(listOf(StatsKey, NumbersKey, NumbersBooksKey("2026", NumbersChart.ALL), BookKey(mine.bookId)), places.stack(places.tab).drop(1))
+    }
+
+    @Test fun `a book removed from the list behind a number leaves it, and the last one leaves nothing`() {
+        val none = THIS_YEAR.numbers.ratings.unrated.copy(books = 0, ids = emptyList())
+        val one = none.copy(books = 1, ids = listOf("00000000-0000-4000-8000-000000000105"))
+        val left = { group: NumbersGroup -> mapOf<String?, ReaderNumbers>(null to THIS_YEAR.copy(numbers = THIS_YEAR.numbers.run { copy(ratings = ratings.copy(unrated = group)) })) }
+        service.books = listOf(row("Salt and Starlight", "finished", 100.0).let { it.copy(book = it.book.copy(id = one.ids.single())) })
+        service.numbers = left(one)
+        service.before = { if (it.startsWith("removeCopy")) service.numbers = left(none) }
+        places.open(NumbersBooksKey("2026", NumbersChart.RATING, "unrated"))
+        show()
+        appears("More options for Salt and Starlight")
+        page.onNodeWithContentDescription("More options for Salt and Starlight").performClick()
+        button("Remove from library").performClick()
+        button("Remove").performClick()
+        appears("Nothing here now")
+    }
+
     private fun suggested(title: String, id: String? = null) = Suggestion(title, id, FoundBook(title, authors = listOf("Ana Writer"), openLibraryId = title), "Because")
 
     @Test fun `Discover in the Library, more like one of its books, and Undo above the tabs`() {
@@ -315,6 +374,20 @@ class MainScreenTest {
         appears("Share the link")
         page.onNodeWithContentDescription("Back").performClick()
         appears("See the vote")
+    }
+
+    @Test fun `Search takes you to your stats and your books in numbers`() {
+        service.stats = someStats
+        show()
+        tab("Search").performClick()
+        for ((typed, name) in listOf("streak" to "Reading stats", "decades" to "Your books in numbers")) {
+            page.onNode(hasSetTextAction()).performTextReplacement(typed)
+            page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText(name)).fetchSemanticsNodes().isNotEmpty() }
+            button(name).performClick()
+            appears(if (typed == "streak") "Last 7 days" else "PAGES IN THOSE BOOKS")
+            back()
+            appears(typed)
+        }
     }
 
     @Test fun `books come in from another app while you look around`() {

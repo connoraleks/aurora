@@ -140,6 +140,22 @@ class BookPathTest : PhoneTest() {
         phone.until("the picture is still kept") { pictures().isEmpty() }
     }
 
+    @Test fun aReaderLooksBehindTheirNumbers() {
+        signIn(reader(""))
+        phone.sees("CONTINUE READING")
+        phone.tap("See all stats")
+        phone.tap("See all")
+        phone.sees("Your books in numbers")
+        phone.reaches(By.desc("George Eliot: 1 book, average 4.5 stars"))
+        phone.tap(By.desc("4.5 stars: 1 book"), Direction.UP)
+        phone.tap("Middlemarch")
+        phone.reaches(By.desc("Status: Finished"))
+        phone.device.pressBack()
+        phone.doesNotSee(By.desc("Status: Finished"))
+        phone.device.pressBack()
+        phone.reaches(By.text("Ratings"), Direction.UP)
+    }
+
     /** What the service says their copy shows, when they chose it. */
     private fun cover(): String? = copy(reader, "The Lantern Keeper").run { if (isNull("cover_url")) null else getString("cover_url") }
 

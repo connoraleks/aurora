@@ -59,7 +59,7 @@ import live.bookworms.rules.ReadingDays
 
 /** How high a chart is. What's written on it takes more of that when it's larger. */
 @Composable
-private fun Modifier.chart(height: Dp) = height(height * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))
+internal fun Modifier.chart(height: Dp) = height(height * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))
 
 /** As low as it goes beside another card. What height is left there goes to it. */
 val WEEK_LEAST = 92.dp
@@ -88,7 +88,7 @@ fun WeekBars(days: List<DayActivity>, today: String, modifier: Modifier = Modifi
 }
 
 private val DayShape = RoundedCornerShape(12.dp)
-private val BarShape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 3.dp, bottomEnd = 3.dp)
+internal val BarShape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 3.dp, bottomEnd = 3.dp)
 private val BarWidth = 28.dp
 
 @Composable
@@ -116,7 +116,7 @@ private fun Day(day: DayActivity, share: Float, isToday: Boolean, modifier: Modi
 
 /** A few characters on a chart, which get smaller before they'd run into those beside them. */
 @Composable
-private fun Small(words: String, color: Color, weight: FontWeight = FontWeight.Normal) = BasicText(
+internal fun Small(words: String, color: Color, weight: FontWeight = FontWeight.Normal) = BasicText(
     words, style = Theme.footnote.copy(color = color, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = weight, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false,
     autoSize = TextAutoSize.StepBased(with(LocalDensity.current) { 8.dp.toSp() }, 11.sp, 0.5.sp),
 )

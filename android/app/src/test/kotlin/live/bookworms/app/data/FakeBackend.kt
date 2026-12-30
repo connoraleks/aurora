@@ -12,19 +12,23 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
+import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
-import live.bookworms.rules.FoundBook
-import live.bookworms.rules.GetACopy
 import live.bookworms.rules.FixState
 import live.bookworms.rules.FixWeek
+import live.bookworms.rules.FoundBook
+import live.bookworms.rules.GetACopy
 import live.bookworms.rules.HeardFrom
 import live.bookworms.rules.Keepsake
 import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.Keepsakes
 import live.bookworms.rules.MissingBook
+import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.PickVoteBook
+import live.bookworms.rules.QuickRead
+import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
@@ -163,6 +167,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     /** Your history, by month. One that isn't here has nothing in it. */
     var months = mapOf<String, ReadingHistory>()
+
+    /** Your books in numbers, by what's asked for. A year that isn't here is answered like no year. */
+    var numbers = mapOf<String?, ReaderNumbers>(null to THIS_YEAR, "all" to ALL_TIME)
+    var teaser: NumbersTeaser? = null
+    var speeds = listOf<BookSpeed>()
+    var quickest = listOf<QuickRead>()
     var chapters = ChapterLists()
     var collects: Collects? = null
     var reviews = listOf<ReaderReview>()
@@ -220,6 +230,26 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun unfixDay(day: String) {
         ask("unfixDay $day")
         fix(day, FixState.Missed)
+    }
+
+    override suspend fun numbers(scope: String?, zone: ZoneId): ReaderNumbers {
+        ask("numbers ${scope ?: "latest"}")
+        return numbers[scope] ?: numbers.getValue(null)
+    }
+
+    override suspend fun numbersTeaser(zone: ZoneId): NumbersTeaser? {
+        ask("numbersTeaser")
+        return teaser
+    }
+
+    override suspend fun readingSpeeds(bookId: String?): List<BookSpeed> {
+        ask("readingSpeeds ${bookId ?: "all"}")
+        return speeds.filter { bookId == null || it.bookId == bookId }
+    }
+
+    override suspend fun quickestReads(): List<QuickRead> {
+        ask("quickestReads")
+        return quickest
     }
 
     private suspend fun fix(day: String, to: FixState) {

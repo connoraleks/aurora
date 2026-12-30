@@ -7,6 +7,8 @@ enum class SearchPlace(val id: String, val title: String, val words: String) {
     Import("import", "Import from Goodreads and more", "import goodreads storygraph hardcover audible csv"),
     Discover("discover", "Discover", "suggestions recommendations"),
     Awards("awards", "Book awards", "prize winners nominees pulitzer booker hugo nebula edgar newbery national"),
+    Stats("stats", "Reading stats", "stats streak pages time"),
+    Numbers("numbers", "Your books in numbers", "numbers genres decades ratings"),
 }
 
 /**

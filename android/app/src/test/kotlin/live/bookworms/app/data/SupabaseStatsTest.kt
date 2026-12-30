@@ -6,12 +6,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import live.bookworms.app.auth.TestKeys
+import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.DayActivity
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FixDay
 import live.bookworms.rules.FixState
 import live.bookworms.rules.FixWeek
 import live.bookworms.rules.GoalPace
+import live.bookworms.rules.NumbersScope
+import live.bookworms.rules.NumbersTeaser
+import live.bookworms.rules.QuickRead
 import live.bookworms.rules.StreakFix
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -139,6 +143,53 @@ class SupabaseStatsTest {
         val no = failure { backend.fixDay("2026-12-27", zone) }
         assertFalse(no.isUnsure)
         assertEquals("You can fix up to 4 days in any 30.", StreakFix.error(no.message.orEmpty()))
+    }
+
+    @Test fun `your books in numbers, for the year asked for`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/api/v1/numbers", "${answers("numbers-answer")[1]}")
+        assertEquals(THIS_YEAR, backend.numbers("2026", zone))
+        val asked = one("/api/v1/numbers")
+        assertEquals(listOf("America/New_York", "2026", null, null), listOf("tz", "scope", "part", "reader").map(asked::param))
+    }
+
+    @Test fun `the year to open on is the website's pick`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/api/v1/numbers", "${answers("numbers-answer")[1]}")
+        backend.numbers(null, zone)
+        assertNull(one("/api/v1/numbers").param("scope"))
+        service.answer("/api/v1/numbers", """{"error":"nope"}""", 500)
+        assertEquals(500, failure { backend.numbers(null, zone) }.status)
+    }
+
+    @Test fun `a few lines of your numbers for Stats, and none before you finish a book`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/api/v1/numbers", """{"teaser":{"scope":{"kind":"year","year":2026},"books":14,"genres":[{"slug":"fantasy","label":"Fantasy","books":6}],"author":{"name":"Mara Ellison","books":3},"average":4.1},"datesShown":true}""")
+        assertEquals(
+            NumbersTeaser(NumbersScope("year", 2026), 14, listOf(NumbersTeaser.Genre("fantasy", "Fantasy", 6)), NumbersTeaser.Author("Mara Ellison", 3), 4.1),
+            backend.numbersTeaser(zone),
+        )
+        assertEquals(listOf("America/New_York", "teaser"), one("/api/v1/numbers").run { listOf(param("tz"), param("part")) })
+        service.answer("/api/v1/numbers", """{"teaser":null,"datesShown":true}""")
+        assertNull(backend.numbersTeaser(zone))
+    }
+
+    @Test fun `your pages an hour, for all your books and for one`() = runBlocking {
+        val backend = signedIn()
+        service.answer("rpc/my_reading_speeds", """[{"book_id":"b1","title":"Piranesi","cover_url":"https://c/1.jpg","listening":true,"pages":120.5,"seconds":7200,"speed":1.25,"estimated":false,"last_at":"2026-12-28T20:00:00+00:00"},
+            {"book_id":"b2","title":"Circe","cover_url":null,"listening":false,"pages":40,"seconds":3600,"speed":null,"estimated":true,"last_at":null}]""")
+        assertEquals(
+            listOf(BookSpeed("b1", "Piranesi", "https://c/1.jpg", true, 120.5, 7200.0, 1.25, false), BookSpeed("b2", "Circe", null, false, 40.0, 3600.0, null, true)),
+            backend.readingSpeeds(),
+        )
+        backend.readingSpeeds("b1")
+        assertEquals(listOf("{}", """{"p_book":"b1"}"""), service.asked("rpc/my_reading_speeds").map { it.body })
+    }
+
+    @Test fun `the books you read quickest`() = runBlocking {
+        val backend = signedIn()
+        service.answer("rpc/my_quickest_reads", """[{"book_id":"b1","title":"Piranesi","cover_url":null,"pages":357,"days":4}]""")
+        assertEquals(listOf(QuickRead("b1", "Piranesi", null, 357, 4)), backend.quickestReads())
     }
 
     private companion object {

@@ -79,8 +79,8 @@ internal fun Cover(title: String, authors: List<String>, url: String?) = Lead { 
 
 /** A book of yours. It has its menu once this phone knows your copy, [row]. */
 @Composable
-internal fun LibraryLine(title: String, authors: List<String>, coverUrl: String?, facts: List<String>, row: ShelfRow?, name: String = title, open: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Held(row, Modifier.weight(1f)) { hold -> OpenRow(name, facts, open, chevron = false, hold = hold) { Cover(title, authors, coverUrl) } }
+internal fun LibraryLine(title: String, authors: List<String>, coverUrl: String?, facts: List<String>, row: ShelfRow?, name: String = title, under: @Composable () -> Unit = {}, open: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Held(row, Modifier.weight(1f)) { hold -> OpenRow(name, facts, open, chevron = false, hold = hold, under = under) { Cover(title, authors, coverUrl) } }
     if (row != null) MoreButton(row, Modifier.offset(x = 10.dp))
 }
 
@@ -202,4 +202,6 @@ internal val SearchPlace.icon: Int
         SearchPlace.Import -> R.drawable.download
         SearchPlace.Discover -> R.drawable.discover
         SearchPlace.Awards -> R.drawable.trophy
+        SearchPlace.Stats -> R.drawable.chart
+        SearchPlace.Numbers -> R.drawable.numbers
     }

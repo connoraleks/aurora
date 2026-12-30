@@ -93,8 +93,9 @@ internal fun BookcaseLook(looks: ShelfLooks, notes: Notes, close: () -> Unit) {
     // A stamp you just got counts, so your account is asked each time this opens.
     var tries by remember { mutableIntStateOf(1) }
     var asked by remember { mutableIntStateOf(0) }
+    var answered by remember { mutableStateOf(true) }
     LaunchedEffect(tries) {
-        looks.load()
+        answered = looks.load()
         asked = tries
     }
     fun save() = saving.run { looks.save(look, before = now.keepsakes.takeIf { it != look.keepsakes }) }
@@ -122,26 +123,29 @@ internal fun BookcaseLook(looks: ShelfLooks, notes: Notes, close: () -> Unit) {
             }
         }
         val has = earned
-        if (has != null) SetOut(look.keepsakes, has, still, ::setOut) else if (asked > 0) Unasked(asked == tries) { tries++ }
+        val again: @Composable (String) -> Unit = { Unasked(it, asked == tries) { tries++ } }
+        if (has != null) SetOut(look.keepsakes, has, still, { if (!answered) again("Couldn't check for new keepsakes.") }, ::setOut)
+        else if (asked > 0) Part("Keepsakes") { again("Couldn't load your keepsakes.") }
     }
 }
 
-/** Until your account says which stamps you have, there's nothing to choose from. */
+/** Until your account says which stamps you have, there's nothing to choose from, or one you just got can be missing. */
 @Composable
-private fun Unasked(enabled: Boolean, again: () -> Unit) = Part("Keepsakes") {
+private fun Unasked(words: String, enabled: Boolean, again: () -> Unit) {
     Beside(Modifier.fillMaxWidth()) {
-        Text("Couldn't load your keepsakes.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
+        Text(words, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
         TextButton("Try again", again, enabled = enabled, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 
 /** Every keepsake there is. A tap sets one [out], or puts it away. Why it doesn't is said right under it. */
 @Composable
-private fun SetOut(out: List<Keepsake>, earned: List<Keepsake>, enabled: Boolean, change: (List<Keepsake>) -> Unit) = Part(
+private fun SetOut(out: List<Keepsake>, earned: List<Keepsake>, enabled: Boolean, unsure: @Composable () -> Unit, change: (List<Keepsake>) -> Unit) = Part(
     "Keepsakes", "Tap a keepsake to set it out, and again to put it away. Each finds a shelf of its own at the end of a section; tap one on your bookcase to see it up close or move it to another shelf.",
 ) {
     var refused by remember { mutableStateOf<Pair<Keepsake, String>?>(null) }
     Hint("${out.size} of ${Keepsakes.MOST} set out")
+    unsure()
     Choices(
         "Keepsakes", Keepsake.entries, if (Theme.largeText) 1 else 2,
         under = { row -> refused?.takeIf { it.first in row }?.let { Why(it.second) } },

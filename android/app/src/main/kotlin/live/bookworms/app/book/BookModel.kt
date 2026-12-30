@@ -31,6 +31,7 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.ShelfState
+import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
@@ -58,6 +59,8 @@ data class BookState(
     /** Your entries, the latest first. Null until they're known. */
     val log: List<LogEvent>? = null,
     val estimate: FinishEstimate? = null,
+    /** Your pages an hour, by eye and by ear, once you've finished it. A comic's pages don't compare. */
+    val speeds: List<BookSpeed> = emptyList(),
     /** Your own day, YYYY-MM-DD. */
     val today: String = LocalDate.now().toString(),
     /** Null while it isn't known. */
@@ -96,6 +99,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         val addedByMe: Boolean = false,
         val log: List<LogEvent>? = null,
         val logFailed: Boolean = false,
+        val speeds: List<BookSpeed> = emptyList(),
         val asked: Boolean = false,
         val unknown: Boolean = false,
         val loading: Boolean = true,
@@ -114,6 +118,9 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         // Your log is asked for again with your books: after a log, a finish, an Undo.
         viewModelScope.launch {
             combine(shelf.books, shelf.loads) { _, loads -> shelf.byBook(bookId)?.id to loads }.distinctUntilChanged().collect { (id) -> if (id != null) readLog(id) }
+        }
+        viewModelScope.launch {
+            combine(shelf.books, shelf.loads) { _, loads -> shelf.byBook(bookId)?.timesSpeed() to loads }.distinctUntilChanged().collectLatest { (timed) -> if (timed == true) readSpeeds() }
         }
         // What's said beside the title counts the chapters.
         viewModelScope.launch {
@@ -147,6 +154,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
             canSetKind = known.book?.let { it.metronSeriesId == null && (it.comicKind == null || known.addedByMe) } ?: false,
             log = known.log,
             estimate = copy?.let { stats?.estimates?.get(it.id) },
+            speeds = if (copy?.timesSpeed() == true) known.speeds else emptyList(),
             today = stats?.today ?: LocalDate.now().toString(),
             private = copy?.let { shelf.private.value?.contains(it.id) },
             loading = known.loading, failed = known.failed || copy != null && known.logFailed,
@@ -229,6 +237,18 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
             true
         }
         rest.update { now -> now.copy(reviews = reviews.map { it.copy(review = it.review?.let { words -> WordFilter.shown(words, covers) }) }) }
+    }
+
+    private fun ShelfRow.timesSpeed() = status == "finished" && book.comicKind == null
+
+    private suspend fun readSpeeds() {
+        val speeds = try {
+            backend.readingSpeeds(bookId)
+        } catch (_: BackendError) {
+            // Beside the point of the page, like where else to have the book.
+            return
+        }
+        rest.update { it.copy(speeds = speeds) }
     }
 
     suspend fun report(userId: String, reason: ReportReason, details: String): Outcome = try {

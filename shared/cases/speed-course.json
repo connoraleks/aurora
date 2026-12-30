@@ -1,0 +1,12 @@
+{"from": "src/domain/finish-times.ts", "cases": [
+  {"in":{"started":null,"finish":"2026-12-31","today":"2026-12-29"},"out":null},
+  {"in":{"started":"2026-12-29","finish":null,"today":"2026-12-29"},"out":"Day 1"},
+  {"in":{"started":"2026-12-29","finish":"2026-12-29","today":"2026-12-29"},"out":"Day 1, on course for 1 day"},
+  {"in":{"started":"2026-12-25","finish":"2027-01-02","today":"2026-12-29"},"out":"Day 5, on course for 9 days"},
+  {"in":{"started":"2026-12-25","finish":"2026-12-27","today":"2026-12-29"},"out":"Day 5"},
+  {"in":{"started":"2026-12-30","finish":"2027-01-02","today":"2026-12-29"},"out":null},
+  {"in":{"started":"2026-10-01","finish":"2027-01-02","today":"2026-12-29"},"out":"Day 90, on course for 94 days"},
+  {"in":{"started":"2026-09-30","finish":"2027-01-02","today":"2026-12-29"},"out":null},
+  {"in":{"started":"2026-12-25","finish":"2027-12-24","today":"2026-12-29"},"out":"Day 5, on course for 365 days"},
+  {"in":{"started":"2026-12-25","finish":"2027-12-25","today":"2026-12-29"},"out":"Day 5"}
+]}

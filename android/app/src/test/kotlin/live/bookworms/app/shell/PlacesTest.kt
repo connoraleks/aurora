@@ -6,6 +6,7 @@ import live.bookworms.app.shell.Tab.Library
 import live.bookworms.app.shell.Tab.Search
 import live.bookworms.app.shell.Tab.Social
 import live.bookworms.app.shell.Tab.You
+import live.bookworms.rules.NumbersChart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -203,6 +204,12 @@ class PlacesTest {
         places.leave("b1")
         assertEquals(first(Home), places.stack(Home).toList())
         assertEquals(first(Library) + BookKey("b2"), places.stack(Library).toList())
+    }
+
+    @Test fun `your numbers and the books behind one come back`() {
+        val opened = listOf(StatsKey, HistoryKey("2026-12-24"), NumbersKey, NumbersBooksKey("2026", NumbersChart.AUTHOR, "mara ellison"))
+        opened.forEach(places::open)
+        assertEquals(first(Home) + opened, Places.of(places.save()).apply { restore("ana") }.stack(Home).toList())
     }
 
     @Test fun `nothing saved, or a tab that is gone, is Home`() {

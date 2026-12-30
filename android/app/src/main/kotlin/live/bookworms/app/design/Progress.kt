@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -46,11 +47,11 @@ import live.bookworms.app.R
 import live.bookworms.rules.Percent
 import live.bookworms.rules.Words
 
-/** How far you are, as a line that fills. */
+/** How far you are, as a line that fills. It's never shorter than [least]. */
 @Composable
-fun ProgressLine(percent: Double, modifier: Modifier = Modifier, height: Dp = 4.dp, fill: Brush = Brush.horizontalGradient(Theme.colors.aurora), track: Color = Theme.colors.surfaceSunken) {
+fun ProgressLine(percent: Double, modifier: Modifier = Modifier, height: Dp = 4.dp, least: Dp = 0.dp, fill: Brush = Brush.horizontalGradient(Theme.colors.aurora), track: Color = Theme.colors.surfaceSunken) {
     Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(track)) {
-        Box(Modifier.fillMaxWidth(Percent.whole(percent) / 100f).height(height).background(fill, CircleShape))
+        Box(Modifier.widthIn(min = least).fillMaxWidth(Percent.whole(percent) / 100f).height(height).background(fill, CircleShape))
     }
 }
 

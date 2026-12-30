@@ -165,12 +165,14 @@ export const APP_FEATURES: readonly AppFeature[] = [
 
   ...area("Stats and goals", "books", [
     { id: "stats", name: "See your streak, your week, your year and your reading time", screens: ["Stats"], android: true },
-    { id: "reading-speed", name: "See your own pages an hour, reading and listening, and your quickest reads" },
+    { id: "reading-speed", name: "See your own pages an hour, reading and listening, and your quickest reads", android: true },
     { id: "history", name: "See what you read on any day, and delete an entry", screens: ["Reading history"], android: true },
     {
       id: "books-in-numbers",
       name: "See your finished books by rating, genre, author, decade and length, for a year or all time, and a friend's",
       screens: ["Books in numbers"],
+      // A friend's come with the people stage.
+      android: true,
     },
     { id: "streak-fix", name: "Fix a day you read but forgot to log", android: true },
     { id: "goal-year", name: "Set a goal for the year in books, pages or hours", screens: ["Goals"] },
