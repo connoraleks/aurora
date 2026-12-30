@@ -171,9 +171,9 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
             work.launch { adding.open(book) { problem = it }?.let { id -> leave { doors.book(id) } } }
         },
         share = sharing(adding) { problem = it },
-        add = { book, status ->
+        put = { book, status, onto ->
             work.launch {
-                when (val outcome = added.counting(book) { adding.add(book, status) }) {
+                when (val outcome = added.counting(book) { adding.add(book, status, onto = onto) }) {
                     is Outcome.Failed -> problem = outcome.words
                     Outcome.Saved -> model.remember(typed)
                     Outcome.Busy -> {}

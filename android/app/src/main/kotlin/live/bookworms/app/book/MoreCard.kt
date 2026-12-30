@@ -10,6 +10,7 @@ import live.bookworms.app.design.ActionRow
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.SwitchRow
 import live.bookworms.app.design.TitledCard
+import live.bookworms.app.library.LocalBookMenu
 
 /** Everything else about your copy, a row each. */
 @Composable
@@ -22,6 +23,12 @@ internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) ->
         if (tags != null) {
             TagsRow(tags)
             RowDivider()
+        }
+        LocalBookMenu.current?.shelves?.let { moves ->
+            moves.all?.let {
+                ShelvesRow(copy, moves, it)
+                RowDivider()
+            }
         }
         SwitchRow(
             "Private",

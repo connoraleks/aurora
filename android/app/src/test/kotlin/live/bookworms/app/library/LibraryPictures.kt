@@ -179,6 +179,27 @@ class LibraryPictures {
         draw("library-menu", "12 books", then = { onNode(hasContentDescription("The Lantern Keeper", substring = true)).performSemanticsAction(SemanticsActions.OnLongClick) })
     }
 
+    @Test fun `a book's menu, on its shelves`() {
+        fillShelves()
+        draw("library-menu-shelves", "12 books") {
+            onNode(hasContentDescription("The Lantern Keeper", substring = true)).performSemanticsAction(SemanticsActions.OnLongClick)
+            wait(hasText("Add to shelf…"))
+            onNode(hasText("Add to shelf…")).performClick()
+            wait(hasText("New shelf…"))
+        }
+    }
+
+    @Test fun `its shelves on a book's page`() {
+        fillShelves()
+        draw("library-book-shelves", "12 books") {
+            onNode(hasContentDescription("The Lantern Keeper", substring = true)).performSemanticsAction(SemanticsActions.OnClick)
+            wait(hasText("Shelves"))
+            onNode(hasText("Shelves")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            wait(hasText("New shelf"))
+            onNode(hasText("New shelf")).performScrollTo()
+        }
+    }
+
     @Test fun `library's options`() {
         fillSeries()
         draw("library-options", "15 books", then = { onNode(hasContentDescription("Filter and view")).performClick() })

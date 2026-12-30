@@ -75,9 +75,9 @@ fun BookSeriesPage(model: BookSeriesModel, adding: Adding, openBook: (bookId: St
         added.toSet(), busy, copy = adding::copy,
         open = { book -> scope.launch { adding.open(book) { problem = it }?.let(openBook) } },
         share = sharing(adding) { problem = it },
-        add = { book, status ->
+        put = { book, status, onto ->
             scope.launch {
-                when (val outcome = added.counting(book) { adding.add(book, status) }) {
+                when (val outcome = added.counting(book) { adding.add(book, status, onto = onto) }) {
                     is Outcome.Failed -> problem = outcome.words
                     Outcome.Saved, Outcome.Busy -> {}
                 }

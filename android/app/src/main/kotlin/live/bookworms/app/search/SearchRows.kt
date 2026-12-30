@@ -52,6 +52,7 @@ import live.bookworms.app.design.shareWords
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.Held
 import live.bookworms.app.library.MoreButton
+import live.bookworms.app.library.Onto
 import live.bookworms.app.library.key
 import live.bookworms.rules.Author
 import live.bookworms.rules.AuthorSearch
@@ -84,7 +85,9 @@ internal fun LibraryLine(title: String, authors: List<String>, coverUrl: String?
 }
 
 /** What the rows of found books can do. [added] holds the ones added right here, by their key. */
-internal class CatalogMoves(val added: Set<String>, val busy: Set<String>, val copy: (FoundBook) -> ShelfRow?, val open: (FoundBook) -> Unit, val share: (FoundBook) -> Unit, val add: (FoundBook, status: String) -> Unit)
+internal class CatalogMoves(val added: Set<String>, val busy: Set<String>, val copy: (FoundBook) -> ShelfRow?, val open: (FoundBook) -> Unit, val share: (FoundBook) -> Unit, private val put: (FoundBook, status: String, onto: Onto?) -> Unit) {
+    fun add(book: FoundBook, status: String, onto: Onto? = null) = put(book, status, onto)
+}
 
 /** Shares the address of a book that's in no library yet. The catalog has to know it first. */
 @Composable

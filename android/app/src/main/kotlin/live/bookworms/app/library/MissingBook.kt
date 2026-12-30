@@ -55,7 +55,7 @@ internal fun missingMoves(adding: Adding, open: (bookId: String) -> Unit, say: (
         emptySet(), busy, copy = adding::copy,
         open = { book -> book.bookId?.let(open) },
         share = sharing(adding, say),
-        add = { book, status -> scope.launch { (adding.add(book, status) as? Outcome.Failed)?.let { say(it.words) } } },
+        put = { book, status, onto -> scope.launch { (adding.add(book, status, onto = onto) as? Outcome.Failed)?.let { say(it.words) } } },
     )
 }
 

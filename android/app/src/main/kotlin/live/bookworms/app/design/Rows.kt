@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +37,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -62,10 +64,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -267,35 +272,66 @@ fun SwitchRow(label: String, note: String?, on: Boolean, change: (Boolean) -> Un
 
 /**
  * One thing a menu offers. [apart] draws a line over it, and [under] is what it and those after it
- * are about. Of several where one is on, each says whether it's the [picked] one.
+ * are about. Of several where one is on, each says whether it's the [picked] one, and one that's
+ * switched by itself whether it's [on]. A [note] stands small under it. With [more] it opens a list
+ * of its own in the menu's place, with a way back.
  */
-class Choice(val label: String, @param:DrawableRes val icon: Int? = null, val danger: Boolean = false, val apart: Boolean = false, val under: String? = null, val picked: Boolean? = null, val pick: () -> Unit)
+class Choice(val label: String, @param:DrawableRes val icon: Int? = null, val danger: Boolean = false, val apart: Boolean = false, val under: String? = null, val picked: Boolean? = null, val on: Boolean? = null, val note: String? = null, val more: (() -> List<Choice>)? = null, val pick: () -> Unit = {})
 
 /** The menu that opens from what it stands in a Box with. It closes before the pick is carried out. */
 @Composable
 fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard {
-    DropdownMenu(open, close, Modifier.widthIn(min = 200.dp), shape = RoundedCornerShape(18.dp), containerColor = Theme.card.surfaceRaised) {
-        for (choice in choices) {
+    val scroll = rememberScrollState()
+    DropdownMenu(open, close, Modifier.widthIn(min = 200.dp), scrollState = scroll, shape = RoundedCornerShape(18.dp), containerColor = Theme.card.surfaceRaised) {
+        // Whose list is open. The menu forgets it when it closes.
+        var inside by remember { mutableStateOf<String?>(null) }
+        val opened = choices.find { it.label == inside }?.more
+        LaunchedEffect(inside) { scroll.scrollTo(0) }
+        if (opened != null) {
+            DropdownMenuItem(
+                { Text(inside.orEmpty().removeSuffix("…"), color = Theme.colors.inkMuted, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold)) }, { inside = null },
+                Modifier.semantics { onClick("Go back", null) }, leadingIcon = { TextIcon(R.drawable.back, 22.dp, Theme.colors.inkMuted) },
+            )
+            RowDivider(Modifier.padding(vertical = 4.dp))
+        }
+        for (choice in opened?.invoke() ?: choices) {
             val ink = if (choice.danger) Theme.colors.danger else Theme.colors.ink
             if (choice.apart) RowDivider(Modifier.padding(vertical = 4.dp))
             if (choice.under != null) Text(choice.under, Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 4.dp).semantics { heading() }, color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
             DropdownMenuItem(
-                { Text(choice.label, color = ink, style = Theme.body) },
                 {
-                    close()
-                    choice.pick()
+                    // Room around a label of several lines.
+                    Column(Modifier.padding(vertical = 6.dp)) {
+                        Text(choice.label, color = ink, style = Theme.body)
+                        if (choice.note != null) Text(choice.note, color = Theme.colors.inkMuted, style = Theme.footnote)
+                    }
                 },
-                if (choice.picked == null) Modifier else Modifier.semantics {
-                    selected = choice.picked
-                    role = Role.RadioButton
+                {
+                    if (choice.more != null) {
+                        inside = choice.label
+                    } else {
+                        close()
+                        choice.pick()
+                    }
+                },
+                Modifier.semantics {
+                    if (choice.picked != null) {
+                        selected = choice.picked
+                        role = Role.RadioButton
+                    }
+                    if (choice.on != null) {
+                        toggleableState = ToggleableState(choice.on)
+                        role = Role.Checkbox
+                    }
                 },
                 leadingIcon = when {
                     choice.icon != null -> ({ TextIcon(choice.icon, 22.dp, ink) })
-                    choice.picked == true -> ({ TextIcon(R.drawable.check, 22.dp, Theme.colors.accent) })
+                    choice.picked == true || choice.on == true -> ({ TextIcon(R.drawable.check, 22.dp, Theme.colors.accent) })
                     // As far in as the one with the check.
-                    choice.picked == false -> ({ Spacer(Modifier.size(22.dp * LocalDensity.current.fontScale)) })
+                    choice.picked == false || choice.on == false -> ({ Spacer(Modifier.size(22.dp * LocalDensity.current.fontScale)) })
                     else -> null
                 },
+                trailingIcon = if (choice.more == null) null else ({ Chevron() }),
             )
         }
     }

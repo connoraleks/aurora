@@ -122,7 +122,7 @@ fun AuthorScreen(model: AuthorModel, adding: Adding, open: (bookId: String) -> U
     val moves = TileMoves(
         CatalogMoves(
             emptySet(), busy, adding::copy, open = { found -> scope.launch { adding.open(found) { problem = it }?.let(open) } }, share = sharing(adding) { problem = it },
-            add = { found, status -> scope.launch { (adding.add(found, status) as? Outcome.Failed)?.let { problem = it.words } } },
+            put = { found, status, onto -> scope.launch { (adding.add(found, status, onto = onto) as? Outcome.Failed)?.let { problem = it.words } } },
         ),
         open = { tile ->
             val found = tile.candidate

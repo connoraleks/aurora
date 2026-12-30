@@ -176,7 +176,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     )
     Box(Modifier.page()) {
         CompositionLocalProvider(LocalPageRoom provides room) {
-            BookMenus(shelf, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
+            BookMenus(shelf, mine, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
                         shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, places.toTop, now,
@@ -234,7 +234,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
         TimerBar(timer, { id, minutes -> stopped = Stopped(id, minutes) }, middle.padding(bottom = foot + 10.dp).onSizeChanged { timerHeight = with(density) { it.height.toDp() } })
         if (picking) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
-                SelectionBar(library, shelf, actions, several, middle.padding(bottom = timerFoot + 10.dp).widthIn(max = 640.dp).onSizeChanged { pickHeight = with(density) { it.height.toDp() } })
+                SelectionBar(library, shelf, mine, actions, several, middle.padding(bottom = timerFoot + 10.dp).widthIn(max = 640.dp).onSizeChanged { pickHeight = with(density) { it.height.toDp() } })
             }
         }
         NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))
