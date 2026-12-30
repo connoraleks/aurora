@@ -13,6 +13,9 @@ import UIKit
 /// settled (`step-NNN.png`), plus a line of state to `steps.log`, all in the app's
 /// Documents/comic-harness folder. Lines starting "WARN" are things that look wrong:
 /// a page with panels that isn't showing one, a panel cut off by the screen edge, and so on.
+///
+/// `-layoutHarness showcase-comic` opens a comic it draws itself and stays on the page, for
+/// pictures of the reader (`-readerChrome 1` shows its controls).
 enum ComicHarness {
     static var isActive: Bool { LayoutHarness.mode == "comic" }
 
@@ -72,6 +75,8 @@ struct ComicHarnessView: View {
     @State private var sessions = SessionLog()
     @State private var book: LocalBook?
     @State private var failure: String?
+    /// Stays on a comic drawn here, for pictures.
+    var stays = false
 
     var body: some View {
         Group {
@@ -92,12 +97,12 @@ struct ComicHarnessView: View {
         ComicHarness.resetOutput()
         Showcase.applyAppTheme()
         var prefs = ComicPreferences.load()
-        prefs.panelView = ComicHarness.argument("-comicPanelView") != "0"
+        prefs.panelView = !stays && ComicHarness.argument("-comicPanelView") != "0"
         prefs.cropBorders = ComicHarness.argument("-comicCrop") == "1"
         prefs.spreadMode = .single
         prefs.save()
 
-        guard let path = ComicHarness.argument("-comicFile") else {
+        guard let path = stays ? ComicSample.file()?.path : ComicHarness.argument("-comicFile") else {
             failure = "Pass -comicFile <path>."
             ComicHarness.log("FAIL no -comicFile")
             return
@@ -109,7 +114,7 @@ struct ComicHarnessView: View {
             case .added(let added): imported = added
             case .alreadyInLibrary(let existing): imported = existing
             }
-            let first = max(0, (Int(ComicHarness.argument("-comicPage") ?? "1") ?? 1) - 1)
+            let first = max(0, (Int(ComicHarness.argument("-comicPage") ?? (stays ? "3" : "1")) ?? 1) - 1)
             library.update(imported.id) {
                 $0.comic?.page = first
                 $0.comic?.vertical = false
@@ -130,6 +135,7 @@ struct ComicHarnessView: View {
             await ShowcaseDriver.run(ShowcaseDriver.steps(named: name))
             return
         }
+        if stays { return }
         let steps = Int(ComicHarness.argument("-comicSteps") ?? "") ?? 60
         let interval = max(0.5, Double(ComicHarness.argument("-comicInterval") ?? "") ?? 1.2)
         try? await Task.sleep(for: .seconds(3))
@@ -145,6 +151,35 @@ struct ComicHarnessView: View {
             ComicHarness.snapshot(String(format: "step-%03d", step))
         }
         ComicHarness.log("done")
+    }
+}
+
+/// Eight pages of drawn panels, as a PDF: enough of a comic to see the reader around it.
+private enum ComicSample {
+    static func file() -> URL? {
+        let page = CGRect(x: 0, y: 0, width: 660, height: 1020)
+        let colors: [UIColor] = [.systemIndigo, .systemOrange, .systemTeal, .systemPink, .systemYellow, .systemGreen]
+        let data = UIGraphicsPDFRenderer(bounds: page).pdfData { context in
+            for number in 1 ... 8 {
+                context.beginPage()
+                UIColor.white.setFill()
+                context.fill(page)
+                let panels = [
+                    CGRect(x: 30, y: 30, width: 600, height: 300), CGRect(x: 30, y: 350, width: 290, height: 320),
+                    CGRect(x: 340, y: 350, width: 290, height: 320), CGRect(x: 30, y: 690, width: 600, height: 300),
+                ]
+                for (i, panel) in panels.enumerated() {
+                    colors[(number + i) % colors.count].setFill()
+                    context.fill(panel)
+                    UIColor.black.setStroke()
+                    UIBezierPath(rect: panel).stroke()
+                    "\(number).\(i + 1)".draw(at: CGPoint(x: panel.minX + 20, y: panel.minY + 16), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 44), .foregroundColor: UIColor.black])
+                }
+            }
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("The Harbor Light 003.pdf")
+        do { try data.write(to: url) } catch { return nil }
+        return url
     }
 }
 #endif
