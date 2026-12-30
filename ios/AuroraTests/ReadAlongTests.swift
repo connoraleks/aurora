@@ -489,17 +489,31 @@ final class ReadAlongTests: XCTestCase {
     /// Connor, 2026-12-29: Stoner, in English, wouldn't listen, since its file says it is in Russian.
     func testTheTextSaysWhichLanguageToListenFor() {
         for tag in ["ru", nil, "", "und", "english", "x-default", "mul"] {
-            XCTAssertEqual(ReadAlongBook.language(saying: tag, text: Self.english), "en", tag ?? "nil")
+            XCTAssertEqual(ReadAlongBook.language(saying: tag, samples: [Self.english]), "en", tag ?? "nil")
         }
-        XCTAssertEqual(ReadAlongBook.language(saying: "en", text: Self.spanish), "es")
+        XCTAssertEqual(ReadAlongBook.language(saying: "en", samples: [Self.spanish]), "es")
     }
 
     func testTheFileSaysWhichEnglish() {
         for tag in ["en-GB", "en_US", "eng"] {
-            XCTAssertEqual(ReadAlongBook.language(saying: tag, text: Self.english), tag)
+            XCTAssertEqual(ReadAlongBook.language(saying: tag, samples: [Self.english]), tag)
         }
         // Too little text to tell.
-        XCTAssertEqual(ReadAlongBook.language(saying: "fr", text: "Stoner"), "fr")
+        XCTAssertEqual(ReadAlongBook.language(saying: "fr", samples: ["Stoner"]), "fr")
+    }
+
+    /// Connor, 2026-12-30: does a character speaking French break it?
+    func testAnotherLanguageInsideABookIsOutvoted() {
+        let french = String(repeating: "Je vous dis que ce n'est pas possible, monsieur, il faut partir ce soir avec votre mère. ", count: 5)
+        for tag in ["en-US", "ru", nil] {
+            let expected = tag == "en-US" ? tag : "en"
+            // Whole passages, and lines of it between the English.
+            XCTAssertEqual(ReadAlongBook.language(saying: tag, samples: [french, Self.english, Self.english, french, Self.english]), expected)
+            let mixed = Self.english + "“Je ne sais pas, monsieur,” he said. " + Self.english
+            XCTAssertEqual(ReadAlongBook.language(saying: tag, samples: [mixed]), expected)
+        }
+        // Half and half (an edition with both): the file knows best.
+        XCTAssertEqual(ReadAlongBook.language(saying: "fr", samples: [french, Self.english]), "fr")
     }
 
     func testALanguageItCannotFollowIsNamed() {
