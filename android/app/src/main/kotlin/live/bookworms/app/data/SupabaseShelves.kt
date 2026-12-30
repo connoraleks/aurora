@@ -7,6 +7,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -17,12 +18,12 @@ internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend 
     private val client = door.client
 
     @Serializable
-    private data class Row(val id: String, val name: String, val description: String? = null, val books: List<On> = emptyList()) {
+    private data class Row(val id: String, val name: String, val description: String? = null, val books: List<On> = emptyList(), val visibility: String = "library") {
         @Serializable
         data class On(@SerialName("user_book_id") val shelfId: String, @SerialName("added_at") val addedAt: String, val position: Int = 0)
 
         /** One you never placed stands before those you did, the last added first. */
-        fun shelf() = MyShelf(id, name, description, books.sortedWith(compareBy<On> { it.position }.thenByDescending { it.addedAt }).map { it.shelfId })
+        fun shelf() = MyShelf(id, name, description, books.sortedWith(compareBy<On> { it.position }.thenByDescending { it.addedAt }).map { it.shelfId }, visibility)
     }
 
     @Serializable
@@ -32,7 +33,7 @@ internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend 
     private data class Copy(@SerialName("user_book_id") val shelfId: String)
 
     override suspend fun shelves(): List<MyShelf> = door.signedIn { me ->
-        val answer = client.from("collections").select(Columns.raw(Reads.COLLECTION_COLUMNS)) {
+        val answer = client.from("collections").select(Columns.raw("${Reads.COLLECTION_COLUMNS}, visibility")) {
             filter { eq("user_id", me) }
             order("position", Order.ASCENDING)
             order("created_at", Order.ASCENDING)
@@ -45,11 +46,15 @@ internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend 
         door.readable<Id>(door.rows(answer.data)).first().id
     }
 
-    override suspend fun changeShelf(id: String, name: String, description: String?) = door.signedIn {
-        val changed = client.from("collections").update(buildJsonObject {
-            put("name", name)
-            put("description", description)
-        }) {
+    override suspend fun changeShelf(id: String, name: String, description: String?) = change(id) {
+        put("name", name)
+        put("description", description)
+    }
+
+    override suspend fun changeAudience(id: String, key: String) = change(id) { put("visibility", key) }
+
+    private suspend fun change(id: String, to: JsonObjectBuilder.() -> Unit) = door.signedIn {
+        val changed = client.from("collections").update(buildJsonObject(to)) {
             filter { eq("id", id) }
             select(Columns.raw("id"))
         }

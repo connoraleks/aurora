@@ -8,6 +8,7 @@ import live.bookworms.rules.Keepsake
 import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.LibraryArrangement
 import live.bookworms.rules.MissingBook
+import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.ShelfEdge
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfOrder
@@ -49,7 +50,7 @@ class KeepsakesOnShelvesTest {
 
     @Test fun `they stand in your whole library, and not in a list`() {
         val look = ShelfLook(keepsakes = listOf(Keepsake.Cat))
-        for (other in listOf(view(*pages).copy(query = "dune"), view(*pages).copy(kind = BookKind.Comics), view(*pages).copy(status = "reading"), view(*pages).copy(tag = "beach"), view(*pages, layout = Layout.List), view(*pages).copy(shelf = OpenShelf("s", "Cozy", null, ShelfOrder.Mine)))) {
+        for (other in listOf(view(*pages).copy(query = "dune"), view(*pages).copy(kind = BookKind.Comics), view(*pages).copy(status = "reading"), view(*pages).copy(tag = "beach"), view(*pages, layout = Layout.List), view(*pages).copy(shelf = OpenShelf("s", "Cozy", null, ShelfOrder.Mine, ShelfAudience.Library)))) {
             assertEquals(view(*pages).told(), other.withKeepsakes(look).told())
         }
         assertEquals("also while you pick several", 1, view(*pages).copy(picked = emptySet()).withKeepsakes(look).sections[0].stands.count { it is Stands.Keep })

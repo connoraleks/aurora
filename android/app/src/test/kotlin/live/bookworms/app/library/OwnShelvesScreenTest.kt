@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.center
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.test.espresso.Espresso
 import kotlinx.coroutines.CompletableDeferred
+import live.bookworms.app.data.AccountSettings
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -109,7 +112,7 @@ class OwnShelvesScreenTest {
         there(choice("Cozy (2)"))
         for ((name, on) in listOf("All books (4)" to true, "Cozy (2)" to false, "Loaned (1)" to false, "Someday (0)" to false)) page.onNode(choice(name)).assert(if (on) isSelected() else isNotSelected())
         for (what in listOf("New shelf", "Reorder shelves")) page.onNode(choice(what)).assertExists()
-        for (what in listOf("Rename this shelf", "Delete this shelf")) page.onNode(choice(what)).assertDoesNotExist()
+        for (what in listOf("Who can see it…", "Rename this shelf", "Delete this shelf")) page.onNode(choice(what)).assertDoesNotExist()
         page.everyTargetIsBigEnough()
         choose("Cozy (2)")
         there(shelf("Cozy, 2 books"))
@@ -229,6 +232,57 @@ class OwnShelvesScreenTest {
         gone(field)
         told("changeShelf s1 Rainy null")
         page.onNodeWithText("For rainy days").assertDoesNotExist()
+    }
+
+    private fun audience() {
+        menu()
+        choose("Who can see it…")
+        there(hasText("Who can see “Cozy”?"))
+    }
+    private fun answer(words: String) = page.onNode(isSelectable() and hasText(words))
+
+    @Test fun `who can see a shelf is picked with a tap`() {
+        start()
+        open("Cozy (2)", "Cozy, 2 books")
+        audience()
+        answer("Same as my library (friends and clubmates)").assert(isSelected())
+        page.onAllNodes(hasText("Anyone with the link")).assertCountEquals(0)
+        page.everyTargetIsBigEnough()
+        answer("Only me").assert(hasText("Nobody else can open it, and it can't be shared.")).performClick()
+        told("changeAudience s1 private")
+        there(isSelectable() and isSelected() and hasText("Only me"))
+        named("Close").performClick()
+        gone(hasText("Who can see “Cozy”?"))
+        // Its name's sheet doesn't promise it to your friends then.
+        menu()
+        choose("Rename this shelf")
+        there(hasText("Nobody else can open it, and it can't be shared."))
+        page.onAllNodes(hasText("Friends who can see your library see your shelves too.")).assertCountEquals(0)
+    }
+
+    @Test fun `it follows who sees your library, and one that anyone can open says so`() {
+        service.settings = AccountSettings(shelfVisibility = "only_me")
+        service.mine = service.mine.map { if (it.id == "s1") it.copy(audience = "link") else it }
+        start()
+        open("Cozy (2)", "Cozy, 2 books")
+        audience()
+        there(isSelectable() and hasText("Same as my library (only me)"))
+        answer("Anyone with the link").assert(isSelected())
+        answer("Only me").performClick()
+        there(isSelectable() and isSelected() and hasText("Only me"))
+        // It can go back to what it was.
+        answer("Anyone with the link").performClick()
+        told("changeAudience s1 link")
+    }
+
+    @Test fun `who sees it goes back when it can't be saved, and says so`() {
+        start()
+        open("Cozy (2)", "Cozy, 2 books")
+        audience()
+        service.before = { if (it.startsWith("changeAudience")) throw BackendError(500, "", "") }
+        answer("Only me").performClick()
+        there(hasText("That didn't save. Try again."))
+        answer("Same as my library (friends and clubmates)").assert(isSelected())
     }
 
     @Test fun `a shelf that went meanwhile takes its name's sheet along, and says so`() {

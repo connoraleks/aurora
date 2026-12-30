@@ -16,6 +16,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.copiesIn
+import live.bookworms.rules.ShelfAudience
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -101,6 +102,26 @@ class MyShelvesTest {
         store.take(store.named("Cozy"), listOf("b"), tell = true)
         notes.undo()
         until { store.on("Cozy") == listOf("a", "b", "c") && service.mine.single().books == listOf("a", "b", "c") }
+    }
+
+    @Test fun `who sees a shelf shows at once, and goes back when it didn't save`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("changeAudience")) {
+                answer.await()
+                throw broken
+            }
+        }
+        val saving = async { store.show("s1", ShelfAudience.Private) }
+        until { store.named("Cozy").audience == "private" }
+        answer.complete(Unit)
+        assertEquals(Outcome.Failed(BookActions.DIDNT_SAVE), saving.await())
+        assertEquals("library", store.named("Cozy").audience)
+        service.before = {}
+        loses("changeAudience")
+        assertEquals("the answer got lost, not the change", Outcome.Saved, store.show("s1", ShelfAudience.Private))
+        assertEquals("private", store.named("Cozy").audience)
+        assertEquals("the name is as it was", "Cozy" to "For rain", service.mine[0].run { name to description })
     }
 
     @Test fun `a shelf's books in your order, at once, and back when it didn't save`() = opened { store ->

@@ -16,6 +16,7 @@ import live.bookworms.rules.OrderOffer
 import live.bookworms.rules.OwnShelf
 import live.bookworms.rules.OwnShelves
 import live.bookworms.rules.Series
+import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.ShelfBook
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.ShelfSection
@@ -92,7 +93,7 @@ data class SectionView(
 data class ShelfCount(val id: String, val name: String, val books: Int)
 
 /** The shelf of your own that's open. */
-data class OpenShelf(val id: String, val name: String, val description: String?, val order: ShelfOrder)
+data class OpenShelf(val id: String, val name: String, val description: String?, val order: ShelfOrder, val audience: ShelfAudience)
 
 /** What the Library shows: your books on their shelves, what narrows them, and what you picked. */
 data class LibraryView(
@@ -227,7 +228,7 @@ internal class Layouter {
             findingGenres = if (asked.findingGenres && !narrowed && open == null && asked.arrangement.by == GroupBy.Genre) rows.count { it.book.needsGenre }.takeIf { it > 0 } else null,
             offer = asked.arrangement.offer()?.takeIf { it.places && !narrowed && open == null && rows.size > 1 },
             shelves = asked.shelves.orEmpty().map { shelf -> ShelfCount(shelf.id, shelf.name, shelf.books.count { it in library.byId }) },
-            shelf = open?.run { OpenShelf(id, name, description, asked.shelfOrder) },
+            shelf = open?.run { OpenShelf(id, name, description, asked.shelfOrder, ShelfAudience.of(audience)) },
             bindery = bindery,
         )
     }

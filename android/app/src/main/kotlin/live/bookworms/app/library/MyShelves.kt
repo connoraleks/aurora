@@ -17,6 +17,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.Words
 
 /**
@@ -133,6 +134,12 @@ class MyShelves(
     suspend fun change(id: String, name: String, description: String?): Outcome {
         val change = Change(Triple(id, name, description)) { all -> all.map { if (it.id == id) it.copy(name = name, description = description) else it } }
         return saving(change, { all -> all.any { it.id == id && it.name == name && it.description == description } }) { backend.changeShelf(id, name, description) }
+    }
+
+    /** Who can see it from now on. */
+    suspend fun show(id: String, to: ShelfAudience): Outcome {
+        val change = Change("show" to id to to) { all -> all.map { if (it.id == id) it.copy(audience = to.key) else it } }
+        return saving(change, { all -> all.any { it.id == id && it.audience == to.key } }) { backend.changeAudience(id, to.key) }
     }
 
     /** Only the shelf goes. Its books stay in your library. */

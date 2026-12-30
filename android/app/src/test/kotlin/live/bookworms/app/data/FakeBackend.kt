@@ -943,6 +943,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         after("changeShelf")
     }
 
+    override suspend fun changeAudience(id: String, key: String) {
+        ask("changeAudience $id $key")
+        shelf(id) { it.copy(audience = key) }
+        after("changeAudience")
+    }
+
     override suspend fun removeShelf(id: String) {
         ask("removeShelf $id")
         mine = mine.filter { it.id != id }
