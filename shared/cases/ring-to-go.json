@@ -1,0 +1,7 @@
+{"from": "src/domain/rings.ts", "cases": [
+  {"in":{"value":12,"target":20,"closed":false,"unit":"pages"},"out":"8 more pages to go today."},
+  {"in":{"value":19,"target":20,"closed":false},"out":"1 more page to go today."},
+  {"in":{"value":67,"target":30,"closed":true},"out":"Today's goal is done."},
+  {"in":{"value":1,"target":30,"closed":false,"unit":"minutes"},"out":"29 more minutes to go today."},
+  {"in":{"value":29,"target":30,"closed":false,"unit":"minutes"},"out":"1 more minute to go today."}
+]}

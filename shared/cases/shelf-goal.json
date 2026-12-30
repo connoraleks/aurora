@@ -1,0 +1,15 @@
+{"from": "src/domain/shelf-goals.ts", "cases": [
+  {"in":{"finished":2,"total":5,"finishBy":"2027-03-20"},"out":{"line":"2 of 5 finished, by March 20","pace":"One every 3 weeks gets you there"}},
+  {"in":{"finished":2,"total":5,"finishBy":null},"out":{"line":"2 of 5 finished","pace":null}},
+  {"in":{"finished":2,"total":5,"finishBy":"2026-12-28"},"out":{"line":"2 of 5 finished. December 28 has passed.","pace":null}},
+  {"in":{"finished":0,"total":0,"finishBy":"2027-03-20"},"out":{"line":"Nothing on this shelf yet","pace":null}},
+  {"in":{"finished":1,"total":1,"finishBy":null},"out":{"line":"Finished","pace":null}},
+  {"in":{"finished":5,"total":5,"finishBy":"2027-03-20"},"out":{"line":"All 5 finished","pace":null}},
+  {"in":{"finished":4,"total":5,"finishBy":"2027-03-20"},"out":{"line":"4 of 5 finished, by March 20","pace":"One to go"}},
+  {"in":{"finished":0,"total":5,"finishBy":"2027-01-02"},"out":{"line":"0 of 5 finished, by January 2","pace":"One a day gets you there"}},
+  {"in":{"finished":0,"total":5,"finishBy":"2027-01-11"},"out":{"line":"0 of 5 finished, by January 11","pace":"One every 2 days gets you there"}},
+  {"in":{"finished":0,"total":20,"finishBy":"2027-01-02"},"out":{"line":"0 of 20 finished, by January 2","pace":"4 a day gets you there"}},
+  {"in":{"finished":0,"total":2,"finishBy":"2027-01-24"},"out":{"line":"0 of 2 finished, by January 24","pace":"One every 13 days gets you there"}},
+  {"in":{"finished":0,"total":2,"finishBy":"2027-01-25"},"out":{"line":"0 of 2 finished, by January 25","pace":"One every 2 weeks gets you there"}},
+  {"in":{"finished":3,"total":12,"finishBy":"2026-12-29"},"out":{"line":"3 of 12 finished, by December 29","pace":"9 a day gets you there"}}
+]}

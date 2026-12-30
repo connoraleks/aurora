@@ -1,0 +1,7 @@
+{"from": "src/domain/home-arrangement.ts", "cases": [
+  {"in":["current","week","also","next"],"out":[["current","week"],["also"],["next"]]},
+  {"in":["week","next","current","also"],"out":[["week"],["next"],["current","also"]]},
+  {"in":["next","also"],"out":[["next"],["also"]]},
+  {"in":["also","week","clubs"],"out":[["also","week"],["clubs"]]},
+  {"in":[],"out":[]}
+]}

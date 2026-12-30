@@ -1,10 +1,16 @@
 package live.bookworms.app.data
 
 import kotlinx.serialization.Serializable
+import live.bookworms.rules.DailyAverage
 import live.bookworms.rules.DayActivity
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.FinishGoal
 import live.bookworms.rules.FixWeek
 import live.bookworms.rules.GoalPace
+import live.bookworms.rules.PaceGoal
+import live.bookworms.rules.ShelfGoal
+import live.bookworms.rules.UpcomingGoal
+import live.bookworms.rules.WeekAverage
 
 /**
  * What the website works out from your log. [today] is your own day; [estimates] go by copy. A phone
@@ -30,11 +36,27 @@ data class ReadingStats(
     val yearGoal: GoalPace? = null,
     val rings: List<Ring> = emptyList(),
     val streakFix: FixWeek? = null,
+    /** Next year with its goal so far, all through December. */
+    val upcomingGoal: UpcomingGoal? = null,
+    /** Your books with a day to finish them by, soonest first. */
+    val finishGoals: List<FinishGoal> = emptyList(),
+    val shelfGoals: List<ShelfGoal> = emptyList(),
+    val paceGoal: PaceGoal? = null,
+    /** The last four weeks, oldest first. The last one is the seven days up to today. */
+    val weekAverages: List<WeekAverage> = emptyList(),
+    val dailyAverage: DailyAverage = DailyAverage(),
+    val dailyGoal: Int = 20,
+    val dailyGoalUnit: String = "pages",
+    val dailyGoalMinutes: Int = 30,
+    val weekDaysGoal: Int = 5,
 ) {
     /** More than when you'll finish, which is all an older version kept. */
     val known: Boolean get() = lastSevenDays.isNotEmpty()
 
     val currentGoal: GoalPace? get() = yearGoal ?: goal
+
+    /** What closes the day's ring and the week's. */
+    val daily: DailyGoal get() = DailyGoal(dailyGoal, dailyGoalUnit, dailyGoalMinutes, weekDaysGoal)
 
     @Serializable
     data class Streaks(val current: Int = 0, val longest: Int = 0, /** It ends unless you read today. */ val atRisk: Boolean = false)
@@ -56,9 +78,9 @@ data class ReadingStats(
     @Serializable
     data class AllTime(val pages: Int = 0, val seconds: Int = 0, val activeDays: Int = 0, val booksFinished: Int = 0, val issuesFinished: Int = 0)
 
-    /** "today", "week" or "streak", and how far round it is. */
+    /** "today", "week" or "streak", and how far round it is. [unit] is what today's counts. */
     @Serializable
-    data class Ring(val key: String, val label: String, val fraction: Double, val closed: Boolean, val caption: String)
+    data class Ring(val key: String, val label: String, val fraction: Double, val closed: Boolean, val caption: String, val value: Int = 0, val target: Int = 0, val unit: String = "pages")
 }
 
 /** A month of your log, day by day, with its words (src/domain/history.ts). */

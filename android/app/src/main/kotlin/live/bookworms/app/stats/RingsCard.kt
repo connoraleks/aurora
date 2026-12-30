@@ -26,14 +26,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.design.Beside
+import live.bookworms.app.design.CardAction
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
+import live.bookworms.app.design.reaching
 import live.bookworms.app.library.label
 import live.bookworms.rules.Mode
 
-/** Today, this week and your streak as rings (DailyRingsPanel on the iPhone), with what each stands at. */
+/** Today, this week and your streak as rings (DailyRingsPanel on the iPhone), with what each stands at, and the way to what they aim for. */
 @Composable
-internal fun RingsCard(rings: List<ReadingStats.Ring>) = TitledCard("Daily rings") {
+internal fun RingsCard(rings: List<ReadingStats.Ring>, goals: () -> Unit) = TitledCard("Daily rings", end = { CardAction("Goals", Modifier.reaching(), goals) }) {
     val large = Theme.largeText
     val colors = rings.map { ringColor(it.key) }
     val legend = @Composable { room: Modifier ->

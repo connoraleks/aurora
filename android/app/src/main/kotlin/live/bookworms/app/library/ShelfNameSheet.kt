@@ -58,7 +58,7 @@ internal fun ShelfNameSheet(shelf: OpenShelf?, taken: List<String>, notes: Notes
             saving.left(notes::show)
             close()
         },
-        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, ::submit),
+        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, run = ::submit),
     ) {
         FormPart("Friends who can see your library see your shelves too.", wrongName ?: (saving.answer as? Outcome.Failed)?.words) {
             if (start != null) Heading("Name")

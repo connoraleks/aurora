@@ -54,8 +54,8 @@ import kotlinx.serialization.json.Json
 import live.bookworms.app.R
 import live.bookworms.app.library.Outcome
 
-/** What a sheet is for, at the end of its top line. While [working] it turns, and does nothing. */
-class SheetAction(val label: String, val working: Boolean = false, val run: () -> Unit)
+/** What a sheet is for, at the end of its top line. While [working] it turns, and does nothing. It isn't [enabled] while something it needs is missing. */
+class SheetAction(val label: String, val working: Boolean = false, val enabled: Boolean = true, val run: () -> Unit)
 
 /**
  * A sheet over the page. Its top line stays while the rest scrolls, also over the keyboard. With
@@ -147,7 +147,7 @@ private fun Action(action: SheetAction) = Box(contentAlignment = Alignment.Cente
             CircularProgressIndicator(Modifier.size(22.dp), color = Theme.colors.accent, strokeWidth = 2.5.dp)
         }
     } else {
-        TextButton(action.label, action.run, Modifier.padding(horizontal = 8.dp), color = Theme.colors.accent, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
+        TextButton(action.label, action.run, Modifier.padding(horizontal = 8.dp), action.enabled, color = if (action.enabled) Theme.colors.accent else Theme.colors.inkFaint, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 

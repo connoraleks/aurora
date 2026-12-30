@@ -111,6 +111,11 @@ await addCopies(dragging.id, await addBooks(dragging.id, [
   "Winter Post": { status: "want_to_read", library_position: 3 },
 });
 
+const aiming = await signUp("Aiming Reader");
+await addCopies(aiming.id, await addBooks(aiming.id, [{ title: "The Lantern Keeper", authors: ["Mara Ellison"], page_count: 310 }]), {
+  "The Lantern Keeper": { status: "reading", format: "physical", total_pages: 310, progress_percent: 20, started_on: "2026-12-01" },
+});
+
 const finding = await signUp("Finding Reader");
 
 const args = {
@@ -120,6 +125,7 @@ const args = {
   arrangingEmail: arranging.email, arrangingPassword: arranging.password, arrangingUserId: arranging.id,
   stackingEmail: stacking.email, stackingPassword: stacking.password, stackingUserId: stacking.id,
   draggingEmail: dragging.email, draggingPassword: dragging.password, draggingUserId: dragging.id,
+  aimingEmail: aiming.email, aimingPassword: aiming.password, aimingUserId: aiming.id,
   findingEmail: finding.email, findingPassword: finding.password, findingUserId: finding.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

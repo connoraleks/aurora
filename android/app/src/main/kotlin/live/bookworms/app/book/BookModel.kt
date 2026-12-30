@@ -28,6 +28,9 @@ import live.bookworms.app.data.Collects
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ReaderReview
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.goals.DayToFinish
+import live.bookworms.app.goals.canHaveDay
+import live.bookworms.app.goals.finishPlan
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.ShelfState
@@ -63,6 +66,8 @@ data class BookState(
     val speeds: List<BookSpeed> = emptyList(),
     /** Your own day, YYYY-MM-DD. */
     val today: String = LocalDate.now().toString(),
+    /** For the day to finish it by. Null while that isn't known, and for a book you're done with. */
+    val finish: DayToFinish? = null,
     /** Null while it isn't known. */
     val private: Boolean? = null,
     val loading: Boolean = true,
@@ -156,6 +161,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
             estimate = copy?.let { stats?.estimates?.get(it.id) },
             speeds = if (copy?.timesSpeed() == true) known.speeds else emptyList(),
             today = stats?.today ?: LocalDate.now().toString(),
+            finish = stats?.takeIf { it.known && copy?.canHaveDay == true }?.finishPlan(copy!!.id),
             private = copy?.let { shelf.private.value?.contains(it.id) },
             loading = known.loading, failed = known.failed || copy != null && known.logFailed,
             page = when {

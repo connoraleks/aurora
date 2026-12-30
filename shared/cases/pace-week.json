@@ -1,0 +1,5 @@
+{"from": "src/domain/pace-goal.ts", "cases": [
+  {"in":"2026-12-29","out":"Now"},
+  {"in":"2026-12-22","out":"Dec 22"},
+  {"in":"2026-12-01","out":"Dec 1"}
+]}

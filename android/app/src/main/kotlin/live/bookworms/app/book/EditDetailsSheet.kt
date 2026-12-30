@@ -82,7 +82,7 @@ fun EditDetailsSheet(row: ShelfRow, named: TitleSeries?, canSetKind: Boolean, ac
             close()
         },
         unsaved = !shows(series), done = saving.done(!shows(series)),
-        action = SheetAction("Save", saving.busy, ::save),
+        action = SheetAction("Save", saving.busy, run = ::save),
     ) {
         FormPart(if (series != null && !series.confirmed && shows(series)) "Guessed from the title." else null, wrong ?: (saving.answer as? Outcome.Failed)?.words) {
             Heading("Series")

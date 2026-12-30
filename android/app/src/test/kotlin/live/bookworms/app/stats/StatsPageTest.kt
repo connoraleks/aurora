@@ -54,6 +54,7 @@ class StatsPageTest {
     private val opened = mutableListOf<String?>()
     private val books = mutableListOf<String>()
     private var numbers = 0
+    private var goals = 0
     private var backs = 0
 
     private lateinit var shelf: ShelfModel
@@ -63,7 +64,7 @@ class StatsPageTest {
         val fix = StreakFixModel(service, shelf, Notes())
         val extras = StatsExtras(service)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { StatsPage(shelf, fix, extras, StatsDoors(opened::add, books::add, { numbers++ })) { backs++ } } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { StatsPage(shelf, fix, extras, StatsDoors(opened::add, books::add, { numbers++ }, { goals++ })) { backs++ } } }
         }
     }
 
@@ -89,6 +90,13 @@ class StatsPageTest {
         for (fact in listOf("7,420" to "pages finished", "25h" to "listened", "212" to "reading days")) page.onNode(hasText(fact.first) and hasText(fact.second)).assertExists()
         page.onNodeWithText("71 books · 5 comic issues · 19,004 pages · 75h listened · 611 days").assertExists()
         page.everyTargetIsBigEnough(narrow = hasContentDescription("day: ", substring = true))
+    }
+
+    @Test fun `the rings lead to your goals`() {
+        show()
+        appears("Daily rings")
+        button("Goals").performClick()
+        assertEquals(1, goals)
     }
 
     @Test fun `a week of listening says how long`() {

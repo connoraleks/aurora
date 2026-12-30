@@ -76,7 +76,7 @@ fun ReviewSheet(row: ShelfRow, actions: BookActions, close: () -> Unit, removeBo
             if (leaving) removeBook?.invoke()
         },
         unsaved = !leaving && unsaved, done = leaving || saving.done(unsaved),
-        action = SheetAction("Save", saving.busy, ::save),
+        action = SheetAction("Save", saving.busy, run = ::save),
     ) {
         FormPart(wrong = failed) {
             Heading("Rating")

@@ -16,24 +16,31 @@ import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
+import live.bookworms.rules.FinishGoal
 import live.bookworms.rules.FixState
 import live.bookworms.rules.FixWeek
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.GetACopy
+import live.bookworms.rules.GoalChoice
+import live.bookworms.rules.GoalPace
 import live.bookworms.rules.HeardFrom
+import live.bookworms.rules.HomeOrder
 import live.bookworms.rules.Keepsake
 import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.Keepsakes
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.NumbersTeaser
+import live.bookworms.rules.PaceGoal
 import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.QuickRead
 import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.ShelfGoal
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
+import live.bookworms.rules.UpcomingGoal
 
 /** The service for tests of screens and models: set what it answers, then look at [asked]. */
 class FakeBackend(start: Session = Session.SignedOut()) : Backend {
@@ -852,6 +859,80 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("orderBooks $id ${shelfIds.joinToString(",")}")
         mine = mine.map { if (it.id == id) it.copy(books = it.books.sortedBy(shelfIds::indexOf)) else it }
         after("orderBooks")
+    }
+
+    // Goals. They come with the stats, worded as the website does.
+
+    override suspend fun setYearGoal(year: Int, goal: GoalChoice?) {
+        ask("setYearGoal $year ${goal?.text}")
+        stats = if (year == stats.upcomingGoal?.year) stats.copy(upcomingGoal = UpcomingGoal(year, goal)) else
+            stats.copy(goal = null, yearGoal = goal?.let { GoalPace(it.target, stats.yearGoal?.finished ?: 0, 0, 0, "on_track", 1.0, 2, it.unit) })
+        after("setYearGoal")
+    }
+
+    override suspend fun saveDailyGoal(goal: DailyGoal) {
+        ask("saveDailyGoal ${goal.pages} ${goal.unit} ${goal.minutes} ${goal.weekDays}")
+        stats = stats.run {
+            copy(dailyGoal = goal.pages ?: dailyGoal, dailyGoalUnit = goal.unit ?: dailyGoalUnit, dailyGoalMinutes = goal.minutes ?: dailyGoalMinutes, weekDaysGoal = goal.weekDays ?: weekDaysGoal)
+        }
+        after("saveDailyGoal")
+    }
+
+    override suspend fun setFinishBy(shelfId: String, day: String, remind: Boolean) {
+        ask("setFinishBy $shelfId $day $remind")
+        val book = books.find { it.id == shelfId } ?: throw BackendError(404, BackendError.GONE, "No such copy")
+        stats = stats.copy(finishGoals = (stats.finishGoals.filter { it.userBookId != shelfId } + FinishGoal(shelfId, book.book.id, day, remind)).sortedBy { it.finishBy })
+        after("setFinishBy")
+    }
+
+    override suspend fun removeFinishBy(shelfId: String) {
+        ask("removeFinishBy $shelfId")
+        stats = stats.copy(finishGoals = stats.finishGoals.filter { it.userBookId != shelfId || it.club != null })
+        after("removeFinishBy")
+    }
+
+    override suspend fun saveShelfGoal(shelf: String?, name: String?, books: List<String>?, finishBy: String?): String {
+        ask("saveShelfGoal $shelf $name ${books?.joinToString(",")} $finishBy")
+        if (books.orEmpty().any { copy -> this.books.none { it.id == copy } }) throw BackendError(404, BackendError.GONE, "No such copy")
+        if (shelf == null) named(name!!)
+        val id = shelf ?: "shelf-$name".also { mine += MyShelf(it, name!!) }
+        shelf(id) { had -> books?.let { new -> had.copy(books = new.filter { it !in had.books } + had.books.filter { it in new }) } ?: had }
+        val goal = ShelfGoal(id, finishBy)
+        stats = stats.copy(shelfGoals = if (stats.shelfGoals.any { it.shelfId == id }) stats.shelfGoals.map { if (it.shelfId == id) goal else it } else stats.shelfGoals + goal)
+        after("saveShelfGoal")
+        return id
+    }
+
+    override suspend fun removeShelfGoal(shelf: String) {
+        ask("removeShelfGoal $shelf")
+        stats = stats.copy(shelfGoals = stats.shelfGoals.filter { it.shelfId != shelf })
+        after("removeShelfGoal")
+    }
+
+    override suspend fun savePaceGoal(goal: PaceGoal) {
+        ask("savePaceGoal ${goal.unit.key} ${goal.from} ${goal.target} ${goal.endsOn}")
+        stats = stats.copy(paceGoal = goal)
+        after("savePaceGoal")
+    }
+
+    override suspend fun removePaceGoal() {
+        ask("removePaceGoal")
+        stats = stats.copy(paceGoal = null)
+        after("removePaceGoal")
+    }
+
+    /** Home's cards as they're kept with your account. */
+    var home = HomeOrder()
+
+    override suspend fun homeOrder(): HomeOrder {
+        ask("homeOrder")
+        return home.also { after("homeOrder") }
+    }
+
+    override suspend fun saveHomeOrder(order: HomeOrder) {
+        ask("saveHomeOrder ${order.stored.run { "${first.joinToString(",")}|${second.joinToString(",")}" }}")
+        home = order
+        after("saveHomeOrder")
     }
 
     override suspend fun orderLibrary(shelfIds: List<String>) {

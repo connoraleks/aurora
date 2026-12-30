@@ -57,6 +57,8 @@ class MyShelves(
     /** Names of which nobody could say whether their shelf got made, each with the shelves there were before. */
     private val unsure = HashMap<String, Set<String>>()
 
+    /** Whether they came the last time they were asked for. */
+    private var reached = false
     private var asking: Job? = null
     private var writing: Job? = null
 
@@ -73,13 +75,23 @@ class MyShelves(
         }.also { asking = it }.join()
     }
 
+    /** Asks once more, whoever is asking already, and answers them as the database has them. Null when they can't be had. */
+    suspend fun refresh(): List<MyShelf>? {
+        load()
+        // Another load may have taken this one's place.
+        while (asking?.isActive == true) asking?.join()
+        return saved.takeIf { reached }
+    }
+
     /** False when it can't be asked. */
     private suspend fun ask(): Boolean {
+        reached = false
         val fresh = try {
             backend.shelves()
         } catch (_: BackendError) {
             return false
         }
+        reached = true
         keep(fresh)
         keepCopy().join()
         return true

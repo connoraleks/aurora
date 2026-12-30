@@ -1,9 +1,13 @@
 package live.bookworms.app.home
 
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import java.time.LocalDateTime
 import live.bookworms.app.data.FakeBackend
@@ -19,6 +23,7 @@ import live.bookworms.app.shell.Places
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.HomeOrder
 import live.bookworms.rules.OutsideRating
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
@@ -32,11 +37,11 @@ class HomePictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { me = Me("Sam Reed", "sam") }
     private val copies = copiesHere()
 
-    private fun draw(name: String, shown: SemanticsMatcher) = picture(name, until = shown, then = { waitUntilAtLeastOneExists(hasText("Good evening, Sam."), 5_000) }) {
+    private fun draw(name: String, shown: SemanticsMatcher, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = shown, then = { waitUntilAtLeastOneExists(hasText("Good evening, Sam."), 5_000); then() }) {
         MainScreen(service, copies, remember { Account(ME, "sam@example.com") }, remember { Places() }, { LocalDateTime.of(2026, 12, 29, 19, 0) }) {}
     }
 
-    @Test fun home() {
+    private fun reading() {
         service.books = listOf(
             row("The Lantern Keeper", percent = 42.0, author = "Mara Ellison", updated = "2026-12-29T09:00:00Z"),
             row("The Glass Orchard", percent = 63.0, author = "Theo Vance", updated = "2026-12-08T09:00:00Z"),
@@ -46,7 +51,26 @@ class HomePictures {
             row("Small Hours", "want_to_read", author = null), row("Hollow Pines", "want_to_read", author = "R. J. Okafor"),
         )
         service.stats = someStats.copy(estimates = mapOf("The Lantern Keeper" to FinishEstimate("223 pages left", 3.0, 14, "2027-01-12"), "The Glass Orchard" to FinishEstimate("3h 10m left")))
+    }
+
+    @Test fun home() {
+        reading()
         draw("home", hasText("Up next"))
+    }
+
+    @Test fun `home, in your own order`() {
+        reading()
+        service.home = HomeOrder.of(listOf("week", "also", "next", "current"), emptyList())
+        draw("home-arranged", hasText("This week"))
+    }
+
+    @Test fun `arrange home`() {
+        reading()
+        service.home = HomeOrder.of(emptyList(), listOf("also"))
+        draw("home-arrange", hasText("Arrange Home")) {
+            onNodeWithText("Arrange Home").performSemanticsAction(SemanticsActions.OnClick)
+            waitUntilAtLeastOneExists(hasText("Back to the usual Home"), 5_000)
+        }
     }
 
     @Test fun `home, one book on the go`() {

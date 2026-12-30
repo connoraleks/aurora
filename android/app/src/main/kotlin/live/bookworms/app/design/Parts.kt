@@ -19,7 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -179,6 +181,9 @@ fun GlassField(
     wrong: Boolean = false,
     style: TextStyle = Theme.body,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
+    /** What of it is let in, and how it shows. */
+    typed: InputTransformation? = null,
+    shown: OutputTransformation? = null,
     onChange: () -> Unit = {},
     onSubmit: () -> Unit = {},
     start: (@Composable () -> Unit)? = null,
@@ -202,7 +207,7 @@ fun GlassField(
         ) {
             start?.invoke()
             if (before != null) Text(before, Modifier.padding(end = 2.dp).clearAndSetSemantics {}, color = colors.inkFaint, style = style)
-            Box(Modifier.weight(1f), contentAlignment = if (lines > 1) Alignment.TopStart else Alignment.CenterStart) {
+            Box(Modifier.weight(1f), contentAlignment = if (lines > 1) Alignment.TopStart else Alignment.CenterStart, propagateMinConstraints = true) {
                 if (text.text.isEmpty()) Text(label, color = colors.inkFaint, style = style, modifier = Modifier.clearAndSetSemantics {})
                 field()
                 // The phone only tells TalkBack about what has a size and nothing on top.
@@ -220,7 +225,7 @@ fun GlassField(
         )
     } else {
         BasicTextField(
-            text, around.then(modifier).fillMaxWidth(), enabled = enabled, textStyle = ink, keyboardOptions = keyboard, onKeyboardAction = submit,
+            text, around.then(modifier).fillMaxWidth(), enabled = enabled, inputTransformation = typed, outputTransformation = shown, textStyle = ink, keyboardOptions = keyboard, onKeyboardAction = submit,
             lineLimits = if (lines > 1) TextFieldLineLimits.MultiLine(least, lines) else TextFieldLineLimits.SingleLine, interactionSource = touches, cursorBrush = SolidColor(colors.accent), decorator = well,
         )
     }

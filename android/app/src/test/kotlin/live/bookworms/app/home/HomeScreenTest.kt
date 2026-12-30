@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -27,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
@@ -54,9 +58,12 @@ import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.GoalChoice
+import live.bookworms.rules.HomeOrder
 import live.bookworms.rules.OutsideRating
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
+import live.bookworms.rules.UpcomingGoal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -84,6 +91,8 @@ class HomeScreenTest {
     private var more = 0
     private var asks = 0
     private var stats = 0
+    private var goals = 0
+    private lateinit var home: HomeCards
 
     private fun show() {
         val shelf = ShelfModel(service, copies, ME)
@@ -91,11 +100,13 @@ class HomeScreenTest {
         val actions = BookActions(service, shelf, notes) { "2026-12-29" }
         val next = NextReadModel(service, SuggestionParts(shelf, Adding(service, shelf, actions), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes))
         val start = GettingStarted(copies, ME)
+        home = HomeCards(service, copies, ME, notes)
+        CoroutineScope(Dispatchers.Main).launch { home.load() }
         page.setContent {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }
@@ -393,17 +404,42 @@ class HomeScreenTest {
     @Test fun `the week is one button that says all that's on it`() {
         withStats()
         val card = page.runOnIdle { page.activity.heard() }.all.filter { it.clickable }.map { button -> button.all.flatMap { listOfNotNull(it.text, it.description) } }.single { "This week" in it }
-        for (words in listOf("55 pages · 1h 5m listened", "See all stats", "5-day streak. Nice.", "Wednesday: 40 pages", "Tuesday: 35 pages · 1h 5m listened", "23 of 24 books in 2026", "1 to go, 2 days left.")) {
+        for (words in listOf("55 pages · 1h 5m listened", "See all stats", "5-day streak. Nice.", "Wednesday: 40 pages", "Tuesday: 35 pages · 1h 5m listened")) {
             assertTrue("$words in $card", words in card)
         }
+        assertTrue(card.none { "in 2026" in it })
     }
 
-    @Test fun `without a goal the week ends with its days`() {
+    @Test fun `the goal under the week is a button of its own`() {
+        withStats()
+        opens("23 of 24 books in 2026").assert(hasText("1 to go, 2 days left.") and hasText("See your goals")).performScrollTo().performClick()
+        assertEquals(1 to 0, goals to stats)
+    }
+
+    @Test fun `without a goal there's a way to set one`() {
         service.stats = someStats.copy(yearGoal = null)
         service.books = shelf
         show()
         appears("This week")
-        week().assert(!hasText("in 2026", substring = true))
+        button("Set a goal").performScrollTo().performClick()
+        assertEquals(1, goals)
+        page.onNodeWithText("in 2026", substring = true).assertDoesNotExist()
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `next year's goal is one of your goals too`() {
+        service.stats = someStats.copy(yearGoal = null, upcomingGoal = UpcomingGoal(2027, GoalChoice("books", 30)))
+        show()
+        appears("See your goals")
+        isGone("Set a goal")
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `beside the book the goal has an arrow`() {
+        withStats()
+        opens("23 of 24 books in 2026").performClick()
+        assertEquals(1, goals)
+        isGone("See your goals")
     }
 
     @Test fun `a week read without a page count or a length isn't told as nothing`() {
@@ -444,7 +480,7 @@ class HomeScreenTest {
         val card = week().place()
         assertTrue(card.left >= lead.right)
         assertEquals(lead.top.value, card.top.value, 0.6f)
-        assertEquals(lead.bottom.value, card.bottom.value, 0.6f)
+        assertEquals(lead.bottom.value, opens("23 of 24 books in 2026").place().bottom.value, 0.6f)
         val also = heading("Also reading").place()
         assertTrue(also.top >= card.bottom && also.left < lead.right)
         page.everyTargetIsBigEnough()
@@ -467,5 +503,157 @@ class HomeScreenTest {
         toTop.intValue++
         page.waitForIdle()
         heading("Good morning, Ana.").assertIsDisplayed()
+    }
+
+    private fun placed(vararg cards: String, without: List<String> = emptyList()) {
+        service.home = HomeOrder.of(cards.toList(), without)
+        service.stats = someStats.copy(estimates = service.stats.estimates)
+        service.books = shelf
+    }
+    private fun ordered() = until { home.known.value }
+    private fun until(what: () -> Boolean) = page.waitUntil(5_000) { page.waitForIdle(); what() }
+
+    @Test fun `the cards stand in your order`() {
+        placed("next", "week", "also", "current")
+        show()
+        ordered()
+        appears("Up next")
+        val tops = listOf(heading("Up next"), week(), heading("Also reading"), opens("Piranesi")).map { it.place().top }
+        assertEquals(tops.sorted(), tops)
+        assertTrue(tops.first() > heading("Good morning, Ana.").place().bottom)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `one that's switched off is away, and without Continue reading all you're reading is on one list`() {
+        placed(without = listOf("current", "week"))
+        show()
+        ordered()
+        appears("Reading")
+        isGone("Also reading")
+        isGone("This week")
+        isGone("CONTINUE READING")
+        heading("Reading").assertExists()
+        opens("Piranesi").assertExists()
+        opens("Emma").assertExists()
+    }
+
+    @Test fun `with none switched on there's still your greeting and the way back`() {
+        placed(without = listOf("current", "week", "also", "next"))
+        show()
+        ordered()
+        appears("Arrange Home")
+        heading("Good morning, Ana.").assertIsDisplayed()
+        for (words in listOf("Piranesi", "Emma", "Up next", "This week", "Reading")) isGone(words)
+        button("Arrange Home").performClick()
+        appears("Back to the usual Home")
+    }
+
+    @Test fun `Arrange Home is at the foot, and what's saved there shows`() {
+        placed()
+        show()
+        ordered()
+        appears("Arrange Home")
+        assertTrue(button("Arrange Home").place().top >= heading("Up next").place().bottom)
+        button("Arrange Home").performScrollTo().performClick()
+        appears("Back to the usual Home")
+        page.onNode(isToggleable() and hasContentDescription("Show This week")).performClick()
+        button("Save").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("Back to the usual Home")).fetchSemanticsNodes().isEmpty() }
+        isGone("This week")
+        assertEquals("saveHomeOrder |week", service.asked.last { it.startsWith("save") })
+    }
+
+    @Test fun `Arrange Home waits until your order is known`() {
+        service.before = { if (it == "homeOrder") throw BackendError(null, "offline", "") }
+        service.books = shelf
+        show()
+        appears("Up next")
+        isGone("Arrange Home")
+    }
+
+    @Test fun `an empty library still starts with your first book`() {
+        placed("next", "week", "also", "current")
+        service.books = emptyList()
+        service.quickRows = picks
+        show()
+        ordered()
+        appears("Getting started")
+        appears("Find your next read")
+        assertTrue(page.onNodeWithText("Getting started").place().bottom <= week().place().top)
+        assertTrue(week().place().bottom <= heading("Find your next read").place().top)
+        isGone("NOTHING ON THE GO")
+    }
+
+    @Test fun `with nothing on the go what's said about it is where the book would be`() {
+        placed("next", "current")
+        service.books = listOf(row("Circe", "want_to_read"))
+        service.quickRows = picks
+        show()
+        ordered()
+        appears("Find your next read")
+        val nothing = page.onNodeWithText("NOTHING ON THE GO").place()
+        assertTrue(heading("Up next").place().bottom <= nothing.top && nothing.bottom <= heading("Find your next read").place().top)
+    }
+
+    @Test fun `and it's away with Continue reading switched off`() {
+        placed(without = listOf("current"))
+        service.books = listOf(row("Circe", "want_to_read"))
+        service.quickRows = picks
+        show()
+        ordered()
+        appears("Up next")
+        isGone("NOTHING ON THE GO")
+        isGone("Find your next read")
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `from 600 wide your own order stands two to a row, and what's next on its own`() {
+        placed("also", "week", "next", "current")
+        show()
+        ordered()
+        appears("Also reading")
+        val also = heading("Also reading").place()
+        val week = week().place()
+        val next = heading("Up next").place()
+        val book = opens("Piranesi").place()
+        assertTrue(week.left >= opens("Emma").place().right && week.top < opens("Emma").place().bottom)
+        assertTrue(next.top >= week.bottom && next.left == also.left)
+        assertTrue(book.top >= cover("Circe by Ana Writer").place().bottom && book.left == also.left)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `the week beside your book is as tall as it is, whichever comes first`() {
+        placed("week", "current", "also", "next")
+        show()
+        ordered()
+        appears("Also reading")
+        val week = week().place()
+        val book = opens("Piranesi").place()
+        assertTrue(book.left >= week.right)
+        assertEquals(book.bottom - book.top, opens("23 of 24 books in 2026").place().bottom - week.top)
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `a card the phone doesn't have doesn't change how Home looks`() {
+        placed("league", "current", "friends", "week", "also", "clubs", "next", without = listOf("league", "clubs"))
+        show()
+        ordered()
+        appears("Also reading")
+        assertTrue(week().place().left >= opens("Piranesi").place().right)
+        assertTrue("the width of the page", opens("Emma").place().right > week().place().left)
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `two columns with nothing on the go`() {
+        placed("week", "current", "next")
+        service.books = listOf(row("Circe", "want_to_read"))
+        service.quickRows = picks
+        show()
+        ordered()
+        appears("Find your next read")
+        val nothing = page.onNodeWithText("NOTHING ON THE GO").place()
+        assertTrue(nothing.left > week().place().right && heading("Find your next read").place().left > week().place().right)
+        page.everyTargetIsBigEnough()
     }
 }

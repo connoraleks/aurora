@@ -5,11 +5,12 @@
   {"in":"pulitzer","out":[{"id":"awards","title":"Book awards"}]},
   {"in":"disc","out":[{"id":"discover","title":"Discover"}]},
   {"in":"recomm","out":[{"id":"discover","title":"Discover"}]},
-  {"in":"re","out":[{"id":"stats","title":"Reading stats"},{"id":"discover","title":"Discover"}]},
+  {"in":"re","out":[{"id":"stats","title":"Reading stats"},{"id":"discover","title":"Discover"},{"id":"goal","title":"Goals"}]},
   {"in":"book","out":[{"id":"awards","title":"Book awards"},{"id":"numbers","title":"Your books in numbers"}]},
   {"in":"stats","out":[{"id":"stats","title":"Reading stats"}]},
   {"in":"streak","out":[{"id":"stats","title":"Reading stats"}]},
   {"in":"genre","out":[{"id":"numbers","title":"Your books in numbers"}]},
+  {"in":"goal","out":[{"id":"goal","title":"Goals"}]},
   {"in":"reading st","out":[{"id":"stats","title":"Reading stats"}]},
   {"in":"settings","out":[]},
   {"in":"","out":[]}

@@ -9,6 +9,7 @@ enum class SearchPlace(val id: String, val title: String, val words: String) {
     Awards("awards", "Book awards", "prize winners nominees pulitzer booker hugo nebula edgar newbery national"),
     Stats("stats", "Reading stats", "stats streak pages time"),
     Numbers("numbers", "Your books in numbers", "numbers genres decades ratings"),
+    Goals("goal", "Goals", "reading goal yearly daily challenge target"),
 }
 
 /**

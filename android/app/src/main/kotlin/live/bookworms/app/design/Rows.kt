@@ -265,15 +265,25 @@ fun SwitchRow(label: String, note: String?, on: Boolean, change: (Boolean) -> Un
             Text(label, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
             if (note != null) Text(note, color = Theme.colors.inkMuted, style = Theme.footnote)
         }
-        Switch(
-            on, null, enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = Theme.colors.accent, checkedThumbColor = Theme.colors.accentInk, checkedBorderColor = Theme.colors.accent,
-                uncheckedTrackColor = Theme.colors.surfaceSunken, uncheckedThumbColor = Theme.colors.inkMuted, uncheckedBorderColor = Theme.colors.fieldEdge,
-            ),
-        )
+        AppSwitch(on, enabled)
     }
 }
+
+/** A switch without a line of its own, which it [says] to TalkBack. */
+@Composable
+fun BareSwitch(says: String, on: Boolean, change: (Boolean) -> Unit) = Box(
+    Modifier.clip(CircleShape).toggleable(on, role = Role.Switch, onValueChange = change).size(60.dp, 48.dp).semantics { contentDescription = says }, contentAlignment = Alignment.Center,
+) { AppSwitch(on) }
+
+/** What it stands in takes the tap. */
+@Composable
+private fun AppSwitch(on: Boolean, enabled: Boolean = true) = Switch(
+    on, null, enabled = enabled,
+    colors = SwitchDefaults.colors(
+        checkedTrackColor = Theme.colors.accent, checkedThumbColor = Theme.colors.accentInk, checkedBorderColor = Theme.colors.accent,
+        uncheckedTrackColor = Theme.colors.surfaceSunken, uncheckedThumbColor = Theme.colors.inkMuted, uncheckedBorderColor = Theme.colors.fieldEdge,
+    ),
+)
 
 /**
  * One thing a menu offers. [apart] draws a line over it, and [under] is what it and those after it

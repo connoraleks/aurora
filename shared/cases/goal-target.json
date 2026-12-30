@@ -1,0 +1,6 @@
+{"from": "src/domain/stats.ts", "cases": [
+  {"in":{"unit":"books","target":24},"out":"24 books"},
+  {"in":{"unit":"books","target":1},"out":"1 book"},
+  {"in":{"unit":"pages","target":5000},"out":"5,000 pages"},
+  {"in":{"unit":"hours","target":1},"out":"1 hour"}
+]}

@@ -11,10 +11,11 @@ import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.SwitchRow
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.library.LocalBookMenu
+import live.bookworms.rules.FinishPlans
 
 /** Everything else about your copy, a row each. */
 @Composable
-internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, tags: TagMoves?, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
+internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, finishBy: () -> Unit, tags: TagMoves?, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
     Column {
         RowDivider()
         ActionRow(R.drawable.list, "Chapters", "Pages and audio", onClick = openChapters)
@@ -29,6 +30,10 @@ internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) ->
                 ShelvesRow(copy, moves, it)
                 RowDivider()
             }
+        }
+        state.finish?.let { now ->
+            ActionRow(R.drawable.flag, "Finish by", now.own?.let { FinishPlans.date(it.finishBy, now.today) } ?: "Pick a day", onClick = finishBy)
+            RowDivider()
         }
         SwitchRow(
             "Private",
