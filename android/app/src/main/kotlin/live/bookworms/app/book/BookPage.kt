@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -175,7 +176,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                 // The page's width with its margins, as the iPhone measures it.
                 val width = maxWidth - start - end + 40.dp
                 val scroll = rememberScrollState()
-                Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxSize().imePadding().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
                     Box(
                         Modifier.padding(start = start, end = end, top = top + BAR + 8.dp, bottom = room.calculateBottomPadding() + 40.dp).widthIn(max = 1180.dp).fillMaxWidth(),
                         contentAlignment = Alignment.TopCenter,

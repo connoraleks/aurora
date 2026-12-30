@@ -181,7 +181,7 @@ jobs:
           tail -20 phone-logs/emulator.txt
           "$ANDROID_HOME/platform-tools/adb" devices
           echo "== What the app did"
-          grep -E ' phone *:|ANR|Killing.*bookworms|bookworms\.app *:|TestRunner: (started|failed|finished)|AndroidRuntime' phone-logs/phone.txt | grep -vE 'hiddenapi|AssetManager2|CPU variant|Known variants| GC freed' | tail -400 | cut -c1-220
+          grep -E ' phone *:|ANR|Davey|Choreographer.*Skipped|Killing.*bookworms|bookworms\.app *:|TestRunner: (started|failed|finished)|AndroidRuntime' phone-logs/phone.txt | grep -vE 'hiddenapi|AssetManager2|CPU variant|Known variants| GC freed' | tail -400 | cut -c1-220
           echo "== Crashes"
           grep -A25 'FATAL EXCEPTION' phone-logs/phone.txt | cut -c1-300 | tail -80
       - name: Keep the pictures
