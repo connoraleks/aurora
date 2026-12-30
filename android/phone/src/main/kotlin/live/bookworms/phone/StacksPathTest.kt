@@ -101,7 +101,8 @@ class StacksPathTest : PhoneTest() {
         phone.until("the books don't stand spine-out after the app was closed", done = asSpine)
         phone.reaches(plant)
         phone.tap(By.desc("Filter and view"), Direction.UP)
-        phone.sees(By.selected(true).hasDescendant(By.text("Oak")))
+        // What is picked is told to Android as checked, for all but a tab.
+        phone.sees(By.checked(true).hasDescendant(By.text("Oak")))
         phone.tap(By.desc("Close"))
         phone.tap(book("Harbor Lights"))
         phone.reaches(By.desc("Status: Finished"))
