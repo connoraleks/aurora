@@ -4,6 +4,7 @@ import {
   audioFromPercent,
   chapterAt,
   chapterKey,
+  chapterNames,
   mergeChapters,
   percentFromAudio,
   percentFromChapterTime,
@@ -238,6 +239,25 @@ export const BOOK_CASES: Record<string, SharedCases> = {
     "src/domain/chapters.ts",
     ["Chapter 12", "CHAPTER TWELVE", "12", "12. The Storm", "Chapter 12: The Storm", "Ch. 12", "Chapter XII", "Twelve", "Chapter Twenty-One", "Twenty One Pilots", "Chapter One Hundred", "Chapter IIII Kings", "Chapter Mixed", "Opening Credits", "Épilogue", "", "—", "Chapter", "007", "Chapter 1: Chapter 2"],
     chapterKey,
+  ),
+
+  "chapter-names": ask(
+    "src/domain/chapters.ts",
+    [
+      ["Introduction", "Stoner", "I", "II", "III"],
+      ["Prologue", "1921", "One", "\u200bTwo", "1934", "TWENTY-ONE", "twenty two"],
+      ["01", "2.", "- 3 -", "(4)", "10%", "1000"],
+      ["i", "ii", "Vi", "Liv", "IIII", "XC"],
+      ["I", "Chapter 1", "Chapter 2", "II"],
+      ["Chapter 1", "One", "Two", "Three"],
+      ["Ten", "Emmett", "Nine", "Duchess"],
+      ["I", "1. The Storm", "2. The Calm", "II"],
+      ["I", "1", "2", "II", "3"],
+      ["A", "B", "C", "I"],
+      ["", "—"],
+      [],
+    ],
+    chapterNames,
   ),
 
   chapters: ask("src/domain/chapters.ts", Object.values(LISTS), mergeChapters),

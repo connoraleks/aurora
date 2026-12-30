@@ -71,6 +71,11 @@ struct AudioTimeline: Equatable {
 
 /// Finding the chapter that is playing.
 enum AudioMarks {
+    /// The marks as the listener sees them: one called only "12" is "Chapter 12" (`Chapters.names`).
+    static func named(_ marks: [AudioMark]) -> [AudioMark] {
+        zip(marks, Chapters.names(marks.map(\.title))).map { AudioMark(title: $1, start: $0.start) }
+    }
+
     /// The chapter playing at `time`: the last one that has started. Nil without chapters.
     static func index(at time: Double, in marks: [AudioMark]) -> Int? {
         guard !marks.isEmpty else { return nil }

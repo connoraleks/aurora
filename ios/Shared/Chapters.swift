@@ -81,9 +81,68 @@ enum Chapters {
         return cleaned
     }
 
+    // MARK: - Names
+
+    private enum NumberStyle: CaseIterable { case digits, words, roman }
+
+    /// What may stand around a chapter's number: "1.", "(IV)", "- 3 -".
+    private static let aroundNumber = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".:()[]*•#-–—\u{200B}\u{FEFF}"))
+    private static let romanNumeral = #"^(?=.)c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$"#
+
+    /// A title that is only a number: "12", "IV.", "Twenty-one". Not a year ("1921"), and not a
+    /// name that happens to be spelled like a numeral ("Vi", "Liv").
+    private static func onlyNumber(_ title: String) -> (style: NumberStyle, value: Int, text: String)? {
+        let t = title.trimmingCharacters(in: aroundNumber)
+        if (1 ... 3).contains(t.count), t.allSatisfy({ $0.isASCII && $0.isNumber }), let n = Int(t) { return (.digits, n, String(n)) }
+        let lower = t.lowercased()
+        if t == lower || t == t.uppercased(), lower.range(of: romanNumeral, options: .regularExpression) != nil, let n = romanToNumber(lower) {
+            return (.roman, n, t.uppercased())
+        }
+        guard let n = wordsToNumber(lower) else { return nil }
+        var text = "", opens = true
+        for c in lower {
+            text += opens ? c.uppercased() : String(c)
+            opens = c == " " || c == "-"
+        }
+        return (.words, n, text)
+    }
+
+    /// A chapter's name on its own: "I" is "Chapter I", anything that isn't only a number stays.
+    static func name(_ title: String) -> String {
+        onlyNumber(title).map { "Chapter \($0.text)" } ?? title
+    }
+
+    /// The names of a book's chapters as readers see them: "I" becomes "Chapter I". The whole
+    /// list decides, because a bare number isn't always a chapter: beside "Chapter 1" it is a
+    /// part or a section, and so is the rarer of two kinds of numbers. Mirrors chapterNames in
+    /// src/domain/chapters.ts, which says why for each rule.
+    static func names(_ titles: [String]) -> [String] {
+        let numbers = titles.map(onlyNumber)
+        let others = zip(titles, numbers).filter { $0.1 == nil }.map { $0.0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        func saysChapter(_ title: String) -> Bool {
+            title.range(of: #"^(?:chapter|chap|ch)\b"#, options: [.regularExpression, .caseInsensitive]) != nil && key(title).hasPrefix("ch:")
+        }
+        if others.contains(where: saysChapter) { return titles }
+        var style = NumberStyle.digits, values: [Int] = []
+        for next in NumberStyle.allCases {
+            let found = numbers.compactMap { $0?.style == next ? $0?.value : nil }
+            if found.count > values.count { (style, values) = (next, found) }
+        }
+        guard let first = values.first, let last = values.last, first <= last else { return titles }
+        if style == .roman, others.contains(where: { $0.range(of: "^[A-Za-z]$", options: .regularExpression) != nil }) { return titles }
+        if others.filter({ key($0).hasPrefix("ch:") }).count >= values.count { return titles }
+        return zip(titles, numbers).map { title, number in
+            guard let number, number.style == style else { return title }
+            return "Chapter \(number.text)"
+        }
+    }
+
     /// Text list first (with audio times where titles match, in order); else the audio list placed by time.
+    /// Titles come out as `names` gives them, so nothing that shows a chapter has to think of it.
     static func merge(_ lists: Lists) -> [Chapter] {
-        let text = lists.text, audio = lists.audio
+        var text = lists.text, audio = lists.audio
+        for (i, name) in names(text.map(\.title)).enumerated() { text[i].title = name }
+        for (i, name) in names(audio.map(\.title)).enumerated() { audio[i].title = name }
         func audioEnd(_ j: Int) -> Int? { j + 1 < audio.count ? audio[j + 1].startSeconds : lists.audioSeconds }
 
         if !text.isEmpty {

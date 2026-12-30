@@ -238,7 +238,7 @@ final class AudiobookPlayer {
             return
         }
         author = fresh.authors.isEmpty ? nil : fresh.authors.joined(separator: ", ")
-        chapters = audio.chapters
+        chapters = AudioMarks.named(audio.chapters)
         timeline = AudioTimeline(tracks: audio.tracks)
         duration = timeline.total
         place = audio.map ?? AudioPlace(total: duration)
