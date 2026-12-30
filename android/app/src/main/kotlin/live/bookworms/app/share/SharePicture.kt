@@ -153,4 +153,4 @@ private fun Ways(moment: Moment, drawing: Drawing, files: PictureFiles, save: ()
 private fun Why(words: String) = Text(words, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.ink, style = Theme.callout)
 
 @Composable
-private fun ButtonIcon(@DrawableRes icon: Int, kind: PillKind) = Icon(painterResource(icon), null, Modifier.size(20.dp), tint = if (kind == PillKind.Primary) Theme.colors.primaryInk else Theme.card.ink)
+internal fun ButtonIcon(@DrawableRes icon: Int, kind: PillKind) = Icon(painterResource(icon), null, Modifier.size(20.dp), tint = if (kind == PillKind.Primary) Theme.colors.primaryInk else Theme.card.ink)

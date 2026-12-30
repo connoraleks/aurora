@@ -262,7 +262,8 @@ fun SwitchRow(label: String, note: String?, on: Boolean, change: (Boolean) -> Un
     ) {
         if (icon != null) TextIcon(icon, 22.dp, Theme.colors.inkMuted)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+            // One that can't be switched on now reads dimmer, like its switch.
+            Text(label, color = if (enabled || on) Theme.colors.ink else Theme.colors.inkMuted, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
             if (note != null) Text(note, color = Theme.colors.inkMuted, style = Theme.footnote)
         }
         AppSwitch(on, enabled)
