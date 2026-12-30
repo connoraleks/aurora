@@ -64,6 +64,8 @@ struct BookCardClubView: View {
     let myPercent: Double
     /// A long title leaves room for less: the date goes first, then the faces.
     var shows: Shows = .all
+    /// The line is your progress bar too: it runs the card's full width, colored up to you.
+    var filled = false
     let onOpen: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -76,7 +78,7 @@ struct BookCardClubView: View {
     var body: some View {
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 4) {
-                if hasFaces { BookRaceLine(rows: rows, faces: club.faces, me: club.me, showsPassed: false) }
+                if hasFaces { BookRaceLine(rows: rows, faces: club.faces, me: club.me, showsPassed: false, filled: filled) }
                 if hasLine {
                     Text(club.line)
                         .font(.footnote)

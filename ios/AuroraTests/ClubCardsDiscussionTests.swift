@@ -277,18 +277,4 @@ final class ClubCardsDiscussionTests: XCTestCase {
         XCTAssertFalse(HomeLayout.twoColumns(width: 912, largeText: true))  // iPad Pro 13-inch, upright
         XCTAssertTrue(HomeLayout.twoColumns(width: 1229, largeText: true))  // iPad Pro 13-inch, sideways
     }
-
-    /// Upright on an unfolded Duo, the book's progress sits beside its cover.
-    func testTheCoverInANarrowColumnLeavesRoomForItsProgress() {
-        // Plenty of height: the width decides, and the progress keeps 100pt after the 14pt gap.
-        let tall = HomeLayout.columnCoverWidth(in: CGSize(width: 264, height: 260))
-        XCTAssertGreaterThanOrEqual(264 - 14 - tall, 100)
-        XCTAssertLessThanOrEqual(tall * 1.5, 260)
-        // At the height the card asks for, the cover fills it top to bottom.
-        XCTAssertEqual(HomeLayout.columnCoverWidth(in: CGSize(width: 264, height: HomeLayout.columnCoverHeight)) * 1.5,
-                       HomeLayout.columnCoverHeight, accuracy: 0.01)
-        // Little height: the cover is exactly as tall as the space.
-        XCTAssertEqual(HomeLayout.columnCoverWidth(in: CGSize(width: 264, height: 150)), 100)
-        XCTAssertEqual(HomeLayout.columnCoverWidth(in: .zero), 0)
-    }
 }

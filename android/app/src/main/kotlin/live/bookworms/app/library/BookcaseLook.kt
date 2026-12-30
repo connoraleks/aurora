@@ -90,6 +90,13 @@ internal fun BookcaseLook(looks: ShelfLooks, notes: Notes, close: () -> Unit) {
         before = now.keepsakes
         saving.told()
     }
+    // A stamp you just got counts, so your account is asked each time this opens.
+    var tries by remember { mutableIntStateOf(1) }
+    var asked by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tries) {
+        looks.load()
+        asked = tries
+    }
     fun save() = saving.run { looks.save(look, before = now.keepsakes.takeIf { it != look.keepsakes }) }
     AppSheet(
         "Bookcase look",
@@ -115,24 +122,16 @@ internal fun BookcaseLook(looks: ShelfLooks, notes: Notes, close: () -> Unit) {
             }
         }
         val has = earned
-        if (has != null) SetOut(look.keepsakes, has, still, ::setOut) else Unasked(looks::load)
+        if (has != null) SetOut(look.keepsakes, has, still, ::setOut) else if (asked > 0) Unasked(asked == tries) { tries++ }
     }
 }
 
-/** Until your account says which stamps you have, there's nothing to choose from. It's asked again as this opens. */
+/** Until your account says which stamps you have, there's nothing to choose from. */
 @Composable
-private fun Unasked(ask: suspend () -> Unit) {
-    var tries by remember { mutableIntStateOf(1) }
-    var failed by remember { mutableIntStateOf(0) }
-    LaunchedEffect(tries) {
-        ask()
-        failed = tries
-    }
-    if (failed > 0) Part("Keepsakes") {
-        Beside(Modifier.fillMaxWidth()) {
-            Text("Couldn't load your keepsakes.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
-            TextButton("Try again", { tries++ }, enabled = failed == tries, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
-        }
+private fun Unasked(enabled: Boolean, again: () -> Unit) = Part("Keepsakes") {
+    Beside(Modifier.fillMaxWidth()) {
+        Text("Couldn't load your keepsakes.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
+        TextButton("Try again", again, enabled = enabled, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 
