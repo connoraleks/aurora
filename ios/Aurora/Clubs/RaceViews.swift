@@ -130,6 +130,7 @@ struct RaceTrack<Face: View>: View {
     let photo: CGFloat
     /// Colors the line up to you.
     var filled = false
+    var track: Color = Theme.surfaceSunken
     let name: (UUID) -> String
     @ViewBuilder let face: (UUID) -> Face
 
@@ -140,7 +141,7 @@ struct RaceTrack<Face: View>: View {
             let usable = max(1, geo.size.width - photo)
             let places = RaceRow.places(spots, width: usable, gap: photo + 2)
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.surfaceSunken)
+                Capsule().fill(track)
                     .frame(height: 5)
                     .overlay(alignment: .leading) {
                         if mine > 0 {
