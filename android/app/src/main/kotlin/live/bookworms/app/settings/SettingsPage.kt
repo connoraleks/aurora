@@ -31,12 +31,12 @@ import live.bookworms.rules.WEEKLY_PICKS_HINT
 import live.bookworms.rules.WhoSees
 
 /** Where Settings leads. */
-class SettingsDoors(val import: () -> Unit, val genres: () -> Unit)
+class SettingsDoors(val import: () -> Unit, val genres: () -> Unit, val signOut: () -> Unit)
 
 /** Settings (SettingsView on the iPhone), a card for each of its sections. */
 @Composable
 fun SettingsPage(
-    model: SettingsModel, profile: ProfileModel, finish: FinishStyle, today: () -> LocalDate, doors: SettingsDoors, back: () -> Unit,
+    model: SettingsModel, profile: ProfileModel, finish: FinishStyle, account: AccountModel, today: () -> LocalDate, doors: SettingsDoors, back: () -> Unit,
 ) = SubPage(leaving(profile, back), "Settings", end = { SaveProfile(profile) }) {
     val mine by model.now.collectAsStateWithLifecycle()
     val trouble by model.trouble.collectAsStateWithLifecycle()
@@ -84,6 +84,8 @@ fun SettingsPage(
             )
         }
     }
+    // You can leave without a connection.
+    AccountCard(account, mine?.profile?.username, today, doors.signOut)
 }
 
 /** Until they're there, or while they can't be. */

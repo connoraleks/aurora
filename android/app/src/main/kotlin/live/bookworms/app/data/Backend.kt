@@ -83,6 +83,9 @@ class BackendError(
         const val WEAK_PASSWORD = "weak_password"
         const val SAME_PASSWORD = "same_password"
 
+        /** There's nobody by that account. */
+        const val NO_PROFILE = "no_profile"
+
         /** The copy isn't in your library anymore. */
         const val GONE = "gone"
     }

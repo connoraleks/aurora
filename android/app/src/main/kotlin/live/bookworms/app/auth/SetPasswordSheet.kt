@@ -39,11 +39,6 @@ import live.bookworms.app.design.staysUnlessPulled
 @Composable
 fun SetPasswordSheet(model: AuthModel, email: String?) {
     val state by model.state.collectAsStateWithLifecycle()
-    val autofill = LocalAutofillManager.current
-    fun save() {
-        autofill?.commit()
-        model.savePassword()
-    }
     ModalBottomSheet(
         onDismissRequest = model::notNow,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
@@ -55,18 +50,31 @@ fun SetPasswordSheet(model: AuthModel, email: String?) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text("Add a password?", Modifier.semantics { heading() }, style = Theme.display(28))
-            Text("Sign in faster next time, on any device.", color = Theme.colors.inkMuted)
-            // Tells the phone which account the new password belongs to.
-            if (email != null) GlassField(remember(email) { TextFieldState(email) }, "Email", Modifier.semantics { contentType = ContentType.Username }, enabled = false)
-            GlassField(
-                model.newPassword, "New password (at least ${AuthModel.MIN_PASSWORD} characters)",
-                Modifier.takesFocus().semantics { contentType = ContentType.NewPassword }, secret = true,
-                keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                onSubmit = ::save,
-            )
-            Error(state.passwordError)
-            PillButton("Save password", ::save, Modifier.fillMaxWidth(), enabled = model.canSavePassword, working = state.working)
+            PasswordForm(email, model.newPassword, state.passwordError, state.working, model::savePassword)
             TextButton("Not now", model::notNow, Modifier.align(Alignment.CenterHorizontally), enabled = !state.working)
         }
     }
+}
+
+/** A new password for [email]'s account, and its Save. */
+@Composable
+internal fun PasswordForm(email: String?, password: TextFieldState, wrong: String?, working: Boolean, save: () -> Unit) {
+    val autofill = LocalAutofillManager.current
+    val ready = !working && password.text.length >= AuthModel.MIN_PASSWORD
+    fun go() {
+        if (!ready) return
+        autofill?.commit()
+        save()
+    }
+    Text("Sign in faster next time, on any device.", color = Theme.colors.inkMuted)
+    // Tells the phone which account the new password belongs to.
+    if (email != null) GlassField(remember(email) { TextFieldState(email) }, "Email", Modifier.semantics { contentType = ContentType.Username }, enabled = false)
+    GlassField(
+        password, "New password (at least ${AuthModel.MIN_PASSWORD} characters)",
+        Modifier.takesFocus().semantics { contentType = ContentType.NewPassword }, secret = true,
+        keyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        onSubmit = ::go,
+    )
+    Error(wrong)
+    PillButton("Save password", ::go, Modifier.fillMaxWidth(), enabled = ready, working = working)
 }

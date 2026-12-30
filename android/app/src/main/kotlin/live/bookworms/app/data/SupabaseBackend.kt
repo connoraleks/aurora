@@ -212,7 +212,7 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
 
     override suspend fun isOnboarded(): Boolean = door.signedIn { me ->
         val rows = door.rows(client.from("profiles").select(Columns.raw("onboarded_at")) { filter { eq("id", me) } }.data)
-        val row = rows.firstOrNull() as? JsonObject ?: throw BackendError(404, "no_profile", "No profile")
+        val row = rows.firstOrNull() as? JsonObject ?: throw BackendError(404, BackendError.NO_PROFILE, "No profile")
         row["onboarded_at"]?.jsonPrimitive?.let { it.isString } == true
     }
 

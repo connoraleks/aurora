@@ -463,19 +463,11 @@ class MainScreenTest {
         page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasSetTextAction() and hasText("What a witch")).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    @Test fun `You shows your name, and asks before signing out`() {
+    @Test fun `You shows your name`() {
         show()
         tab("You").performClick()
         appears("Sam Reed")
         page.onNodeWithText("@sam").assertIsDisplayed()
-        button("Sign out").performClick()
-        page.onNodeWithText("Sign out of Book Worms?").assertIsDisplayed()
-        button("Cancel").performClick()
-        assertEquals(0, signedOut)
-        page.onNodeWithText("Sign out of Book Worms?").assertDoesNotExist()
-        button("Sign out").performClick()
-        page.onNode(hasClickAction() and hasText("Sign out") and SemanticsMatcher("in the question") { it.root != page.onNodeWithText("Your page will be here.").fetchSemanticsNode().root }).performClick()
-        assertEquals(1, signedOut)
     }
 
     @Test fun `without a connection it still knows your name from last time`() {
@@ -486,12 +478,11 @@ class MainScreenTest {
         appears("Sam Reed")
     }
 
-    @Test fun `never having known it, you can still sign out`() {
+    @Test fun `never having known it, it shows your email address`() {
         service.before = { throw BackendError(null, "", "") }
         show()
         tab("You").performClick()
         page.onNodeWithText("sam@example.com").assertIsDisplayed()
-        button("Sign out").assertIsDisplayed()
     }
 
     @Test fun `everything to tap is big enough`() {

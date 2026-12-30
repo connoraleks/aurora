@@ -208,11 +208,11 @@ fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 
 /** A line in a list of a card: an icon, its [label], a [value] beside or under it, and what stands at the end. */
 @Composable
-fun RowLabel(@DrawableRes icon: Int?, label: String, value: String? = null, valueStyle: TextStyle = Theme.callout, end: @Composable () -> Unit) {
+fun RowLabel(@DrawableRes icon: Int?, label: String, value: String? = null, valueStyle: TextStyle = Theme.callout, color: Color = Theme.colors.ink, end: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) TextIcon(icon, 22.dp, Theme.colors.inkMuted)
         Beside(Modifier.weight(1f), under = 2.dp) {
-            Text(label, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+            Text(label, color = color, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
             if (value != null) Text(value, color = Theme.colors.inkMuted, style = valueStyle)
         }
         end()
@@ -221,9 +221,9 @@ fun RowLabel(@DrawableRes icon: Int?, label: String, value: String? = null, valu
 
 /** A row that goes somewhere, or opens a sheet. One that does its thing right there doesn't [lead] on. */
 @Composable
-fun ActionRow(@DrawableRes icon: Int?, label: String, value: String? = null, lead: Boolean = true, onClick: () -> Unit) =
-    Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)) {
-        RowLabel(icon, label, value) { if (lead) Chevron() }
+fun ActionRow(@DrawableRes icon: Int?, label: String, value: String? = null, lead: Boolean = true, enabled: Boolean = true, color: Color = Theme.colors.ink, onClick: () -> Unit) =
+    Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled, role = Role.Button, onClick = onClick)) {
+        RowLabel(icon, label, value, color = if (enabled) color else Theme.colors.inkMuted) { if (lead) Chevron() }
     }
 
 /** A row that opens in place, with its [content] under it. */

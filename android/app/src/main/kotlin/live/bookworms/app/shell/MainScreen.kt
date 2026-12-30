@@ -122,6 +122,7 @@ import live.bookworms.app.series.BookSeriesModel
 import live.bookworms.app.series.BookSeriesPage
 import live.bookworms.app.settings.GenresPage
 import live.bookworms.app.settings.LocalSettingsDoor
+import live.bookworms.app.settings.AccountModel
 import live.bookworms.app.settings.ProfileModel
 import live.bookworms.app.settings.SettingsDoors
 import live.bookworms.app.settings.SettingsModel
@@ -185,7 +186,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val context = LocalContext.current
     val studio = viewModel(account) { PictureStudio(backend, PictureFiles(context), copies, account.userId) }
     val stacks = viewModel(account) { StackStore(backend, shelf, actions, copies, account.userId, actions.notes) }
-    val file = viewModel(account) { LibraryFile(backend, actions.notes) }
+    val yours = viewModel(account) { AccountModel(backend, actions.notes) }
     val library = viewModel(account) { LibraryModel(backend, shelf, tags, mine.all, stacks.names, copies, account.userId) }
     // What was searched for and picked there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
@@ -279,7 +280,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         }),
                         places.toTop, places.finding, places::found,
                     )
-                    Tab.You -> YouPage(you, file, account.email, { now().toLocalDate() }, signOut)
+                    Tab.You -> YouPage(you, account.email)
                 }
             }) { opened ->
                 when (opened) {
@@ -293,7 +294,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
-                    SettingsKey -> SettingsPage(settings, profile, finish, { now().toLocalDate() }, SettingsDoors(import = { places.open(ImportKey) }, genres = { places.open(GenresKey) })) { places.back() }
+                    SettingsKey -> SettingsPage(settings, profile, finish, yours, { now().toLocalDate() }, SettingsDoors(import = { places.open(ImportKey) }, genres = { places.open(GenresKey) }, signOut = signOut)) { places.back() }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     GoalsKey -> GoalsPage(shelf, goals, { places.open(BookKey(it)) }) { places.back() }
                     NumbersKey -> NumbersPage(numbers, shelf, NumbersDoors(places::open, { places.open(BookKey(it)) }, places::tagged)) { places.back() }

@@ -1,12 +1,14 @@
 package live.bookworms.app.timer
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import java.time.Instant
 import kotlinx.coroutines.delay
@@ -32,7 +35,7 @@ import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.BookKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
-import live.bookworms.app.shell.Tab
+import live.bookworms.app.shell.SettingsKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -229,11 +232,13 @@ class TimerBarTest {
     @Test @Config(fontScale = 2f)
     fun `the page's last line ends over the bar, also with large text`() {
         time()
-        places.select(Tab.You)
+        places.open(SettingsKey)
         show()
         isThere("Pause")
-        button("Sign out").performScrollTo()
-        val end = button("Sign out").getUnclippedBoundsInRoot().bottom
+        appears("Delete account…")
+        page.onNode(hasScrollAction() and !hasSetTextAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        page.waitForIdle()
+        val end = button("Delete account…").getUnclippedBoundsInRoot().bottom
         val top = minOf(page.onNodeWithContentDescription("Reading timer running, Piranesi").getUnclippedBoundsInRoot().top, named("Pause").getUnclippedBoundsInRoot().top)
         assertTrue("$end under $top", end <= top)
         page.everyTargetIsBigEnough()

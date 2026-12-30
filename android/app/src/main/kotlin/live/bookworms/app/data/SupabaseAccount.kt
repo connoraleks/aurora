@@ -24,7 +24,7 @@ internal class SupabaseAccount(private val door: SupabaseDoor, private val websi
     override suspend fun profile(): Profile = door.signedIn { me ->
         val columns = Columns.raw("username, display_name, bio, avatar_url, favorite_genres, filter_profanity")
         val row = door.rows(client.from("profiles").select(columns) { filter { eq("id", me) } }.data).firstOrNull()
-        json.decodeFromJsonElement<Profile>(row ?: throw BackendError(404, "no_profile", "No profile"))
+        json.decodeFromJsonElement<Profile>(row ?: throw BackendError(404, BackendError.NO_PROFILE, "No profile"))
     }
 
     override suspend fun saveProfile(changes: ProfileChanges) = door.signedIn { me ->
