@@ -13,6 +13,7 @@ import SwiftUI
 ///   week:    Home's This week card at the Duo's card widths, with a week like Connor's
 ///            (one big day, two small ones, nothing today, behind on a yearly goal)
 ///   comic:   opens a comic and steps through it by itself (ComicHarness.swift)
+///            (showcase-comic: a comic it draws itself, standing still, for pictures)
 ///   audiobook: imports an audio file and shows the player, the bar above the tabs or the
 ///            chapter list (AudiobookHarness.swift)
 ///   bookcover: the reader's folded cover screen (book mode) with its Close; add
@@ -155,7 +156,9 @@ struct LayoutHarnessView: View {
     @State private var tapped: String?
 
     var body: some View {
-        if let screen = Showcase.screen(from: mode) {
+        if mode == "showcase-comic" {
+            ComicHarnessView(stays: true)
+        } else if let screen = Showcase.screen(from: mode) {
             ShowcaseScreens(first: screen)
         } else if mode == "profile" {
             NavigationStack {
