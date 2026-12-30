@@ -73,7 +73,7 @@ class SeriesShelfTest {
         shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
         val adding = Adding(service, shelf, BookActions(service, shelf, notes))
-        val mine = MyShelves(service, shelf.books, copies, ME, notes)
+        val mine = MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes)
         library = LibraryModel(service, shelf, TagStore(service, copies, ME), mine.all, copies, ME)
         library.group(by)
         library.show(layout)

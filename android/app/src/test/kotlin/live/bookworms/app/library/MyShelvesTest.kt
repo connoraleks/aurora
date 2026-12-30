@@ -35,7 +35,7 @@ class MyShelvesTest {
     private val copies by lazy { SavedCopies(File(folder.root, "copies")) }
     private val books = MutableStateFlow<List<ShelfRow>?>(null)
     private val notes = Notes()
-    private fun store() = main.kept(MyShelves(service, books, copies, ME, notes))
+    private fun store() = main.kept(MyShelves(service, books, { runCatching { service.library() }.onSuccess { books.value = it } }, copies, ME, notes))
 
     private val lost = BackendError(null, "offline", "")
     private val broken = BackendError(500, "", "")
@@ -154,6 +154,48 @@ class MyShelvesTest {
         assertEquals("not made twice", 1, service.asked.count { it.startsWith("addShelf") })
     }
 
+    @Test fun `when no answer comes at all, trying again finds the shelf that got made`() = opened { store ->
+        service.after = { if (it == "addShelf") throw lost }
+        fails("shelves", lost)
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), store.make("Beach", listOf("c")))
+        service.after = {}
+        service.before = {}
+        assertEquals(Outcome.Saved, store.make("beach", listOf("c"), tell = true))
+        assertEquals(1, service.mine.count { it.name.equals("Beach", ignoreCase = true) })
+        assertEquals(listOf("c"), service.mine.last().books)
+        assertEquals("a name that's really taken still is", Outcome.Failed("You already have a shelf with that name."), store.make("beach"))
+    }
+
+    @Test fun `a name that's taken on another device shows whose it is`() = opened { store ->
+        service.mine += MyShelf("s9", "Beach")
+        assertEquals(Outcome.Failed("You already have a shelf with that name."), store.make("Beach", listOf("c")))
+        until { store.all.value!!.any { it.id == "s9" } }
+        assertEquals("nothing was put on it", emptyList<String>(), service.mine.last().books)
+        service.mine += MyShelf("s10", "Winter")
+        assertEquals(Outcome.Failed("You already have a shelf with that name."), store.change("s1", "Winter", null))
+        until { store.all.value!!.any { it.id == "s10" } }
+    }
+
+    @Test fun `a book that's gone doesn't keep the others off, and isn't called a shelf`() = opened { store ->
+        service.books = service.books.filter { it.id != "d" }
+        assertEquals(Outcome.Saved, store.put(store.named("Loaned"), listOf("b", "c", "d"), tell = true))
+        assertEquals(listOf("b", "c", "a"), service.mine[1].books)
+        assertEquals("Added 2 books to Loaned", notes.now.value?.text)
+        until { store.on("Loaned") == listOf("b", "c", "a") }
+
+        service.books = service.books.filter { it.id != "c" }
+        assertEquals(Outcome.Failed("This book isn't in your library anymore."), store.put(store.named("Cozy"), listOf("c"), tell = true))
+        until { store.on("Cozy") == listOf("a", "b") }
+        assertEquals("a new shelf gets those that are left", Outcome.Saved, store.make("Beach", listOf("b", "c"), tell = true))
+        assertEquals(listOf("b"), service.mine.last().books)
+    }
+
+    @Test fun `when it can't be told what's gone, it says it didn't save`() = opened { store ->
+        service.books = service.books.filter { it.id != "d" }
+        fails("library", lost)
+        assertEquals(Outcome.Failed(BookActions.DIDNT_SAVE), store.put(store.named("Loaned"), listOf("b", "d"), tell = true))
+    }
+
     @Test fun `a new shelf, with the books that were picked for it`() = opened { store ->
         var made: MyShelf? = null
         assertEquals(Outcome.Saved, store.make("Beach", listOf("c", "d"), tell = true) { made = it })
@@ -175,6 +217,7 @@ class MyShelvesTest {
     @Test fun `a taken name, a hundred shelves, and one that's gone`() = opened { store ->
         assertEquals(Outcome.Failed("You already have a shelf with that name."), store.make("cozy"))
         assertEquals(Outcome.Failed("You already have a shelf with that name."), store.change(store.named("Loaned").id, "Cozy", null))
+        until { store.all.value!!.map { it.name } == listOf("Cozy", "Loaned") }
         fails("addShelf", BackendError(400, "P0001", "You can have up to 100 shelves."))
         assertEquals(Outcome.Failed("You can have up to 100 shelves."), store.make("New"))
         service.before = {}

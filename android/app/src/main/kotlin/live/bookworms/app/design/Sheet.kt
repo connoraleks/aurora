@@ -131,7 +131,7 @@ fun rememberSaving(name: String): Saving = viewModel(key = name) { Saving() }.al
  * What a sheet is saving. It lives with the page under the sheet, so it goes on and its [answer]
  * waits while the phone turns.
  */
-class Saving : ViewModel() {
+open class Saving : ViewModel() {
     var busy by mutableStateOf(false)
         private set
 

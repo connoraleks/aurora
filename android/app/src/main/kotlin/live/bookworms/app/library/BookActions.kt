@@ -484,7 +484,7 @@ class BookActions(
         /** What a change to several books is known by while it's saved. */
         private const val SEVERAL = "several"
         const val DIDNT_SAVE = "That didn't save. Try again."
-        private const val GONE = "This book isn't in your library anymore."
+        const val GONE = "This book isn't in your library anymore."
         const val OFFLINE = "You're offline. Check your connection and try again."
         const val OUR_END = "Something went wrong on our end. Try again in a moment."
         private const val KIND_TAKEN = "Someone already set what kind of book this is."

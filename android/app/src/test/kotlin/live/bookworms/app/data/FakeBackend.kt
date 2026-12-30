@@ -685,6 +685,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("putOnShelf $id ${shelfIds.joinToString(",")}")
         var added = emptyList<String>()
         shelf(id) { shelf ->
+            // The database says the same of a copy that isn't there as of a shelf.
+            if (shelfIds.any { copy -> books.none { it.id == copy } }) throw BackendError(404, BackendError.GONE, "No such copy")
             added = shelfIds - shelf.books.toSet()
             shelf.copy(books = added + shelf.books)
         }

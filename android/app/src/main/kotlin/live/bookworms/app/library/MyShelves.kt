@@ -30,7 +30,9 @@ import live.bookworms.rules.Words
 class MyShelves(
     private val backend: Backend,
     /** Your library. A book that left it stands on no shelf. */
-    books: StateFlow<List<ShelfRow>?>,
+    private val books: StateFlow<List<ShelfRow>?>,
+    /** Asks for them once more. */
+    private val reload: suspend () -> Unit,
     private val copies: SavedCopies,
     private val userId: String,
     val notes: Notes,
@@ -51,6 +53,9 @@ class MyShelves(
     private var saved: List<MyShelf>? = null
     private val waiting = mutableListOf<Change>()
     private val turn = Mutex()
+
+    /** Names of which nobody could say whether their shelf got made, each with the shelves there were before. */
+    private val unsure = HashMap<String, Set<String>>()
 
     private var asking: Job? = null
     private var writing: Job? = null
@@ -86,16 +91,22 @@ class MyShelves(
     /** Makes a shelf, with these copies on it. [made] gets it once it's there. */
     suspend fun make(name: String, with: List<String> = emptyList(), tell: Boolean = false, made: (MyShelf) -> Unit = {}): Outcome =
         change(Change("make" to name.lowercase()) { it }) { told ->
-            val known = saved.orEmpty().mapTo(HashSet()) { it.id }
+            val key = name.lowercase()
+            val earlier = unsure[key]
+            val known = earlier ?: saved.orEmpty().mapTo(HashSet()) { it.id }
             val id = try {
                 backend.addShelf(name)
             } catch (e: BackendError) {
-                // It may have been made all the same, and a second one isn't what you asked for.
-                (if (e.isUnsure && ask()) saved?.find { it.id !in known && it.name.equals(name, ignoreCase = true) }?.id else null) ?: throw e
+                // It may have been made all the same, now or the time before, and a second one isn't what you asked for.
+                val asked = (e.isUnsure || e.code == TAKEN) && ask()
+                if (e.isUnsure && !asked) unsure[key] = known
+                val mine = asked && (e.isUnsure || earlier != null)
+                saved?.find { mine && it.id !in known && it.name.equals(name, ignoreCase = true) }?.id ?: throw e
             }
+            unsure -= key
             keep(saved.orEmpty().filter { it.id != id } + MyShelf(id, name))
             val on = try {
-                backend.putOnShelf(id, with)
+                putting(id, with)
             } catch (e: BackendError) {
                 if (e.isUnsure && ask() && saved?.find { it.id == id }?.books.orEmpty().containsAll(with)) with else null
             }
@@ -130,7 +141,22 @@ class MyShelves(
             Change(what) { all -> all.map { if (it.id == shelf.id) it.copy(books = (new - it.books.toSet()) + it.books) else it } },
             { all -> all.any { it.id == shelf.id && it.books.containsAll(new) } },
             told = { if (tell) added(shelf, added, shelfIds.size) },
-        ) { added = backend.putOnShelf(shelf.id, new) }
+        ) { added = putting(shelf.id, new) }
+    }
+
+    /** One that left your library on another device keeps the others off, and the answer doesn't tell it from a shelf that's gone. */
+    private suspend fun putting(id: String, shelfIds: List<String>): List<String> = try {
+        backend.putOnShelf(id, shelfIds)
+    } catch (e: BackendError) {
+        if (e.code != BackendError.GONE || !ask() || saved.orEmpty().none { it.id == id }) throw e
+        reload()
+        val here = books.value.orEmpty().mapTo(HashSet()) { it.id }
+        val left = shelfIds.filter { it in here }
+        when (left.size) {
+            0 -> throw BackendError(e.status, NO_BOOK, "No such copy")
+            shelfIds.size -> throw BackendError(e.status, REFUSED, "Neither the shelf nor a copy is gone")
+            else -> backend.putOnShelf(id, left)
+        }
     }
 
     /** Takes these copies off it. */
@@ -170,6 +196,7 @@ class MyShelves(
             save()
             saved?.let { keep(change.show(it)) }
         } catch (e: BackendError) {
+            if (e.code == TAKEN) ask()
             if (!e.isUnsure || !ask() || !arrived(saved.orEmpty())) throw e
         }
         tell(told)
@@ -200,7 +227,8 @@ class MyShelves(
     private fun why(e: BackendError): String = when {
         e.isOffline -> BookActions.OFFLINE
         e.code == TAKEN -> "You already have a shelf with that name."
-        e.code == BackendError.GONE -> "That shelf isn't there anymore."
+        e.code == BackendError.GONE -> GONE
+        e.code == NO_BOOK -> BookActions.GONE
         // The database's own sentence: how many shelves there can be.
         e.code == SAID -> e.message ?: BookActions.DIDNT_SAVE
         else -> BookActions.DIDNT_SAVE
@@ -227,10 +255,13 @@ class MyShelves(
         return viewModelScope.launch { if (shelves != null) copies.write(userId, COPY, list, shelves) }.also { writing = it }
     }
 
-    private companion object {
-        const val COPY = "my-shelves"
-        const val TAKEN = "23505"
-        const val SAID = "P0001"
-        val list = ListSerializer(MyShelf.serializer())
+    companion object {
+        const val GONE = "That shelf isn't there anymore."
+        private const val COPY = "my-shelves"
+        private const val TAKEN = "23505"
+        private const val SAID = "P0001"
+        private const val NO_BOOK = "no_book"
+        private const val REFUSED = "refused"
+        private val list = ListSerializer(MyShelf.serializer())
     }
 }

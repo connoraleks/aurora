@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import live.bookworms.app.R
 import live.bookworms.app.design.Choice
@@ -88,8 +89,19 @@ internal fun ShelfTasks(task: ShelfTask?, now: LibraryView, library: LibraryMode
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val open = now.shelf
+    /** The one a name's sheet or the question is about. */
+    var about by rememberSaveable { mutableStateOf<String?>(null) }
+    val all by mine.all.collectAsStateWithLifecycle()
+    LaunchedEffect(task, open?.id) {
+        if (task == null) about = null else if (open != null) about = open.id
+    }
     // It went while this was open.
-    LaunchedEffect(task, open == null) { if (open == null && (task == ShelfTask.Rename || task == ShelfTask.Delete)) close() }
+    val went = about != null && (task == ShelfTask.Rename || task == ShelfTask.Delete) && all?.none { it.id == about } == true
+    LaunchedEffect(went) {
+        if (!went) return@LaunchedEffect
+        if (task == ShelfTask.Rename) problem = MyShelves.GONE
+        close()
+    }
     when (task) {
         ShelfTask.New -> ShelfNameSheet(null, now.shelves.map { it.name }, mine.notes, close) { name, _ -> mine.make(name) { library.openShelf(it.id) } }
         ShelfTask.Rename -> if (open != null) {

@@ -56,12 +56,17 @@ import live.bookworms.rules.Words
 /** What the bar opened. */
 private enum class Opened { Move, Shelf, More }
 
+internal class Several : Saving() {
+    /** The copies a new shelf was made for, once it's there. */
+    var made by mutableStateOf<Set<String>?>(null)
+}
+
 /**
  * What's being done with the books you picked. It goes on while the phone turns, and once you
  * stopped picking: then a note says what failed, and picking again starts afresh.
  */
 @Composable
-internal fun rememberSeveral(account: ViewModelStoreOwner, picking: Boolean, notes: Notes): Saving = viewModel(account, "several books") { Saving() }.also { saving ->
+internal fun rememberSeveral(account: ViewModelStoreOwner, picking: Boolean, notes: Notes): Several = viewModel(account, "several books") { Several() }.also { saving ->
     LaunchedEffect(saving, picking) { if (!picking) saving.left(notes::show) }
 }
 
@@ -70,7 +75,7 @@ internal fun rememberSeveral(account: ViewModelStoreOwner, picking: Boolean, not
  * be done with all of them (SelectionBar on the iPhone). When that worked, the picking is over.
  */
 @Composable
-internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, mine: MyShelves, actions: BookActions, saving: Saving, modifier: Modifier = Modifier) = OnCard {
+internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, mine: MyShelves, actions: BookActions, saving: Several, modifier: Modifier = Modifier) = OnCard {
     val view by library.view.collectAsStateWithLifecycle()
     val books by shelf.books.collectAsStateWithLifecycle()
     val picked = view?.picked.orEmpty()
@@ -78,8 +83,6 @@ internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, mine: MyShel
     var opened by remember { mutableStateOf<Opened?>(null) }
     val shelves by mine.all.collectAsStateWithLifecycle()
     var names by rememberSaveable { mutableStateOf(false) }
-    /** The new shelf is there, and the picking ends once its sheet has gone. */
-    var made by remember { mutableStateOf(false) }
     var asks by rememberSaveable { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(saving.answer) {
@@ -89,6 +92,13 @@ internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, mine: MyShel
             else -> return@LaunchedEffect
         }
         saving.told()
+    }
+    // The new shelf is there. The picking ends once its sheet has gone, unless you picked others since.
+    LaunchedEffect(saving.made, names) {
+        val made = saving.made ?: return@LaunchedEffect
+        if (names) return@LaunchedEffect
+        if (made == picked) library.done()
+        saving.made = null
     }
     val ready = rows.isNotEmpty() && !saving.busy
     fun move(status: String, says: String = Bookcase.title(status)) = Choice(says) { saving.run { actions.moveAll(rows, status) } }
@@ -153,10 +163,10 @@ internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, mine: MyShel
         ) { asks = false }
     }
     if (names) {
-        ShelfNameSheet(null, shelves.orEmpty().map { it.name }, mine.notes, close = {
-            names = false
-            if (made) library.done()
-        }) { name, _ -> mine.make(name, with = rows.map { it.id }, tell = true) { made = true } }
+        ShelfNameSheet(null, shelves.orEmpty().map { it.name }, mine.notes, close = { names = false }) { name, _ ->
+            val all = rows.map { it.id }
+            mine.make(name, with = all, tell = true) { saving.made = all.toSet() }
+        }
     }
     problem?.let { Problem(it) { problem = null } }
 }

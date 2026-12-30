@@ -45,7 +45,7 @@ class LibraryModelTest {
     private val shelf by lazy { main.kept(ShelfModel(service, copies, ME) { 0 }) }
     private val tags by lazy { main.kept(TagStore(service, copies, ME)) }
 
-    private val mine by lazy { main.kept(MyShelves(service, shelf.books, copies, ME, Notes())) }
+    private val mine by lazy { main.kept(MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, Notes())) }
 
     private fun ShelfRow.book(change: ShelfRow.Book.() -> ShelfRow.Book) = copy(book = book.change())
     private fun inSeries(title: String, status: String, position: Double) =

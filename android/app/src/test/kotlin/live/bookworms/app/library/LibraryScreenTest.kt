@@ -85,7 +85,7 @@ class LibraryScreenTest {
         val model = ShelfModel(service, copies, ME)
         val tags = TagStore(service, copies, ME)
         val notes = Notes()
-        val mine = MyShelves(service, model.books, copies, ME, notes)
+        val mine = MyShelves(service, model.books, { model.refresh() }, copies, ME, notes)
         library = LibraryModel(service, model, tags, mine.all, copies, ME)
         page.setContent {
             LaunchedEffect(Unit) { tags.load() }

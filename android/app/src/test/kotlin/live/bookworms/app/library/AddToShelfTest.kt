@@ -3,6 +3,7 @@ package live.bookworms.app.library
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOff
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import io.github.jan.supabase.postgrest.from
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.MyShelf
@@ -64,9 +67,10 @@ class AddToShelfTest {
     private val copies = SavedCopies(File(RuntimeEnvironment.getApplication().cacheDir, "copies"))
     private val places = Places()
 
-    private fun start(tab: Tab = Tab.Library) {
+    private fun start(tab: Tab = Tab.Library, show: (@Composable () -> Unit) -> Unit = page::setContent) {
         places.select(tab)
-        page.setContent { BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places) {} } }
+        val account = Account(ME, "sam@example.com")
+        show { BookWormsTheme { MainScreen(service, copies, account, places) {} } }
         if (tab == Tab.Library) there(hasText("3 books"))
         page.waitUntil(5_000) { page.waitForIdle(); "shelves" in service.asked }
     }
@@ -169,6 +173,65 @@ class AddToShelfTest {
         there(hasText("Added 2 books to Two"))
         gone(isToggleable())
         assertEquals(setOf("Dune", "Circe"), service.mine.first { it.name == "Two" }.books.toSet())
+    }
+
+    /** A new shelf for two books, which the database takes its time to put there. */
+    private fun making(): CompletableDeferred<Unit> {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("putOnShelf")) answer.await() }
+        pick("Dune", "Circe")
+        named("Add to shelf…").performClick()
+        choose("New shelf…")
+        there(field and hasText("Name"))
+        page.onNode(field and hasText("Name")).performTextInput("Two")
+        named("Save").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); service.asked.any { it.startsWith("putOnShelf") } }
+        return answer
+    }
+
+    private fun closed() {
+        named("Cancel").performClick()
+        there(hasText("Discard"))
+        named("Discard").performClick()
+        gone(field)
+    }
+
+    @Test fun `the picking ends too when the phone turned while it was saved`() {
+        val again = StateRestorationTester(page)
+        start(show = again::setContent)
+        val answer = making()
+        again.emulateSavedInstanceStateRestore()
+        there(field)
+        answer.complete(Unit)
+        gone(field)
+        there(hasText("Added 2 books to Two"))
+        gone(isToggleable())
+    }
+
+    @Test fun `closed while it was saved, the picking ends once it is`() {
+        start()
+        val answer = making()
+        closed()
+        page.onNodeWithText("2 selected").assertExists()
+        answer.complete(Unit)
+        there(hasText("Added 2 books to Two"))
+        gone(isToggleable())
+    }
+
+    @Test fun `what you picked since stays picked`() {
+        start()
+        val answer = making()
+        closed()
+        page.onNode(isToggleable() and hasContentDescription("Emma", substring = true)).performSemanticsAction(SemanticsActions.OnClick)
+        there(hasText("3 selected"))
+        answer.complete(Unit)
+        there(hasText("Added 2 books to Two"))
+        named("Add to shelf…").performClick()
+        choose("New shelf…")
+        there(field and hasText("Name"))
+        named("Cancel").performClick()
+        gone(field)
+        page.onNodeWithText("3 selected").assertExists()
     }
 
     @Test fun `without naming one the books stay picked`() {

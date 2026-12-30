@@ -228,6 +228,20 @@ class OwnShelvesScreenTest {
         page.onNodeWithText("For rainy days").assertDoesNotExist()
     }
 
+    @Test fun `a shelf that went meanwhile takes its name's sheet along, and says so`() {
+        start()
+        open("Cozy (2)", "Cozy, 2 books")
+        menu()
+        choose("Rename this shelf")
+        there(field)
+        page.onNode(field and hasText("Cozy")).performTextReplacement("Rainy")
+        service.mine = service.mine.drop(1)
+        named("Save").performClick()
+        there(hasText("That shelf isn't there anymore."))
+        gone(field)
+        there(shelf("All books, 4 books"))
+    }
+
     @Test fun `deleting asks, and your books stay`() {
         start()
         open("Cozy (2)", "Cozy, 2 books")
