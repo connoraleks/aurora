@@ -38,7 +38,7 @@ enum class PhotoSave { Not, Saving, Saved, Failed }
 data class PictureStyle(val shape: PictureShape = PictureShape.Square, val look: PictureLook = PictureLook.Night)
 
 /** Has pictures of your reading drawn by the website, one at a time. It outlives the sheet that shows them, so turning the phone doesn't ask twice. */
-class PictureStudio(private val backend: PicturesBackend, private val files: PictureFiles, private val copies: SavedCopies, private val userId: String) : ViewModel() {
+class PictureStudio(private val backend: PicturesBackend, val files: PictureFiles, private val copies: SavedCopies, private val userId: String) : ViewModel() {
     private val picked = MutableStateFlow<PictureStyle?>(null)
 
     /** Kept on the phone for the next picture. Null until that's read. */

@@ -40,7 +40,7 @@ class MonthWrapTest : OnPicture() {
         )
     }
 
-    private fun show() = turn.setContent { BookWormsTheme { if (open) MonthWrapSheet(model, next ?: studio, files) { open = false } } }
+    private fun show() = turn.setContent { BookWormsTheme { if (open) MonthWrapSheet(model, next ?: studio) { open = false } } }
     private fun switch(name: String) = page.onNode(isToggleable() and hasText(name))
     private fun flip(name: String) {
         there(isToggleable() and hasText(name) and isEnabled())

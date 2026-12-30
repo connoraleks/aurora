@@ -69,7 +69,7 @@ private data class Choices(val month: String? = null, val picks: Map<String, Lis
 
 /** A month of reading as a picture (MonthWrapSheet on the iPhone): which month, up to four of its numbers, and its covers or not. The picture opens over it. */
 @Composable
-fun MonthWrapSheet(model: MonthWrapModel, studio: PictureStudio, files: PictureFiles, close: () -> Unit) {
+fun MonthWrapSheet(model: MonthWrapModel, studio: PictureStudio, close: () -> Unit) {
     val wraps by model.wraps.collectAsStateWithLifecycle()
     var choices by rememberSaveable(stateSaver = keptAsText<Choices>()) { mutableStateOf(Choices()) }
     var picture by rememberSaveable(stateSaver = keptAsText<Moment.Month?>()) { mutableStateOf(null) }
@@ -84,7 +84,7 @@ fun MonthWrapSheet(model: MonthWrapModel, studio: PictureStudio, files: PictureF
             else -> Waiting("Loading your months")
         }
     }
-    picture?.let { SharePictureSheet(it, studio, files) { picture = null } }
+    picture?.let { SharePictureSheet(it, studio) { picture = null } }
 }
 
 @Composable

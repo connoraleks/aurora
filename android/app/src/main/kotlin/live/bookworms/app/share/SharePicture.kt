@@ -58,7 +58,7 @@ import live.bookworms.rules.PictureShape
 
 /** Something of your reading as a picture (SharePictureSheet on the iPhone): how it looks, and the ways to give it to somebody. */
 @Composable
-fun SharePictureSheet(moment: Moment, studio: PictureStudio, files: PictureFiles, close: () -> Unit) {
+fun SharePictureSheet(moment: Moment, studio: PictureStudio, close: () -> Unit) {
     // A cut-out opens in Paper, which stands out on most photos, whatever other pictures wear. (What a sheet's own inside remembers is gone once Android closes the app.)
     var own by rememberSaveable(moment) { mutableStateOf(PictureLook.Paper) }
     AppSheet(
@@ -68,12 +68,12 @@ fun SharePictureSheet(moment: Moment, studio: PictureStudio, files: PictureFiles
             close()
         },
         way = "Close",
-    ) { SharePicture(moment, studio, files, own) { own = it } }
+    ) { SharePicture(moment, studio, own) { own = it } }
 }
 
 /** What's on that sheet. [own] is the look of a cut-out. */
 @Composable
-internal fun SharePicture(moment: Moment, studio: PictureStudio, files: PictureFiles, own: PictureLook = PictureLook.Paper, dress: (PictureLook) -> Unit = {}) {
+internal fun SharePicture(moment: Moment, studio: PictureStudio, own: PictureLook = PictureLook.Paper, dress: (PictureLook) -> Unit = {}) {
     val drawing by studio.drawing.collectAsStateWithLifecycle()
     val last by studio.style.collectAsStateWithLifecycle()
     val style = last ?: PictureStyle()
@@ -84,7 +84,7 @@ internal fun SharePicture(moment: Moment, studio: PictureStudio, files: PictureF
         Preview(moment, shown, if (moment.cutOut) null else style.shape.aspect, studio::again)
         if (!moment.cutOut) Segments("Shape", PictureShape.entries, style.shape, { it.label }) { studio.pick(style.copy(shape = it)) }
         Segments("Look", PictureLook.entries, look, { it.label }) { if (moment.cutOut) dress(it) else studio.pick(style.copy(look = it)) }
-        if (shown.file != null) Ways(moment, shown, files, studio::save)
+        if (shown.file != null) Ways(moment, shown, studio.files, studio::save)
         Hint(moment.note)
     }
 }

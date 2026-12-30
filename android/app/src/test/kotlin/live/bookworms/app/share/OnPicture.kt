@@ -63,7 +63,7 @@ abstract class OnPicture {
 
     protected fun show(of: Moment) {
         moment = of
-        turn.setContent { BookWormsTheme { moment?.let { SharePictureSheet(it, next ?: studio, files) { moment = null } } } }
+        turn.setContent { BookWormsTheme { moment?.let { SharePictureSheet(it, next ?: studio) { moment = null } } } }
     }
 
     protected fun until(what: () -> Boolean) = page.waitUntil(5_000) { page.waitForIdle(); what() }

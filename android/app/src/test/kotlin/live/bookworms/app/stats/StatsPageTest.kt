@@ -3,6 +3,8 @@ package live.bookworms.app.stats
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -33,8 +35,13 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.share.MonthWrapModel
+import live.bookworms.app.share.PictureFiles
+import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.DayActivity
+import live.bookworms.rules.Moment
 import live.bookworms.rules.ReadingSpeed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -64,7 +71,7 @@ class StatsPageTest {
         val fix = StreakFixModel(service, shelf, Notes())
         val extras = StatsExtras(service)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { StatsPage(shelf, fix, extras, StatsDoors(opened::add, books::add, { numbers++ }, { goals++ })) { backs++ } } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { StatsPage(shelf, fix, extras, StatsDoors(opened::add, books::add, { numbers++ }, { goals++ }), PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME), MonthWrapModel(service)) { backs++ } } }
         }
     }
 
@@ -76,7 +83,7 @@ class StatsPageTest {
     private fun isGone(words: String) = page.onNodeWithText(words).assertDoesNotExist()
     private fun SemanticsNodeInteraction.place() = getUnclippedBoundsInRoot()
 
-    private val cards = listOf("Daily rings", "Missed a day?", "Last 7 days", "The year", "Every day")
+    private val cards = listOf("Daily rings", "Missed a day?", "Share as a picture", "Last 7 days", "The year", "Every day")
 
     @Test fun `your numbers, one card under the other`() {
         show()
@@ -90,6 +97,37 @@ class StatsPageTest {
         for (fact in listOf("7,420" to "pages finished", "25h" to "listened", "212" to "reading days")) page.onNode(hasText(fact.first) and hasText(fact.second)).assertExists()
         page.onNodeWithText("71 books · 5 comic issues · 19,004 pages · 75h listened · 611 days").assertExists()
         page.everyTargetIsBigEnough(narrow = hasContentDescription("day: ", substring = true))
+    }
+
+    // Pictures to share
+
+    /** Its buttons, in order. */
+    private fun offered() = page.onAllNodes(hasClickAction()).fetchSemanticsNodes().mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { words -> words.text } }
+        .filter { it.startsWith("My ") || it == "Today's bookmark" }
+
+    @Test fun `what you read can be shared as a picture`() {
+        show()
+        appears("Share as a picture")
+        page.onNodeWithText("For your story or a group chat. It doesn't name you.").assertExists()
+        assertEquals(listOf("Today's bookmark", "My latest finishes, stacked", "My top shelf", "My 5-day streak", "My 2026 in books", "My 2026 in color", "My month in books"), offered())
+        button("My 5-day streak").performScrollTo().performClick()
+        appears("Share as picture")
+        page.waitUntil(5_000) { page.waitForIdle(); "picture ${Moment.Streak(5)} square night" in service.asked }
+    }
+
+    @Test fun `a month has choices of its own first`() {
+        show()
+        appears("Share as a picture")
+        button("My month in books").performScrollTo().performClick()
+        appears("Nothing to wrap yet")
+    }
+
+    @Test fun `what there's nothing of isn't offered`() {
+        service.stats = someStats.copy(streaks = ReadingStats.Streaks(), lastSevenDays = someStats.lastSevenDays.map { DayActivity(it.date) }, year = ReadingStats.Year(2026), allTime = ReadingStats.AllTime(), hasActivity = false)
+        show()
+        appears("Last 7 days")
+        isGone("Share as a picture")
+        assertEquals(emptyList<String>(), offered())
     }
 
     @Test fun `the rings lead to your goals`() {
