@@ -12,7 +12,7 @@ import {
   type HomeArrangement,
   type HomeCard,
 } from "@/domain/home-arrangement";
-import { moveBook } from "@/domain/profile-space";
+import { moveItem } from "@/domain/row-places";
 import { cn } from "@/lib/cn";
 import { saveHomeArrangementAction } from "../actions";
 
@@ -25,7 +25,7 @@ export function ArrangeHomeForm({ saved }: { saved: HomeArrangement }) {
   const hidden = (k: HomeCard) => home.hidden.includes(k);
   const toggle = (k: HomeCard) =>
     setHome({ ...home, hidden: hidden(k) ? home.hidden.filter((h) => h !== k) : [...home.hidden, k] });
-  const move = (from: number, to: number) => setHome({ ...home, order: moveBook(home.order, from, to) });
+  const move = (from: number, to: number) => setHome({ ...home, order: moveItem(home.order, from, to) });
   const usual = isUsualHomeOrder(home) && home.hidden.length === 0;
 
   function save() {

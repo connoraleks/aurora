@@ -42,12 +42,14 @@ struct ResultText<Lead: View>: View {
     let title: String
     var line = ""
     var note: String?
+    /// The picture's column.
+    var width = ResultRow.lead
     @ViewBuilder let lead: Lead
 
     var body: some View {
         HStack(spacing: ResultRow.gap) {
             // The words say what it is.
-            lead.frame(width: ResultRow.lead).accessibilityHidden(true)
+            lead.frame(width: width).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
                 if !line.isEmpty { Text(line).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2) }

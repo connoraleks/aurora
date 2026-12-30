@@ -34,11 +34,11 @@ import {
   TOP_BOOKS_MAX,
   addFavorite,
   coverGlowLine,
-  moveBook,
   statusUntil,
   type PageTheme,
   type SpaceBook,
 } from "@/domain/profile-space";
+import { moveItem } from "@/domain/row-places";
 import type { PagePanels, PromptAnswer } from "@/domain/profile-showcase";
 import { LABELS, sameLook, type AppLook } from "@/domain/settings";
 import { cn } from "@/lib/cn";
@@ -351,7 +351,7 @@ export function PageEditor({
                   <span className="w-5 text-right text-sm font-semibold text-ink-muted tabular-nums">{i + 1}</span>
                   <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-8" />
                   <span className="min-w-0 flex-1 truncate text-sm text-ink">{b.title}</span>
-                  <Button type="button" size="sm" variant="ghost" disabled={i === 0} onClick={() => setTop(moveBook(top, i, i - 1))} aria-label={`Move ${b.title} up`}>
+                  <Button type="button" size="sm" variant="ghost" disabled={i === 0} onClick={() => setTop(moveItem(top, i, i - 1))} aria-label={`Move ${b.title} up`}>
                     ↑
                   </Button>
                   <Button
@@ -359,7 +359,7 @@ export function PageEditor({
                     size="sm"
                     variant="ghost"
                     disabled={i === top.length - 1}
-                    onClick={() => setTop(moveBook(top, i, i + 1))}
+                    onClick={() => setTop(moveItem(top, i, i + 1))}
                     aria-label={`Move ${b.title} down`}
                   >
                     ↓

@@ -58,7 +58,7 @@ test("a new reader's genres and favorite books dress the walkthrough and their p
   await expect(page.getByRole("heading", { name: "Pick your favorite books" })).toBeVisible();
   for (const [words, title] of [["lantern", "The Lantern Keeper"], ["salt road", "The Salt Road"]]) {
     await page.getByRole("searchbox", { name: "Search for a book you love" }).fill(words);
-    await page.getByRole("button", { name: new RegExp(`${title}.*Add`) }).click();
+    await page.getByRole("button", { name: `Add ${title}` }).click();
     await expect(page.getByRole("button", { name: `Remove ${title}` })).toBeVisible();
   }
   await page.getByRole("button", { name: "Remove The Salt Road" }).click();

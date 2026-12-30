@@ -217,11 +217,21 @@ export const MIN_READERS = 3;
 const readersOf = (e: Edition) => ((e.readers ?? 0) >= MIN_READERS ? e.readers ?? 0 : 0);
 
 /**
+ * An ISBN still printed this long after its first printing has most likely had new art since.
+ * Two records closer together are the same book listed twice, with dates that are often a guess.
+ */
+const REPRINTED_MS = 5 * 365 * 86_400_000;
+
+/**
  * Editions with a usable cover, best first. Among the editions that pass the checks: the one
  * the most readers shelved on Hardcover (the cover people know); then the score (the
  * librarians' work covers); then the publisher line with the most editions (a book's
  * mainstream publisher reprints it again and again, where a one-off edition doesn't); then
  * the earliest (original art).
+ *
+ * One ISBN can stay in print for decades under new art, with a record for several of its
+ * printings (Dune's paperback: 1990, 2010 and 2020). Those are one edition, as old as its first
+ * printing, and its newest record leads: that is the cover the book has now.
  */
 export function rankEditions(editions: Edition[], workTitle: string, lang: string, workCovers: WorkCovers) {
   const scored = editions.map((e) => ({ e, score: scoreEdition(e, workTitle, lang, workCovers), time: editionTime(e.publishDate) }));
@@ -231,16 +241,38 @@ export function rankEditions(editions: Edition[], workTitle: string, lang: strin
     if (score >= 0 && line) lines.set(line, (lines.get(line) ?? 0) + 1);
   }
   const lineSize = (e: Edition) => lines.get(publisherLine(e.publisher) ?? "") ?? 0;
+  // Records of one ISBN stand together: where its first one is in the list, its printings, and
+  // its publisher line (one publisher, however its name was typed each time).
+  const isbns = new Map<string, { at: number; first: number; last: number; line: number }>();
+  scored.forEach(({ e, score, time }, at) => {
+    if (score < 0 || !e.isbn13) return;
+    const known = isbns.get(e.isbn13) ?? { at, first: Infinity, last: -Infinity, line: 0 };
+    isbns.set(e.isbn13, {
+      at: known.at,
+      first: Math.min(known.first, time),
+      last: Number.isFinite(time) ? Math.max(known.last, time) : known.last,
+      line: Math.max(known.line, lineSize(e)),
+    });
+  });
+  const place = ({ e, score, time }: (typeof scored)[number], at: number) => {
+    const isbn = score >= 0 && e.isbn13 ? isbns.get(e.isbn13) : undefined;
+    if (!isbn) return { at, first: time, line: lineSize(e), isToday: false };
+    return { ...isbn, isToday: time === isbn.last && isbn.last - isbn.first >= REPRINTED_MS };
+  };
   const seen = new Set<number>();
   return scored
+    .map((r, at) => ({ ...r, isbn: place(r, at) }))
     .filter(({ e }) => (seen.has(e.coverId) ? false : (seen.add(e.coverId), true)))
-    .map((r) => ({ ...r, line: lineSize(r.e) }))
     .sort(
       (a, b) =>
         Number(b.score >= 0) - Number(a.score >= 0) ||
         readersOf(b.e) - readersOf(a.e) ||
         b.score - a.score ||
-        b.line - a.line ||
+        b.isbn.line - a.isbn.line ||
+        // Two undated ones (Infinity less Infinity) are a tie, like two of the same date.
+        a.isbn.first - b.isbn.first ||
+        a.isbn.at - b.isbn.at ||
+        Number(b.isbn.isToday) - Number(a.isbn.isToday) ||
         a.time - b.time,
     );
 }

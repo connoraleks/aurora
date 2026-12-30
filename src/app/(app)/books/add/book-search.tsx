@@ -2,14 +2,13 @@
 
 import { Chevron } from "@/components/ui/menu-icons";
 import { createContext, useActionState, useContext, useState } from "react";
+import { BookBox, GoogleBooksCredit, SearchSays, useBookSearch } from "@/components/find-book";
 import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { useCatalogSearch } from "@/components/use-catalog-search";
-import { knownLabel } from "@/domain/book-search";
+import { candidateKey, knownLabel } from "@/domain/book-search";
 import { localToday } from "@/domain/days";
-import { useNoResultsSignal } from "@/lib/usage-client";
 import { addBookAction, type FormState } from "../actions";
 
 const selectClass = "h-10 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink";
@@ -148,9 +147,8 @@ export function BookSearch({
   const [query, setQuery] = useState("");
   const [state, action, pending] = useActionState<FormState, FormData>(addBookAction, {});
 
-  const { status, found } = useCatalogSearch("books", query, { waitMs: 200, instant: true });
-  const results = found?.results ?? [];
-  useNoResultsSignal("book", status === "done" && results.length === 0);
+  const search = useBookSearch(query);
+  const results = search.books;
 
   return (
     <div className="flex flex-col gap-6">
@@ -158,9 +156,8 @@ export function BookSearch({
 
       <Field label="Search by title, author or ISBN">
         {(props) => (
-          <Input
+          <BookBox
             {...props}
-            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Piranesi, Susanna Clarke, 9781635575637…"
@@ -171,16 +168,11 @@ export function BookSearch({
 
       {!query.trim() && suggestions}
 
-      <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
-        {status === "loading" && <p className="text-sm text-ink-muted">Searching…</p>}
-        {status === "error" && <Alert tone="danger">Search isn&apos;t responding. Add the book by hand below.</Alert>}
-        {status === "done" && results.length === 0 && (
-          <p className="text-sm text-ink-muted">No matches. Try fewer words, or add it by hand below.</p>
-        )}
+      <div className="flex flex-col gap-3 has-[>p:empty:only-child]:hidden">
         {results.length > 0 && (
           <ul className="flex flex-col divide-y divide-line glass rounded-2xl">
             {results.map((book) => (
-              <li key={`${book.openLibraryId ?? book.googleBooksId}-${book.isbn13}`} className="flex gap-4 p-4">
+              <li key={candidateKey(book)} className="flex gap-4 p-4">
                 <BookCover title={book.title} authors={book.authors} src={book.coverUrl} className="w-14" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="font-display font-semibold">{book.title}</span>
@@ -203,15 +195,8 @@ export function BookSearch({
             ))}
           </ul>
         )}
-        {results.some((book) => book.googleBooksId) && (
-          <p className="text-xs text-ink-faint">
-            Some results powered by{" "}
-            <a href="https://books.google.com" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink-muted">
-              Google
-            </a>
-            .
-          </p>
-        )}
+        <SearchSays search={search} found={results.length} orElse="add it by hand below" />
+        <GoogleBooksCredit books={results} />
       </div>
 
       <details className="group glass rounded-2xl p-4" open={byHand || undefined}>

@@ -88,6 +88,28 @@ const RULES: Rule[] = [
     use: "ErrorText in src/components/ui/error-text.tsx (or Alert)",
     home: ["components/ui/error-text.tsx"],
   },
+  {
+    what: "a search for a book",
+    handMade: /useCatalogSearch\("books"/,
+    like: 'useCatalogSearch("books", q, { waitMs: 300 })',
+    use: "useBookSearch in src/components/find-book.tsx, with BookBox, PickRow and SearchSays",
+    // Top Results asks every catalog at once and mixes the answers.
+    home: ["components/find-book.tsx", "app/(app)/search/top-results.tsx"],
+  },
+  {
+    what: "what a search for a book says",
+    handMade: /No books match\b|Book search isn/,
+    like: '<p>No books match. Try fewer words.</p>',
+    use: "SearchSays in src/components/find-book.tsx (or searchSays in src/domain/search.ts)",
+    home: ["domain/search.ts"],
+  },
+  {
+    what: "Google's credit",
+    handMade: /powered by\{" "\}/,
+    like: 'Some results powered by{" "}',
+    use: "GoogleBooksCredit in src/components/find-book.tsx",
+    home: ["components/find-book.tsx"],
+  },
 ];
 
 const IOS_RULES: Rule[] = [
@@ -128,6 +150,28 @@ const IOS_RULES: Rule[] = [
     like: "UISelectionFeedbackGenerator().selectionChanged()",
     use: "Haptics in ios/Aurora/Shelf/BookMenu.swift",
     home: ["Aurora/Shelf/BookMenu.swift"],
+  },
+  {
+    what: "a box to search in",
+    handMade: /TextField\(\s*"(?:Search|Find) /,
+    like: 'TextField("Search your library", text: $query)',
+    use: "SearchField in ios/Aurora/Design/SearchField.swift",
+    // Part of a bar, and Audible's box, which also takes a link.
+    home: ["Aurora/Reader/ReaderSearch.swift", "Aurora/Shelf/ChaptersPanel.swift"],
+  },
+  {
+    what: "a search for a book",
+    handMade: /\.searchBooks\(/,
+    like: "books = try await api.searchBooks(words, suggest: true)",
+    use: "BookFinder in ios/Aurora/Search/FindBook.swift, with SearchField, PickRow and FinderSays",
+    home: [],
+  },
+  {
+    what: "what a search for a book says",
+    handMade: /No books match\b|Book search isn/,
+    like: 'Text("No books match. Try fewer words.")',
+    use: "FinderSays in ios/Aurora/Search/FindBook.swift (or SearchMatch.says)",
+    home: ["Aurora/Domain/SearchMatch.swift"],
   },
 ];
 

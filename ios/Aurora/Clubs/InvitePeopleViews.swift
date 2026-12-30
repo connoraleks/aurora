@@ -34,15 +34,7 @@ struct InvitePeoplePanel: View {
                 Text("Pick a friend or find someone by name. They'll get an invite to accept or decline.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
-                TextField("Search by name or @username", text: $query)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                ClearSearchButton(text: $query)
-            }
-            .glassField()
+            SearchField(prompt: "Search by name or @username", text: $query)
 
             if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
 

@@ -20,6 +20,7 @@ import {
   suggestShelfBookAction,
   withdrawSuggestionAction,
 } from "@/app/(app)/shelves/actions";
+import { BookBox, catalogPick, GoogleBooksCredit, PickList, PickRow, SearchSays, useBookSearch } from "@/components/find-book";
 import { ReplyList, type ThreadReply } from "@/components/reply-thread";
 import { ReportForm } from "@/components/report-button";
 import { RenameShelfForm } from "@/components/shelf-forms";
@@ -32,19 +33,21 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { ErrorText } from "@/components/ui/error-text";
 import { Input, Textarea } from "@/components/ui/field";
+import { Flights } from "@/components/ui/flights";
 import { menuItem } from "@/components/ui/menu";
 import { Check, PickOne, SwitchKnob } from "@/components/ui/menu-icons";
 import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import { showNote } from "@/components/ui/note";
 import { Popover } from "@/components/ui/popover";
 import { QuietButton } from "@/components/ui/quiet-button";
+import { Handle, HandledRows, RowHandle } from "@/components/ui/rank-list";
 import { SectionCard } from "@/components/ui/section-card";
 import { themeRoot } from "@/components/ui/theme-root";
-import { useCatalogSearch } from "@/components/use-catalog-search";
-import type { BookCandidate } from "@/domain/book-search";
+import { linkTo, useShare } from "@/components/use-share";
+import { candidateKey, type BookCandidate } from "@/domain/book-search";
 import { matchFriends } from "@/domain/friend-status";
 import { displayText } from "@/domain/moderation";
-import { MIN_QUERY } from "@/domain/search";
+import { moveItem } from "@/domain/row-places";
 import {
   SHELF_NOTE_MAX,
   SHELF_REPLY_MAX,
@@ -181,7 +184,6 @@ export function ShelfActions({ shelf }: { shelf: SharedShelf }) {
   );
 }
 
-const keyOf = (b: BookCandidate) => `${b.openLibraryId ?? b.googleBooksId ?? ""}-${b.isbn13 ?? b.title}`;
 const RESULTS_SHOWN = 8;
 
 /** "Suggest a book": find one, say why it belongs if you like, and send it to the shelf's owner. */
@@ -192,10 +194,8 @@ function SuggestBookDialog({ shelf, onClose }: { shelf: SharedShelf; onClose: (s
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, start] = useTransition();
   const owner = firstName(shelf.owner.display_name);
-  const q = query.trim();
-  const typed = q.length >= MIN_QUERY;
-  const search = useCatalogSearch("books", q, { waitMs: 150, instant: true });
-  const found = (search.found?.results ?? []).slice(0, RESULTS_SHOWN);
+  const search = useBookSearch(query);
+  const found = search.books.slice(0, RESULTS_SHOWN);
 
   function send() {
     if (!book || sending) return;
@@ -250,43 +250,15 @@ function SuggestBookDialog({ shelf, onClose }: { shelf: SharedShelf; onClose: (s
         </>
       ) : (
         <>
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Title, author or ISBN"
-            aria-label="Search for a book to suggest"
-            autoFocus
-            autoComplete="off"
-            enterKeyHint="search"
-            className="shrink-0"
-          />
-          <div className="-mx-1 flex h-[50dvh] min-h-0 flex-col overflow-y-auto overscroll-contain px-1 sm:h-[22rem]">
-            <ul className="flex flex-col divide-y divide-line">
+          <BookBox value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search for a book to suggest" autoFocus className="shrink-0" />
+          <div className="-mx-1 flex h-[50dvh] min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-1 sm:h-[22rem]">
+            <PickList>
               {found.map((b) => (
-                <li key={keyOf(b)} className="flex items-center gap-3 py-2.5">
-                  <BookCover title={b.title} authors={b.authors} src={b.coverUrl} className="w-10 shrink-0" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="line-clamp-2 font-medium text-ink">{b.title}</span>
-                    <span className="truncate text-sm text-ink-muted">{[b.authors.join(", "), b.publishedYear].filter(Boolean).join(" · ")}</span>
-                  </span>
-                  <Button size="sm" variant="secondary" onClick={() => setBook(b)} aria-label={`Pick ${b.title}`}>
-                    Pick
-                  </Button>
-                </li>
+                <PickRow key={candidateKey(b)} {...catalogPick(b)} action="Pick" onPick={() => setBook(b)} />
               ))}
-            </ul>
-            <p role="status" className="py-2 text-sm text-ink-muted empty:hidden">
-              {!typed
-                ? "Search for the book you have in mind."
-                : search.status === "error"
-                  ? "Book search isn't responding. Try again in a moment."
-                  : search.status === "done" && found.length === 0
-                    ? "No books match. Try fewer words."
-                    : search.status !== "done" && found.length === 0
-                      ? "Searching…"
-                      : ""}
-            </p>
+            </PickList>
+            <SearchSays search={search} found={found.length} idle="Search for the book you have in mind." />
+            <GoogleBooksCredit books={found} />
           </div>
         </>
       )}
@@ -424,7 +396,7 @@ export function ShelfSharing({ shelf, librarySetting, friends }: { shelf: Shared
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copied, share: copyLink } = useShare(() => ({ title: shelf.name, url: linkTo(shelfPath(shelf.id)) }));
 
   // Nobody else can open it: its own setting, or a library kept to yourself.
   const closed = visibility === "private" || (visibility === "library" && librarySetting === "only_me");
@@ -440,22 +412,6 @@ export function ShelfSharing({ shelf, librarySetting, friends }: { shelf: Shared
         setProblem(error);
       } else router.refresh();
     });
-  }
-
-  async function copyLink() {
-    const url = new URL(shelfPath(shelf.id), window.location.origin).toString();
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: shelf.name, url });
-        return;
-      } catch (error) {
-        // Closed without sharing: nothing to copy. Not allowed here: copy instead.
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
-    }
-    await navigator.clipboard?.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   }
 
   return (
@@ -710,11 +666,11 @@ export function ShelfSuggestions({ shelf, filterProfanity }: { shelf: SharedShel
   );
 }
 
-const MIME = "application/x-aurora-shelf-book";
+const rowId = (entry: ShelfBook) => entry.entry_id ?? entry.book.id;
 
 /**
- * Your shelf's books in your order, each with its note. Drag a row to move it, or open its
- * grip for Move up and Move down (a finger's way); the numbers follow the order.
+ * Your shelf's books in your order, each with its note. Drag a row to move it (by its handle,
+ * with a finger), or tap the handle for the other ways; the numbers follow the order.
  */
 export function OwnShelfBooks({ shelf, filterProfanity, add }: { shelf: SharedShelf; filterProfanity: boolean; add?: ReactNode }) {
   const router = useRouter();
@@ -725,8 +681,6 @@ export function OwnShelfBooks({ shelf, filterProfanity, add }: { shelf: SharedSh
     setSeen(shelf.books);
     setBooks(shelf.books);
   }
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [over, setOver] = useState<number | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
 
   async function saveOrder(next: ShelfBook[], was: ShelfBook[]) {
@@ -738,13 +692,6 @@ export function OwnShelfBooks({ shelf, filterProfanity, add }: { shelf: SharedSh
     if (ok) return router.refresh();
     setBooks(was);
     showNote({ text: "Couldn't save that order. Try again.", problem: true });
-  }
-
-  function move(from: number, to: number) {
-    if (from === to || from < 0 || to < 0 || to >= books.length) return;
-    const next = [...books];
-    next.splice(to, 0, ...next.splice(from, 1));
-    void saveOrder(next, books);
   }
 
   async function takeOff(entry: ShelfBook) {
@@ -772,90 +719,56 @@ export function OwnShelfBooks({ shelf, filterProfanity, add }: { shelf: SharedSh
   }
 
   return (
-    <SectionCard id="books" title="Books" aside={books.length > 1 ? <span className="hidden text-xs text-ink-faint lg:inline">Drag to reorder</span> : null}>
+    <SectionCard id="books" title="Books" aside={books.length > 1 ? <span className="text-xs text-ink-faint">Drag to reorder</span> : null}>
       {books.length === 0 ? (
         <p className="text-sm text-ink-muted">No books on this shelf yet.</p>
       ) : (
-        <ol className="-my-3 flex flex-col divide-y divide-line">
-          {books.map((entry, i) => {
-            const id = entry.entry_id ?? entry.book.id;
-            return (
-              <li
-                key={id}
-                // The whole row drags, as a book does in the Library; not while its note is being typed.
-                draggable={editing !== id}
-                onDragStart={(e) => {
-                  e.dataTransfer.setData(MIME, id);
-                  e.dataTransfer.effectAllowed = "move";
-                  setDragging(id);
-                }}
-                onDragEnd={() => {
-                  setDragging(null);
-                  setOver(null);
-                }}
-                onDragOver={(e) => {
-                  if (!e.dataTransfer.types.includes(MIME)) return;
-                  e.preventDefault();
-                  setOver(i);
-                }}
-                onDrop={(e) => {
-                  const from = books.findIndex((b) => (b.entry_id ?? b.book.id) === e.dataTransfer.getData(MIME));
-                  e.preventDefault();
-                  setDragging(null);
-                  setOver(null);
-                  move(from, i);
-                }}
-                className={cn("flex items-start gap-3 py-3", over === i && dragging !== id && "rounded-lg bg-accent-soft shadow-[0_0_0_6px_var(--accent-soft)]", dragging === id && "opacity-60")}
-              >
-                <ShelfBookRow
-                  entry={entry}
-                  number={shelf.numbered ? i + 1 : undefined}
-                  filterProfanity={filterProfanity}
-                  under={
-                    editing === id ? (
-                      <NoteEditor shelfId={shelf.id} entry={entry} onDone={() => setEditing(null)} />
-                    ) : (
-                      <button type="button" className="self-start text-sm font-semibold text-accent hover:underline" onClick={() => setEditing(id)}>
-                        {entry.note ? "Edit" : "Add a note"}
-                      </button>
-                    )
-                  }
-                  trailing={
-                    <span className="cursor-grab">
-                      <Popover
-                        ariaLabel={`Move ${entry.book.title}`}
-                        floating
-                        menu
-                        panelClassName="w-56"
-                        buttonClassName="tap-target grid size-8 shrink-0 place-items-center rounded-full text-ink-faint transition-colors hover:bg-surface-sunken hover:text-ink"
-                        label={<Grip />}
-                      >
-                        <MoreMenuItem onSelect={() => move(i, i - 1)}>Move up</MoreMenuItem>
-                        <MoreMenuItem onSelect={() => move(i, i + 1)}>Move down</MoreMenuItem>
-                        <MoreMenuItem onSelect={() => move(i, 0)}>Move to the top</MoreMenuItem>
-                        <MoreMenuItem onSelect={() => move(i, books.length - 1)}>Move to the end</MoreMenuItem>
-                        <MoreMenuItem danger onSelect={() => void takeOff(entry)}>
-                          Take off this shelf
-                        </MoreMenuItem>
-                      </Popover>
-                    </span>
-                  }
-                />
-              </li>
-            );
-          })}
-        </ol>
+        <Flights page="books" className="-my-3 [overflow-anchor:none]">
+          <HandledRows
+            items={books}
+            id={rowId}
+            onMove={(id, to) => void saveOrder(moveItem(books, books.findIndex((b) => rowId(b) === id), to), books)}
+            row={(entry, i, move) => (
+              <ShelfBookRow
+                entry={entry}
+                number={shelf.numbered ? i + 1 : undefined}
+                filterProfanity={filterProfanity}
+                under={
+                  editing === rowId(entry) ? (
+                    <NoteEditor shelfId={shelf.id} entry={entry} onDone={() => setEditing(null)} />
+                  ) : (
+                    <button type="button" className="self-start text-sm font-semibold text-accent hover:underline" onClick={() => setEditing(rowId(entry))}>
+                      {entry.note ? "Edit" : "Add a note"}
+                    </button>
+                  )
+                }
+                trailing={
+                  <RowHandle id={rowId(entry)}>
+                    <Popover
+                      ariaLabel={`Move ${entry.book.title}`}
+                      floating
+                      menu
+                      panelClassName="w-56"
+                      buttonClassName="tap-target grid size-8 shrink-0 cursor-[inherit] place-items-center rounded-full text-ink-faint transition-colors hover:bg-surface-sunken hover:text-ink"
+                      label={<Handle />}
+                    >
+                      <MoreMenuItem onSelect={() => move(i - 1)}>Move up</MoreMenuItem>
+                      <MoreMenuItem onSelect={() => move(i + 1)}>Move down</MoreMenuItem>
+                      <MoreMenuItem onSelect={() => move(0)}>Move to the top</MoreMenuItem>
+                      <MoreMenuItem onSelect={() => move(books.length - 1)}>Move to the end</MoreMenuItem>
+                      <MoreMenuItem danger onSelect={() => void takeOff(entry)}>
+                        Take off this shelf
+                      </MoreMenuItem>
+                    </Popover>
+                  </RowHandle>
+                }
+              />
+            )}
+          />
+        </Flights>
       )}
       {add && <div className="flex border-t border-line pt-3">{add}</div>}
     </SectionCard>
-  );
-}
-
-function Grip() {
-  return (
-    <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="currentColor">
-      {[5, 10, 15].flatMap((y) => [7, 13].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" />))}
-    </svg>
   );
 }
 

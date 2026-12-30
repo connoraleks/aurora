@@ -2,14 +2,12 @@
 
 import { useActionState, useState } from "react";
 import { saveTasteAction, type TasteState } from "@/app/(app)/shelf/discover/actions";
+import { BookBox, catalogPick, GoogleBooksCredit, PickList, PickRow, SearchSays, useBookSearch } from "@/components/find-book";
 import { Alert } from "@/components/ui/alert";
-import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
-import { Input } from "@/components/ui/field";
 import { PendingButton } from "@/components/ui/pending-button";
-import { useCatalogSearch } from "@/components/use-catalog-search";
-import type { BookCandidate } from "@/domain/book-search";
+import { candidateKey, type BookCandidate } from "@/domain/book-search";
 import { GENRES } from "@/domain/genres";
 import type { Taste } from "@/lib/discovery";
 import { cn } from "@/lib/cn";
@@ -67,38 +65,27 @@ function GenreChips({
 
 function LovedSearch({ onPick }: { onPick: (b: BookCandidate) => void }) {
   const [q, setQ] = useState("");
-  const shown = useCatalogSearch("books", q, { waitMs: 300 }).found?.results.slice(0, 6) ?? [];
+  const search = useBookSearch(q);
+  const found = search.books.slice(0, 6);
   return (
     <div className="flex flex-col gap-2">
-      <Input
-        type="search"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search for a book you loved"
-        aria-label="Search for a book you loved"
-      />
-      {shown.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {shown.map((b, i) => (
-            <li key={`${b.openLibraryId ?? b.title}-${i}`}>
-              <button
-                type="button"
-                onClick={() => {
-                  onPick(b);
-                  setQ("");
-                }}
-                className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-surface-sunken"
-              >
-                <BookCover title={b.title} authors={b.authors} src={b.coverUrl} className="w-8" />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-ink">{b.title}</span>
-                  <span className="block truncate text-xs text-ink-muted">{b.authors.join(", ")}</span>
-                </span>
-              </button>
-            </li>
+      <BookBox value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a book you loved" aria-label="Search for a book you loved" />
+      {found.length > 0 && (
+        <PickList>
+          {found.map((b) => (
+            <PickRow
+              key={candidateKey(b)}
+              {...catalogPick(b)}
+              onPick={() => {
+                onPick(b);
+                setQ("");
+              }}
+            />
           ))}
-        </ul>
+        </PickList>
       )}
+      <SearchSays search={search} found={found.length} />
+      <GoogleBooksCredit books={found} />
     </div>
   );
 }

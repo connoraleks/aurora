@@ -1,5 +1,8 @@
 import Foundation
 
+/// How far a search for a book has come.
+enum BookSearchState { case idle, loading, done, failed }
+
 /// The Search tab's local half: matching your own library and clubs as you type, with no
 /// trip to a catalog. Mirrors src/domain/search.ts (SearchMatchTests checks the same cases
 /// as search.test.ts).
@@ -12,6 +15,27 @@ enum SearchMatch {
     static let minQuery = 2
     /// Looking authors and comics up outside your library waits for a third letter.
     static let minLookup = 3
+
+    static let looking = "Searching\u{2026}"
+
+    /// What a book search says under its results, or "" when the books speak for themselves. A
+    /// search that failed says so even with books showing: they may not be all of them (searchSays
+    /// on the website). `found` are what was looked for, `listed` those with anything else that fits
+    /// and is listed above them, and `orElse` another way to get the book: "add it by hand below".
+    static func says(_ state: BookSearchState, found: Int, listed: Int? = nil, orElse: String? = nil) -> String {
+        let or = orElse.map { ", or \($0)" } ?? ""
+        switch state {
+        case .failed: return "Book search isn't responding. Try again in a moment\(or)."
+        case .done: return (listed ?? found) == 0 ? "No books match. Try fewer words\(or)." : ""
+        case .idle, .loading: return found == 0 ? looking : ""
+        }
+    }
+
+    /// Your own books that fit what's typed, best first, or all of them before you type.
+    static func own(_ query: String, in books: [SpaceBook]) -> [SpaceBook] {
+        guard !words(query).isEmpty else { return books }
+        return best(books, limit: books.count) { score(query, title: $0.title, others: $0.authors) }
+    }
 
     /// Lowercase words with accents and apostrophes taken off: "Don't Panic!" -> ["dont", "panic"].
     static func words(_ text: String) -> [String] {
