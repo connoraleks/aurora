@@ -31,7 +31,7 @@ final class NarrationTranscriber: @unchecked Sendable {
 
     static var isAvailable: Bool { SpeechTranscriber.isAvailable }
 
-    /// Gets ready to hear `language` (the book's, as its file says it), downloading Apple's
+    /// Gets ready to hear `language` (the book's, see `ReadAlongBook.language`), downloading Apple's
     /// speech model the first time. Words then arrive in `onText` (with whether they're
     /// settled, and how many seconds of sound they cover), in order, on the main queue; `onFailure` says why it gave up.
     func start(
@@ -43,7 +43,7 @@ final class NarrationTranscriber: @unchecked Sendable {
             throw Unavailable(errorDescription: "Listening needs Apple's speech-to-text, which this device doesn't have.", isForGood: true)
         }
         guard let locale = await Self.locale(for: language) else {
-            throw Unavailable(errorDescription: "Listening doesn't know this book's language yet.", isForGood: true)
+            throw Unavailable(errorDescription: ReadAlongBook.cannotListen(in: language), isForGood: true)
         }
         let module = SpeechTranscriber(locale: locale, preset: .timeIndexedProgressiveTranscription)
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {

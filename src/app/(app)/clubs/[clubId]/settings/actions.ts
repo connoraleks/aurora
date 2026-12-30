@@ -7,6 +7,7 @@ import { bookplateProblem, parseBookplate } from "@/domain/bookplate";
 import { ROOM_WORDS, roomLookToStore, type RoomLook } from "@/domain/club-room";
 import { clubLookToStore } from "@/domain/club-look";
 import { MEMBERS_SHARE } from "@/domain/club-showing";
+import { normalizeHex } from "@/domain/profile-space";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface ClubSettingsState {
@@ -44,16 +45,17 @@ export async function saveClubDetailsAction(_prev: ClubSettingsState, formData: 
 }
 
 /**
- * Save the club's emblem and motto (owner and admins; RLS checks, and the database checks the
- * emblem's parts and the motto's length again).
+ * Save the club's color, emblem and motto (owner and admins; RLS checks, and the database checks
+ * the color, the emblem's parts and the motto's length again). A null color matches the emblem.
  */
-export async function saveClubLookAction(clubId: string, emblem: unknown, motto: string): Promise<ClubSettingsState> {
+export async function saveClubLookAction(clubId: string, { color, emblem, motto }: { color: string | null; emblem: unknown; motto: string }): Promise<ClubSettingsState> {
   if (!z.uuid().safeParse(clubId).success || typeof motto !== "string") return { error: "Couldn't save the club's look." };
+  if (color != null && !normalizeHex(color)) return { error: "Pick a color for the club." };
   const plate = emblem == null ? null : parseBookplate(emblem);
   if (emblem != null && !plate) return { error: "Pick a drawing or type the club's initials." };
   const problem = bookplateProblem(plate);
   if (problem) return { error: problem };
-  const look = clubLookToStore({ emblem: plate, motto });
+  const look = clubLookToStore({ emblem: plate, motto, color });
   const supabase = await createClient();
   const { data, error } = await supabase.from("clubs").update(look).eq("id", clubId).select("id");
   if (error || !data?.length) return { error: "Couldn't save. Only the owner and admins can change the club's look." };

@@ -12,11 +12,10 @@ import { isPollOpen } from "@/components/poll-card";
 import { ActionIcon, ProfileActionRow, profileActionClasses } from "@/components/profile-actions";
 import { ThemeWash, themeClasses, themeStyle } from "@/components/profile-space";
 import { RaceLine } from "@/components/race-line";
-import { GearIcon } from "@/components/settings-link";
 import { SharedBooks } from "@/components/shared-books";
 import { StartClubBook } from "@/components/start-club-book";
 import { ButtonLink } from "@/components/ui/button";
-import { Card, CardBody } from "@/components/ui/card";
+import { Card, CardBody, CardTitle } from "@/components/ui/card";
 import { Forward } from "@/components/ui/menu-icons";
 import { conversationPreview } from "@/domain/chat";
 import { winnerRow } from "@/domain/club-books";
@@ -79,13 +78,13 @@ function WaitingWinner({ book, row, votePath, children }: { book: Parameters<typ
 const upTo99 = (n: number) => (n > 99 ? "99+" : String(n));
 
 /**
- * A club's page as its room (Connor's pick, 2026-12-27; src/domain/club-room.ts). The first card
- * is the room: this week's book lit on a shelf with everyone's place in it, then the club's seals
- * and its members' portraits, what they have read, and the two things to do with the room
- * (Decorate, Club card). Six tiles open the rest, and the cards under them are what the club is
- * proud of: books in common, members, trophies. The whole page is in the club's own color. What
- * you do for the club is on those pages (Invite on People, Choose a book on Books, Schedule on
- * Meetings); the gear is Club settings. The iPhone app's ClubView matches.
+ * A club's page (Connor's pick, 2026-12-29; src/domain/club-room.ts). It opens with the club's
+ * name over the book it is reading, everyone's place in it and what to do about it, then the
+ * club's numbers and its next meeting. Six tiles open the rest, and the cards under them are what
+ * the club is proud of: its room (the shelf with the book it finished last, seals and portraits,
+ * Decorate and Club card), books in common, members, trophies. The whole page is in the club's
+ * own color. What you do for the club is on those pages (Invite on People, Choose a book on Books,
+ * Schedule on Meetings); the gear is Club settings. The iPhone app's ClubView matches.
  */
 export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">) {
   const { clubId } = await params;
@@ -142,7 +141,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
 
   // New comments on a finished book light the line to the Books page; the current book's show on Discussion.
   const pastUnread = finished.reduce((n, cb) => n + (unread[cb.id] ?? 0), 0);
-  const books = roomShelf(current?.book ?? null, { shared: room?.shared ?? [], upNext: upNext.map((cb) => cb.book), finished: finished.map((cb) => cb.book) });
+  const shelf = roomShelf(current?.book ?? null, { shared: room?.shared ?? [], finished: finished.map((cb) => ({ ...cb.book, clubBookId: cb.id })) });
   const vote = voteStatus(openRound);
   const waiting = pick && upNext.find((cb) => cb.book_id === pick.bookId);
   const next = club.meetings[0];
@@ -173,33 +172,30 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       className={`mx-auto flex max-w-5xl flex-col gap-6 ${theme ? themeClasses(theme) : ""}`}
     >
       {theme && <ThemeWash className="-z-[9]" />}
-      {/* On a laptop there are two columns, each stacked by itself: the room, the meeting and the
-          members beside the rest. The room reaches past the first row and the trophies start in
-          the second, so neither waits for the other. On a phone they follow each other as written. */}
+      <RoomHeading name={club.name} look={club.look} settingsPath={`${base}/settings`} />
+      {/* On a laptop there are two columns, each stacked by itself: the book, the numbers, the
+          meeting and the club room beside the rest. The first reaches past the tiles' row and the
+          last cards start in the second, so neither waits for the other. On a phone they follow
+          each other as written. */}
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4 sm:gap-6 lg:row-span-2">
           <section
-            aria-label={`${possessive(club.name)} room`}
-            className="glass relative overflow-hidden rounded-[28px] p-card"
+            aria-label="This week's book"
+            className="glass rounded-[28px] p-card"
             style={{ borderColor: "color-mix(in srgb, var(--accent) 45%, transparent)" }}
           >
-            <Link
-              href={`${base}/settings`}
-              aria-label="Club settings"
-              title="Club settings"
-              className="tap-target absolute top-4 right-4 z-10 grid size-9 place-items-center rounded-full border border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
-            >
-              <GearIcon size={18} />
-            </Link>
+            <h2 className="sr-only">This week&apos;s book</h2>
             <div className="flex flex-col gap-4">
-              <RoomHeading name={club.name} look={club.look} />
-              <BookShelf look={roomLook} books={books} choosePath={isAdmin ? `/books/add?club=${club.id}` : null} />
-
-              <h2 className="sr-only">This week</h2>
               {current ? (
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <BookTitleLink book={current.book} className="text-2xl" />
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 sm:gap-x-5">
+                  <div className="sm:row-span-2">
+                    <BookCoverLink book={current.book} className="w-20 sm:w-28" />
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 self-start">
+                    <div className="flex min-w-0 flex-col">
+                      <BookTitleLink book={current.book} className="text-2xl" />
+                      {current.book.authors.length > 0 && <span className="text-sm text-ink-muted">{current.book.authors.join(", ")}</span>}
+                    </div>
                     {(isAdmin || current.finish_by) && (
                       <ClubFinishBy
                         key={current.id}
@@ -213,22 +209,24 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                       />
                     )}
                   </div>
-                  <RaceLine rows={race} people={racers} viewerId={viewerId} readingIds={new Set()} filled />
-                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-                    {/* A full 44px line with a chevron, so it reads as something to tap. */}
-                    <Link href={`${base}/books`} className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-muted hover:text-ink">
-                      {clubStanding(progress, viewerId, memberName)}
-                      {pastUnread > 0 && <NewCount n={pastUnread} />}
-                      <Forward className="size-3.5" />
-                    </Link>
-                    <div className="flex flex-wrap gap-2">
-                      <ButtonLink href={`${base}/books/${current.id}`} size="sm">
-                        Discussion
-                        {unread[current.id] ? <NewCount n={unread[current.id]} onButton /> : null}
-                      </ButtonLink>
-                      <ButtonLink href={`/books/${current.book.id}#log`} size="sm" variant="secondary">
-                        {myProgress ? "Log progress" : "Start reading"}
-                      </ButtonLink>
+                  <div className="col-span-2 flex min-w-0 flex-col gap-3 sm:col-span-1 sm:col-start-2">
+                    <RaceLine rows={race} people={racers} viewerId={viewerId} readingIds={new Set()} filled />
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                      {/* A full 44px line with a chevron, so it reads as something to tap. */}
+                      <Link href={`${base}/books`} className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-muted hover:text-ink">
+                        {clubStanding(progress, viewerId, memberName)}
+                        {pastUnread > 0 && <NewCount n={pastUnread} />}
+                        <Forward className="size-3.5" />
+                      </Link>
+                      <div className="flex flex-wrap gap-2">
+                        <ButtonLink href={`${base}/books/${current.id}`} size="sm">
+                          Discussion
+                          {unread[current.id] ? <NewCount n={unread[current.id]} onButton /> : null}
+                        </ButtonLink>
+                        <ButtonLink href={`/books/${current.book.id}#log`} size="sm" variant="secondary">
+                          {myProgress ? "Log progress" : "Start reading"}
+                        </ButtonLink>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -270,30 +268,10 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   )}
                 </WaitingWinner>
               )}
-              <PortraitShelf look={roomLook} seals={quests.filter((q) => q.completed_at)} members={members} peoplePath={`${base}/people`} />
-              {club.description && <p className="text-sm text-ink-muted">{club.description}</p>}
-              {room && <RoomStats stats={roomStats(room, today, timeZone)} />}
-              <ProfileActionRow>
-                {isAdmin && (
-                  <Link href={`${base}/settings#room`} className={profileActionClasses()}>
-                    <ActionIcon>
-                      <path d="M9.8 12 18.4 3.7a1.35 1.35 0 0 1 1.9 1.9L12 14.2" />
-                      <path d="M9.8 12c-2.7-.3-4.4 1.2-4.6 3.5-.1 1.7-.8 2.8-2.2 3.6 3.7 1.5 8.8.8 9-4.9z" />
-                    </ActionIcon>
-                    {ROOM_WORDS.decorate}
-                  </Link>
-                )}
-                <ClubCardShare clubId={club.id} clubName={club.name} timeZone={timeZone} canInvite={isAdmin} className={profileActionClasses()}>
-                  <ActionIcon>
-                    <rect x="3" y="5" width="18" height="14" rx="2.5" />
-                    <path d="M6.5 15.5v-7M9.3 15.5v-7M12.1 15.5v-7M15 8.8l2.5 6.7" />
-                  </ActionIcon>
-                  {ROOM_WORDS.card}
-                </ClubCardShare>
-              </ProfileActionRow>
             </div>
-            <HeaderPictureSlot underActions />
           </section>
+
+          {room && <RoomStats stats={roomStats(room, today, timeZone, finished.length)} />}
 
           {next && (
             <Card>
@@ -321,6 +299,48 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
             </Card>
           )}
           <RoomTiles tiles={tiles} />
+        </div>
+
+        <section aria-label={`${possessive(club.name)} room`} className="glass relative min-w-0 overflow-hidden rounded-2xl p-card lg:col-start-1 lg:row-start-3">
+          <div className="flex flex-col gap-4">
+            <CardTitle>{ROOM_WORDS.room}</CardTitle>
+            <div className="flex flex-col gap-3">
+              <BookShelf look={roomLook} last={shelf.last} others={shelf.others} />
+              {shelf.last ? (
+                <Link href={`${base}/books/${shelf.last.clubBookId}`} className="-my-2 inline-flex min-h-11 items-center self-start text-sm text-ink-muted hover:text-ink">
+                  <span>
+                    {ROOM_WORDS.finished} <span className="font-semibold text-ink">{shelf.last.title}</span>
+                  </span>
+                </Link>
+              ) : (
+                <p className="text-sm text-ink-muted">{ROOM_WORDS.firstBook}</p>
+              )}
+            </div>
+            <PortraitShelf look={roomLook} seals={quests.filter((q) => q.completed_at)} members={members} peoplePath={`${base}/people`} />
+            {club.description && <p className="text-sm text-ink-muted">{club.description}</p>}
+            <ProfileActionRow>
+              {isAdmin && (
+                <Link href={`${base}/settings#room`} className={profileActionClasses()}>
+                  <ActionIcon>
+                    <path d="M9.8 12 18.4 3.7a1.35 1.35 0 0 1 1.9 1.9L12 14.2" />
+                    <path d="M9.8 12c-2.7-.3-4.4 1.2-4.6 3.5-.1 1.7-.8 2.8-2.2 3.6 3.7 1.5 8.8.8 9-4.9z" />
+                  </ActionIcon>
+                  {ROOM_WORDS.decorate}
+                </Link>
+              )}
+              <ClubCardShare clubId={club.id} clubName={club.name} timeZone={timeZone} canInvite={isAdmin} className={profileActionClasses()}>
+                <ActionIcon>
+                  <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                  <path d="M6.5 15.5v-7M9.3 15.5v-7M12.1 15.5v-7M15 8.8l2.5 6.7" />
+                </ActionIcon>
+                {ROOM_WORDS.card}
+              </ClubCardShare>
+            </ProfileActionRow>
+          </div>
+          <HeaderPictureSlot underActions />
+        </section>
+
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-2">
           {room && (
             <SharedBooks
               books={room.shared}
@@ -329,9 +349,6 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
               readers={Object.fromEntries(members.map((m) => [m.id, { name: m.name, isYou: m.id === viewerId, avatar_url: m.avatar_url }]))}
             />
           )}
-        </div>
-
-        <div className="min-w-0 lg:col-start-1 lg:row-start-3">
           <RoomMembers
             members={members.map((m) => {
               const place = progress.find((p) => p.user_id === m.id);
@@ -349,8 +366,6 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
             peoplePath={`${base}/people`}
             canInvite={isAdmin}
           />
-        </div>
-        <div className="min-w-0 empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-2">
           <RoomTrophies quests={quests} goal={goal} clubId={club.id} />
         </div>
       </div>

@@ -1424,7 +1424,7 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 }
 .room-book { display: block; flex: none; width: min(4.5rem, 17.5cqw); }
 .room-book[data-lit] { width: min(7rem, 27.5cqw); }
-.room-empty { display: grid; place-items: center; width: min(5.5rem, 21.5cqw); aspect-ratio: 2 / 3; margin-bottom: 4px; border: 1.5px dashed var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
+.room-empty { width: min(5.5rem, 21.5cqw); aspect-ratio: 2 / 3; margin-bottom: 4px; border: 1.5px dashed var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
 .room-keepsake { flex: none; width: min(3.25rem, 12.9cqw); filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.35)); }
 .room-seal { width: min(3.375rem, 13.9cqw); height: auto; }
 /* A member's portrait in a thin gold frame, as tall as the seals beside it. */

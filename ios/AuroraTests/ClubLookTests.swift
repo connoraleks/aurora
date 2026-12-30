@@ -30,16 +30,16 @@ final class ClubLookTests: XCTestCase {
         XCTAssertEqual(try decode(#"{"emblem":null,"motto":null}"#), .empty)
         XCTAssertEqual(try decode("{}"), .empty)
         XCTAssertEqual(
-            try decode(#"{"emblem":{"frame":"seal","ink":"forest","motif":"worm","initials":"TR"},"motto":"One more chapter"}"#),
-            ClubLook(emblem: Bookplate(frame: .seal, ink: .forest, motif: .worm, initials: "TR"), motto: "One more chapter")
+            try decode(##"{"emblem":{"frame":"seal","ink":"forest","motif":"worm","initials":"TR"},"motto":"One more chapter","color":"#1F3A68"}"##),
+            ClubLook(emblem: Bookplate(frame: .seal, ink: .forest, motif: .worm, initials: "TR"), motto: "One more chapter", color: "#1f3a68")
         )
-        XCTAssertEqual(try decode(#"{"emblem":{"frame":"star","ink":"forest","motif":"worm"},"motto":12}"#), .empty)
+        XCTAssertEqual(try decode(#"{"emblem":{"frame":"star","ink":"forest","motif":"worm"},"motto":12,"color":"red"}"#), .empty)
     }
 
     func testStoresNothingForWhatTheClubDoesntHave() {
         XCTAssertEqual(ClubLook.empty.stored, .empty)
-        let look = ClubLook(emblem: Bookplate(frame: .round, ink: .navy, motif: .moon, initials: ""), motto: "  Slow readers  ")
-        XCTAssertEqual(look.stored, ClubLook(emblem: Bookplate(frame: .round, ink: .navy, motif: .moon, initials: ""), motto: "Slow readers"))
+        let look = ClubLook(emblem: Bookplate(frame: .round, ink: .navy, motif: .moon, initials: ""), motto: "  Slow readers  ", color: "#C1FFFE")
+        XCTAssertEqual(look.stored, ClubLook(emblem: Bookplate(frame: .round, ink: .navy, motif: .moon, initials: ""), motto: "Slow readers", color: "#c1fffe"))
         // An emblem with nothing to print isn't saved.
         XCTAssertNil(ClubLook(emblem: Bookplate(frame: .round, ink: .navy, motif: nil, initials: ""), motto: "").stored.emblem)
     }
@@ -50,8 +50,16 @@ final class ClubLookTests: XCTestCase {
         XCTAssertFalse(ClubLook(emblem: ClubLook.sampleEmblem(clubName: "Tuesday Readers"), motto: "").isEmpty)
     }
 
-    func testTakesItsColorFromTheEmblemsInk() {
-        XCTAssertEqual(ClubLook(emblem: Bookplate(frame: .round, ink: .plum, motif: .cat, initials: ""), motto: "Hi").ink, .plum)
+    func testHasTheColorItPickedElseTheEmblemsElseNone() {
+        let plate = Bookplate(frame: .round, ink: .plum, motif: .cat, initials: "")
+        XCTAssertEqual(ClubLook(emblem: plate, motto: "", color: "#c1fffe").pageColor, "#c1fffe")
+        XCTAssertEqual(ClubLook(emblem: nil, motto: "", color: "#c1fffe").pageColor, "#c1fffe")
+        XCTAssertEqual(ClubLook(emblem: plate, motto: "").pageColor, Bookplate.Ink.plum.hex)
+        XCTAssertNil(ClubLook(emblem: nil, motto: "Hi").pageColor)
+    }
+
+    func testPrintsInTheEmblemsInkWhateverColorTheClubPicked() {
+        XCTAssertEqual(ClubLook(emblem: Bookplate(frame: .round, ink: .plum, motif: .cat, initials: ""), motto: "Hi", color: "#c1fffe").ink, .plum)
         XCTAssertEqual(ClubLook(emblem: nil, motto: "Hi").ink, .charcoal)
         XCTAssertEqual(ClubLook.mottoInk, .charcoal)
     }

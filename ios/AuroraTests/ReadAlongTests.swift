@@ -475,10 +475,40 @@ final class ReadAlongTests: XCTestCase {
         let along = make(.listen)
         along.start()
         await settle()
-        ear.onEvent?(.unavailable("Listening doesn't know this book's language yet."))
-        XCTAssertEqual(along.phase, .stopped("Listening doesn't know this book's language yet."))
+        ear.onEvent?(.unavailable("This book looks to be in Russian, which Listening can't follow yet."))
+        XCTAssertEqual(along.phase, .stopped("This book looks to be in Russian, which Listening can't follow yet."))
         XCTAssertFalse(along.offersListening)
         XCTAssertFalse(ear.isOn)
+    }
+
+    // MARK: The book's language
+
+    private static let english = String(repeating: "He had come to the university to study the soil, and he stayed to read and to teach. ", count: 5)
+    private static let spanish = String(repeating: "En un lugar de la Mancha vivía un hidalgo que pasaba las noches leyendo libros. ", count: 5)
+
+    /// Connor, 2026-12-29: Stoner, in English, wouldn't listen, since its file says it is in Russian.
+    func testTheTextSaysWhichLanguageToListenFor() {
+        for tag in ["ru", nil, "", "und", "english", "x-default", "mul"] {
+            XCTAssertEqual(ReadAlongBook.language(saying: tag, text: Self.english), "en", tag ?? "nil")
+        }
+        XCTAssertEqual(ReadAlongBook.language(saying: "en", text: Self.spanish), "es")
+    }
+
+    func testTheFileSaysWhichEnglish() {
+        for tag in ["en-GB", "en_US", "eng"] {
+            XCTAssertEqual(ReadAlongBook.language(saying: tag, text: Self.english), tag)
+        }
+        // Too little text to tell.
+        XCTAssertEqual(ReadAlongBook.language(saying: "fr", text: "Stoner"), "fr")
+    }
+
+    func testALanguageItCannotFollowIsNamed() {
+        for tag in ["ru", "ru-RU", "rus"] {
+            XCTAssertEqual(ReadAlongBook.cannotListen(in: tag), "This book looks to be in Russian, which Listening can't follow yet.")
+        }
+        for tag in [nil, "", "mul", "x-default", "english"] {
+            XCTAssertEqual(ReadAlongBook.cannotListen(in: tag), "Listening can't tell which language this book is in.", tag ?? "nil")
+        }
     }
 
     // MARK: Listening with the book closed

@@ -1406,13 +1406,8 @@ final class ClickThroughTests: XCTestCase {
         let oak = app.buttons["Oak"].firstMatch
         reach(oak)
         oak.tap()
-        // Dragged, not swiped: a swipe carries on, and leaves the button under the sheet's title bar,
-        // where it still counts as in reach but the bar gets the tap.
         let save = app.buttons["Save room"].firstMatch
-        for _ in 0 ..< 4 where !(save.exists && save.isHittable) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.3)
-        }
+        drag(downTo: save)
         save.tap()
         XCTAssertTrue(text("Saved.").waitForExistence(timeout: 20), "the room wasn't saved: button \(save.frame), bar \(app.navigationBars["Club settings"].frame)")
         app.buttons["Done"].firstMatch.tap()
@@ -1421,6 +1416,31 @@ final class ClickThroughTests: XCTestCase {
         decorate.tap()
         reach(oak)
         XCTAssertTrue(oak.isSelected, "the club room lost its shelf")
+    }
+
+    /// The club's color, picked apart from its emblem: saved, and still there when settings open again.
+    func testPickAColorForTheClub() {
+        open("club", ["-showcaseHome", "clubadmin"])
+        let decorate = app.buttons["Decorate the club room"].firstMatch
+        reach(decorate)
+        decorate.tap()
+        // By its identifier: the emblem further down has a Plum of its own.
+        let plum = app.buttons["Club color Plum"].firstMatch
+        drag(downTo: plum)
+        XCTAssertFalse(plum.isSelected)
+        plum.tap()
+        XCTAssertTrue(plum.isSelected, "the color wasn't picked")
+        keepPicture("club-color")
+        let save = app.buttons["Save look"].firstMatch
+        drag(downTo: save)
+        save.tap()
+        XCTAssertTrue(text("It prints in the emblem's ink. Saved.").waitForExistence(timeout: 20), "the look wasn't saved")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Club settings"].waitForNonExistence(timeout: 20), "club settings stayed open")
+        reach(decorate)
+        decorate.tap()
+        drag(downTo: plum)
+        XCTAssertTrue(plum.isSelected, "the club lost its color")
     }
 
     /// Books in common open up on the page itself, and one leads to its own page.
@@ -1538,6 +1558,16 @@ final class ClickThroughTests: XCTestCase {
         }
         let place = element.exists ? "it's at \(element.frame), on a screen of \(app.frame)" : "it isn't on the page"
         XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element): \(place)", file: file, line: line)
+    }
+
+    /// Down a sheet's form a step at a time. Dragged, not swiped: a swipe carries on, and leaves the
+    /// button under the sheet's title bar, where it still counts as in reach but the bar gets the tap.
+    private func drag(downTo element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0 ..< 14 where !(element.exists && element.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element) further down", file: file, line: line)
     }
 
     /// Moves the page so that what is at this height comes to the middle, or a good way there.
