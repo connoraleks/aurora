@@ -926,7 +926,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun homeOrder(): HomeOrder {
         ask("homeOrder")
-        return home
+        return home.also { after("homeOrder") }
     }
 
     override suspend fun saveHomeOrder(order: HomeOrder) {

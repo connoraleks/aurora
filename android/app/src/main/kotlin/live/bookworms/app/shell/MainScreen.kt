@@ -81,6 +81,7 @@ import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.goals.Goals
 import live.bookworms.app.goals.GoalsPage
 import live.bookworms.app.home.GettingStarted
+import live.bookworms.app.home.HomeCards
 import live.bookworms.app.home.HomeScreen
 import live.bookworms.app.importing.ImportModel
 import live.bookworms.app.importing.ImportPage
@@ -166,6 +167,8 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val looks = viewModel(account) { ShelfLooks(backend, copies, account.userId, actions.notes) }
     val look by looks.look.collectAsStateWithLifecycle()
     LaunchedEffect(shelf, looks) { shelf.loads.collect { if (it > 0) looks.load() } }
+    val home = viewModel(account) { HomeCards(backend, copies, account.userId, actions.notes) }
+    LaunchedEffect(shelf, home) { shelf.loads.collect { if (it > 0) home.load() } }
     val palettes by spines.palettes.collectAsStateWithLifecycle()
     val adding = viewModel(account) { Adding(backend, shelf, actions) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
@@ -216,7 +219,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
-                        shelf, you.me.collectAsStateWithLifecycle().value, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, places.toTop, now,
+                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, places.toTop, now,
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }
                     Tab.Library -> {
