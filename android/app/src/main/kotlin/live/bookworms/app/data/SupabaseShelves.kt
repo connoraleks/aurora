@@ -1,0 +1,107 @@
+package live.bookworms.app.data
+
+import io.github.jan.supabase.postgrest.exception.PostgrestRestException
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import live.bookworms.rules.Reads
+
+/** The shelves you make yourself, at the database: the same questions and changes as the iPhone app's. */
+internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend {
+    private val client = door.client
+
+    @Serializable
+    private data class Row(val id: String, val name: String, val description: String? = null, val books: List<On> = emptyList()) {
+        @Serializable
+        data class On(@SerialName("user_book_id") val shelfId: String, @SerialName("added_at") val addedAt: String, val position: Int = 0)
+
+        /** One you never placed stands before those you did, the last added first. */
+        fun shelf() = MyShelf(id, name, description, books.sortedWith(compareBy<On> { it.position }.thenByDescending { it.addedAt }).map { it.shelfId })
+    }
+
+    @Serializable
+    private data class Id(val id: String)
+
+    @Serializable
+    private data class Copy(@SerialName("user_book_id") val shelfId: String)
+
+    override suspend fun shelves(): List<MyShelf> = door.signedIn { me ->
+        val answer = client.from("collections").select(Columns.raw(Reads.COLLECTION_COLUMNS)) {
+            filter { eq("user_id", me) }
+            order("position", Order.ASCENDING)
+            order("created_at", Order.ASCENDING)
+        }
+        door.readable<Row>(door.rows(answer.data)).map { it.shelf() }
+    }
+
+    override suspend fun addShelf(name: String): String = door.signedIn {
+        val answer = client.from("collections").insert(buildJsonObject { put("name", name) }) { select(Columns.raw("id")) }
+        door.readable<Id>(door.rows(answer.data)).first().id
+    }
+
+    override suspend fun changeShelf(id: String, name: String, description: String?) = door.signedIn {
+        val changed = client.from("collections").update(buildJsonObject {
+            put("name", name)
+            put("description", description)
+        }) {
+            filter { eq("id", id) }
+            select(Columns.raw("id"))
+        }
+        if (door.rows(changed.data).isEmpty()) throw gone()
+    }
+
+    override suspend fun removeShelf(id: String) = door.signedIn {
+        client.from("collections").delete { filter { eq("id", id) } }
+        Unit
+    }
+
+    override suspend fun putOnShelf(id: String, shelfIds: List<String>): List<String> {
+        if (shelfIds.isEmpty()) return emptyList()
+        val rows = shelfIds.map { shelfId ->
+            buildJsonObject {
+                put("collection_id", id)
+                put("user_book_id", shelfId)
+            }
+        }
+        return door.signedIn {
+            val added = try {
+                client.from("collection_books").upsert(rows) {
+                    onConflict = "collection_id,user_book_id"
+                    ignoreDuplicates = true
+                    select(Columns.raw("user_book_id"))
+                }
+            } catch (e: PostgrestRestException) {
+                // Nothing to hang them on, or nothing of yours.
+                throw if (e.code == "23503" || e.code == "42501") gone() else e
+            }
+            door.readable<Copy>(door.rows(added.data)).map { it.shelfId }
+        }
+    }
+
+    override suspend fun takeOffShelf(id: String, shelfIds: List<String>) = door.signedIn {
+        for (part in shelfIds.chunked(IN_AN_ADDRESS)) client.from("collection_books").delete {
+            filter {
+                eq("collection_id", id)
+                isIn("user_book_id", part)
+            }
+        }
+    }
+
+    override suspend fun orderShelves(ids: List<String>) = door.signedIn {
+        door.call("reorder_collections", "p_ids" to JsonArray(ids.map(::JsonPrimitive)))
+        Unit
+    }
+
+    private fun gone() = BackendError(404, BackendError.GONE, "No such shelf")
+
+    private companion object {
+        /** Ids go in the question's address, which has room for so many. */
+        const val IN_AN_ADDRESS = 200
+    }
+}

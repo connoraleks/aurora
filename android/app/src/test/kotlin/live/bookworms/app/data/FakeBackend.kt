@@ -641,6 +641,69 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         after("removeCopies")
     }
 
+    // The shelves you make
+
+    var mine = listOf<MyShelf>()
+
+    private fun shelf(id: String, change: (MyShelf) -> MyShelf) {
+        if (mine.none { it.id == id }) throw BackendError(404, BackendError.GONE, "No such shelf")
+        mine = mine.map { if (it.id == id) change(it) else it }
+    }
+
+    private fun named(name: String, but: String? = null) {
+        if (mine.any { it.id != but && it.name.equals(name, ignoreCase = true) }) throw BackendError(409, "23505", "duplicate key")
+    }
+
+    override suspend fun shelves(): List<MyShelf> {
+        ask("shelves")
+        return mine.map { shelf -> shelf.copy(books = shelf.books.filter { id -> books.any { it.id == id } }) }.also { after("shelves") }
+    }
+
+    override suspend fun addShelf(name: String): String {
+        ask("addShelf $name")
+        named(name)
+        return "shelf-$name".also {
+            mine += MyShelf(it, name)
+            after("addShelf")
+        }
+    }
+
+    override suspend fun changeShelf(id: String, name: String, description: String?) {
+        ask("changeShelf $id $name $description")
+        named(name, but = id)
+        shelf(id) { it.copy(name = name, description = description) }
+        after("changeShelf")
+    }
+
+    override suspend fun removeShelf(id: String) {
+        ask("removeShelf $id")
+        mine = mine.filter { it.id != id }
+        after("removeShelf")
+    }
+
+    override suspend fun putOnShelf(id: String, shelfIds: List<String>): List<String> {
+        ask("putOnShelf $id ${shelfIds.joinToString(",")}")
+        var added = emptyList<String>()
+        shelf(id) { shelf ->
+            added = shelfIds - shelf.books.toSet()
+            shelf.copy(books = added + shelf.books)
+        }
+        after("putOnShelf")
+        return added
+    }
+
+    override suspend fun takeOffShelf(id: String, shelfIds: List<String>) {
+        ask("takeOffShelf $id ${shelfIds.joinToString(",")}")
+        mine = mine.map { if (it.id == id) it.copy(books = it.books - shelfIds.toSet()) else it }
+        after("takeOffShelf")
+    }
+
+    override suspend fun orderShelves(ids: List<String>) {
+        ask("orderShelves ${ids.joinToString(",")}")
+        mine = mine.sortedBy { ids.indexOf(it.id) }
+        after("orderShelves")
+    }
+
     override suspend fun goodreadsFile(): ByteArray {
         ask("goodreadsFile")
         return file
