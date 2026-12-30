@@ -3,9 +3,12 @@ package live.bookworms.phone
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Point
 import android.graphics.Rect
 import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -113,6 +116,40 @@ class Phone {
 
     /** Holds it until its menu opens. */
     fun hold(what: BySelector) = trying { still(what).longClick() }
+
+    /**
+     * Holds it until its menu opens, and carries it with the same finger. [to] looks where once it
+     * moves: some of it is only there while something is carried.
+     */
+    fun carry(what: BySelector, to: () -> Point) = trying {
+        val from = still(what).visibleCenter
+        val down = SystemClock.uptimeMillis()
+        fun touch(action: Int, x: Int, y: Int) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            check(instrumentation.uiAutomation.injectInputEvent(event, true)) { "the finger didn't reach the phone" }
+            event.recycle()
+        }
+        fun move(a: Point, b: Point) = repeat(15) {
+            touch(MotionEvent.ACTION_MOVE, a.x + (b.x - a.x) * (it + 1) / 15, a.y + (b.y - a.y) * (it + 1) / 15)
+            SystemClock.sleep(16)
+        }
+        var at = from
+        touch(MotionEvent.ACTION_DOWN, at.x, at.y)
+        try {
+            sees("Share")
+            val up = Point(from.x, from.y - device.displayHeight / 20)
+            move(at, up)
+            at = up
+            doesNotSee(By.text("Share"))
+            val there = to()
+            Log.i("phone", "Carries $what to ${there.x},${there.y}")
+            move(at, there)
+            at = there
+            SystemClock.sleep(300)
+        } finally {
+            touch(MotionEvent.ACTION_UP, at.x, at.y)
+        }
+    }
 
     private fun still(what: BySelector, first: Direction = Direction.DOWN): UiObject2 {
         var found = reaches(what, first)

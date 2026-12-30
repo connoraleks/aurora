@@ -84,10 +84,16 @@ jobs:
         run: node scripts/android-verdict.mjs
 
   # The app on a simulated phone against a local Supabase and website, doing what everybody does with it
-  # (android/phone-test.sh).
+  # (android/phone-test.sh). Two phones share the tests, so nobody waits for one to do them all: what
+  # the first isn't told to do, the second does.
   phone:
     needs: touched
     if: needs.touched.outputs.android == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [class, notClass]
+    name: phone (${{ matrix.half == 'class' && 'first half' || 'second half' }})
     runs-on: ubuntu-latest
     timeout-minutes: 42
     env:
@@ -158,7 +164,8 @@ jobs:
         timeout-minutes: 20
         env:
           SKIP_BUILD: 1
-        run: android/phone-test.sh
+          FIRST_HALF: live.bookworms.phone.BookPathTest,live.bookworms.phone.FindPathTest,live.bookworms.phone.StacksPathTest
+        run: android/phone-test.sh "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.half }}=$FIRST_HALF"
       - name: Say what it did
         if: steps.tests.outcome == 'success' || steps.tests.outcome == 'failure'
         continue-on-error: true
@@ -189,7 +196,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: android-phone
+          name: android-phone-${{ matrix.half }}
           path: |
             phone-logs
             android/phone/build/outputs/connected_android_test_additional_output
