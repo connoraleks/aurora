@@ -85,12 +85,12 @@ fun CoverMark(@DrawableRes icon: Int, modifier: Modifier = Modifier) =
         Icon(painterResource(icon), null, Modifier.size(16.dp), tint = Theme.colors.accentInk)
     }
 
-/** Whether what it stands on is picked, while several are being picked. */
+/** Whether what it stands on is picked, while several are being picked. Of several books it's some of them, too. */
 @Composable
-fun PickMark(picked: Boolean, modifier: Modifier = Modifier) = Box(
-    modifier.size(24.dp).then(if (picked) Modifier.background(Theme.colors.primary, CircleShape) else Modifier.background(Color.Black.copy(alpha = 0.45f), CircleShape).border(1.5.dp, Color.White, CircleShape)),
+fun PickMark(picked: ToggleableState, modifier: Modifier = Modifier) = Box(
+    modifier.size(24.dp).then(if (picked != ToggleableState.Off) Modifier.background(Theme.colors.primary, CircleShape) else Modifier.background(Color.Black.copy(alpha = 0.45f), CircleShape).border(1.5.dp, Color.White, CircleShape)),
     contentAlignment = Alignment.Center,
-) { if (picked) Icon(painterResource(R.drawable.check), null, Modifier.size(16.dp), tint = Theme.colors.primaryInk) }
+) { if (picked != ToggleableState.Off) Icon(painterResource(if (picked == ToggleableState.On) R.drawable.check else R.drawable.minus), null, Modifier.size(16.dp), tint = Theme.colors.primaryInk) }
 
 /** A plus on a cover's corner that adds the book. */
 @Composable
@@ -112,7 +112,7 @@ fun CoverRound(@DrawableRes icon: Int, says: String, onClick: () -> Unit, modifi
 
 /** A cover to tap, and what belongs to it. TalkBack [says] it all at once. [hold]ing it does something else, which a button of its own does too. While several are being picked it's [picked] or not. */
 @Composable
-fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, hold: Hold? = null, picked: Boolean? = null, content: @Composable () -> Unit) {
+fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, hold: Hold? = null, picked: ToggleableState? = null, content: @Composable () -> Unit) {
     val touches = remember { MutableInteractionSource() }
     val pressed by touches.collectIsPressedAsState()
     val focused by touches.collectIsFocusedAsState()
@@ -122,7 +122,7 @@ fun CoverTap(says: String, open: () -> Unit, modifier: Modifier = Modifier, enab
             .clearAndSetSemantics {
                 contentDescription = says
                 role = if (picked == null) Role.Button else Role.Checkbox
-                if (picked != null) toggleableState = ToggleableState(picked)
+                if (picked != null) toggleableState = picked
                 if (enabled) onClick { open(); true } else disabled()
                 if (enabled && hold != null) onLongClick(hold.says) { hold.act(); true }
             },

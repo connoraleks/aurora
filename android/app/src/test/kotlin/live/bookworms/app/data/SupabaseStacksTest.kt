@@ -92,16 +92,16 @@ class SupabaseStacksTest {
         assertEquals(json("""{"stack_id":null}"""), json(asked[0].body))
     }
 
-    @Test fun `a name of yours sticks, none names it after its books again, and one that's gone says so`() = runBlocking {
+    @Test fun `a name of yours sticks, an automatic one follows its books, and one that's gone says so`() = runBlocking {
         val backend = signedIn()
         service.answer("PATCH /rest/v1/book_stacks", """[{"id":"t1"}]""")
         backend.renameStack("t1", "Beach reads")
         assertEquals("eq.t1", one("PATCH /rest/v1/book_stacks").param("id"))
         assertEquals(json("""{"name":"Beach reads","auto_name":false}"""), sent("PATCH /rest/v1/book_stacks"))
-        backend.renameStack("t1", null)
-        assertEquals(json("""{"auto_name":true}"""), json(service.asked("PATCH /rest/v1/book_stacks").last().body))
+        backend.renameStack("t1", "Dune", automatic = true)
+        assertEquals(json("""{"name":"Dune","auto_name":true}"""), json(service.asked("PATCH /rest/v1/book_stacks").last().body))
         service.answer("PATCH /rest/v1/book_stacks", "[]")
-        assertEquals(BackendError.GONE, failure { backend.renameStack("t1", null) }.code)
+        assertEquals(BackendError.GONE, failure { backend.renameStack("t1", "Dune") }.code)
     }
 
     @Test fun `only the stack goes, and its order is yours`() = runBlocking {

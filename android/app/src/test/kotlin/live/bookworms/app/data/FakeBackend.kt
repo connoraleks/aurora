@@ -754,10 +754,10 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         after("unstack")
     }
 
-    override suspend fun renameStack(id: String, name: String?) {
-        ask("renameStack $id $name")
+    override suspend fun renameStack(id: String, name: String, automatic: Boolean) {
+        ask("renameStack $id $name${if (automatic) " by itself" else ""}")
         if (id !in stacks) throw BackendError(404, BackendError.GONE, "No such stack")
-        if (name != null) stacks = stacks + (id to name)
+        stacks = stacks + (id to name)
         after("renameStack")
     }
 

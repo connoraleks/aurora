@@ -42,10 +42,10 @@ internal class SupabaseStacks(private val door: SupabaseDoor, private val websit
         for (part in shelfIds.chunked(IN_AN_ADDRESS)) client.from("user_books").update(buildJsonObject { put("stack_id", JsonNull) }) { filter { isIn("id", part) } }
     }
 
-    override suspend fun renameStack(id: String, name: String?) = door.signedIn {
+    override suspend fun renameStack(id: String, name: String, automatic: Boolean) = door.signedIn {
         val changed = client.from("book_stacks").update(buildJsonObject {
-            if (name != null) put("name", name)
-            put("auto_name", name == null)
+            put("name", name)
+            put("auto_name", automatic)
         }) {
             filter { eq("id", id) }
             select(Columns.raw("id"))

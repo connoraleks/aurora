@@ -117,7 +117,7 @@ class StackStoreTest {
     @Test fun `without a name it's called after its books again`() = opened { store ->
         service.automatic = mapOf("t1" to "Ana Writer")
         assertEquals(Outcome.Saved, store.rename("t1", " "))
-        assertEquals(listOf("renameStack t1 null"), changes())
+        assertEquals(listOf("renameStack t1 Ana Writer by itself"), changes())
         assertEquals("Ana Writer", store.names.value?.get("t1"))
     }
 

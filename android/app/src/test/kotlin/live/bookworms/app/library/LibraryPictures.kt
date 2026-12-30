@@ -114,7 +114,7 @@ class LibraryPictures {
         fillShelves()
         draw("library-shelf", "12 books") {
             shelves("Rainy days (4)")
-            wait(hasText("4 books"))
+            wait(hasContentDescription("Add books"))
         }
     }
 
@@ -138,7 +138,7 @@ class LibraryPictures {
     /** What was picked the last time stands again. */
     private fun left(arrangement: LibraryArrangement, layout: Layout) = runBlocking {
         val shelf = ShelfModel(service, copies, ME) { 0 }
-        LibraryModel(service, shelf, TagStore(service, copies, ME), MutableStateFlow(null), copies, ME).apply {
+        LibraryModel(service, shelf, TagStore(service, copies, ME), MutableStateFlow(null), MutableStateFlow(null), copies, ME).apply {
             arrange(arrangement)
             show(layout)
         }
@@ -219,7 +219,7 @@ class LibraryPictures {
         service.found = { listOf(FoundBook("The Rain in the Orchard", authors = listOf("Theo Vance"), publishedYear = 2019, openLibraryId = "OL1W"), FoundBook("Rain Over Every Roof in the Long City of Small Wet Birds", authors = listOf("P. Q. Abernathy-Featherstone"), publishedYear = 2021, googleBooksId = "g1")) }
         draw("library-shelf-fill", "12 books", ::fillShelves) {
             shelves("Rainy days (4)")
-            wait(hasText("4 books"))
+            wait(hasContentDescription("Add books"))
             onNode(hasContentDescription("Add books")).performClick()
             wait(hasText("Add to Rainy days"))
             onNode(hasSetTextAction()).performTextInput("rain")

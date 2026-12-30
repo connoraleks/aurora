@@ -14,8 +14,8 @@ interface StacksBackend {
     /** A stack left with one book comes apart. */
     suspend fun unstack(shelfIds: List<String>)
 
-    /** Without a [name] the website names it after its books again. */
-    suspend fun renameStack(id: String, name: String?)
+    /** An [automatic] name follows the stack's books: the website keeps it up to date. */
+    suspend fun renameStack(id: String, name: String, automatic: Boolean = false)
 
     /** Its books stay in your library. */
     suspend fun removeStack(id: String)

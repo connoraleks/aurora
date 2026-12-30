@@ -1,5 +1,6 @@
 package live.bookworms.app.library
 
+import androidx.compose.ui.state.ToggleableState
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.Arrangement
@@ -9,6 +10,7 @@ import live.bookworms.rules.Bookcase
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.LibraryArrangement
 import live.bookworms.rules.MissingBook
+import live.bookworms.rules.OnShelf
 import live.bookworms.rules.OrderOffer
 import live.bookworms.rules.OwnShelf
 import live.bookworms.rules.OwnShelves
@@ -16,6 +18,9 @@ import live.bookworms.rules.Series
 import live.bookworms.rules.ShelfBook
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.ShelfSection
+import live.bookworms.rules.StackRef
+import live.bookworms.rules.StackedShelf
+import live.bookworms.rules.Stacks
 import live.bookworms.rules.TagCount
 import live.bookworms.rules.TagIndex
 import live.bookworms.rules.Words
@@ -23,19 +28,46 @@ import live.bookworms.rules.Words
 /** How the books on a shelf show. */
 enum class Layout(val key: String, val label: String) { Covers("covers", "Covers"), List("list", "List") }
 
-/** A book on its shelf. [place] is its number in its series there, "#2.5". */
-data class Standing(val row: ShelfRow, val place: String? = null)
+/** A book on its shelf. [place] is its number in its series there, "#2.5", and [year] when it was read, in a stack that reaches over several. */
+data class Standing(val row: ShelfRow, val place: String? = null, val year: String? = null)
+
+/** Books stacked under one name, on a shelf. [rows] are in the stack's order. */
+data class StackView(val ref: StackRef, val name: String, val rows: List<ShelfRow>, /** "2024–26", when they were read over more than one year. */ val years: String?) {
+    /** Its id, when it's one you made. */
+    val own: String? get() = (ref as? StackRef.Own)?.id
+
+    val ids: Set<String> get() = rows.mapTo(LinkedHashSet()) { it.id }
+
+    /** All, some or none of them, of what's [picked]. */
+    fun picked(picked: Set<String>): ToggleableState = rows.count { it.id in picked }.let { if (it == 0) ToggleableState.Off else if (it == rows.size) ToggleableState.On else ToggleableState.Indeterminate }
+
+    /** "3 books, read 2024–26". */
+    val says: String get() = Words.counted(rows.size, "book") + years?.let { ", read $it" }.orEmpty()
+}
+
+/** What stands in one place on a shelf. */
+sealed interface Placed {
+    data class One(val standing: Standing) : Placed
+    data class Stacked(val stack: StackView) : Placed
+}
+
+/** Where the books of this shelf went that are in a stack on another one, and how to get there. */
+data class ElsewhereLine(val ref: StackRef, val words: String)
 
 data class SectionView(
     val key: String,
     val title: String,
     /** "12 books". */
     val count: String,
+    /** Also those inside a stack, or in one on another shelf. */
     val books: List<Standing>,
     /** How far you are in the series this shelf is, in place of the count. */
     val summary: String? = null,
     val missing: List<MissingBook> = emptyList(),
     val folded: Boolean = false,
+    /** What stands there: books, and stacks of them. */
+    val on: List<Placed> = books.map(Placed::One),
+    val elsewhere: List<ElsewhereLine> = emptyList(),
 )
 
 /** One of your own shelves, to open, and how many of your books are on it. */
@@ -111,6 +143,8 @@ internal data class Asked(
     /** The open one. */
     val shelf: String? = null,
     val shelfOrder: ShelfOrder = ShelfOrder.Mine,
+    /** Your stacks' names, by their ids. */
+    val stacks: Map<String, String> = emptyMap(),
 )
 
 /** Lays a library out. It keeps what depends on your books alone, so typing in the search box doesn't work it out again. */
@@ -146,8 +180,15 @@ internal class Layouter {
             shown.isEmpty() -> emptyList()
             else -> listOf(ShelfSection("shelf-${open.id}", open.name, OwnShelves.sorted(shown, asked.shelfOrder).map { it.id }))
         }
+        // Your own stacks stand in your whole library alone, and a series' also among its comics or its books.
+        val names = if (narrowed || open != null) emptyMap() else asked.stacks
+        val bySeries = asked.arrangement.stackSeries && !searching && open == null
+        val stacked = if (names.isEmpty() && !bySeries) null else Stacks.layout(sections, library.books, names, bySeries)
         return LibraryView(
-            sections = sections.map { section(it, library, thing, folded = folds && it.key in asked.folded) },
+            sections = sections.mapIndexed { i, it ->
+                val section = section(it, library, thing, folded = folds && it.key in asked.folded)
+                stacked?.get(i)?.let { there -> section.stacked(there, library, asked.kind) { key -> sections.find { it.key == key }?.title } } ?: section
+            },
             query = query,
             status = asked.status,
             kind = asked.kind,
@@ -176,6 +217,19 @@ internal class Layouter {
             seen[section.key] = before + 1
             if (before == 0) section else section.copy(key = "${section.key} ${before + 1}")
         }
+    }
+
+    private fun SectionView.stacked(there: StackedShelf, library: Library, kind: BookKind?, titleOf: (key: String) -> String?): SectionView {
+        val standing = books.associateBy { it.row.id }
+        return copy(
+            on = there.on.map { on ->
+                when (on) {
+                    is OnShelf.Book -> Placed.One(standing.getValue(on.id))
+                    is OnShelf.Stack -> Placed.Stacked(StackView(on.ref, on.name, on.ids.map(library.byId::getValue), Stacks.years(on.ids.map(library.bookById::getValue))))
+                }
+            },
+            elsewhere = there.elsewhere.map { ElsewhereLine(it.ref, Stacks.elsewhere(it.name, it.count, there.on.isEmpty(), titleOf(it.home), kind)) },
+        )
     }
 
     private fun section(section: ShelfSection, library: Library, thing: String, folded: Boolean) = SectionView(

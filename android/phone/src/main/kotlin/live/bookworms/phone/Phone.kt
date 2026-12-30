@@ -106,7 +106,14 @@ class Phone {
      * Once it stands still and nothing lies over it: the keyboard moves things as it comes and goes,
      * and what's under it can be found all the same, but a tap there is a tap on the keyboard.
      */
-    fun tap(what: BySelector) = trying {
+    fun tap(what: BySelector) = trying { still(what).click() }
+
+    fun tap(words: String) = tap(button(words))
+
+    /** Holds it until its menu opens. */
+    fun hold(what: BySelector) = trying { still(what).longClick() }
+
+    private fun still(what: BySelector): UiObject2 {
         var found = reaches(what)
         var covered = false
         until({ if (covered) "$what stayed under the keyboard" else "$what never stood still" }) {
@@ -118,10 +125,8 @@ class Phone {
             found.visibleBounds == before && !covered
         }
         Log.i("phone", "Taps $what at ${found.visibleBounds.toShortString()}")
-        found.click()
+        return found
     }
-
-    fun tap(words: String) = tap(button(words))
 
     /** Types into the box with this name. */
     fun fill(name: String, words: String) {

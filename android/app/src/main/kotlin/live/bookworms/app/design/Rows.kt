@@ -274,9 +274,9 @@ fun SwitchRow(label: String, note: String?, on: Boolean, change: (Boolean) -> Un
  * One thing a menu offers. [apart] draws a line over it, and [under] is what it and those after it
  * are about. Of several where one is on, each says whether it's the [picked] one, and one that's
  * switched by itself whether it's [on]. A [note] stands small under it. With [more] it opens a list
- * of its own in the menu's place, with a way back.
+ * of its own in the menu's place, with a way back. One that isn't [enabled] says in its note why.
  */
-class Choice(val label: String, @param:DrawableRes val icon: Int? = null, val danger: Boolean = false, val apart: Boolean = false, val under: String? = null, val picked: Boolean? = null, val on: Boolean? = null, val note: String? = null, val more: (() -> List<Choice>)? = null, val pick: () -> Unit = {})
+class Choice(val label: String, @param:DrawableRes val icon: Int? = null, val danger: Boolean = false, val apart: Boolean = false, val under: String? = null, val picked: Boolean? = null, val on: Boolean? = null, val note: String? = null, val more: (() -> List<Choice>)? = null, val enabled: Boolean = true, val pick: () -> Unit = {})
 
 /** The menu that opens from what it stands in a Box with. It closes before the pick is carried out. */
 @Composable
@@ -295,7 +295,7 @@ fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard
             RowDivider(Modifier.padding(vertical = 4.dp))
         }
         for (choice in opened?.invoke() ?: choices) {
-            val ink = if (choice.danger) Theme.colors.danger else Theme.colors.ink
+            val ink = if (!choice.enabled) Theme.colors.inkMuted else if (choice.danger) Theme.colors.danger else Theme.colors.ink
             if (choice.apart) RowDivider(Modifier.padding(vertical = 4.dp))
             if (choice.under != null) Text(choice.under, Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 4.dp).semantics { heading() }, color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
             DropdownMenuItem(
@@ -324,6 +324,7 @@ fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard
                         role = Role.Checkbox
                     }
                 },
+                enabled = choice.enabled,
                 leadingIcon = when {
                     choice.icon != null -> ({ TextIcon(choice.icon, 22.dp, ink) })
                     choice.picked == true || choice.on == true -> ({ TextIcon(R.drawable.check, 22.dp, Theme.colors.accent) })

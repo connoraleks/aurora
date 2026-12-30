@@ -105,6 +105,10 @@ object Arrangement {
         }
     }
 
+    /** All you have of one series, whatever you did with it, in reading order. Null without any. */
+    fun ofSeries(key: String, library: List<ShelfBook>, missing: Map<String, List<MissingBook>> = emptyMap()): ShelfSection? =
+        SeriesShelves.of(library.filter { Bookcase.knows(it.status) }, missing).first.find { it.note.key == key }?.let { section("series-$key", it.name, it.books).copy(series = it.note) }
+
     private fun isRead(book: ShelfBook) = book.status == "finished"
 
     private fun section(key: String, title: String, books: List<ShelfBook>) = ShelfSection(key, title, books.map { it.id })

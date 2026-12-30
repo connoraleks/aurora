@@ -33,7 +33,7 @@ class StackStore(
     private val actions: BookActions,
     private val copies: SavedCopies,
     private val userId: String,
-    private val notes: Notes,
+    internal val notes: Notes,
 ) : ViewModel() {
     private val now = MutableStateFlow<Map<String, String>?>(null)
 
@@ -186,7 +186,7 @@ class StackStore(
         draw()
         return change(what, emptyList()) {
             try {
-                backend.renameStack(stackId, typed)
+                backend.renameStack(stackId, shown.second, automatic = typed == null)
             } catch (e: BackendError) {
                 if (!e.isUnsure || typed == null || !ask() || saved?.get(stackId) != typed) throw e
             } finally {
@@ -262,7 +262,7 @@ class StackStore(
         private const val COPY = "stacks"
 
         /** What the database takes. */
-        private const val LONGEST = 60
+        const val LONGEST = 60
         private val all = MapSerializer(String.serializer(), String.serializer())
     }
 }

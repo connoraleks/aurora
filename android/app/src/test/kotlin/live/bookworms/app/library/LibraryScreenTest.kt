@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
@@ -84,10 +85,10 @@ class LibraryScreenTest {
         val tags = TagStore(service, copies, ME)
         val notes = Notes()
         val mine = MyShelves(service, model.books, { model.refresh() }, copies, ME, notes)
-        library = LibraryModel(service, model, tags, mine.all, copies, ME)
+        library = LibraryModel(service, model, tags, mine.all, MutableStateFlow(null), copies, ME)
         page.setContent {
             LaunchedEffect(Unit) { tags.load() }
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, library, mine, Adding(service, model, BookActions(service, model, notes)), discovering, { discovering = it }, finds::add, { imports++ }, checks, toTop.intValue, { _, _, _ -> }, { list, head -> LongPage(null, list = list) { item("head") { head() }; item("rows") { Text("Books for you") } } }, opened::add) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, library, mine, Adding(service, model, BookActions(service, model, notes)), discovering, { discovering = it }, finds::add, { imports++ }, checks, toTop.intValue, { _, _, _ -> }, { list, head -> LongPage(null, list = list) { item("head") { head() }; item("rows") { Text("Books for you") } } }, { _, _ -> }, opened::add) } }
         }
     }
 

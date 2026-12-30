@@ -37,6 +37,8 @@ class LibraryModel(
     private val shelf: ShelfModel,
     private val tags: TagStore,
     private val mine: StateFlow<List<MyShelf>?>,
+    /** Your stacks' names. */
+    private val stacks: StateFlow<Map<String, String>?>,
     private val copies: SavedCopies,
     private val userId: String,
     private val aside: CoroutineContext = Dispatchers.Default,
@@ -75,6 +77,7 @@ class LibraryModel(
                 }
             }
             launch { shelf.books.collect { rows -> asked.update { it.copy(rows = rows) } } }
+            launch { stacks.collect { names -> asked.update { it.copy(stacks = names.orEmpty()) } } }
             launch { tags.index.collect { index -> asked.update { it.copy(tags = index) } } }
             launch {
                 mine.collect { shelves ->
@@ -141,6 +144,7 @@ class LibraryModel(
 
     fun arrange(arrangement: LibraryArrangement) = keep { it.copy(arrangement = arrangement.normalized) }
     fun group(by: GroupBy) = keep { it.copy(arrangement = it.arrangement.copy(by = by).normalized) }
+    fun stackSeries(on: Boolean) = keep { it.copy(arrangement = it.arrangement.copy(stackSeries = on)) }
     fun sort(order: InsideOrder) = keep { it.copy(arrangement = it.arrangement.copy(order = order).normalized) }
 
     /** How the books stand on whichever shelf of your own is open. */
@@ -160,7 +164,7 @@ class LibraryModel(
     // Picking several
 
     fun select() = picked { it.orEmpty() }
-    fun pick(id: String) = picked { all -> all?.let { if (id in it) it - id else it + id } }
+    fun pick(ids: Set<String>) = picked { all -> all?.let { if (it.containsAll(ids)) it - ids else it + ids } }
 
     /** All that show, or none of them when all are picked. */
     fun pickAll() {

@@ -28,7 +28,8 @@ data class Fan(val scale: Double, val shift: Double, val tilt: Double)
  * books are.
  */
 object Stacks {
-    const val MOST_COVERS = 4
+    /** How many of its covers a stack shows. */
+    const val MOST_COVERS = 3
 
     /** Shelves of a status or a year. Only there do your own stacks stand, for they hold books of one status. */
     fun standOn(section: String): Boolean = section == "finished" || section.startsWith("finished-") || section in setOf("reading", "want_to_read", "did_not_finish")

@@ -1,6 +1,7 @@
-// Makes five readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes six readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
-// chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, and one has no books yet. Prints what the tests are told, as Gradle properties.
+// chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
+// stacks, and one has no books yet. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -67,21 +68,26 @@ await addCopies(booked.id, theirs, {
   "Salt Road": { status: "reading", format: "audiobook", total_seconds: 45_000, started_on: "2026-12-02" },
 });
 
-const shelving = await signUp("Shelving Reader");
 // Rows added together have the same columns.
 const inSeries = (series_position) => ({ series_name: series_position && "The Harbor Years", series_position, series_count: series_position && 2 });
-await addCopies(shelving.id, await addBooks(shelving.id, [
-  { title: "Harbor Storm", authors: ["Ida Moss"], page_count: 340, ...inSeries(2) },
-  { title: "Harbor Lights", authors: ["Ida Moss"], page_count: 300, ...inSeries(1) },
-  { title: "Salt Road", authors: ["Ines Duarte"], page_count: 280, ...inSeries(null) },
-  { title: "Winter Post", authors: ["Tomas Reyes"], page_count: 210, ...inSeries(null) },
-]), {
-  // A series is put together from the books that were read.
-  "Harbor Storm": { status: "finished", progress_percent: 100, started_on: "2026-10-01", finished_on: "2026-10-12" },
-  "Harbor Lights": { status: "finished", progress_percent: 100, started_on: "2026-09-02", finished_on: "2026-09-20" },
-  "Salt Road": { status: "want_to_read" },
-  "Winter Post": { status: "finished", progress_percent: 100, rating: 8, started_on: "2026-11-01", finished_on: "2026-11-09" },
-});
+/** Somebody with a series, which is put together from the books that were read, and two others. */
+async function signUpWithSeries(name) {
+  const who = await signUp(name);
+  await addCopies(who.id, await addBooks(who.id, [
+    { title: "Harbor Storm", authors: ["Ida Moss"], page_count: 340, ...inSeries(2) },
+    { title: "Harbor Lights", authors: ["Ida Moss"], page_count: 300, ...inSeries(1) },
+    { title: "Salt Road", authors: ["Ines Duarte"], page_count: 280, ...inSeries(null) },
+    { title: "Winter Post", authors: ["Tomas Reyes"], page_count: 210, ...inSeries(null) },
+  ]), {
+    "Harbor Storm": { status: "finished", progress_percent: 100, started_on: "2026-10-01", finished_on: "2026-10-12" },
+    "Harbor Lights": { status: "finished", progress_percent: 100, started_on: "2026-09-02", finished_on: "2026-09-20" },
+    "Salt Road": { status: "want_to_read" },
+    "Winter Post": { status: "finished", progress_percent: 100, rating: 8, started_on: "2026-11-01", finished_on: "2026-11-09" },
+  });
+  return who;
+}
+const shelving = await signUpWithSeries("Shelving Reader");
+const stacking = await signUpWithSeries("Stacking Reader");
 
 const arranging = await signUp("Arranging Reader");
 await addCopies(arranging.id, await addBooks(arranging.id, [
@@ -101,6 +107,7 @@ const args = {
   bookedEmail: booked.email, bookedPassword: booked.password, bookedUserId: booked.id,
   shelvingEmail: shelving.email, shelvingPassword: shelving.password, shelvingUserId: shelving.id,
   arrangingEmail: arranging.email, arrangingPassword: arranging.password, arrangingUserId: arranging.id,
+  stackingEmail: stacking.email, stackingPassword: stacking.password, stackingUserId: stacking.id,
   findingEmail: finding.email, findingPassword: finding.password, findingUserId: finding.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));
