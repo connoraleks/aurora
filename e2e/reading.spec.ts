@@ -118,6 +118,9 @@ test("a book finished by mistake goes back to where you were", async ({ reader }
 
 test("a move that can't be saved says so", async ({ reader }) => {
   const { page } = await reader("Robin Tester");
+  // No stamp for the first book: it draws the page again a moment later, and when a redraw can't be
+  // fetched Next loads the whole page, which offline is the browser's own "no internet" page.
+  await page.route("**/rpc/sync_achievements", (route) => route.fulfill({ json: [] }));
   await addToLibrary(page, "The Lantern Keeper");
   await expect(placeInBook(page, 0)).toBeVisible();
 

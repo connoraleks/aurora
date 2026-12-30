@@ -1,0 +1,14 @@
+{"from": "src/domain/chapters.ts", "cases": [
+  {"in":["Introduction","Stoner","I","II","III"],"out":["Introduction","Stoner","Chapter I","Chapter II","Chapter III"]},
+  {"in":["Prologue","1921","One","​Two","1934","TWENTY-ONE","twenty two"],"out":["Prologue","1921","Chapter One","Chapter Two","1934","Chapter Twenty-One","Chapter Twenty Two"]},
+  {"in":["01","2.","- 3 -","(4)","10%","1000"],"out":["Chapter 1","Chapter 2","Chapter 3","Chapter 4","10%","1000"]},
+  {"in":["i","ii","Vi","Liv","IIII","XC"],"out":["Chapter I","Chapter II","Vi","Liv","IIII","Chapter XC"]},
+  {"in":["I","Chapter 1","Chapter 2","II"],"out":["I","Chapter 1","Chapter 2","II"]},
+  {"in":["Chapter 1","One","Two","Three"],"out":["Chapter 1","One","Two","Three"]},
+  {"in":["Ten","Emmett","Nine","Duchess"],"out":["Ten","Emmett","Nine","Duchess"]},
+  {"in":["I","1. The Storm","2. The Calm","II"],"out":["I","1. The Storm","2. The Calm","II"]},
+  {"in":["I","1","2","II","3"],"out":["I","Chapter 1","Chapter 2","II","Chapter 3"]},
+  {"in":["A","B","C","I"],"out":["A","B","C","I"]},
+  {"in":["","—"],"out":["","—"]},
+  {"in":[],"out":[]}
+]}

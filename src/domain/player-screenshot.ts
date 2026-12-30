@@ -7,7 +7,7 @@
  * the reader confirms before saving. Mirrored in the iPhone app's ios/Shared/PlayerScreenshot.swift.
  */
 
-import { chapterKey, type Chapter } from "./chapters";
+import { chapterKey, chapterName, type Chapter } from "./chapters";
 
 export interface PlayerReading {
   chapterTitle: string | null;
@@ -155,11 +155,12 @@ export function readPlayerText(text: string, chapters: Chapter[] = []): PlayerRe
   if (chapters.length) {
     const byKey = new Map<string, Chapter>();
     for (const c of chapters) if (!byKey.has(chapterKey(c.title))) byKey.set(chapterKey(c.title), c);
+    const titled = (name: string) => chapters.find((c) => c.title.toLowerCase() === name.toLowerCase());
     const known = (piece: string, whole: boolean): Chapter | undefined => {
       // A bare number ("50") is usually the status bar's battery or a time, never trusted.
       if (/^[\d:%]+$/.test(piece)) return undefined;
       // Part of a row has to hold a word: a lone "II" there is the pause button, not a chapter.
-      const exact = whole || /\p{L}{4}/u.test(piece) ? chapters.find((c) => c.title.toLowerCase() === piece.toLowerCase()) : undefined;
+      const exact = whole || /\p{L}{4}/u.test(piece) ? titled(piece) ?? titled(chapterName(piece)) : undefined;
       const text = chapterText(piece);
       return exact ?? (text ? byKey.get(chapterKey(text)) : undefined);
     };

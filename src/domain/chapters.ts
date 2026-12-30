@@ -101,6 +101,58 @@ export function chapterKey(title: string): string {
   return t;
 }
 
+/** What may stand around a chapter's number: "1.", "(IV)", "- 3 -". */
+const AROUND_NUMBER = /^[\s\u200b\ufeff.:()[\]*•#\-–—]+|[\s\u200b\ufeff.:()[\]*•#\-–—]+$/g;
+const ROMAN_NUMERAL = /^(?=.)c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$/;
+
+type NumberStyle = "digits" | "roman" | "words";
+
+/**
+ * A title that is only a number: "12", "IV.", "Twenty-one". Not a year ("1921"), and not a
+ * name that happens to be spelled like a numeral ("Vi", "Liv").
+ */
+function onlyNumber(title: string): { style: NumberStyle; value: number; text: string } | null {
+  const t = title.replace(AROUND_NUMBER, "");
+  if (/^[0-9]{1,3}$/.test(t)) return { style: "digits", value: Number(t), text: String(Number(t)) };
+  const lower = t.toLowerCase();
+  if ((t === lower || t === t.toUpperCase()) && ROMAN_NUMERAL.test(lower)) {
+    return { style: "roman", value: romanToNumber(lower)!, text: t.toUpperCase() };
+  }
+  const value = wordsToNumber(lower);
+  if (value == null) return null;
+  return { style: "words", value, text: lower.replace(/(^|[\s-])([a-z])/g, (_, before: string, letter: string) => before + letter.toUpperCase()) };
+}
+
+/** A chapter's name on its own: "I" is "Chapter I", anything that isn't only a number stays. */
+export function chapterName(title: string): string {
+  const number = onlyNumber(title);
+  return number ? `Chapter ${number.text}` : title;
+}
+
+/**
+ * The names of a book's chapters as readers see them. Many books call their chapters only "I"
+ * or "12", which says nothing away from the page, so those become "Chapter I". The whole list
+ * decides, because a bare number isn't always a chapter:
+ *  - beside "Chapter 1", "Chapter 2" it is a part, or a section inside a chapter;
+ *  - with two kinds of bare numbers, or "1. The Storm" beside "I", the commoner kind is the
+ *    chapters and the other the parts;
+ *  - lettered sections (A, B, C) make "I" and "C" letters;
+ *  - numbers that count down (The Lincoln Highway's days, Ten to One) aren't chapter numbers.
+ */
+export function chapterNames(titles: string[]): string[] {
+  const numbers = titles.map(onlyNumber);
+  const others = titles.filter((_, i) => !numbers[i]).map((t) => t.trim());
+  if (others.some((t) => /^(?:chapter|chap|ch)\b/i.test(t) && chapterKey(t).startsWith("ch:"))) return titles;
+  const isLettered = others.some((t) => /^[a-z]$/i.test(t));
+  const { style, values } = (["digits", "words", "roman"] as const)
+    .map((style) => ({ style, values: numbers.flatMap((n) => (n?.style === style ? [n.value] : [])) }))
+    .reduce((most, next) => (next.values.length > most.values.length ? next : most));
+  if (values.length === 0 || values[0] > values[values.length - 1]) return titles;
+  if (style === "roman" && isLettered) return titles;
+  if (others.filter((t) => chapterKey(t).startsWith("ch:")).length >= values.length) return titles;
+  return titles.map((t, i) => (numbers[i]?.style === style ? `Chapter ${numbers[i].text}` : t));
+}
+
 /**
  * Pair text chapters with audio chapters by key, keeping order (a match is only taken if it
  * comes after the previous one). Returns, for each text chapter, the index of its audio
@@ -121,13 +173,20 @@ function matchChapters(text: TextChapter[], audio: AudioChapter[]): number[] {
   });
 }
 
+function named<T extends { title: string }>(chapters: T[]): T[] {
+  const names = chapterNames(chapters.map((c) => c.title));
+  return chapters.map((c, i) => ({ ...c, title: names[i] }));
+}
+
 /**
  * The list readers pick from. The text list wins when there is one (it is what page readers
  * see), with audio positions attached where titles match. Without a text list, the audio list
- * stands in, placed by time.
+ * stands in, placed by time. Titles come out as chapterNames gives them, so nothing that shows
+ * a chapter from this list has to think of it.
  */
 export function mergeChapters(lists: ChapterLists): Chapter[] {
-  const { text, audio, audioSeconds } = lists;
+  const { audioSeconds } = lists;
+  const [text, audio] = [named(lists.text), named(lists.audio)];
   const audioEnd = (j: number) => (j + 1 < audio.length ? audio[j + 1].startSeconds : audioSeconds);
 
   if (text.length > 0) {

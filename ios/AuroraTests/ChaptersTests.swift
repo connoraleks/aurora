@@ -177,9 +177,48 @@ final class ChaptersTests: XCTestCase {
         XCTAssertNil(PlayerScreenshot.read("nothing left").bookLeft)
     }
 
+    func testNamesAChapterThatIsOnlyANumber() {
+        for (title, name) in ["I": "Chapter I", "IV.": "Chapter IV", "xii": "Chapter XII", "12": "Chapter 12", "01": "Chapter 1",
+                              "Six": "Chapter Six", "TWENTY-ONE": "Chapter Twenty-One", "\u{200B}Two": "Chapter Two"] {
+            XCTAssertEqual(Chapters.name(title), name)
+        }
+        for title in ["Prologue", "Chapter 1", "1. The Storm", "1921", "Vi", "Liv", "MIX", "IIII", "10%", "Part I", "", "—"] {
+            XCTAssertEqual(Chapters.name(title), title)
+        }
+        // Stoner, whose card on Home said only "I".
+        XCTAssertEqual(Chapters.names(["Introduction", "Stoner", "I", "II"]), ["Introduction", "Stoner", "Chapter I", "Chapter II"])
+        XCTAssertEqual(Chapters.names(["Prologue", "1921", "One", "Two"]), ["Prologue", "1921", "Chapter One", "Chapter Two"])
+        XCTAssertEqual(Chapters.names(["I", "1", "2", "II", "3"]), ["I", "Chapter 1", "Chapter 2", "II", "Chapter 3"])
+    }
+
+    func testAPartOrASectionIsNotAChapter() {
+        for titles in [
+            ["I", "Chapter 1", "Chapter 2", "II"], // The 5th Wave
+            ["Chapter 1", "One", "Two", "Three"], // Billy Summers
+            ["Ten", "Emmett", "Nine", "Duchess"], // The Lincoln Highway
+            ["I", "1. The Storm", "2. The Calm", "II"],
+            ["A", "B", "C", "I"], ["", "—"], [],
+        ] {
+            XCTAssertEqual(Chapters.names(titles), titles)
+        }
+    }
+
+    func testBareNumbersLineUpWithTheAudiobook() {
+        let stoner = Chapters.merge(.init(
+            text: ["Introduction", "I", "II"].enumerated().map { .init(title: $1, startPercent: Double($0) * 30) },
+            audio: ["Opening Credits", "Chapter 1", "Chapter 2"].enumerated().map { .init(title: $1, startSeconds: $0 * 100) },
+            audioSeconds: 300
+        ))
+        XCTAssertEqual(stoner.map(\.title), ["Introduction", "Chapter I", "Chapter II"])
+        XCTAssertEqual(stoner.map(\.audioStart), [nil, 100, 200])
+        XCTAssertEqual(AudioMarks.named([AudioMark(title: "1", start: 0), AudioMark(title: "2", start: 60)]).map(\.title), ["Chapter 1", "Chapter 2"])
+    }
+
     func testAPauseButtonIsNotAChapter() {
         let bare = Chapters.merge(.init(text: ["I", "II", "30"].enumerated().map { .init(title: $1, startPercent: Double($0) * 30) }))
         XCTAssertNil(PlayerScreenshot.read("K\t30\tII\t30", chapters: bare).chapterIndex)
+        // A line of its own is the chapter, as Audible shows one called only "II".
+        XCTAssertEqual(PlayerScreenshot.read("II\n02:29\t6h 5s left\t- 11:34", chapters: bare).chapterTitle, "Chapter II")
     }
 
     func testDurations() {
