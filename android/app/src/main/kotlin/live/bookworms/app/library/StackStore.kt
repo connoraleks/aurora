@@ -15,6 +15,7 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.Dragging
 import live.bookworms.rules.ShelfBook
 import live.bookworms.rules.Stacks
 import live.bookworms.rules.Words
@@ -144,6 +145,13 @@ class StackStore(
             ordered(stackId, shelfIds)
             shelf.changed(shelfIds.toSet(), placed)
         }
+    }
+
+    /** Just before or after another of the stack's books, or at its end without one. */
+    suspend fun place(stackId: String, moved: String, target: String?, after: Boolean): Outcome {
+        val order = books(stackId).map { it.id }
+        val next = Dragging.beside(order, moved, target ?: order.lastOrNull { it != moved } ?: return Outcome.Saved, after || target == null)
+        return if (next == order) Outcome.Saved else arrange(stackId, next)
     }
 
     private suspend fun ordered(id: String, ids: List<String>) = asked({ ids.withIndex().all { (i, it) -> shelf.saved(it)?.stackPlace == i + 1 } }) { backend.orderStack(id, ids) }

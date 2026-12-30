@@ -3,6 +3,7 @@ package live.bookworms.app.library
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -22,6 +24,7 @@ import live.bookworms.app.design.picture
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
+import live.bookworms.app.shell.StackKey
 import live.bookworms.app.shell.Tab
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,8 +45,10 @@ class DragPictures {
     private val copies = copiesHere()
     private var inList = false
 
-    private fun draw(name: String, layout: Layout = Layout.Covers, carried: String = "Paper Boats", to: ComposeUiTest.() -> Offset) {
-        inList = layout == Layout.List
+    private fun places(open: StackKey? = null) = Places().apply { if (open == null) select(Tab.Library) else open(open) }
+
+    private fun draw(name: String, layout: Layout = Layout.Covers, carried: String = "Paper Boats", open: StackKey? = null, to: ComposeUiTest.() -> Offset) {
+        inList = layout == Layout.List && open == null
         runBlocking {
             val shelf = ShelfModel(service, copies, ME) { 0 }
             LibraryModel(service, shelf, TagStore(service, copies, ME), MutableStateFlow(null), MutableStateFlow(null), copies, ME).show(layout)
@@ -60,7 +65,7 @@ class DragPictures {
             val there = to()
             page.performTouchInput { moveTo(there) }
             waitForIdle()
-        }) { MainScreen(service, copies, Account(ME, "sam@example.com"), remember { Places().apply { select(Tab.Library) } }) {} }
+        }) { MainScreen(service, copies, Account(ME, "sam@example.com"), remember { places(open) }) {} }
     }
 
     private fun book(title: String) = if (inList) hasText(title) and hasClickAction() else hasContentDescription(title, substring = true) and hasClickAction()
@@ -71,5 +76,17 @@ class DragPictures {
     @Test fun `onto a book`() = draw("drag-stack", carried = "A Map of Rain") { at(book("The Quiet Tide")).share(0.5f, 0.45f) }
     @Test fun `to another section`() = draw("drag-section", carried = "The Quiet Tide") { at(book("Hollow Pines")).center }
     @Test fun `onto a shelf`() = draw("drag-shelf", carried = "The Quiet Tide") { at(hasText("Loaned out")).center }
+    @Test fun `out of a stack`() {
+        service.books = service.books.mapIndexed { i, book -> if (book.status == "want_to_read") book.copy(stackId = "t1", stackPlace = i) else book }
+        service.stacks = mapOf("t1" to "By the sea")
+        draw("drag-out", carried = "Violet Hour", open = StackKey("t1")) { at(hasText("Take out of the stack")).center }
+    }
+
+    @Test fun `without dragging`() = picture("move-in-order", until = book("Paper Boats"), then = {
+        onNode(book("Paper Boats")).performSemanticsAction(SemanticsActions.OnLongClick)
+        waitForIdle()
+        onNode(hasText("Move in My order…")).performSemanticsAction(SemanticsActions.OnClick)
+    }) { MainScreen(service, copies, Account(ME, "sam@example.com"), remember { places() }) {} }
+
     @Test fun `beside a book in a list`() = draw("drag-list", Layout.List, "Hollow Pines") { at(book("The Lantern Keeper")).share(0.5f, 0.1f) }
 }

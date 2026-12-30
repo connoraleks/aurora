@@ -20,7 +20,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -136,13 +138,19 @@ internal fun LongPage(
     }
 }
 
-/** And for a long page of covers. */
+/** And for a long page of covers, with a [frame] around them. */
 @Composable
-internal fun GridPage(back: () -> Unit, title: String, width: Dp = 900.dp, again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, content: LazyGridScope.() -> Unit) = Frame(back, again, end) {
+internal fun GridPage(
+    back: () -> Unit, title: String, width: Dp = 900.dp, again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null,
+    frame: @Composable (LazyGridState, @Composable () -> Unit) -> Unit = { _, page -> page() }, content: LazyGridScope.() -> Unit,
+) = Frame(back, again, end) {
+    val grid = rememberLazyGridState()
     Middle(width, 4.dp) { across, around ->
-        LazyVerticalGrid(GridCells.Fixed(coverColumns(across)), Modifier.fillMaxSize(), contentPadding = around, horizontalArrangement = Arrangement.spacedBy(coverGap(across))) {
-            line("title") { PageName(title) }
-            content()
+        frame(grid) {
+            LazyVerticalGrid(GridCells.Fixed(coverColumns(across)), Modifier.fillMaxSize(), grid, contentPadding = around, horizontalArrangement = Arrangement.spacedBy(coverGap(across))) {
+                line("title") { PageName(title) }
+                content()
+            }
         }
     }
 }

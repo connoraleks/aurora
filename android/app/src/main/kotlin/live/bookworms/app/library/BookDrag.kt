@@ -65,6 +65,9 @@ internal class BookDrag {
     /** The bar over the page that also takes a book. */
     var bar: LayoutCoordinates? = null
 
+    /** "Take out of the stack", under the page. */
+    var foot: LayoutCoordinates? = null
+
     /** The page between what floats over its top and its bottom. */
     var clear = Rect.Zero
     var inList = false
@@ -101,6 +104,7 @@ internal class BookDrag {
     }
 
     fun barBounds(): Rect? = bar?.let(::bounds)
+    fun footBounds(): Rect? = foot?.let(::bounds)
 
     private fun bounds(of: LayoutCoordinates): Rect? = page?.takeIf { it.isAttached && of.isAttached }?.localBoundingBoxOf(of, clipBounds = false)
     private fun Place.bounds(): Rect? = laidOut?.let(::bounds)
@@ -112,6 +116,7 @@ internal class BookDrag {
                 return decide(row, spot, 0.0, 0.0)?.let { Over(spot, it, null) }
             }
         }
+        if (footBounds()?.contains(at) == true) return decide(row, Spot.Out, 0.0, 0.0)?.let { Over(Spot.Out, it, null) }
         if (at.y < clear.top || at.y >= clear.bottom) return null
         val place = places.find { it.spot is Spot.On && it.bounds()?.contains(at) == true }
         val placed = (place?.spot as? Spot.On)?.placed

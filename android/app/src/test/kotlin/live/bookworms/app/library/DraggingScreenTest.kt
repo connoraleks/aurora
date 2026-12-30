@@ -12,12 +12,15 @@ import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
@@ -31,6 +34,8 @@ import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.BookKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
+import live.bookworms.app.shell.SeriesStackKey
+import live.bookworms.app.shell.StackKey
 import live.bookworms.app.shell.Tab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -337,5 +342,154 @@ class DraggingScreenTest {
         start()
         carry("Emma") { bounds(book("Circe")).at(0.1f, 0.4f) }
         until { changes("orderLibrary") == listOf("orderLibrary Emma,Circe,Dune") }
+    }
+
+    // An open shelf, and a stack
+
+    private fun cozy() {
+        service.mine = listOf(MyShelf("s1", "Cozy", null, listOf("Circe", "Dune", "Emma")))
+        start()
+        tap(hasContentDescription("Shelf"))
+        tap(hasText("Cozy (3)"))
+        there(hasText("Add books"))
+    }
+
+    @Test fun `on an open shelf it keeps your order for that shelf`() {
+        cozy()
+        carry("Emma") { bounds(book("Circe")).at(0.5f, 0.4f).minus(Offset(10f, 0f)) }
+        until { changes("orderBooks") == listOf("orderBooks s1 Emma,Circe,Dune") }
+        assertEquals(emptyList<String>(), changes("orderLibrary") + changes("stackBooks"))
+    }
+
+    private fun stack() {
+        service.books = listOf("Circe", "Dune", "Emma").mapIndexed { i, title -> row(title, "want_to_read").copy(stackId = "t1", stackPlace = i + 1) } + row("Hild", "want_to_read")
+        service.stacks = mapOf("t1" to "Myths")
+        places.open(StackKey("t1"))
+        start()
+        there(hasText("Drag a cover onto another to rearrange the stack, or down to “Take out of the stack” to take it out."))
+    }
+
+    @Test fun `a stack's books are put in order on its page`() {
+        stack()
+        carry("Emma") { bounds(book("Circe")).at(0.1f, 0.4f) }
+        until { changes("orderStack") == listOf("orderStack t1 Emma,Circe,Dune") }
+        carry("Emma") { bounds(book("Dune")).at(0.6f, 0.4f) }
+        until { changes("orderStack").last() == "orderStack t1 Circe,Dune,Emma" }
+        assertEquals(emptyList<String>(), changes("orderLibrary") + changes("stackBooks"))
+    }
+
+    @Test fun `and taken out at the bottom of it`() {
+        stack()
+        val out = hasText("Take out of the stack")
+        page.onNode(out).assertDoesNotExist()
+        carry("Dune") { move(bounds(book("Dune")).center + Offset(0f, 60f)); bounds(out).center }
+        note("Taken out of the stack")
+        gone(out)
+        assertEquals(listOf("unstack Dune"), changes("unstack"))
+    }
+
+    @Test fun `a series that stacks by itself has its own order`() {
+        service.books = listOf("Dune", "Dune Messiah").mapIndexed { i, title -> row(title, "want_to_read").run { copy(book = book.copy(seriesName = "Dune", seriesPosition = i + 1.0)) } }
+        places.open(SeriesStackKey("dune"))
+        start("Dune Messiah")
+        page.onNode(hasText("Drag a cover", substring = true)).assertDoesNotExist()
+        carry("Dune Messiah") { bounds(book("Dune by")).at(0.1f, 0.4f) }
+        assertEquals(emptyList<String>(), changes("order"))
+    }
+
+    // Without dragging
+
+    private fun menu(title: String) {
+        there(book(title))
+        page.onNode(book(title)).performSemanticsAction(SemanticsActions.OnLongClick)
+        there(hasText("Share"))
+    }
+
+    private val inMyOrder = hasText("Move in My order…")
+
+    @Test fun `the menu asks which book it should come before`() {
+        service.books += listOf("Maus", "Nox").map { row(it, "want_to_read").copy(libraryPlace = 9, stackId = "t1") }
+        service.stacks = mapOf("t1" to "Myths")
+        start()
+        menu("Emma")
+        tap(inMyOrder)
+        there(hasText("Move “Emma”"))
+        there(hasText("Pick the one it should come before."))
+        page.onNode(inSheet("Myths")).assertExists()
+        assertTrue("where it is now", page.onAllNodes(inSheet("Myths") and hasText("It's here now")).fetchSemanticsNodes().isNotEmpty())
+        tap(inSheet("Circe"))
+        gone(hasText("Move “Emma”"))
+        until { changes("orderLibrary") == listOf("orderLibrary Emma,Circe,Dune,Maus,Nox") }
+        menu("Circe")
+        tap(inMyOrder)
+        tap(inSheet("At the end"))
+        until { changes("orderLibrary").last() == "orderLibrary Emma,Dune,Maus,Nox,Circe" }
+    }
+
+    private fun inSheet(title: String) = hasText(title) and hasClickAction() and !hasSetTextAction() and hasAnyAncestor(isDialog())
+
+    @Test fun `when it doesn't save the sheet says so and stays`() {
+        service.before = { if (it.startsWith("orderLibrary")) throw BackendError(500, "", "") }
+        start()
+        menu("Emma")
+        tap(inMyOrder)
+        tap(inSheet("Circe"))
+        there(hasText("That didn't save. Try again.") and hasAnyAncestor(isDialog()))
+        there(hasText("Move “Emma”"))
+        service.before = {}
+        tap(inSheet("Circe"))
+        gone(hasText("Move “Emma”"))
+        until { service.books.single { it.id == "Emma" }.libraryPlace == 1 }
+    }
+
+    @Test fun `it isn't offered where books don't stand in your order, or for the only one`() {
+        start()
+        menu("Piranesi")
+        page.onNode(inMyOrder).assertDoesNotExist()
+        page.onNode(hasText("Share")).performSemanticsAction(SemanticsActions.OnClick)
+        tap(hasContentDescription("Filter and view"))
+        tap(hasText("Title"))
+        tap(hasClickAction() and (hasContentDescription("Close") or hasText("Close")))
+        gone(hasText("Show as"))
+        menu("Circe")
+        page.onNode(inMyOrder).assertDoesNotExist()
+    }
+
+    @Test fun `the options say how, while books can be moved`() {
+        start()
+        val how = hasText("Hold a book and drag it to its place, or pick “Move in My order…” in its menu.")
+        tap(hasContentDescription("Filter and view"))
+        there(how)
+        tap(hasText("Title"))
+        gone(how)
+        there(hasText("Sort by"))
+    }
+
+    @Test fun `on an open shelf too`() {
+        cozy()
+        menu("Emma")
+        tap(inMyOrder)
+        tap(inSheet("Dune"))
+        until { changes("orderBooks") == listOf("orderBooks s1 Circe,Emma,Dune") }
+    }
+
+    @Test fun `in a stack the menu puts it in the stack's order`() {
+        stack()
+        menu("Emma")
+        tap(hasText("Move in the stack…"))
+        tap(inSheet("Circe"))
+        until { changes("orderStack") == listOf("orderStack t1 Emma,Circe,Dune") }
+    }
+
+    @Test fun `a long shelf can be searched`() {
+        service.books += List(80) { row("Later $it", "want_to_read").copy(libraryPlace = 10 + it) }
+        start()
+        menu("Circe")
+        tap(inMyOrder)
+        there(hasText("Type a title or an author to find the others."))
+        page.onNode(hasSetTextAction()).performTextInput("Later 77")
+        gone(inSheet("Dune"))
+        tap(inSheet("Later 77"))
+        until { changes("orderLibrary").singleOrNull()?.contains("Later 76,Circe,Later 77") == true }
     }
 }

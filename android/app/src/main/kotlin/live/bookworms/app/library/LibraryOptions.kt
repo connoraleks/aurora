@@ -75,6 +75,7 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, close: () -> 
                 } else {
                     Group("Sort by", beside) { for (order in orders) PickChip(order.label, order == now.arrangement.order, { model.sort(order) }) }
                 }
+                if (now.sections.any { now.arranges(it) && it.on.size > 1 }) Hint("Hold a book and drag it to its place, or pick “Move in My order…” in its menu.")
                 if (shelf == null || now.picked == null) RowDivider()
                 if (shelf == null) SwitchRow("Stack series", "Each series shows as one stack", now.arrangement.stackSeries, model::stackSeries)
                 if (now.picked == null) {

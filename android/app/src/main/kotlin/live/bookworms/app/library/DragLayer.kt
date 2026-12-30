@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,9 +55,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
+import live.bookworms.app.R
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.OnCard
+import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.floating
 import live.bookworms.app.shell.LocalPageRoom
@@ -64,6 +67,7 @@ import live.bookworms.app.shell.LocalPageRoom
 /** How to say what a carried book would do, and what does it. */
 internal class Carrying(
     val inList: Boolean, /** Your shelves, which come to the top while a book is carried. */ val shelves: List<ShelfCount>,
+    /** They're in a stack, which they can leave. */ val inStack: Boolean = false,
     val decide: (ShelfRow, Spot, x: Double, y: Double) -> Drop?, val let: (Drop, ShelfRow) -> Unit,
 )
 
@@ -91,13 +95,13 @@ internal fun DragArea(grid: LazyGridState, carrying: Carrying?, content: @Compos
     ) {
         CompositionLocalProvider(LocalBookDrag provides drag) {
             content()
-            drag.carried?.let { Carried(drag, it, grid, carrying?.shelves.orEmpty()) }
+            drag.carried?.let { Carried(drag, it, grid, carrying?.shelves.orEmpty(), carrying?.inStack == true) }
         }
     }
 }
 
 @Composable
-private fun BoxScope.Carried(drag: BookDrag, row: ShelfRow, grid: LazyGridState, shelves: List<ShelfCount>) {
+private fun BoxScope.Carried(drag: BookDrag, row: ShelfRow, grid: LazyGridState, shelves: List<ShelfCount>, inStack: Boolean) {
     val names = rememberScrollState()
     val density = LocalDensity.current
     val touch = LocalHapticFeedback.current
@@ -107,10 +111,11 @@ private fun BoxScope.Carried(drag: BookDrag, row: ShelfRow, grid: LazyGridState,
     LaunchedEffect(drag) { snapshotFlow { drag.over?.drop }.collect { if (it != null) touch.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) } }
     val accent = Theme.colors.accent
     if (shelves.isNotEmpty()) ShelfNames(drag, shelves, names)
+    if (inStack) WayOut(drag)
     Box(
         Modifier.offset {
-            // Above the finger, but below it where it would hide the shelf's name.
-            val up = if (drag.barBounds()?.contains(drag.at) == true) -28.dp.toPx() else Cover.toPx() * 1.1f
+            // Around the finger, but never over the words it's on.
+            val up = if (drag.barBounds()?.contains(drag.at) == true) -28.dp.toPx() else if (drag.over?.drop == Drop.Out) Cover.toPx() * 1.5f + 36.dp.toPx() else Cover.toPx() * 1.1f
             IntOffset((drag.at.x - Cover.toPx() / 2).roundToInt(), (drag.at.y - up).roundToInt())
         }.width(Cover).alpha(0.9f).clearAndSetSemantics {},
     ) { BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl) }
@@ -134,7 +139,9 @@ private fun BookDrag.paceDown(edge: Float): Float {
     val bar = barBounds()
     if (bar?.contains(at) == true) return 0f
     val top = maxOf(clear.top, bar?.bottom ?: 0f) + edge
-    val bottom = clear.bottom - edge
+    val foot = footBounds()
+    if (foot?.contains(at) == true) return 0f
+    val bottom = minOf(clear.bottom, foot?.top ?: clear.bottom) - edge
     return when {
         at.y > bottom -> ((at.y - bottom) / edge).coerceIn(0.1f, 1f) * FASTEST * edge
         at.y < top -> -((top - at.y) / edge).coerceIn(0.1f, 1f) * FASTEST * edge
@@ -188,6 +195,24 @@ private fun BoxScope.ShelfNames(drag: BookDrag, shelves: List<ShelfCount>, scrol
                 contentAlignment = Alignment.Center,
             ) { Text(shelf.name, color = if (on) Theme.colors.primaryInk else Theme.colors.ink, maxLines = 1, style = Theme.body.copy(fontWeight = FontWeight.Medium)) }
         }
+    }
+}
+
+/** A place along the bottom to let a stack's book go. */
+@Composable
+private fun BoxScope.WayOut(drag: BookDrag) = OnCard {
+    val room = LocalPageRoom.current
+    val direction = LocalLayoutDirection.current
+    val on = drag.over?.drop == Drop.Out
+    val shape = RoundedCornerShape(32.dp)
+    Row(
+        Modifier.align(Alignment.BottomCenter).padding(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction), bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 420.dp).fillMaxWidth()
+            .floating(shape).clip(shape).onPlaced { drag.foot = it }.then(if (on) Modifier.background(Theme.colors.primary) else Modifier).heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val ink = if (on) Theme.colors.primaryInk else Theme.colors.ink
+        TextIcon(R.drawable.unstack, 22.dp, ink)
+        Text("Take out of the stack", color = ink, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 

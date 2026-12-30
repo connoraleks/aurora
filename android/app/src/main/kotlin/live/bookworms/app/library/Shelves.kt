@@ -46,8 +46,10 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.R
+import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.Chevron
+import live.bookworms.app.design.Choice
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.PickMark
 import live.bookworms.app.design.ProgressLine
@@ -64,7 +66,10 @@ import live.bookworms.rules.StackRef
 import live.bookworms.rules.Words
 
 /** Where a tap on a shelf leads. */
-internal class ShelfDoors(val open: (bookId: String) -> Unit, val stack: (StackRef) -> Unit = {}, /** One while you're picking. */ val pick: (shelfIds: Set<String>) -> Unit = {}, val fold: (key: String) -> Unit = {})
+internal class ShelfDoors(
+    val open: (bookId: String) -> Unit, val stack: (StackRef) -> Unit = {}, /** One while you're picking. */ val pick: (shelfIds: Set<String>) -> Unit = {}, val fold: (key: String) -> Unit = {},
+    /** What puts a book somewhere else on this shelf, where that can be done. */ val place: (SectionView, ShelfRow) -> Choice? = { _, _ -> null },
+)
 
 /** Every shelf with its books, as covers or as a list. Only what's on the screen is laid out. */
 internal fun LazyGridScope.shelves(now: LibraryView, moves: CatalogMoves, doors: ShelfDoors) =
@@ -85,7 +90,7 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
             Layout.Covers -> {
                 items(shelf.on, key, contentType = { if (it is Placed.One) "book" else "stack" }) {
                     when (it) {
-                        is Placed.One -> Tile(it.standing, picked?.contains(it.standing.row.id), Modifier.spot(Spot.On(shelf, it), isCover = true)) { tap(it.standing) }
+                        is Placed.One -> Tile(it.standing, picked?.contains(it.standing.row.id), Modifier.spot(Spot.On(shelf, it), isCover = true), doors.place(shelf, it.standing.row)) { tap(it.standing) }
                         is Placed.Stacked -> StackTile(it.stack, picked?.let(it.stack::picked), Modifier.spot(Spot.On(shelf, it), isCover = true)) { enter(it.stack) }
                     }
                 }
@@ -96,7 +101,7 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
                 itemsIndexed(shelf.on, { _, it -> key(it) }, { _, _ -> GridItemSpan(maxLineSpan) }, { _, it -> if (it is Placed.One) "row" else "stack row" }) { i, it ->
                     ListPart(i == 0, i == last) {
                         when (it) {
-                            is Placed.One -> Line(it.standing, picked?.contains(it.standing.row.id), Modifier.spot(Spot.On(shelf, it))) { tap(it.standing) }
+                            is Placed.One -> Line(it.standing, picked?.contains(it.standing.row.id), Modifier.spot(Spot.On(shelf, it)), doors.place(shelf, it.standing.row)) { tap(it.standing) }
                             is Placed.Stacked -> StackLine(it.stack, picked?.let(it.stack::picked), Modifier.spot(Spot.On(shelf, it))) { enter(it.stack) }
                         }
                     }
@@ -162,10 +167,10 @@ private val Standing.note: String get() = listOfNotNull(place, year).joinToStrin
 
 /** A book on its shelf: its cover, and under it how far you are or your stars. */
 @Composable
-private fun Tile(standing: Standing, picked: Boolean?, modifier: Modifier, tap: () -> Unit) {
+private fun Tile(standing: Standing, picked: Boolean?, modifier: Modifier, place: Choice?, tap: () -> Unit) {
     val row = standing.row
     val second = standing.second()
-    CoverButton(row, listOfNotNull(row.named, standing.place?.let { "book ${it.drop(1)}" }, standing.year?.let { "read in $it" }, second.says).joinToString(), tap, modifier, picked = picked) {
+    CoverButton(row, listOfNotNull(row.named, standing.place?.let { "book ${it.drop(1)}" }, standing.year?.let { "read in $it" }, second.says).joinToString(), tap, modifier, picked = picked, place = place) {
         // Both don't fit beside what else stands under a book.
         if (standing.year != null) Text(standing.note, Modifier.padding(top = 6.dp), color = Theme.colors.inkMuted, style = Theme.footnote)
         Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(top = if (standing.year == null) 6.dp else 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -190,7 +195,7 @@ private fun ListPart(first: Boolean, last: Boolean, content: @Composable () -> U
 
 /** A book as a line of a list. */
 @Composable
-private fun Line(standing: Standing, picked: Boolean?, modifier: Modifier, tap: () -> Unit) = Held(standing.row.takeIf { picked == null }, modifier) { hold ->
+private fun Line(standing: Standing, picked: Boolean?, modifier: Modifier, place: Choice?, tap: () -> Unit) = Held(standing.row.takeIf { picked == null }, modifier, place) { hold ->
     val row = standing.row
     val large = Theme.largeText
     Row(
@@ -217,7 +222,7 @@ private fun Line(standing: Standing, picked: Boolean?, modifier: Modifier, tap: 
                 row.status == "finished" && day != null -> Text("Finished ${Days.text(day, "MMM d, yyyy")}", color = Theme.colors.inkMuted, style = Theme.footnote)
             }
         }
-        if (picked == null) MoreButton(row) else PickMark(ToggleableState(picked))
+        if (picked == null) MoreButton(row, place = place) else PickMark(ToggleableState(picked))
     }
 }
 

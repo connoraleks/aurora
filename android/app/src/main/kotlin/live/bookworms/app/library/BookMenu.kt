@@ -63,9 +63,10 @@ private data class Asking(val what: Asks, val id: String, /** To start from. */ 
 class BookMenu internal constructor(
     private val log: (ShelfRow) -> Unit, private val finishToday: (ShelfRow) -> Unit, private val finishEarlier: (ShelfRow, day: String?) -> Unit,
     private val move: (ShelfRow, status: String) -> Unit, private val share: (ShelfRow) -> Unit, private val takeOut: (ShelfRow) -> Unit,
-    internal val shelves: ShelfMoves, private val stacks: StackMoves, private val does: (suspend () -> Outcome) -> Unit,
+    internal val shelves: ShelfMoves, private val stacks: StackMoves, /** Does it, and says when it didn't save. */ internal val does: (suspend () -> Outcome) -> Unit,
 ) {
-    fun choices(row: ShelfRow): List<Choice> = buildList {
+    /** With one that puts it in [place] among the books it stands with. */
+    fun choices(row: ShelfRow, place: Choice? = null): List<Choice> = buildList {
         if (row.status == "finished") {
             add(Choice("Change finish date…", R.drawable.calendar) { finishEarlier(row, null) })
         } else {
@@ -77,6 +78,7 @@ class BookMenu internal constructor(
             // When you read it is asked first.
             add(if (status == "finished") Choice("Read…", apart = apart, under = MOVE.takeIf { apart }) { finishEarlier(row, null) } else Choice(Bookcase.title(status), apart = apart, under = MOVE.takeIf { apart }) { move(row, status) })
         }
+        place?.let(::add)
         shelves.choice(row)?.let(::add)
         leaveStack(row)?.let(::add)
         add(Choice("Share", R.drawable.share, apart = true) { share(row) })
@@ -85,9 +87,6 @@ class BookMenu internal constructor(
 
     /** Asks when it was finished, starting from [day]. */
     internal fun finishOn(row: ShelfRow, day: String) = finishEarlier(row, day)
-
-    /** Does what letting a carried book go does, and says when it didn't save. */
-    internal fun letGo(drops: Drops, drop: Drop, row: ShelfRow) = does { drops.run(drop, row, ::finishOn) }
 
     /** Out of the stack it's in, when it is in one. */
     internal fun leaveStack(row: ShelfRow): Choice? = stacks.leave(row)
@@ -200,7 +199,7 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: B
 
 /** Gives [content] what holding it does, when the book is yours. */
 @Composable
-internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Held(row, { choices(it) }, modifier, content)
+internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, place: Choice? = null, content: @Composable (Hold?) -> Unit) = Held(row, { choices(it, place) }, modifier, content)
 
 /** The same for a stack of yours. */
 @Composable
@@ -219,7 +218,7 @@ private fun <T> Held(what: T?, choices: BookMenu.(T) -> List<Choice>, modifier: 
 
 /** The same menu for who doesn't know about holding. */
 @Composable
-internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier) = MoreButton("More options for ${row.book.title}", modifier) { choices(row) }
+internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier, place: Choice? = null) = MoreButton("More options for ${row.book.title}", modifier) { choices(row, place) }
 
 @Composable
 internal fun MoreButton(says: String, modifier: Modifier = Modifier, choices: BookMenu.() -> List<Choice>) {

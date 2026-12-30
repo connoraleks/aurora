@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
+import live.bookworms.app.R
+import live.bookworms.app.design.Choice
 import live.bookworms.app.design.CoverShape
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.Hint
@@ -83,6 +85,7 @@ fun LibraryScreen(
     val words by library.words.collectAsStateWithLifecycle()
     var options by rememberSaveable { mutableStateOf(false) }
     var task by rememberSaveable { mutableStateOf<ShelfTask?>(null) }
+    var placing by rememberSaveable { mutableStateOf<Placing?>(null) }
     BackHandler(view?.shelf != null) { library.openShelf(null) }
     BackHandler(words != null, library::closeSearch)
     BackHandler(picking, library::done)
@@ -132,7 +135,9 @@ fun LibraryScreen(
                         now.shelf?.let { shelf -> line("about") { Box(Modifier.padding(top = 10.dp, bottom = 10.dp)) { shelf.description?.let { Hint(it) } } } }
                         if (now.sections.isEmpty() && (now.narrowed || now.shelf != null)) line("nothing") { NothingMatches(now, find) }
                         now.genreNote?.let { words -> line("genres") { Hint(words, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) } }
-                        shelves(now, moves, ShelfDoors(open, { stack(it, now.kind) }, library::pick, library::fold))
+                        shelves(now, moves, ShelfDoors(open, { stack(it, now.kind) }, library::pick, library::fold) { section, row ->
+                            if (drops != null && section.on.size > 1 && now.arranges(section)) Choice("Move in My order…", R.drawable.sort) { placing = Placing(section.key, row.id) } else null
+                        })
                         if (now.shelf != null && !now.narrowed && !picking) {
                             line("fill") { Box(Modifier.padding(top = 20.dp), contentAlignment = Alignment.Center) { PillButton("Add books", { filling = now.shelf.id }, kind = PillKind.Secondary) } }
                         }
@@ -145,6 +150,16 @@ fun LibraryScreen(
     val now = view
     if (options && now != null) LibraryOptions(now, library) { options = false }
     if (now != null) ShelfTasks(task, now, library, mine) { task = null }
+    placing?.let { (key, id) ->
+        val section = now?.sections?.find { it.key == key && now.arranges(it) }
+        val row = section?.books?.find { it.row.id == id }?.row
+        if (row != null && drops != null) {
+            PlaceSheet(row, section, mine.notes, { drops.put(key, id, it) }) { placing = null }
+        } else if (now != null) {
+            // It isn't there anymore.
+            LaunchedEffect(Unit) { placing = null }
+        }
+    }
     if (shelf != null && filling == shelf.id) fill(shelf.id, { problem = it }) { filling = null }
     problem?.let { Problem(it) { problem = null } }
 }
@@ -157,7 +172,7 @@ private fun carrying(shelf: ShelfModel, view: LibraryView?, drops: Drops?): Carr
     return Carrying(
         view.layout == Layout.List, view.shelves.filter { it.id != view.shelf?.id },
         decide = { row, spot, x, y -> shelf.row(row.id)?.let { view.drop(it, spot, x, y, LocalDate.now().toString()) } },
-        let = { drop, row -> menu.letGo(drops, drop, row) },
+        let = { drop, row -> menu.does { drops.run(drop, row, menu::finishOn) } },
     )
 }
 

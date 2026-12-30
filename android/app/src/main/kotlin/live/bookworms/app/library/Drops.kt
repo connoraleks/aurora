@@ -92,6 +92,13 @@ private fun LibraryView.goesBack(section: SectionView, target: String, after: Bo
     return Drop.Back(section, target, after, offer.why, offer.button, offer.arrangement, offer.places)
 }
 
+/** The same on a stack's own page, where they only change places or leave. */
+internal fun stackDrop(section: SectionView, carried: ShelfRow, spot: Spot, x: Double, y: Double, inList: Boolean): Drop? {
+    if (spot == Spot.Out) return Drop.Out
+    val target = ((spot as? Spot.On)?.placed as? Placed.One)?.standing?.row?.takeIf { it.id != carried.id } ?: return null
+    return Drop.Beside(section, target.id, after = Dragging.landing(x, y, inList, canStack = false) == Landing.After)
+}
+
 /** Does it. The books may have changed since it was picked up, so what's sent is made from how they stand when it's let go. */
 class Drops internal constructor(private val library: LibraryModel, private val shelf: ShelfModel, private val mine: MyShelves, private val stacks: StackStore, private val actions: BookActions) : ViewModel() {
     private val notes get() = actions.notes
@@ -121,6 +128,13 @@ class Drops internal constructor(private val library: LibraryModel, private val 
         // It went somewhere else meanwhile.
         if (with.isEmpty() || stacks.refuses(all) != null) return Outcome.Saved
         return stacks.stack(all)
+    }
+
+    /** Before another of its section, or at its end. */
+    internal suspend fun put(section: String, moved: String, before: String?): Outcome {
+        val view = library.view.value ?: return Outcome.Saved
+        val target = before ?: view.sections.find { it.key == section }?.books?.lastOrNull { it.row.id != moved }?.row?.id ?: return Outcome.Saved
+        return place(view, section, moved, target, after = before == null) ?: Outcome.Saved
     }
 
     /** Null when the book or the one it goes beside isn't there anymore, or stands there already. */
