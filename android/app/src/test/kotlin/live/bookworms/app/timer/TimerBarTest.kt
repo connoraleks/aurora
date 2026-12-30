@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import java.io.File
 import java.time.Instant
+import kotlinx.coroutines.delay
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
@@ -76,6 +77,8 @@ class TimerBarTest {
     private fun isThere(name: String) = until { page.onAllNodes(hasContentDescription(name)).fetchSemanticsNodes().isNotEmpty() }
     private fun isGone(name: String) = until { page.onAllNodes(hasContentDescription(name)).fetchSemanticsNodes().isEmpty() }
 
+    private fun minutes(read: String) = until { page.onAllNodes(hasSetTextAction() and hasText(read)).fetchSemanticsNodes().isNotEmpty() }
+
     // The sheet is known by its ✕: "Log progress" is a button on Home as well.
     @Test fun `without a timer there's no bar`() {
         show()
@@ -105,12 +108,14 @@ class TimerBarTest {
     }
 
     @Test fun `stop and log pauses it, and saving ends it`() {
+        // The timer may be known before your books are.
+        service.before = { if (it == "library") delay(500) }
         time()
         show()
         isThere("Stop and log")
         named("Stop and log").performClick()
-        isThere("Cancel")
         until { service.timer?.pausedAt != null }
+        minutes("25")
         page.onNode(hasSetTextAction() and hasText("25")).performScrollTo().assertIsDisplayed()
         page.onNodeWithText("Saving ends the timer. Change the time if you stepped away.").assertExists()
         page.onNode(hasSetTextAction() and hasText("Page you're on")).performScrollTo().performTextInput("136")
@@ -139,8 +144,7 @@ class TimerBarTest {
         named("Stop and log").performClick()
         isThere("Cancel")
         turns.emulateSavedInstanceStateRestore()
-        isThere("Cancel")
-        page.onNode(hasSetTextAction() and hasText("25")).assertExists()
+        minutes("25")
     }
 
     @Test fun `a book this phone doesn't know yet`() {
@@ -199,7 +203,7 @@ class TimerBarTest {
         places.open(BookKey("book-c1"))
         show()
         appears("Page you're on") { button("Log progress").performClick() }
-        page.onNode(hasSetTextAction() and hasText("25")).assertExists()
+        minutes("25")
         page.onNode(hasSetTextAction() and hasText("Page you're on")).performScrollTo().performTextInput("136")
         button("Save").performClick()
         until { service.timer == null }
