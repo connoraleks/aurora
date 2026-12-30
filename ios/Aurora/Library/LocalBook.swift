@@ -23,7 +23,15 @@ struct LocalBook: Codable, Identifiable, Hashable {
     var lastLocatorJSON: String?
     /// 0–100, by characters read.
     var percent: Double = 0
-    var chapter: String?
+    /// Setting it, even to the same chapter, forgets what was left of it: whoever moves the place
+    /// says again how much is left, or nothing does.
+    var chapter: String? {
+        didSet { (chapterPagesLeft, chapterSecondsLeft) = (nil, nil) }
+    }
+    /// What was left of the chapter when the place was saved, for Home: pages in the book reader
+    /// (at the text size it was read in), listening time at your speed in the audiobook player.
+    var chapterPagesLeft: Int?
+    var chapterSecondsLeft: TimeInterval?
 
     /// The Aurora shelf entry this file reads for. Nil until linked.
     var shelfEntryId: UUID?

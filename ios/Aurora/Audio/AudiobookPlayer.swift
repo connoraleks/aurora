@@ -660,12 +660,15 @@ final class AudiobookPlayer {
         lastSaved = Date()
         let seconds = placeSeconds
         let percent = placePercent
-        let chapter = AudioMarks.index(at: seconds, in: chapters).map { chapters[$0].title }
+        let at = AudioMarks.index(at: seconds, in: chapters)
+        let chapter = at.map { chapters[$0].title }
+        let left = at.map { max(0, AudioMarks.range(of: $0, in: chapters, total: duration).upperBound - seconds) / max(0.1, speed) }
         library?.update(bookId) {
             $0.audio?.position = seconds
             $0.audio?.lastPlayedAt = Date()
             $0.percent = percent
             $0.chapter = chapter
+            $0.chapterSecondsLeft = left
         }
     }
 

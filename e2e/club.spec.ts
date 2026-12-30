@@ -433,8 +433,20 @@ test("a club that never meets sets a day to finish the book by", async ({ reader
   await expect(sage.getByRole("button", { name: /Finish The Lantern Keeper/ })).toHaveCount(0);
   await expect(sage.getByText("Next meeting")).toHaveCount(0);
   await addToLibrary(sage, "The Lantern Keeper");
+  const mine = sage.url();
   await sage.goto("/goals");
   await expect(sage.getByText(`For Early Birds, ${day}`)).toBeVisible();
+
+  // Once both are in the book, Home's card for it has the two of them and the date, and opens the club.
+  await sage.goto(mine);
+  await logPage(sage, 96, 30);
+  await addToLibrary(robin, "The Lantern Keeper");
+  await logPage(robin, 192, 60);
+  await sage.goto("/home");
+  const onTheCard = sage.getByRole("region", { name: "Continue reading" }).getByRole("link", { name: `Your club finishes by ${short}` });
+  await expect(onTheCard).toHaveAccessibleName(/Robin Tester ?, 60%.*Sage Tester ?, 30%/);
+  await onTheCard.click();
+  await expect(sage.getByRole("heading", { level: 1, name: "Early Birds" })).toBeVisible();
 
   // The Books page says when the club started the book, and the date can go again.
   await robin.goto(`${club}/books`);

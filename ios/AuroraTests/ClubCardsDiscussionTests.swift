@@ -70,6 +70,54 @@ final class ClubCardsDiscussionTests: XCTestCase {
         XCTAssertEqual(cards[1].openRound?.nominations, 3)
     }
 
+    // MARK: The club on the card of the book you're reading (same cases as club-cards.test.ts)
+
+    func testTheClubOnTheBookCard() {
+        let stoner = UUID(), dune = UUID()
+        func club(on book: UUID? = nil, clubBookId: UUID? = UUID(), readers: Int = 2, meets: String? = nil) -> ClubCard {
+            ClubCard(clubId: UUID(), clubBookId: clubBookId, bookId: book ?? stoner, bookTitle: nil, bookAuthors: nil, coverUrl: nil,
+                     myPercent: 2, averagePercent: 20, readers: readers, newComments: 0,
+                     meetingId: meets == nil ? nil : UUID(), meetingTitle: nil, meetingStartsAt: meets,
+                     roundId: nil, roundStatus: nil, nominations: 0)
+        }
+        XCTAssertNil(ClubCardCopy.reading(stoner, in: []))
+        XCTAssertNil(ClubCardCopy.reading(stoner, in: [club(on: dune), club(clubBookId: nil)]))
+        let small = club()
+        XCTAssertEqual(ClubCardCopy.reading(stoner, in: [club(on: dune), small])?.clubId, small.clubId)
+
+        let soon = club(meets: "2027-01-10T19:00:00+00:00")
+        let later = club(readers: 9, meets: "2027-01-20T19:00:00+00:00")
+        let big = club(readers: 5)
+        XCTAssertEqual(ClubCardCopy.reading(stoner, in: [big, later, soon])?.clubId, soon.clubId)
+        XCTAssertEqual(ClubCardCopy.reading(stoner, in: [small, big])?.clubId, big.clubId)
+    }
+
+    func testTheBookCardsClubLine() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        func line(_ meeting: Date?, _ finishBy: String?) -> String {
+            ClubCardCopy.bookCardLine(clubName: "The Night Readers", meeting: meeting, finishBy: finishBy, today: "2026-12-30", zone: zone)
+        }
+        // 1 AM in London on the 11th is still the 10th in New York.
+        let meeting = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-01-11T01:00:00Z"))
+        XCTAssertEqual(line(meeting, "2027-01-16"), "Your club meets Sun, Jan 10")
+        XCTAssertEqual(line(nil, "2027-01-16"), "Your club finishes by Jan 16")
+        XCTAssertEqual(line(nil, "2026-12-30"), "Your club finishes by Dec 30")
+        XCTAssertEqual(line(nil, "2026-12-29"), "With The Night Readers")
+        XCTAssertEqual(line(nil, nil), "With The Night Readers")
+    }
+
+    /// The card's own percent moves you at once; somebody who finished stays at the end.
+    func testYourPlaceOnTheBookCardIsTheCardsOwn() {
+        func club(_ status: String) -> BookCardClub {
+            BookCardClub(clubId: UUID(), clubBookId: UUID(), bookId: UUID(), line: "", race: [
+                RaceRow(userId: me, progressPercent: 10, status: status, weekAgoPercent: 0),
+                RaceRow(userId: ana, progressPercent: 30, status: "reading", weekAgoPercent: 0),
+            ], me: me)
+        }
+        XCTAssertEqual(club("reading").rows(myPercent: 42).map(\.progressPercent), [42, 30])
+        XCTAssertEqual(club("finished").rows(myPercent: 42).map(\.progressPercent), [10, 30])
+    }
+
     // MARK: The menu behind a card
 
     private func card(clubBookId: UUID? = nil, bookId: UUID? = nil, meetingId: UUID? = nil, roundStatus: String? = nil) -> ClubCard {
