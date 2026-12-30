@@ -57,6 +57,23 @@ class SharePictureTest : OnPicture() {
         assertEquals("https://bookworms.live/books/b1", sent()!!.getStringExtra(Intent.EXTRA_TEXT))
     }
 
+    @Test fun `a passage too long for a square says so, and isn't asked for`() {
+        val long = Moment.Quote("a tide ".repeat(130).trim(), "Piranesi", null, null, "b1")
+        show(long)
+        there(hasText("That's too long for a square card", substring = true))
+        gone(button("Share"))
+        gone(button("Try again"))
+        assertEquals(emptyList<String>(), pictures)
+        tap("Tall (stories)")
+        ready()
+        gone(hasText("That's too long", substring = true))
+        assertEquals(1, pictures.size)
+        tap("Square")
+        there(hasText("That's too long for a square card", substring = true))
+        gone(button("Share"))
+        gone(picture(long.alt))
+    }
+
     @Test @Config(fontScale = 2f, qualifiers = "w320dp-h700dp-xhdpi")
     fun `at the largest text everything can still be tapped`() {
         show(bookmark)

@@ -13,10 +13,12 @@ import live.bookworms.app.design.TitledCard
 import live.bookworms.app.library.LocalBookMenu
 import live.bookworms.rules.FinishPlans
 
-/** Everything else about your copy, a row each. */
+/** Everything else about your copy, a row each. Its [quotes] come first. */
 @Composable
-internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, finishBy: () -> Unit, tags: TagMoves?, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
+internal fun MoreCard(state: BookState, copy: ShelfRow, quotes: @Composable () -> Unit, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, finishBy: () -> Unit, tags: TagMoves?, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
     Column {
+        RowDivider()
+        quotes()
         RowDivider()
         ActionRow(R.drawable.list, "Chapters", "Pages and audio", onClick = openChapters)
         RowDivider()
@@ -58,5 +60,14 @@ internal fun MoreCard(state: BookState, copy: ShelfRow, setPrivate: (Boolean) ->
             }
         }
         ReadingLog(state.log, copy.startedOn, state.today, deleteLog)
+    }
+}
+
+/** For a book that isn't in your library. */
+@Composable
+internal fun MoreCard(quotes: @Composable () -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
+    Column {
+        RowDivider()
+        quotes()
     }
 }

@@ -79,7 +79,7 @@ fun QuoteSheet(
             Heading("Where in the book")
             if (form.chapters.isNotEmpty()) PickField("Chapter", listOf("No chapter") + form.chapters.map { it.title }, (form.chapterIndex ?: -1) + 1) { form.pickChapter((it - 1).takeIf { index -> index >= 0 }) }
             val misplaced = wrong(QuoteField.Place) != null
-            if ((pages ?: 0) > 0) Labeled("Page", null) { NumberField(form.page, "Page", "Page", misplaced, it, typed = Pages, onChange = form::pageChanged) }
+            if ((form.pages ?: 0) > 0) Labeled("Page", null) { NumberField(form.page, "Page", "Page", misplaced, it, typed = Pages, onChange = form::pageChanged) }
             Labeled("Percent", "%") { NumberField(form.percent, "0", "Percent of the way through", misplaced, it, KeyboardType.Decimal, typed = Percents, onChange = form::percentChanged) }
         }
         FormPart(wrong = wrong(QuoteField.Note)) {

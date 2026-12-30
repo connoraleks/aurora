@@ -125,9 +125,9 @@ private fun AuthorNames(authors: List<String>, open: (name: String) -> Unit) = F
     }
 }
 
-/** A genre, or what kind of comic it is. */
+/** A genre, what kind of comic it is, or what holds for a quote. */
 @Composable
-private fun Tag(label: String, modifier: Modifier = Modifier) = OnCard {
+internal fun Tag(label: String, modifier: Modifier = Modifier) = OnCard {
     Text(
         label, modifier.background(Theme.card.surface, CircleShape).border(1.dp, Theme.card.line, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
         color = Theme.colors.ink, style = Theme.footnote.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),

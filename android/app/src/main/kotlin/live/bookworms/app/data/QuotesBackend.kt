@@ -41,6 +41,7 @@ data class BookQuotes(
 data class NewQuote(val body: String, val note: String?, val place: QuotePlace, val onlyMe: Boolean)
 
 /** A club of yours that has the book: "current", "finished" or "upcoming". */
+@Serializable
 data class ClubRead(val clubBookId: String, val clubName: String, val status: String)
 
 /** The passages saved from a book. Who sees which is the database's to say. */

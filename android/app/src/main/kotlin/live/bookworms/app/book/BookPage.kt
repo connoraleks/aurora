@@ -67,6 +67,7 @@ import live.bookworms.app.design.Question
 import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
 import live.bookworms.app.goals.FinishBySheet
@@ -140,8 +141,14 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     var alreadyRead by rememberSaveable { mutableStateOf(false) }
     /** Whose review you're reporting. */
     var reporting by rememberSaveable { mutableStateOf<String?>(null) }
+    /** What its quotes opened. */
+    var quoting by rememberSaveable(stateSaver = keptAsText<Quoting?>()) { mutableStateOf(null) }
     val scope = rememberCoroutineScope()
     val doing = remember { Doing(scope) { problem = it } }
+    val saved by model.quotes.state.collectAsStateWithLifecycle()
+    val quotes = @Composable {
+        QuotesRow(state, model.bookId, saved, QuoteMoves({ scope.launch { model.quotes.load() } }, { quote -> doing.run { model.quotes.pin(quote.id, !quote.pinned) } }, doing.say) { quoting = it })
+    }
 
     val yourTags by tags.index.collectAsStateWithLifecycle()
     val tagged = state.copy?.let { copy ->
@@ -192,7 +199,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                             BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
                             BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
                             BookState.Page.Shown -> Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, adding, timer, doing, tagged, add, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) { scope.launch { model.reload() } }
+                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, adding, timer, doing, tagged, quotes, add, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) { scope.launch { model.reload() } }
                                 // Comics have their series.
                                 if (state.title.isNotEmpty() && state.comicKind == null) alike(MoreLike(state.title, state.authors, model.bookId))
                             }
@@ -227,6 +234,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     }
     if (alreadyRead) AlreadyReadSheet(found, adding, actions.notes) { alreadyRead = false }
     reporting?.let { whose -> ReportSheet("Report review", { reason, details -> model.report(whose, reason, details) }) { reporting = null } }
+    quoting?.let { QuotingSheet(it, model, state, studio, actions.notes, doing::run) { quoting = null } }
     problem?.let { Problem(it) { problem = null } }
 }
 
@@ -237,7 +245,7 @@ private val BAR = 56.dp
 @Composable
 private fun Cards(
     state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
-    actions: BookActions, adding: Adding, timer: TimerModel, doing: Doing, tags: TagMoves?, add: @Composable () -> Unit, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
+    actions: BookActions, adding: Adding, timer: TimerModel, doing: Doing, tags: TagMoves?, quotes: @Composable () -> Unit, add: @Composable () -> Unit, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
 ) {
     var summary by rememberSaveable { mutableStateOf(false) }
     var readers by rememberSaveable { mutableStateOf(false) }
@@ -288,7 +296,7 @@ private fun Cards(
         }
     }
     val more = @Composable { modifier: Modifier ->
-        state.copy?.let { copy -> MoreCard(state, copy, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, { open(Over.FinishBy) }, tags, doing.say, modifier) } ?: Unit
+        state.copy?.let { copy -> MoreCard(state, copy, quotes, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, { open(Over.FinishBy) }, tags, doing.say, modifier) } ?: MoreCard(quotes, modifier)
     }
     val run = state.run
     // What others say, and an issue's series.
