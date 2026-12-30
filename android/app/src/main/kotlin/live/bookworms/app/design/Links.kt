@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
@@ -30,6 +31,22 @@ fun Context.openLink(address: String): Boolean = start(Intent(Intent.ACTION_VIEW
 
 /** Android's own sheet to send [words] with. */
 fun Context.shareWords(words: String): Boolean = start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words), null))
+
+/** The same for a picture, with a [link] people can tap. The app you pick may read this one file ([address]), and nothing else. */
+fun Context.sharePicture(address: Uri, link: String?, title: String): Boolean = start(
+    Intent.createChooser(
+        Intent(Intent.ACTION_SEND).setType(PNG).putExtra(Intent.EXTRA_STREAM, address).putExtra(Intent.EXTRA_TEXT, link).putExtra(Intent.EXTRA_TITLE, title)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = picture(address) },
+        null,
+    ),
+)
+
+/** Puts the picture itself where it can be pasted, see-through parts and all. */
+fun Context.copyPicture(address: Uri) = getSystemService(ClipboardManager::class.java).setPrimaryClip(picture(address))
+
+private const val PNG = "image/png"
+
+private fun picture(address: Uri) = ClipData(null, arrayOf(PNG), ClipData.Item(address))
 
 /** What's said when there isn't. */
 const val NO_SHARING = "There's no app here to share it with."
