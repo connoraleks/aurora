@@ -4,6 +4,7 @@ import android.graphics.Point
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import java.util.regex.Pattern
 import org.json.JSONArray
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,7 +35,7 @@ class DraggingPathTest : PhoneTest() {
         phone.doesNotSee(book("Salt Road"))
         phone.until("they aren't stacked") { stacked() == setOf("Harbor Lights", "Salt Road") }
 
-        phone.tap(By.descStartsWith("Stack ").descContains(", 2 books"))
+        phone.tap(By.desc(Pattern.compile("Stack .*, 2 books")))
         phone.carry(book("Salt Road")) { phone.sees("Take out of the stack").visibleCenter }
         phone.sees("Taken out of the stack")
         phone.until("it isn't taken out") { "Salt Road" !in stacked() }
