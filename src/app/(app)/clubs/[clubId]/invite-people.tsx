@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { PersonName } from "@/components/person-name";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -96,13 +97,7 @@ export function InvitePeople({
             return (
               <li key={person.id} className="flex items-center gap-3 py-2">
                 <Avatar name={person.display_name} src={person.avatar_url} size="sm" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium">{person.display_name}</span>
-                  <span className="truncate text-xs text-ink-faint">
-                    @{person.username}
-                    {person.is_friend && typed ? " · friend" : ""}
-                  </span>
-                </span>
+                <PersonName name={person.display_name} username={person.is_friend && typed ? `${person.username} · friend` : person.username} className="flex-1" />
                 {label ? (
                   <span className="shrink-0 text-xs text-ink-faint">{label}</span>
                 ) : (
@@ -123,10 +118,7 @@ export function InvitePeople({
             {pending.map((invite) => (
               <li key={invite.id} className="flex items-center gap-3 py-2">
                 <Avatar name={invite.display_name} src={invite.avatar_url} size="sm" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium">{invite.display_name}</span>
-                  <span className="truncate text-xs text-ink-faint">@{invite.username}</span>
-                </span>
+                <PersonName name={invite.display_name} username={invite.username} className="flex-1" />
                 <form action={cancelClubInviteAction}>
                   <input type="hidden" name="inviteId" value={invite.id} />
                   <input type="hidden" name="clubId" value={clubId} />

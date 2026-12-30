@@ -13,7 +13,6 @@ import { distinctBooks } from "@/components/social-hero";
 import { Forward } from "@/components/ui/menu-icons";
 import { SectionCard } from "@/components/ui/section-card";
 import { groupCheers } from "@/domain/social";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SocialTabs } from "@/components/social-tabs";
 import { AchievementFeedRow } from "@/components/achievement-feed-item";
@@ -45,24 +44,12 @@ import { getQuoteFeed } from "@/lib/quotes";
 import { getShelfFeed } from "@/lib/shelves";
 import { getViewer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { respondFriendAction } from "./actions";
+import { FriendshipButton } from "./friend-button";
 
 export const metadata: Metadata = { title: "Friends" };
 
 /** Timeline rows shown before "Show more", like a book's reading log. */
 const FEED_SHOWN = 8;
-
-function FriendshipButton({ id, op, label, variant = "ghost" }: { id: string; op: "accept" | "remove"; label: string; variant?: "ghost" | "primary" }) {
-  return (
-    <form action={respondFriendAction}>
-      <input type="hidden" name="friendshipId" value={id} />
-      <input type="hidden" name="op" value={op} />
-      <Button type="submit" size="sm" variant={variant} edge={variant === "ghost" ? "end" : undefined}>
-        {label}
-      </Button>
-    </form>
-  );
-}
 
 /** A slim row that opens a page under Friends: the lending shelf, the league. `answer`: something there waits on you. */
 function SocialRow({ href, title, detail, answer = false, icon }: { href: string; title: string; detail: string; answer?: boolean; icon: ReactNode }) {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PersonLink } from "@/components/person-link";
+import { PersonName } from "@/components/person-name";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -118,13 +119,15 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
                 <li key={m.user_id} className="flex flex-wrap items-center gap-3 py-3">
                   <PersonLink username={m.profile?.username} className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar name={name} src={m.profile?.avatar_url} size="sm" />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-sm font-medium">
-                        {name}
-                        {isMe && <span className="text-ink-faint"> (you)</span>}
-                      </span>
-                      {m.profile && <span className="truncate text-xs text-ink-faint">@{m.profile.username}</span>}
-                    </span>
+                    <PersonName
+                      name={
+                        <>
+                          {name}
+                          {isMe && <span className="text-ink-faint"> (you)</span>}
+                        </>
+                      }
+                      username={m.profile?.username}
+                    />
                   </PersonLink>
                   {m.role !== "member" && <Badge tone={m.role === "owner" ? "accent" : "neutral"} className="capitalize">{m.role}</Badge>}
                   {!isMe && canChangeRole(me, m.role) && (
