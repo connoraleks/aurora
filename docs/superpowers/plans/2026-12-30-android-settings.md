@@ -74,7 +74,7 @@ Part 1 is two pull requests. This is the first. **1b**: theme and colors, What's
 
 **Produces:** `class ProfileModel(backend, copies, userId, saved: (Me) -> Unit, notes) : ViewModel` with `name`, `username`, `bio: TextFieldState`, `genres: StateFlow<List<String>?>`, `problem`, `busy`, `unsaved: Boolean`, `load()`, `typed()`, `pick(genre)`, `left()`, `suspend save(): Outcome`, `discard()`.
 
-- Name and bio save 700 ms after you stop, or as soon as the page is left; genres 400 ms after the last tap. While the username differs, Save shows at the top and everything waits for it. An empty name isn't saved: "Add a name." Bio 500 at most. The username's rule and words are `Usernames`'.
+- Name and bio save 700 ms after you stop, or as soon as the page is left; genres 400 ms after the last tap, also while a username waits. While the username differs, Save shows at the top and everything waits for it. An empty name isn't saved: "Add a name." Bio 500 at most. The username's rule and words are `Usernames`'.
 - Leaving with an unsaved username or a failed save asks "Save your changes?" (Save, Discard, Keep editing).
 - A failure keeps what was typed: "Couldn't save your profile. Tap Save to try again."; "That username is taken."
 - Genres page: the twelve suggested and your own as chips, a field to add one, "They show on your profile, and Discover looks for more like them.", at 12 the others can't be picked and it says so.

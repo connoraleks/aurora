@@ -139,6 +139,26 @@ class SettingsPageTest : OnSettings() {
         button("Celebrate with").assertTextContains("Nothing")
     }
 
+    @Test fun `what plays isn't guessed, and is asked again with the rest`() {
+        service.moment = "confetti"
+        service.before = { if (it == "finishMoment") throw offline }
+        open()
+        page.onAllNodes(hasText("Celebrate with")).assertCountEquals(0)
+        page.runOnIdle { places.back() }
+        goes("Who can see my reading")
+        service.before = {}
+        page.runOnIdle { places.open(SettingsKey) }
+        appears("Celebrate with")
+        button("Celebrate with").performScrollTo().assertTextContains("Confetti")
+    }
+
+    @Test fun `its cards come in the iPhone's order`() {
+        open()
+        appears("Celebrate with")
+        val cards = listOf("Profile", "Appearance", "Finishing a book", "Reading", "Privacy", "Account", "Help improve Book Worms", "About")
+        assertEquals(cards, cards.sortedBy { heading(it).getUnclippedBoundsInRoot().top.value })
+    }
+
     @Test fun `bringing books in is one tap away`() {
         open()
         tap("Import from Goodreads and more")

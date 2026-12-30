@@ -17,7 +17,9 @@ import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.Notes
 import live.bookworms.rules.FinishMoment
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -62,6 +64,18 @@ class FinishStyleTest {
         service.moment = "fireworks"
         style.load()
         assertEquals(FinishMoment.Stamp, style.now)
+    }
+
+    @Test fun `it's only yours to see once it's known`() = runBlocking {
+        service.before = { throw offline }
+        val first = opened().apply { load() }
+        assertFalse(first.known.value)
+        service.before = {}
+        first.load()
+        assertTrue(first.known.value)
+        service.before = { throw offline }
+        val next = opened()
+        withTimeout(2_000) { while (!next.known.value) delay(5) }
     }
 
     @Test fun `a pick plays once, is saved and is kept`() = runBlocking {

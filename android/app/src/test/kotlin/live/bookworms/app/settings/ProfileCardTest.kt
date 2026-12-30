@@ -161,6 +161,20 @@ class ProfileCardTest : OnSettings() {
         button("Favorite genres").performScrollTo().assertTextContains("Cozy crime, Horror")
     }
 
+    @Test fun `a username that's half typed isn't saved with your genres`() {
+        open()
+        field("Username").performTextReplacement("sam_r")
+        tap("Favorite genres")
+        appears("They show on your profile")
+        tap("Horror")
+        until { sent == listOf("saveProfile genres=Mystery+Cozy crime+Horror") }
+        page.onAllNodes(hasClickAction() and hasText("Save")).assertCountEquals(0)
+        called("Back").performClick()
+        appears("Who can see my reading")
+        field("Username").assertTextContains("sam_r")
+        assertTrue(shows("Save"))
+    }
+
     @Test fun `one of your own, and no more than twelve`() {
         service.profile = service.profile.copy(genres = (1..11).map { "Genre $it" })
         places.open(SettingsKey)

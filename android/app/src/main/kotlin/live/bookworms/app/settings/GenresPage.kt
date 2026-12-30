@@ -32,7 +32,7 @@ import live.bookworms.rules.FavoriteGenres
 
 /** The genres you like most (GenrePicker on the iPhone). They save by themselves. */
 @Composable
-internal fun GenresPage(settings: SettingsModel, profile: ProfileModel, back: () -> Unit) = SubPage(back, "Favorite genres", end = { SaveProfile(profile) }) {
+internal fun GenresPage(settings: SettingsModel, profile: ProfileModel, back: () -> Unit) = SubPage(back, "Favorite genres", end = { SaveProfile(profile.genresWait) { profile.saveGenres() } }) {
     val genres by profile.genres.collectAsStateWithLifecycle()
     val problem by profile.problem.collectAsStateWithLifecycle()
     DisposableEffect(profile) { onDispose { profile.left() } }
@@ -40,7 +40,7 @@ internal fun GenresPage(settings: SettingsModel, profile: ProfileModel, back: ()
     val full = picked.size >= FavoriteGenres.MOST
     fun has(genre: String, among: List<String>) = among.any { it.equals(genre, ignoreCase = true) }
     GlassPanel {
-        FormPart("They show on your profile, and Discover looks for more like them.", problem) {
+        FormPart("They show on your profile, and Discover looks for more like them.", problem.takeIf { profile.genresWait }) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (genre in FavoriteGenres.SUGGESTED + picked.filterNot { has(it, FavoriteGenres.SUGGESTED) }) {

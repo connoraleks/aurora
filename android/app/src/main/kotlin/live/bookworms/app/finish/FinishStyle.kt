@@ -21,6 +21,11 @@ class FinishStyle(private val backend: Backend, private val copies: SavedCopies,
     val style: StateFlow<FinishMoment> = shown.asStateFlow()
     val now get() = shown.value
 
+    private val sure = MutableStateFlow(false)
+
+    /** Whether your account or the last time said so. Until then it plays the usual one, and isn't called yours. */
+    val known: StateFlow<Boolean> = sure.asStateFlow()
+
     private val felt = MutableStateFlow(true)
 
     /** The phone buzzes as the stamp lands. That's for this phone only. */
@@ -43,7 +48,7 @@ class FinishStyle(private val backend: Backend, private val copies: SavedCopies,
         viewModelScope.launch {
             val before = changes
             val last = copies.read(userId, COPY, String.serializer())
-            if (changes == before) known(FinishMoment.of(last))
+            if (changes == before && last != null) known(FinishMoment.of(last))
         }
         viewModelScope.launch {
             val last = copies.read(userId, BUZZ, Boolean.serializer())
@@ -123,6 +128,7 @@ class FinishStyle(private val backend: Backend, private val copies: SavedCopies,
     private fun known(moment: FinishMoment) {
         saved = moment
         shown.value = moment
+        sure.value = true
     }
 
     private companion object {

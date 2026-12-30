@@ -56,16 +56,16 @@ internal fun ProfileCard(profile: ProfileModel, genres: () -> Unit) = TitledCard
     }
 }
 
-/** Saves what doesn't save by itself, while there's any. */
+/** Saves what doesn't save by itself, while something [waits]. */
 @Composable
-internal fun SaveProfile(profile: ProfileModel) {
+internal fun SaveProfile(waits: Boolean, save: suspend () -> Unit) {
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
-    if (profile.waits) SmallPill("Save", {
+    if (waits) SmallPill("Save", {
         scope.launch {
             saving = true
             try {
-                profile.save()
+                save()
             } finally {
                 saving = false
             }

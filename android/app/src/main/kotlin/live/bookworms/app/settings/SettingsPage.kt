@@ -40,11 +40,14 @@ class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit)
 @Composable
 fun SettingsPage(
     model: SettingsModel, profile: ProfileModel, finish: FinishStyle, account: AccountModel, today: () -> LocalDate, doors: SettingsDoors, back: () -> Unit,
-) = SubPage(leaving(profile, back), "Settings", end = { SaveProfile(profile) }) {
+) = SubPage(leaving(profile, back), "Settings", end = { SaveProfile(profile.waits) { profile.save() } }) {
     val mine by model.now.collectAsStateWithLifecycle()
     val trouble by model.trouble.collectAsStateWithLifecycle()
     val problem by model.problem.collectAsStateWithLifecycle()
+    val moment by finish.known.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.load() }
+    // With the rest once there's an answer again, if it's still unknown.
+    LaunchedEffect(finish, mine) { if (!finish.known.value) finish.load() }
     DisposableEffect(model, profile, finish) {
         onDispose {
             model.left()
@@ -62,6 +65,7 @@ fun SettingsPage(
             SettingsCard("Appearance", {
                 PickRow("Icon size", IconSize.of(settings.iconSize), IconSize.entries, "Large makes the round buttons and the tabs bigger, and the website's buttons too.", wrong(Setting.Icons)) { model.set(Setting.Icons, it) }
             })
+            if (moment) FinishCard(finish, today)
             SettingsCard(
                 "Reading",
                 { PickRow("I usually read", UsualFormat.of(settings.defaultFormat), UsualFormat.entries, "New books in your library start with this format.", wrong(Setting.Format)) { model.set(Setting.Format, it) } },
@@ -70,7 +74,6 @@ fun SettingsPage(
                 { SettingSwitch("Filter strong language", null, known.profile.filterProfanity, wrong(Setting.FilterWords)) { model.set(Setting.FilterWords, it) } },
                 { ActionRow(null, "Import from Goodreads and more", onClick = { doors.open(ImportKey) }) },
             )
-            FinishCard(finish, today)
             val sees = WhoSees.of(settings.shelfVisibility)
             SettingsCard(
                 "Privacy",

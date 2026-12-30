@@ -114,17 +114,45 @@ class ProfileModelTest {
         assertEquals(1, sent.size)
     }
 
-    @Test fun `a username waits for Save, and nothing else does`() = runBlocking {
+    @Test fun `a new username waits for Save, and what you typed with it`() = runBlocking {
         opened()
         model.username.type("sam_reads")
         model.name.type("Sam R")
         assertTrue(model.waits)
         main.after(5_000)
-        assertEquals(listOf("saveProfile name=Sam R"), sent)
+        model.left()
+        assertEquals(listOf<String>(), sent)
         assertEquals(Outcome.Saved, model.save())
-        assertEquals("saveProfile username=sam_reads", sent.last())
+        assertEquals(listOf("saveProfile username=sam_reads, name=Sam R"), sent)
         assertFalse(model.waits)
         assertEquals("sam_reads", told.last().username)
+    }
+
+    @Test fun `with your own username again the rest saves by itself`() {
+        opened()
+        model.username.type("sam_reads")
+        model.name.type("Sam R")
+        main.after(5_000)
+        model.username.type("sam")
+        main.after(700)
+        assertEquals(listOf("saveProfile name=Sam R"), sent)
+        assertFalse(model.waits)
+    }
+
+    @Test fun `genres save alone, and trying them again leaves a new username where it is`() = watching {
+        opened()
+        model.username.type("sam_r")
+        model.name.type("Sam R")
+        assertFalse("nothing to try again there", model.genresWait)
+        service.before = { throw offline }
+        model.pick("Horror")
+        main.after(400)
+        assertTrue(model.genresWait)
+        service.before = {}
+        assertEquals(Outcome.Saved, model.saveGenres())
+        assertEquals("saveProfile genres=Mystery+Poetry+Horror", sent.last())
+        assertFalse(model.genresWait)
+        assertTrue("the username still waits", model.waits)
     }
 
     @Test fun `capitals and spaces are no other username`() = runBlocking {

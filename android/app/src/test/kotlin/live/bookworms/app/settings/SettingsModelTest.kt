@@ -21,6 +21,7 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -167,12 +168,30 @@ class SettingsModelTest {
     @Test fun `an answer from before a change doesn't take it back`() {
         val model = opened().apply { load() }
         val late = CompletableDeferred<Unit>()
-        service.before = { if (it == "settings") late.await() }
+        val answers = ArrayDeque(listOf(AccountSettings(), AccountSettings(iconSize = "large")))
+        service.before = {
+            if (it == "settings") {
+                late.await()
+                service.settings = answers.removeFirst()
+            }
+        }
         model.load()
         model.set(Setting.Icons, JsonPrimitive("large"))
-        service.settings = AccountSettings()
         late.complete(Unit)
+        assertTrue("both were asked for", answers.isEmpty())
         assertEquals("large", model.now.value?.settings?.iconSize)
+    }
+
+    @Test fun `what changed elsewhere comes in, also when you changed something meanwhile`() {
+        val model = opened().apply { load() }
+        service.settings = AccountSettings(shelfVisibility = "only_me")
+        val slow = CompletableDeferred<Unit>()
+        service.before = { if (it == "settings") slow.await() }
+        model.load()
+        model.set(Setting.Icons, JsonPrimitive("large"))
+        slow.complete(Unit)
+        assertEquals(AccountSettings(shelfVisibility = "only_me", iconSize = "large"), model.now.value?.settings)
+        assertEquals("asked once more", 3, service.asked.count { it == "settings" })
     }
 
     @Test fun `what you say about yourself comes along when it was saved`() {

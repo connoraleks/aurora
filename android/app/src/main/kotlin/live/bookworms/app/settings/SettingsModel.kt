@@ -92,16 +92,20 @@ class SettingsModel(private val backend: AccountBackend, private val copies: Sav
         if (saved == null) keep(last)
     }
 
-    /** What can't be asked stays as it was. */
+    /** What can't be asked stays as it was. When you changed something meanwhile, it asks again once that's saved. */
     fun load() {
         if (asking?.isActive == true) return
         asking = viewModelScope.launch {
             reading.join()
-            val before = changes
             try {
-                val fresh = ask()
+                do {
+                    saving?.join()
+                    val before = changes
+                    val fresh = ask()
+                    val current = changes == before
+                    if (current) known(fresh)
+                } while (!current)
                 couldnt.value = null
-                if (changes == before) known(fresh)
             } catch (e: BackendError) {
                 couldnt.value = if (e.isOffline) Old.Offline else Old.Failed
             }

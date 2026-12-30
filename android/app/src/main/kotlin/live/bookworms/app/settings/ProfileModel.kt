@@ -29,7 +29,8 @@ import live.bookworms.rules.Usernames
 
 /**
  * What you say about yourself, as you type it. Your name, bio and genres save by themselves once
- * you stop, or leave. A new username waits for Save, because a half-typed one is somebody's too.
+ * you stop, or leave. A new username waits for Save, because a half-typed one is somebody's too,
+ * and your name and bio wait with it, so Discard means all you typed.
  * [settings] knows what's saved, and [saved] tells the rest of the app.
  */
 class ProfileModel(private val backend: AccountBackend, private val settings: SettingsModel, private val notes: Notes, private val saved: (Profile) -> Unit) : ViewModel() {
@@ -62,6 +63,9 @@ class ProfileModel(private val backend: AccountBackend, private val settings: Se
     /** Something stays unsaved until you tap Save. */
     val waits by derivedStateOf { newUsername() != null || failed }
 
+    /** Your genres couldn't be saved, and stay to be tried again. */
+    val genresWait by derivedStateOf { failed && genresNow != had?.genres }
+
     private var waiting: Job? = null
     private var saving = false
     private val turn = Mutex()
@@ -90,13 +94,15 @@ class ProfileModel(private val backend: AccountBackend, private val settings: Se
 
     private fun newUsername(): String? = had?.let { known -> Usernames.clean(username.text.toString()).takeIf { it != known.username } }
 
-    /** What's to save, without a new username unless [all] of it is meant. Null when that's nothing. */
+    /** What's to save: [all] of it, or what does so by itself. Null when that's nothing. */
     private fun changes(all: Boolean): ProfileChanges? {
         val known = had ?: return null
+        val username = newUsername()
+        val typed = all || username == null
         return ProfileChanges(
-            username = if (all) newUsername() else null,
-            displayName = name.text.trim().toString().takeIf { it.isNotEmpty() && it != known.displayName },
-            bio = bio.text.trim().toString().takeIf { it != known.bio.orEmpty() },
+            username = username.takeIf { all },
+            displayName = name.text.trim().toString().takeIf { typed && it.isNotEmpty() && it != known.displayName },
+            bio = bio.text.trim().toString().takeIf { typed && it != known.bio.orEmpty() },
             genres = genresNow?.takeIf { it != known.genres },
         ).takeIf { it != ProfileChanges() }
     }
@@ -142,19 +148,26 @@ class ProfileModel(private val backend: AccountBackend, private val settings: Se
 
     /** All of it, a new username too. */
     suspend fun save(): Outcome {
-        if (saving) return Outcome.Busy
         val known = had ?: return Outcome.Busy
-        Usernames.problem(name.text.toString(), newUsername() ?: known.username)?.let {
+        if (!saving) Usernames.problem(name.text.toString(), newUsername() ?: known.username)?.let {
             wrong.value = it
             return Outcome.Failed(it)
         }
+        return now(all = true)
+    }
+
+    /** Tries your genres again, from their own page. A new username stays where it's typed. */
+    suspend fun saveGenres(): Outcome = now(all = false)
+
+    private suspend fun now(all: Boolean): Outcome {
+        if (saving) return Outcome.Busy
         saving = true
         waiting?.cancel()
         waiting = null
         // The words are told where they're seen, or in a note.
         return viewModelScope.outlasting(null) {
             try {
-                send(all = true)
+                send(all)
             } finally {
                 saving = false
             }
@@ -199,7 +212,7 @@ class ProfileModel(private val backend: AccountBackend, private val settings: Se
         return Outcome.Failed(here)
     }
 
-    /** You leave the page. What you typed is saved now, and an emptied name is as it was. */
+    /** You leave the page. What saves by itself does now, and an emptied name is as it was. */
     fun left() {
         val known = had ?: return
         if (name.text.isBlank()) {
