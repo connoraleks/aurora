@@ -28,7 +28,7 @@ object BookTags {
     const val MAX = 24
     const val PER_BOOK = 10
 
-    private fun tidy(text: String): String = text.map { if (it == ',' || it.isWhitespace()) ' ' else it }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+    private fun tidy(text: String): String = Words.oneLine(text.replace(',', ' '))
 
     private fun length(text: String) = text.codePointCount(0, text.length)
 

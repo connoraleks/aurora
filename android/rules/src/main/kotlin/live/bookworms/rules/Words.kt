@@ -8,6 +8,9 @@ object Words {
     /** "1,234". The app is in US English, whatever the phone is set to. */
     fun formatCount(n: Int): String = NumberFormat.getIntegerInstance(Locale.US).format(n)
 
+    /** What was typed, without the spaces around it and with one between its words. */
+    fun oneLine(text: String): String = text.map { if (it.isWhitespace()) ' ' else it }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+
     /** "1 book", "1,234 books", "2 finishes". */
     fun counted(n: Int, one: String, many: String = one + "s"): String = "${formatCount(n)} ${if (n == 1) one else many}"
 
