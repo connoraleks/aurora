@@ -894,9 +894,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         var info = PageInfo(pageInChapter: firstPage, chapterPageCount: layout.pageCount, bookPage: nil, bookPageCount: nil, isEstimate: true)
         info.visiblePages = max(1, lastPage - firstPage + 1)
         info.layout = layout
-        if let progress = session.progress,
-           let perPage = session.charactersPerPage(style: style, theme: theme, pageSize: pageSize), perPage > 0
-        {
+        info.charactersPerPage = session.charactersPerPage(style: style, theme: theme, pageSize: pageSize)
+        if let progress = session.progress, let perPage = info.charactersPerPage {
             let count = max(1, Int((Double(progress.total) / perPage).rounded(.up)))
             info.bookPageCount = count
             info.bookPage = min(count - 1, Int(Double(progress.characters(at: position)) / perPage))

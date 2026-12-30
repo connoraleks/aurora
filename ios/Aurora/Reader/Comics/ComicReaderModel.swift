@@ -150,7 +150,7 @@ final class ComicReaderModel {
         let saved = UserDefaults.standard.double(forKey: Self.paceKey)
         var pace = PaceTracker(secondsPerPosition: saved > 0 ? saved : nil)
         // A comic page can take a few seconds; quicker than that is flipping.
-        pace.minSecondsPerPosition = 2
+        pace.minSecondsPerPage = 2
         self.pace = pace
     }
 
