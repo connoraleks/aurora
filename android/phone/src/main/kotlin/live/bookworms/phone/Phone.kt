@@ -103,6 +103,12 @@ class Phone {
         throw AssertionError("never reached $what in $swipes swipes")
     }
 
+    fun wide(what: BySelector): Int {
+        var wide = 0
+        trying { wide = reaches(what).visibleBounds.width() }
+        return wide
+    }
+
     /** A button or tab that says this and can be pressed. */
     fun button(words: String): BySelector = By.text(words).hasAncestor(By.clickable(true).enabled(true))
 
