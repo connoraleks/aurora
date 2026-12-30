@@ -1,0 +1,5 @@
+{"from": "src/domain/reading-pictures.ts", "cases": [
+  {"in":"bookmark","out":{"label":"Today's bookmark","note":"It has no background. Copy it, then paste it over a photo in your story.","alt":"A bookmark with what you read today, to put over your own photo"}},
+  {"in":"stack","out":{"label":"My latest finishes, stacked","note":"Each spine is as thick as its page count makes the book. Private books stay off.","alt":"Your latest finished books as a stack of spines beside a ruler"}},
+  {"in":"top_shelf","out":{"label":"My top shelf","note":"Your best-rated books. When two have the same stars, the one you finished last goes first. Private books stay off.","alt":"Your best-rated books on a bookcase"}}
+]}

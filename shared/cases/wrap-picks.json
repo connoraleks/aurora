@@ -1,0 +1,5 @@
+{"from": "src/domain/month-wrap.ts", "cases": [
+  {"in":["books","pages","hours","days","streak","best_day","top_rated"],"out":{"most":4,"picks":["books","pages","hours","days"]}},
+  {"in":["days","top_rated"],"out":{"most":4,"picks":["days","top_rated"]}},
+  {"in":[],"out":{"most":4,"picks":[]}}
+]}

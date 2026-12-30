@@ -1,0 +1,13 @@
+{"from": "src/domain/reading-pictures.ts", "cases": [
+  {"in":{"finished":0},"out":[]},
+  {"in":{"finished":2},"out":["stack"]},
+  {"in":{"finished":3},"out":["stack","top_shelf"]},
+  {"in":{"today":{"date":"2026-12-24","pages":0,"seconds":0,"listenedPages":0,"percent":0},"finished":0},"out":[]},
+  {"in":{"today":{"date":"2026-12-24","pages":4,"seconds":0,"listenedPages":0,"percent":0},"finished":0},"out":["bookmark"]},
+  {"in":{"today":{"date":"2026-12-24","pages":0,"seconds":59,"listenedPages":0,"percent":0},"finished":1},"out":["stack"]},
+  {"in":{"today":{"date":"2026-12-24","pages":0,"seconds":60,"listenedPages":0,"percent":0},"finished":1},"out":["bookmark","stack"]},
+  {"in":{"today":{"date":"2026-12-24","pages":0,"seconds":30,"listenedPages":2,"percent":0},"finished":1},"out":["bookmark","stack"]},
+  {"in":{"today":{"date":"2026-12-24","pages":0,"seconds":0,"listenedPages":0,"percent":0.9},"finished":0},"out":[]},
+  {"in":{"today":{"date":"2026-12-24","pages":0,"seconds":0,"listenedPages":0,"percent":1},"finished":0},"out":["bookmark"]},
+  {"in":{"today":{"date":"2026-12-24","pages":0,"seconds":0,"listenedPages":0,"percent":0,"minutes":1},"finished":12},"out":["bookmark","stack","top_shelf"]}
+]}

@@ -1,0 +1,7 @@
+{"from": "src/domain/month-wrap.ts", "cases": [
+  {"in":{"picked":["books","pages"],"stat":"books"},"out":{"can":true,"picked":["pages"]}},
+  {"in":{"picked":["books"],"stat":"books"},"out":{"can":false,"picked":["books"]}},
+  {"in":{"picked":["days","top_rated"],"stat":"pages"},"out":{"can":true,"picked":["pages","days","top_rated"]}},
+  {"in":{"picked":["books","pages","hours","days"],"stat":"streak"},"out":{"can":false,"picked":["books","pages","hours","days"]}},
+  {"in":{"picked":["books","pages","hours","days"],"stat":"hours"},"out":{"can":true,"picked":["books","pages","days"]}}
+]}
