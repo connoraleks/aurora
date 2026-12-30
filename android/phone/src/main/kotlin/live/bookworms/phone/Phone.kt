@@ -70,14 +70,15 @@ class Phone {
 
     fun doesNotSee(what: BySelector) = until("$what is still there") { !device.hasObject(what) }
 
-    /** Finds it further down the page, or up, when it isn't on the screen. */
-    fun reaches(what: BySelector): UiObject2 {
+    /** Finds it further down the page, or up, when it isn't on the screen. It looks that way [first]. */
+    fun reaches(what: BySelector, first: Direction = Direction.DOWN): UiObject2 {
         val end = SystemClock.uptimeMillis() + 60_000
-        var way = Direction.DOWN
+        var way = first
         var swipes = 0
         // Each way it looks further than the last time, so it comes to both ends of a long page.
         var left = 5
-        while (SystemClock.uptimeMillis() < end) {
+        // On a slow machine four swipes took a minute, so it isn't over before it looked both ways.
+        while (SystemClock.uptimeMillis() < end || swipes in 1..<BOTH_WAYS) {
             device.findObject(what)?.let { return it }
             try {
                 device.findObject(By.pkg(APP).scrollable(true))?.let { page ->
@@ -106,8 +107,8 @@ class Phone {
      * Once it stands still and nothing lies over it: the keyboard moves things as it comes and goes,
      * and what's under it can be found all the same, but a tap there is a tap on the keyboard.
      */
-    fun tap(what: BySelector) = trying {
-        var found = reaches(what)
+    fun tap(what: BySelector, first: Direction = Direction.DOWN) = trying {
+        var found = reaches(what, first)
         var covered = false
         until({ if (covered) "$what stayed under the keyboard" else "$what never stood still" }) {
             val before = found.visibleBounds
@@ -192,6 +193,9 @@ class Phone {
         const val SUPABASE = 54321
         const val WEBSITE = 3000
         const val MAILPIT = 54324
+
+        /** So many swipes come to both ends of a long page. */
+        private const val BOTH_WAYS = 15
     }
 }
 

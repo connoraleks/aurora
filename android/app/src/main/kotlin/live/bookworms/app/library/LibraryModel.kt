@@ -15,12 +15,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.InsideOrder
 import live.bookworms.rules.LibraryArrangement
+import live.bookworms.rules.ShelfOrder
 
 /**
  * What the Library shows of your books, and how. How it's grouped, sorted, shown and folded stays
@@ -34,17 +36,18 @@ class LibraryModel(
     private val backend: Backend,
     private val shelf: ShelfModel,
     private val tags: TagStore,
+    private val mine: StateFlow<List<MyShelf>?>,
     private val copies: SavedCopies,
     private val userId: String,
     private val aside: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
     /** How you left it. */
     @Serializable
-    private data class Kept(val arrangement: String? = null, val layout: String? = null, val folded: List<String> = emptyList())
+    private data class Kept(val arrangement: String? = null, val layout: String? = null, val folded: List<String> = emptyList(), val shelfOrder: String? = null)
 
     /** What's open. */
     @Serializable
-    private data class Left(val words: String? = null, val status: String? = null, val kind: String? = null, val tag: String? = null, val picked: Set<String>? = null)
+    private data class Left(val words: String? = null, val status: String? = null, val kind: String? = null, val tag: String? = null, val picked: Set<String>? = null, val shelf: String? = null)
 
     private val typed = MutableStateFlow<String?>(null)
 
@@ -65,11 +68,20 @@ class LibraryModel(
             // How you left it first, or the shelves would jump.
             copies.read(userId, COPY, Kept.serializer())?.let { kept ->
                 asked.update {
-                    it.copy(arrangement = LibraryArrangement.parse(kept.arrangement), layout = Layout.entries.find { way -> way.key == kept.layout } ?: Layout.Covers, folded = kept.folded)
+                    it.copy(
+                        arrangement = LibraryArrangement.parse(kept.arrangement), layout = Layout.entries.find { way -> way.key == kept.layout } ?: Layout.Covers, folded = kept.folded,
+                        shelfOrder = ShelfOrder.of(kept.shelfOrder),
+                    )
                 }
             }
             launch { shelf.books.collect { rows -> asked.update { it.copy(rows = rows) } } }
             launch { tags.index.collect { index -> asked.update { it.copy(tags = index) } } }
+            launch {
+                mine.collect { shelves ->
+                    // One that isn't yours anymore closes. A new one may be asked for before it's here.
+                    asked.update { it.copy(shelves = shelves, shelf = it.shelf?.takeIf { id -> shelves == null || shelves.any { shelf -> shelf.id == id } }) }
+                }
+            }
             val layouter = Layouter()
             asked.collect { all ->
                 val view = all.rows?.let { rows -> withContext(aside) { layouter.view(all, rows) } }
@@ -80,12 +92,12 @@ class LibraryModel(
         }
     }
 
-    fun left(): String = asked.value.run { Json.encodeToString(Left(typed.value, status, kind?.key, tag, picked)) }
+    fun left(): String = asked.value.run { Json.encodeToString(Left(typed.value, status, kind?.key, tag, picked, shelf)) }
 
     fun back(left: String) {
         val was = Json.decodeFromString<Left>(left)
         type(was.words)
-        asked.update { it.copy(status = was.status, kind = BookKind.entries.find { kind -> kind.key == was.kind }, tag = was.tag, picked = was.picked) }
+        asked.update { it.copy(status = was.status, kind = BookKind.entries.find { kind -> kind.key == was.kind }, tag = was.tag, picked = was.picked, shelf = was.shelf) }
     }
 
     // Searching and narrowing
@@ -103,7 +115,7 @@ class LibraryModel(
     fun kind(kind: BookKind?) = asked.update { it.copy(kind = kind) }
     fun tag(tag: String?) = asked.update { it.copy(tag = tag) }
 
-    /** Your whole library again. */
+    /** Every book again, of your library or of the shelf that's open. */
     fun clear() {
         closeSearch()
         status(null)
@@ -111,9 +123,16 @@ class LibraryModel(
         tag(null)
     }
 
+    /** One of your own shelves alone, or your whole library again. */
+    fun openShelf(id: String?) = asked.update { it.copy(shelf = id) }
+
+    /** The one that was open before, unless you went on to another. */
+    fun reopenShelf(id: String) = asked.update { if (it.shelf == null) it.copy(shelf = id) else it }
+
     /** Every book of yours with this tag, and nothing else in the way. */
     fun openTag(tag: String) {
         done()
+        openShelf(null)
         clear()
         tag(tag)
     }
@@ -123,6 +142,9 @@ class LibraryModel(
     fun arrange(arrangement: LibraryArrangement) = keep { it.copy(arrangement = arrangement.normalized) }
     fun group(by: GroupBy) = keep { it.copy(arrangement = it.arrangement.copy(by = by).normalized) }
     fun sort(order: InsideOrder) = keep { it.copy(arrangement = it.arrangement.copy(order = order).normalized) }
+
+    /** How the books stand on whichever shelf of your own is open. */
+    fun sortShelf(order: ShelfOrder) = keep { it.copy(shelfOrder = order) }
     fun show(layout: Layout) = keep { it.copy(layout = layout) }
 
     /** Folds a shelf, or opens it again. */
@@ -130,7 +152,7 @@ class LibraryModel(
 
     private fun keep(change: (Asked) -> Asked) {
         asked.update(change)
-        val kept = asked.value.run { Kept(arrangement.text, layout.key, folded) }
+        val kept = asked.value.run { Kept(arrangement.text, layout.key, folded, shelfOrder.key) }
         writing?.cancel()
         writing = viewModelScope.launch { copies.write(userId, COPY, Kept.serializer(), kept) }
     }

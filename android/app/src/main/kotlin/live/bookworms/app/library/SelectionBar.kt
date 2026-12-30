@@ -37,10 +37,12 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import live.bookworms.app.R
+import live.bookworms.app.design.Beside
 import live.bookworms.app.design.Choice
 import live.bookworms.app.design.ChoiceMenu
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.PillButton
+import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
 import live.bookworms.app.design.Saving
@@ -52,14 +54,19 @@ import live.bookworms.rules.Format
 import live.bookworms.rules.Words
 
 /** What the bar opened. */
-private enum class Opened { Move, More }
+private enum class Opened { Move, Shelf, More }
+
+internal class Several : Saving() {
+    /** The copies a new shelf was made for, once it's there. */
+    var made by mutableStateOf<Set<String>?>(null)
+}
 
 /**
  * What's being done with the books you picked. It goes on while the phone turns, and once you
  * stopped picking: then a note says what failed, and picking again starts afresh.
  */
 @Composable
-internal fun rememberSeveral(account: ViewModelStoreOwner, picking: Boolean, notes: Notes): Saving = viewModel(account, "several books") { Saving() }.also { saving ->
+internal fun rememberSeveral(account: ViewModelStoreOwner, picking: Boolean, notes: Notes): Several = viewModel(account, "several books") { Several() }.also { saving ->
     LaunchedEffect(saving, picking) { if (!picking) saving.left(notes::show) }
 }
 
@@ -68,12 +75,14 @@ internal fun rememberSeveral(account: ViewModelStoreOwner, picking: Boolean, not
  * be done with all of them (SelectionBar on the iPhone). When that worked, the picking is over.
  */
 @Composable
-internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, actions: BookActions, saving: Saving, modifier: Modifier = Modifier) = OnCard {
+internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, mine: MyShelves, actions: BookActions, saving: Several, modifier: Modifier = Modifier) = OnCard {
     val view by library.view.collectAsStateWithLifecycle()
     val books by shelf.books.collectAsStateWithLifecycle()
     val picked = view?.picked.orEmpty()
     val rows = remember(books, picked) { books.orEmpty().filter { it.id in picked } }
     var opened by remember { mutableStateOf<Opened?>(null) }
+    val shelves by mine.all.collectAsStateWithLifecycle()
+    var names by rememberSaveable { mutableStateOf(false) }
     var asks by rememberSaveable { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(saving.answer) {
@@ -83,6 +92,13 @@ internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, actions: Boo
             else -> return@LaunchedEffect
         }
         saving.told()
+    }
+    // The new shelf is there. The picking ends once its sheet has gone, unless you picked others since.
+    LaunchedEffect(saving.made, names) {
+        val made = saving.made ?: return@LaunchedEffect
+        if (names) return@LaunchedEffect
+        if (made == picked) library.done()
+        saving.made = null
     }
     val ready = rows.isNotEmpty() && !saving.busy
     fun move(status: String, says: String = Bookcase.title(status)) = Choice(says) { saving.run { actions.moveAll(rows, status) } }
@@ -98,11 +114,23 @@ internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, actions: Boo
             if (view?.shown != 0) TextButton(if (view?.allPicked == true) "Select none" else "Select all", library::pickAll, Modifier.padding(horizontal = 8.dp), enabled = !saving.busy, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
         }
     }
-    val ways = @Composable { room: Modifier ->
+    val ways = @Composable { room: Modifier, worded: Boolean ->
+        val all = shelves.orEmpty()
+        val onto = all.map { on -> Choice(on.name) { saving.run { mine.put(on, rows.map { it.id }, tell = true) } } } + Choice(ShelfMoves.NEW, R.drawable.plus, apart = all.isNotEmpty()) { names = true }
         Row(room, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                PillButton("Move to…", { opened = Opened.Move }, Modifier.fillMaxWidth(), enabled = ready, working = saving.busy)
-                ChoiceMenu(opened == Opened.Move, { opened = null }, listOf(move("reading"), move("want_to_read"), move("finished", "Read, date unknown"), move("did_not_finish")))
+            Beside(Modifier.weight(1f), gap = 4.dp, equal = true) {
+                Box {
+                    PillButton("Move to…", { opened = Opened.Move }, Modifier.fillMaxWidth(), enabled = ready, working = saving.busy, sides = 10.dp)
+                    ChoiceMenu(opened == Opened.Move, { opened = null }, listOf(move("reading"), move("want_to_read"), move("finished", "Read, date unknown"), move("did_not_finish")))
+                }
+                if (worded) Box {
+                    PillButton(ShelfMoves.ADD, { opened = Opened.Shelf }, Modifier.fillMaxWidth(), PillKind.Secondary, enabled = ready && shelves != null, sides = 10.dp)
+                    ChoiceMenu(opened == Opened.Shelf, { opened = null }, onto)
+                }
+            }
+            if (!worded) Box {
+                BarButton(R.drawable.shelves, ShelfMoves.ADD, ready && shelves != null) { opened = Opened.Shelf }
+                ChoiceMenu(opened == Opened.Shelf, { opened = null }, onto)
             }
             Box {
                 BarButton(R.drawable.more, "More for these books", ready) { opened = Opened.More }
@@ -115,14 +143,15 @@ internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, actions: Boo
         val shape = RoundedCornerShape(26.dp)
         val card = Modifier.fillMaxWidth().floating(shape).padding(6.dp)
         if (maxWidth >= OneLine && !Theme.largeText) {
+            val worded = maxWidth >= Worded
             Row(card, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                many(Modifier.weight(1.2f))
-                ways(Modifier.weight(1f))
+                many(Modifier.weight(1f))
+                ways(Modifier.weight(if (worded) 1.35f else 1f), worded)
             }
         } else {
             Column(card, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 many(Modifier)
-                ways(Modifier)
+                ways(Modifier, true)
             }
         }
     }
@@ -133,11 +162,20 @@ internal fun SelectionBar(library: LibraryModel, shelf: ShelfModel, actions: Boo
             message = "Their progress history, ratings and reviews go too.",
         ) { asks = false }
     }
+    if (names) {
+        ShelfNameSheet(null, shelves.orEmpty().map { it.name }, mine.notes, close = { names = false }) { name, _ ->
+            val all = rows.map { it.id }
+            mine.make(name, with = all, tell = true) { saving.made = all.toSet() }
+        }
+    }
     problem?.let { Problem(it) { problem = null } }
 }
 
 /** From here all of it stands in one line. */
 private val OneLine = 500.dp
+
+/** And from here with "Add to shelf…" in words. */
+private val Worded = 620.dp
 
 @Composable
 private fun BarButton(@DrawableRes icon: Int, says: String, enabled: Boolean, act: () -> Unit) = Box(

@@ -92,6 +92,7 @@ fun PillButton(
     working: Boolean = false,
     fill: Color = if (kind == PillKind.Primary) Theme.colors.primary else Theme.card.surface,
     ink: Color = if (kind == PillKind.Primary) Theme.colors.primaryInk else Theme.card.ink,
+    sides: Dp = 22.dp,
     icon: (@Composable () -> Unit)? = null,
 ) {
     val touches = remember { MutableInteractionSource() }
@@ -108,7 +109,7 @@ fun PillButton(
             .then(if (focused) Modifier.border(3.dp, Theme.colors.focus, CircleShape) else Modifier)
             .clickable(touches, ripple(color = ink), enabled = enabled && !working, role = Role.Button, onClick = onClick)
             .then(if (working) Modifier.semantics { contentDescription = label } else Modifier)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = sides, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

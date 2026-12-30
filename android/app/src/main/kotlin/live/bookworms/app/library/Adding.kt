@@ -48,9 +48,12 @@ class Adding(
     /** Your copy of a book found somewhere, once it's known to be yours. */
     fun copy(book: FoundBook): ShelfRow? = ids.value.idOf(book)?.let(shelf::byBook)
 
-    /** With [tell] it's said where a new book went, for where nothing shows it. */
-    suspend fun add(book: FoundBook, status: String, tell: Boolean = false): Outcome = once(book.key) {
-        tried(book.title) { place(inCatalog(book), status, book.pageCount) { SearchMatch.statusLabel(status)?.takeIf { tell }?.let { "Added to $it" } } }
+    /**
+     * With [tell] it's said where a new book went, for where nothing shows it. [onto] puts your copy
+     * on a shelf of your own. One you have already keeps its place then.
+     */
+    suspend fun add(book: FoundBook, status: String, tell: Boolean = false, onto: Onto? = null): Outcome = once(book.key) {
+        tried(book.title) { if (onto != null) onto(shelved(inCatalog(book), status, book.pageCount).also { if (it.isNew) shelf.refresh() }.copyId) else place(inCatalog(book), status, book.pageCount) { SearchMatch.statusLabel(status)?.takeIf { tell }?.let { "Added to $it" } } }
     }
 
     /**
@@ -219,6 +222,9 @@ class Adding(
         const val AT_ONCE = 4
     }
 }
+
+/** Puts a copy on a shelf of your own. */
+typealias Onto = suspend (copyId: String) -> Outcome
 
 /** What tells two results of a search apart (BookCandidate.id on the iPhone). */
 val FoundBook.key: String get() = bookId ?: isbn13 ?: openLibraryId ?: googleBooksId ?: (title + "|" + authors.joinToString())

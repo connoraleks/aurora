@@ -60,9 +60,6 @@ data class LibraryArrangement(
     }
 }
 
-/** A shelf of your own, with your copies' ids in your order. */
-data class OwnShelf(val id: String, val name: String, val bookIds: List<String>)
-
 /** One shelf of the Library, with its books' ids in order. */
 data class ShelfSection(
     val key: String,
@@ -153,11 +150,13 @@ object Arrangement {
 
     private fun author(book: ShelfBook) = book.about.authors.firstOrNull()?.trim().orEmpty()
 
+    internal fun lastNameFirst(book: ShelfBook): String = author(book).let { "${it.split(SPACES).last()} $it".lowercase() }
+
     /** Authors with two or more books, the most first, and then by last name. */
     private fun authors(read: List<ShelfBook>, order: InsideOrder): List<ShelfSection> {
         val groups = read.groupBy { author(it).lowercase() }
         val shelves = groups.filter { (name, books) -> name.isNotEmpty() && books.size >= 2 }.entries.toList()
-            .sortedByText(compareByDescending { it.value.size }) { (_, books) -> author(books[0]).let { "${it.split(SPACES).last()} $it".lowercase() } }
+            .sortedByText(compareByDescending { it.value.size }) { (_, books) -> lastNameFirst(books[0]) }
         val shelved = shelves.map { it.key }.toSet()
         val rest = read.filter { author(it).lowercase() !in shelved }
         return shelves.map { (name, books) -> section("author-${name.replace(NOT_A_LETTER, "-")}", author(books[0]), inOrder(books, order)) } +

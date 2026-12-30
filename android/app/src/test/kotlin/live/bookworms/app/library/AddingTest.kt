@@ -100,6 +100,25 @@ class AddingTest {
         assertEquals("reading", shelf.row("c2")?.status)
     }
 
+    @Test fun `on its way to a shelf a new book is wanted first, and one of yours stays where it is`() = opened {
+        val onto = mutableListOf<String>()
+        val put: Onto = { onto += it; Outcome.Saved }
+        assertEquals(Outcome.Saved, adding.add(piranesi, "want_to_read", onto = put))
+        val new = adding.copy(piranesi)
+        assertEquals("want_to_read", new?.status)
+        service.books = service.books.map { if (it.id == "c1") it.copy(status = "reading") else it }
+        shelf.refresh()
+        assertEquals(Outcome.Saved, adding.add(circe, "want_to_read", onto = put))
+        assertEquals("reading", shelf.byBook("book-c1")?.status)
+        assertEquals(listOf(new?.id, "c1"), onto)
+        assertNull("The shelf says it", notes.now.value)
+    }
+
+    @Test fun `when the shelf doesn't take it, that's said, and the book is yours all the same`() = opened {
+        assertEquals(Outcome.Failed("No"), adding.add(piranesi, "want_to_read", onto = { Outcome.Failed("No") }))
+        assertEquals("want_to_read", adding.copy(piranesi)?.status)
+    }
+
     @Test fun `two taps ask once`() = opened {
         val answer = CompletableDeferred<Unit>()
         service.before = { if (it.startsWith("addToCatalog")) answer.await() }

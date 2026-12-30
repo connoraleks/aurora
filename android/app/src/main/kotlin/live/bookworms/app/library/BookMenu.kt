@@ -52,7 +52,7 @@ import live.bookworms.rules.WebLinks
 val LocalBookMenu = staticCompositionLocalOf<BookMenu?> { null }
 
 /** What a menu asks before anything is changed. */
-private enum class Asks { Log, FinishDate, Remove }
+private enum class Asks { Log, FinishDate, NewShelf, Remove }
 
 private data class Asking(val what: Asks, val shelfId: String) : Serializable
 
@@ -60,6 +60,7 @@ private data class Asking(val what: Asks, val shelfId: String) : Serializable
 class BookMenu internal constructor(
     private val log: (ShelfRow) -> Unit, private val finishToday: (ShelfRow) -> Unit, private val finishEarlier: (ShelfRow) -> Unit,
     private val move: (ShelfRow, status: String) -> Unit, private val share: (ShelfRow) -> Unit, private val takeOut: (ShelfRow) -> Unit,
+    internal val shelves: ShelfMoves,
 ) {
     fun choices(row: ShelfRow): List<Choice> = buildList {
         if (row.status == "finished") {
@@ -73,6 +74,7 @@ class BookMenu internal constructor(
             // When you read it is asked first.
             add(if (status == "finished") Choice("Read…", apart = apart, under = MOVE.takeIf { apart }) { finishEarlier(row) } else Choice(Bookcase.title(status), apart = apart, under = MOVE.takeIf { apart }) { move(row, status) })
         }
+        shelves.choice(row)?.let(::add)
         add(Choice("Share", R.drawable.share, apart = true) { share(row) })
         add(Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { takeOut(row) })
     }
@@ -88,12 +90,13 @@ class BookMenu internal constructor(
  * knows when the phone turns.
  */
 @Composable
-fun BookMenus(shelf: ShelfModel, actions: BookActions, timer: TimerModel, chapters: suspend (bookId: String) -> ChapterLists, owner: ViewModelStoreOwner, content: @Composable () -> Unit) {
+fun BookMenus(shelf: ShelfModel, mine: MyShelves, actions: BookActions, timer: TimerModel, chapters: suspend (bookId: String) -> ChapterLists, owner: ViewModelStoreOwner, content: @Composable () -> Unit) {
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val menu = remember(actions, scope, context) {
+    val shelves = mine.all.collectAsStateWithLifecycle()
+    val menu = remember(actions, scope, context, shelves) {
         fun run(change: suspend () -> Outcome) {
             scope.launch { (change() as? Outcome.Failed)?.let { problem = it.words } }
         }
@@ -104,6 +107,12 @@ fun BookMenus(shelf: ShelfModel, actions: BookActions, timer: TimerModel, chapte
             move = { row, status -> run { actions.setStatus(row, status) } },
             share = { if (!context.shareWords(WebLinks.book(it.bookId))) problem = NO_SHARING },
             takeOut = { asking = Asking(Asks.Remove, it.id) },
+            shelves = ShelfMoves(
+                shelves,
+                set = { row, on, put, tell -> run { if (put) mine.put(on, listOf(row.id), tell) else mine.take(on, listOf(row.id), tell) } },
+                put = { copyId, on -> mine.put(on, listOf(copyId), tell = true) },
+                make = { asking = Asking(Asks.NewShelf, it.id) },
+            ),
         )
     }
     CompositionLocalProvider(LocalBookMenu provides menu, content = content)
@@ -120,6 +129,9 @@ fun BookMenus(shelf: ShelfModel, actions: BookActions, timer: TimerModel, chapte
                 CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { LogSheet(row, { chapters(row.bookId) }, actions, close, timed) }
             }
             Asks.FinishDate -> FinishDateSheet(row, actions, close)
+            Asks.NewShelf -> CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                ShelfNameSheet(null, shelves.value.orEmpty().map { it.name }, mine.notes, close) { name, _ -> mine.make(name, with = listOf(id), tell = true) }
+            }
             Asks.Remove -> Question(
                 "Remove “${row.book.title}” from your library?", "Remove",
                 {

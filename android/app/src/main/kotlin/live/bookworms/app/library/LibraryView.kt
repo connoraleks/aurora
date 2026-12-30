@@ -1,5 +1,6 @@
 package live.bookworms.app.library
 
+import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.Arrangement
 import live.bookworms.rules.BookKind
@@ -9,8 +10,11 @@ import live.bookworms.rules.GroupBy
 import live.bookworms.rules.LibraryArrangement
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.OrderOffer
+import live.bookworms.rules.OwnShelf
+import live.bookworms.rules.OwnShelves
 import live.bookworms.rules.Series
 import live.bookworms.rules.ShelfBook
+import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.ShelfSection
 import live.bookworms.rules.TagCount
 import live.bookworms.rules.TagIndex
@@ -34,6 +38,12 @@ data class SectionView(
     val folded: Boolean = false,
 )
 
+/** One of your own shelves, to open, and how many of your books are on it. */
+data class ShelfCount(val id: String, val name: String, val books: Int)
+
+/** The shelf of your own that's open. */
+data class OpenShelf(val id: String, val name: String, val description: String?, val order: ShelfOrder)
+
 /** What the Library shows: your books on their shelves, what narrows them, and what you picked. */
 data class LibraryView(
     val sections: List<SectionView>,
@@ -51,12 +61,18 @@ data class LibraryView(
     val folds: Boolean,
     val total: Int,
     val shown: Int,
+    /** In your whole library. */
+    val books: Int,
     /** The picked books among those that show. Null when you aren't picking. */
     val picked: Set<String>? = null,
     /** How many books have no genre yet, while they're looked up. */
     val findingGenres: Int? = null,
     /** How to get back to your own order. */
     val offer: OrderOffer? = null,
+    /** Your own shelves, in your order. */
+    val shelves: List<ShelfCount> = emptyList(),
+    /** Then it's all that shows, and [total] counts its books. */
+    val shelf: OpenShelf? = null,
 ) {
     /** Only some of your books show. */
     val narrowed: Boolean get() = query.isNotEmpty() || status != null || kind != null || tag != null
@@ -91,6 +107,10 @@ internal data class Asked(
     /** The catalog's books of your series, by the series' key. */
     val inSeries: Map<String, List<MissingBook>> = emptyMap(),
     val findingGenres: Boolean = false,
+    val shelves: List<MyShelf>? = null,
+    /** The open one. */
+    val shelf: String? = null,
+    val shelfOrder: ShelfOrder = ShelfOrder.Mine,
 )
 
 /** Lays a library out. It keeps what depends on your books alone, so typing in the search box doesn't work it out again. */
@@ -98,6 +118,7 @@ internal class Layouter {
     private class Library(val rows: List<ShelfRow>) {
         val byId = rows.associateBy { it.id }
         val books: List<ShelfBook> = Series.byTitle(rows.associate { it.id to it.seriesSource() }).let { named -> rows.map { it.shelfBook(named[it.id]) } }
+        val bookById = books.associateBy { it.id }
         val bookIds = rows.mapTo(HashSet()) { it.bookId }
         val places by lazy { books.associate { it.id to Series.of(it.about)?.position?.let { place -> "#${Series.number(place)}" } } }
     }
@@ -113,27 +134,37 @@ internal class Layouter {
         val narrowed = searching || asked.kind != null
 
         val tagged = tag?.let { asked.tags?.books(it) }
-        val shown = Bookcase.matches(library.books, query, asked.status, asked.kind).filter { Bookcase.knows(it.status) && (tagged == null || it.id in tagged) }
-        val missing = if (narrowed) emptyMap() else asked.inSeries.mapValues { (_, books) -> books.filter { it.id !in library.bookIds } }
-        val folds = !searching && asked.picked == null
+        val open = asked.shelf?.let { id -> asked.shelves?.find { it.id == id } }
+        val from = open?.books?.mapNotNull(library.bookById::get) ?: library.books
+        val shown = Bookcase.matches(from, query, asked.status, asked.kind).filter { Bookcase.knows(it.status) && (tagged == null || it.id in tagged) }
+        val missing = if (narrowed || open != null) emptyMap() else asked.inSeries.mapValues { (_, books) -> books.filter { it.id !in library.bookIds } }
+        val folds = !searching && open == null && asked.picked == null
         val thing = if (asked.kind == BookKind.Comics) "comic" else "book"
         val ids = asked.picked?.let { shown.mapTo(HashSet()) { book -> book.id } }
+        val sections = when {
+            open == null -> Arrangement.sections(shown, asked.arrangement, missing, asked.shelves.orEmpty().map { OwnShelf(it.id, it.name, it.books) }).eachItsOwnKey()
+            shown.isEmpty() -> emptyList()
+            else -> listOf(ShelfSection("shelf-${open.id}", open.name, OwnShelves.sorted(shown, asked.shelfOrder).map { it.id }))
+        }
         return LibraryView(
-            sections = Arrangement.sections(shown, asked.arrangement, missing).eachItsOwnKey().map { section(it, library, thing, folded = folds && it.key in asked.folded) },
+            sections = sections.map { section(it, library, thing, folded = folds && it.key in asked.folded) },
             query = query,
             status = asked.status,
             kind = asked.kind,
             tag = tag,
             tags = asked.tags?.all.orEmpty(),
-            offersKind = Bookcase.offersKind(library.books, asked.kind),
+            offersKind = Bookcase.offersKind(from, asked.kind),
             arrangement = asked.arrangement,
             layout = asked.layout,
             folds = folds,
-            total = rows.size,
+            total = if (open == null) rows.size else from.size,
             shown = shown.size,
+            books = rows.size,
             picked = asked.picked?.filterTo(LinkedHashSet()) { it in ids!! },
-            findingGenres = if (asked.findingGenres && !narrowed && asked.arrangement.by == GroupBy.Genre) rows.count { it.book.needsGenre }.takeIf { it > 0 } else null,
-            offer = asked.arrangement.offer()?.takeIf { it.places && !narrowed && rows.size > 1 },
+            findingGenres = if (asked.findingGenres && !narrowed && open == null && asked.arrangement.by == GroupBy.Genre) rows.count { it.book.needsGenre }.takeIf { it > 0 } else null,
+            offer = asked.arrangement.offer()?.takeIf { it.places && !narrowed && open == null && rows.size > 1 },
+            shelves = asked.shelves.orEmpty().map { shelf -> ShelfCount(shelf.id, shelf.name, shelf.books.count { it in library.byId }) },
+            shelf = open?.run { OpenShelf(id, name, description, asked.shelfOrder) },
         )
     }
 

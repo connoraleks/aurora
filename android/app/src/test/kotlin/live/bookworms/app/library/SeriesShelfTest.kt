@@ -71,13 +71,14 @@ class SeriesShelfTest {
         shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
         val adding = Adding(service, shelf, BookActions(service, shelf, notes))
-        library = LibraryModel(service, shelf, TagStore(service, copies, ME), copies, ME)
+        val mine = MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes)
+        library = LibraryModel(service, shelf, TagStore(service, copies, ME), mine.all, copies, ME)
         library.group(by)
         library.show(layout)
         page.setContent {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
-                    LibraryScreen(shelf, library, adding, false, {}, finds::add, {}, discover = { _, _ -> }, open = opened::add)
+                    LibraryScreen(shelf, library, mine, adding, false, {}, finds::add, {}, fill = { _, _, _ -> }, discover = { _, _ -> }, open = opened::add)
                 }
             }
         }

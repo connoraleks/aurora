@@ -80,7 +80,7 @@ class BookMenuTest {
     private fun appears(words: String) = there(hasText(words) or hasContentDescription(words))
 
     /** The menu is a window of its own, the last one. */
-    private fun choices() = page.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].single().text }
+    private fun choices() = page.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }
     private fun choose(what: String) = page.onNode(hasText(what) and hasClickAction() and hasAnyAncestor(isPopup())).performClick()
     private fun hold(what: SemanticsMatcher) {
         there(what)
@@ -99,7 +99,7 @@ class BookMenuTest {
     @Test fun `each status has its own choices`() {
         inLibrary(row("Reading", "reading", 20.0), row("Wanted", "want_to_read"), row("Done", "finished", 100.0, finished = "2026-11-02"), row("Left", "did_not_finish", 12.0))
         val log = listOf("Log progress", "Finished it today")
-        val end = listOf("Share", "Remove from library")
+        val end = listOf("Add to shelf…", "Share", "Remove from library")
         for ((title, offers) in listOf(
             "Reading" to log + listOf("Want to read", "Read…", "Didn't finish") + end,
             "Wanted" to log + listOf("Reading now", "Read…", "Didn't finish") + end,

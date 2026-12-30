@@ -4,30 +4,31 @@ import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class ArrangementTest {
+/** A copy in the libraries the website's cases ask about. */
+@Serializable
+internal data class KnownCopy(
+    val id: String, val status: String, val updatedAt: String, val finishedOn: String?, val title: String, val subtitle: String?, val authors: List<String>, val rating: Int?,
+    val percent: Double, val libraryPlace: Int, val readPlace: Int, val comicKind: String?, val ownGenre: String?, val subjects: List<String>,
+    val bookSeries: String?, val bookPosition: Double?, val bookCount: Int?, val ownSeries: String?, val ownPosition: Double?, val titleSeries: Named?,
+) {
     @Serializable
-    data class Copy(
-        val id: String, val status: String, val updatedAt: String, val finishedOn: String?, val title: String, val subtitle: String?, val authors: List<String>, val rating: Int?,
-        val percent: Double, val libraryPlace: Int, val readPlace: Int, val comicKind: String?, val ownGenre: String?, val subjects: List<String>,
-        val bookSeries: String?, val bookPosition: Double?, val bookCount: Int?, val ownSeries: String?, val ownPosition: Double?, val titleSeries: Named?,
-    ) {
-        @Serializable
-        data class Named(val name: String, val position: Double?, val count: Int?)
+    data class Named(val name: String, val position: Double?, val count: Int?)
 
-        fun book() = ShelfBook(
-            id, status, updatedAt, finishedOn,
-            SeriesSource(title, subtitle, authors, bookSeries, bookPosition, bookCount, ownSeries, ownPosition, titleSeries?.run { TitleSeries(name, position, count) }),
-            rating, percent, libraryPlace, readPlace, comicKind, Genres.of(ownGenre, subjects, comicKind),
-        )
-    }
+    fun book() = ShelfBook(
+        id, status, updatedAt, finishedOn,
+        SeriesSource(title, subtitle, authors, bookSeries, bookPosition, bookCount, ownSeries, ownPosition, titleSeries?.run { TitleSeries(name, position, count) }),
+        rating, percent, libraryPlace, readPlace, comicKind, Genres.of(ownGenre, subjects, comicKind),
+    )
+}
 
+class ArrangementTest {
     @Serializable
     data class Gap(val id: String, val title: String, val coverUrl: String?, val position: Double?)
 
     @Serializable
     data class Own(val id: String, val name: String, val entryIds: List<String>)
 
-    private val libraries = known<List<Copy>>("library-books").mapValues { (_, copies) -> copies.map { it.book() } }
+    private val libraries = known<List<KnownCopy>>("library-books").mapValues { (_, copies) -> copies.map { it.book() } }
     private val missing = known<List<Gap>>("library-missing").mapValues { (_, gaps) -> gaps.map { MissingBook(it.id, it.title, it.coverUrl, it.position) } }
     private val shelves = known<List<Own>>("library-shelves").values.single().map { OwnShelf(it.id, it.name, it.entryIds) }
 
