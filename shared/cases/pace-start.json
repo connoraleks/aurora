@@ -1,0 +1,9 @@
+{"from": "src/domain/pace-goal.ts", "cases": [
+  {"in":{"usual":"pages","average":{"pages":21,"minutes":0}},"out":{"unit":"pages","target":25}},
+  {"in":{"usual":"pages","average":{"pages":0,"minutes":34}},"out":{"unit":"minutes","target":41}},
+  {"in":{"usual":"minutes","average":{"pages":21,"minutes":0}},"out":{"unit":"pages","target":25}},
+  {"in":{"usual":"minutes","average":{"pages":21,"minutes":1}},"out":{"unit":"minutes","target":2}},
+  {"in":{"usual":"minutes","average":{"pages":0,"minutes":0}},"out":{"unit":"minutes","target":1}},
+  {"in":{"usual":"pages","average":{"pages":499,"minutes":0}},"out":{"unit":"pages","target":500}},
+  {"in":{"usual":"minutes","average":{"pages":0,"minutes":1440}},"out":{"unit":"minutes","target":1440}}
+]}

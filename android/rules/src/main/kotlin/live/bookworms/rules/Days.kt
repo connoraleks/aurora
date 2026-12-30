@@ -3,6 +3,7 @@ package live.bookworms.rules
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -32,6 +33,9 @@ object Days {
 
     /** 0 = Monday … 6 = Sunday. */
     fun weekday(day: String): Int = day(day).dayOfWeek.value - 1
+
+    /** The last day of a day's month. */
+    fun monthEnd(day: String): String = YearMonth.from(day(day)).atEndOfMonth().toString()
 
     /** A day in US English by a pattern: "EEEE" is "Friday". */
     fun text(day: String, pattern: String): String = DateTimeFormatter.ofPattern(pattern, Locale.US).format(day(day))

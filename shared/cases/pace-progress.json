@@ -1,0 +1,10 @@
+{"from": "src/domain/pace-goal.ts", "cases": [
+  {"in":{"goal":{"unit":"pages","from":18,"target":22,"endsOn":"2027-01-31"},"now":21},"out":{"headline":"21 pages a day, up from 18","reached":false,"over":false,"detail":"Your goal is 22 by January 31."}},
+  {"in":{"goal":{"unit":"pages","from":18,"target":22,"endsOn":"2027-01-31"},"now":18},"out":{"headline":"18 pages a day, right where you started","reached":false,"over":false,"detail":"Your goal is 22 by January 31."}},
+  {"in":{"goal":{"unit":"pages","from":18,"target":22,"endsOn":"2027-01-31"},"now":12},"out":{"headline":"12 pages a day this past week. You started at 18.","reached":false,"over":false,"detail":"Your goal is 22 by January 31."}},
+  {"in":{"goal":{"unit":"pages","from":18,"target":22,"endsOn":"2027-01-31"},"now":22},"out":{"headline":"22 pages a day, up from 18","reached":true,"over":false,"detail":"You reached your goal of 22."}},
+  {"in":{"goal":{"unit":"pages","from":18,"target":22,"endsOn":"2026-12-01"},"now":20},"out":{"headline":"20 pages a day, up from 18","reached":false,"over":true,"detail":"Your goal was 22 by December 1. Ready for a new one?"}},
+  {"in":{"goal":{"unit":"pages","from":18,"target":22,"endsOn":"2026-12-01"},"now":30},"out":{"headline":"30 pages a day, up from 18","reached":true,"over":true,"detail":"You reached your goal of 22."}},
+  {"in":{"goal":{"unit":"minutes","from":1000,"target":1200,"endsOn":"2027-01-31"},"now":1100},"out":{"headline":"1,100 minutes a day, up from 1,000","reached":false,"over":false,"detail":"Your goal is 1,200 by January 31."}},
+  {"in":{"goal":{"unit":"minutes","from":0,"target":1,"endsOn":"2027-01-31"},"now":1},"out":{"headline":"1 minute a day, up from 0","reached":true,"over":false,"detail":"You reached your goal of 1."}}
+]}

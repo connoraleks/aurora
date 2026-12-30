@@ -1,0 +1,7 @@
+{"from": "src/domain/stats.ts", "cases": [
+  {"in":{"year":2026,"goal":{"unit":"books","target":24},"upcoming":null},"out":2026},
+  {"in":{"year":2026,"goal":null,"upcoming":null},"out":2026},
+  {"in":{"year":2026,"goal":{"unit":"books","target":24},"upcoming":{"year":2027,"goal":null}},"out":2026},
+  {"in":{"year":2026,"goal":null,"upcoming":{"year":2027,"goal":null}},"out":2027},
+  {"in":{"year":2026,"goal":null,"upcoming":{"year":2027,"goal":{"unit":"books","target":24}}},"out":2027}
+]}

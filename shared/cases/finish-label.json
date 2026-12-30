@@ -1,0 +1,6 @@
+{"from": "src/domain/finish-by.ts", "cases": [
+  {"in":{"finishBy":"2027-01-10","club":null},"out":"By January 10"},
+  {"in":{"finishBy":"2027-10-25","club":null},"out":"By October 25, 2027"},
+  {"in":{"finishBy":"2027-10-24","club":null},"out":"By October 24"},
+  {"in":{"finishBy":"2027-01-14","club":{"id":"c1","name":"Early Birds"}},"out":"For Early Birds, January 14"}
+]}
