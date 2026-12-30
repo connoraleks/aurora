@@ -117,7 +117,10 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
         if (method.trim() == "\"password\"") SignInMethod.Password else SignInMethod.Code
     }
 
+    // Each of these waits until the phone has read what it kept, or that could end after it and undo it.
+
     override suspend fun signIn(email: String, password: String) = door.asked {
+        door.settled()
         saved.signsIn()
         client.auth.signInWith(Email) {
             this.email = email
@@ -133,6 +136,7 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
     }
 
     override suspend fun verify(email: String, code: String) = door.asked {
+        door.settled()
         saved.signsIn()
         client.auth.verifyEmailOtp(OtpType.Email.EMAIL, email = email, token = code)
         Unit
