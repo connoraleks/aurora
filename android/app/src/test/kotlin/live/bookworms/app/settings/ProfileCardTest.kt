@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
@@ -67,11 +68,11 @@ class ProfileCardTest : OnSettings() {
     @Test fun `a new username waits for Save`() {
         open()
         field("Username").performTextReplacement("sam_reads")
-        appears("Save")
+        until { page.onAllNodes(hasClickAction() and hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf<String>(), sent)
         button("Save").performClick()
         until { sent == listOf("saveProfile username=sam_reads") }
-        goes("Save")
+        until { page.onAllNodes(hasClickAction() and hasText("Save")).fetchSemanticsNodes().isEmpty() }
         page.runOnIdle { places.select(Tab.You) }
         appears("@sam_reads")
     }
@@ -89,7 +90,7 @@ class ProfileCardTest : OnSettings() {
     @Test fun `Back asks before a username is lost`() {
         open()
         field("Username").performTextReplacement("sam_reads")
-        appears("Save")
+        until { page.onAllNodes(hasClickAction() and hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
         called("Back").performClick()
         appears("Save your changes?")
         button("Keep editing").performClick()
@@ -109,7 +110,7 @@ class ProfileCardTest : OnSettings() {
         service.before = { if (it.startsWith("save")) throw UsernameTaken() }
         open()
         field("Username").performTextReplacement("mia")
-        appears("Save")
+        until { page.onAllNodes(hasClickAction() and hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
         called("Back").performClick()
         appears("Save your changes?")
         dialog("Save").performClick()
@@ -137,7 +138,7 @@ class ProfileCardTest : OnSettings() {
     @Test fun `what you typed comes back after the phone turned or Android closed the app`() {
         open()
         field("Username").performTextReplacement("sam_reads")
-        appears("Save")
+        until { page.onAllNodes(hasClickAction() and hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
         turn.emulateSavedInstanceStateRestore()
         appears("Who can see my reading")
         field("Username").assertTextContains("sam_reads")
@@ -199,7 +200,7 @@ class ProfileCardTest : OnSettings() {
         RuntimeEnvironment.setFontScale(2f)
         open()
         field("Username").performScrollTo().performTextReplacement("sam_reads")
-        appears("Save")
+        until { page.onAllNodes(hasClickAction() and hasText("Save")).fetchSemanticsNodes().isNotEmpty() }
         page.everyTargetIsBigEnough()
         tap("Favorite genres")
         appears("They show on your profile")
