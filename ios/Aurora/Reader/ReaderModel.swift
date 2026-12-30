@@ -1292,3 +1292,17 @@ struct ReaderTOCItem: Identifiable {
         }
     }
 }
+
+extension ReaderModel: OpenPages {
+    var isReady: Bool { if case .ready = loadState { true } else { false } }
+    var coverPage: Int? { bookPage }
+    var coverPageCount: Int? { bookPageCount }
+    var closesOnFold: Bool { preferences.bookMode }
+    var jumpBackTitle: String? { jumpBack.title }
+    var placeUndoTitle: String? { placeUndo.undoTitle }
+    var placeOfferTitle: String? { placeOffer.offerTitle }
+    func goToPlaceOffer() { Task { await takePlaceOffer() } }
+    /// The sitting ends when the page goes away (`ListeningOn.pageClosed`), unless Listening goes on.
+    func leavePage() { save() }
+    func leaveCover() {}
+}

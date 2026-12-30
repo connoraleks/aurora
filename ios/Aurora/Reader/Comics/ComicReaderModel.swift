@@ -573,3 +573,17 @@ final class ComicReaderModel {
         }
     }
 }
+
+extension ComicReaderModel: OpenPages {
+    var chapter: String? { nil }
+    var isReady: Bool { if case .ready = loadState { true } else { false } }
+    var coverPage: Int? { shownPage }
+    var coverPageCount: Int? { pageCount }
+    var closesOnFold: Bool { preferences.bookMode }
+    var jumpBackTitle: String? { jumpBack.title }
+    var placeUndoTitle: String? { placeUndo.undoTitle }
+    var placeOfferTitle: String? { placeOffer.offerTitle }
+    func goToPlaceOffer() { takePlaceOffer() }
+    func leavePage() { flush() }
+    func leaveCover() { flush() }
+}
