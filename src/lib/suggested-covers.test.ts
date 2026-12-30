@@ -70,9 +70,9 @@ let sources: Record<string, string> = {};
 let sizes: Record<string, [number, number]> = {};
 let paint: Record<string, string> = {};
 
-async function wear(books: BookCandidate[], lang = "eng") {
+async function wear(books: BookCandidate[], lang = "eng", options?: { lookUp?: boolean }) {
   const { wearLibraryCovers } = await import("./suggested-covers");
-  await wearLibraryCovers(database(), books, lang);
+  await wearLibraryCovers(database(), books, lang, options);
   return books.map((b) => b.coverUrl);
 }
 const runBackground = async () => {
@@ -144,6 +144,13 @@ describe("suggested covers", () => {
     // Another language has its own answer.
     expect(await wear([suggestion()], "ger")).toEqual([cover(GERMAN)]);
     expect(background).toHaveLength(1);
+  });
+
+  it("leaves new ones alone when asked not to look any up", async () => {
+    tables.work_covers = [{ open_library_id: "OL1W", lang: "eng", cover_url: cover(5), checked_at: "2026-12-01" }];
+    expect(await wear([suggestion("OL1W"), suggestion()], "eng", { lookUp: false })).toEqual([cover(5), cover(GERMAN)]);
+    expect(background).toHaveLength(0);
+    expect(tables.work_covers).toHaveLength(1);
   });
 
   it("takes a bigger copy of a tiny cover's art from another edition", async () => {

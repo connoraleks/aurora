@@ -57,6 +57,13 @@ async function getJson(url: string, timeoutMs = TIMEOUT_MS): Promise<unknown> {
 /** Looks up which raw results are already in Book Worms (see knownBooks). */
 type KnownLookup = (candidates: readonly BookCandidate[]) => Promise<Map<string, KnownBook>>;
 
+/** What turns an answer everybody shares into this reader's: see asReaderSees. */
+interface ForReader {
+  known?: KnownLookup;
+  /** Gives the results, in place, the cover each has in a library (wearLibraryCovers). */
+  covers?: (results: BookCandidate[]) => Promise<void>;
+}
+
 async function openLibrarySearch(q: string, limit: number, lang: string, timeoutMs = TIMEOUT_MS) {
   // Ask for more than we show: summaries and stray copies are removed before the cut.
   const fields = toIsbn13(q) ? `${OPEN_LIBRARY_FIELDS},isbn` : OPEN_LIBRARY_FIELDS;
@@ -94,16 +101,13 @@ export async function searchBooks(
   query: string,
   limit = 12,
   lang = "eng",
-  options: { enrich?: boolean; crossCheck?: boolean; known?: KnownLookup; saved?: boolean; refresh?: boolean } = {},
+  options: { enrich?: boolean; crossCheck?: boolean; saved?: boolean; refresh?: boolean } & ForReader = {},
 ): Promise<BookCandidate[]> {
   let q = query.trim().slice(0, 200);
   if (q.length < 2) return [];
 
   // Answered before (by anyone): show that at once. The catalog takes a second or more.
-  const tagged = async (list: BookCandidate[]) => {
-    if (!options.known || !list.length) return list;
-    return tagKnownBooks(list, await options.known(list).catch(() => new Map<string, KnownBook>()));
-  };
+  const tagged = (list: BookCandidate[]) => asReaderSees(list, options);
   const cacheKey = options.saved && !toIsbn13(q) ? searchCacheKey(query, lang) : null;
   if (cacheKey && !options.refresh) {
     const hit = await readSavedSearch(cacheKey);
@@ -234,18 +238,27 @@ export async function suggestBooks(
   query: string,
   limit = 12,
   lang = "eng",
-  options: { known?: KnownLookup } = {},
+  options: ForReader = {},
 ): Promise<{ results: BookCandidate[]; partial: boolean }> {
   const q = query.trim().slice(0, 200);
   if (q.length < 2 || toIsbn13(q)) return { results: [], partial: true };
   const cacheKey = searchCacheKey(query, lang);
   const [hit, own] = await Promise.all([cacheKey ? readSavedSearch(cacheKey) : null, readTitleIndex(query, lang, limit)]);
-  if (hit) {
-    const list = hit.results.slice(0, limit);
-    const known = options.known ? await options.known(list).catch(() => new Map<string, KnownBook>()) : new Map<string, KnownBook>();
-    return { results: tagKnownBooks(list, known), partial: false };
-  }
-  return { results: own, partial: true };
+  if (hit) return { results: await asReaderSees(hit.results.slice(0, limit), options), partial: false };
+  // Matches from the index show at once, untagged; the full search tags them a moment later.
+  return { results: await asReaderSees(own, { covers: options.covers }), partial: true };
+}
+
+/**
+ * Results as this reader sees them: tagged when they have the book, and wearing the cover it has
+ * in a library, like series and author pages. Both looked up side by side, so the covers add no
+ * waiting of their own.
+ */
+async function asReaderSees(list: BookCandidate[], { known, covers }: ForReader): Promise<BookCandidate[]> {
+  if (!list.length) return list;
+  const none = new Map<string, KnownBook>();
+  const [tags] = await Promise.all([known ? known(list).catch(() => none) : none, covers?.(list)]);
+  return tagKnownBooks(list, tags);
 }
 
 async function readTitleIndex(query: string, lang: string, limit: number): Promise<BookCandidate[]> {
