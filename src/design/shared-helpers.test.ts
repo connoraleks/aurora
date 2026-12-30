@@ -52,6 +52,27 @@ const RULES: Rule[] = [
     home: ["domain/words.ts"],
   },
   {
+    what: "a box to find one of your friends in",
+    handMade: /placeholder="Search your friends"/,
+    like: '<Input placeholder="Search your friends" />',
+    use: "usePickFriend in src/components/pick-friend.tsx",
+    home: ["components/pick-friend.tsx"],
+  },
+  {
+    what: "a name over a @username",
+    handMade: /text-xs text-ink-faint">\s*@\{/,
+    like: '<span className="truncate text-xs text-ink-faint">@{person.username}</span>',
+    use: "PersonName in src/components/person-name.tsx, or PersonRow",
+    home: ["components/person-name.tsx"],
+  },
+  {
+    what: "a row of Activity",
+    handMade: /className="flex items-start gap-3 py-3 text-sm"/,
+    like: '<li className="flex items-start gap-3 py-3 text-sm">',
+    use: "FeedRow in src/components/feed-row.tsx",
+    home: ["components/feed-row.tsx"],
+  },
+  {
     // The reader's language, or no time zone, draws one thing on the server and another in the browser.
     what: "a date in whatever language and time zone runs the code",
     handMade: /\.toLocale(?:Date|Time)String\((?:\)|undefined|\[\])/,

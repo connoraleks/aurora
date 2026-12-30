@@ -21,6 +21,8 @@ import {
   withdrawSuggestionAction,
 } from "@/app/(app)/shelves/actions";
 import { BookBox, catalogPick, GoogleBooksCredit, PickList, PickRow, SearchSays, useBookSearch } from "@/components/find-book";
+import { PersonName } from "@/components/person-name";
+import { usePickFriend } from "@/components/pick-friend";
 import { ReplyList, type ThreadReply } from "@/components/reply-thread";
 import { ReportForm } from "@/components/report-button";
 import { RenameShelfForm } from "@/components/shelf-forms";
@@ -32,7 +34,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { ErrorText } from "@/components/ui/error-text";
-import { Input, Textarea } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/field";
 import { Flights } from "@/components/ui/flights";
 import { menuItem } from "@/components/ui/menu";
 import { Check, PickOne, SwitchKnob } from "@/components/ui/menu-icons";
@@ -45,7 +47,6 @@ import { SectionCard } from "@/components/ui/section-card";
 import { themeRoot } from "@/components/ui/theme-root";
 import { linkTo, useShare } from "@/components/use-share";
 import { candidateKey, type BookCandidate } from "@/domain/book-search";
-import { matchFriends } from "@/domain/friend-status";
 import { displayText } from "@/domain/moderation";
 import { moveItem } from "@/domain/row-places";
 import {
@@ -538,11 +539,10 @@ function LinkIcon() {
 
 /** "Send to one friend": pick a friend, and the shelf's link goes to your conversation with them. */
 function SendShelfDialog({ shelf, friends, onClose }: { shelf: SharedShelf; friends: ShelfPerson[]; onClose: () => void }) {
-  const [query, setQuery] = useState("");
+  const { box, shown, none } = usePickFriend(friends);
   const [sent, setSent] = useState<ReadonlyMap<string, string>>(new Map());
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const shown = query.trim().length >= 2 ? matchFriends(friends, query) : friends;
 
   async function send(friend: ShelfPerson) {
     setProblem(null);
@@ -570,7 +570,7 @@ function SendShelfDialog({ shelf, friends, onClose }: { shelf: SharedShelf; frie
         </p>
       ) : (
         <>
-          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your friends" aria-label="Search your friends" autoComplete="off" className="shrink-0" />
+          {box}
           {problem && <ErrorText>{problem}</ErrorText>}
           <ul className="-mx-1 flex max-h-[50dvh] min-h-0 flex-col divide-y divide-line overflow-y-auto px-1 sm:max-h-[20rem]">
             {shown.map((f) => {
@@ -578,10 +578,7 @@ function SendShelfDialog({ shelf, friends, onClose }: { shelf: SharedShelf; frie
               return (
                 <li key={f.id} className="flex items-center gap-3 py-2.5">
                   <Avatar name={f.display_name} src={f.avatar_url} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm font-medium text-ink">{f.display_name}</span>
-                    <span className="truncate text-xs text-ink-faint">@{f.username}</span>
-                  </span>
+                  <PersonName name={f.display_name} username={f.username} className="flex-1" />
                   {conversation ? (
                     <Link href={`/messages/${conversation}`} className="text-sm font-medium text-accent hover:underline">
                       Sent. Open chat
@@ -595,7 +592,7 @@ function SendShelfDialog({ shelf, friends, onClose }: { shelf: SharedShelf; frie
               );
             })}
           </ul>
-          {shown.length === 0 && <p className="text-sm text-ink-muted">None of your friends match that.</p>}
+          {none}
         </>
       )}
     </Dialog>

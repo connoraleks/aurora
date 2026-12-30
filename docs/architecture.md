@@ -214,7 +214,8 @@ the first visit looks the description up from the Open Library work, then its ed
 Google Books, and saves it with `set_book_details()` (`books.description_source`,
 `details_checked_at`); later visits read the row. Only English text counts (`isEnglish()` in
 `src/domain/book-page.ts`): a work's one description can be in any language. A saved one in
-another language is looked up again on the next visit (`replace_book_description()`). Catalog facts like this are saved by the server with its own key
+another language is looked up again on the next visit (`replace_book_description()`). Subtitles follow the title:
+`workSubtitle()` in `src/domain/work-language.ts` drops a translation's subtitle from an English book. Catalog facts like this are saved by the server with its own key
 (`saveToCatalog()` in `src/lib/catalog-writes.ts`): readers can't call `set_book_details()`,
 `replace_book_description()`, `set_book_subjects()`, `set_book_sources()` or `set_book_apple_books()` themselves. `book_people()` lists the friends and clubmates who have the book (any
 edition of it), limited to readers `app.visible_readers()` lets the viewer see.

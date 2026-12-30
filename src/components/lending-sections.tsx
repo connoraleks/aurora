@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { MORE_ICON, MoreRow } from "@/app/(app)/books/[bookId]/more-list";
-import { BookMenu } from "@/components/book-menu";
+import { BookCoverLink } from "@/components/book-links";
 import { AskForItBack, LendForm, LoanButtons } from "@/components/lending";
 import { Avatar } from "@/components/ui/avatar";
-import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
@@ -208,16 +207,13 @@ export function LoanInboxList({ items, today }: { items: LoanInboxItem[]; today:
     <ul id="lending" className="flex scroll-mt-24 flex-col divide-y divide-line">
       {items.map((item) => {
         const book = item.kind === "request" ? item.copy.book : item.loan.book;
-        const href = item.kind === "request" ? `/books/${book.id}#lend` : `/books/${item.loan.my_book_id ?? book.id}`;
+        const id = item.kind === "return" ? (item.loan.my_book_id ?? book.id) : book.id;
+        const at = item.kind === "request" ? "#lend" : "";
         return (
           <li key={item.kind === "request" ? item.request.id : item.loan.id} className="flex items-start gap-3 py-3">
-            <BookMenu bookId={item.kind === "return" ? (item.loan.my_book_id ?? book.id) : book.id} title={book.title} compact className="shrink-0">
-              <Link href={href} className="block" tabIndex={-1} aria-hidden>
-                <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-10" />
-              </Link>
-            </BookMenu>
+            <BookCoverLink book={{ ...book, id }} at={at} className="w-10" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <Link href={href} className="flex flex-col hover:text-accent">
+              <Link href={`/books/${id}${at}`} className="flex flex-col hover:text-accent">
                 <span className="line-clamp-2 text-sm font-semibold text-ink">{book.title}</span>
                 <span className="text-xs text-ink-muted">{item.kind === "request" ? requestLine(item) : returnLine(item.loan, today)}</span>
                 {item.kind === "request" && item.request.message && <span className="text-xs text-ink-muted">“{item.request.message}”</span>}
