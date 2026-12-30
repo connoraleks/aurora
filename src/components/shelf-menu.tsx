@@ -8,6 +8,7 @@ import { MakeShelfForm, RenameShelfForm } from "@/components/shelf-forms";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/error-text";
 import { menuItem } from "@/components/ui/menu";
+import { moveItem } from "@/domain/row-places";
 import { shelfPath } from "@/domain/shelves";
 import { Books, Check, PickOne } from "@/components/ui/menu-icons";
 import { MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
@@ -157,9 +158,7 @@ function ReorderShelves({ shelves, onClose }: { shelves: { id: string; name: str
   const rows = useRef<HTMLOListElement>(null);
 
   function move(from: number, to: number) {
-    const next = [...list];
-    next.splice(to, 0, ...next.splice(from, 1));
-    setList(next);
+    setList(moveItem(list, from, to));
     // Focus follows the shelf, onto the same arrow (or the other one at an end of the list).
     requestAnimationFrame(() => {
       const row = rows.current?.children[to];

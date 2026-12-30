@@ -6,7 +6,7 @@ import { Stars } from "@/components/star-rating";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import { moveBook } from "@/domain/profile-space";
+import { moveItem } from "@/domain/row-places";
 import {
   FAVORITES_MAX,
   FAVORITE_NAME_MAX,
@@ -277,7 +277,7 @@ function FeaturedShelf({ page, shelfId, onChange }: { page: MyPage; shelfId: str
 export function ArrangeSection({ panels, onChange }: { panels: PagePanels; onChange: (next: PagePanels) => void }) {
   const hidden = (k: PanelKey) => panels.hidden.includes(k);
   const toggle = (k: PanelKey) => onChange({ ...panels, hidden: hidden(k) ? panels.hidden.filter((h) => h !== k) : [...panels.hidden, k] });
-  const move = (from: number, to: number) => onChange({ ...panels, order: moveBook(panels.order, from, to) });
+  const move = (from: number, to: number) => onChange({ ...panels, order: moveItem(panels.order, from, to) });
   return (
     <Section
       id="arrange"

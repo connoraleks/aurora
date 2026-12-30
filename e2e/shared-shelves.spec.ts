@@ -17,6 +17,30 @@ async function pick(page: Page, button: string | RegExp, role: "menuitem" | "men
   }).toPass({ timeout: 20_000 });
 }
 
+/** Drags a book by its handle onto the row at `onto` (0 is first): with the mouse, or a finger. */
+async function drag(page: Page, title: string, onto: number, finger: boolean) {
+  const handle = page.getByRole("button", { name: `Move ${title}` });
+  await handle.scrollIntoViewIfNeeded();
+  const from = (await handle.boundingBox())!;
+  const to = (await page.locator("#books").getByRole("listitem").nth(onto).boundingBox())!;
+  const x = from.x + from.width / 2;
+  const down = from.y + from.height / 2;
+  const up = to.y < from.y ? to.y : to.y + to.height;
+  const between = [1, 2, 3, 4, 5, 6].map((n) => down + ((up - down) * n) / 6);
+  if (!finger) {
+    await page.mouse.move(x, down);
+    await page.mouse.down();
+    for (const y of between) await page.mouse.move(x, y);
+    return page.mouse.up();
+  }
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+    touch.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x, y }] });
+  await send("touchStart", down);
+  for (const y of between) await send("touchMove", y);
+  await send("touchEnd");
+}
+
 test("share a shelf: a friend cheers it, answers, adds its books and suggests one; a visitor opens its link", async ({ reader, visitor }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester", noStamps), reader("Sage Tester", noStamps)]);
   await befriend(robin, sage);
@@ -112,6 +136,17 @@ test("share a shelf: a friend cheers it, answers, adds its books and suggests on
   await expect(back).toContainText("The Time Machine");
   await expect(back).toContainText("There's a lighthouse in spirit.");
   await expect(back).toContainText("Suggested by Robin");
+
+  // Dragged down by the mouse and back up by a finger, past a row made taller by its note.
+  const onShelf = sage.locator("#books").getByRole("listitem");
+  await saved(sage, () => drag(sage, "The Time Machine", 2, false));
+  await expect(onShelf.last()).toContainText("The Time Machine");
+  await expect(sage.getByRole("menu")).toHaveCount(0);
+  await saved(sage, () => drag(sage, "The Time Machine", 0, true));
+  await expect(onShelf.first()).toContainText("The Time Machine");
+  await sage.reload();
+  await expect(onShelf.first()).toContainText("The Time Machine");
+  await expect(onShelf.nth(1)).toContainText("Read it by a window.");
 
   // Robin is told, and keeps a copy that is theirs to change.
   await robin.goto("/notifications");
