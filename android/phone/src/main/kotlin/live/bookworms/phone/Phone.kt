@@ -120,14 +120,19 @@ class Phone {
 
     /** Back up as TalkBack does it: a finger that comes to the top of a sheet pulls it closed. */
     private fun back(): Boolean {
-        fun page(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? = when {
-            node == null -> null
-            node.isScrollable -> node
-            else -> (0 until node.childCount).firstNotNullOfOrNull { page(node.getChild(it)) }
-        }
-        val page = page(instrumentation.uiAutomation.rootInActiveWindow) ?: return false
+        val page = node { it.isScrollable } ?: return false
         page.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
         return true
+    }
+
+    /** The first on the screen that is [right], as TalkBack comes to it. */
+    private fun node(right: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        fun look(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? = when {
+            node == null -> null
+            right(node) -> node
+            else -> (0 until node.childCount).firstNotNullOfOrNull { look(node.getChild(it)) }
+        }
+        return look(instrumentation.uiAutomation.rootInActiveWindow)
     }
 
     fun wide(what: BySelector): Int {
@@ -143,7 +148,22 @@ class Phone {
      * Once it stands still and nothing lies over it: the keyboard moves things as it comes and goes,
      * and what's under it can be found all the same, but a tap there is a tap on the keyboard.
      */
-    fun tap(what: BySelector, first: Direction = Direction.DOWN) = trying { still(what, first).click() }
+    fun tap(what: BySelector, first: Direction = Direction.DOWN) = trying {
+        val thing = still(what, first)
+        if (!thing.isLongClickable || !pressed(thing)) thing.click()
+    }
+
+    /**
+     * Where holding does something else it's pressed as TalkBack does it: when the phone is slow, a
+     * finger that only taps can rest long enough to open the menu instead.
+     */
+    private fun pressed(thing: UiObject2): Boolean {
+        val at = thing.visibleCenter
+        val says = thing.contentDescription
+        val here = Rect()
+        val node = node { it.isLongClickable && it.contentDescription?.toString() == says && here.apply(it::getBoundsInScreen).contains(at.x, at.y) }
+        return node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
 
     fun tap(words: String) = tap(button(words))
 
