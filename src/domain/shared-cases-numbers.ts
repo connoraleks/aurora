@@ -43,7 +43,7 @@ export const NUMBERS_CASES: Record<string, SharedCases> = {
       { chart: "decade", key: "earlier", order: "title" },
       { chart: "length", key: "600-up", order: "rating" },
       { chart: "format", key: "audiobook", order: "finished" },
-    ] satisfies { chart: NumbersChart; key: string; order: BookOrder }[],
+    ] as { chart: NumbersChart; key: string; order: BookOrder }[],
     ({ chart, key, order }) => {
       const { numbers } = answer(all);
       const group = numbersGroup(numbers, chart, key);

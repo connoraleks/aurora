@@ -13,6 +13,7 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.THIS_YEAR
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.row
@@ -34,6 +35,9 @@ class StatsPictures {
         books = listOf(row("The Lantern Keeper", percent = 42.0, author = "Mara Ellison"))
         stats = someStats
         months = someMonths
+        speeds = someSpeeds
+        quickest = someQuickest
+        teaser = THIS_YEAR.teaser
     }
     private val copies = copiesHere()
 
@@ -44,6 +48,10 @@ class StatsPictures {
     @Test fun `your stats`() = draw("stats", StatsKey, hasText("Last 7 days"))
 
     @Test fun `your stats, the year`() = draw("stats-year", StatsKey, hasText("Last 7 days")) { onNode(hasContentDescription("Reading activity over the last year")).performScrollTo() }
+
+    @Test fun `your stats, books in numbers`() = draw("stats-books", StatsKey, hasText("Your books in numbers")) { onNodeWithText("Last 7 days").performScrollTo() }
+
+    @Test fun `your stats, how fast you read`() = draw("stats-speed", StatsKey, hasText("Quickest reads")) { onNodeWithText("Every day").performScrollTo() }
 
     @Test fun `your history`() = draw("history", HistoryKey("2026-12-28"), hasText("Show all 4"))
 

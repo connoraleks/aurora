@@ -164,7 +164,7 @@ private fun Years(years: List<Int>, picked: String, pick: (String) -> Unit) {
 }
 
 @Composable
-private fun Totals(numbers: BookNumbers, open: (NumbersChart, String) -> Unit) {
+private fun Totals(numbers: BookNumbers, open: (NumbersChart, String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Few(Modifier.height(IntrinsicSize.Max)) { room ->
         StatTile("Books finished", Words.formatCount(numbers.all.books), "See them", room.clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { open(NumbersChart.ALL, "") })
         StatTile("Average rating", numbers.all.average?.let(BookWords::stars) ?: "None", null, room)
