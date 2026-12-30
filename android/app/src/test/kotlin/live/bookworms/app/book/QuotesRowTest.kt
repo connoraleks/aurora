@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookQuotes
@@ -55,6 +56,7 @@ import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.timer.TimerModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -352,8 +354,18 @@ class QuotesRowTest {
         appears("Post this quote to Night Owls?")
         page.onNodeWithText("It goes in the club's discussion at Statues · 12%, with your note. Members who haven't read that far won't see it.").assertExists()
         assertEquals(emptyList<String>(), service.posted)
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("postQuote")) hold.await() }
         button("Post").performClick()
+        until { notes.now.value?.text == "Posting to Night Owls…" }
+        hold.complete(Unit)
         until { notes.now.value?.text == "Posted to Night Owls." }
         assertEquals(1, service.posted.size)
+        service.before = { if (it.startsWith("postQuote")) throw BackendError(403, "42501", "") }
+        pick("Post to Night Owls")
+        appears("Post this quote to Night Owls?")
+        button("Post").performClick()
+        appears("Couldn't post that.")
+        assertNull(notes.now.value)
     }
 }

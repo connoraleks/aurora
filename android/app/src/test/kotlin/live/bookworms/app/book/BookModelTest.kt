@@ -89,6 +89,19 @@ class BookModelTest {
         until { model.state.value.log?.size == 2 }
     }
 
+    @Test fun `others' reviews are asked for again once the shield is saved, not while it's on its way`() = test {
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { !model.state.value.loading }
+        val asked = { service.asked.count { it.startsWith("readerReviews") } }
+        val before = asked()
+        val off = shelf.show("c1") { it.copy(spoilerShield = !it.spoilerShield) }
+        delay(20)
+        assertEquals(before, asked())
+        shelf.keep(off)
+        until { asked() == before + 1 }
+    }
+
     @Test fun `how fast you read it is asked for once it's finished, and again with your books`() = test {
         service.speeds = listOf(BookSpeed("book-c1", "Piranesi", null, listening = false, pages = 272.0, seconds = 25_200.0, estimated = false))
         shelf.load()

@@ -43,6 +43,9 @@ internal class QuoteForm(private val quote: SavedQuote?, val pages: Int?, start:
     private var typedPage by mutableStateOf(Quotes.pageIn(from.label) != null)
     private var touched by mutableStateOf(false)
 
+    /** The place itself was changed, not only what it's called. */
+    private var moved by mutableStateOf(false)
+
     /** What the fields last held, so that what one fills in for another isn't taken for typing. */
     private var percentWas = percent.text.toString()
     private var pageWas = page.text.toString()
@@ -69,6 +72,7 @@ internal class QuoteForm(private val quote: SavedQuote?, val pages: Int?, start:
         percentWas = percent.text.toString()
         typedPage = false
         touched = true
+        moved = true
         val at = typedPercent ?: return
         setPage(pageAt(at))
         chapterIndex = Chapters.at(chapters, at)?.index
@@ -80,6 +84,7 @@ internal class QuoteForm(private val quote: SavedQuote?, val pages: Int?, start:
         pageWas = page.text.toString()
         typedPage = pageWas.isNotBlank()
         touched = true
+        moved = true
         val at = Quotes.place(null, typedNumber, pages, null).percent ?: return
         setPercent(at)
         chapterIndex = Chapters.at(chapters, at)?.index
@@ -94,6 +99,7 @@ internal class QuoteForm(private val quote: SavedQuote?, val pages: Int?, start:
         touched = true
         val picked = chapters.getOrNull(index ?: return) ?: return
         if (typedPercent?.let { it in picked.startPercent..picked.endPercent } == true) return
+        moved = true
         val end = Percent.reach(picked.endPercent).toDouble()
         setPercent(end)
         setPage(pageAt(end))
@@ -115,10 +121,14 @@ internal class QuoteForm(private val quote: SavedQuote?, val pages: Int?, start:
     /** The chapter that was picked before Android closed the app: "" for none. */
     private var restored: String? = null
 
-    /** As it came until something here changes it, except that a new one is named after its chapter. */
+    /**
+     * As it came until something here changes it, except that a new one is named after its chapter. A
+     * page only says where that is in the edition it was typed for, so naming its chapter doesn't move it.
+     */
     private val place: QuotePlace get() =
         if (!touched && quote != null) from
         else Quotes.place(if (typedPage) null else typedPercent, if (typedPage) typedNumber else null, pages, chapterIndex?.let(chapters::getOrNull))
+            .let { if (moved) it else it.copy(percent = from.percent?.let(Percent::clamp)) }
 
     private val cleaned get() = Quotes.clean(body.text.toString())
     val length: Int get() = Quotes.length(cleaned)
@@ -169,6 +179,7 @@ internal class QuoteForm(private val quote: SavedQuote?, val pages: Int?, start:
                     form.onlyMe.toString(), form.typedPage.toString(), form.touched.toString(),
                     // Until the chapters came there was none to pick.
                     if (form.chapters.isEmpty()) form.restored else form.chapterIndex?.toString().orEmpty(),
+                    form.moved.toString(),
                 )
             },
             restore = { saved ->
@@ -180,6 +191,7 @@ internal class QuoteForm(private val quote: SavedQuote?, val pages: Int?, start:
                     typedPage = saved[5].toBoolean()
                     touched = saved[6].toBoolean()
                     restored = saved[7]
+                    moved = saved[8].toBoolean()
                 }
             },
         )

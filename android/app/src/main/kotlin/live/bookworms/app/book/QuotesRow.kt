@@ -204,7 +204,14 @@ internal fun QuotingSheet(quoting: Quoting, model: BookModel, book: BookState, s
         val place = Quotes.placeText(quoting.quote.percent, quoting.quote.placeLabel)?.let { " at $it" }.orEmpty()
         Question(
             "Post this quote to ${quoting.club.clubName}?", "Post",
-            { run { model.quotes.post(quoting.quote, quoting.club).also { if (it == Outcome.Saved) notes.show("Posted to ${quoting.club.clubName}.") } } },
+            {
+                run {
+                    notes.show("Posting to ${quoting.club.clubName}…")
+                    model.quotes.post(quoting.quote, quoting.club).also {
+                        if (it == Outcome.Saved) notes.show("Posted to ${quoting.club.clubName}.") else if (it is Outcome.Failed) notes.clear()
+                    }
+                }
+            },
             "It goes in the club's discussion$place, with your note. Members who haven't read that far won't see it.", danger = false, close = close,
         )
     }

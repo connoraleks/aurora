@@ -7,10 +7,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -63,13 +59,19 @@ class SavedQuotes(private val backend: Backend, private val shelf: ShelfModel, p
     /** Whether this was said in a club isn't known. */
     private var unsaid: Post? = null
 
+    /** On their way to a club. */
+    private val posting = mutableSetOf<Post>()
+
     private data class Post(val clubBookId: String, val words: String, val percent: Double)
 
     init {
         scope.launch { load() }
         // What you may see of others' depends on where you are yourself.
         scope.launch {
-            shelf.books.filterNotNull().map { shelf.byBook(bookId)?.run { Triple(status, percent, spoilerShield) } }.distinctUntilChanged().drop(1).collectLatest { ask() }
+            shelf.spoilerChanges(bookId).collectLatest {
+                // Not knowing what that is now, none show.
+                if (ask() != null) now.update { it.copy(others = emptyList(), locked = null) }
+            }
         }
     }
 
@@ -86,8 +88,14 @@ class SavedQuotes(private val backend: Backend, private val shelf: ShelfModel, p
         Unit
     }
 
-    /** What went wrong, if it did. */
-    private suspend fun ask(): BackendError? = try {
+    /** How often they were asked for, and which of those the ones that show are from. */
+    private var asked = 0
+    private var from = 0
+
+    /** What went wrong, if it did. An answer that comes after a later one's is old, and changes nothing. */
+    private suspend fun ask(): BackendError? = ask(++asked)
+
+    private suspend fun ask(turn: Int): BackendError? = try {
         val fresh = backend.quotes(bookId)
         val covers = fresh.quotes.any { !it.mine } && try {
             backend.me()?.filterProfanity ?: true
@@ -95,10 +103,13 @@ class SavedQuotes(private val backend: Backend, private val shelf: ShelfModel, p
             true
         }
         val (mine, others) = fresh.quotes.partition { it.mine }
-        now.update { it.copy(mine = mine, others = others, locked = Quotes.locked(fresh.lockedCount, fresh.nextLockedPercent), covers = covers, known = true, failed = false) }
+        if (turn > from) {
+            from = turn
+            now.update { it.copy(mine = mine, others = others, locked = Quotes.locked(fresh.lockedCount, fresh.nextLockedPercent), covers = covers, known = true, failed = false) }
+        }
         null
     } catch (e: BackendError) {
-        now.update { it.copy(failed = true) }
+        if (turn > from) now.update { it.copy(failed = true) }
         e
     }
 
@@ -124,7 +135,9 @@ class SavedQuotes(private val backend: Backend, private val shelf: ShelfModel, p
             Outcome.Saved
         } catch (e: BackendError) {
             if (e.isUnsure) {
-                if (ask() != null) unsure = Unsure(quote, before) else if (count(quote) > before) return@inTurn Outcome.Saved
+                if (ask() == null && count(quote) > before) return@inTurn Outcome.Saved
+                // It may still be on its way, so the next try looks once more.
+                unsure = Unsure(quote, before)
             }
             Outcome.Failed(why(e))
         }
@@ -148,25 +161,40 @@ class SavedQuotes(private val backend: Backend, private val shelf: ShelfModel, p
     }
 
     /** Into a club's discussion, with your note, at its place. Only one with a place can go. */
-    suspend fun post(quote: SavedQuote, club: ClubRead): Outcome = inTurn {
-        val post = Post(club.clubBookId, Quotes.comment(quote.body, quote.note), quote.percent ?: return@inTurn Outcome.Failed(CANT_POST))
+    suspend fun post(quote: SavedQuote, club: ClubRead): Outcome {
+        val post = Post(club.clubBookId, Quotes.comment(quote.body, quote.note), quote.percent ?: return Outcome.Failed(CANT_POST))
+        return if (!posting.add(post)) Outcome.Busy else inTurn {
+            try {
+                send(post, quote.placeLabel)
+            } finally {
+                posting -= post
+            }
+        }
+    }
+
+    private suspend fun send(post: Post, label: String?): Outcome {
         try {
             if (post == unsaid) {
                 val there = post.isThere()
                 unsaid = null
-                if (there) return@inTurn Outcome.Saved
+                if (there) return Outcome.Saved
             }
-            backend.postQuote(post.clubBookId, post.words, post.percent, quote.placeLabel)
-            Outcome.Saved
+            backend.postQuote(post.clubBookId, post.words, post.percent, label)
+            return Outcome.Saved
         } catch (e: BackendError) {
             if (e.isUnsure) {
+                // As with one that's saved.
+                unsaid = post
                 try {
-                    if (post.isThere()) return@inTurn Outcome.Saved
+                    if (post.isThere()) {
+                        unsaid = null
+                        return Outcome.Saved
+                    }
                 } catch (_: BackendError) {
-                    unsaid = post
+                    // Then the next try asks.
                 }
             }
-            Outcome.Failed(if (e.isOffline) BookActions.OFFLINE else if (e.code == "42501") "Couldn't post that. Are you still in this club?" else CANT_POST)
+            return Outcome.Failed(if (e.isOffline) BookActions.OFFLINE else if (e.code == "42501") "Couldn't post that. Are you still in this club?" else CANT_POST)
         }
     }
 

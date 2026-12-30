@@ -117,6 +117,46 @@ class SavedQuotesTest {
         assertEquals("nothing changed", before, asked("quotes"))
     }
 
+    private val further = theirs.copy(id = "q3", percent = 61.0)
+
+    @Test fun `the shield hides what's further on once it's saved, not while it's on its way`() = test {
+        service.quotes = BookQuotes(listOf(mine, theirs, further))
+        val quotes = quotes()
+        val on = shelf.show("c1") { it.copy(spoilerShield = true) }
+        delay(20)
+        assertEquals("the database would still answer as before", 1, asked("quotes"))
+        service.quotes = BookQuotes(listOf(mine, theirs), 1, 61.0)
+        shelf.keep(on)
+        until { quotes.state.value.others == listOf(theirs) }
+        assertEquals("1 quote from further on, the next at 61%. Keep reading to unlock it.", quotes.state.value.locked)
+    }
+
+    @Test fun `when it can't be asked what you may see now, others' go`() = test {
+        val quotes = quotes()
+        service.before = { if (it.startsWith("quotes")) throw lost }
+        shelf.changed("c1") { it.copy(spoilerShield = true) }
+        until { quotes.state.value.failed }
+        assertEquals(emptyList<SavedQuote>(), quotes.state.value.others)
+        assertNull(quotes.state.value.locked)
+        assertEquals(listOf(mine), quotes.state.value.mine)
+    }
+
+    @Test fun `an old answer that comes late changes nothing`() = test {
+        service.quotes = BookQuotes(listOf(mine, theirs, further))
+        val quotes = quotes()
+        val hold = CompletableDeferred<Unit>()
+        service.after = { if (it == "quotes") hold.await() }
+        val late = CoroutineScope(Dispatchers.Main).async { quotes.load() }
+        until { asked("quotes") == 2 }
+        service.after = {}
+        service.quotes = BookQuotes(listOf(mine, theirs), 1, 61.0)
+        shelf.changed("c1") { it.copy(spoilerShield = true) }
+        until { quotes.state.value.others == listOf(theirs) }
+        hold.complete(Unit)
+        late.await()
+        assertEquals(listOf(theirs), quotes.state.value.others)
+    }
+
     @Test fun `a new one and a changed one stand there once they're saved`() = test {
         val quotes = quotes()
         assertEquals(Outcome.Saved, quotes.save(null, new))
@@ -148,6 +188,19 @@ class SavedQuotesTest {
         assertEquals(Outcome.Saved, quotes.save(null, new))
         assertEquals("only the first went out", 1, asked("addQuote"))
         assertEquals(2, service.quotes.quotes.count { it.mine })
+    }
+
+    @Test fun `nor when it arrives after the list was asked for`() = test {
+        val quotes = quotes()
+        service.before = { if (it.startsWith("addQuote")) throw lost }
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), quotes.save(null, new))
+        service.before = {}
+        service.addQuote("book-c1", new)
+        assertEquals(Outcome.Saved, quotes.save(null, new))
+        assertEquals(2, service.quotes.quotes.count { it.mine })
+        // Once that's known, the same words can be saved again.
+        assertEquals(Outcome.Saved, quotes.save(null, new))
+        assertEquals(3, service.quotes.quotes.count { it.mine })
     }
 
     @Test fun `the same words saved before don't count as this one`() = test {
@@ -245,6 +298,32 @@ class SavedQuotesTest {
         service.after = {}
         assertEquals(Outcome.Saved, quotes.post(mine, club))
         assertEquals(2, asked("postQuote"))
+    }
+
+    @Test fun `nor one that arrives after the club was asked`() = test {
+        val quotes = quotes()
+        val club = quotes.state.value.clubs.first()
+        service.before = { if (it.startsWith("postQuote")) throw lost }
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), quotes.post(mine, club))
+        service.before = {}
+        service.posted = listOf("cb2 “Beware.” 12.0")
+        assertEquals(Outcome.Saved, quotes.post(mine, club))
+        assertEquals("only the first went out", 1, asked("postQuote"))
+    }
+
+    @Test fun `the same post twice at once goes once`() = test {
+        val quotes = quotes()
+        val (club, other) = quotes.state.value.clubs
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("postQuote")) hold.await() }
+        val first = CoroutineScope(Dispatchers.Main).async { quotes.post(mine, club) }
+        until { asked("postQuote") == 1 }
+        val second = CoroutineScope(Dispatchers.Main).async { quotes.post(mine, club) }
+        val elsewhere = CoroutineScope(Dispatchers.Main).async { quotes.post(mine, other) }
+        delay(20)
+        hold.complete(Unit)
+        assertEquals(listOf(Outcome.Saved, Outcome.Busy, Outcome.Saved), listOf(first.await(), second.await(), elsewhere.await()))
+        assertEquals(2, service.posted.size)
     }
 
     @Test fun `a report goes to who looks at them`() = test {

@@ -56,7 +56,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** Runs before a question is answered. Throw here to fail it, or wait here to hold it up. */
     var before: suspend (question: String) -> Unit = {}
 
-    /** Runs once a change is made, or once your tags are read. Throw here to lose the answer, or wait here to have it come late. */
+    /** Runs once a change is made, or once your tags or a book's quotes are read. Throw here to lose the answer, or wait here to have it come late. */
     var after: suspend (question: String) -> Unit = {}
 
     /** Another library than [books], such as an old one that arrives late. */
@@ -249,7 +249,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun quotes(bookId: String): BookQuotes {
         ask("quotes $bookId")
-        return quotes
+        return quotes.also { after("quotes") }
     }
 
     override suspend fun addQuote(bookId: String, quote: NewQuote) = changing("addQuote $bookId $quote") {

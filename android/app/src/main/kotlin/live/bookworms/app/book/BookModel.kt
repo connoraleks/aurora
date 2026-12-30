@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -143,7 +142,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         }
         // What you may see of others' reviews depends on where you are yourself.
         viewModelScope.launch {
-            shelf.books.mapNotNull { shelf.byBook(bookId)?.run { Triple(status, percent, spoilerShield) } }.distinctUntilChanged().drop(1).collectLatest {
+            shelf.spoilerChanges(bookId).collectLatest {
                 try {
                     readReviews()
                 } catch (_: BackendError) {

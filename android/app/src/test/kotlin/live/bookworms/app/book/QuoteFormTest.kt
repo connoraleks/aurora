@@ -114,6 +114,21 @@ class QuoteFormTest {
         assertEquals(QuotePlace(62.0, "Kapitel 9"), QuoteForm(saved.copy(placeLabel = "Kapitel 9"), 272, null).also { it.knows(lists) }.quote()!!.place)
     }
 
+    @Test fun `naming the chapter of one from another edition doesn't move it`() {
+        // Page 170 of 272 then, and this copy has 500.
+        val form = QuoteForm(saved, 500, null).also { it.knows(lists) }
+        form.pickChapter(1)
+        assertEquals(Triple("62", "170", "Tides"), form.shows())
+        assertEquals(QuotePlace(62.0, "Tides"), form.quote()!!.place)
+        val saver = QuoteForm.saver(saved, 500, null)
+        val again = saver.restore(with(saver) { SaverScope { true }.save(form) }!!)!!.also { it.knows(lists) }
+        assertEquals(QuotePlace(62.0, "Tides"), again.quote()!!.place)
+        form.pickChapter(null)
+        assertEquals("its page names it again", QuotePlace(62.0, "p. 170"), form.quote()!!.place)
+        form.page("171")
+        assertEquals(QuotePlace(34.2, "Statues"), form.quote()!!.place)
+    }
+
     @Test fun `chapters that come late fit what you typed`() {
         val form = new(chapters = false)
         form.percent("80")
