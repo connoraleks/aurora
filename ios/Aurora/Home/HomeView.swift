@@ -1371,7 +1371,7 @@ struct ContinueReadingCard: View {
             Overline("Continue reading", color: Theme.accent, lines: 1)
                 .minimumScaleFactor(0.7)
             Text(entry.book.title)
-                .font(Theme.display(26))
+                .font(Theme.display(24))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1394,7 +1394,7 @@ struct ContinueReadingCard: View {
     /// Under the cover: how far you are, then one line for you and your club together. Two lines,
     /// one with faces and one without, looked like leftovers (Connor, 2026-12-30).
     private var columnProgress: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             // The percent is as wide as the cover, so what's left starts right under the chapter.
             HStack(alignment: .lastTextBaseline, spacing: HomeLayout.columnCoverGap) {
                 Text(Percent.text(entry.progressPercent)).monospacedDigit()
@@ -1530,9 +1530,10 @@ enum HomeLayout {
     /// Continue reading's cover beside the compact This week: with the yearly goal and Almost
     /// there on that card, the two come out the same height.
     static let pairedCoverWidth: CGFloat = 118
-    /// Continue reading's cover in a narrow column (the Duo open upright): "CONTINUE READING"
-    /// still fits on one line beside it.
-    static let columnCoverWidth: CGFloat = 90
+    /// Continue reading's cover in a narrow column (the Duo open upright): tall
+    /// enough that little height is left over beside This week, and "CONTINUE READING" still fits
+    /// on one line next to it.
+    static let columnCoverWidth: CGFloat = 100
     static let columnCoverGap: CGFloat = 14
     /// How many clubs get a full card on Home before "See all".
     static let clubCards = 3
