@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -154,7 +156,7 @@ class Phone {
     /**
      * Once it stands still and nothing lies over it: the keyboard moves things as it comes and goes,
      * and what's under it can be found all the same, but a tap there is a tap on the keyboard. The
-     * tabs float over the foot of a page the same way.
+     * tabs float over the foot of a page the same way, and the clock over its top.
      */
     fun tap(what: BySelector, first: Direction = Direction.DOWN) = trying {
         val thing = still(what, first)
@@ -224,17 +226,23 @@ class Phone {
             over = when {
                 keyboard()?.contains(found.visibleCenter.x, found.visibleCenter.y) == true -> "the keyboard"
                 underTabs(found) -> "the tabs"
+                found.visibleCenter.y < clock() -> "the clock"
                 else -> null
             }
             if (over != null) Log.i("phone", "$what is under $over")
             if (found.visibleBounds == before && over == null) break
-            if (over == "the tabs") device.run { swipe(displayWidth / 2, displayHeight * 6 / 10, displayWidth / 2, displayHeight * 4 / 10, 40) }
+            // A little of the page the way it has to go. A tap on the clock's line never comes to the app.
+            val (from, to) = if (over == "the clock") 4 to 6 else 6 to 4
+            if (over == "the tabs" || over == "the clock") device.run { swipe(displayWidth / 2, displayHeight * from / 10, displayWidth / 2, displayHeight * to / 10, 40) }
             // When the phone is slow and it has to be looked for again, the time alone is over after one look.
             if (++looks >= STILL && SystemClock.uptimeMillis() > end) throw AssertionError(if (over != null) "$what stayed under $over" else "$what never stood still")
         }
         Log.i("phone", "Taps $what at ${found.visibleBounds.toShortString()}")
         return found
     }
+
+    /** How far down the clock's line comes, at the top of the screen. The page runs under it. */
+    private fun clock(): Int = instrumentation.context.getSystemService(WindowManager::class.java).maximumWindowMetrics.windowInsets.getInsets(WindowInsets.Type.statusBars()).top
 
     /** Whether the tabs along the foot lie over it. Under a sheet they lie over nothing. */
     private fun underTabs(thing: UiObject2): Boolean {
