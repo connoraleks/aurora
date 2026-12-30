@@ -98,7 +98,7 @@ internal fun ShelfGoalSheet(goal: ShelfGoal?, shelf: String?, shelves: List<MySh
     val finishBy = day.takeIf { hasDay }
     // Without one that left your library meanwhile.
     val on = books.filter { it.id in picked }
-    val named = OwnShelves.name(name.text.toString(), shelves.map { it.name })
+    val named = OwnShelves.name(name.text.toString(), shelves.filterNot(goals::mayBeMade).map { it.name })
     val wrongName = (named as? ShelfName.Wrong)?.words?.takeIf { tried == name.text.toString() }
     val touched = name.text.isNotEmpty() || picked.toSet() != original.toSet()
 

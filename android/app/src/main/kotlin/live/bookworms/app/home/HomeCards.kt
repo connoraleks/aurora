@@ -38,7 +38,7 @@ class HomeCards(private val backend: GoalsBackend, private val copies: SavedCopi
     val known: StateFlow<Boolean> = has.asStateFlow()
 
     private val reading = viewModelScope.launch {
-        val last = copies.read(userId, COPY, all) ?: return@launch
+        val last = copies.read(userId, COPY, lines) ?: return@launch
         if (!answered) keep(last.home())
     }
 
@@ -50,21 +50,26 @@ class HomeCards(private val backend: GoalsBackend, private val copies: SavedCopi
         if (changes == before) known(fresh)
     }
 
-    /** It shows once it's saved. */
-    suspend fun save(order: HomeOrder): Outcome {
+    /**
+     * It shows once it's saved. Of the cards this phone doesn't show, only your account knows how
+     * you have them by now, so those stay as they are there, unless [all] of them change.
+     */
+    suspend fun save(order: HomeOrder, all: Boolean = false): Outcome {
         if (saving) return Outcome.Busy
         saving = true
         return viewModelScope.outlasting(notes) {
+            var whole = order
             try {
-                backend.saveHomeOrder(order)
+                if (!all) whole = backend.homeOrder().with(order)
+                backend.saveHomeOrder(whole)
                 changes++
-                known(order)
+                known(whole)
                 Outcome.Saved
             } catch (e: BackendError) {
                 changes++
                 // It may be saved all the same.
-                if (e.isUnsure && ask() == order) {
-                    known(order)
+                if (e.isUnsure && ask() == whole) {
+                    known(whole)
                     Outcome.Saved
                 } else {
                     Outcome.Failed(CANT)
@@ -85,7 +90,7 @@ class HomeCards(private val backend: GoalsBackend, private val copies: SavedCopi
     private suspend fun known(order: HomeOrder) {
         answered = true
         keep(order)
-        copies.write(userId, COPY, all, order.kept())
+        copies.write(userId, COPY, lines, order.kept())
     }
 
     private fun keep(order: HomeOrder) {
@@ -96,9 +101,12 @@ class HomeCards(private val backend: GoalsBackend, private val copies: SavedCopi
     private companion object {
         const val COPY = "home-order"
         const val CANT = "Couldn't save your Home. Check your connection and try again."
-        val all = ListSerializer(String.serializer())
+        val lines = ListSerializer(String.serializer())
     }
 }
+
+/** This one, with the cards this phone shows as [other] has them. */
+private fun HomeOrder.with(other: HomeOrder): HomeOrder = placing(other.here).copy(hidden = hidden - Here.toSet() + other.hidden.filter { it in Here })
 
 /** The order and what's switched off, each in one line. */
 internal fun HomeOrder.kept(): List<String> = listOf(order.joinToString(",") { it.key }, hidden.joinToString(",") { it.key })

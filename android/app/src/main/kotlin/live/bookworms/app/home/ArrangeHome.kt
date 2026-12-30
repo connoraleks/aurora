@@ -45,6 +45,8 @@ internal fun ArrangeHome(home: HomeCards, close: () -> Unit) {
     val known by home.order.collectAsStateWithLifecycle()
     // What changes elsewhere shows until you change something here.
     var changed by rememberSaveable(stateSaver = listSaver<HomeOrder?, String>({ it?.kept().orEmpty() }, { it.home() })) { mutableStateOf(null) }
+    /** Whether it started over from the usual one, for the cards of the iPhone and the website too. */
+    var usual by rememberSaveable { mutableStateOf(false) }
     fun now() = changed ?: known
     val order = now()
     val saving = rememberSaving("order of your Home")
@@ -55,7 +57,7 @@ internal fun ArrangeHome(home: HomeCards, close: () -> Unit) {
             saving.left(home.notes::show)
             close()
         },
-        done = saving.done(false), action = SheetAction("Save", saving.busy) { saving.run { if (now() == known) Outcome.Saved else home.save(now()) } }, scroll = scroll,
+        done = saving.done(false), action = SheetAction("Save", saving.busy) { saving.run { if (now() == known) Outcome.Saved else home.save(now(), all = usual) } }, scroll = scroll,
     ) {
         FormPart(
             "Drag the handles. Your greeting stays at the top. A card with nothing to show, like Up next with an empty list, stays out of the way on its own. It's the same on the iPhone app and the website, which have a few more cards.",
@@ -68,7 +70,7 @@ internal fun ArrangeHome(home: HomeCards, close: () -> Unit) {
                 ) { at, card -> Card(at + 1, card, card in order.hidden) }
             }
         }
-        TextButton("Back to the usual Home", { changed = HomeOrder() }, enabled = order != HomeOrder(), color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+        TextButton("Back to the usual Home", { changed = HomeOrder(); usual = true }, enabled = order != HomeOrder(), color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 

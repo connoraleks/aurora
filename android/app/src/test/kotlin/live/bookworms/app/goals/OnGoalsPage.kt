@@ -39,11 +39,13 @@ abstract class OnGoalsPage {
     protected val turn = StateRestorationTester(page)
     protected val opened = mutableListOf<String>()
     protected var backs = 0
+    protected lateinit var shelves: MyShelves
 
     protected fun show() {
         val shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
-        val goals = Goals(service, shelf, MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes), notes)
+        shelves = MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes)
+        val goals = Goals(service, shelf, shelves, notes)
         turn.setContent {
             BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { GoalsPage(shelf, goals, opened::add) { backs++ } } }
         }

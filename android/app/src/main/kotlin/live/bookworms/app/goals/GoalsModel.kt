@@ -68,14 +68,17 @@ class Goals(private val backend: GoalsBackend, private val shelf: ShelfModel, pr
         } catch (e: BackendError) {
             // It may have been made all the same, now or the time before, and a second one isn't what you asked for.
             if (!e.isUnsure && (e.code != TAKEN || earlier == null)) throw e
-            val now = mine.refresh()
-            if (now == null) unsure[key] = before
-            val made = now?.made() ?: throw e
+            // Not finding it now doesn't settle it: it can still be on its way.
+            unsure[key] = before
+            val made = mine.refresh()?.made() ?: throw e
             // The time before you may have picked other books.
             if (!e.isUnsure) backend.saveShelfGoal(made.id, null, books, finishBy)
         }
         unsure -= key
     }
+
+    /** Whether this shelf is one [makeShelf] made without hearing so. Saving under its name again is then the same list. */
+    fun mayBeMade(shelf: MyShelf): Boolean = unsure[shelf.name.lowercase()]?.let { shelf.id !in it } == true
 
     /** A goal to read what's on a shelf you have. */
     suspend fun useShelf(shelf: String, finishBy: String?): Outcome = changeShelf(shelf, emptyList(), emptyList(), finishBy)

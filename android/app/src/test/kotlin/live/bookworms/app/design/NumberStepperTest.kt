@@ -2,10 +2,12 @@ package live.bookworms.app.design
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
@@ -17,9 +19,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,6 +105,23 @@ class NumberStepperTest {
         page.waitForIdle()
         shows("5,000")
         assertEquals(5_000, value)
+    }
+
+    @Test fun `a digit typed while the one before it is still going out stays`() {
+        lateinit var type: (AnnotatedString) -> Boolean
+        page.setContent {
+            // The next key comes before the number is told that the last one is in.
+            DisposableEffect(value) {
+                if (value == 3) assertTrue(type(AnnotatedString("30")))
+                onDispose {}
+            }
+            BookWormsTheme { NumberStepper("Books in 2026", value, 1..1_000) { value = it } }
+        }
+        type = field.fetchSemanticsNode().config[SemanticsActions.SetText].action!!
+        field.performTextReplacement("3")
+        page.waitForIdle()
+        shows("30")
+        assertEquals(30, value)
     }
 
     @Test fun `everything on it is big enough`() {

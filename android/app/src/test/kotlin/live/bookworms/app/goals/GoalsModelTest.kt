@@ -199,6 +199,15 @@ class GoalsModelTest {
         assertEquals(Outcome.Failed("You already have a shelf with that name."), here.goals.makeShelf("Summer", listOf("a"), null))
     }
 
+    @Test fun `a list that turns up after it was looked for is still yours`() = opened { here ->
+        service.before = { if (it.startsWith("saveShelfGoal")) throw lost }
+        assertEquals("it isn't there yet", Outcome.Failed(BookActions.OFFLINE), here.goals.makeShelf("Summer", listOf("c"), null))
+        service.before = {}
+        service.mine += MyShelf("late", "Summer", null, listOf("c"))
+        assertEquals(Outcome.Saved, here.goals.makeShelf("Summer", listOf("d"), null))
+        assertEquals(listOf("d"), service.mine.single { it.name == "Summer" }.books)
+    }
+
     @Test fun `a book you picked that's gone keeps the list from being made, and says so`() = opened { here ->
         service.books = service.books.filter { it.id != "d" }
         assertEquals(Outcome.Failed(Goals.BOOK_GONE), here.goals.makeShelf("Prizes", listOf("c", "d"), null))

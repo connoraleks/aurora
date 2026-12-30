@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -45,12 +46,20 @@ import live.bookworms.rules.Words
 fun NumberStepper(name: String, value: Int?, range: IntRange, step: Int = 1, low: String? = null, change: (Int?) -> Unit) {
     val text = rememberTextFieldState(value?.toString().orEmpty())
     val changed by rememberUpdatedState(change)
-    // What's typed goes out, and a number from elsewhere comes in.
-    LaunchedEffect(text) { snapshotFlow { text.text.toString() }.drop(1).collect { changed(it.toIntOrNull()) } }
-    LaunchedEffect(value) { if (text.text.toString().toIntOrNull() != value) text.setTextAndPlaceCursorAtEnd(value?.toString().orEmpty()) }
+    val sent = remember { Sent(text.text.toString().toIntOrNull()) }
+    // What's typed goes out, and a number from elsewhere comes in. One that only comes back is no news: by then the next digit can be there.
+    LaunchedEffect(text) {
+        snapshotFlow { text.text.toString() }.drop(1).collect {
+            sent.number = it.toIntOrNull()
+            changed(sent.number)
+        }
+    }
+    val back = value == sent.number
+    LaunchedEffect(value) { if (!back) text.setTextAndPlaceCursorAtEnd(value?.toString().orEmpty()) }
     val press = { by: Int ->
         val to = if (value == null) range.first else (value.toLong() + by).coerceIn(range.first.toLong(), range.last.toLong()).toInt()
         text.setTextAndPlaceCursorAtEnd(to.toString())
+        sent.number = to
         change(to)
     }
     val title = @Composable { modifier: Modifier -> Text(name, modifier.clearAndSetSemantics {}, color = Theme.colors.ink) }
@@ -82,6 +91,9 @@ fun NumberStepper(name: String, value: Int?, range: IntRange, step: Int = 1, low
         }
     }
 }
+
+/** The last number that went out. */
+private class Sent(var number: Int?)
 
 @Composable
 private fun Press(@DrawableRes icon: Int, name: String, enabled: Boolean, press: () -> Unit) = Box(

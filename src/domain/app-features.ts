@@ -179,7 +179,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "goal-daily", name: "Set a goal for the day and how many days make a week", android: true },
     { id: "goal-books", name: "Pick books or a shelf to finish, by a day if you like", android: true },
     { id: "goal-more", name: "Aim to read a little more than you do now", android: true },
-    { id: "finish-by", name: "Finish a book by a date, and see the pages a day it takes" },
+    { id: "finish-by", name: "Finish a book by a date, and see the pages a day it takes", android: true },
     { id: "share-stats", name: "Share your reading as a picture: streak, month, year, stack, top shelf or bookmark" },
     { id: "saved-words", name: "Look back at the words you saved while reading", stage: "reader" },
     { id: "achievements", name: "Earn achievements, and see how close the next one is", stage: "people" },

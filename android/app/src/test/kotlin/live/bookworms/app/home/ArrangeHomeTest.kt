@@ -125,6 +125,19 @@ class ArrangeHomeTest {
         assertEquals(listOf("saveHomeOrder |"), saved)
     }
 
+    @Test fun `the usual Home with a card off keeps the others usual too`() {
+        service.home = HomeOrder.of(listOf("clubs", "current"), listOf("league"))
+        show()
+        button("Back to the usual Home").performScrollTo().performClick()
+        until { rows() == usual }
+        turn.emulateSavedInstanceStateRestore()
+        until { rows() == usual }
+        switch("This week").performClick()
+        button("Save").performClick()
+        until { closes == 1 }
+        assertEquals(listOf("saveHomeOrder |week"), saved)
+    }
+
     @Test fun `without a change Save only closes`() {
         show()
         button("Save").performClick()

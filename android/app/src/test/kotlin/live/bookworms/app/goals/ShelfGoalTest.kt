@@ -18,6 +18,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.design.everyTargetIsBigEnough
@@ -151,6 +154,30 @@ class ShelfGoalTest : OnGoalsPage() {
         assertEquals(emptyList<String>(), changes)
         name("Spring reading")
         isGone("You already have a shelf with that name.")
+    }
+
+    @Test fun `a list whose answer got lost can be saved again under its name`() {
+        show()
+        new()
+        box("Emma, Ana Writer").performScrollTo().performClick()
+        name("Spring reading")
+        val lost = BackendError(null, "offline", "")
+        service.after = {
+            if (it == "saveShelfGoal") {
+                service.before = { throw lost }
+                throw lost
+            }
+        }
+        button("Save").performClick()
+        appears("Check your connection")
+        service.before = {}
+        service.after = {}
+        // It was made, and by now the phone has heard of it.
+        CoroutineScope(Dispatchers.Main).launch { shelves.load() }
+        until { shelves.all.value.orEmpty().any { it.name == "Spring reading" } }
+        button("Save").performClick()
+        goes("Name the list")
+        assertEquals(1, service.mine.count { it.name == "Spring reading" })
     }
 
     @Test fun `everything on a shelf you have`() {

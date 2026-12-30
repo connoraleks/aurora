@@ -81,6 +81,22 @@ class HomeCardsTest {
         assertEquals(Outcome.Saved, home.save(mine))
     }
 
+    @Test fun `what this phone doesn't show stays as it is on your account by now`() = runBlocking {
+        val home = opened().apply { load() }
+        // Meanwhile, on the iPhone.
+        service.home = HomeOrder.of(listOf("clubs", "current", "week", "friends", "also", "next", "league"), listOf("league", "also"))
+        assertEquals(Outcome.Saved, home.save(mine))
+        assertEquals(HomeOrder.of(listOf("clubs", "next", "current", "friends", "week", "also", "league"), listOf("league", "week")), service.home)
+        assertEquals(service.home, home.order.value)
+    }
+
+    @Test fun `the usual Home is that for every card`() = runBlocking {
+        service.home = HomeOrder.of(listOf("clubs", "current"), listOf("league"))
+        val home = opened().apply { load() }
+        assertEquals(Outcome.Saved, home.save(HomeOrder(), all = true))
+        assertEquals(HomeOrder(), service.home)
+    }
+
     @Test fun `saved after all when only the answer was lost`() = runBlocking {
         val home = opened().apply { load() }
         service.after = { if (it.startsWith("save")) throw BackendError(null, "lost", "") }
@@ -91,7 +107,13 @@ class HomeCardsTest {
     @Test fun `an answer from before you saved doesn't put it back`() = runBlocking {
         val home = opened().apply { load() }
         val answer = CompletableDeferred<Unit>()
-        service.after = { if (it == "homeOrder") answer.await() }
+        var late = false
+        service.after = {
+            if (it == "homeOrder" && !late) {
+                late = true
+                answer.await()
+            }
+        }
         val asking = async { home.load() }
         while (service.asked.count { it == "homeOrder" } < 2) yield()
         assertEquals(Outcome.Saved, home.save(mine))
