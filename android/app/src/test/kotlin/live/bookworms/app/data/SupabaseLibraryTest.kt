@@ -12,6 +12,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.auth.TestKeys
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Series
+import live.bookworms.rules.ShelfBack
+import live.bookworms.rules.ShelfEdge
+import live.bookworms.rules.ShelfLook
+import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SpinePalette
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -85,6 +89,32 @@ class SupabaseLibraryTest {
         backend.removeTag("c1", "comfort read")
         assertEquals("eq.c1", one("DELETE /rest/v1/book_tags").param("user_book_id"))
         assertEquals("eq.comfort read", one("DELETE /rest/v1/book_tags").param("tag"))
+    }
+
+    // How your bookcase is built
+
+    @Test fun `your look, and the one everybody starts with`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/user_settings", """[{"bookcase_shelf":"oak","bookcase_back":"wood","bookcase_edge":"names","bookcase_keepsakes":["quill"],"bookcase_keepsake_spots":{"quill":{"section":"2026","gap":2}}}]""")
+        assertEquals(ShelfLook(ShelfStyle.Oak, ShelfBack.Wood, ShelfEdge.Names), backend.shelfLook())
+        assertEquals("eq.$ME", one("/user_settings").param("user_id"))
+        service.answer("/user_settings", "[]")
+        assertEquals(ShelfLook(), backend.shelfLook())
+        service.answer("/user_settings", """[{"bookcase_shelf":"marble","bookcase_back":null,"bookcase_edge":3}]""")
+        assertEquals("what this version doesn't know", ShelfLook(), backend.shelfLook())
+    }
+
+    @Test fun `a style is saved alone, and a look without your keepsakes`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        backend.saveShelfStyle(ShelfStyle.Glass)
+        val style = one("POST /rest/v1/user_settings")
+        assertEquals("user_id", style.param("on_conflict"))
+        assertEquals(json("""{"user_id":"$ME","bookcase_shelf":"glass"}"""), json(style.body).let { (it as? JsonArray)?.single() ?: it })
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        backend.saveShelfLook(ShelfLook(ShelfStyle.Oak, ShelfBack.Color, ShelfEdge.Thin))
+        val look = service.asked("POST /rest/v1/user_settings").last()
+        assertEquals(json("""{"user_id":"$ME","bookcase_shelf":"oak","bookcase_back":"color","bookcase_edge":"thin"}"""), json(look.body).let { (it as? JsonArray)?.single() ?: it })
     }
 
     // Series

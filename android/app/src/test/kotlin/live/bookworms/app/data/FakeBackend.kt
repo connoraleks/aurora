@@ -21,6 +21,8 @@ import live.bookworms.rules.HeardFrom
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.ShelfLook
+import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 
@@ -608,6 +610,26 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun findGenres(): GenreFill {
         ask("findGenres")
         return genreFills.removeFirst()
+    }
+
+    /** How your bookcase is built. */
+    var built = ShelfLook()
+
+    override suspend fun shelfLook(): ShelfLook {
+        ask("shelfLook")
+        return built.also { after("shelfLook") }
+    }
+
+    override suspend fun saveShelfStyle(style: ShelfStyle) {
+        ask("saveShelfStyle ${style.key}")
+        built = built.copy(style = style)
+        after("saveShelfStyle ${style.key}")
+    }
+
+    override suspend fun saveShelfLook(look: ShelfLook) {
+        ask("saveShelfLook ${look.style.key} ${look.back.key} ${look.edge.key}")
+        built = look
+        after("saveShelfLook")
     }
 
     /** What each ask for your covers' colors answers. */

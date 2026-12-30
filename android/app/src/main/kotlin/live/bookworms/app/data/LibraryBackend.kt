@@ -3,6 +3,8 @@ package live.bookworms.app.data
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import live.bookworms.rules.MissingBook
+import live.bookworms.rules.ShelfLook
+import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SpinePalette
 
 /** A book that moved with others, and how it stood before. */
@@ -36,6 +38,15 @@ interface LibraryBackend {
 
     /** The colors of your books' covers. The website reads a couple of dozen new ones each time. */
     suspend fun spineColors(): SpineAnswer
+
+    /** How your bookcase is built. It's the one everybody starts with until you choose. */
+    suspend fun shelfLook(): ShelfLook
+
+    /** Stands your books on other boards. The rest of your look and your keepsakes stay as they are. */
+    suspend fun saveShelfStyle(style: ShelfStyle)
+
+    /** Your keepsakes stay as they are. */
+    suspend fun saveShelfLook(look: ShelfLook)
 
     /** Read is read before, on a day you don't remember. Fails when nothing moved at all. */
     suspend fun moveBooks(shelfIds: List<String>, status: String): Moves
