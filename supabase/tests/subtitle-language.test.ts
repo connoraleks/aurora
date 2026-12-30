@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./harness";
 
 // The clean-up runs on an empty database in tests, so run it again over rows like the live ones.
-const CLEAN_UP = readFileSync(join(__dirname, "..", "migrations", "20270413000100_subtitle_language.sql"), "utf8");
+const CLEAN_UP = readFileSync(join(__dirname, "..", "migrations", "20270414000100_subtitle_language.sql"), "utf8");
 
 let db: TestDb;
 beforeAll(async () => {
