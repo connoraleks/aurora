@@ -1990,10 +1990,12 @@ enum ShowcaseFixtures {
             let copy = (row?["user_book_id"] as? String)?.lowercased() ?? filter("user_book_id")
             guard let i = store["collections"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == shelf }) else { return [] }
             var held = store["collections"]![i]["books"] as? [[String: Any]] ?? []
+            let gone = held.filter { ($0["user_book_id"] as? String)?.lowercased() == copy }
             held.removeAll { ($0["user_book_id"] as? String)?.lowercased() == copy }
-            if method == "POST" { held.append(["user_book_id": copy, "added_at": ago(minutes: 0), "position": held.count]) }
+            if method == "POST" { held.append(shelfLink(copy, row: row ?? [:], position: held.count)) }
             store["collections"]![i]["books"] = held
-            return []
+            // A book taken off answers with the place it had, for Undo.
+            return gone.map { $0.merging(["suggested_by": ($0["suggested_by"] as? [String: Any])?["id"] ?? NSNull(), "note": $0["note"] ?? NSNull()]) { _, new in new } }
         }
         // What Sam posts in a discussion and how Sam votes, there when the page reloads.
         if table == "comments", method == "POST", var row = body as? [String: Any] {

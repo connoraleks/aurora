@@ -344,6 +344,31 @@ describe("a book's page", () => {
     expect(await db.as(stranger, (q) => q("select f from public.book_reviews($1) f", [book]))).toEqual([]);
     await db.admin("delete from public.user_books where id = $1", [mine]);
   });
+
+  const cardsOf = async (viewer: string, id: string) =>
+    db.as(viewer, async (q) => (await q<{ card: Card }>("select f as card from public.book_reviews($1) f", [id])).map((r) => r.card));
+
+  it("has a friend's card from another edition, and one card for a reader with two", async () => {
+    // The same work as `book` (title and author), kept as an entry of its own.
+    const [{ id: edition }] = await db.admin<{ id: string }>("insert into public.books (title, authors) select title, authors from public.books where id = $1 returning id", [book]);
+    expect((await cardsOf(sam, edition)).map((c) => c.id)).toEqual([copy]);
+    expect(await cardsOf(stranger, edition)).toEqual([]);
+
+    // Jo gave the other edition stars and only finished this one: the card has the stars.
+    const plain = await shelve(jo, book, "finished", 100);
+    const starred = await shelve(jo, edition, "finished", 100);
+    await db.as(jo, (q) => q("update public.user_books set rating = 7 where id = $1", [starred]));
+    for (const id of [book, edition]) {
+      expect((await cardsOf(sam, id)).filter((c) => c.user.id === jo)).toMatchObject([{ id: starred, rating: 7 }]);
+    }
+    // Kept private, it is nobody else's to see, whichever edition is open.
+    await db.as(jo, (q) => q("update public.user_books set private = true where id = $1", [starred]));
+    expect((await cardsOf(sam, edition)).filter((c) => c.user.id === jo)).toMatchObject([{ id: plain, rating: null }]);
+    // An unrelated book brings nobody.
+    expect((await cardsOf(sam, other)).map((c) => c.id)).not.toContain(copy);
+    await db.admin("delete from public.user_books where id = any($1)", [[plain, starred]]);
+    await db.admin("delete from public.books where id = $1", [edition]);
+  });
 });
 
 describe("reports", () => {

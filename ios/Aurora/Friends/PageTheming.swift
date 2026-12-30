@@ -53,7 +53,7 @@ extension PageTheme {
     var side: ColorScheme? { AppTheme.trueColor(self).map { AppTheme.textMode($0).scheme } }
 
     /// What text and cards on this page draw with, for AppThemeStore.
-    var tones: PageTones { PageTones(washed: isWashed, card: card, side: side, text: look.text) }
+    var tones: PageTones { PageTones(washed: isWashed, card: card, side: side, text: look.text, accent: resolvedAccent?.color) }
 
     private var look: PageLook { PageLook.of(self) }
 
@@ -85,6 +85,8 @@ struct PageTones {
     /// picked (PageGround.swift).
     var side: ColorScheme?
     var text: PageText?
+    /// The page's accent; nil when it's the app's own.
+    var accent: Color?
 }
 
 /// A theme's color as the page itself: a color you picked just as it is, a ready-made theme's as
