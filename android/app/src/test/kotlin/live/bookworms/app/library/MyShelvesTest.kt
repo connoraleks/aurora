@@ -43,6 +43,7 @@ class MyShelvesTest {
     private fun opened(work: suspend CoroutineScope.(MyShelves) -> Unit) = runBlocking {
         books.value = service.books
         val store = store().apply { load() }
+        until { store.all.value != null }
         service.asked.clear()
         work(store)
     }
@@ -63,7 +64,8 @@ class MyShelvesTest {
         service.before = {}
         store().load()
         service.before = { throw lost }
-        assertEquals(listOf("Cozy", "Loaned"), store().apply { load() }.all.value?.map { it.name })
+        val again = store().apply { load() }
+        until { again.all.value?.map { it.name } == listOf("Cozy", "Loaned") }
     }
 
     @Test fun `a book shows on its shelf at once, and Undo takes off only what was put on`() = opened { store ->
@@ -207,8 +209,7 @@ class MyShelvesTest {
         until { store.on("Loaned") == listOf("b", "a") }
         answer.complete(Unit)
         loading.join()
-        until { service.asked.count { it == "shelves" } == 2 }
-        assertEquals(listOf("b", "a"), store.on("Loaned"))
+        until { service.asked.count { it == "shelves" } == 2 && store.on("Loaned") == listOf("b", "a") }
     }
 
     @Test fun `a book that left your library leaves the shelves`() = opened { store ->

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.BackendError
@@ -80,7 +81,7 @@ class LibraryPictures {
     /** What was picked the last time stands again. */
     private fun left(arrangement: LibraryArrangement, layout: Layout) = runBlocking {
         val shelf = ShelfModel(service, copies, ME) { 0 }
-        LibraryModel(service, shelf, TagStore(service, copies, ME), copies, ME).apply {
+        LibraryModel(service, shelf, TagStore(service, copies, ME), MutableStateFlow(null), copies, ME).apply {
             arrange(arrangement)
             show(layout)
         }

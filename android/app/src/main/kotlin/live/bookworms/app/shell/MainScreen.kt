@@ -128,7 +128,7 @@ fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: 
     val tags = viewModel(account) { TagStore(backend, copies, account.userId, actions.notes) }
     val mine = viewModel(account) { MyShelves(backend, shelf.books, copies, account.userId, actions.notes) }
     val file = viewModel(account) { LibraryFile(backend, actions.notes) }
-    val library = viewModel(account) { LibraryModel(backend, shelf, tags, copies, account.userId) }
+    val library = viewModel(account) { LibraryModel(backend, shelf, tags, mine.all, copies, account.userId) }
     // What was searched for and picked there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
     // Your tags and your own shelves come with your books.

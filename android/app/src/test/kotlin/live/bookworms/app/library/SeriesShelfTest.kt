@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
@@ -73,7 +74,7 @@ class SeriesShelfTest {
         shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
         val adding = Adding(service, shelf, BookActions(service, shelf, notes))
-        library = LibraryModel(service, shelf, TagStore(service, copies, ME), copies, ME)
+        library = LibraryModel(service, shelf, TagStore(service, copies, ME), MutableStateFlow(null), copies, ME)
         library.group(by)
         library.show(layout)
         page.setContent {

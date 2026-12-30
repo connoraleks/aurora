@@ -12,12 +12,14 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.GenreFill
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.InsideOrder
 import live.bookworms.rules.LibraryArrangement
+import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Series
 import org.junit.Assert.assertEquals
@@ -43,6 +45,8 @@ class LibraryModelTest {
     private val shelf by lazy { main.kept(ShelfModel(service, copies, ME) { 0 }) }
     private val tags by lazy { main.kept(TagStore(service, copies, ME)) }
 
+    private val mine by lazy { main.kept(MyShelves(service, shelf.books, copies, ME, Notes())) }
+
     private fun ShelfRow.book(change: ShelfRow.Book.() -> ShelfRow.Book) = copy(book = book.change())
     private fun inSeries(title: String, status: String, position: Double) =
         row(title, status).book { copy(seriesName = "The Stormlight Archive", seriesPosition = position, seriesCount = 10, series = JsonPrimitive("997")) }
@@ -52,7 +56,8 @@ class LibraryModelTest {
     private suspend fun model(left: String? = null): LibraryModel {
         shelf.load()
         tags.load()
-        val model = main.kept(LibraryModel(service, shelf, tags, copies, ME, EmptyCoroutineContext))
+        mine.load()
+        val model = main.kept(LibraryModel(service, shelf, tags, mine.all, copies, ME, EmptyCoroutineContext))
         left?.let(model::back)
         until { model.view.value != null }
         return model
@@ -165,6 +170,88 @@ class LibraryModelTest {
         val back = model(model.left())
         assertEquals(listOf("e", "“e”, Read: 2 of 5 books", setOf("Circe")), listOf(back.words.value, back.now.note, back.now.picked))
         assertEquals(listOf(null, null), model().let { listOf(it.words.value, it.now.picked) })
+    }
+
+    // A shelf of your own
+
+    private fun shelves() {
+        service.mine = listOf(MyShelf("s1", "Cozy", "For rain", listOf("Emma", "Dune", "Circe", "Gone")), MyShelf("s2", "Loaned", null, listOf("Dune")), MyShelf("s3", "Empty"))
+    }
+
+    private suspend fun open(id: String, left: String? = null) = model(left).apply {
+        openShelf(id)
+        until { now.shelf?.id == id }
+    }
+
+    @Test fun `your shelves, each with how many books of yours are on it`() = runBlocking {
+        shelves()
+        val model = model()
+        until { model.now.shelves.isNotEmpty() }
+        assertEquals(listOf("Cozy" to 3, "Loaned" to 1, "Empty" to 0), model.now.shelves.map { it.name to it.books })
+        assertNull(model.now.shelf)
+        shelf.gone("Emma")
+        until { model.now.shelves[0].books == 2 }
+    }
+
+    @Test fun `one that's open shows its books in your order, and can't be folded`() = runBlocking {
+        shelves()
+        val model = open("s1")
+        assertEquals(listOf("Emma", "Dune", "Circe"), model.now.sections.single().books.map { it.row.id })
+        assertEquals(OpenShelf("s1", "Cozy", "For rain", ShelfOrder.Mine), model.now.shelf)
+        assertEquals(listOf(3, 3), listOf(model.now.total, model.now.shown))
+        assertFalse(model.now.folds || model.now.narrowed)
+        assertNull(model.now.offer)
+        model.search("dune")
+        assertEquals("“dune”: 1 of 3 books", model.now.note)
+        model.clear()
+        model.status("reading")
+        assertEquals("Reading now: 0 of 3 books", model.now.note)
+        assertEquals("clearing the filter stays on the shelf", "s1", model.apply { clear() }.now.shelf?.id)
+        model.openShelf(null)
+        assertEquals(5, model.now.shown)
+    }
+
+    @Test fun `one order for all your shelves, also the next time, and it leaves the rest as it was`() = runBlocking {
+        shelves()
+        val model = open("s1")
+        model.sortShelf(ShelfOrder.Title)
+        assertEquals(listOf("Circe", "Dune", "Emma"), model.now.sections.single().books.map { it.row.id })
+        assertEquals(LibraryArrangement(), model.now.arrangement)
+        until { File(folder.root, "copies/$ME").list().orEmpty().any { "view" in it } }
+        delay(50)
+        assertEquals(ShelfOrder.Title, open("s2").now.shelf?.order)
+    }
+
+    @Test fun `the open one comes back after Android closed the app, and not after you did`() = runBlocking {
+        shelves()
+        val left = open("s1").left()
+        val back = model(left)
+        until { back.now.shelf?.id == "s1" }
+        assertNull(model().now.shelf)
+    }
+
+    @Test fun `when the open one isn't there anymore it's your whole Library again`() = runBlocking {
+        shelves()
+        val model = open("s2")
+        mine.remove(mine.all.value!!.single { it.id == "s2" })
+        until { model.now.shelf == null && model.now.shown == 5 }
+        assertNull("and it isn't remembered", model(model.left()).now.shelf)
+    }
+
+    @Test fun `a tag from a book's page leaves the shelf`() = runBlocking {
+        shelves()
+        val model = open("s2")
+        model.openTag("beach")
+        assertNull(model.now.shelf)
+        assertEquals("beach: 2 of 5 books", model.now.note)
+    }
+
+    @Test fun `all of them on their shelves, a book on two of them twice`() = runBlocking {
+        shelves()
+        val model = model()
+        until { model.now.shelves.isNotEmpty() }
+        model.group(GroupBy.Shelves)
+        assertEquals(mapOf("Reading now" to listOf("Piranesi"), "Cozy" to listOf("Emma", "Dune", "Circe"), "Loaned" to listOf("Dune"), "Want to read" to listOf("Maus")), model.standing())
     }
 
     // Picking several
@@ -296,7 +383,7 @@ class LibraryModelTest {
     @Test fun `an empty library has nothing to show`() = runBlocking {
         service.books = emptyList()
         shelf.load()
-        val model = main.kept(LibraryModel(service, shelf, tags, copies, ME, EmptyCoroutineContext))
+        val model = main.kept(LibraryModel(service, shelf, tags, mine.all, copies, ME, EmptyCoroutineContext))
         until { model.view.value != null }
         assertEquals(0 to emptyList<SectionView>(), model.now.total to model.now.sections)
     }

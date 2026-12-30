@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
@@ -84,7 +85,7 @@ class LibraryScreenTest {
     private fun show() {
         val model = ShelfModel(service, copies, ME)
         val tags = TagStore(service, copies, ME)
-        library = LibraryModel(service, model, tags, copies, ME)
+        library = LibraryModel(service, model, tags, MutableStateFlow(null), copies, ME)
         page.setContent {
             LaunchedEffect(Unit) { tags.load() }
             BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { LibraryScreen(model, library, Adding(service, model, BookActions(service, model, Notes())), discovering, { discovering = it }, finds::add, { imports++ }, checks, toTop.intValue, { list, head -> LongPage(null, list = list) { item("head") { head() }; item("rows") { Text("Books for you") } } }, opened::add) } }
