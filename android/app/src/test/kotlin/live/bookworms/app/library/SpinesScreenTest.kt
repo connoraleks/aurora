@@ -4,14 +4,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
@@ -21,11 +25,14 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.BackendError
@@ -35,6 +42,7 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.data.SpineAnswer
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.search.CatalogMoves
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.BookKey
 import live.bookworms.app.shell.MainScreen
@@ -181,6 +189,35 @@ class SpinesScreenTest {
         val narrow = onFirst()
         wide = 411.dp
         until { to(book("Book 0 by")); onFirst() > narrow }
+    }
+
+    @Test fun `turned far down the page, the same books are there`() {
+        service.books = List(300) { i -> row("Book $i", "finished", 100.0, updated = "2026-01-01").let { it.copy(readPlace = i, book = it.book.copy(pageCount = 600)) } }
+        wide = 280.dp
+        val turns = StateRestorationTester(page)
+        turns.setContent {
+            val now = remember { wide }
+            BookWormsTheme { Box(Modifier.width(now)) { MainScreen(service, copiesHere, account, places) {} } }
+        }
+        there(book("Book 0 by"))
+        options { tap(named("Spines")) }
+        until { to(book("Book 0 by")).width < 60 * density }
+        to(book("Book 200 by"))
+        page.onNode(grid).performTouchInput { swipeUp(durationMillis = 2_000) }
+        page.waitForIdle()
+        fun shown() = page.onAllNodes(hasContentDescription(" by Ana Writer", substring = true)).fetchSemanticsNodes().sortedWith(compareBy({ it.boundsInRoot.bottom }, { it.boundsInRoot.left })).map { it.config[SemanticsProperties.ContentDescription].single() }
+        val first = shown().first()
+        wide = 411.dp
+        turns.emulateSavedInstanceStateRestore()
+        until { shown().let { all -> first in all && all.indexOf(first) < 14 } }
+    }
+
+    @Test fun `what isn't bound yet shows its covers`() {
+        val shelf = SectionView("stack", "Read", "1 book", listOf(Standing(row("Dune", "finished"), null, null)))
+        page.setContent {
+            BookWormsTheme { LazyVerticalGrid(GridCells.Fixed(3)) { shelves(listOf(shelf), Layout.Spines, SpineRoom(411.dp, emptyMap(), Density(1f)), CatalogMoves(emptySet(), emptySet(), { null }, {}, {}) { _, _, _ -> }, ShelfDoors({})) } }
+        }
+        there(book("Dune"))
     }
 
     @Test fun `as many rows as they need, none past the edge`() {

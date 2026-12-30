@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -79,16 +80,14 @@ internal fun seriesShelf(rows: List<ShelfRow>, key: String, kind: BookKind?, mis
     return SectionView(shelf.key, shelf.title, "", shelf.ids.map { Standing(byId.getValue(it), places[it]) }, shelf.series?.summary, shelf.series?.missing.orEmpty())
 }
 
-private fun SectionView.bound(rows: List<ShelfRow>?, layout: Layout) = if (layout == Layout.Spines) Bindery(rows.orEmpty()).bind(this) else this
-
 /** One of your stacks, opened: its books in its own order (StackView on the iPhone). It [close]s when the stack came apart. */
 @Composable
-internal fun StackPage(stackId: String, shelf: ShelfModel, stacks: StackStore, layout: Layout, palettes: Map<String, SpinePalette>, adding: Adding, open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit) {
+internal fun StackPage(stackId: String, shelf: ShelfModel, stacks: StackStore, layout: Layout, bindery: Bindery?, palettes: Map<String, SpinePalette>, adding: Adding, open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit) {
     val rows by shelf.books.collectAsStateWithLifecycle()
     val names by stacks.names.collectAsStateWithLifecycle()
-    val now = remember(rows, layout) {
+    val now = remember(rows, bindery) {
         val byId = rows.orEmpty().associateBy { it.id }
-        stacks.books(stackId).mapNotNull { byId[it.id] }.takeIf { it.size > 1 }?.let(::stackShelf)?.bound(rows, layout)
+        stacks.books(stackId).mapNotNull { byId[it.id] }.takeIf { it.size > 1 }?.let(::stackShelf)?.let { bindery?.bind(it) ?: it }
     }
     val years = now?.books?.let { books -> Stacks.years(books.map { it.row }.shelfBooks()) }
     var placing by rememberSaveable { mutableStateOf<Placing?>(null) }
@@ -142,10 +141,10 @@ class SeriesStackModel(private val backend: Backend, private val shelf: ShelfMod
 
 /** A series of yours, opened from the stack that Stack series makes of it (SeriesStackView on the iPhone). */
 @Composable
-internal fun SeriesStackPage(key: String, kind: BookKind?, model: SeriesStackModel, shelf: ShelfModel, notes: Notes, layout: Layout, palettes: Map<String, SpinePalette>, adding: Adding, open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit) {
+internal fun SeriesStackPage(key: String, kind: BookKind?, model: SeriesStackModel, shelf: ShelfModel, notes: Notes, layout: Layout, bindery: Bindery?, palettes: Map<String, SpinePalette>, adding: Adding, open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit) {
     val rows by shelf.books.collectAsStateWithLifecycle()
     val missing by model.missing.collectAsStateWithLifecycle()
-    val now = remember(rows, missing, layout) { seriesShelf(rows.orEmpty(), key, kind, missing)?.bound(rows, layout) }
+    val now = remember(rows, missing, bindery) { seriesShelf(rows.orEmpty(), key, kind, missing)?.let { bindery?.bind(it) ?: it } }
     OpenedStack(now?.title ?: "Series", now, "Every book of this series in your library, in reading order. Books you add later join the stack by themselves.", shelf, notes, "No books of that series are left here.", { loaded, told -> !loaded || told }, layout, palettes, adding, open, close, back)
 }
 
@@ -177,6 +176,7 @@ private fun OpenedStack(
     }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val moves = missingMoves(adding, open) { problem = it }
+    val density = LocalDensity.current
     GridPage(back, title, again = { shelf.refresh() }, end = end, frame = frame) { width ->
         // While it closes it shows what it had.
         val on = now ?: stood.on
@@ -184,7 +184,7 @@ private fun OpenedStack(
             if (about != null) line("about") { Hint(about, Modifier.padding(bottom = 8.dp)) }
             if (how != null) line("how") { Hint(how, Modifier.padding(bottom = 8.dp)) }
             on.summary?.let { line("summary") { Text(it, Modifier.padding(bottom = 10.dp), color = Theme.colors.inkMuted, style = Theme.callout) } }
-            shelves(listOf(on), layout, SpineRoom(width, palettes), moves, ShelfDoors(open, place = place), named = on.summary == null)
+            shelves(listOf(on), layout, SpineRoom(width, palettes, density), moves, ShelfDoors(open, place = place), named = on.summary == null)
         }
     }
     problem?.let { Problem(it) { problem = null } }

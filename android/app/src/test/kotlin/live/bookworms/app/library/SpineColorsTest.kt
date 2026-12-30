@@ -65,6 +65,21 @@ class SpineColorsTest {
         assertEquals(mapOf(A to red, C to blue), colors.palettes.value)
     }
 
+    @Test fun `a book added while they're asked for gets its colors too`() {
+        val answered = CompletableDeferred<Unit>()
+        service.before = { answered.await() }
+        val colors = colors().apply { find() }
+        books.value = books.value!! + row("New", cover = C)
+        colors.find()
+        service.spines += listOf(SpineAnswer(mapOf(A to red), 0), SpineAnswer(mapOf(A to red, C to blue), 0))
+        answered.complete(Unit)
+        main.after(1_000)
+        assertEquals(mapOf(A to red, C to blue), colors.palettes.value)
+        main.after(60_000)
+        colors.find()
+        assertEquals("nobody can read the third", 2, asks)
+    }
+
     @Test fun `what can't be asked is asked the next time`() {
         val colors = colors()
         service.before = { throw BackendError(null, "", "") }

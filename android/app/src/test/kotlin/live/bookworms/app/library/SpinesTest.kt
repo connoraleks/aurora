@@ -1,8 +1,10 @@
 package live.bookworms.app.library
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.math.floor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -112,10 +114,25 @@ class SpinesTest {
         names.value = mapOf("t1" to "Sand")
         suspend fun pile(pages: Int): Piece.Pile {
             service.books = List(30) { row("Volume $it", "finished", 100.0).of(null, pages).copy(stackId = "t1") }
-            return model().now.sections.single().spineRows(SpineRoom(371.dp, emptyMap())).single().single() as Piece.Pile
+            return model().now.sections.single().spineRows(SpineRoom(371.dp, emptyMap(), Density(1f))).single().single() as Piece.Pile
         }
         val thick = pile(1000)
         assertTrue("${thick.spines.size} in ${thick.wide}", thick.spines.size in 5..11 && thick.wide <= 363.dp)
         assertEquals(12, pile(100).spines.size)
+    }
+
+    @Test fun `rows and stacks fit in the pixels the phone rounds them to`() = runBlocking {
+        names.value = mapOf("t1" to "Sand")
+        service.books = List(300) { i -> row("Volume $i", if (i < 30) "finished" else "want_to_read").of(null, 100 + 37 * i % 900).copy(stackId = "t1".takeIf { i < 30 }) }
+        val now = model().now
+        for (density in listOf(2.625f, 2.75f, 3.5f)) for (width in 320..430 step 5) with(Density(density)) {
+            val room = SpineRoom(width.dp, emptyMap(), this)
+            val across = floor(width * density).toInt() - 2 * 4.dp.roundToPx()
+            for (row in now.sections.flatMap { it.spineRows(room) }) {
+                val used = row.sumOf { it.wide.roundToPx() } + (row.size - 1) * 2.dp.roundToPx()
+                assertTrue("$used of $across at $density", used <= across)
+                for (pile in row.filterIsInstance<Piece.Pile>()) assertEquals(pile.spines.sumOf { (_, spine) -> (room.tall * spine.width.toFloat()).roundToPx() } + (pile.spines.size - 1) * 1.dp.roundToPx(), pile.wide.roundToPx())
+            }
+        }
     }
 }

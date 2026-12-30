@@ -83,6 +83,12 @@ class DragPictures {
         draw("drag-out", carried = "Violet Hour", open = StackKey("t1")) { at(hasText("Take out of the stack")).center }
     }
 
+    @Test fun `a spine out of a stack`() {
+        service.books = service.books.mapIndexed { i, book -> if (book.status == "want_to_read") book.copy(stackId = "t1", stackPlace = i) else book }
+        service.stacks = mapOf("t1" to "By the sea")
+        draw("drag-spines-out", Layout.Spines, "Violet Hour", StackKey("t1")) { at(hasText("Take out of the stack")).center }
+    }
+
     @Test fun `without dragging`() = picture("move-in-order", until = book("Paper Boats"), then = {
         onNode(book("Paper Boats")).performSemanticsAction(SemanticsActions.OnLongClick)
         waitForIdle()

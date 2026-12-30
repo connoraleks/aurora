@@ -40,7 +40,7 @@ class SpineColors(private val backend: Backend, private val books: StateFlow<Lis
             reading.join()
             repeat(MOST_TURNS) { turn ->
                 val missing = covers() - now.value.keys
-                if (missing.isEmpty() || missing == unreadable) return@launch
+                if (unreadable.containsAll(missing)) return@launch
                 if (turn > 0) delay(1_000)
                 val answer = try {
                     backend.spineColors()
@@ -52,8 +52,10 @@ class SpineColors(private val backend: Backend, private val books: StateFlow<Lis
                 val more = known.keys.any { it !in now.value }
                 now.value = known
                 copies.write(userId, COPY, all, known)
-                if (answer.pending == 0) unreadable = covers - known.keys
-                if (answer.pending == 0 || !more) return@launch
+                if (answer.pending == 0) unreadable = missing - known.keys
+                // A book that came meanwhile wasn't looked at yet.
+                val asked = missing.containsAll(covers - known.keys)
+                if (asked && (answer.pending == 0 || !more)) return@launch
             }
         }
     }

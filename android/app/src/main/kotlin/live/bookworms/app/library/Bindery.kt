@@ -1,5 +1,6 @@
 package live.bookworms.app.library
 
+import java.util.concurrent.ConcurrentHashMap
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Series
@@ -8,11 +9,12 @@ import live.bookworms.rules.SpineLayout
 import live.bookworms.rules.Spines
 
 /** How your books look standing spine-out. It takes your whole library, because a series is bound alike, as most of its books are. */
-internal class Bindery(rows: List<ShelfRow>, books: List<ShelfBook> = rows.shelfBooks()) {
+class Bindery internal constructor(books: List<ShelfBook>) {
     private val genreOf = books.associate { it.id to it.genre }
     private val seriesOf = books.associate { it.id to Series.of(it.about)?.key }
     private val genres = Series.genres(books.map { seriesOf[it.id] to it.genre })
-    private val bound = HashMap<String, SpineLayout>()
+    /** Asked from the page and beside it. */
+    private val bound = ConcurrentHashMap<String, SpineLayout>()
 
     private fun spine(row: ShelfRow): SpineLayout = bound.getOrPut(row.id) {
         val series = seriesOf[row.id]
@@ -20,7 +22,7 @@ internal class Bindery(rows: List<ShelfRow>, books: List<ShelfBook> = rows.shelf
     }
 
     /** The section with the spines of all that stands on it, when it shows them. */
-    fun bind(section: SectionView): SectionView {
+    internal fun bind(section: SectionView): SectionView {
         if (section.folded || section.shownAs(Layout.Spines) != Layout.Spines) return section
         val rows = section.on.flatMap { if (it is Placed.Stacked) it.stack.rows else listOf((it as Placed.One).standing.row) }
         val series = section.books.firstOrNull()?.let { seriesOf[it.row.id] }

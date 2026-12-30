@@ -86,7 +86,7 @@ internal fun LazyGridScope.shelves(sections: List<SectionView>, layout: Layout, 
         if (shelf.folded) continue
         // A book can stand on more than one shelf.
         val key = { placed: Placed -> "${shelf.key} ${placed.key}" }
-        when (shelf.shownAs(layout)) {
+        when (shelf.standsAs(layout)) {
             Layout.Spines -> spineShelf(shelf, room, moves, doors, picked, tap, enter)
             Layout.Covers -> {
                 items(shelf.on, key, contentType = { if (it is Placed.One) "book" else "stack" }) {

@@ -85,7 +85,7 @@ class SpinePictures {
     }
 
     private fun ComposeUiTest.wait(what: SemanticsMatcher) = waitUntil(null, 5_000) { waitForIdle(); onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
-    private fun ComposeUiTest.reach(what: SemanticsMatcher) = onNode(hasScrollToNodeAction()).performScrollToNode(what)
+    private fun ComposeUiTest.reach(what: SemanticsMatcher) = waitUntil(null, 5_000) { waitForIdle(); runCatching { onNode(hasScrollToNodeAction()).performScrollToNode(what) }.isSuccess }
     private fun book(title: String) = hasContentDescription(title, substring = true) and hasClickAction()
 
     @Test fun spines() = draw("spines", book("The Lantern Keeper")) { reach(book("Verses")) }
