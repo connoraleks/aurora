@@ -53,9 +53,9 @@ internal class TheirBooks {
 
 /** Your own copy of a book on somebody's page, if you have one. That may be the first page after Android closed the app, so it asks for them. */
 @Composable
-internal fun rememberYours(shelf: ShelfModel): (ShelfRow) -> ShelfRow? {
+internal fun rememberYours(shelf: ShelfModel): (bookId: String) -> ShelfRow? {
     val books by shelf.books.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(shelf, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.load() } }
-    return remember(books) { books.orEmpty().associateBy { it.bookId }.let { yours -> { row -> yours[row.bookId] } } }
+    return remember(books) { books.orEmpty().associateBy { it.bookId }::get }
 }

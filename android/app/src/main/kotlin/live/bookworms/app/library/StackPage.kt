@@ -80,9 +80,9 @@ internal fun seriesShelf(rows: List<ShelfRow>, key: String, kind: BookKind?, mis
     return SectionView(shelf.key, shelf.title, "", shelf.ids.map { Standing(byId.getValue(it), places[it]) }, shelf.series?.summary, shelf.series?.missing.orEmpty())
 }
 
-/** One of your stacks, opened: its books in its own order (StackView on the iPhone). It [close]s when the stack came apart. */
+/** One of your stacks, opened: its books in its own order (StackView on the iPhone). It [close]s when the stack came apart. Its books wait for the [layout], or they'd jump. */
 @Composable
-internal fun StackPage(stackId: String, shelf: ShelfModel, stacks: StackStore, layout: Layout, bindery: Bindery?, palettes: Map<String, SpinePalette>, adding: Adding, open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit) {
+internal fun StackPage(stackId: String, shelf: ShelfModel, stacks: StackStore, layout: Layout?, bindery: Bindery?, palettes: Map<String, SpinePalette>, adding: Adding, open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit) {
     val rows by shelf.books.collectAsStateWithLifecycle()
     val names by stacks.names.collectAsStateWithLifecycle()
     val now = remember(rows, bindery) {
@@ -141,7 +141,7 @@ class SeriesStackModel(private val backend: Backend, private val shelf: ShelfMod
 
 /** A series of yours, opened from the stack that Stack series makes of it (SeriesStackView on the iPhone). */
 @Composable
-internal fun SeriesStackPage(key: String, kind: BookKind?, model: SeriesStackModel, shelf: ShelfModel, notes: Notes, layout: Layout, bindery: Bindery?, palettes: Map<String, SpinePalette>, adding: Adding, open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit) {
+internal fun SeriesStackPage(key: String, kind: BookKind?, model: SeriesStackModel, shelf: ShelfModel, notes: Notes, layout: Layout?, bindery: Bindery?, palettes: Map<String, SpinePalette>, adding: Adding, open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit) {
     val rows by shelf.books.collectAsStateWithLifecycle()
     val missing by model.missing.collectAsStateWithLifecycle()
     val now = remember(rows, missing, bindery) { seriesShelf(rows.orEmpty(), key, kind, missing)?.let { bindery?.bind(it) ?: it } }
@@ -155,7 +155,7 @@ internal fun SeriesStackPage(key: String, kind: BookKind?, model: SeriesStackMod
  */
 @Composable
 private fun OpenedStack(
-    title: String, now: SectionView?, about: String?, shelf: ShelfModel, notes: Notes, gone: String, yours: (loaded: Boolean, told: Boolean) -> Boolean, layout: Layout, palettes: Map<String, SpinePalette>, adding: Adding,
+    title: String, now: SectionView?, about: String?, shelf: ShelfModel, notes: Notes, gone: String, yours: (loaded: Boolean, told: Boolean) -> Boolean, layout: Layout?, palettes: Map<String, SpinePalette>, adding: Adding,
     open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit, end: (@Composable () -> Unit)? = null,
     how: String? = null, frame: @Composable (LazyGridState, Dp, @Composable () -> Unit) -> Unit = { _, _, page -> page() }, place: (SectionView, ShelfRow) -> Choice? = { _, _ -> null },
 ) {
@@ -184,7 +184,7 @@ private fun OpenedStack(
             if (about != null) line("about") { Hint(about, Modifier.padding(bottom = 8.dp)) }
             if (how != null) line("how") { Hint(how, Modifier.padding(bottom = 8.dp)) }
             on.summary?.let { line("summary") { Text(it, Modifier.padding(bottom = 10.dp), color = Theme.colors.inkMuted, style = Theme.callout) } }
-            shelves(listOf(on), layout, room(width), moves, ShelfDoors(open, place = place), named = on.summary == null)
+            if (layout != null) shelves(listOf(on), layout, room(width), moves, ShelfDoors(open, place = place), named = on.summary == null)
         }
     }
     problem?.let { Problem(it) { problem = null } }

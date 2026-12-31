@@ -41,8 +41,14 @@ async function signUp(name, picture) {
 const addBooks = (by, books) => add("books", books.map((book) => ({ ...book, created_by: by })));
 const addCopies = (of, books, copies) => add("user_books", Object.entries(copies).map(([title, copy]) => ({
   user_id: of, book_id: books.find((book) => book.title === title).id, format: null, total_pages: null, total_seconds: null,
-  progress_percent: 0, rating: null, started_on: null, finished_on: null, ...copy,
+  progress_percent: 0, rating: null, started_on: null, finished_on: null, review: null, review_has_spoilers: false, ...copy,
 })));
+
+/** What somebody put on their page: `top` is their Top 8, and `review` the copy whose review they're proud of. */
+async function dress(who, page, top, review) {
+  await add("profile_pages", { user_id: who.id, ...page, featured_review_id: review.id });
+  await add("top_books", top.map((copy, i) => ({ user_id: who.id, book_id: copy.book_id, position: i + 1 })));
+}
 
 const back = await signUp("Phone Reader", readFileSync(new URL("../../public/icons/icon-192.png", import.meta.url)));
 await add("profile_pages", { user_id: back.id, backdrop: "rain", accent: "sky", heading_font: "sans" });
@@ -123,12 +129,18 @@ const finding = await signUp("Finding Reader");
 
 // The names FriendsPathTest looks for: nobody else's has a word of them.
 const asking = await signUp("Odile Harrow");
-// One book of theirs is for friends to see, and one only for them.
+// Two books of theirs are for friends to see, and one only for them.
 const forFriends = { status: "finished", progress_percent: 100, started_on: "2026-11-01", finished_on: "2026-11-15" };
 const finished = await addCopies(asking.id, await addBooks(asking.id, [
   { title: "The Copper Orchard", authors: ["Lena Voss"], page_count: 290 },
   { title: "Letters to Nobody", authors: ["Piet Arden"], page_count: 180 },
-]), { "The Copper Orchard": { ...forFriends, private: false }, "Letters to Nobody": { ...forFriends, private: true } });
+  { title: "The Drowned Choir", authors: ["Wen Aldous"], page_count: 350 },
+]), {
+  "The Copper Orchard": { ...forFriends, private: false }, "Letters to Nobody": { ...forFriends, private: true },
+  "The Drowned Choir": { ...forFriends, private: false, review: "The bell ringer did it.", review_has_spoilers: true },
+});
+// The private one is in their Top 8 too, where only they see it.
+await dress(asking, { backdrop: "rain", accent: "sky", status_text: "Counting the bells" }, [finished[2], finished[1]], finished[2]);
 // What they thought of each comes after, as it does in the app: stars a book arrives with are no news to anybody.
 for (const [at, review] of ["Slow to start, then I couldn't stop.", "The last letter is mine."].entries()) {
   await ask(`/rest/v1/user_books?id=eq.${finished[at].id}`, "PATCH", { rating: 9, review });
@@ -138,9 +150,11 @@ await addCopies(asked.id, await addBooks(asked.id, [{ title: "The Salt Almanac",
   "The Salt Almanac": { status: "reading", format: "physical", total_pages: 400, progress_percent: 10, started_on: "2026-12-10" },
 });
 const stranger = await signUp("Perpetua Lind");
-await addCopies(stranger.id, await addBooks(stranger.id, [{ title: "The Quiet Ferry", authors: ["Anselm Roe"], page_count: 260 }]), {
+const strange = await addCopies(stranger.id, await addBooks(stranger.id, [{ title: "The Quiet Ferry", authors: ["Anselm Roe"], page_count: 260 }, { title: "Ropewalk", authors: ["Anselm Roe"], page_count: 240 }]), {
   "The Quiet Ferry": { status: "reading", format: "physical", total_pages: 260, progress_percent: 30, started_on: "2026-12-05" },
+  Ropewalk: { status: "finished", progress_percent: 100, started_on: "2026-09-01", finished_on: "2026-09-09", review: "I'd walk it again." },
 });
+await dress(stranger, { backdrop: "rain", accent: "sky" }, strange, strange[1]);
 
 // Somebody of the asked reader's, whom the asking one shouldn't see after them on the same phone.
 await add("friendships", { requester_id: stranger.id, addressee_id: asked.id, status: "accepted", responded_at: new Date().toISOString() });

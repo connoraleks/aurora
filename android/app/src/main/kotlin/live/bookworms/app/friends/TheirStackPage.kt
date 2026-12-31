@@ -47,7 +47,7 @@ import live.bookworms.rules.Words
  * there to look at: their stacks are theirs to change. A book that's also your [own] has the menu of your copy.
  */
 @Composable
-internal fun TheirStackPage(key: TheirStackKey, model: PersonModel, own: (ShelfRow) -> ShelfRow?, book: (bookId: String) -> Unit, back: () -> Unit) {
+internal fun TheirStackPage(key: TheirStackKey, model: PersonModel, own: (bookId: String) -> ShelfRow?, book: (bookId: String) -> Unit, back: () -> Unit) {
     val known by model.page.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
     val palettes by model.palettes.collectAsStateWithLifecycle()
@@ -70,7 +70,7 @@ internal fun TheirStackPage(key: TheirStackKey, model: PersonModel, own: (ShelfR
                 reading == null && known.old != null -> line("failed") { EmptyNote("Couldn't load these books", if (known.old == Old.Offline) "You're not connected." else null) { SmallPill("Try again", model::again) } }
                 reading == null -> line("waiting") { WhenSlow { Waiting("Loading these books") } }
                 else -> {
-                    known.old?.let { line("old") { OutOfDate(it, Modifier.padding(bottom = 8.dp), whose = "their") } }
+                    known.old?.let { line("old") { OutOfDate(it, Modifier.padding(bottom = 8.dp), whose = if (who?.person?.let(model::isYours) == true) "your" else "their") } }
                     if (on == null) {
                         line("empty") { if (key.isReading) EmptyNote("Nothing open right now.") else EmptyNote("This stack is empty.", "Its books may have moved.") }
                     } else {

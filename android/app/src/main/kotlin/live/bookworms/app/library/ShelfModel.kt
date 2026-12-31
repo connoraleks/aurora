@@ -139,6 +139,9 @@ class ShelfModel(
      */
     fun spoilerChanges(bookId: String): Flow<Unit> = said.filterNotNull().map { all -> all.find { it.bookId == bookId }?.run { Triple(status, percent, spoilerShield) } }.distinctUntilChanged().drop(1).map {}
 
+    /** Each time the database has other books of yours than before. */
+    val savedChanges: Flow<Unit> = said.filterNotNull().drop(1).map {}
+
     fun byBook(bookId: String): ShelfRow? = mine.value?.find { it.bookId == bookId }
 
     /** Unless [force]d it joins a load that's under way, and leaves books from the last minute alone. */

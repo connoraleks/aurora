@@ -114,6 +114,13 @@ class SupabaseFindingTest {
         assertEquals("clarke", one("/api/v1/authors/search").param("q"))
     }
 
+    @Test fun `photos of authors, and nothing about one it doesn't answer about`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/api/v1/authors/portraits", """{"portraits":{"Jane Austen":"https://a/j.jpg","Ines Duarte":null}}""")
+        assertEquals(mapOf("Jane Austen" to "https://a/j.jpg", "Ines Duarte" to null), backend.authorPhotos(listOf("Jane Austen", "Ines Duarte", "Tom Hale")))
+        assertEquals(listOf("Jane Austen", "Ines Duarte", "Tom Hale"), one("/api/v1/authors/portraits").request.url.parameters.getAll("name"))
+    }
+
     @Test fun `comics for some words, the runs and the issue asked for`() = runBlocking {
         val backend = signedIn()
         service.answer(

@@ -20,6 +20,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -92,6 +93,9 @@ private val LocalColors = staticCompositionLocalOf { ThemeColors.of(Mode.Night) 
 private val LocalLook = staticCompositionLocalOf { Look() }
 private val LocalGlow = staticCompositionLocalOf<GlowArt?> { null }
 
+/** The pages on the screen that wear a dress of their own, the last on top. */
+private val LocalPages = staticCompositionLocalOf { mutableStateListOf<Dress>() }
+
 object Theme {
     /** For where this is drawn: straight on the page, or on a card ([OnCard]). */
     val colors: ThemeColors @Composable @ReadOnlyComposable get() = LocalColors.current
@@ -137,9 +141,22 @@ object Theme {
  */
 @Composable
 fun BookWormsTheme(look: Look = Look(), theme: PageTheme? = null, glow: GlowArt? = null, content: @Composable () -> Unit) = Dressed(look, theme, glow) {
-    val light = Theme.dress.page.mode == Mode.Paper
+    val pages = remember { mutableStateListOf<Dress>() }
+    val light = (pages.lastOrNull() ?: Theme.dress).page.mode == Mode.Paper
     LocalActivity.current?.window?.let { SideEffect { it.barsOn(light) } }
-    content()
+    CompositionLocalProvider(LocalPages provides pages, content = content)
+}
+
+/** The page that's open wears [dress] instead, and the phone's bars go by it as long as it's there. Null leaves both as they are. */
+@Composable
+internal fun PageDress(dress: Dress?, glow: GlowArt?, content: @Composable () -> Unit) {
+    val pages = LocalPages.current
+    DisposableEffect(pages, dress) {
+        if (dress != null) pages.add(dress)
+        onDispose { if (dress != null) pages.remove(dress) }
+    }
+    // One place for what's in it, so that nothing starts over when the dress becomes known.
+    Wearing(Theme.look, dress ?: Theme.dress, if (dress == null) Theme.glow else glow, content)
 }
 
 /** The phone's own bars in a color that shows on the page, which is [light] or not. */
@@ -150,10 +167,18 @@ internal fun Window.barsOn(light: Boolean) = WindowCompat.getInsetsController(th
 
 /** Only what's in it, such as a sample of a look you're trying on. The window's own bars stay as they are. */
 @Composable
-fun Dressed(look: Look, theme: PageTheme?, glow: GlowArt? = null, content: @Composable () -> Unit) {
+fun Dressed(look: Look, theme: PageTheme?, glow: GlowArt? = null, content: @Composable () -> Unit) = Wearing(look, dressOf(look, theme), glow, content)
+
+/** What [theme] makes of your look on this phone. */
+@Composable
+internal fun dressOf(look: Look, theme: PageTheme?): Dress {
     val mode = modeOf(look)
     val firm = wantsContrast()
-    val dress = remember(theme, mode, firm) { dress(theme, mode, firm) }
+    return remember(theme, mode, firm) { dress(theme, mode, firm) }
+}
+
+@Composable
+private fun Wearing(look: Look, dress: Dress, glow: GlowArt?, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = remember(dress) { dress.card.material() }) {
         CompositionLocalProvider(LocalDress provides dress, LocalLook provides look, LocalGlow provides glow, LocalTextStyle provides Theme.body) {
             On(dress.page, content)

@@ -17,6 +17,9 @@ object Quotes {
     /** After the name of who saved it, instead of the passage. */
     const val COVERED = "saved a quote. You haven't started this book."
 
+    /** The same on somebody's page, under the book's name. */
+    const val COVERED_ON_PAGE = "A quote from a book you haven't started."
+
     private const val OPENING = "\"“„«‘'"
     private const val CLOSING = "\"”»’'"
     private val UNSEEN = Regex("[\\u00AD\\u200B\\uFFFC]")
@@ -62,6 +65,13 @@ object Quotes {
         val what = if (count == 1) "1 quote" else "$count quotes"
         val where = next?.let { ", the next at ${Percent.reach(it)}%" }.orEmpty()
         return "$what from further on$where. Keep reading to unlock ${if (count == 1) "it" else "them"}."
+    }
+
+    /** The same on somebody's page, where they're from several books. */
+    fun lockedOnPage(count: Int): String? = when {
+        count <= 0 -> null
+        count == 1 -> "1 more is from further on in a book you're reading."
+        else -> "$count more are from further on in books you're reading."
     }
 
     /** For a message, with who wrote it and where it's from, and a [link] on a line of its own. */

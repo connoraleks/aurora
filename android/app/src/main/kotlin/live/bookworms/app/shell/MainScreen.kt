@@ -51,6 +51,8 @@ import androidx.navigation3.ui.NavDisplay
 import java.io.Serializable
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import live.bookworms.app.author.AuthorModel
 import live.bookworms.app.author.AuthorScreen
@@ -87,13 +89,16 @@ import live.bookworms.app.discover.Tastes
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.friends.ActivityStore
+import live.bookworms.app.friends.AuthorPhotos
 import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.OwnPage
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.PeopleModel
 import live.bookworms.app.friends.PeoplePage
 import live.bookworms.app.friends.PersonDoors
 import live.bookworms.app.friends.PersonModel
 import live.bookworms.app.friends.PersonPage
+import live.bookworms.app.friends.QuotesOnPage
 import live.bookworms.app.friends.ReviewModel
 import live.bookworms.app.friends.ReviewPage
 import live.bookworms.app.friends.TheirStackPage
@@ -178,6 +183,7 @@ import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.app.usage.CountScreen
 import live.bookworms.app.usage.LocalCounts
+import live.bookworms.rules.BookKind
 import live.bookworms.rules.IconSize
 import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.ProgressUnit
@@ -232,12 +238,17 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val news = viewModel(account) { NewsModel(backend, phone, instant) }
     val friends = viewModel(account) { FriendStore(backend, copies, account.userId, actions.notes, counts, instant) }
     val activity = viewModel(account) { ActivityStore(backend, friends, copies, account.userId, actions.notes, instant) }
+    val photos = viewModel(account) { AuthorPhotos(backend) }
     val covers = settings.now.collectAsStateWithLifecycle().value?.profile?.filterProfanity ?: true
     val people = remember(places) { PeopleDoors(
         // Your own page is a tab.
         person = { if (it == you.me.value?.username) places.select(Tab.You) else places.open(PersonKey(it)) },
         book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { copy, shown -> places.open(ReviewKey(copy, shown)) },
     ) }
+    fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
+        book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
+        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) },
+    )
     val here = places.stack(places.tab).last()
     val username = you.me.collectAsStateWithLifecycle().value?.username
     LaunchedEffect(here, username) { if (username != null && here == PersonKey(username)) places.mine(username) }
@@ -328,7 +339,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             shelf, library, mine, looks, adding, places.discovering, places::turn, places::find, { places.open(ImportKey) }, importing.state.collectAsStateWithLifecycle().value.overview.checks.size, places.toTop,
                             fill = { id, say, close -> FillShelf(id, shelf, mine, adding, filler, say, close) },
                             discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
-                            stack = { ref, among -> places.open(if (ref is StackRef.Own) StackKey(ref.id) else SeriesStackKey((ref as StackRef.OfSeries).key, among)) },
+                            stack = { ref, among -> places.open(stackOf(ref, among)) },
                             drops = drops, palettes = palettes, isSeenBy = settings.now.collectAsStateWithLifecycle().value?.let { WhoSees.of(it.settings.shelfVisibility) },
                         ) { places.open(BookKey(it)) }
                     }
@@ -350,7 +361,21 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         }),
                         friends, people, you.me.collectAsStateWithLifecycle().value?.username, places.toTop, places.finding, places::found,
                     )
-                    Tab.You -> YouPage(you, account.email)
+                    Tab.You -> YouPage(you, account.email) { own ->
+                        val model = viewModel(key = "person $own") { PersonModel(backend, friends, copies, account.userId, own) }
+                        // What's read off your books is asked for once the database has a change to them.
+                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges).conflate().collect { model.load() } }
+                        PersonPage(
+                            model, friends, photos, viewModel(key = "quotes $own") { QuotesOnPage(backend, shelf, actions.notes) }, studio,
+                            personDoors { stack, among, layout -> places.open(if (stack == null) TheirStackKey(own, null, among, layout) else stackOf(stack, among)) },
+                            covers, rememberYours(shelf), leave = {},
+                            OwnPage(
+                                worn = themes.shown.collectAsStateWithLifecycle().value.theme != null, places.toTop, again = { you.load().join() },
+                                privacy = { places.open(PrivacyKey) }, goals = { places.open(GoalsKey) }, stats = { places.open(StatsKey) },
+                            ),
+                            back = null,
+                        )
+                    }
                 }
             }) { opened ->
                 when (opened) {
@@ -364,7 +389,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey()) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
-                    SettingsKey -> SettingsPage(settings, profile, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get) { dressing = true }, update) { places.back() }
+                    SettingsKey, PrivacyKey -> SettingsPage(settings, profile, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get) { dressing = true }, update, atPrivacy = opened == PrivacyKey) { places.back() }
                     NewsKey -> WhatsNewPage(news, places::newsDoor) { places.back() }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     CreditsKey -> CreditsPage(actions.notes::show) { places.back() }
@@ -378,18 +403,15 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
                     is BookSeriesKey -> BookSeriesPage(viewModel { BookSeriesModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
-                    is StackKey -> StackPage(opened.stackId, shelf, stacks, books?.layout ?: Layout.Covers, books?.bindery, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) }) { places.back() }
+                    is StackKey -> StackPage(opened.stackId, shelf, stacks, books?.layout, books?.bindery, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) }) { places.back() }
                     is SeriesStackKey -> SeriesStackPage(
-                        opened.series, opened.kind, viewModel { SeriesStackModel(backend, shelf, opened.series) }, shelf, actions.notes, books?.layout ?: Layout.Covers, books?.bindery, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) },
+                        opened.series, opened.kind, viewModel { SeriesStackModel(backend, shelf, opened.series) }, shelf, actions.notes, books?.layout, books?.bindery, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) },
                     ) { places.back() }
                     is SeriesKey -> SeriesPage(viewModel { SeriesModel(backend, opened.series) }, adding, actions.notes) { places.back() }
                     AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
                     is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
                     is PeopleKey -> PeoplePage(friends, viewModel { PeopleModel(backend) }, you.me.collectAsStateWithLifecycle().value?.username, people, opened.find, instant) { places.back() }
-                    is PersonKey -> PersonPage(viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, friends, studio, PersonDoors(
-                        book = { places.open(BookKey(it)) }, stack = { stack, among, layout -> places.open(TheirStackKey(opened.username, stack, among, layout)) },
-                        numbers = { places.open(NumbersKey(it)) }, finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) },
-                    ), rememberYours(shelf), leave = {
+                    is PersonKey -> PersonPage(viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, friends, photos, viewModel { QuotesOnPage(backend, shelf, actions.notes) }, studio, personDoors { stack, among, layout -> places.open(TheirStackKey(opened.username, stack, among, layout)) }, covers, rememberYours(shelf), leave = {
                         places.leave(it)
                         numbers.forget(it.id)
                     }) { places.back() }
@@ -421,6 +443,12 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }
     if (newer.tooOld.collectAsStateWithLifecycle().value) TooOldPage(get, newer::later) else NewsTeller(news, places::newsDoor)
+}
+
+/** The page of one of your own stacks. */
+private fun stackOf(stack: StackRef, among: BookKind?): OpenedPage = when (stack) {
+    is StackRef.Own -> StackKey(stack.id)
+    is StackRef.OfSeries -> SeriesStackKey(stack.key, among)
 }
 
 /** The timer was stopped, and its [minutes] wait to be logged. */

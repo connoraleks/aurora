@@ -8,7 +8,8 @@ data class SeriesNote(val key: String, val summary: String, val missing: List<Mi
 
 /** The library as one shelf per series, and the books in none (src/domain/series-shelf.ts, which says why). */
 internal object SeriesShelves {
-    class Shelf(val note: SeriesNote, val name: String, val books: List<ShelfBook>)
+    /** Its [keys] are those of every name the catalog has for the series. */
+    class Shelf(val note: SeriesNote, val name: String, val books: List<ShelfBook>, val keys: Set<String>)
 
     private class Item(val book: ShelfBook, val placement: SeriesPlacement) {
         val position get() = placement.position
@@ -35,12 +36,12 @@ internal object SeriesShelves {
         val items = unsorted.sortedByText(compareBy { it.position ?: LAST }) { Sorting.withoutArticle(it.book.about.title) }
         val places = items.mapNotNull { it.position }.toSet()
         val titles = items.map { it.book.about.title.lowercase() }.toSet()
-        val keys = listOf(key) + unsorted.map { Series.stated(it.book.about)?.key ?: key }
-        val gaps = keys.distinct().flatMap { missing[it].orEmpty() }
+        val keys = setOf(key) + unsorted.map { Series.stated(it.book.about)?.key ?: key }
+        val gaps = keys.flatMap { missing[it].orEmpty() }
             .filter { (it.position == null || it.position !in places) && it.title.lowercase() !in titles }
             .sortedByText(compareBy { it.position ?: LAST }) { Sorting.withoutArticle(it.title) }
         val name = (unsorted.firstOrNull { it.placement.confirmed } ?: unsorted.first()).placement.name
-        return Shelf(SeriesNote(key, summary(items, gaps, unsorted.maxOf { it.placement.count ?: 0 }), gaps), name, items.map { it.book })
+        return Shelf(SeriesNote(key, summary(items, gaps, unsorted.maxOf { it.placement.count ?: 0 }), gaps), name, items.map { it.book }, keys)
     }
 
     /** "2 of 5 read · Next up: Oathbringer". */

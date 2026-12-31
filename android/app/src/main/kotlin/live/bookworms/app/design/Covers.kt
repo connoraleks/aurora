@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -55,9 +56,14 @@ import live.bookworms.app.R
 
 /** Covers side by side, as many as fit at [minimum] wide, each row as high as what's highest in it. */
 @Composable
-fun <T> CoverGrid(all: List<T>, minimum: Dp, name: (T) -> Any, modifier: Modifier = Modifier, gap: Dp = 18.dp, item: @Composable (T) -> Unit) = BoxWithConstraints(modifier.fillMaxWidth()) {
-    val columns = ((maxWidth + gap) / (minimum + gap)).toInt().coerceAtLeast(1)
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+fun <T> CoverGrid(all: List<T>, minimum: Dp, name: (T) -> Any, modifier: Modifier = Modifier, gap: Dp = 18.dp, item: @Composable (T) -> Unit) =
+    EvenGrid(all, { ((it + gap) / (minimum + gap)).toInt().coerceAtLeast(1) }, name, modifier, gap, item = item)
+
+/** The same with as many in a row as [across] says for the width there is, none wider than [most], and [under] between the rows. */
+@Composable
+fun <T> EvenGrid(all: List<T>, across: (Dp) -> Int, name: (T) -> Any, modifier: Modifier = Modifier, gap: Dp = 12.dp, under: Dp = 20.dp, most: Dp = Dp.Infinity, item: @Composable (T) -> Unit) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    val columns = across(maxWidth)
+    Column(Modifier.widthIn(max = most * columns + gap * (columns - 1)), verticalArrangement = Arrangement.spacedBy(under)) {
         for (row in all.chunked(columns)) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 for (one in row) key(name(one)) { Box(Modifier.weight(1f)) { item(one) } }

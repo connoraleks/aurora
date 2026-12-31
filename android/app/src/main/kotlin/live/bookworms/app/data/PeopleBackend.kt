@@ -10,8 +10,12 @@ import live.bookworms.rules.GoalChoice
 import live.bookworms.rules.GoalUnit
 import live.bookworms.rules.Person
 import live.bookworms.rules.ProfileBookcase
+import live.bookworms.rules.ProfileSpace
+import live.bookworms.rules.PublicPage
+import live.bookworms.rules.ReaderPortrait
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ShelfLook
+import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.SuggestionReason
 import live.bookworms.rules.Words
 
@@ -47,7 +51,21 @@ data class Someone(
     val takesRequests: Boolean = false,
     /** The clubs you're both in. */
     val clubs: List<String> = emptyList(),
+    /** Their favorite genres, in their words. */
+    val genres: List<String> = emptyList(),
+    /** What they put on their page. */
+    val space: ProfileSpace = ProfileSpace(),
+    /** What anybody may open of it. Null when you see more than that, and when they keep it closed. */
+    val open: PublicPage? = null,
 )
+
+/** A passage they saved, with its book. */
+@Serializable
+data class PageQuote(val quote: SavedQuote, val book: SpaceBook)
+
+/** The last passages they saved that you may read, pinned ones first. [locked] are further on in books you're reading. */
+@Serializable
+data class TheirQuotes(val quotes: List<PageQuote> = emptyList(), val total: Int = 0, val locked: Int = 0)
 
 /** What somebody lets you see of their reading: their books, the last changed first, their own shelves in their order, and their stacks' names by their ids. */
 @Serializable
@@ -60,6 +78,8 @@ data class TheirReading(
     /** That [year]'s. */
     val goal: TheirGoal? = null,
     val year: Int = 0,
+    val portrait: ReaderPortrait? = null,
+    val quotes: TheirQuotes = TheirQuotes(),
 )
 
 /** How somebody's bookcase stands and is built, as the database sends it. */

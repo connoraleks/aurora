@@ -6,11 +6,13 @@ import java.time.ZoneOffset
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.SpineAnswer
+import live.bookworms.app.data.TheirQuotes
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.Notes
@@ -20,8 +22,11 @@ import live.bookworms.app.library.reading
 import live.bookworms.app.library.row
 import live.bookworms.app.stats.read
 import live.bookworms.rules.BookKind
+import live.bookworms.rules.PageTheme
 import live.bookworms.rules.Person
+import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.ShelfOrder
+import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.SpinePalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,6 +75,20 @@ class PersonModelTest {
         assertNull(kept()!!.reading)
         assertNull(kept()!!.numbers)
         assertEquals("asked once, when it was still shared", 1, service.asked.count { it == "reading ana" })
+    }
+
+    @Test fun `how they made their page is kept with it, and a copy from before that still opens`() {
+        val rose = ProfileSpace(theme = PageTheme(accent = "rose"), topBooks = listOf(SpaceBook("b1", "Emma")))
+        service.people = service.people.map { if (it.person.id == "ana") it.copy(space = rose) else it }
+        model().asks()
+        service.before = { throw BackendError(null, "offline", "") }
+        val model = model().asks()
+        assertEquals(rose, model.page.value.who?.space)
+        assertEquals(Old.Offline, model.page.value.old)
+
+        val old = Json.encodeToString(PageCopy.serializer(), kept()!!.let { it.copy(who = it.who.copy(space = ProfileSpace()), reading = it.reading!!.copy(quotes = TheirQuotes())) })
+        assertFalse("nothing new in it", "space" in old || "quotes" in old)
+        assertEquals(ProfileSpace(), Json.decodeFromString(PageCopy.serializer(), old).who.space)
     }
 
     @Test fun `a private book of theirs goes at the next answer`() {

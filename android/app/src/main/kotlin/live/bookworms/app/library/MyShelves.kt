@@ -3,10 +3,14 @@ package live.bookworms.app.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -51,7 +55,12 @@ class MyShelves(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** As the database last said. */
-    private var saved: List<MyShelf>? = null
+    private val said = MutableStateFlow<List<MyShelf>?>(null)
+    private var saved by said::value
+
+    /** Each time the database has other shelves of yours than before. */
+    val savedChanges: Flow<Unit> = said.filterNotNull().drop(1).map {}
+
     private val waiting = mutableListOf<Change>()
     private val turn = Mutex()
 

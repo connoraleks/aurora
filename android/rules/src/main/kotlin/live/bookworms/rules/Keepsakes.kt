@@ -1,11 +1,9 @@
 package live.bookworms.rules
 
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.doubleOrNull
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -67,19 +65,16 @@ object Keepsakes {
     private const val FARTHEST = 1000.0
 
     /** As it's stored: the ones we know, none twice. */
-    fun clean(stored: JsonElement?): List<Keepsake> = (stored as? JsonArray).orEmpty().mapNotNull { Keepsake.of(it.text) }.distinct().take(MOST)
+    fun clean(stored: JsonElement?): List<Keepsake> = stored.items.mapNotNull { Keepsake.of(it.text) }.distinct().take(MOST)
 
     fun cleanSpots(stored: JsonElement?): Map<Keepsake, KeepsakeSpot> =
-        (stored as? JsonObject).orEmpty().entries.mapNotNull { (key, spot) -> Keepsake.of(key)?.let { keepsake -> cleanSpot(spot)?.let { keepsake to it } } }.toMap()
+        stored.parts.orEmpty().entries.mapNotNull { (key, spot) -> Keepsake.of(key)?.let { keepsake -> cleanSpot(spot)?.let { keepsake to it } } }.toMap()
 
     private fun cleanSpot(stored: JsonElement): KeepsakeSpot? {
-        if (stored !is JsonObject) return null
-        val section = stored["section"].text?.takeIf { it.length in 1..LONGEST_SECTION } ?: return null
-        val order = (stored["order"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
-        return KeepsakeSpot(section, stored["before"].text?.takeIf { it.length in 1..LONGEST_ID }?.lowercase(), order?.takeIf { abs(it) <= FARTHEST })
+        val spot = stored.parts ?: return null
+        val section = spot["section"].text?.takeIf { it.length in 1..LONGEST_SECTION } ?: return null
+        return KeepsakeSpot(section, spot["before"].text?.takeIf { it.length in 1..LONGEST_ID }?.lowercase(), spot["order"].number?.takeIf { abs(it) <= FARTHEST })
     }
-
-    private val JsonElement?.text: String? get() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     /** To store them. */
     fun json(spots: Map<Keepsake, KeepsakeSpot>): JsonObject = buildJsonObject {

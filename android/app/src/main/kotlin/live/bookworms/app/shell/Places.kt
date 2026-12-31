@@ -135,6 +135,11 @@ data class NumbersBooksKey(val scope: String, val chart: NumbersChart, val key: 
 @SerialName("settings")
 data object SettingsKey : OpenedPage
 
+/** The same, open at who may see what of yours. */
+@Serializable
+@SerialName("privacy")
+data object PrivacyKey : OpenedPage
+
 /** Everything that came out. */
 @Serializable
 @SerialName("news")
@@ -212,7 +217,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is HistoryKey -> Screen.ReadingHistory
         GoalsKey -> Screen.Goals
         is NumbersKey, is NumbersBooksKey -> Screen.BooksInNumbers
-        SettingsKey -> Screen.Settings
+        SettingsKey, PrivacyKey -> Screen.Settings
         NewsKey -> Screen.WhatsNew
         AcknowledgementsKey -> Screen.Acknowledgements
         PickVoteKey -> Screen.HelpMePick

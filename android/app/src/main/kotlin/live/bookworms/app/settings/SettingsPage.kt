@@ -1,14 +1,27 @@
 package live.bookworms.app.settings
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.design.ActionRow
@@ -24,6 +37,7 @@ import live.bookworms.app.news.NewVersion
 import live.bookworms.app.shell.AudibleKey
 import live.bookworms.app.shell.GenresKey
 import live.bookworms.app.shell.ImportKey
+import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.AccountChoice
@@ -38,16 +52,21 @@ import live.bookworms.rules.WhoSees
 /** Where Settings leads. */
 class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit, val update: () -> Unit, val theme: () -> Unit)
 
-/** Settings (SettingsView on the iPhone), a card for each of its sections. The app wears [theme]. A [newer] version is out, or null. */
+/** Settings (SettingsView on the iPhone), a card for each of its sections. The app wears [theme]. A [newer] version is out, or null. With [atPrivacy] it opens at who may see what of yours. */
 @Composable
 fun SettingsPage(
-    model: SettingsModel, profile: ProfileModel, finish: FinishStyle, account: AccountModel, theme: String, today: () -> LocalDate, doors: SettingsDoors, newer: NewVersion?, back: () -> Unit,
-) = SubPage(leaving(profile, back), "Settings", end = { SaveProfile(profile.waits) { profile.save() } }) {
+    model: SettingsModel, profile: ProfileModel, finish: FinishStyle, account: AccountModel, theme: String, today: () -> LocalDate, doors: SettingsDoors, newer: NewVersion?, atPrivacy: Boolean = false, back: () -> Unit,
+) {
+    val scroll = rememberScrollState()
+    // Where it stands on the page, however far that's scrolled.
+    var privacyAt by remember { mutableStateOf<Int?>(null) }
+    SubPage(leaving(profile, back), "Settings", scroll = scroll, end = { SaveProfile(profile.waits) { profile.save() } }) {
     val mine by model.now.collectAsStateWithLifecycle()
     val trouble by model.trouble.collectAsStateWithLifecycle()
     val problem by model.problem.collectAsStateWithLifecycle()
     val moment by finish.known.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.load() }
+    if (atPrivacy) GoesTo(privacyAt, scroll, settled = moment)
     // With the rest once there's an answer again, if it's still unknown.
     LaunchedEffect(finish, mine) { if (!finish.known.value) finish.load() }
     DisposableEffect(model, profile, finish) {
@@ -78,7 +97,7 @@ fun SettingsPage(
                 { ActionRow(null, "Log Audible from a screenshot", onClick = { doors.open(AudibleKey) }) },
             )
             val sees = WhoSees.of(settings.shelfVisibility)
-            SettingsCard(
+            Box(Modifier.onGloballyPositioned { privacyAt = (scroll.value + it.positionInRoot().y).roundToInt() }) { SettingsCard(
                 "Privacy",
                 { PickRow("Who can see my reading", sees, WhoSees.entries, sees.hint, wrong(Setting.WhoSees)) { model.set(Setting.WhoSees, it) } },
                 { PickRow("Friend requests and club invites from", RequestsFrom.of(settings.friendRequestsFrom), RequestsFrom.entries, null, wrong(Setting.Requests)) { model.set(Setting.Requests, it) } },
@@ -90,13 +109,30 @@ fun SettingsPage(
                     ) { model.set(Setting.Reading, it) }
                 },
                 { SettingSwitch("Picked for you each week", WEEKLY_PICKS_HINT, settings.weeklyPicks, wrong(Setting.Picks)) { model.set(Setting.Picks, it) } },
-            )
+            ) }
         }
     }
     // You can leave without a connection, and ask for help.
     AccountCard(account, mine?.profile?.username, today, doors)
     HelpCard(account, mine?.settings?.shareUsageStats, wrong(Setting.Stats)) { model.set(Setting.Stats, it) }
     AboutCard(account, newer, doors)
+    }
+}
+
+/** Scrolls to what stands at [place] once it's there, until all above it has [settled] or you scroll yourself. */
+@Composable
+private fun GoesTo(place: Int?, scroll: ScrollState, settled: Boolean) {
+    var there by rememberSaveable { mutableStateOf(false) }
+    val yours by scroll.interactionSource.collectIsDraggedAsState()
+    val clear = with(LocalDensity.current) { (LocalPageRoom.current.calculateTopPadding() + 68.dp).roundToPx() }
+    LaunchedEffect(yours) { if (yours) there = true }
+    LaunchedEffect(place, settled, there) {
+        if (place == null || there) return@LaunchedEffect
+        // What just came above it moves it first.
+        repeat(2) { withFrameNanos {} }
+        scroll.scrollTo((place - clear).coerceAtLeast(0))
+        if (settled) there = true
+    }
 }
 
 /** Until they're there, or while they can't be. */

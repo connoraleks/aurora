@@ -1,0 +1,7 @@
+{"from": "src/domain/quotes.ts", "cases": [
+  {"in":0,"out":null},
+  {"in":-1,"out":null},
+  {"in":1,"out":"1 more is from further on in a book you're reading."},
+  {"in":2,"out":"2 more are from further on in books you're reading."},
+  {"in":14,"out":"14 more are from further on in books you're reading."}
+]}

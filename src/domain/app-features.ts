@@ -244,7 +244,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
 
   ...area("Your page", "people", [
     { id: "own-theme-shown", name: "Have your colors, heading font and theme book across the whole app", stage: "base", android: true },
-    { id: "your-page", name: "See your own page as your friends do" },
+    { id: "your-page", name: "See your own page as your friends do", android: true },
     { id: "customize-page", name: "Customize your page: panels, status, theme book and questions you answer", screens: ["Customize page"] },
     { id: "theme-choices", name: "Pick your theme: Night or Paper, background, accent, cards and font", android: true },
     { id: "top-8", name: "Pick your Top 8, favorite authors and favorite series" },
@@ -255,7 +255,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "page-bookcase", name: "Choose how others see your bookcase, and what stays hidden" },
     { id: "library-card", name: "Open your library card, turn it over and share it" },
     { id: "public-page", name: "Let anyone open your page from a link" },
-    { id: "reader-portrait", name: "Read your reader portrait and share it" },
+    { id: "reader-portrait", name: "Read your reader portrait and share it", android: true },
     { id: "make-it-yours", name: "Set the whole look in one place with Make it yours", screens: ["Make it yours"] },
   ]),
 

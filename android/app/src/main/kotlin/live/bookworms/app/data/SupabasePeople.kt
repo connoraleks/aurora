@@ -13,6 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -20,8 +21,12 @@ import kotlinx.serialization.json.put
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.Person
+import live.bookworms.rules.ProfileSpace
+import live.bookworms.rules.PublicPage
+import live.bookworms.rules.ReaderPortrait
 import live.bookworms.rules.Reads
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.SuggestionReason
 
 /** A book as it comes with what somebody did. */
@@ -140,7 +145,7 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
     }
 
     @Serializable
-    private data class Profile(val bio: String? = null)
+    private data class Profile(val bio: String? = null, @SerialName("favorite_genres") val genres: List<String> = emptyList())
 
     @Serializable
     private data class Access(@SerialName("can_see_shelf") val shelf: Boolean, @SerialName("accepts_friend_requests") val requests: Boolean)
@@ -162,9 +167,28 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
                 val ids = mine.mapNotNull { it.club?.id }.toSet()
                 theirs.mapNotNull { it.club }.filter { it.id in ids }.map { it.name }
             }
+            val space = async { ProfileSpace.of(json(door.call("profile_space", "p_user" to JsonPrimitive(person.id)))) }
             val access = door.readable<Access>(door.rows(door.call("profile_access", "p_user" to JsonPrimitive(person.id)))).firstOrNull()
-            Someone(person, door.orNothing<Profile>(row)?.bio?.trim()?.ifEmpty { null }, access?.shelf == true, access?.requests == true, clubs.await())
+            val open = if (access?.shelf == true) null else PublicPage.of(json(door.call("public_page", "p_username" to JsonPrimitive(person.username))))
+            val profile = door.orNothing<Profile>(row)
+            Someone(person, profile?.bio?.trim()?.ifEmpty { null }, access?.shelf == true, access?.requests == true, clubs.await(), profile?.genres.orEmpty(), space.await(), open)
         }
+    }
+
+    private fun json(answer: String): JsonElement = door.json.parseToJsonElement(answer)
+
+    @Serializable
+    private data class QuotesRow(val quotes: List<JsonElement> = emptyList(), val total: Int = 0, @SerialName("locked_count") val locked: Int = 0)
+
+    @Serializable
+    private data class QuotedBook(@SerialName("book_id") val id: String, @SerialName("book_title") val title: String, @SerialName("book_authors") val authors: List<String> = emptyList(), @SerialName("book_cover_url") val cover: String? = null)
+
+    private fun quotes(answer: String): TheirQuotes = door.json.decodeFromString<QuotesRow>(answer).let { row ->
+        val quotes = row.quotes.mapNotNull { quote ->
+            val book = door.orNothing<QuotedBook>(quote) ?: return@mapNotNull null
+            PageQuote(door.orNothing<SavedQuote>(quote) ?: return@mapNotNull null, SpaceBook(book.id, book.title, book.authors, book.cover))
+        }
+        TheirQuotes(quotes, row.total, row.locked)
     }
 
     override suspend fun reading(userId: String, year: Int, zone: ZoneId): TheirReading = door.signedIn {
@@ -183,9 +207,12 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
             val bookcase = async { door.call("profile_bookcase", who) }
             val summary = async { door.call("reader_summary", who, tz) }
             val goal = async { door.call("reader_goal", who, "p_year" to JsonPrimitive(year), tz) }
+            val portrait = async { door.call("reader_portrait", who, tz) }
+            val quotes = async { door.call("reader_quotes", who, "p_limit" to JsonPrimitive(QUOTES)) }
             TheirReading(
                 door.readable(door.rows(books.await())), shelves.await(), stacks.await(),
                 door.readable<TheirBookcase>(door.rows(bookcase.await())).firstOrNull() ?: TheirBookcase(), door.readable<ReaderSummary>(door.rows(summary.await())).firstOrNull(), door.readable<TheirGoal>(door.rows(goal.await())).firstOrNull(), year,
+                ReaderPortrait.of(json(portrait.await())), quotes(quotes.await()),
             )
         }
     }
@@ -256,6 +283,9 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
 
         /** The iPhone app's. */
         const val MOST_BOOKS = 2_000L
+
+        /** The iPhone app's. */
+        const val QUOTES = 30
 
         /** The iPhone app's: a reader logs often, and each friend's last place has to be among them. */
         const val LOGS = 300L

@@ -1,6 +1,6 @@
 import type { Chapter } from "./chapters";
 import { quoteCardFileName, quoteCardProblem, type QuoteCardShape } from "./quote-card";
-import { cleanQuote, lockedQuotesMessage, placeText, quoteCommentBody, quoteProblem, quoteShareText, resolvePlace, type QuoteVisibility } from "./quotes";
+import { cleanQuote, lockedProfileMessage, lockedQuotesMessage, placeText, quoteCommentBody, quoteProblem, quoteShareText, resolvePlace, type QuoteVisibility } from "./quotes";
 import { ask, type SharedCases } from "./shared-cases-ask";
 
 // Saved quotes: their words, their place, and what a picture of one can hold (shared-cases.ts says what these are for).
@@ -74,6 +74,7 @@ export const QUOTES_CASES: Record<string, SharedCases> = {
     ] as { percent: number | null; label: string | null }[],
     ({ percent, label }) => placeText(percent, label),
   ),
+  "quote-locked-page": ask("src/domain/quotes.ts", [0, -1, 1, 2, 14], lockedProfileMessage),
   "quote-locked": ask(
     "src/domain/quotes.ts",
     [

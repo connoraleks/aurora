@@ -1,0 +1,8 @@
+{"from": "src/domain/profile-showcase.ts", "cases": [
+  {"in":[],"out":[]},
+  {"in":["Jane Austen","JANE AUSTEN","  Jane  Austen "],"out":["Jane Austen"]},
+  {"in":[""," "],"out":[]},
+  {"in":["A","B","C","D","E","F"],"out":["A","B","C","D","E"]},
+  {"in":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],"out":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]},
+  {"in":["yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy z"],"out":["yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"]}
+]}

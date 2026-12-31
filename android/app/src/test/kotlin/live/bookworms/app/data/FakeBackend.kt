@@ -46,6 +46,7 @@ import live.bookworms.rules.Person
 import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.PictureLook
 import live.bookworms.rules.PictureShape
+import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.QuickRead
 import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.ReceivedCheer
@@ -1353,7 +1354,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun someone(username: String): Someone? {
         ask("someone $username")
         return people.find { it.person.username == username && it.person.id !in blockedIds }
+            ?: me?.takeIf { it.username == username }?.let { Someone(Person(ME, it.username, it.displayName, it.avatarUrl), seesShelf = true, space = yourSpace) }
     }
+
+    /** What you put on your own page, and what stands there of your books besides themselves. */
+    var yourSpace = ProfileSpace()
+    var yourReading: (TheirReading) -> TheirReading = { it }
 
     /** What they let you see, by their id. Nobody asks for somebody's who lets you see nothing. */
     var readings = mapOf<String, TheirReading>()
@@ -1361,10 +1367,18 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** Whose goal was asked for last. */
     var readingYear: Int? = null
 
+    /** The website's photos of authors. One that isn't here it can't answer about. */
+    var photos = mapOf<String, String?>()
+
+    override suspend fun authorPhotos(names: List<String>): Map<String, String?> {
+        ask("authorPhotos ${names.joinToString()}")
+        return photos.filterKeys { it in names }
+    }
+
     override suspend fun reading(userId: String, year: Int, zone: ZoneId): TheirReading {
         readingYear = year
         ask("reading $userId")
-        return readings[userId] ?: TheirReading()
+        return readings[userId] ?: if (userId == ME) yourReading(TheirReading(books, mine, summary = ReaderSummary(thisYear = 3, allTime = 31, streak = 4, daysThisWeek = 1), year = year)) else TheirReading()
     }
 
     override suspend fun addFriend(userId: String): Boolean {

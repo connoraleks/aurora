@@ -142,7 +142,7 @@ class TheirBookMenuTest {
         val moves = CatalogMoves.None
         page.setContent {
             BookWormsTheme {
-                CompositionLocalProvider(LocalBookMenu provides pretendMenu { asked += it }, LocalTheirs provides Theirs { row -> own.find { it.bookId == row.bookId } }) {
+                CompositionLocalProvider(LocalBookMenu provides pretendMenu { asked += it }, LocalTheirs provides Theirs { id -> own.find { it.bookId == id } }) {
                     val room = shelfRoom(380.dp, emptyMap())
                     Box(Modifier.padding(15.dp)) { LazyVerticalGrid(GridCells.Fixed(room.columns)) { shelves(view, room, moves, ShelfDoors({ asked += "open $it" }, { asked += "stack" })) } }
                 }
