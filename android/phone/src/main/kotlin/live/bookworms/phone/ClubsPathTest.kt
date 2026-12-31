@@ -75,8 +75,8 @@ class ClubsPathTest : PhoneTest() {
         phone.open()
         phone.reaches(By.text("Arrange Home"))
         phone.doesNotSee(By.text(CLUB))
+        // Clubs is still open there, from when they joined.
         phone.tap("Social")
-        phone.tap("Clubs")
         phone.sees("You're not in any clubs yet")
         phone.doesNotSee(By.text(CLUB))
     }
