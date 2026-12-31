@@ -1,0 +1,7 @@
+{"from": "src/domain/profile-bookcase.ts", "cases": [
+  {"in":{"sections":["reading","series-dune","series-emma","author-le guin","want_to_read"],"pinned":[]},"out":["reading","series-dune","series-emma","author-le guin","want_to_read"]},
+  {"in":{"sections":["reading","series-dune","series-emma","author-le guin","want_to_read"],"pinned":["series-emma"]},"out":["series-emma","reading","series-dune","author-le guin","want_to_read"]},
+  {"in":{"sections":["reading","series-dune","series-emma","author-le guin","want_to_read"],"pinned":["author-le guin","series-dune"]},"out":["author-le guin","series-dune","reading","series-emma","want_to_read"]},
+  {"in":{"sections":["reading","series-dune","series-emma","author-le guin","want_to_read"],"pinned":["series-gone","series-emma"]},"out":["series-emma","reading","series-dune","author-le guin","want_to_read"]},
+  {"in":{"sections":["reading","series-dune","series-emma","author-le guin","want_to_read"],"pinned":["shelf-1"]},"out":["reading","series-dune","series-emma","author-le guin","want_to_read"]}
+]}

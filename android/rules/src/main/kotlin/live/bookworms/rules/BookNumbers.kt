@@ -133,6 +133,8 @@ data class ReaderNumbers(
     val numbers: BookNumbers,
     val teaser: NumbersTeaser? = null,
     val orders: Orders,
+    /** False for a reader who keeps their reading days to themselves: all time is all there is. */
+    val datesShown: Boolean = true,
 ) {
     /** Every book of the answer by id, in the orders besides best rated. */
     @Serializable

@@ -1,8 +1,17 @@
 package live.bookworms.app.library
 
+import androidx.compose.runtime.mutableStateOf
 import live.bookworms.app.data.ShelfRow
 
 internal fun row(
     title: String, status: String = "reading", percent: Double = 0.0, author: String? = "Ana Writer", rating: Int? = null, cover: String? = null,
     finished: String? = null, updated: String = "2026-12-01T10:00:00Z", id: String = title,
 ) = ShelfRow(id, status, percent, updated, finished, rating, null, ShelfRow.Book("book-$id", title, listOfNotNull(author), cover))
+
+/** A menu that only says what was asked of it, and of which copy. */
+internal fun pretendMenu(says: (String) -> Unit) = BookMenu(
+    log = { says("log ${it.id}") }, finishToday = { says("finish ${it.id}") }, finishEarlier = { row, _ -> says("finish earlier ${row.id}") },
+    move = { row, status -> says("$status ${row.id}") }, cover = { says("cover ${it.id}") }, share = { says("share ${it.id}") }, takeOut = { says("remove ${it.id}") },
+    shelves = ShelfMoves(mutableStateOf(null), { row, _, _, _ -> says("shelve ${row.id}") }, { _, _ -> Outcome.Saved }, { says("new shelf ${it.id}") }),
+    stacks = StackMoves(mutableStateOf(mapOf("s1" to "Yours")), { says("unstack ${it.id}") }, { says("rename $it") }, { says("take apart $it") }), does = {},
+)

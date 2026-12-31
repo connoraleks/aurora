@@ -77,7 +77,7 @@ class PictureStudio(private val backend: PicturesBackend, val files: PictureFile
 
     private fun start(wanted: Wanted) {
         work?.cancel()
-        val before = now.value.takeIf { it.wanted?.moment == wanted.moment }
+        val before = now.value.takeIf { it.wanted?.moment?.plain == wanted.moment.plain }
         now.value = Drawing(wanted, before?.file, before?.image, busy = true)
         work = viewModelScope.launch {
             now.value = try {

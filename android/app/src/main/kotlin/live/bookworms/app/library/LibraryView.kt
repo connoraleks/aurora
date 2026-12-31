@@ -15,6 +15,7 @@ import live.bookworms.rules.OnShelf
 import live.bookworms.rules.OrderOffer
 import live.bookworms.rules.OwnShelf
 import live.bookworms.rules.OwnShelves
+import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.Series
 import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.ShelfBook
@@ -166,6 +167,8 @@ internal data class Asked(
     val shelfOrder: ShelfOrder = ShelfOrder.Mine,
     /** Your stacks' names, by their ids. */
     val stacks: Map<String, String> = emptyMap(),
+    /** The keys of the shelves that stand before the others, on somebody's page. */
+    val pinned: List<String> = emptyList(),
 )
 
 /** Lays a library out. It keeps what depends on your books alone, so typing in the search box doesn't work it out again. */
@@ -198,7 +201,7 @@ internal class Layouter {
         val thing = if (asked.kind == BookKind.Comics) "comic" else "book"
         val ids = asked.picked?.let { shown.mapTo(HashSet()) { book -> book.id } }
         val sections = when {
-            open == null -> Arrangement.sections(shown, asked.arrangement, missing, asked.shelves.orEmpty().map { OwnShelf(it.id, it.name, it.books) }).eachItsOwnKey()
+            open == null -> Arrangement.sections(shown, asked.arrangement, missing, asked.shelves.orEmpty().map { OwnShelf(it.id, it.name, it.books) }).let(ProfileBookcase(pinned = asked.pinned)::pinnedFirst).eachItsOwnKey()
             shown.isEmpty() -> emptyList()
             else -> listOf(ShelfSection("shelf-${open.id}", open.name, OwnShelves.sorted(shown, asked.shelfOrder).map { it.id }))
         }

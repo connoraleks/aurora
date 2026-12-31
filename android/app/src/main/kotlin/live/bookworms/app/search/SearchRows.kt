@@ -92,6 +92,11 @@ internal fun LibraryLine(title: String, authors: List<String>, coverUrl: String?
 /** What the rows of found books can do. [added] holds the ones added right here, by their key. */
 internal class CatalogMoves(val added: Set<String>, val busy: Set<String>, val copy: (FoundBook) -> ShelfRow?, val open: (FoundBook) -> Unit, val share: (FoundBook) -> Unit, private val put: (FoundBook, status: String, onto: Onto?) -> Unit) {
     fun add(book: FoundBook, status: String, onto: Onto? = null) = put(book, status, onto)
+
+    companion object {
+        /** For shelves that miss nothing. */
+        val None = CatalogMoves(emptySet(), emptySet(), { null }, {}, {}) { _, _, _ -> }
+    }
 }
 
 /** Shares the address of a book that's in no library yet. The catalog has to know it first. */

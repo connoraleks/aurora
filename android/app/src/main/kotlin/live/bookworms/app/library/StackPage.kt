@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -52,9 +53,9 @@ import live.bookworms.rules.Words
 
 /**
  * A stack's books as one shelf, in the order they come. Under each stands its number in the series
- * they share, and the year it was read when they were read over several. Null when there are none.
+ * they share, and the year it was read when they were read over several. Null when there are none. [undated] is said of read ones without a day.
  */
-internal fun stackShelf(rows: List<ShelfRow>): SectionView? {
+internal fun stackShelf(rows: List<ShelfRow>, undated: String = "Read, date unknown"): SectionView? {
     val first = rows.firstOrNull() ?: return null
     val books = rows.shelfBooks()
     val years = Stacks.years(books)
@@ -62,7 +63,7 @@ internal fun stackShelf(rows: List<ShelfRow>): SectionView? {
     val title = when {
         first.status != "finished" -> Bookcase.title(first.status)
         years != null -> "Read $years"
-        else -> first.finishedOn?.let { "Read in ${it.take(4)}" } ?: "Read, date unknown"
+        else -> first.finishedOn?.let { "Read in ${it.take(4)}" } ?: undated
     }
     return SectionView("stack", title, Words.counted(rows.size, "book"), rows.zip(books) { row, book ->
         Standing(row, if (numbered) Series.of(book.about)?.position?.let { "#${Series.number(it)}" } else null, if (years != null) row.finishedOn?.take(4) else null)
@@ -106,7 +107,7 @@ internal fun StackPage(stackId: String, shelf: ShelfModel, stacks: StackStore, l
         names?.get(stackId) ?: "Stack", now, years?.let { "You read these over $it. The stack sits with the year of your latest finish, and every book still counts in the year you read it." },
         shelf, stacks.notes, StackStore.GONE, { _, _ -> shelf.endedHere(stackId) }, layout, palettes, adding, open, close, back,
         how = "Drag a cover onto another to rearrange the stack, or down to “Take out of the stack” to take it out.",
-        frame = { grid, page -> DragArea(grid, carrying, page) },
+        frame = { grid, _, page -> DragArea(grid, carrying, page) },
         place = { section, row -> Choice("Move in the stack…", R.drawable.sort) { placing = Placing(section.key, row.id) } },
         end = {
             var shown by remember { mutableStateOf(false) }
@@ -156,7 +157,7 @@ internal fun SeriesStackPage(key: String, kind: BookKind?, model: SeriesStackMod
 private fun OpenedStack(
     title: String, now: SectionView?, about: String?, shelf: ShelfModel, notes: Notes, gone: String, yours: (loaded: Boolean, told: Boolean) -> Boolean, layout: Layout, palettes: Map<String, SpinePalette>, adding: Adding,
     open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit, end: (@Composable () -> Unit)? = null,
-    how: String? = null, frame: @Composable (LazyGridState, @Composable () -> Unit) -> Unit = { _, page -> page() }, place: (SectionView, ShelfRow) -> Choice? = { _, _ -> null },
+    how: String? = null, frame: @Composable (LazyGridState, Dp, @Composable () -> Unit) -> Unit = { _, _, page -> page() }, place: (SectionView, ShelfRow) -> Choice? = { _, _ -> null },
 ) {
     val state by shelf.state.collectAsStateWithLifecycle()
     val loads by shelf.loads.collectAsStateWithLifecycle()

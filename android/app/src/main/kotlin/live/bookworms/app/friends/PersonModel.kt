@@ -2,49 +2,137 @@ package live.bookworms.app.friends
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import live.bookworms.app.book.reported
+import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
-import live.bookworms.app.data.PeopleBackend
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Someone
+import live.bookworms.app.data.TheirReading
+import live.bookworms.app.library.ColorSearch
+import live.bookworms.app.library.Layout
+import live.bookworms.app.library.LibraryView
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
+import live.bookworms.rules.BookKind
+import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.Person
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.ShelfOrder
+import live.bookworms.rules.SpinePalette
 
-/** Somebody's page as it's known: [who] is null until then. [gone]: there's nobody by that name, or nobody you may see. [met]: whose page it was, also when it's gone. */
-data class KnownPerson(val who: Someone? = null, val gone: Boolean = false, val old: Old? = null, val met: Person? = who?.person)
+/**
+ * Somebody's page as it's known: [who] is null until then. [gone]: there's nobody by that name, or
+ * nobody you may see. [met]: whose page it was, also when it's gone. Their [reading] is only there
+ * while they let you see it, and their [numbers] once they've finished a book.
+ */
+data class KnownPerson(
+    val who: Someone? = null, val gone: Boolean = false, val old: Old? = null, val met: Person? = who?.person,
+    val reading: TheirReading? = null, val numbers: NumbersTeaser? = null,
+)
+
+/** What's kept on the phone of somebody's page, all in one place so that all of it goes at once. */
+@Serializable
+internal data class PageCopy(val who: Someone, val reading: TheirReading? = null, val numbers: NumbersTeaser? = null, /** The shelves you folded. */ val folded: List<String> = emptyList())
 
 /** Somebody's page, by their [username]. It opens with what this phone last saw of it. */
-class PersonModel(private val backend: PeopleBackend, private val store: FriendStore, private val copies: SavedCopies, private val userId: String, private val username: String) : ViewModel() {
+class PersonModel(
+    private val backend: Backend, private val store: FriendStore, private val copies: SavedCopies, private val userId: String, private val username: String,
+    private val zone: () -> ZoneId = ZoneId::systemDefault, private val aside: CoroutineContext = Dispatchers.Default, private val clock: () -> Instant = Instant::now,
+) : ViewModel() {
     private val now = MutableStateFlow(KnownPerson())
     val page: StateFlow<KnownPerson> = now.asStateFlow()
+
+    private val look = MutableStateFlow(TheirLook())
+    private val laid = MutableStateFlow<LibraryView?>(null)
+
+    /** Their books on their shelves. Null until they're known, and when they aren't for you to see. */
+    val view: StateFlow<LibraryView?> = laid.asStateFlow()
+
+    private val colors = ColorSearch(viewModelScope, { backend.spineColors(now.value.who?.person?.id) }, { now.value.reading?.books.orEmpty() })
+    val palettes: StateFlow<Map<String, SpinePalette>> = colors.palettes
 
     private val copy = FriendStore.pageOf(username)
 
     /** One question at a time, so what you may see is never what you could see before. */
     private val turn = Mutex()
 
+    init {
+        viewModelScope.launch {
+            val books = TheirBooks()
+            combine(now.map { it.reading }.distinctUntilChanged(), look) { reading, look -> reading to look }
+                .collect { (reading, look) -> laid.value = reading?.let { withContext(aside) { books.view(it, look) } } }
+        }
+    }
+
     /** Each time the page comes up: what they let you see may have changed. */
     suspend fun load() = viewModelScope.launch {
         turn.withLock {
-            if (now.value == KnownPerson()) copies.read(userId, copy, Someone.serializer())?.let { now.value = KnownPerson(it) }
+            if (now.value == KnownPerson()) {
+                copies.read(userId, copy, PageCopy.serializer())?.let { last ->
+                    look.update { it.copy(folded = last.folded) }
+                    now.value = KnownPerson(last.who, reading = last.reading, numbers = last.numbers)
+                }
+            }
             try {
                 val fresh = backend.someone(username)
-                now.value = KnownPerson(fresh, gone = fresh == null, met = fresh?.person ?: now.value.met)
-                if (fresh == null) copies.remove(userId, copy) else copies.write(userId, copy, Someone.serializer(), fresh)
+                if (fresh == null) {
+                    now.update { KnownPerson(gone = true, met = it.met) }
+                    copies.remove(userId, copy)
+                    return@withLock
+                }
+                // What isn't shared anymore goes before anything else is asked.
+                val same = now.value.takeIf { fresh.seesShelf && it.who?.person?.id == fresh.person.id }
+                now.value = KnownPerson(fresh, reading = same?.reading, numbers = same?.numbers)
+                keep()
+                if (fresh.seesShelf) read(fresh.person.id)
             } catch (e: BackendError) {
                 now.update { it.copy(old = if (e.isOffline) Old.Offline else Old.Failed) }
             }
         }
     }.join()
+
+    private suspend fun read(id: String) = coroutineScope {
+        val here = zone()
+        val numbers = async {
+            // The page is whole without them.
+            try {
+                val fresh = backend.numbersTeaser(here, id)
+                now.update { it.copy(numbers = fresh) }
+            } catch (_: BackendError) {
+            }
+        }
+        val reading = backend.reading(id, clock().atZone(here).year, here)
+        now.update { it.copy(reading = reading) }
+        keep()
+        numbers.await()
+        keep()
+    }
+
+    /** Nothing is kept of somebody you're blocking. */
+    private suspend fun keep() {
+        val known = now.value
+        val who = known.who ?: return
+        if (store.standing(who.person.id) != Standing.Blocked) copies.write(userId, copy, PageCopy.serializer(), PageCopy(who, known.reading, known.numbers, look.value.folded))
+    }
 
     fun again() {
         viewModelScope.launch { load() }
@@ -54,4 +142,35 @@ class PersonModel(private val backend: PeopleBackend, private val store: FriendS
 
     /** Friends may see more, so the page is asked again. */
     suspend fun accept(person: Person): Outcome = store.accept(person).also { if (it == Outcome.Saved) load() }
+
+    /** And others less. */
+    suspend fun end(person: Person): Outcome = store.end(person).also { if (it == Outcome.Saved) load() }
+
+    // How you look at their bookcase
+
+    fun show(layout: Layout) = look.update { it.copy(layout = layout) }
+
+    fun kind(kind: BookKind?) = look.update { it.copy(kind = kind) }
+
+    fun openShelf(id: String?) = look.update { it.copy(shelf = id) }
+
+    fun sort(order: ShelfOrder) = look.update { it.copy(order = order) }
+
+    fun fold(key: String) {
+        look.update { it.copy(folded = if (key in it.folded) it.folded - key else it.folded + key) }
+        viewModelScope.launch { keep() }
+    }
+
+    fun findColors() = colors.find()
+
+    /** What's open, for when Android closes the app. */
+    fun left(): String = Json.encodeToString(look.value.run { Left(layout, kind, shelf, order) })
+
+    fun back(left: String) {
+        val was = Json.decodeFromString<Left>(left)
+        look.update { it.copy(layout = was.layout, kind = was.kind, shelf = was.shelf, order = was.order) }
+    }
+
+    @Serializable
+    private data class Left(val layout: Layout, val kind: BookKind?, val shelf: String?, val order: ShelfOrder)
 }

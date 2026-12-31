@@ -123,6 +123,12 @@ const finding = await signUp("Finding Reader");
 
 // The names FriendsPathTest looks for: nobody else's has a word of them.
 const asking = await signUp("Odile Harrow");
+// One book of theirs is for friends to see, and one only for them.
+const forFriends = { status: "finished", progress_percent: 100, started_on: "2026-11-01", finished_on: "2026-11-15" };
+await addCopies(asking.id, await addBooks(asking.id, [
+  { title: "The Copper Orchard", authors: ["Lena Voss"], page_count: 290 },
+  { title: "Letters to Nobody", authors: ["Piet Arden"], page_count: 180 },
+]), { "The Copper Orchard": { ...forFriends, private: false }, "Letters to Nobody": { ...forFriends, private: true } });
 const asked = await signUp("Bram Castellan");
 const stranger = await signUp("Perpetua Lind");
 await addCopies(stranger.id, await addBooks(stranger.id, [{ title: "The Quiet Ferry", authors: ["Anselm Roe"], page_count: 260 }]), {

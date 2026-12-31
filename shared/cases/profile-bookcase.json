@@ -1,0 +1,19 @@
+{"from": "src/domain/profile-bookcase.ts", "cases": [
+  {"in":null,"out":{"by":"status","order":"recent","stackSeries":false,"showDates":true,"pinned":[]}},
+  {"in":{},"out":{"by":"status","order":"recent","stackSeries":false,"showDates":true,"pinned":[]}},
+  {"in":{"arrange":"status"},"out":{"by":"status","order":"recent","stackSeries":false,"showDates":true,"pinned":[]}},
+  {"in":{"arrange":"status","stack_series":true,"show_dates":false},"out":{"by":"status","order":"recent","stackSeries":true,"showDates":false,"pinned":[]}},
+  {"in":{"arrange":"year"},"out":{"by":"year","order":"recent","stackSeries":false,"showDates":true,"pinned":[]}},
+  {"in":{"arrange":"year","stack_series":true,"show_dates":false},"out":{"by":"status","order":"recent","stackSeries":true,"showDates":false,"pinned":[]}},
+  {"in":{"arrange":"series"},"out":{"by":"series","order":"recent","stackSeries":false,"showDates":true,"pinned":[]}},
+  {"in":{"arrange":"series","stack_series":true,"show_dates":false},"out":{"by":"series","order":"recent","stackSeries":true,"showDates":false,"pinned":[]}},
+  {"in":{"arrange":"author"},"out":{"by":"author","order":"recent","stackSeries":false,"showDates":true,"pinned":[]}},
+  {"in":{"arrange":"author","stack_series":true,"show_dates":false},"out":{"by":"author","order":"recent","stackSeries":true,"showDates":false,"pinned":[]}},
+  {"in":{"arrange":"genre"},"out":{"by":"genre","order":"recent","stackSeries":false,"showDates":true,"pinned":[]}},
+  {"in":{"arrange":"genre","stack_series":true,"show_dates":false},"out":{"by":"genre","order":"recent","stackSeries":true,"showDates":false,"pinned":[]}},
+  {"in":{"arrange":"shelves"},"out":{"by":"shelves","order":"mine","stackSeries":false,"showDates":true,"pinned":[]}},
+  {"in":{"arrange":"shelves","stack_series":true,"show_dates":false},"out":{"by":"shelves","order":"mine","stackSeries":true,"showDates":false,"pinned":[]}},
+  {"in":{"arrange":"by-mood","stack_series":true},"out":{"by":"status","order":"recent","stackSeries":true,"showDates":true,"pinned":[]}},
+  {"in":{"arrange":"author","pinned":["author-b","","author-b","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","author-a"]},"out":{"by":"author","order":"recent","stackSeries":false,"showDates":true,"pinned":["author-b","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","author-a"]}},
+  {"in":{"arrange":"series","pinned":["series-0","series-1","series-2","series-3","series-4","series-5","series-6","series-7","series-8","series-9","series-10","series-11","series-12","series-13"]},"out":{"by":"series","order":"recent","stackSeries":false,"showDates":true,"pinned":["series-0","series-1","series-2","series-3","series-4","series-5","series-6","series-7","series-8","series-9","series-10","series-11"]}}
+]}

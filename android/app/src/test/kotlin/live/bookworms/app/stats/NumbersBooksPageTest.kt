@@ -30,6 +30,7 @@ import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.design.heard
+import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.NumbersBooksKey
@@ -115,6 +116,24 @@ class NumbersBooksPageTest {
         appears("Mara Ellison in 2026")
         button("Everything by Mara Ellison").performScrollTo().performClick()
         assertEquals(listOf("Mara Ellison"), authors)
+    }
+
+    @Test fun `somebody else's are asked of them, and say so when they're old`() {
+        val ana = NumbersReader("ana", "Ana")
+        shelf = ShelfModel(service, copiesHere(), ME)
+        val model = NumbersModel(service).of(ana)
+        turning.setContent {
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { NumbersBooksPage(NumbersBooksKey("2026", NumbersChart.ALL, reader = ana), model, shelf, books::add, authors::add) {} } }
+        }
+        appears("Salt and Starlight")
+        assertEquals(listOf("numbers 2026 of ana"), service.asked.filter { it.startsWith("numbers") }.distinct())
+        service.before = { if (it.startsWith("numbers")) throw BackendError(500, "", "") }
+        loads()
+        appears("These may be out of date. Couldn't load their books in numbers.")
+        service.before = { if (it.startsWith("numbers")) throw BackendError(404, "not_found", "") }
+        loads()
+        appears("Ana's library isn't shared with you.")
+        page.onNode(hasText("Try again")).assertDoesNotExist()
     }
 
     @Test fun `authors new to you are several, so there's no such way on`() {

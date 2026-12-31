@@ -51,7 +51,10 @@ import live.bookworms.app.data.THIS_YEAR
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.friends.NumbersReader
+import live.bookworms.app.friends.anaShows
 import live.bookworms.app.friends.withPeople
+import live.bookworms.app.library.Layout
 import live.bookworms.app.library.row
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.ComicIssue
@@ -124,12 +127,22 @@ class MainScreenTest {
         button("Ana Reyes").performClick()
         appears("Mostly sea stories.")
         assertEquals(PersonKey("ana_reads"), places.stack(Tab.Social).last())
-        places.stack(Tab.Home) += PersonKey("ana_reads")
+        val ana = NumbersReader("ana", "Ana")
+        places.stack(Tab.Home) += listOf(PersonKey("ana_reads"), NumbersKey(ana), NumbersBooksKey("all", NumbersChart.ALL, reader = ana), TheirStackKey("ana_reads"))
         page.onNodeWithContentDescription("More").performClick()
         button("Block").performClick()
         page.onNode(hasText("Block") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         page.waitUntil(5_000) { page.waitForIdle(); places.stack(Tab.Social).last() == PeopleKey() }
         assertEquals(listOf<NavKey>(FirstPage(Tab.Home)), places.stack(Tab.Home).toList())
+    }
+
+    @Test fun `somebody's page asks for your own books when it's the first page after Android closed the app`() {
+        service.withPeople()
+        places.select(Tab.Social)
+        places.open(PersonKey("ana_reads"))
+        show()
+        appears("Mostly sea stories.")
+        page.waitUntil(5_000) { page.waitForIdle(); "library" in service.asked }
     }
 
     @Test fun `on a first day Home leads to Search, to your old library, and to books to read next`() {
@@ -337,7 +350,33 @@ class MainScreenTest {
         // It isn't on this phone.
         page.onNodeWithContentDescription("More options for The Ninth Lantern").assertDoesNotExist()
         button("Salt and Starlight").performClick()
-        assertEquals(listOf(StatsKey, NumbersKey, NumbersBooksKey("2026", NumbersChart.ALL), BookKey(mine.bookId)), places.stack(places.tab).drop(1))
+        assertEquals(listOf(StatsKey, NumbersKey(), NumbersBooksKey("2026", NumbersChart.ALL), BookKey(mine.bookId)), places.stack(places.tab).drop(1))
+    }
+
+    @Test fun `somebody's numbers and what they read now open from their page, and close to it`() {
+        service.withPeople().anaShows()
+        val ana = NumbersReader("ana", "Ana")
+        places.open(PersonKey("ana_reads"))
+        show()
+        appears("1,204 books read")
+        fun opens(says: String, page: OpenedPage, there: String) {
+            this.page.onNodeWithContentDescription(says).performClick()
+            appears(there)
+            assertEquals(listOf(PersonKey("ana_reads"), page), places.stack(places.tab).drop(1))
+            this.page.runOnUiThread { places.back() }
+            appears("1,204 books read")
+        }
+        opens("1,204 books read", NumbersBooksKey("all", NumbersChart.ALL, reader = ana), "Salt and Starlight")
+        opens("31 this year", NumbersBooksKey("2026", NumbersChart.ALL, reader = ana), "Books finished in 2026")
+        opens("1 reading now", TheirStackKey("ana_reads", layout = Layout.List), "Reading now")
+        page.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Ana's books in numbers"))
+        button("Ana's books in numbers").performClick()
+        appears("PAGES IN THOSE BOOKS")
+        assertEquals(NumbersKey(ana), places.stack(places.tab).last())
+        button("BOOKS FINISHED").performClick()
+        appears("Books finished in 2026")
+        assertEquals(NumbersBooksKey("2026", NumbersChart.ALL, reader = ana), places.stack(places.tab).last())
+        assertTrue("hers, never yours", service.asked.filter { it.startsWith("numbers ") }.all { it.endsWith(" of ana") })
     }
 
     @Test fun `a book removed from the list behind a number leaves it, and the last one leaves nothing`() {

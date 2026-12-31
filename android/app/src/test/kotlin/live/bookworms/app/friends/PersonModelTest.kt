@@ -1,0 +1,166 @@
+package live.bookworms.app.friends
+
+import java.io.File
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import live.bookworms.app.MainNow
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.SpineAnswer
+import live.bookworms.app.data.copiesIn
+import live.bookworms.app.library.Layout
+import live.bookworms.app.library.Notes
+import live.bookworms.app.library.Old
+import live.bookworms.app.library.label
+import live.bookworms.app.library.reading
+import live.bookworms.app.library.row
+import live.bookworms.app.stats.read
+import live.bookworms.rules.BookKind
+import live.bookworms.rules.Person
+import live.bookworms.rules.ShelfOrder
+import live.bookworms.rules.SpinePalette
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** What this phone knows of somebody's page. */
+class PersonModelTest {
+    @get:Rule val main = MainNow()
+    @get:Rule val folder = TemporaryFolder()
+
+    private val service = FakeBackend().withPeople().apply { anaShows() }
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
+    private val store by lazy { main.kept(FriendStore(service, copies, ME, Notes()) { NOON }) }
+
+    private fun model() = main.kept(PersonModel(service, store, copies, ME, "ana_reads", { ZoneOffset.UTC }, EmptyCoroutineContext) { NOON })
+    private fun kept() = runBlocking { copies.read(ME, FriendStore.pageOf("ana_reads"), PageCopy.serializer()) }
+    private fun PersonModel.asks() = apply { runBlocking { load() } }
+    private fun hides() {
+        service.people = service.people.map { if (it.person.id == "ana") it.copy(seesShelf = false) else it }
+    }
+
+    @Test fun `it opens with what it knew, while it asks`() {
+        model().asks()
+        val hold = CompletableDeferred<Unit>()
+        service.before = { hold.await() }
+        val model = model()
+        main.launch { model.load() }
+        assertEquals(5, model.page.value.reading?.books?.size)
+        assertEquals(1_204, model.page.value.reading?.summary?.allTime)
+        assertEquals("Fantasy", model.page.value.numbers?.genres?.first()?.label)
+        assertEquals("Reading now", model.view.value?.sections?.first()?.title)
+        hold.complete(Unit)
+    }
+
+    @Test fun `what they stopped sharing is gone before anything else is asked`() {
+        model().asks()
+        hides()
+        val model = model().asks()
+        assertNull(model.page.value.reading)
+        assertNull(model.page.value.numbers)
+        assertNull(model.view.value)
+        assertNull(kept()!!.reading)
+        assertNull(kept()!!.numbers)
+        assertEquals("asked once, when it was still shared", 1, service.asked.count { it == "reading ana" })
+    }
+
+    @Test fun `a private book of theirs goes at the next answer`() {
+        val model = model().asks()
+        service.anaShows { it.copy(books = it.books.filter { row -> row.id != "Emma" }) }
+        model.asks()
+        assertFalse(model.view.value!!.sections.any { section -> section.books.any { it.row.id == "Emma" } })
+        assertFalse(kept()!!.reading!!.books.any { it.id == "Emma" })
+    }
+
+    @Test fun `somebody else who took that name doesn't get their books`() {
+        model().asks()
+        service.people = service.people.map { if (it.person.id == "ana") it.copy(person = Person("new", "ana_reads", "Somebody New")) else it }
+        service.before = { if (it.startsWith("reading ")) throw BackendError(500, "500", "no") }
+        val model = model().asks()
+        assertEquals("new", model.page.value.who?.person?.id)
+        assertNull(model.page.value.reading)
+        assertNull(kept()!!.reading)
+    }
+
+    @Test fun `books that can't be asked stay, and say that they're old`() {
+        val model = model().asks()
+        service.before = { if (it.startsWith("reading ")) throw BackendError(null, "offline", "") }
+        model.asks()
+        assertEquals(5, model.page.value.reading?.books?.size)
+        assertEquals(Old.Offline, model.page.value.old)
+        service.before = {}
+        model.asks()
+        assertNull(model.page.value.old)
+    }
+
+    @Test fun `numbers of nobody's stay when only they fail, and go when there are none`() {
+        val model = model().asks()
+        service.before = { if (it.startsWith("numbersTeaser")) throw BackendError(500, "500", "no") }
+        model.asks()
+        assertEquals("Fantasy", model.page.value.numbers?.genres?.first()?.label)
+        assertNull(model.page.value.old)
+        service.before = {}
+        service.teaser = null
+        model.asks()
+        assertNull(model.page.value.numbers)
+    }
+
+    @Test fun `the year is the one where you are`() {
+        val model = main.kept(PersonModel(service, store, copies, ME, "ana_reads", { ZoneId.of("Pacific/Kiritimati") }, EmptyCoroutineContext) { NOON })
+        model.asks()
+        assertEquals(2027, service.readingYear)
+    }
+
+    @Test fun `once they're blocked no copy is written`() {
+        val hold = CompletableDeferred<Unit>()
+        val model = model().asks()
+        runBlocking { store.load() }
+        service.before = { if (it.startsWith("reading ")) hold.await() }
+        main.launch { model.load() }
+        runBlocking { store.block(service.people[0].person) }
+        assertNull(kept())
+        hold.complete(Unit)
+        main.after(1_000)
+        assertNull(kept())
+    }
+
+    @Test fun `the colors of their covers are asked for by who they are, and not again`() {
+        service.anaShows { it.copy(books = listOf(row("Dune", cover = "https://a/1.jpg"), row("Emma", cover = "https://a/2.jpg"))) }
+        val model = model().asks()
+        val red = SpinePalette("#440000", "#ffffff", "#ffffff")
+        service.spines += SpineAnswer(mapOf("https://a/1.jpg" to red, "https://a/2.jpg" to red), 0)
+        model.findColors()
+        model.findColors()
+        assertEquals(setOf("https://a/1.jpg", "https://a/2.jpg"), model.palettes.value.keys)
+        assertEquals(1, service.asked.count { it == "spineColors of ana" })
+    }
+
+    @Test fun `folding is kept with the page, and goes with it`() {
+        val model = model().asks()
+        model.fold("reading")
+        assertEquals(listOf("reading"), kept()!!.folded)
+        assertTrue(model.view.value!!.sections.first { it.key == "reading" }.folded)
+        assertEquals(listOf("reading"), model().asks().view.value!!.sections.filter { it.folded }.map { it.key })
+        model.fold("reading")
+        assertEquals(emptyList<String>(), kept()!!.folded)
+    }
+
+    @Test fun `what's open comes back after Android closed the app`() {
+        val model = model().asks()
+        model.openShelf("f")
+        model.kind(BookKind.Comics)
+        model.show(Layout.List)
+        model.sort(ShelfOrder.Title)
+        val again = model().apply { back(model.left()) }.asks()
+        val view = again.view.value!!
+        assertEquals(listOf("Favorites", BookKind.Comics, Layout.List, ShelfOrder.Title), listOf(view.shelf?.name, view.kind, view.layout, view.shelf?.order))
+    }
+}

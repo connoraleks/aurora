@@ -39,11 +39,11 @@ class NumbersPictures {
         MainScreen(service, copies, remember { Account(ME, "sam@example.com") }, remember { Places().apply { open(open) } }, { LocalDateTime.of(2026, 12, 29, 19, 0) }) {}
     }
 
-    @Test fun `your books in numbers`() = draw("numbers", NumbersKey, hasText("Ratings"))
+    @Test fun `your books in numbers`() = draw("numbers", NumbersKey(), hasText("Ratings"))
 
-    @Test fun `your books in numbers, authors and decades`() = draw("numbers-authors", NumbersKey, hasText("Ratings")) { onNodeWithText("Decades").performScrollTo() }
+    @Test fun `your books in numbers, authors and decades`() = draw("numbers-authors", NumbersKey(), hasText("Ratings")) { onNodeWithText("Decades").performScrollTo() }
 
-    @Test fun `your books in numbers, the end`() = draw("numbers-length", NumbersKey, hasText("Ratings")) { onNodeWithText("How you read them").performScrollTo() }
+    @Test fun `your books in numbers, the end`() = draw("numbers-length", NumbersKey(), hasText("Ratings")) { onNodeWithText("How you read them").performScrollTo() }
 
     @Test fun `the books behind a number`() = draw("numbers-books", NumbersBooksKey("2026", NumbersChart.GENRE, "mystery"), hasText("Mystery in 2026"))
 }

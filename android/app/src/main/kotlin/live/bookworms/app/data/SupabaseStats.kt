@@ -27,12 +27,12 @@ internal class SupabaseStats(private val door: SupabaseDoor, private val website
         Unit
     }
 
-    override suspend fun numbers(scope: String?, zone: ZoneId): ReaderNumbers = door.asked {
-        door.json.decodeFromJsonElement(website.get("numbers", *listOfNotNull("tz" to zone.id, scope?.let { "scope" to it }).toTypedArray()))
+    override suspend fun numbers(scope: String?, zone: ZoneId, reader: String?): ReaderNumbers = door.asked {
+        door.json.decodeFromJsonElement(website.get("numbers", *listOfNotNull("tz" to zone.id, scope?.let { "scope" to it }, reader?.let { "reader" to it }).toTypedArray()))
     }
 
-    override suspend fun numbersTeaser(zone: ZoneId): NumbersTeaser? = door.asked {
-        door.json.decodeFromJsonElement<Card>(website.get("numbers", "tz" to zone.id, "part" to "teaser")).teaser
+    override suspend fun numbersTeaser(zone: ZoneId, reader: String?): NumbersTeaser? = door.asked {
+        door.json.decodeFromJsonElement<Card>(website.get("numbers", *listOfNotNull("tz" to zone.id, "part" to "teaser", reader?.let { "reader" to it }).toTypedArray())).teaser
     }
 
     @Serializable

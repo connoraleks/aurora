@@ -142,7 +142,7 @@ internal fun Narrowing(now: LibraryView, model: LibraryModel) {
 }
 
 @Composable
-private fun Way(words: String, button: String, back: () -> Unit) = FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+internal fun Way(words: String, button: String, back: () -> Unit) = FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
     Text(words, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
     TextButton(button, back, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline))
 }

@@ -1,0 +1,4 @@
+{"from": "src/domain/reading-match.ts", "cases": [
+  {"in":false,"out":{"label":"Reading match","note":"Shows how close your ratings are on books you've both rated, never private ones. It says \"Me\" and \"A friend\" unless you show your names.","alt":"How well your ratings match your friend's, on a picture to share","names":"Show our first names"}},
+  {"in":true,"out":{"label":"Reading match","note":"Shows both your first names and how close your ratings are on books you've both rated, never private ones. Check that your friend is happy to be named.","alt":"How well your ratings match your friend's, on a picture to share","names":"Show our first names"}}
+]}

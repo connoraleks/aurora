@@ -48,6 +48,7 @@ import live.bookworms.app.design.NO_SHARING
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.Segments
+import live.bookworms.app.design.SwitchRow
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.copyPicture
@@ -56,24 +57,32 @@ import live.bookworms.rules.Moment
 import live.bookworms.rules.PictureLook
 import live.bookworms.rules.PictureShape
 
-/** Something of your reading as a picture (SharePictureSheet on the iPhone): how it looks, and the ways to give it to somebody. */
+/** Something of your reading as a picture (SharePictureSheet on the iPhone): how it looks, and the ways to give it to somebody. [options] are what else there is to choose. */
 @Composable
-fun SharePictureSheet(moment: Moment, studio: PictureStudio, close: () -> Unit) {
+fun SharePictureSheet(moment: Moment, studio: PictureStudio, title: String = "Share as picture", options: (@Composable () -> Unit)? = null, close: () -> Unit) {
     // A cut-out opens in Paper, which stands out on most photos, whatever other pictures wear. (What a sheet's own inside remembers is gone once Android closes the app.)
     var own by rememberSaveable(moment) { mutableStateOf(PictureLook.Paper) }
     AppSheet(
-        "Share as picture",
+        title,
         close = {
             studio.done()
             close()
         },
         way = "Close",
-    ) { SharePicture(moment, studio, own) { own = it } }
+    ) { SharePicture(moment, studio, own, options) { own = it } }
+}
+
+/** How well your ratings match a [friendId]'s, as a picture. It names nobody unless you switch both your first names on. */
+@Composable
+internal fun ReadingMatchSheet(friendId: String, studio: PictureStudio, close: () -> Unit) {
+    var named by rememberSaveable { mutableStateOf(false) }
+    val match = Moment.Match(friendId, named)
+    SharePictureSheet(match, studio, match.label, { SwitchRow(Moment.Match.NAMES, null, named, { named = it }) }, close)
 }
 
 /** What's on that sheet. [own] is the look of a cut-out. */
 @Composable
-internal fun SharePicture(moment: Moment, studio: PictureStudio, own: PictureLook = PictureLook.Paper, dress: (PictureLook) -> Unit = {}) {
+internal fun SharePicture(moment: Moment, studio: PictureStudio, own: PictureLook = PictureLook.Paper, options: (@Composable () -> Unit)? = null, dress: (PictureLook) -> Unit = {}) {
     val drawing by studio.drawing.collectAsStateWithLifecycle()
     val last by studio.style.collectAsStateWithLifecycle()
     val style = last ?: PictureStyle()
@@ -81,11 +90,12 @@ internal fun SharePicture(moment: Moment, studio: PictureStudio, own: PictureLoo
     // A passage can be too long for a shape, which the website would only say after drawing.
     val cant = if (moment.cutOut) null else moment.problem(style.shape)
     LaunchedEffect(moment, last, look) { if (last != null && cant == null) studio.draw(Wanted(moment, if (moment.cutOut) PictureShape.Square else style.shape, look)) }
-    val shown = if (cant != null) Drawing(wrong = cant) else drawing.takeIf { it.wanted?.moment == moment } ?: Drawing(busy = true)
+    val shown = if (cant != null) Drawing(wrong = cant) else drawing.takeIf { it.wanted?.moment?.plain == moment.plain } ?: Drawing(busy = true)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Preview(moment, shown, if (moment.cutOut) null else style.shape.aspect, studio::again)
         if (!moment.cutOut) Segments("Shape", PictureShape.entries, style.shape, { it.label }) { studio.pick(style.copy(shape = it)) }
         Segments("Look", PictureLook.entries, look, { it.label }) { if (moment.cutOut) dress(it) else studio.pick(style.copy(look = it)) }
+        if (options != null) options()
         if (shown.file != null) Ways(moment, shown, studio.files, studio::save)
         Hint(moment.note)
     }

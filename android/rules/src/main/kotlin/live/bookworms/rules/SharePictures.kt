@@ -40,7 +40,7 @@ enum class ReadingPicture(val key: String, val label: String, val note: String, 
     ),
 }
 
-/** Something of your reading that the website draws as a picture to share (src/domain/share-card.ts). None names you. */
+/** Something of your reading that the website draws as a picture to share (src/domain/share-card.ts). None names you, but for a [Match] you ask to. */
 @Serializable
 sealed interface Moment {
     /** What the website calls it. */
@@ -55,6 +55,9 @@ sealed interface Moment {
     /** What TalkBack says for the picture. */
     val alt: String
     val fileName: String
+
+    /** The same without what a switch adds: until it's drawn again, the one before stays to look at. */
+    val plain: Moment get() = this
 
     /** One shape without a background, to go over a photo of your own. */
     val cutOut: Boolean get() = false
@@ -140,6 +143,27 @@ sealed interface Moment {
         override val fileName get() = "${SharePictures.slug(title, "book")}-quote.png"
         override fun link(website: String) = "$website/books/$bookId"
         override fun problem(shape: PictureShape) = QuoteCards.problem(body, shape)
+    }
+
+    /** How close your ratings and a friend's are (src/domain/reading-match.ts). It leaves the app with their stars on it, so it's only [named] when you say so. */
+    @Serializable
+    @SerialName("reading_match")
+    data class Match(val friendId: String, val named: Boolean = false) : Moment {
+        override val kind get() = "reading_match"
+        override val label get() = "Reading match"
+        override val note get() = if (named) {
+            "Shows both your first names and how close your ratings are on books you've both rated, never private ones. Check that your friend is happy to be named."
+        } else {
+            "Shows how close your ratings are on books you've both rated, never private ones. It says \"Me\" and \"A friend\" unless you show your names."
+        }
+        override val alt get() = "How well your ratings match your friend's, on a picture to share"
+        override val fileName get() = "reading-match.png"
+        override val plain get() = copy(named = false)
+
+        companion object {
+            /** The switch. */
+            const val NAMES = "Show our first names"
+        }
     }
 }
 

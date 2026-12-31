@@ -1,28 +1,49 @@
 package live.bookworms.app.friends
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.TheirBookcase
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.Notes
+import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.share.PictureFiles
+import live.bookworms.app.share.PictureStudio
+import live.bookworms.app.share.ReadingMatchSheet
+import live.bookworms.app.share.png
 import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
+import live.bookworms.app.shell.TheirStackKey
+import live.bookworms.app.stats.NumbersDoors
+import live.bookworms.app.stats.NumbersModel
+import live.bookworms.app.stats.NumbersPage
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class FriendPictures {
@@ -30,6 +51,10 @@ class FriendPictures {
     private val copies = copiesHere()
     private val store = FriendStore(service, copies, ME, Notes()) { NOON }
     private val doors = PeopleDoors(person = {}, book = {}, people = {})
+
+    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> })
+
+    private val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
 
     private fun somebody(id: String) = PersonModel(service, store, copies, ME, "${id}_reads")
 
@@ -50,10 +75,47 @@ class FriendPictures {
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Search) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
     }
 
+    /** As far from the edges as in the app. */
+    @Composable
+    private fun Roomy(content: @Composable () -> Unit) = CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp), content = content)
+
     @Test fun `somebody who asked you`() {
         service.people = service.people.map { if (it.person.id == "ines") it.copy(bio = "Slow reader of long books. Mostly sea stories and anything with a map in the front.", clubs = listOf("Tidewater", "Night Owls")) else it }
-        picture("person-asks", until = hasText("Accept request")) { PersonPage(somebody("ines"), store, {}) {} }
+        picture("person-asks", until = hasText("Accept request")) { Roomy { PersonPage(somebody("ines"), store, studio, nowhere, { null }, {}) {} } }
     }
 
-    @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { PersonPage(somebody("gone"), store, {}) {} }
+    @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { Roomy { PersonPage(somebody("gone"), store, studio, nowhere, { null }, {}) {} } }
+
+    /** Ana, who keeps her books by year on walnut, with a cat among them. */
+    private fun ana() = service.anaShows { it.copy(bookcase = TheirBookcase(arrange = "year", shelf = "walnut", back = "wood", keepsakes = JsonArray(listOf(JsonPrimitive("cat"))))) }
+
+    @Test fun `a friend who shows their library`() {
+        ana()
+        picture("person", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, { null }, {}) {} } }
+    }
+
+    @Test fun `their bookcase`() {
+        ana()
+        picture("person-bookcase", until = hasText("Reads most in 2026"), then = {
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Want to read"))
+        }) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, { null }, {}) {} } }
+    }
+
+    @Test fun `your reading match with them`() {
+        service.drawn = png(0xFF1C1A22.toInt())
+        picture("person-match", until = hasText("Save to your photos")) { ReadingMatchSheet("ana", studio) {} }
+    }
+
+    @Test fun `a stack of theirs`() {
+        service.anaShows { it.copy(bookcase = TheirBookcase(shelf = "walnut", back = "wood"), stacks = mapOf("s" to "Rainy days"), books = it.books.map { row -> if (row.status == "finished") row.copy(stackId = "s") else row }) }
+        val key = TheirStackKey("ana_reads", stackId = "s")
+        picture("person-stack", until = hasContentDescription("Low Tide", substring = true)) { Roomy { TheirStackPage(key, somebody("ana"), { null }, {}) {} } }
+    }
+
+    @Test fun `their books in numbers`() {
+        val ana = NumbersReader("ana", "Ana")
+        picture("person-numbers", until = hasText("Ratings")) { Roomy { NumbersPage(NumbersModel(service).of(ana), ShelfModel(service, copies, ME), NumbersDoors({}, {}, {}), ana) {} } }
+    }
+
+    @Test fun `a library that isn't shared`() = picture("person-hidden", until = hasText("Ana Reyes' library isn't shared with you.")) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, { null }, {}) {} } }
 }

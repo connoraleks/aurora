@@ -141,12 +141,12 @@ internal fun LongPage(
 /** And for a long page of covers, with a [frame] around them. They're told how wide it is too. */
 @Composable
 internal fun GridPage(
-    back: () -> Unit, title: String, width: Dp = 900.dp, again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null,
-    frame: @Composable (LazyGridState, @Composable () -> Unit) -> Unit = { _, page -> page() }, content: LazyGridScope.(width: Dp) -> Unit,
+    back: () -> Unit, title: String?, width: Dp = 900.dp, again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null,
+    frame: @Composable (LazyGridState, width: Dp, @Composable () -> Unit) -> Unit = { _, _, page -> page() }, content: LazyGridScope.(width: Dp) -> Unit,
 ) = Frame(back, again, end) {
     val grid = rememberLazyGridState()
     Middle(width, 4.dp) { across, around ->
-        frame(grid) {
+        frame(grid, across) {
             LazyVerticalGrid(GridCells.Fixed(coverColumns(across)), Modifier.fillMaxSize(), grid, contentPadding = around, horizontalArrangement = Arrangement.spacedBy(coverGap(across))) {
                 line("title") { PageName(title) }
                 content(across)

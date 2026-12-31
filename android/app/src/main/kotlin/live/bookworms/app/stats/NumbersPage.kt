@@ -47,6 +47,7 @@ import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
+import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.home.twoColumns
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.ShelfModel
@@ -65,10 +66,11 @@ class NumbersDoors(val books: (NumbersBooksKey) -> Unit, val book: (String) -> U
 
 /**
  * Your books in numbers (BookNumbersView on the iPhone): what you finished by rating, genre,
- * author, decade and length, for a year or for all time. The website counts, and nothing here does.
+ * author, decade and length, for a year or for all time. Or a [reader]'s. The website counts, and nothing here does.
  */
 @Composable
-fun NumbersPage(model: NumbersModel, shelf: ShelfModel, doors: NumbersDoors, back: () -> Unit) {
+fun NumbersPage(model: NumbersModel, shelf: ShelfModel, doors: NumbersDoors, reader: NumbersReader? = null, back: () -> Unit) {
+    val words = NumbersWords(reader?.firstName)
     val state by model.now.collectAsStateWithLifecycle()
     // "all" or a year. Null until you pick one: the website's own pick.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
@@ -86,44 +88,49 @@ fun NumbersPage(model: NumbersModel, shelf: ShelfModel, doors: NumbersDoors, bac
     // Again when the page comes back and whenever your books come: one just rated counts.
     LaunchedEffect(model, shelf, picked, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.loads.collectLatest { ask() } } }
     val scope = rememberCoroutineScope()
-    SubPage(back, "Your books in numbers", 1100.dp, again = {
+    SubPage(back, words.title, 1100.dp, again = {
         problem = null
         ask()
     }) {
+        if (reader != null && state.hidden) {
+            EmptyNote(words.hidden)
+            return@SubPage
+        }
         val here = state.page(picked)
         val page = here ?: state.page(before)
         if (page == null) {
-            if (state.lost(picked) == null) Waiting("Loading your books in numbers")
-            else EmptyNote("Couldn't load your books in numbers", "Check your connection and try again.") { PillButton("Try again", { scope.launch { ask() } }) }
+            if (state.lost(picked) == null) Waiting(if (reader == null) "Loading your books in numbers" else "Loading their books in numbers")
+            else EmptyNote(words.couldntLoad, "Check your connection and try again.") { PillButton("Try again", { scope.launch { ask() } }) }
             return@SubPage
         }
         val numbers = page.numbers
         if (numbers.all.books == 0 && numbers.years.isEmpty()) {
-            EmptyNote("Nothing finished yet", "Finish a book and it is counted here: by rating, genre, author, decade and length.") { PillButton("Go to your library", doors.library) }
+            EmptyNote("Nothing finished yet", words.nothingFinished) { if (reader == null) PillButton("Go to your library", doors.library) }
             return@SubPage
         }
         val why = problem
         if (why != null) Text(why, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
-        else state.lost(picked)?.let { OutOfDate(it, what = "books in numbers") }
+        else state.lost(picked)?.let { OutOfDate(it, what = "books in numbers", whose = if (reader == null) "your" else "their") }
         Years(numbers.years, (if (here == null) picked else null) ?: numbers.scope.param) {
             problem = null
             if (here != null) before = picked
             picked = it
         }
-        val open = { chart: NumbersChart, key: String -> doors.books(NumbersBooksKey(numbers.scope.param, chart, key)) }
+        if (reader != null && !page.datesShown) Hint("All time. ${reader.firstName} keeps when they read each book to themselves.")
+        val open = { chart: NumbersChart, key: String -> doors.books(NumbersBooksKey(numbers.scope.param, chart, key, reader)) }
         val column = @Composable { room: Modifier, cards: @Composable () -> Unit -> Column(room, verticalArrangement = Arrangement.spacedBy(20.dp)) { cards() } }
         // Kept here, since one column and two have a place of their own for each card.
         val genres = rememberRanked()
         val authors = rememberRanked()
         val first = @Composable {
             Totals(numbers, open)
-            Ratings(numbers.ratings, open)
-            Genres(numbers.genres, genres, open)
+            Ratings(numbers.ratings, words, open)
+            Genres(numbers.genres, genres, words, open)
         }
         val second = @Composable {
-            Authors(numbers, authors, open)
-            if (numbers.decades.bars.isNotEmpty()) Decades(numbers.decades, open, doors.book)
-            Length(numbers.length, open, doors.book)
+            Authors(numbers, authors, words, open)
+            if (numbers.decades.bars.isNotEmpty()) Decades(numbers.decades, words, open, doors.book)
+            Length(numbers.length, words, open, doors.book)
         }
         // Another year's, until the one you picked is here.
         BoxWithConstraints(Modifier.fillMaxWidth().alpha(if (here == null) 0.5f else 1f)) {
@@ -183,18 +190,18 @@ private fun Totals(numbers: BookNumbers, open: (NumbersChart, String) -> Unit) =
 private fun Aside(words: String) = Text(words, color = Theme.colors.inkMuted, style = Theme.footnote)
 
 @Composable
-private fun Ratings(ratings: BookNumbers.Ratings, open: (NumbersChart, String) -> Unit) = TitledCard("Ratings", end = { Aside("${Words.formatCount(ratings.rated)} rated") }) {
+private fun Ratings(ratings: BookNumbers.Ratings, words: NumbersWords, open: (NumbersChart, String) -> Unit) = TitledCard("Ratings", end = { Aside("${Words.formatCount(ratings.rated)} rated") }) {
     val books = { group: NumbersGroup -> open(NumbersChart.RATING, group.key) }
     if (ratings.rated > 0) {
         // Whole stars only under the bars: ten labels don't fit a phone.
         NumberColumns(ratings.bars, "Books by rating, half a star to five stars", ratings.most?.key, { at, _ -> if (at == 0) "½" else if (at % 2 == 1) "${(at + 1) / 2}" else "" }, books)
     } else {
-        Hint("Rate a book you finished and your ratings line up here.")
+        Hint(words.nothingRated)
     }
     Column {
         ratings.most?.let {
             RowDivider()
-            NumberFact("You give most often", it.label) { books(it) }
+            NumberFact(words.givesMost, it.label) { books(it) }
         }
         if (ratings.rated > 0) {
             RowDivider()
@@ -203,28 +210,28 @@ private fun Ratings(ratings: BookNumbers.Ratings, open: (NumbersChart, String) -
         }
         if (ratings.unrated.books > 0) {
             RowDivider()
-            NumberFact("Not rated yet", Words.counted(ratings.unrated.books, "book"), action = "Rate them") { books(ratings.unrated) }
+            NumberFact("Not rated yet", Words.counted(ratings.unrated.books, "book"), action = words.rate) { books(ratings.unrated) }
         }
     }
 }
 
 @Composable
-private fun Genres(genres: BookNumbers.Genres, ranked: Ranked, open: (NumbersChart, String) -> Unit) = RankedCard(
+private fun Genres(genres: BookNumbers.Genres, ranked: Ranked, words: NumbersWords, open: (NumbersChart, String) -> Unit) = RankedCard(
     "Genres", ranked, genres.most, genres.best, "No genres known yet.", "A genre is ranked here once three of its books are rated.", { "Show all $it genres" },
-    foot = { genres.none?.let { none -> NoGenre(none) { open(NumbersChart.GENRE, none.key) } } },
+    foot = { genres.none?.let { none -> NoGenre(none, words.sort) { open(NumbersChart.GENRE, none.key) } } },
 ) { NumberBar(it) { open(NumbersChart.GENRE, it.key) } }
 
 @Composable
-private fun Authors(numbers: BookNumbers, ranked: Ranked, open: (NumbersChart, String) -> Unit) {
+private fun Authors(numbers: BookNumbers, ranked: Ranked, words: NumbersWords, open: (NumbersChart, String) -> Unit) {
     val authors = numbers.authors
     RankedCard(
         "Authors", ranked, authors.most, authors.best, null, "An author is ranked here once two of their books are rated.", { "Show more authors" },
         foot = {
             RowDivider()
-            NumberFact("Authors you read", Words.formatCount(authors.count))
+            NumberFact(words.authorsRead, Words.formatCount(authors.count))
             authors.fresh?.takeIf { it.books > 0 }?.let {
                 RowDivider()
-                NumberFact("New to you this year", Words.formatCount(it.books)) { open(NumbersChart.AUTHOR, it.key) }
+                NumberFact(words.newAuthors, Words.formatCount(it.books)) { open(NumbersChart.AUTHOR, it.key) }
             }
         },
     ) { NumberAuthor(it, numbers.library) { open(NumbersChart.AUTHOR, it.key) } }
@@ -235,12 +242,12 @@ private fun Authors(numbers: BookNumbers, ranked: Ranked, open: (NumbersChart, S
 private fun Named(label: String, fact: NumbersFact, open: (String) -> Unit) = NumberFact(label, "${fact.title}, ${fact.detail}", does = "Open this book") { open(fact.id) }
 
 @Composable
-private fun Decades(decades: BookNumbers.Decades, open: (NumbersChart, String) -> Unit, book: (String) -> Unit) = TitledCard("Decades", end = { Aside("when the books first came out") }) {
+private fun Decades(decades: BookNumbers.Decades, words: NumbersWords, open: (NumbersChart, String) -> Unit, book: (String) -> Unit) = TitledCard("Decades", end = { Aside("when the books first came out") }) {
     NumberColumns(decades.bars, "Books by the decade they first came out", decades.bars.maxByOrNull { it.books }?.key, { _, decade -> decade.label }) { open(NumbersChart.DECADE, it.key) }
     Column {
         decades.best?.let {
             RowDivider()
-            NumberFact("You rated highest", it.label, it.average) { open(NumbersChart.DECADE, it.key) }
+            NumberFact(words.ratedHighest, it.label, it.average) { open(NumbersChart.DECADE, it.key) }
         }
         decades.oldest?.let {
             RowDivider()
@@ -254,7 +261,7 @@ private fun Decades(decades: BookNumbers.Decades, open: (NumbersChart, String) -
 }
 
 @Composable
-private fun Length(length: BookNumbers.Length, open: (NumbersChart, String) -> Unit, book: (String) -> Unit) = TitledCard("Length", end = length.averagePages?.let { { Aside("average ${Words.formatCount(it)} pages") } }) {
+private fun Length(length: BookNumbers.Length, words: NumbersWords, open: (NumbersChart, String) -> Unit, book: (String) -> Unit) = TitledCard("Length", end = length.averagePages?.let { { Aside("average ${Words.formatCount(it)} pages") } }) {
     Column {
         length.bars.forEachIndexed { at, bar ->
             if (at > 0) RowDivider()
@@ -267,7 +274,7 @@ private fun Length(length: BookNumbers.Length, open: (NumbersChart, String) -> U
         if (length.formats.isNotEmpty()) {
             RowDivider()
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("How you read them", color = Theme.colors.inkMuted, style = Theme.callout)
+                Text(words.howRead, color = Theme.colors.inkMuted, style = Theme.callout)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (format in length.formats) SmallPill("${Words.formatCount(format.books)} ${format.label.lowercase()}", { open(NumbersChart.FORMAT, format.key) })
                 }

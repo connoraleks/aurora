@@ -43,7 +43,7 @@ import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.ShelfStyle
 
 /** From this wide a name stands beside its choices: the five statuses fit in a line there. */
-private val Beside = 550.dp
+internal val BesideChoices = 550.dp
 
 /** Which books show, and how. Each choice applies at once, behind the sheet. */
 @Composable
@@ -57,7 +57,7 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, looks: ShelfL
     }
     AppSheet("Filter and view", close, way = "Close", action = if (filtered) SheetAction("Clear filter") { model.status(null); model.kind(null); model.tag(null) } else null) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val beside = maxWidth >= Beside && !Theme.largeText
+            val beside = maxWidth >= BesideChoices && !Theme.largeText
             Column(verticalArrangement = Arrangement.spacedBy(if (beside) 14.dp else 20.dp)) {
                 Group("Status", beside) {
                     PickChip("Any", now.status == null, { model.status(null) })
@@ -115,12 +115,12 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, looks: ShelfL
 
 /** Choices of which one is picked, as many in a line as fit. */
 @Composable
-private fun Group(name: String, beside: Boolean, choices: @Composable () -> Unit) = Named(name, beside) {
+internal fun Group(name: String, beside: Boolean, choices: @Composable () -> Unit) = Named(name, beside) {
     FlowRow(Modifier.semantics { contentDescription = name }.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { choices() }
 }
 
 @Composable
-private fun Named(name: String, beside: Boolean, content: @Composable () -> Unit) {
+internal fun Named(name: String, beside: Boolean, content: @Composable () -> Unit) {
     val label = @Composable { modifier: Modifier -> Text(name, modifier, color = Theme.colors.inkMuted, style = Theme.callout.copy(fontWeight = FontWeight.Medium)) }
     if (beside) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

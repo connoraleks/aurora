@@ -54,6 +54,14 @@ import live.bookworms.rules.WebLinks
 /** What a book of yours offers wherever it stands: when it's held, and behind its ⋯. Null where there's nobody to do it. */
 val LocalBookMenu = staticCompositionLocalOf<BookMenu?> { null }
 
+/** Set where the books and stacks that stand there are somebody else's: then a book has the menu of your [own] copy of it, if you have one, and a stack has none. */
+val LocalTheirs = staticCompositionLocalOf<Theirs?> { null }
+
+class Theirs(val own: (ShelfRow) -> ShelfRow?)
+
+/** Whose menu this book has. */
+private fun Theirs?.menuOf(row: ShelfRow?) = if (this == null || row == null) row else own(row)
+
 /** What a menu asks before anything is changed. */
 private enum class Asks { Log, FinishDate, Cover, NewShelf, Remove, RenameStack, Unstack }
 
@@ -203,11 +211,11 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: B
 
 /** Gives [content] what holding it does, when the book is yours. */
 @Composable
-internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, place: Choice? = null, content: @Composable (Hold?) -> Unit) = Held(row, { choices(it, place) }, modifier, content)
+internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, place: Choice? = null, content: @Composable (Hold?) -> Unit) = Held(LocalTheirs.current.menuOf(row), { choices(it, place) }, modifier, content)
 
 /** The same for a stack of yours. */
 @Composable
-internal fun HeldStack(stackId: String?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Held(stackId, { choices(it) }, modifier, content)
+internal fun HeldStack(stackId: String?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Held(stackId.takeIf { LocalTheirs.current == null }, { choices(it) }, modifier, content)
 
 @Composable
 private fun <T> Held(what: T?, choices: BookMenu.(T) -> List<Choice>, modifier: Modifier, content: @Composable (Hold?) -> Unit) {
@@ -228,7 +236,10 @@ internal fun HeldFor(choices: (() -> List<Choice>)?, modifier: Modifier = Modifi
 
 /** The same menu for who doesn't know about holding. */
 @Composable
-internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier, place: Choice? = null) = MoreButton("More options for ${row.book.title}", modifier) { choices(row, place) }
+internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier, place: Choice? = null) {
+    val yours = LocalTheirs.current.menuOf(row) ?: return
+    MoreButton("More options for ${row.book.title}", modifier) { choices(yours, place) }
+}
 
 @Composable
 internal fun MoreButton(says: String, modifier: Modifier = Modifier, choices: BookMenu.() -> List<Choice>) {
