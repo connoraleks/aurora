@@ -77,6 +77,15 @@ class YourPageTest {
         assertEquals(0, your.saved.value)
     }
 
+    @Test fun `what another app wrote its own way stays as it is when something else is saved`() = runBlocking {
+        // The iPhone counts an emoji as one, and this is more than 80 the way Android counts.
+        service.myPage = service.myPage.copy(status = "A line " + "\uD83D\uDCDA".repeat(40))
+        service.profile = service.profile.copy(genres = listOf("Fantasy", " fantasy "))
+        your.load()
+        assertEquals(Outcome.Saved, your.save { it.copy(favorites = Favorites(listOf("Frank Herbert"))) })
+        assertEquals(listOf("""savePage {"favorite_authors":["Frank Herbert"]}"""), sent)
+    }
+
     @Test fun `the Top 8 goes whole, in its order`() = runBlocking {
         your.load()
         assertEquals(Outcome.Saved, your.save { it.copy(top = listOf(circe, emma)) })
@@ -147,5 +156,18 @@ class YourPageTest {
         service.before = {}
         assertEquals(Outcome.Saved, your.save { it.copy(top = listOf(emma, circe)) })
         assertEquals(listOf(emma, circe), service.myPage.top)
+    }
+
+    @Test fun `what was saved after all is told to whoever shows your page`() = runBlocking {
+        your.load()
+        service.after = { if (it.startsWith("save")) throw offline }
+        service.before = { if (it == "myPage" && sent.isNotEmpty()) throw offline }
+        val change = { page: MyPage -> page.copy(top = listOf(circe)) }
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), your.save(change))
+        assertEquals(0, your.saved.value)
+        service.before = {}
+        assertEquals(Outcome.Saved, your.save(change))
+        assertEquals("once", 1, sent.size)
+        assertEquals(1, your.saved.value)
     }
 }

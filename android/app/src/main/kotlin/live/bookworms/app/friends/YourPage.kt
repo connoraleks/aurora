@@ -48,15 +48,18 @@ class YourPage(private val backend: Backend, private val notes: Notes, private v
     }
 
     private suspend fun ask(): MyPage = backend.myPage().also {
-        inDoubt = false
         known.value = it
+        // What got lost may have been saved.
+        if (inDoubt) saves.update { times -> times + 1 }
+        inDoubt = false
     }
 
     /** Your page with this [change], made to what it has by then. */
     suspend fun save(change: (MyPage) -> MyPage): Outcome = viewModelScope.outlasting(notes) {
         turn.withLock {
+            // Tidied too, or what another app wrote its own way would count as changed.
             val had = try {
-                known.value?.takeUnless { inDoubt } ?: ask()
+                (known.value?.takeUnless { inDoubt } ?: ask()).tidied()
             } catch (e: BackendError) {
                 return@withLock Outcome.Failed(words(e))
             }
@@ -64,7 +67,7 @@ class YourPage(private val backend: Backend, private val notes: Notes, private v
             val row = had.changes(next).keys
             if (row.isNotEmpty()) {
                 val at = if (next.status == had.status) had.statusAt else "${clock()}".takeIf { next.status.isNotEmpty() }
-                sent({ now -> now.changes(next).keys.none(row::contains) }, { next.copy(statusAt = at, top = it.top, genres = it.genres) }) { backend.savePage(had, next) }
+                sent({ now -> now.changes(next).keys.none(row::contains) }, { next.copy(status = if (next.status == had.status) it.status else next.status, statusAt = at, top = it.top, genres = it.genres) }) { backend.savePage(had, next) }
                     ?.let { return@withLock Outcome.Failed(words(it)) }
             }
             val books = next.top.map { it.id }
@@ -93,7 +96,7 @@ class YourPage(private val backend: Backend, private val notes: Notes, private v
             } catch (_: BackendError) {
                 return e
             }
-            if (!done(now)) return e
+            return e.takeUnless { done(now) }
         }
         saves.update { it + 1 }
         return null

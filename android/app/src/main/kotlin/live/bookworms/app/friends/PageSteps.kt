@@ -99,7 +99,7 @@ internal fun StepSheet(
             saving.left(notes::show)
             close()
         },
-        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, enabled = here != null && !waits, run = ::save), save = ::save, scroll = scroll,
+        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, enabled = unsaved && !waits, run = ::save), save = ::save, scroll = scroll,
     ) {
         if (here == null || saved == null) {
             if (failed) NoPage { tries++ } else WhenSlow { Waiting("Loading your page") }

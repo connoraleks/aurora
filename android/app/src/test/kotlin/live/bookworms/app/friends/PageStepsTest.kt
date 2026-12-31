@@ -70,8 +70,11 @@ class PageStepsTest : OnYourPage() {
     @Test fun `one that stopped says how to show it again`() {
         service.myPage = MyPage("Up late", "${before(8 * 24 * 60)}")
         open(PageStep.Status, "It stopped showing on Dec 30. Change it, or pin it to show it again.")
+        // As it is there's nothing to save: it wouldn't show it again.
+        button("Save").assertIsNotEnabled()
         toggle(PIN).performClick()
         appears("Stays until you change it. 7/80")
+        button("Save").assertIsEnabled()
     }
 
     @Test fun `without words nothing is pinned`() {
@@ -116,6 +119,8 @@ class PageStepsTest : OnYourPage() {
         service.before = {}
         button("Try again").performClick()
         appears(PIN)
+        button("Save").assertIsNotEnabled()
+        write(LINE, "Up late")
         button("Save").assertIsEnabled()
     }
 
