@@ -188,6 +188,48 @@ class FriendStoreTest {
         assertTrue(store.names { incoming }.isEmpty())
     }
 
+    @Test fun `accepting again what was accepted already is no failure`() = opened { store ->
+        loses("acceptFriend")
+        service.before = { if (it == "friendships") throw lost }
+        assertEquals("nobody can tell yet", Outcome.Failed(BookActions.OFFLINE), store.accept(person("ines")))
+        assertEquals(Standing.AsksYou("f-ines"), store.standing("ines"))
+        service.before = {}
+        assertEquals(Outcome.Saved, store.accept(person("ines")))
+        assertEquals(Standing.Friend("f-ines"), store.standing("ines"))
+    }
+
+    @Test fun `a block waits for what's still being saved of them, also when its page is gone`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("acceptFriend")) answer.await() }
+        val accepting = async { store.accept(person("ines")) }
+        until { store.standing("ines") is Standing.Friend }
+        val page = launch { store.block(person("ines")) }
+        delay(20)
+        assertTrue(service.asked.none { it.startsWith("block ") })
+        page.cancel()
+        answer.complete(Unit)
+        assertEquals(Outcome.Saved, accepting.await())
+        until { store.names { blocked }.contains("ines") && "ines" in service.blockedIds }
+        assertTrue("ines" !in service.friendIds)
+    }
+
+    @Test fun `whoever you blocked is gone from the phone's copy too, when the lists can't be asked again`() = opened { store ->
+        service.before = { if (it == "friendships") throw lost }
+        assertEquals(Outcome.Saved, store.block(person("ana")))
+        delay(50)
+        val next = store().apply { load() }
+        assertEquals(Old.Offline, next.trouble.value)
+        assertEquals(listOf("leo"), next.names { friends })
+        assertEquals(Standing.Blocked, next.standing("ana"))
+    }
+
+    @Test fun `no copy of their page stays when the answer to a block got lost`() = opened { store ->
+        copies.write(ME, FriendStore.pageOf("ana_reads"), Someone.serializer(), service.people.first())
+        loses("block")
+        assertEquals(Outcome.Saved, store.block(person("ana")))
+        assertNull(copies.read(ME, FriendStore.pageOf("ana_reads"), Someone.serializer()))
+    }
+
     @Test fun `two quick taps don't undo each other`() = opened { store ->
         service.askedYou = listOf("ines", "priya")
         store.load(force = true)
@@ -227,7 +269,6 @@ class FriendStoreTest {
         val asking = async { store.add(person("priya")) }
         until { store.standing("priya") == Standing.Asked(null) }
         assertTrue(counts.signals.isEmpty())
-        assertEquals("what isn't asked yet can't be taken back", Outcome.Busy, store.end(person("priya")))
         answer.complete(Unit)
         assertEquals(Outcome.Saved, asking.await())
         assertEquals(Standing.Asked("f-priya"), store.standing("priya"))
@@ -236,6 +277,19 @@ class FriendStoreTest {
         assertEquals(Outcome.Saved, store.end(person("priya")))
         assertEquals(Standing.None, store.standing("priya"))
         assertEquals(1, counts.signals.size)
+    }
+
+    @Test fun `what isn't asked yet is taken back once it is`() = opened { store ->
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("addFriend")) answer.await() }
+        val asking = async { store.add(person("priya")) }
+        until { store.standing("priya") == Standing.Asked(null) }
+        val ending = async { store.end(person("priya")) }
+        delay(20)
+        answer.complete(Unit)
+        assertEquals(listOf(Outcome.Saved, Outcome.Saved), listOf(asking.await(), ending.await()))
+        assertEquals("endFriendship f-priya", service.asked.last { it.startsWith("endFriendship") })
+        assertEquals(Standing.None, store.standing("priya"))
     }
 
     @Test fun `asking somebody who just asked you makes you friends, and isn't a request`() = opened { store ->

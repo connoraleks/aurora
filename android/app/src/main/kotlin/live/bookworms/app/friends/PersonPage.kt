@@ -65,15 +65,18 @@ fun PersonPage(model: PersonModel, store: FriendStore, leave: () -> Unit, back: 
     Shown(store)
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
     val saving = rememberSaving("person")
+    // What you said yes to comes after what's still being saved, and isn't dropped for it.
+    val sure = rememberSaving("person sure")
+    val busy = saving.busy || sure.busy
     val who = known.who
-    val stands = who?.let { lists?.standing(it.person.id) }
-    val blocked = stands == Standing.Blocked && !saving.busy
+    val stands = known.met?.let { lists?.standing(it.id) }
+    val blocked = stands == Standing.Blocked && !busy
     LaunchedEffect(blocked) { if (blocked) leave() }
     SubPage(back, again = { model.load(); store.load(force = true) }, end = if (who == null) null else ({ More(stands is Standing.Friend) { asking = it } })) {
         when {
             who != null -> {
                 known.old?.let { OutOfDate(it, what = "page", whose = "their") }
-                Header(who, stands, saving.busy, Steps(
+                Header(who, stands, busy, Steps(
                     add = { saving.run { store.add(who.person) } },
                     accept = { saving.run { model.accept(who.person) } },
                     end = { saving.run { store.end(who.person) } },
@@ -85,12 +88,12 @@ fun PersonPage(model: PersonModel, store: FriendStore, leave: () -> Unit, back: 
         }
     }
     if (who != null) when (asking) {
-        Asking.Unfriend -> Question("Unfriend ${who.person.displayName}?", "Unfriend", { saving.run { store.end(who.person) } }, "They aren't told, and you can add them again later.") { asking = null }
-        Asking.Block -> Question("Block ${who.person.displayName}?", "Block", { saving.run { store.block(who.person) } }, "You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.") { asking = null }
+        Asking.Unfriend -> Question("Unfriend ${who.person.displayName}?", "Unfriend", { sure.run { store.end(who.person) } }, "They aren't told, and you can add them again later.") { asking = null }
+        Asking.Block -> Question("Block ${who.person.displayName}?", "Block", { sure.run { store.block(who.person) } }, "You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.") { asking = null }
         Asking.Report -> ReportSheet("Report ${who.person.displayName}", { reason, details -> model.report(who.person, reason, details) }) { asking = null }
         null -> {}
     }
-    (saving.answer as? Outcome.Failed)?.let { Problem(it.words) { saving.told() } }
+    listOf(saving, sure).firstNotNullOfOrNull { made -> (made.answer as? Outcome.Failed)?.let { made to it } }?.let { (made, failed) -> Problem(failed.words) { made.told() } }
 }
 
 @Composable

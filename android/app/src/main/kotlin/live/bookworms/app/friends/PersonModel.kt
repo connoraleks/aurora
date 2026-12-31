@@ -19,8 +19,8 @@ import live.bookworms.app.library.Outcome
 import live.bookworms.rules.Person
 import live.bookworms.rules.ReportReason
 
-/** Somebody's page as it's known: [who] is null until then. [gone]: there's nobody by that name, or nobody you may see. */
-data class KnownPerson(val who: Someone? = null, val gone: Boolean = false, val old: Old? = null)
+/** Somebody's page as it's known: [who] is null until then. [gone]: there's nobody by that name, or nobody you may see. [met]: whose page it was, also when it's gone. */
+data class KnownPerson(val who: Someone? = null, val gone: Boolean = false, val old: Old? = null, val met: Person? = who?.person)
 
 /** Somebody's page, by their [username]. It opens with what this phone last saw of it. */
 class PersonModel(private val backend: PeopleBackend, private val store: FriendStore, private val copies: SavedCopies, private val userId: String, private val username: String) : ViewModel() {
@@ -38,7 +38,7 @@ class PersonModel(private val backend: PeopleBackend, private val store: FriendS
             if (now.value == KnownPerson()) copies.read(userId, copy, Someone.serializer())?.let { now.value = KnownPerson(it) }
             try {
                 val fresh = backend.someone(username)
-                now.value = KnownPerson(fresh, gone = fresh == null)
+                now.value = KnownPerson(fresh, gone = fresh == null, met = fresh?.person ?: now.value.met)
                 if (fresh == null) copies.remove(userId, copy) else copies.write(userId, copy, Someone.serializer(), fresh)
             } catch (e: BackendError) {
                 now.update { it.copy(old = if (e.isOffline) Old.Offline else Old.Failed) }
