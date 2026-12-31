@@ -101,6 +101,7 @@ fun SettingsPage(
             Box(Modifier.onGloballyPositioned { privacyAt = (scroll.value + it.positionInRoot().y).roundToInt() }) { SettingsCard(
                 "Privacy",
                 { PickRow("Who can see my reading", sees, WhoSees.entries, sees.hint, wrong(Setting.WhoSees)) { model.set(Setting.WhoSees, it) } },
+                { PublicPageSwitch(settings, wrong(Setting.PublicPage)) { model.set(Setting.PublicPage, it) } },
                 { PickRow("Friend requests and club invites from", RequestsFrom.of(settings.friendRequestsFrom), RequestsFrom.entries, null, wrong(Setting.Requests)) { model.set(Setting.Requests, it) } },
                 { PickRow("Who can message me", MessagesFrom.of(settings.messagesFrom), MessagesFrom.entries, MessagesFrom.HINT, wrong(Setting.Messages)) { model.set(Setting.Messages, it) } },
                 {
@@ -148,7 +149,7 @@ internal fun NoSettings(model: SettingsModel) {
 
 private fun SettingsModel.set(setting: Setting, choice: AccountChoice) = set(setting, choice.key?.let(::JsonPrimitive) ?: JsonNull)
 
-private fun SettingsModel.set(setting: Setting, on: Boolean) = set(setting, JsonPrimitive(on))
+internal fun SettingsModel.set(setting: Setting, on: Boolean) = set(setting, JsonPrimitive(on))
 
 @Composable
 internal fun SettingSwitch(label: String, note: String?, on: Boolean, wrong: String?, change: (Boolean) -> Unit) {

@@ -34,6 +34,7 @@ enum class Setting(val column: String, val what: String) {
     Shield("default_spoiler_shield", "the spoiler shield"),
     FilterWords("filter_profanity", "Filter strong language"),
     WhoSees("shelf_visibility", "who can see your reading"),
+    PublicPage("public_page", "who can open your page"),
     Requests("friend_requests_from", "who can send you requests"),
     Messages("messages_from", "who can message you"),
     Reading("show_reading_now", "Show when I'm reading"),

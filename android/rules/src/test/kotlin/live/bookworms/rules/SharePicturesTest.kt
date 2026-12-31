@@ -43,6 +43,25 @@ class SharePicturesTest {
         Moment.Match("ana", named).run { MatchWords(label, note, alt, Moment.Match.NAMES) }
     }
 
+    @Serializable
+    data class CardAsked(val side: String, val named: Boolean)
+
+    @Serializable
+    data class CardWords(val sides: String, val side: String, val note: String, val link: String, val prompt: String, val only: String)
+
+    @Test fun `each side of the library card says what's on it and where its link leads`() = replay<CardAsked, CardWords>("library-card-words") { (key, named) ->
+        val side = CardSide.entries.first { it.name.lowercase() == key }
+        val card = side.moment("sam", named)
+        CardWords(CardSide.NAME, side.label, card.note, card.link("https://bookworms.live").let { if (it.endsWith(".live")) "$it/" else it }, CardSide.LINK_PROMPT, CardSide.LINK)
+    }
+
+    @Test fun `while one side is drawn the other stays, and it's said which names you`() {
+        assertEquals(1, CardSide.entries.flatMap { side -> listOf(true, false).map { side.moment("sam", it).plain } }.toSet().size)
+        assertEquals("Your library card, with your name, on a picture", Moment.LibraryCard("sam").alt)
+        assertEquals("Your library card, without your name, on a picture", Moment.LibraryCard("sam", named = false).alt)
+        assertEquals("The back of your library card, with your latest finishes stamped in, on a picture to share", Moment.CheckoutCard("sam").alt)
+    }
+
     @Test fun `only the bookmark is cut out`() {
         assertTrue(Moment.Reading(ReadingPicture.Bookmark).cutOut)
         assertEquals(listOf(false, false, false), listOf(Moment.Reading(ReadingPicture.Stack), Moment.Streak(2), Moment.Finished("e", "Emma")).map { it.cutOut })
@@ -63,6 +82,8 @@ class SharePicturesTest {
             "month" -> Moment.Month("2026-11", said, emptyList(), false)
             "reading_match" -> Moment.Match("ana", false)
             "portrait" -> Moment.Portrait
+            "library_card" -> Moment.LibraryCard("sam")
+            "checkout_card" -> Moment.CheckoutCard("sam")
             else -> Moment.Reading(ReadingPicture.entries.first { it.key == kind.jsonPrimitive.content })
         }.fileName
     }

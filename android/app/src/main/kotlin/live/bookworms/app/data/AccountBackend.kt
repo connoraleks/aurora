@@ -47,6 +47,8 @@ data class AccountSettings(
     /** Usage stats and crash reports, from the website and the apps. */
     @SerialName("share_usage_stats") val shareUsageStats: Boolean = true,
     @SerialName("weekly_picks") val weeklyPicks: Boolean = true,
+    /** Whether somebody without an account can open your page from its link. */
+    @SerialName("public_page") val publicPage: Boolean = false,
 )
 
 /** A note to the people who make the app. */

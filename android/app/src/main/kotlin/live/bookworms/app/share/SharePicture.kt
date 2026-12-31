@@ -57,11 +57,11 @@ import live.bookworms.rules.Moment
 import live.bookworms.rules.PictureLook
 import live.bookworms.rules.PictureShape
 
-/** Something of your reading as a picture (SharePictureSheet on the iPhone): how it looks, and the ways to give it to somebody. [options] are what else there is to choose. */
+/** Something of your reading as a picture (SharePictureSheet on the iPhone): how it looks, and the ways to give it to somebody. [options] are what else there is to choose, and [below] stands under it all. One that opens in the look [start] keeps what's picked to itself, and others stay as they were. */
 @Composable
-fun SharePictureSheet(moment: Moment, studio: PictureStudio, title: String = "Share as picture", options: (@Composable () -> Unit)? = null, close: () -> Unit) {
+fun SharePictureSheet(moment: Moment, studio: PictureStudio, title: String = "Share as picture", options: (@Composable () -> Unit)? = null, start: PictureLook? = null, below: (@Composable () -> Unit)? = null, close: () -> Unit) {
     // A cut-out opens in Paper, which stands out on most photos, whatever other pictures wear. (What a sheet's own inside remembers is gone once Android closes the app.)
-    var own by rememberSaveable(moment) { mutableStateOf(PictureLook.Paper) }
+    var own by rememberSaveable(moment.plain) { mutableStateOf(start ?: PictureLook.Paper.takeIf { moment.cutOut }) }
     AppSheet(
         title,
         close = {
@@ -69,7 +69,7 @@ fun SharePictureSheet(moment: Moment, studio: PictureStudio, title: String = "Sh
             close()
         },
         way = "Close",
-    ) { SharePicture(moment, studio, own, options) { own = it } }
+    ) { SharePicture(moment, studio, own, options, below) { own = it } }
 }
 
 /** How well your ratings match a [friendId]'s, as a picture. It names nobody unless you switch both your first names on. */
@@ -77,27 +77,28 @@ fun SharePictureSheet(moment: Moment, studio: PictureStudio, title: String = "Sh
 internal fun ReadingMatchSheet(friendId: String, studio: PictureStudio, close: () -> Unit) {
     var named by rememberSaveable { mutableStateOf(false) }
     val match = Moment.Match(friendId, named)
-    SharePictureSheet(match, studio, match.label, { SwitchRow(Moment.Match.NAMES, null, named, { named = it }) }, close)
+    SharePictureSheet(match, studio, match.label, { SwitchRow(Moment.Match.NAMES, null, named, { named = it }) }, close = close)
 }
 
-/** What's on that sheet. [own] is the look of a cut-out. */
+/** What's on that sheet. [own] is the look of a picture that doesn't wear the one you picked last. */
 @Composable
-internal fun SharePicture(moment: Moment, studio: PictureStudio, own: PictureLook = PictureLook.Paper, options: (@Composable () -> Unit)? = null, dress: (PictureLook) -> Unit = {}) {
+internal fun SharePicture(moment: Moment, studio: PictureStudio, own: PictureLook? = null, options: (@Composable () -> Unit)? = null, below: (@Composable () -> Unit)? = null, dress: (PictureLook) -> Unit = {}) {
     val drawing by studio.drawing.collectAsStateWithLifecycle()
     val last by studio.style.collectAsStateWithLifecycle()
     val style = last ?: PictureStyle()
-    val look = if (moment.cutOut) own else style.look
+    val look = own ?: style.look
     // A passage can be too long for a shape, which the website would only say after drawing.
     val cant = if (moment.cutOut) null else moment.problem(style.shape)
     LaunchedEffect(moment, last, look) { if (last != null && cant == null) studio.draw(Wanted(moment, if (moment.cutOut) PictureShape.Square else style.shape, look)) }
-    val shown = if (cant != null) Drawing(wrong = cant) else drawing.takeIf { it.wanted?.moment?.plain == moment.plain } ?: Drawing(busy = true)
+    val shown = if (cant != null) Drawing(wrong = cant) else drawing.takeIf { it.wanted?.moment?.plain == moment.plain }?.let { if (it.wanted?.moment == moment) it else it.copy(busy = true) } ?: Drawing(busy = true)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Preview(moment, shown, if (moment.cutOut) null else style.shape.aspect, studio::again)
         if (!moment.cutOut) Segments("Shape", PictureShape.entries, style.shape, { it.label }) { studio.pick(style.copy(shape = it)) }
-        Segments("Look", PictureLook.entries, look, { it.label }) { if (moment.cutOut) dress(it) else studio.pick(style.copy(look = it)) }
+        Segments("Look", PictureLook.entries, look, { it.label }) { if (own != null) dress(it) else studio.pick(style.copy(look = it)) }
         if (options != null) options()
         if (shown.file != null) Ways(moment, shown, studio.files, studio::save)
         Hint(moment.note)
+        if (below != null) below()
     }
 }
 
@@ -162,7 +163,7 @@ private fun Ways(moment: Moment, drawing: Drawing, files: PictureFiles, save: ()
 }
 
 @Composable
-private fun Why(words: String) = Text(words, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.ink, style = Theme.callout)
+internal fun Why(words: String) = Text(words, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.ink, style = Theme.callout)
 
 @Composable
 internal fun ButtonIcon(@DrawableRes icon: Int, kind: PillKind) = Icon(painterResource(icon), null, Modifier.size(20.dp), tint = if (kind == PillKind.Primary) Theme.colors.primaryInk else Theme.card.ink)

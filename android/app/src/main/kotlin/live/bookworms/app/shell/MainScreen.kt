@@ -181,6 +181,7 @@ import live.bookworms.app.settings.NoticePage
 import live.bookworms.app.settings.PictureChooser
 import live.bookworms.app.settings.ProfileModel
 import live.bookworms.app.settings.SettingsDoors
+import live.bookworms.app.settings.PublicPagePanel
 import live.bookworms.app.settings.SettingsModel
 import live.bookworms.app.settings.SettingsPage
 import live.bookworms.app.share.MonthWrapModel
@@ -421,7 +422,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             OwnPage(
                                 worn = themes.shown.collectAsStateWithLifecycle().value.theme != null, places.toTop, again = { you.load().join() },
                                 privacy = { places.open(PrivacyKey) }, goals = { places.open(GoalsKey) }, stats = { places.open(StatsKey) },
-                                themeBook = { dressing = Dressing.Book }, trophyMoves, change = { if (it == null) places.open(CustomizeKey) else stepping = it },
+                                themeBook = { dressing = Dressing.Book }, trophyMoves, open = { PublicPagePanel(settings) }, change = { if (it == null) places.open(CustomizeKey) else stepping = it },
                             ),
                             back = null,
                         )

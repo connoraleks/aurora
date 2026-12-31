@@ -162,7 +162,7 @@ class BookplateStepTest : OnYourPage() {
 
     @Test fun `it says where it shows`() {
         opened()
-        assertTrue(has(hasText("A little emblem of your own. It signs your guestbook notes, and it's at the top of your page while you have no picture. To use it as your picture everywhere, choose it in Settings.")))
+        assertTrue(has(hasText("A little emblem of your own. It signs your guestbook notes and stamps the pictures you share, like your library card. To use it as your picture too, choose Change picture in Settings.")))
         assertTrue(has(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Ink"))))
     }
 }

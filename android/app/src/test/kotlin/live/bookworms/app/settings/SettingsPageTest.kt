@@ -2,6 +2,7 @@ package live.bookworms.app.settings
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
@@ -90,6 +91,35 @@ class SettingsPageTest : OnSettings() {
         pick("A mix")
         until { sent.size == 3 }
         assertEquals(listOf("saveProfile filter=false", "saveSetting default_format ebook", "saveSetting default_format null"), sent)
+    }
+
+    private val opens = "Let anyone open my page"
+
+    @Test fun `your page opens to anyone with a switch, but not while your reading is yours alone`() {
+        service.settings = AccountSettings()
+        open()
+        button(opens).assertIsOff().assertTextContains("They never see private books, reviews, quotes, dates or friends.", substring = true)
+        tap(opens)
+        button(opens).assertIsOn()
+        until { sent == listOf("saveSetting public_page true") }
+        tap("Who can see my reading")
+        pick("Only me")
+        button(opens).assertIsOff().assertIsNotEnabled().assertTextContains("Your reading is set to Only me, so your page stays closed to everyone else.")
+        tap("Who can see my reading")
+        pick("Friends only")
+        // What you chose before stands again, and nothing else was sent for it.
+        button(opens).assertIsOn()
+        until { sent.size == 3 }
+        assertEquals(listOf("saveSetting shelf_visibility only_me", "saveSetting shelf_visibility friends"), sent.drop(1))
+    }
+
+    @Test fun `when that can't be saved it's off again, and says so under it`() {
+        service.settings = AccountSettings()
+        service.before = { if (it.startsWith("save")) throw offline }
+        open()
+        tap(opens)
+        appears("Couldn't save who can open your page. You're offline. Check your connection and try again.")
+        button(opens).assertIsOff()
     }
 
     @Test fun `what couldn't be saved goes back, and says so there`() {

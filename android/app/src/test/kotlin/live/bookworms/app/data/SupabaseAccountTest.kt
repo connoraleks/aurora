@@ -7,6 +7,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -100,8 +101,9 @@ class SupabaseAccountTest {
 
     @Test fun `your settings, or nothing when you never chose any`() = runBlocking {
         val backend = signedIn()
-        service.answer("/rest/v1/user_settings", """[{"theme":"paper","icon_size":"large","default_format":"ebook","shelf_visibility":"only_me","show_reading_now":false}]""")
-        assertEquals(AccountSettings(iconSize = "large", defaultFormat = "ebook", shelfVisibility = "only_me", showReadingNow = false), backend.settings())
+        service.answer("/rest/v1/user_settings", """[{"theme":"paper","icon_size":"large","default_format":"ebook","shelf_visibility":"only_me","show_reading_now":false,"public_page":true}]""")
+        assertEquals(AccountSettings(iconSize = "large", defaultFormat = "ebook", shelfVisibility = "only_me", showReadingNow = false, publicPage = true), backend.settings())
+        assertTrue(one("/rest/v1/user_settings").param("select")!!.endsWith(",public_page"))
         assertEquals("eq.$ME", one("/rest/v1/user_settings").param("user_id"))
         service.answer("/rest/v1/user_settings", "[]")
         assertNull(backend.settings())
@@ -109,7 +111,8 @@ class SupabaseAccountTest {
 
     @Test fun `somebody who never chose has what the website gives them`() {
         assertEquals(Json.decodeFromJsonElement<AccountSettings>(answers("account-defaults").single()), AccountSettings())
-        assertEquals(answers("account-defaults").single(), everything.encodeToJsonElement(AccountSettings.serializer(), AccountSettings()))
+        // Whether anyone can open your page is kept apart on the website.
+        assertEquals(JsonObject(answers("account-defaults").single().jsonObject + ("public_page" to JsonPrimitive(false))), everything.encodeToJsonElement(AccountSettings.serializer(), AccountSettings()))
     }
 
     @Test fun `one choice is saved by itself, so another phone's stay as they are`() = runBlocking {

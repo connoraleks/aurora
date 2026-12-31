@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -28,6 +30,7 @@ import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import live.bookworms.app.data.AccountSettings
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.GlowBook
 import live.bookworms.app.data.ME
@@ -48,6 +51,7 @@ import live.bookworms.app.library.row
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.FeaturedReview
 import live.bookworms.rules.FeaturedShelf
+import live.bookworms.rules.Moment
 import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.NumbersScope
 import live.bookworms.rules.NumbersTeaser
@@ -100,7 +104,7 @@ class YouPageTest : OnPeople() {
         show()
         to("Your bookcase")
         to("Your quotes")
-        for (words in listOf("Theme book", "Featured review", "Library card", "Guestbook", "Change")) nowhere(hasText(words))
+        for (words in listOf("Theme book", "Featured review", "Guestbook", "Change")) nowhere(hasText(words))
     }
 
     private fun trophy(key: String, category: String, earned: String?, pinned: Boolean = false) =
@@ -277,11 +281,35 @@ class YouPageTest : OnPeople() {
         until { service.asked.drop(before).any { it.startsWith("someone sam") } }
     }
 
+    @Test fun `your library card opens from your page`() {
+        show()
+        page.onNode(hasClickAction() and hasText("Library card")).performSemanticsAction(SemanticsActions.OnClick)
+        appears("Side of the card")
+        until { service.asked.any { it.startsWith("picture ${Moment.LibraryCard("sam")}") } }
+        page.onNode(hasClickAction() and hasContentDescription("Close")).performClick()
+        until { !has(says("Show my name")) }
+    }
+
+    @Test fun `the page your card leads to opens to anyone there too`() {
+        service.settings = AccountSettings()
+        show()
+        page.onNode(hasClickAction() and hasText("Library card")).performSemanticsAction(SemanticsActions.OnClick)
+        val switch = hasClickAction() and hasText("Let anyone open my page")
+        until { has(switch) }
+        page.onNode(switch).assertIsOff().performSemanticsAction(SemanticsActions.OnClick)
+        until { service.settings?.publicPage == true }
+        page.onNode(switch).assertIsOn()
+        service.before = { if (it.startsWith("saveSetting")) throw BackendError(null, "offline", "") }
+        page.onNode(switch).performSemanticsAction(SemanticsActions.OnClick)
+        appears("Couldn't save who can open your page.")
+        page.onNode(switch).assertIsOn()
+    }
+
     @Test fun `none of it is on somebody else's page`() {
         service.anaShows { it }
         places.open(PersonKey("ana_reads"))
         show("@ana_reads")
-        for (words in listOf("Customize", "Change", "Pick your Top 8", "Add favorites", "Your eight all-time")) nowhere(says(words))
+        for (words in listOf("Customize", "Library card", "Change", "Pick your Top 8", "Add favorites", "Your eight all-time")) nowhere(says(words))
     }
 
     @Test fun `a shelf you picked with nothing on it says how to fill it`() {

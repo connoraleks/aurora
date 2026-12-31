@@ -15,5 +15,7 @@
   {"in":["stack",""],"out":"book-stack.png"},
   {"in":["top_shelf",""],"out":"top-shelf.png"},
   {"in":["reading_match",""],"out":"reading-match.png"},
-  {"in":["portrait",""],"out":"reader-portrait.png"}
+  {"in":["portrait",""],"out":"reader-portrait.png"},
+  {"in":["library_card",""],"out":"library-card.png"},
+  {"in":["checkout_card",""],"out":"checkout-card.png"}
 ]}

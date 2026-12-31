@@ -1,8 +1,9 @@
+import { CHECKOUT_CARD } from "./checkout-card";
 import { defaultWrapMonth, defaultWrapPicks, canToggleWrapStat, toggleWrapStat, WRAP_STATS, WRAP_STATS_MAX, type WrapStat } from "./month-wrap";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_THEMES } from "./quote-card";
 import { READING_PICTURES, readingPicturesFor, type ReadingPicture } from "./reading-pictures";
 import { shareCardFileName } from "./share-card-files";
-import type { ShareCardKind } from "./share-card";
+import { PROFILE_LINK_LABEL, PROFILE_LINK_PROMPT, libraryCardLinkPath, libraryCardNote, type ShareCardKind } from "./share-card";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import type { DayActivity } from "./stats";
 import { YEAR_COLOR, yearColorTitle, yearColorYears } from "./year-color";
@@ -67,9 +68,19 @@ export const PICTURE_CASES: Record<string, SharedCases> = {
       ["top_shelf", ""],
       ["reading_match", ""],
       ["portrait", ""],
+      ["library_card", ""],
+      ["checkout_card", ""],
     ] satisfies [ShareCardKind, string | number][],
     ([kind, name]) => shareCardFileName(kind, name),
   ),
+  "library-card-words": ask("src/domain/share-card.ts", (["front", "back"] as const).flatMap((side) => [true, false].map((named) => ({ side, named }))), ({ side, named }) => ({
+    sides: CHECKOUT_CARD.sides,
+    side: CHECKOUT_CARD[side],
+    note: side === "front" ? libraryCardNote(named) : named ? CHECKOUT_CARD.note : CHECKOUT_CARD.noteNameless,
+    link: `https://bookworms.live${libraryCardLinkPath("sam", named)}`,
+    prompt: PROFILE_LINK_PROMPT,
+    only: PROFILE_LINK_LABEL,
+  })),
   "wrap-first-month": ask(
     "src/domain/month-wrap.ts",
     [

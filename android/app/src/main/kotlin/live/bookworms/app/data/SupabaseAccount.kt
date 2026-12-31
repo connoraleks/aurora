@@ -45,7 +45,7 @@ internal class SupabaseAccount(private val door: SupabaseDoor, private val websi
     }
 
     override suspend fun settings(): AccountSettings? = door.signedIn { me ->
-        door.rows(client.from("user_settings").select(Columns.raw(Reads.SETTINGS_COLUMNS)) { filter { eq("user_id", me) } }.data)
+        door.rows(client.from("user_settings").select(Columns.raw("${Reads.SETTINGS_COLUMNS},public_page")) { filter { eq("user_id", me) } }.data)
             .firstOrNull()?.let { json.decodeFromJsonElement<AccountSettings>(it) }
     }
 
