@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.app.theme.ThemeModel
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.FeaturedReview
 import live.bookworms.rules.FeaturedShelf
@@ -49,6 +51,9 @@ import live.bookworms.rules.GroupBy
 import live.bookworms.rules.PagePanels
 import live.bookworms.rules.PageStatus
 import live.bookworms.rules.Panel
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.Prompt
 import live.bookworms.rules.PromptAnswer
@@ -133,6 +138,18 @@ class YourPagePictures {
     @Test fun `the status line`() {
         picked()
         step("status", PageStep.Status, hasText("/80", substring = true))
+    }
+
+    @Test fun `a first bookplate`() = step("bookplate-new", PageStep.Bookplate, hasText("Make a bookplate"))
+
+    @Test fun `your bookplate`() {
+        service.bookplate = Bookplate(PlateFrame.Seal, PlateInk.Navy, PlateMotif.Cat, "SR")
+        step("bookplate", PageStep.Bookplate, hasText("Shape"))
+    }
+
+    @Test fun `your bookplate, further down`() {
+        service.bookplate = Bookplate(PlateFrame.Plate, PlateInk.Oxblood, null, "SR")
+        step("bookplate-initials", PageStep.Bookplate, hasText("Initials")) { onNode(hasText("Remove bookplate")).performScrollTo() }
     }
 
     @Test fun `the Top 8`() {

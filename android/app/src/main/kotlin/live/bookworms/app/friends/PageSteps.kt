@@ -31,6 +31,7 @@ import live.bookworms.rules.Screen
 @Composable
 internal fun PageSteps(step: PageStep, parts: PageParts, close: () -> Unit) = when (step) {
     PageStep.Status -> StatusStep(parts, close)
+    PageStep.Bookplate -> BookplateStep(parts, close)
     PageStep.Theme -> ThemeSheet(parts.dress, parts.shelf, parts.looks, parts.notes, close = close)
     PageStep.Look -> BookcaseLook(parts.looks, parts.notes, close)
     PageStep.Questions -> QuestionsStep(parts, close)
@@ -43,6 +44,7 @@ internal fun PageSteps(step: PageStep, parts: PageParts, close: () -> Unit) = wh
 /** [on] with what this step holds of [draft], and nothing else of it. */
 private fun PageStep.taking(draft: MyPage, on: MyPage): MyPage = when (this) {
     PageStep.Status -> on.copy(status = draft.status, pinned = draft.pinned)
+    PageStep.Bookplate -> on.copy(bookplate = draft.bookplate)
     PageStep.Top -> on.copy(top = draft.top)
     PageStep.Favorites -> on.copy(favorites = draft.favorites, genres = draft.genres)
     PageStep.Questions -> on.copy(answers = draft.answers)
@@ -67,11 +69,13 @@ internal class Changing(private val draft: () -> MyPage, /** What your account h
 
 /**
  * The sheet of one step. It's there to change once your page is loaded, and its own part of it is saved by
- * itself. [finish] puts in what's still in a field. While something [waits] to be put in, nothing is saved.
+ * itself, by [send]. [finish] puts in what's still in a field. While something [waits] to be put in, nothing is
+ * saved, and neither is what's [unfit]. [more]: there's something to save besides what you change.
  */
 @Composable
 internal fun StepSheet(
-    step: PageStep, your: YourPage, notes: Notes, close: () -> Unit, scroll: ScrollState = rememberScrollState(), waits: Boolean = false, finish: (MyPage) -> MyPage = { it }, content: @Composable ColumnScope.(Changing) -> Unit,
+    step: PageStep, your: YourPage, notes: Notes, close: () -> Unit, scroll: ScrollState = rememberScrollState(), waits: Boolean = false, finish: (MyPage) -> MyPage = { it },
+    unfit: (MyPage) -> Boolean = { false }, more: Boolean = false, send: suspend ((MyPage) -> MyPage) -> Outcome = your::save, content: @Composable ColumnScope.(Changing) -> Unit,
 ) {
     CountSheet(Screen.CustomizePage)
     val known by your.page.collectAsStateWithLifecycle()
@@ -89,9 +93,10 @@ internal fun StepSheet(
     }
     val here = draft
     val saved = known ?: here?.had
-    val unsaved = here != null && saved != null && step.taking(finish(here.now), saved).tidied() != saved.tidied()
+    val unsaved = here != null && saved != null && (more || step.taking(finish(here.now), saved).tidied() != saved.tidied())
+    val fits = here != null && !unfit(here.now)
     fun save() {
-        if (here != null && !waits) saving.run { finish(here.now).let { mine -> your.save { step.taking(mine, it) } } }
+        if (here != null && !waits && fits) saving.run { finish(here.now).let { mine -> send { step.taking(mine, it) } } }
     }
     AppSheet(
         step.title,
@@ -99,7 +104,7 @@ internal fun StepSheet(
             saving.left(notes::show)
             close()
         },
-        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, enabled = unsaved && !waits, run = ::save), save = ::save, scroll = scroll,
+        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, enabled = unsaved && !waits && fits, run = ::save), save = ::save.takeIf { fits }, scroll = scroll,
     ) {
         if (here == null || saved == null) {
             if (failed) NoPage { tries++ } else WhenSlow { Waiting("Loading your page") }

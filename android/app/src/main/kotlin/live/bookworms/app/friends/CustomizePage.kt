@@ -44,7 +44,7 @@ import live.bookworms.rules.TopBooks
 
 /** What there is to change on your page, in the order Customize your page has it. */
 enum class PageStep(val title: String) {
-    Status("Status line"), Theme("Theme"), Look("Bookcase look"), Top("Top 8"), Favorites("Favorites"), Questions("Questions"), Featured("Featured"), Arrange("Arrange your page")
+    Status("Status line"), Bookplate("Bookplate"), Theme("Theme"), Look("Bookcase look"), Top("Top 8"), Favorites("Favorites"), Questions("Questions"), Featured("Featured"), Arrange("Arrange your page")
 }
 
 /** Whose they are: all that's yours and can stand on your page. */
@@ -109,6 +109,7 @@ private fun values(page: MyPage, parts: PageParts): Map<PageStep, String?> {
             !page.pinned && StatusLine.stopped(page.statusAt, parts.now(), ZoneId.systemDefault()) != null -> "Not showing anymore"
             else -> page.status
         },
+        PageStep.Bookplate to if (page.bookplate == null) NONE else "On",
         PageStep.Theme to worn?.let { listOfNotNull(ThemeChoices.name((it.look ?: shown.look).theme, it.theme), it.book?.title).joinToString(", ") },
         PageStep.Look to look.words,
         PageStep.Top to if (page.top.isEmpty()) NONE else "${page.top.size} of ${TopBooks.MOST}",

@@ -69,9 +69,9 @@ fun Part(name: String, about: String? = null, modifier: Modifier = Modifier, cho
     if (about != null) Hint(about)
 }
 
-/** One of a few drawn choices, with its name under it, and what there is to say [about] it. The picked one has the heavier outline. */
+/** One of a few drawn choices, with its name under it when it's [named] there, and what there is to say [about] it. The picked one has the heavier outline. */
 @Composable
-fun OutlinedChoice(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, about: String? = null, drawing: @Composable () -> Unit) {
+fun OutlinedChoice(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, about: String? = null, named: Boolean = true, drawing: @Composable () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
@@ -81,12 +81,17 @@ fun OutlinedChoice(label: String, picked: Boolean, onClick: () -> Unit, modifier
             .border(if (picked) 2.dp else 1.dp, if (picked) colors.ink else colors.fieldEdge, shape)
             .then(if (focused) Modifier.border(3.dp, colors.focus, shape) else Modifier)
             .clickable(touches, ripple(color = colors.ink), enabled, role = Role.Button, onClick = onClick)
-            .semantics { selected = picked }
+            .semantics {
+                selected = picked
+                if (!named) contentDescription = label
+            }
             .defaultMinSize(48.dp, 48.dp)
-            .padding(start = Inside, end = Inside, top = 10.dp, bottom = 8.dp),
+            .then(if (named) Modifier.padding(start = Inside, end = Inside, top = 10.dp, bottom = 8.dp) else Modifier.padding(4.dp)),
+        verticalArrangement = if (named) Arrangement.Top else Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.clearAndSetSemantics {}) { drawing() }
+        if (!named) return@Column
         // Names alone stand at the foot of a row, and those with more to say start beside each other.
         Spacer(if (about == null) Modifier.weight(1f).heightIn(min = 6.dp) else Modifier.height(6.dp))
         Text(label, color = if (picked || about != null) colors.ink else colors.inkMuted, textAlign = TextAlign.Center, style = if (about == null) Theme.footnote else Theme.callout.copy(fontWeight = FontWeight.Medium))
