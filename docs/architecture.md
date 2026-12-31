@@ -143,7 +143,12 @@ lists that and says how far it is. The design is
   answer that was asked for later says it itself. An answer to a review is on the page only once the database has it.
   What waits for you (a spoiler shield, a book you read together) is left out by the database or covered in
   `ReviewWords`, the one place that draws somebody's review.
+- **Your people on a book's page** (`BookReaders`, `PeopleRows`): who has it, what they said and how many days it took
+  them are three questions and one answer, asked again when something you did could change them.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
+- **A link to bookworms.live** comes in through `AppModel.follow`, which waits until you're signed in and set up. `WebLink`
+  (rules) says which addresses have a page here; the manifest claims only those, and anything else goes on to the browser.
+  Which phones open them without asking is up to `/.well-known/assetlinks.json` (`docs/sign-in.md`).
 
 ## Data model (phase 1 social core)
 

@@ -13,7 +13,8 @@ import org.junit.runner.RunWith
 
 /**
  * One asks, the other accepts, sees what they read, cheers it, answers, and later blocks them, and a
- * stranger's page keeps what's theirs. And a friend who reads now, and cheers you on, stands on Home.
+ * stranger's page keeps what's theirs. A friend who reads now, and cheers you on, stands on Home. And a
+ * link to somebody, or to a book, opens in the app.
  */
 @RunWith(AndroidJUnit4::class)
 class FriendsPathTest : PhoneTest() {
@@ -115,6 +116,20 @@ class FriendsPathTest : PhoneTest() {
         phone.tap(By.desc("Clear cheers"))
         phone.doesNotSee(cheer)
         phone.until("the cheers weren't put away") { JSONArray(asks("GET", "rest/v1/user_settings?select=cheers_cleared_at&cheers_cleared_at=not.is.null", reader = asked)).length() == 1 }
+    }
+
+    @Test fun aLinkOpensInTheApp() {
+        // It waits until somebody is signed in.
+        phone.follow("people/${JSONArray(asks("GET", "rest/v1/profiles?select=username&id=eq.${stranger.id}", reader = stranger)).getJSONObject(0).getString("username")}")
+        signIn(asked)
+        phone.reaches(By.text(STRANGER))
+        phone.reaches(By.descContains(THEIR_BOOK))
+
+        phone.follow("books/${copy(stranger, THEIR_BOOK).getString("book_id")}")
+        phone.reaches(By.text("With your people"))
+        phone.reaches(By.text("$STRANGER is 30% through"))
+        phone.tap("Finish times")
+        phone.reaches(By.textStartsWith("Perpetua is on day"))
     }
 
     /** From outside, with their own sign-in. */
