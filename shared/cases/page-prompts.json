@@ -1,0 +1,3 @@
+{"from": "src/domain/profile-showcase.ts", "cases": [
+  {"in":"prompts","out":[{"key":"comfort_read","label":"My comfort read"},{"key":"gift","label":"The book I give everyone"},{"key":"changed_me","label":"A book that changed my mind"},{"key":"hot_take","label":"My bookish hot take"},{"key":"underrated","label":"Most underrated book"},{"key":"reread","label":"I could reread forever"},{"key":"cried","label":"Last book that made me cry"},{"key":"up_late","label":"Kept me up past midnight"},{"key":"character","label":"A character I'd befriend"},{"key":"where","label":"Where I read best"},{"key":"snack","label":"My reading snack"},{"key":"next","label":"Next on my list"}]}
+]}
