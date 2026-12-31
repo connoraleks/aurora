@@ -96,7 +96,7 @@ internal fun StackLine(stack: StackView, picked: ToggleableState?, modifier: Mod
         }
         when {
             picked != null -> PickMark(picked)
-            stack.own != null -> MoreButton("Options for the stack ${stack.name}") { choices(stack.own!!) }
+            hold != null -> MoreButton("Options for the stack ${stack.name}") { choices(stack.own!!) }
             else -> Chevron()
         }
     }

@@ -1,0 +1,42 @@
+package live.bookworms.app.friends
+
+import live.bookworms.app.data.TheirReading
+import live.bookworms.app.library.Asked
+import live.bookworms.app.library.Layout
+import live.bookworms.app.library.Layouter
+import live.bookworms.app.library.LibraryView
+import live.bookworms.app.library.shelfBooks
+import live.bookworms.app.library.withKeepsakes
+import live.bookworms.rules.BookKind
+import live.bookworms.rules.Bookcase
+import live.bookworms.rules.ShelfOrder
+
+/** How you look at somebody's bookcase. The rest of how it stands is theirs to choose. */
+data class TheirLook(
+    val layout: Layout = Layout.Covers,
+    /** Their books or their comics alone. */
+    val kind: BookKind? = null,
+    /** The shelf of theirs that's open, and how its books stand. */
+    val shelf: String? = null,
+    val order: ShelfOrder = ShelfOrder.Recent,
+    val folded: List<String> = emptyList(),
+)
+
+/** Lays somebody's books out as your own Library is, but as they arranged them. */
+internal class TheirBooks {
+    private val layouter = Layouter()
+
+    /** Its counts are of the [TheirLook.kind] that shows. */
+    fun view(reading: TheirReading, look: TheirLook): LibraryView {
+        val bookcase = reading.bookcase.arranged
+        val asked = Asked(
+            kind = look.kind, arrangement = bookcase.arrangement, layout = look.layout, folded = look.folded, shelves = reading.shelves, shelf = look.shelf, shelfOrder = look.order,
+            stacks = reading.stacks, pinned = bookcase.pinned,
+        )
+        val view = layouter.view(asked, reading.books).withKeepsakes(reading.bookcase.look)
+        val kind = look.kind ?: return view
+        val these = Bookcase.matches(reading.books.shelfBooks(), "", null, kind).mapTo(HashSet()) { it.id }
+        val on = reading.shelves.associate { shelf -> shelf.id to shelf.books.count(these::contains) }
+        return view.copy(books = these.size, shelves = view.shelves.map { it.copy(books = on.getValue(it.id)) })
+    }
+}
