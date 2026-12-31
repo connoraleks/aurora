@@ -46,11 +46,14 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.LocalPageRoom
+import live.bookworms.app.usage.Counted
+import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -88,6 +91,7 @@ class SearchScreenTest {
     private val opened = mutableListOf<Any>()
     private val toTop = mutableIntStateOf(0)
     private val ready = mutableStateOf<String?>(null)
+    private val counted = Counted(Screen.Search)
 
     private fun show(put: (@Composable () -> Unit) -> Unit = page::setContent) {
         val copies = copiesHere()
@@ -97,7 +101,7 @@ class SearchScreenTest {
         val model = SearchModel(service, copies, ME)
         put {
             BookWormsTheme {
-                CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp())) {
+                CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp()), LocalCounts provides counted) {
                     SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add), toTop.intValue, ready.value) { ready.value = null }
                 }
             }
@@ -452,5 +456,36 @@ class SearchScreenTest {
         ready.value = "saga"
         page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("Saga Land")).fetchSemanticsNodes().isNotEmpty() }
         box.assert(hasText("saga")).assertIsNotFocused()
+    }
+
+    // Counting
+
+    private fun passes(ms: Long) {
+        page.mainClock.advanceTimeBy(ms)
+        page.waitForIdle()
+    }
+
+    @Test fun `a search the catalog has no book for counts once, and never its words`() {
+        show()
+        type("zzzz", waitFor = "Nothing matches “zzzz”. Try fewer words, or add a book by hand.")
+        passes(2_500)
+        assertEquals(listOf("Search.noResults · book"), counted.signals)
+        scope("Comics")
+        passes(4_000)
+        assertEquals(listOf("Search.noResults · book", "Search.noResults · comic"), counted.signals)
+        scope("Books")
+        passes(4_000)
+        assertEquals(2, counted.signals.size)
+    }
+
+    @Test fun `one that found something doesn't, nor one that failed`() {
+        show()
+        type("saga", waitFor = "Saga Land")
+        passes(4_000)
+        service.before = { throw BackendError(503, "", "") }
+        box.performTextInput("x")
+        appears("Book search isn't responding. Try again in a moment.")
+        passes(4_000)
+        assertEquals(emptyList<String>(), counted.signals)
     }
 }

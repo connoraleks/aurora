@@ -36,18 +36,33 @@ import live.bookworms.app.news.NewVersion
 import live.bookworms.app.news.UpdateRow
 import live.bookworms.app.shell.AcknowledgementsKey
 import live.bookworms.app.shell.CreditsKey
+import live.bookworms.app.usage.CountSheet
+import live.bookworms.rules.Screen
 
-/** Telling us what's wrong or missing. */
+/** Telling us what's wrong or missing, and whether the app may. [shares] is null until it's known. */
 @Composable
-internal fun HelpCard(model: AccountModel) {
+internal fun HelpCard(model: AccountModel, shares: Boolean?, wrong: String?, share: (Boolean) -> Unit) {
     var writes by rememberSaveable { mutableStateOf(false) }
-    SettingsCard("Help improve Book Worms", { ActionRow(null, "Send feedback") { writes = true } })
+    SettingsCard(
+        "Help improve Book Worms",
+        { ActionRow(null, "Send feedback") { writes = true } },
+        shares?.let {
+            {
+                SettingSwitch(
+                    "Share anonymous usage stats and crash reports",
+                    "Counts like “someone opened Library” help us see what's hard to use, and crash reports help us fix what breaks. Never your name, books, clubs or anything you type. This switch covers the website and the app.",
+                    it, wrong, share,
+                )
+            }
+        },
+    )
     if (writes) FeedbackSheet(model) { writes = false }
 }
 
 /** A note straight to the people who make Book Worms (FeedbackView on the iPhone). */
 @Composable
 private fun FeedbackSheet(model: AccountModel, close: () -> Unit) {
+    CountSheet(Screen.SendFeedback)
     val words = rememberTextFieldState()
     val saving = rememberSaving("feedback")
     val done = saving.done(false)

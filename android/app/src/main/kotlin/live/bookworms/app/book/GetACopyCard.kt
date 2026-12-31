@@ -54,7 +54,9 @@ import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.openLink
 import live.bookworms.app.discover.SmallPrint
 import live.bookworms.app.library.Note
+import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.GetACopy
+import live.bookworms.rules.Signal
 
 /**
  * Whether links to shops show. Google Play's rules on links to where digital books are sold don't
@@ -163,7 +165,11 @@ private fun CopyNote(note: GetACopy.Note) = Row(
 private fun CopyRow(link: GetACopy.Link, say: (String) -> Unit) {
     val context = LocalContext.current
     val large = Theme.largeText
-    val open = { if (!context.openLink(link.url)) say(NO_BROWSER) }
+    val counts = LocalCounts.current
+    val open = {
+        counts.count(Signal.storeOpened(link.id))
+        if (!context.openLink(link.url)) say(NO_BROWSER)
+    }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Open its app or your browser", onClick = open)
             .semantics(mergeDescendants = true) { contentDescription = "${link.name}. ${link.detail}. ${link.tagLabel}." }.heightIn(min = 48.dp).padding(vertical = 8.dp),

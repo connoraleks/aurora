@@ -1,6 +1,7 @@
 /**
- * Anonymous usage stats (TelemetryDeck), web + iPhone. The iPhone app mirrors this in
- * ios/Aurora/Services/UsageStats.swift: same event names, same screen names, same salt.
+ * Anonymous usage stats (TelemetryDeck), web + iPhone + Android. The iPhone app mirrors this in
+ * ios/Aurora/Services/UsageStats.swift and the Android app in android/rules/…/Usage.kt: same
+ * event names, same screen names, same salt.
  *
  * What's sent: an event name, a screen name, the platform and app version, and a one-way hash
  * of the account id (so "how many people" works without knowing who). Never names, emails,
@@ -61,7 +62,7 @@ export const USAGE_EVENTS = [
 ] as const;
 export type UsageEvent = (typeof USAGE_EVENTS)[number];
 
-/** Every screen name, for the website and the iPhone app alike. Add new screens here first. */
+/** Every screen name, for the website and both apps alike. Add new screens here first. */
 export const SCREENS = [
   "Landing",
   "Sign in",
@@ -209,7 +210,10 @@ export const USAGE_PROPERTIES: { [E in UsageEvent]: { [K in keyof UsagePayloads[
 // Details sent with every signal
 // ---------------------------------------------------------------------------
 
-export const CHANNELS = ["web", "app store", "testflight"] as const;
+export const PLATFORMS = ["web", "ios", "android"] as const;
+export const CHANNELS = ["web", "app store", "testflight", "google play"] as const;
+/** Where each platform's copies come from. The iPhone app tells TestFlight's apart itself. */
+const CHANNEL_OF = { web: "web", ios: "app store", android: "google play" } as const satisfies Record<(typeof PLATFORMS)[number], (typeof CHANNELS)[number]>;
 export const LAYOUTS = ["phone", "folded", "unfolded", "tablet", "desktop"] as const;
 export const USAGE_THEMES = ["night", "paper", "system"] as const;
 export const ACCOUNT_AGES = ["first day", "first week", "first month", "older"] as const;
@@ -304,7 +308,7 @@ export function buildSignal<E extends UsageEvent>(input: {
   clientUser: string;
   sessionID?: string;
   type: E;
-  platform: "web" | "ios";
+  platform: (typeof PLATFORMS)[number];
   appVersion?: string;
   context?: UsageContext;
   testMode: boolean;
@@ -318,7 +322,7 @@ export function buildSignal<E extends UsageEvent>(input: {
     isTestMode: input.testMode,
     payload: {
       "BookWorms.platform": input.platform,
-      "BookWorms.channel": input.platform === "web" ? "web" : "app store",
+      "BookWorms.channel": CHANNEL_OF[input.platform],
       ...(input.appVersion ? { "TelemetryDeck.AppInfo.version": input.appVersion } : {}),
       ...(input.context?.layout ? { "BookWorms.layout": input.context.layout } : {}),
       ...(input.context?.theme ? { "BookWorms.theme": input.context.theme } : {}),

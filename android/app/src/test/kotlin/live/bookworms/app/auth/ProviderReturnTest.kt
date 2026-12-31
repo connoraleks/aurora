@@ -18,6 +18,7 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.PretendService
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.SupabaseBackend
+import live.bookworms.rules.Screen
 import live.bookworms.rules.SignInWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -62,6 +63,7 @@ class ProviderReturnTest {
 
     private fun toTheBrowser(scenario: ActivityScenario<MainActivity>) {
         appears("Continue with Google")
+        assertEquals("What goes wrong here is known to have been here", Screen.SignIn, app.usage.screen)
         page.onNode(hasClickAction() and hasText("Continue with Google")).performClick()
         var opened: Intent? = null
         waitFor { scenario.onActivity { opened = opened ?: shadowOf(it).nextStartedActivity }; opened != null }
@@ -78,6 +80,7 @@ class ProviderReturnTest {
             scenario.onActivity { it.onNewIntent(link("code=abc")) }
             waitFor { app.backend.session.value is Session.SignedIn }
             assertTrue("abc" in app.service.asked("grant_type=pkce").single().body)
+            waitFor { app.usage.screen == Screen.Home }
         }
     }
 

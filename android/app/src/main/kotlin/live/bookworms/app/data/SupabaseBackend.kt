@@ -29,6 +29,7 @@ import io.ktor.http.HttpHeaders
 import java.io.File
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaInstant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,7 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
     /**
      * [folder] holds the sealed sign-in. [open] shows an address in the browser. [languages] are the
      * phone's, best first, as a browser would send them. [followsTheApp] stops renewing the sign-in
-     * while the app is in the background.
+     * while the app is in the background. [fault] hears of what's broken (SupabaseDoor).
      */
     constructor(
         url: String,
@@ -80,7 +81,8 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
         open: (String) -> Unit,
         languages: () -> String = ::phoneLanguages,
         followsTheApp: Boolean = true,
-    ) : this(SupabaseDoor(url, key, folder, keys, engine, followsTheApp), engine, url, key, open, languages)
+        fault: (type: String, code: String) -> Unit = { _, _ -> },
+    ) : this(SupabaseDoor(url, key, folder, keys, engine, followsTheApp, fault), engine, url, key, open, languages)
 
     private constructor(door: SupabaseDoor, engine: HttpClientEngine, url: String, key: String, open: (String) -> Unit, languages: () -> String) :
         this(door, Website(door, engine, languages), url, key, open)
@@ -108,7 +110,7 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
 
     private fun UserSession.shown(): Session {
         val user = user ?: return Session.SignedOut()
-        return Session.SignedIn(user.id, user.email, user.userMetadata?.get("has_password")?.jsonPrimitive?.booleanOrNull == true)
+        return Session.SignedIn(user.id, user.email, user.userMetadata?.get("has_password")?.jsonPrimitive?.booleanOrNull == true, user.createdAt?.toJavaInstant())
     }
 
     // Signing in

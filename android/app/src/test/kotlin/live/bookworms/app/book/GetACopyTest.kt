@@ -5,6 +5,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,7 +22,10 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Note
 import live.bookworms.app.library.row
+import live.bookworms.app.usage.Counted
+import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.GetACopy
+import live.bookworms.rules.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,9 +51,12 @@ class GetACopyTest {
         foldPurchases = true,
     )
     private val problems = mutableListOf<String>()
+    private val counted = Counted(Screen.Book)
 
     private fun put(card: GetACopy, short: Boolean = true) = page.setContent {
-        BookWormsTheme { Column(Modifier.verticalScroll(rememberScrollState())) { if (short) GetACopyCard(card, problems::add) else GetACopyRow(card, problems::add) } }
+        CompositionLocalProvider(LocalCounts provides counted) {
+            BookWormsTheme { Column(Modifier.verticalScroll(rememberScrollState())) { if (short) GetACopyCard(card, problems::add) else GetACopyRow(card, problems::add) } }
+        }
     }
     private fun named(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
@@ -63,6 +70,7 @@ class GetACopyTest {
         page.onNodeWithText("Kobo").assertDoesNotExist()
         named("Libby. Searches OverDrive's site. Library card.").performScrollTo().performClick()
         assertEquals("https://libby.example/q", shadowOf(page.activity).nextStartedActivity.dataString)
+        assertEquals(listOf("Store.opened · libby"), counted.signals)
         assertEquals(emptyList<String>(), problems)
         page.everyTargetIsBigEnough()
     }

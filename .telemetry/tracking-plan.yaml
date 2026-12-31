@@ -6,7 +6,7 @@ meta:
   owner: "Connor"
   status: implemented   # approved by Connor 2026-12-15 ("Build the full plan"); built in the same pull request
   destinations: [telemetrydeck]
-  platforms: [web, ios]
+  platforms: [web, ios, android]
   naming: "Object.action (UpperCamel object, lowercase past-tense action); properties Object.attribute; shared context BookWorms.attribute. Unchanged from today: it matches TelemetryDeck's own naming guide and there is no data worth migrating."
   pii_policy: none
   internal_user_policy: >
@@ -23,7 +23,7 @@ meta:
     - Every property value comes from a fixed list written in code. No free text, no raw numbers.
     - Nothing is sent while signed out, or when the reader has switched usage stats off.
     - If the database already records it exactly (votes, RSVPs, reviews, imports, quotes, Discover answers), it gets no signal.
-    - One name list for both platforms; a test fails when the website and the iPhone app drift apart.
+    - One name list for all platforms; tests fail when the website and either app drift apart.
 
 questions:
   - id: Q1
@@ -66,11 +66,11 @@ groups: []   # No group hierarchy: user-level tracking only (clubs are social gr
 context:   # sent on every signal, both platforms unless noted
   - name: BookWorms.platform
     type: string
-    enum: [web, ios]
+    enum: [web, ios, android]
     required: true
   - name: BookWorms.channel
     type: string
-    enum: [web, app store, testflight]
+    enum: [web, app store, testflight, google play]
     required: true
   - name: TelemetryDeck.AppInfo.version
     type: string
@@ -79,12 +79,12 @@ context:   # sent on every signal, both platforms unless noted
   - name: TelemetryDeck.AppInfo.buildNumber
     type: string
     required: false
-    notes: "iPhone only"
+    notes: "the apps only"
   - name: BookWorms.layout
     type: string
     enum: [phone, folded, unfolded, tablet, desktop]
     required: false
-    notes: "web: from window width, on signals the browser sends (not on ones sent from the server, which can't see the window); iPhone: from size class and fold state"
+    notes: "web: from window width, on signals the browser sends (not on ones sent from the server, which can't see the window); iPhone: from size class and fold state; Android: from the window and whether the phone has a hinge (a foldable is unfolded or phone: its cover can't be told from a small phone)"
   - name: BookWorms.theme
     type: string
     enum: [night, paper, system]
@@ -98,26 +98,26 @@ context:   # sent on every signal, both platforms unless noted
   - name: TelemetryDeck.Device.modelName
     type: string
     required: false
-    notes: "iPhone only"
+    notes: "the apps only"
   - name: TelemetryDeck.Device.systemVersion
     type: string
     required: false
-    notes: "iPhone only (sent today)"
+    notes: "the apps only"
   - name: TelemetryDeck.Accessibility.preferredContentSizeCategory
     type: string
     required: false
-    notes: "iPhone only"
+    notes: "the apps only"
 
 events:
   # -- Lifecycle --
   - name: Screen.viewed
     category: navigation
-    description: "A reader opened a screen, counted once per screen per day (iPhone: remembered on the phone; website: remembered in memory only, so once per visit)"
-    platforms: [web, ios]
+    description: "A reader opened a screen, counted once per screen per day (the apps: remembered on the phone; website: remembered in memory only, so once per visit)"
+    platforms: [web, ios, android]
     properties:
       - name: Screen.name
         type: string
-        enum: "the shared SCREENS list (one list, both platforms)"
+        enum: "the shared SCREENS list (one list, all platforms)"
         required: true
     expected_frequency: medium
     answers: [Q1, Q2, Q5]
@@ -125,7 +125,7 @@ events:
   - name: Onboarding.finished
     category: lifecycle
     description: "A new reader saved their name and username"
-    platforms: [web, ios]
+    platforms: [web, ios, android]
     properties: []
     expected_frequency: low
     answers: [Q1]
@@ -134,7 +134,7 @@ events:
   - name: Book.added
     category: core_value
     description: "A book or comic entered the reader's library for the first time (imports excluded)"
-    platforms: [web, ios]
+    platforms: [web, ios, android]
     properties:
       - name: Book.status
         type: string
@@ -154,7 +154,7 @@ events:
   - name: Progress.logged
     category: core_value
     description: "A reader logged progress by hand (the reader saving its own place is not counted)"
-    platforms: [web, ios]
+    platforms: [web, ios, android]
     properties:
       - name: Progress.format
         type: string
@@ -190,7 +190,7 @@ events:
   - name: Club.joined
     category: collaboration
     description: "A reader became a member of a club, including by starting one"
-    platforms: [web, ios]
+    platforms: [web, ios, android]
     properties:
       - name: Club.via
         type: string
@@ -202,7 +202,7 @@ events:
   - name: Discussion.posted
     category: collaboration
     description: "A reader posted in a club book's discussion"
-    platforms: [web, ios]
+    platforms: [web, ios, android]
     properties:
       - name: Discussion.kind
         type: string
@@ -214,7 +214,7 @@ events:
   - name: Friend.requested
     category: collaboration
     description: "A reader sent a friend request"
-    platforms: [web, ios]
+    platforms: [web, ios, android]
     properties: []
     expected_frequency: low
     answers: [Q1, Q4]
@@ -223,7 +223,7 @@ events:
   - name: Store.opened
     category: navigation
     description: "A reader followed a Get a copy link out of the app"
-    platforms: [web, ios]
+    platforms: [web, ios, android]
     properties:
       - name: Store.name
         type: string
@@ -235,7 +235,7 @@ events:
   - name: Search.noResults
     category: friction
     description: "A book or comic search settled with nothing found (once per search screen visit; the words are never sent)"
-    platforms: [web, ios]
+    platforms: [web, ios, android]
     properties:
       - name: Search.kind
         type: string
@@ -247,7 +247,7 @@ events:
   - name: Error.shown
     category: friction
     description: "The app showed the reader an error message (the message text is never sent)"
-    platforms: [web, ios]
+    platforms: [web, ios, android]
     properties:
       - name: Screen.name
         type: string
@@ -259,7 +259,7 @@ events:
   - name: Feedback.sent
     category: friction
     description: "A reader sent feedback from Settings"
-    platforms: [web, ios]
+    platforms: [web, ios, android]
     properties: []
     expected_frequency: low
     answers: [Q6]

@@ -124,6 +124,12 @@ lists that and says how far it is. The design is
   `/api/v1/app-version`). An entry reaches Android once every feature it names is there
   (`src/domain/whats-new-android.ts`). What this phone was told is kept in `ThisPhone`, apart from what
   is yours, so signing out doesn't bring it back. What's new waits for a quiet second (`NewsTeller`).
+- **Usage stats and crash reports** (`usage`): what may be in one is decided in the rules (`Usage.kt`,
+  `CrashReport.kt`), out of fixed lists, so nothing typed can get in. Screens and models only know
+  `Counts`. `UsageStats` waits for what the account's switch says and keeps nothing on the phone but who
+  was counted and which screens today. `CrashReports` writes a report to a file and sends it, a crash the
+  next time the app opens; Android's own record tells it when the app stopped answering. Neither uses a
+  library. The switch stops both at once, also when it can't be saved yet.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 
 ## Data model (phase 1 social core)

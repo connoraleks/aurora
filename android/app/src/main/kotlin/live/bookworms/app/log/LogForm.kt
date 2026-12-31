@@ -104,6 +104,10 @@ class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: 
     var pictureNote by mutableStateOf<String?>(null)
         private set
 
+    /** One filled fields in. */
+    var pictured = false
+        private set
+
     /** What a screenshot of the player says goes in the fields, for you to check. */
     fun fill(picture: PictureText) {
         val fill = when (picture) {
@@ -112,6 +116,7 @@ class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: 
             is PictureText.Words -> PlayerFill.of(PlayerText.read(picture.text, chapters), length.text.toString(), lists.audioSeconds)
         }
         pictureNote = fill.note
+        if (fill.mode != null) pictured = true
         fill.mode?.let(::pick)
         fill.time?.let(time::setTextAndPlaceCursorAtEnd)
         fill.length?.let(length::setTextAndPlaceCursorAtEnd)
@@ -223,6 +228,7 @@ class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: 
                     add(form.chapterIndex?.toString())
                     add(form.chapterTimeIsLeft.toString())
                     add(form.pictureNote)
+                    add(form.pictured.toString())
                     form.fields.mapTo(this) { it.text.toString() }
                 }
             },
@@ -233,7 +239,8 @@ class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: 
                     chapterIndex = saved[2]?.toInt()
                     chapterTimeIsLeft = saved[3].toBoolean()
                     pictureNote = saved[4]
-                    fields.forEachIndexed { i, field -> field.setTextAndPlaceCursorAtEnd(saved[5 + i].orEmpty()) }
+                    pictured = saved[5].toBoolean()
+                    fields.forEachIndexed { i, field -> field.setTextAndPlaceCursorAtEnd(saved[6 + i].orEmpty()) }
                 }
             },
         )

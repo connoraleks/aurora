@@ -18,9 +18,12 @@ import live.bookworms.app.design.SUPPORT
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.outlasting
+import live.bookworms.app.usage.Counts
+import live.bookworms.app.usage.NoCounts
+import live.bookworms.rules.Signal
 
 /** Your account itself: its password, what it has about you as files, and its end. */
-class AccountModel(private val backend: Backend, val notes: Notes) : ViewModel() {
+class AccountModel(private val backend: Backend, val notes: Notes, private val counts: Counts = NoCounts) : ViewModel() {
     val session = backend.session
     val data = SavedFile(viewModelScope, notes, FileKind.Data, backend::myData)
     val library = SavedFile(viewModelScope, notes, FileKind.Library, backend::goodreadsFile)
@@ -52,6 +55,7 @@ class AccountModel(private val backend: Backend, val notes: Notes) : ViewModel()
     suspend fun sendFeedback(words: String): Outcome = viewModelScope.outlasting(notes) {
         try {
             backend.sendFeedback(Feedback(words, "Settings", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", "${Build.MODEL}, Android ${Build.VERSION.RELEASE}"))
+            counts.count(Signal.FeedbackSent)
             Outcome.Saved
         } catch (_: BackendError) {
             Outcome.Failed("Couldn't send that. Try again, or email $SUPPORT.")

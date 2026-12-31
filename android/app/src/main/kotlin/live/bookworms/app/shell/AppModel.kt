@@ -54,6 +54,8 @@ class AppModel(
     kept: SavedStateHandle = SavedStateHandle(),
     /** Every picture kept on the phone: covers say what somebody reads. */
     private val forgetPictures: suspend () -> Unit = {},
+    /** Who is in, for the usage stats, or null when nobody is. */
+    private val tell: (Session.SignedIn?) -> Unit = {},
 ) : ViewModel() {
     val places = Places.of(kept.get<Bundle>(PLACES))
 
@@ -68,22 +70,25 @@ class AppModel(
                 when (session) {
                     Session.Loading -> {}
                     is Session.SignedOut -> withContext(NonCancellable) { leave() }
-                    is Session.SignedIn -> enter(session.userId, session.email)
+                    is Session.SignedIn -> enter(session)
                 }
             }
         }
     }
 
-    private suspend fun enter(userId: String, email: String?) = coroutineScope {
+    private suspend fun enter(session: Session.SignedIn) = coroutineScope {
+        val userId = session.userId
         close()
+        tell(session)
         places.restore(userId)
         themes.restore(userId)
         launch { themes.refresh(userId) }
-        now.value = Phase.SignedIn(Account(userId, email), needsSetup = !isSetUp(userId))
+        now.value = Phase.SignedIn(Account(userId, session.email), needsSetup = !isSetUp(userId))
     }
 
     private suspend fun leave() {
         close()
+        tell(null)
         places.forget()
         themes.clear()
         copies.clear()

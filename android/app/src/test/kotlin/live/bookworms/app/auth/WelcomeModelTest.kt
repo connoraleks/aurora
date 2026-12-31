@@ -13,8 +13,10 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.UsernameTaken
+import live.bookworms.app.usage.Counted
 import live.bookworms.rules.HeardFrom
 import live.bookworms.rules.ReadyPicture
+import live.bookworms.rules.Screen
 import live.bookworms.rules.StarterPicture
 import live.bookworms.rules.Usernames
 import org.junit.After
@@ -38,7 +40,8 @@ class WelcomeModelTest {
     }
     private val drawn = mutableListOf<ReadyPicture>()
     private var drawing: suspend (ReadyPicture) -> ByteArray = { byteArrayOf(1) }
-    private val model by lazy { WelcomeModel(service, ME, "jane.doe92@example.com", draw = { drawn += it; drawing(it) }, now = { NOW }) }
+    private val model by lazy { WelcomeModel(service, ME, "jane.doe92@example.com", draw = { drawn += it; drawing(it) }, now = { NOW }, counts = counted) }
+    private val counted = Counted(Screen.Welcome)
     private val shown get() = model.state.value
     private val starter = StarterPicture.of(ME)
     private val file = "ready-${starter.picture}-${starter.color}-$NOW.png"
@@ -110,6 +113,7 @@ class WelcomeModelTest {
         model.save()
         assertEquals("completeProfile jane_d, Jane Doe", saves().first())
         assertTrue(shown.done)
+        assertEquals(listOf("Onboarding.finished"), counted.signals)
         assertFalse(shown.saving)
     }
 
@@ -133,6 +137,7 @@ class WelcomeModelTest {
         assertEquals(HeardFrom.Friend, shown.heardFrom)
         assertFalse(shown.done || shown.saving)
         assertEquals(1, saves().size)
+        assertEquals(emptyList<String>(), counted.signals)
     }
 
     @Test fun `anything else says to try again, and trying again works`() {

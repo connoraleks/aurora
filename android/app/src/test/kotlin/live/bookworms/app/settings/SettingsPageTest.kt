@@ -20,6 +20,7 @@ import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Notes
 import live.bookworms.app.shell.SettingsKey
 import live.bookworms.app.shell.Tab
+import live.bookworms.rules.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -184,5 +185,53 @@ class SettingsPageTest : OnSettings() {
         RuntimeEnvironment.setFontScale(2f)
         open()
         page.everyTargetIsBigEnough()
+    }
+
+    // Usage stats and crash reports
+
+    private val stats = "Share anonymous usage stats and crash reports"
+
+    @Test fun `one switch stops stats and crash reports, at once`() {
+        open()
+        button(stats).performScrollTo().assertIsOn()
+        page.onNode(hasText("Never your name, books, clubs or anything you type. This switch covers the website and the app.", substring = true)).performScrollTo().assertIsDisplayed()
+        obeyed.clear()
+        tap(stats)
+        button(stats).assertIsOff()
+        until { sent == listOf("saveSetting share_usage_stats false") }
+        assertEquals(listOf(false), obeyed)
+    }
+
+    @Test fun `when that can't be saved it says so there, and they go on`() {
+        open()
+        obeyed.clear()
+        service.before = { if (it.startsWith("save")) throw offline }
+        tap(stats)
+        appears("Couldn't save your choice about usage stats.")
+        button(stats).assertIsOn()
+        assertEquals(listOf(false, true), obeyed)
+    }
+
+    @Test fun `without your settings there's no switch to show`() {
+        service.before = { if (it == "settings") throw offline }
+        places.open(SettingsKey)
+        show()
+        appears("You're not connected. Connect to see your settings.")
+        page.onNode(hasText("Help improve Book Worms")).performScrollTo().assertIsDisplayed()
+        page.onAllNodes(hasText(stats)).assertCountEquals(0)
+    }
+
+    @Test fun `each page that comes on counts, and the theme sheet by its own name`() {
+        open()
+        assertEquals(listOf(Screen.Home, Screen.Settings).filter { it in counted.screens }, counted.screens.distinct())
+        assertEquals(Screen.Settings, counted.screen)
+        tap("Theme and colors")
+        appears("Ready-made themes")
+        assertEquals(Screen.CustomizePage, counted.screen)
+        called("Cancel").performClick()
+        goes("Ready-made themes")
+        assertEquals(Screen.Settings, counted.screen)
+        tap("What's new")
+        until { counted.screen == Screen.WhatsNew }
     }
 }

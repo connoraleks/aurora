@@ -2,6 +2,7 @@ package live.bookworms.app.library
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.SemanticsMatcher
@@ -41,7 +42,10 @@ import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.app.shell.Tab.Library
 import live.bookworms.app.shell.Tab.Search
+import live.bookworms.app.usage.Counted
+import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -80,9 +84,10 @@ class FillShelfTest {
     }
     private fun on(vararg books: String) = page.waitUntil(5_000) { page.waitForIdle(); service.mine.first { it.id == "s1" }.books == books.toList() }
     private val field = hasSetTextAction()
+    private val counted = Counted()
 
     private fun open(shelf: String = "Cozy (1)") {
-        turns.setContent { BookWormsTheme { MainScreen(service, copies, account, places) {} } }
+        turns.setContent { CompositionLocalProvider(LocalCounts provides counted) { BookWormsTheme { MainScreen(service, copies, account, places) {} } } }
         there(hasText("3 books"))
         page.onNode(hasContentDescription("Shelf")).performClick()
         val choice = hasText(shelf) and hasClickAction() and hasAnyAncestor(isPopup())
@@ -167,6 +172,10 @@ class FillShelfTest {
         there(hasText("Every book in your library is on this shelf. Search for a new one."))
         type("zzz")
         there(hasText("No books match. Try fewer words."))
+        assertEquals(Screen.FindABook, counted.screen)
+        page.mainClock.advanceTimeBy(2_500)
+        there(hasText("No books match. Try fewer words."))
+        assertEquals(listOf("Search.noResults · book"), counted.signals)
         service.before = { if (it.startsWith("searchBooks")) throw BackendError(503, "", "") }
         type("yyy")
         there(hasText("Book search isn't responding. Try again in a moment."))

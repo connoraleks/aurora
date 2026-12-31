@@ -22,18 +22,19 @@ It reports counts only.
 
 ## 2. Usage stats (TelemetryDeck)
 
-Anonymous counts, web + iPhone, defined in `src/domain/usage-stats.ts` and mirrored in
-`ios/Aurora/Services/UsageStats.swift`. TelemetryDeck app "Bookworms", id
+Anonymous counts, web + iPhone + Android, defined in `src/domain/usage-stats.ts` and mirrored in
+`ios/Aurora/Services/UsageStats.swift` and `android/rules/…/Usage.kt`. TelemetryDeck app "Bookworms", id
 `7E263679-739B-4B85-B3D4-3ADC5F8C6D26`, organization namespace `com.bookworms` (signals go to
 `https://nom.telemetrydeck.com/v2/namespace/com.bookworms/`). Emptying `TELEMETRYDECK_APP_ID`
-(web) and `UsageStats.appID` (iPhone) turns stats and the Settings switch off.
+(web) and `UsageStats.appID` (iPhone) turns stats and the Settings switch off. An Android build from
+a computer sends nothing unless it was made with `AURORA_REPORTS=test`.
 
 The tracking plan, with the seven questions the stats answer, is `.telemetry/tracking-plan.yaml`
-(audit of what came before: `.telemetry/audits/`). Twelve signals, the same on both platforms:
+(audit of what came before: `.telemetry/audits/`). Twelve signals, the same everywhere:
 
 | Signal | Details (all from fixed lists) | Counts |
 | --- | --- | --- |
-| `Screen.viewed` | `Screen.name` | Each screen once per person per day on iPhone, once per visit on the website |
+| `Screen.viewed` | `Screen.name` | Each screen once per person per day on a phone, once per visit on the website |
 | `Onboarding.finished` | | "Set up your profile" done (sign-up) |
 | `Book.added` | `Book.status`, `Book.via`, `Book.kind` | A book new to the list (not moves, not imports) |
 | `Progress.logged` | `Progress.format`, `.mode`, `.via`, `.finished` | Progress logged by hand (not the reader saving its place) |
@@ -43,21 +44,23 @@ The tracking plan, with the seven questions the stats answer, is `.telemetry/tra
 | `Friend.requested` | | A new friend request (not accepting one) |
 | `Store.opened` | `Store.name` | A Get a copy link followed |
 | `Search.noResults` | `Search.kind` | A book, comic or people search that stayed empty for 2 seconds |
-| `Error.shown` | `Screen.name` | An error message appeared (web: red alerts; iPhone: error alerts) |
+| `Error.shown` | `Screen.name` | An error message appeared (web: red alerts; apps: error alerts) |
 | `Feedback.sent` | | Feedback sent from Settings |
 
-Every signal also carries `BookWorms.platform` (web / ios), `BookWorms.channel` (web / app store /
-testflight), `BookWorms.layout` (phone / folded / unfolded / tablet / desktop), `BookWorms.theme`,
+Every signal also carries `BookWorms.platform` (web / ios / android), `BookWorms.channel` (web / app store /
+testflight / google play), `BookWorms.layout` (phone / folded / unfolded / tablet / desktop), `BookWorms.theme`,
 `BookWorms.accountAge` (first day / first week / first month / older) and the app version; the
-iPhone adds its model, iOS version, build number and text size. The account id is sent only as
+apps add the phone's model, system version, build number and text size (Android's by the iPhone's nearest name, so both
+land in one chart). The account id is sent only as
 `sha256("bookworms-usage-v1:<uuid>")`.
 
 Rules:
 - Every value comes from a fixed list in code. Never names, titles, ids or anything typed.
 - Nothing is sent while signed out, from the App Review demo account, or when the reader's
   switch is off. The switch is saved on the account (`user_settings.share_usage_stats`), so it
-  covers the website and the iPhone app; each device keeps a copy (cookie / UserDefaults
-  `aurora-usage-stats`) so it is obeyed at once.
+  covers the website and the apps; the website and the iPhone keep a copy (cookie / UserDefaults
+  `aurora-usage-stats`) so it is obeyed at once. Android asks the account each time it opens or
+  comes to the front, and sends nothing, crash reports included, before it has answered; what happened meanwhile waits in memory, twenty things at most.
 - The website saves nothing else in the browser for stats: no visit id, no list of screens, no
   details cookie. Signals sent from the server therefore carry no layout or theme.
 - What the database already records exactly (votes, RSVPs, reviews, imports, saved quotes,
@@ -65,6 +68,7 @@ Rules:
 - TelemetryDeck's free plan stops accepting data at 50,000 signals a month. Screens count once
   a day for that reason. Check the month's total before adding a signal that could fire often.
 - `src/domain/usage-parity.test.ts` reads the Swift file and fails when the two platforms differ.
+  Android's lists replay the cases that code writes (`shared/cases/usage-*.json`).
 - Development builds and preview deploys send test-mode signals.
 
 Charts to build in TelemetryDeck: the activation funnel (Onboarding.finished → Book.added →
@@ -74,7 +78,8 @@ Search.noResults by screen and platform, Store.opened by store, and layout / tex
 
 App Privacy (App Store Connect): **Usage Data → Product Interaction** and **Identifiers → User
 ID** (TelemetryDeck's guide asks for it even though the id is hashed), each used for
-**Analytics**, **not linked** to the person, **not** used for tracking.
+**Analytics**, **not linked** to the person, **not** used for tracking. Google Play's form:
+`docs/google-play.md`.
 
 ## 3. Every UI change
 

@@ -265,4 +265,16 @@ class LogFormTest {
         again.knows(lists)
         assertEquals(form.log(), again.log())
     }
+
+    // Counting
+
+    @Test fun `it knows that a screenshot filled it in, also after the phone closed the app`() {
+        val form = LogForm(copy("audiobook", seconds = 36_300))
+        form.fill(PictureText.Words("Milk, eggs"))
+        assertFalse("nothing came of that one", form.pictured)
+        form.fill(PictureText.Words("Chapter 12\n14:03\t4h 20m left\t-22:09\n1.5x"))
+        assertTrue(form.pictured)
+        val saver = LogForm.saver(copy("audiobook", seconds = 36_300), timedMinutes = null, timing = false, usually = ProgressUnit.Pages)
+        assertTrue(saver.restore(with(saver) { SaverScope { true }.save(form)!! })!!.pictured)
+    }
 }

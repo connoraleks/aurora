@@ -13,8 +13,11 @@ import kotlinx.coroutines.launch
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.UsernameTaken
+import live.bookworms.app.usage.Counts
+import live.bookworms.app.usage.NoCounts
 import live.bookworms.rules.HeardFrom
 import live.bookworms.rules.ReadyPicture
+import live.bookworms.rules.Signal
 import live.bookworms.rules.StarterPicture
 import live.bookworms.rules.Usernames
 
@@ -43,6 +46,7 @@ class WelcomeModel(
     private val email: String?,
     private val draw: suspend (ReadyPicture) -> ByteArray,
     private val now: () -> Long = System::currentTimeMillis,
+    private val counts: Counts = NoCounts,
 ) : ViewModel() {
     private val shown = MutableStateFlow(WelcomeState(StarterPicture.of(userId)))
     val state: StateFlow<WelcomeState> = shown.asStateFlow()
@@ -87,6 +91,7 @@ class WelcomeModel(
         viewModelScope.launch {
             try {
                 backend.completeProfile(username, name)
+                counts.count(Signal.Onboarded)
                 // Neither of these is worth holding anybody up for.
                 orNot { keepStarter() }
                 orNot { shown.value.heardFrom?.let { backend.saveHeardFrom(it) } }

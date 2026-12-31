@@ -22,8 +22,8 @@ export const ACCOUNT_CASES: Record<string, SharedCases> = {
     usual: DEFAULT_SETTINGS[column],
   })),
   "account-defaults": ask("src/domain/settings.ts", ["defaults"], () => {
-    const { icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, messages_from, show_reading_now, weekly_picks } = DEFAULT_SETTINGS;
-    return { icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, messages_from, show_reading_now, weekly_picks };
+    const { icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, messages_from, show_reading_now, share_usage_stats, weekly_picks } = DEFAULT_SETTINGS;
+    return { icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, messages_from, show_reading_now, share_usage_stats, weekly_picks };
   }),
   "account-hints": ask("src/domain/settings.ts", ["messages_from", "weekly_picks"], (column) => (column === "messages_from" ? MESSAGES_FROM_HINT : WEEKLY_PICKS_HINT)),
   "favorite-genres": ask(

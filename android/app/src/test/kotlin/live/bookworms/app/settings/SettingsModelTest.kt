@@ -33,7 +33,8 @@ class SettingsModelTest {
     private val service = FakeBackend()
     private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private val notes = Notes()
-    private fun opened(who: String = ME) = main.kept(SettingsModel(service, copies, who, notes))
+    private fun opened(who: String = ME) = main.kept(SettingsModel(service, copies, who, notes, obeyed::add))
+    private val obeyed = mutableListOf<Boolean>()
     private val sent get() = service.asked.filter { it.startsWith("save") }
     private val offline = BackendError(null, "offline", "")
     private val refused = BackendError(400, "no", "")
@@ -199,5 +200,41 @@ class SettingsModelTest {
         model.saw(ProfileChanges(displayName = "Sam R"))
         assertEquals("Sam R", model.now.value?.profile?.displayName)
         assertEquals("Sam R", opened().now.value?.profile?.displayName)
+    }
+
+    // Usage stats and crash reports
+
+    @Test fun `what the account says about stats is obeyed, and not what the phone remembers`() = runBlocking {
+        service.settings = AccountSettings(shareUsageStats = false)
+        opened().load()
+        assertEquals(listOf(false), obeyed)
+        service.before = { throw offline }
+        assertEquals(false, opened().apply { load() }.now.value?.settings?.shareUsageStats)
+        assertEquals("a copy may be old", listOf(false), obeyed)
+    }
+
+    @Test fun `switching them off is obeyed before it's saved, and taken back when it can't be`() = runBlocking {
+        val model = opened().apply { load() }
+        obeyed.clear()
+        val answered = CompletableDeferred<Unit>()
+        service.before = {
+            answered.await()
+            throw refused
+        }
+        model.set(Setting.Stats, JsonPrimitive(false))
+        assertEquals(listOf(false), obeyed)
+        answered.complete(Unit)
+        assertEquals(listOf(false, true), obeyed)
+        assertEquals(true, model.now.value?.settings?.shareUsageStats)
+        assertEquals("Couldn't save your choice about usage stats. Try again.", notes.now.value?.text)
+    }
+
+    @Test fun `once it's saved there's nothing more to obey, nor when something else changed`() = runBlocking {
+        val model = opened().apply { load() }
+        obeyed.clear()
+        model.set(Setting.Stats, JsonPrimitive(false))
+        assertEquals(listOf("saveSetting share_usage_stats false"), sent)
+        model.set(Setting.Reading, JsonPrimitive(false))
+        assertEquals(listOf(false), obeyed)
     }
 }

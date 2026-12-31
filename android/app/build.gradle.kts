@@ -33,6 +33,8 @@ android {
         buildConfigField("String", "SUPABASE_KEY", "\"${setting("AURORA_SUPABASE_KEY")}\"")
         // When its code was taken from main, in seconds, for a build that goes to a store. No other build has it.
         buildConfigField("String", "SOURCE_DATE", "\"${setting("AURORA_SOURCE_DATE")}\"")
+        // "test" for a copy that sends usage stats and crash reports, marked as a test. Others from a computer send none.
+        buildConfigField("String", "REPORTS", "\"${setting("AURORA_REPORTS")}\"")
         // Only the phone tests ask another one: a copy on the computer (android/phone-test.sh).
         buildConfigField("String", "WEBSITE", "\"${setting("AURORA_WEBSITE", "https://bookworms.live")}\"")
     }

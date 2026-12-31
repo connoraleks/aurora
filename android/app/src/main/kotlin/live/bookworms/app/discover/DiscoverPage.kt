@@ -34,7 +34,7 @@ import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.PickChip
-import live.bookworms.app.design.Problem
+import live.bookworms.app.design.Notice
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.TextIcon
@@ -103,7 +103,7 @@ fun DiscoverPage(
     }
     if (filtering) FilterSheet(model) { filtering = false }
     if (tuning) TuneSheet(model) { tuning = false }
-    if (sources) Problem(SOURCES) { sources = false }
+    if (sources) Notice(SOURCES) { sources = false }
 }
 
 /** The filters in use, each with its way off, and what else there is to set. */

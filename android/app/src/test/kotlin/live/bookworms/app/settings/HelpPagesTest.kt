@@ -19,6 +19,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Feedback
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.shell.SettingsKey
+import live.bookworms.rules.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
@@ -41,10 +42,13 @@ class HelpPagesTest : OnSettings() {
     @Test fun `feedback goes with the version and the phone, and says thanks`() {
         writing("")
         button("Send").assertIsNotEnabled()
+        assertEquals(Screen.SendFeedback, counted.screen)
         field.performTextInput("  The timer is hard to find.\n")
         button("Send").assertIsEnabled().performClick()
         appears("Thanks! We read every note.")
         goes("What were you trying to do")
+        assertEquals("Feedback.sent", counted.signals.last())
+        assertEquals(Screen.Settings, counted.screen)
         assertEquals(listOf(Feedback("The timer is hard to find.", "Settings", "0.1 (1)", "${Build.MODEL}, Android ${Build.VERSION.RELEASE}")), service.feedback.toList())
     }
 

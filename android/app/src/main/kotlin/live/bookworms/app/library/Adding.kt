@@ -15,12 +15,16 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CopyChange
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.usage.Counts
+import live.bookworms.app.usage.NoCounts
+import live.bookworms.rules.BookVia
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.Shelving
+import live.bookworms.rules.Signal
 import live.bookworms.rules.Words
 
 /**
@@ -33,6 +37,7 @@ class Adding(
     private val backend: Backend,
     private val shelf: ShelfModel,
     private val actions: BookActions,
+    private val counts: Counts = NoCounts,
     private val today: () -> String = { LocalDate.now().toString() },
 ) : ViewModel() {
     private val ids = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -52,16 +57,16 @@ class Adding(
      * With [tell] it's said where a new book went, for where nothing shows it. [onto] puts your copy
      * on a shelf of your own. One you have already keeps its place then.
      */
-    suspend fun add(book: FoundBook, status: String, tell: Boolean = false, onto: Onto? = null): Outcome = once(book.key) {
-        tried(book.title) { if (onto != null) onto(shelved(inCatalog(book), status, book.pageCount).also { if (it.isNew) shelf.refresh() }.copyId) else place(inCatalog(book), status, book.pageCount) { SearchMatch.statusLabel(status)?.takeIf { tell }?.let { "Added to $it" } } }
+    suspend fun add(book: FoundBook, status: String, tell: Boolean = false, onto: Onto? = null): Outcome = once(book.key) { via ->
+        tried(book.title) { if (onto != null) onto(shelved(inCatalog(book), status, book.pageCount).also { if (it.isNew) cameIn(it, status, via) }.copyId) else place(inCatalog(book), status, book.pageCount, via) { SearchMatch.statusLabel(status)?.takeIf { tell }?.let { "Added to $it" } } }
     }
 
     /**
      * Several at once, on Want to read. What's in your library already stays as it is. What went in
      * counts when some didn't, and asking again does the rest.
      */
-    suspend fun addAll(books: List<FoundBook>): Outcome = once(books.map { it.key }.toSet()) {
-        var added = 0
+    suspend fun addAll(books: List<FoundBook>): Outcome = once(books.map { it.key }.toSet()) { via ->
+        val new = mutableListOf<FoundBook>()
         var there = 0
         val unsure = mutableListOf<FoundBook>()
         var problem: BackendError? = null
@@ -73,7 +78,7 @@ class Adding(
                     if (problem?.isOffline == true) return@withPermit
                     try {
                         val id = inCatalog(book)
-                        if (shelf.byBook(id) == null && backend.shelve(id, "want_to_read", book.pageCount) != null) added++ else there++
+                        if (shelf.byBook(id) == null && backend.shelve(id, "want_to_read", book.pageCount) != null) new += book else there++
                     } catch (e: BackendError) {
                         problem = e
                         if (e.isUnsure) unsure += book
@@ -81,8 +86,10 @@ class Adding(
                 }
             }
         }
-        if (added > 0 || problem == null || unsure.isNotEmpty()) shelf.refresh()
-        added += unsure.count { copy(it) != null }
+        if (new.isNotEmpty() || problem == null || unsure.isNotEmpty()) shelf.refresh()
+        new += unsure.filter { copy(it) != null }
+        for (book in new) counted(copy(book), "want_to_read", via)
+        val added = new.size
         val failed = books.size - added - there
         val error = problem
         when {
@@ -102,11 +109,11 @@ class Adding(
     }
 
     /** One issue or volume of a comic, which gets its details on the way. */
-    suspend fun addIssue(issue: ComicIssue, status: String): Outcome = once(issue.key) {
+    suspend fun addIssue(issue: ComicIssue, status: String): Outcome = once(issue.key) { via ->
         tried(issue.title) {
             val added = backend.addComic(issue)
             ids.update { it + (issue.key to added.bookId) }
-            place(added.bookId, status, added.pageCount) { added.collects?.let { Comics.collectsAdded(it.read, it.total) } ?: "Added to ${SearchMatch.statusLabel(status)}" }
+            place(added.bookId, status, added.pageCount, via, comic = true) { added.collects?.let { Comics.collectsAdded(it.read, it.total) } ?: "Added to ${SearchMatch.statusLabel(status)}" }
         }
     }
 
@@ -115,6 +122,7 @@ class Adding(
         try {
             val added = backend.addSeries(series, status, through, day)
             shelf.refresh()
+            if (added > 0) counts.count(Signal.bookAdded(status, BookVia.Series, comic = true))
             actions.notes.show(if (added == 0 && through != null) "You'd already read all of those." else Comics.addedMessage(added, status, series.kind))
             Outcome.Saved
         } catch (e: BackendError) {
@@ -125,11 +133,14 @@ class Adding(
     }
 
     /** Read before you added it: on [day] (YYYY-MM-DD) or one you don't remember. No reading time counts. */
-    suspend fun alreadyRead(book: FoundBook, day: String?, rating: Int?): Outcome = once(book.key) {
+    suspend fun alreadyRead(book: FoundBook, day: String?, rating: Int?): Outcome = once(book.key) { via ->
         tried(book.title) {
+            var new: Put? = null
             try {
                 // Wanted first: a book that's finished at once would be finished today.
-                val copy = shelved(inCatalog(book), "want_to_read", book.pageCount).copyId
+                val put = shelved(inCatalog(book), "want_to_read", book.pageCount)
+                if (put.isNew) new = put
+                val copy = put.copyId
                 backend.finishEarlier(copy, day)
                 if (rating != null) backend.saveCopy(copy, listOf(CopyChange.Rating(rating)))
             } catch (e: BackendError) {
@@ -138,6 +149,7 @@ class Adding(
                 if (!e.isUnsure || !there) throw e
             }
             shelf.refresh()
+            new?.let { counted(shelf.row(it.copyId), "finished", via) }
             Outcome.Saved
         }
     }
@@ -180,11 +192,19 @@ class Adding(
         return shelf.byBook(bookId)?.let { Put(it.id, isNew = false) } ?: throw BackendError(if (there) 500 else null, "library", "A copy that couldn't be found")
     }
 
-    private suspend fun place(bookId: String, status: String, pages: Int?, told: () -> String? = { null }): Outcome {
+    /** A new copy is there. */
+    private suspend fun cameIn(put: Put, status: String, via: BookVia, comic: Boolean = false) {
+        shelf.refresh()
+        counted(shelf.row(put.copyId), status, via, comic)
+    }
+
+    private fun counted(copy: ShelfRow?, status: String, via: BookVia, comic: Boolean = false) = counts.count(Signal.bookAdded(status, via, comic || copy?.book?.comicKind != null))
+
+    private suspend fun place(bookId: String, status: String, pages: Int?, via: BookVia, comic: Boolean = false, told: () -> String? = { null }): Outcome {
         val put = shelved(bookId, status, pages)
         val row = shelf.row(put.copyId)
         if (put.isNew || row == null) {
-            shelf.refresh()
+            if (put.isNew) cameIn(put, status, via, comic) else shelf.refresh()
             told()?.let { actions.notes.show(it) }
             return Outcome.Saved
         }
@@ -203,14 +223,16 @@ class Adding(
     }
 
     /** Without [told] nobody hears that it failed once the page that asked is gone. */
-    private suspend fun once(key: String, told: Boolean = true, work: suspend () -> Outcome): Outcome = once(setOf(key), told, work)
+    private suspend fun once(key: String, told: Boolean = true, work: suspend (BookVia) -> Outcome): Outcome = once(setOf(key), told, work)
 
-    private suspend fun once(keys: Set<String>, told: Boolean = true, work: suspend () -> Outcome): Outcome {
+    private suspend fun once(keys: Set<String>, told: Boolean = true, work: suspend (BookVia) -> Outcome): Outcome {
         if (keys.any { it in working.value }) return Outcome.Busy
         working.update { it + keys }
+        // You may be on another page by the time it's there.
+        val via = BookVia.from(counts.screen)
         return viewModelScope.outlasting(actions.notes.takeIf { told }) {
             try {
-                work()
+                work(via)
             } finally {
                 working.update { it - keys }
             }

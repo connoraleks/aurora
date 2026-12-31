@@ -160,6 +160,8 @@ import live.bookworms.app.theme.ThemeSheet
 import live.bookworms.app.timer.StoppedLog
 import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
+import live.bookworms.app.usage.CountScreen
+import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.IconSize
 import live.bookworms.rules.ProgressUnit
 import live.bookworms.rules.SearchPlace
@@ -172,9 +174,9 @@ private val Wide = 600.dp
 
 /** The app once you're in: the open tab's pages, and the tabs floating over them. */
 @Composable
-fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: Places, now: () -> LocalDateTime = LocalDateTime::now, themes: AppThemeStore = remember(account) { AppThemeStore(backend, copies) }, phone: ThisPhone = remember(account) { ThisPhone(copies, null, null) }, signOut: () -> Unit) {
+fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: Places, now: () -> LocalDateTime = LocalDateTime::now, themes: AppThemeStore = remember(account) { AppThemeStore(backend, copies) }, phone: ThisPhone = remember(account) { ThisPhone(copies, null, null) }, obey: (stats: Boolean) -> Unit = {}, signOut: () -> Unit) {
     val timer = viewModel(account) { TimerModel(backend, Notes()) }
-    val settings = viewModel(account) { SettingsModel(backend, copies, account.userId, timer.notes) }
+    val settings = viewModel(account) { SettingsModel(backend, copies, account.userId, timer.notes, obey) }
     val mine = settings.now.collectAsStateWithLifecycle().value?.settings
     CompositionLocalProvider(
         LocalIconMetrics provides if (IconSize.of(mine?.iconSize) == IconSize.Large) IconMetrics.Large else IconMetrics.Standard,
@@ -190,6 +192,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val direction = LocalLayoutDirection.current
     val start = bars.calculateStartPadding(direction)
     val end = bars.calculateEndPadding(direction)
+    val counts = LocalCounts.current
+    CountScreen(screenOf(places.stack(places.tab).last(), places.discovering))
     // Your books and all that changes them, for every page.
     val shelf = viewModel(account) { ShelfModel(backend, copies, account.userId) }
     val you = viewModel(account) { YouModel(backend, copies, account.userId) }
@@ -197,7 +201,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     // What you typed there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.kept() }, { kept -> profile.also { it.back(kept) } })) { profile }
     val finish = viewModel(account) { FinishStyle(backend, copies, account.userId, timer.notes) }
-    val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged) }
+    val actions = viewModel(account) { BookActions(backend, shelf, timer.notes, style = finish::now, timed = timer::logged, counts = counts) }
     val tags = viewModel(account) { TagStore(backend, copies, account.userId, actions.notes) }
     val fixes = viewModel(account) { StreakFixModel(backend, shelf, actions.notes) }
     val mine = viewModel(account) { MyShelves(backend, shelf.books, { shelf.refresh() }, copies, account.userId, actions.notes) }
@@ -206,7 +210,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val studio = viewModel(account) { PictureStudio(backend, PictureFiles(context), copies, account.userId) }
     val stacks = viewModel(account) { StackStore(backend, shelf, actions, copies, account.userId, actions.notes) }
     val dress = viewModel(account) { ThemeModel(backend, themes, account.userId, actions.notes) }
-    val yours = viewModel(account) { AccountModel(backend, actions.notes) }
+    val yours = viewModel(account) { AccountModel(backend, actions.notes, counts) }
     val news = viewModel(account) { NewsModel(backend, phone) { now().atZone(ZoneId.systemDefault()).toInstant() } }
     val newer = viewModel(account) { UpdateModel(backend, phone) }
     val update by newer.ready.collectAsStateWithLifecycle()
@@ -226,7 +230,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val home = viewModel(account) { HomeCards(backend, copies, account.userId, actions.notes) }
     LaunchedEffect(shelf, home) { shelf.loads.collect { if (it > 0) home.load() } }
     val palettes by spines.palettes.collectAsStateWithLifecycle()
-    val adding = viewModel(account) { Adding(backend, shelf, actions) }
+    val adding = viewModel(account) { Adding(backend, shelf, actions, counts) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val tastes = viewModel(account) { Tastes(backend, actions.notes) }
     val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes) }

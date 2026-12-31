@@ -23,12 +23,17 @@ import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.Moves
 import live.bookworms.app.data.NewLog
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.usage.Counts
+import live.bookworms.app.usage.NoCounts
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.Comics
 import live.bookworms.rules.Days
 import live.bookworms.rules.FinishMoment
 import live.bookworms.rules.Format
 import live.bookworms.rules.Percent
+import live.bookworms.rules.ProgressMode
+import live.bookworms.rules.ProgressVia
+import live.bookworms.rules.Signal
 import live.bookworms.rules.Words
 
 /** How a change to a book ended. */
@@ -72,6 +77,7 @@ class BookActions(
     private val style: () -> FinishMoment = { FinishMoment.Stamp },
     /** A log took the reading timer's time with it. */
     private val timed: (shelfId: String) -> Unit = {},
+    private val counts: Counts = NoCounts,
     private val today: () -> String = { LocalDate.now().toString() },
 ) : ViewModel() {
     private val saving = mutableListOf<String>()
@@ -126,25 +132,36 @@ class BookActions(
 
     // Logging
 
-    /** With [ends] the log was filled in from the reading timer, which is over once it's saved. */
-    suspend fun log(row: ShelfRow, log: NewLog, ends: Boolean = false): Outcome = change(row, "log", told = { if (ends) timed(row.id) }) {
+    /**
+     * With [ends] the log was filled in from the reading timer, which is over once it's saved. It's
+     * counted by [mode], how you said where you are, and [pictured] if a screenshot said it.
+     */
+    suspend fun log(row: ShelfRow, log: NewLog, ends: Boolean = false, mode: ProgressMode = ProgressMode.Finished, pictured: Boolean = false): Outcome {
+        val via = if (pictured) ProgressVia.Screenshot else if (ends) ProgressVia.Timer else ProgressVia.from(counts.screen)
+        return change(row, "log", told = {
+            if (ends) timed(row.id)
+            counts.count(Signal.progressLogged(log.format, mode, via, finished = log.percent >= 100))
+        }) { saveLog(row, log) }
+    }
+
+    private suspend fun saveLog(row: ShelfRow, log: NewLog): Outcome {
         val before = unsure[row.id]
         if (before != null) {
             val there = try {
                 arrived(row.id, before)
             } catch (e: BackendError) {
-                return@change Outcome.Failed("Couldn't save. ${reason(e)}")
+                return Outcome.Failed("Couldn't save. ${reason(e)}")
             }
             unsure -= row.id
-            if (there && before.log == log) return@change logged(row, log, point = null)
+            if (there && before.log == log) return logged(row, log, point = null)
         }
         val finishes = log.percent >= 100 && row.status != FINISHED
         val point = if (finishes) pointBefore(row) else null
         try {
             backend.saveLog(row.id, log)
         } catch (e: BackendError) {
-            if (e.code == BackendError.GONE) return@change lostBook()
-            if (!e.isUnsure) return@change Outcome.Failed("Couldn't save. ${reason(e)}")
+            if (e.code == BackendError.GONE) return lostBook()
+            if (!e.isUnsure) return Outcome.Failed("Couldn't save. ${reason(e)}")
             val lost = Unsure(log, row.updatedAt)
             val there = try {
                 arrived(row.id, lost)
@@ -154,10 +171,10 @@ class BookActions(
             if (!there) {
                 // It may still be on its way, so the next try looks once more.
                 unsure[row.id] = lost
-                return@change Outcome.Failed("Couldn't save. ${reason(e)}")
+                return Outcome.Failed("Couldn't save. ${reason(e)}")
             }
         }
-        logged(row, log, point)
+        return logged(row, log, point)
     }
 
     /** Whether a log is in the database after all: the same words and numbers, written after the book last changed. */

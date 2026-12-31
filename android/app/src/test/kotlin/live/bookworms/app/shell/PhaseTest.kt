@@ -72,6 +72,17 @@ class PhaseTest {
         assertEquals(ME to "sam@example.com", open().account.run { userId to email })
     }
 
+    @Test fun `the usage stats hear who's in before a page shows, and when nobody is`() {
+        val heard = mutableListOf<Pair<String?, Phase>>()
+        lateinit var model: AppModel
+        model = main.kept(AppModel(service, themes, copies, tell = { heard += it?.userId to if (heard.isEmpty()) Phase.Loading else model.phase.value }))
+        service.signedInAs()
+        open(model)
+        service.session.value = Session.SignedOut()
+        comesTo<Phase.SignedOut>(model)
+        assertEquals(listOf(ME to Phase.Loading, null to Phase.Loading), heard)
+    }
+
     @Test fun `your look from last time is there before the first screen`() {
         service.look = Look(theme = "paper")
         app

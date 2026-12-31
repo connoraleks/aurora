@@ -79,9 +79,10 @@ import live.bookworms.app.library.counting
 import live.bookworms.app.library.idOf
 import live.bookworms.app.library.key
 import live.bookworms.app.shell.LocalPageRoom
-import live.bookworms.app.shell.TabTitle
 import live.bookworms.app.shell.Tab.Library
 import live.bookworms.app.shell.Tab.Search
+import live.bookworms.app.shell.TabTitle
+import live.bookworms.app.usage.CountEmpty
 import live.bookworms.rules.Author
 import live.bookworms.rules.AuthorSearch
 import live.bookworms.rules.BookSeries
@@ -89,6 +90,7 @@ import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.SearchKind
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.Words
@@ -165,6 +167,12 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
         open()
     }
 
+    val searching = typed.length >= SearchMatch.MIN_QUERY
+    // The words just typed may not have reached the catalogs' side yet.
+    val now = if (found.query == typed) found else found.on(typed).copy(booksAre = Looking.Loading, bookSeriesAre = Looking.Loading, authorsAre = Looking.Loading, comicsAre = Looking.Loading)
+    CountEmpty(SearchKind.Book, searching && (scope == SearchScope.Top || scope == SearchScope.Books) && now.booksAre == Looking.Done && now.books.isEmpty())
+    CountEmpty(SearchKind.Comic, searching && scope == SearchScope.Comics && now.comicsAre == Looking.Done && now.comics.isEmpty() && now.issues.isEmpty())
+
     val moves = CatalogMoves(
         added.toSet(), busy, copy = { book -> known.idOf(book)?.let { id -> books?.find { it.bookId == id } } },
         open = { book ->
@@ -219,11 +227,9 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
         ) {
             Column(Modifier.widthIn(max = COLUMN).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 val hand = { byHand = typed }
-                if (typed.length < SearchMatch.MIN_QUERY) {
+                if (!searching) {
                     BeforeTyping(scope, recent, model::forgetRecent, { text.setTextAndPlaceCursorAtEnd(it) }, { doors.place(SearchPlace.Import) }, hand)
                 } else {
-                    // The words just typed may not have reached the catalogs' side yet.
-                    val now = if (found.query == typed) found else found.on(typed).copy(booksAre = Looking.Loading, bookSeriesAre = Looking.Loading, authorsAre = Looking.Loading, comicsAre = Looking.Loading)
                     val kept = now.books.filter { it.key in added }.mapNotNull(known::idOf).toSet()
                     Results(typed, scope, now, books.orEmpty(), kept, known, moves, doors, ::leave, hand)
                 }

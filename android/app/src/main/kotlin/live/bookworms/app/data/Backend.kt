@@ -1,6 +1,7 @@
 package live.bookworms.app.data
 
 import android.net.Uri
+import java.time.Instant
 import kotlinx.coroutines.flow.StateFlow
 import live.bookworms.rules.HeardFrom
 
@@ -12,7 +13,8 @@ sealed interface Session {
     /** [ended]: the service ended it, not the person. */
     data class SignedOut(val ended: Boolean = false) : Session
 
-    data class SignedIn(val userId: String, val email: String?, val hasPassword: Boolean) : Session
+    /** [since]: when they joined. */
+    data class SignedIn(val userId: String, val email: String?, val hasPassword: Boolean, val since: Instant? = null) : Session
 }
 
 enum class SignInMethod { Password, Code }

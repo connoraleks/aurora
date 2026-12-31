@@ -33,8 +33,11 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +66,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import live.bookworms.app.R
+import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.Mode
+import live.bookworms.rules.Signal
 import live.bookworms.rules.Tokens
 import live.bookworms.rules.Words
 
@@ -282,7 +287,19 @@ fun Question(words: String, action: String, onYes: () -> Unit, message: String? 
 
 /** Says why something didn't happen: the first sentence of [words] on top, and the rest under it (ErrorAlert on the iPhone). */
 @Composable
-fun Problem(words: String, close: () -> Unit) = OnCard {
+fun Problem(words: String, close: () -> Unit) {
+    val counts = LocalCounts.current
+    var told by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!told) counts.count(Signal.errorShown(counts.screen))
+        told = true
+    }
+    Notice(words, close)
+}
+
+/** Says something in the same way that isn't a problem. */
+@Composable
+fun Notice(words: String, close: () -> Unit) = OnCard {
     val first = words.indexOf(". ").let { if (it < 0) words else words.take(it + 1) }
     val rest = words.drop(first.length).trim()
     AlertDialog(

@@ -36,9 +36,11 @@ import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
+import live.bookworms.app.usage.CountSheet
 import live.bookworms.rules.News
 import live.bookworms.rules.NewsItem
 import live.bookworms.rules.NewsUpdate
+import live.bookworms.rules.Screen
 
 /** Tells what's new once the page had a quiet second: nothing open over it, and nobody typing. */
 @Composable
@@ -62,6 +64,7 @@ internal fun NewsTeller(model: NewsModel, door: (to: String) -> (() -> Unit)?) {
  */
 @Composable
 internal fun WhatsNewSheet(update: NewsUpdate, door: (to: String) -> (() -> Unit)?, close: () -> Unit) {
+    CountSheet(Screen.WhatsNew)
     var all by rememberSaveable { mutableStateOf(false) }
     var leaves by rememberSaveable { mutableStateOf<String?>(null) }
     var done by rememberSaveable { mutableStateOf(false) }

@@ -1,6 +1,7 @@
 package live.bookworms.app.news
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -37,10 +38,13 @@ import live.bookworms.app.shell.NewsKey
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.SettingsKey
 import live.bookworms.app.shell.Tab
+import live.bookworms.app.usage.Counted
+import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.AppVersions
 import live.bookworms.rules.NewsAction
 import live.bookworms.rules.NewsItem
 import live.bookworms.rules.NewsRelease
+import live.bookworms.rules.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -74,7 +78,8 @@ class NewsScreensTest {
         service.news = WhatsNew(listOf(NewsRelease("2026-12-29", "2026-12-29T12:00:00Z", items.toList())), "2026-12-01T00:00:00Z")
     }
 
-    private fun show() = turn.setContent { BookWormsTheme { MainScreen(service, copies, account, places, { LocalDateTime.of(2026, 12, 30, 19, 0) }, phone = phone) {} } }
+    private fun show() = turn.setContent { CompositionLocalProvider(LocalCounts provides counted) { BookWormsTheme { MainScreen(service, copies, account, places, { LocalDateTime.of(2026, 12, 30, 19, 0) }, phone = phone) {} } } }
+    private val counted = Counted()
     private fun until(what: () -> Boolean) = page.waitUntil(5_000) { page.waitForIdle(); what() }
     private fun appears(words: String) = until { page.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
     private fun goes(words: String) = until { page.onAllNodes(hasText(words)).fetchSemanticsNodes().isEmpty() }
@@ -102,8 +107,10 @@ class NewsScreensTest {
         page.onNode(hasText("UPDATED DECEMBER 29, 2026")).assertIsDisplayed()
         page.onNode(hasText("On a book's page, tap Add tag.")).assertIsDisplayed()
         page.everyTargetIsBigEnough()
+        assertEquals(Screen.WhatsNew, counted.screen)
         button("Continue").performClick()
         goes("Tag your books")
+        assertEquals(Screen.Home, counted.screen)
         assertEquals("2026-12-29", runBlocking { phone.seenNews() })
         passes(3_000)
         isGone("Tag your books")

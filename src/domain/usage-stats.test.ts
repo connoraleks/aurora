@@ -19,6 +19,11 @@ import {
 } from "./usage-stats";
 
 describe("usage stats", () => {
+  it("knows the Android app, and where it was downloaded", () => {
+    const { payload } = buildSignal({ appID: "APP", clientUser: "hash", type: "Feedback.sent", platform: "android", testMode: false });
+    expect(payload).toEqual({ "BookWorms.platform": "android", "BookWorms.channel": "google play" });
+  });
+
   it("names screens without ids, usernames or codes", () => {
     expect(screenName("/home")).toBe("Home");
     expect(screenName("/books/6f1c2a3e-1111-4a2b-9c3d-123456789abc")).toBe("Book");

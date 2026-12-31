@@ -1,0 +1,5 @@
+{"from": "src/domain/usage-stats.ts", "cases": [
+  {"in":"web","out":{"BookWorms.platform":"web","BookWorms.channel":"web"}},
+  {"in":"ios","out":{"BookWorms.platform":"ios","BookWorms.channel":"app store"}},
+  {"in":"android","out":{"BookWorms.platform":"android","BookWorms.channel":"google play"}}
+]}

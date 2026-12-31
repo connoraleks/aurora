@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 29, 2026";
+const updated = "December 31, 2026";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -190,28 +190,28 @@ export default function PrivacyPage() {
         To learn which parts of the app are hard to use, the app counts events such as &ldquo;a screen was
         opened&rdquo;, &ldquo;progress was logged&rdquo; or &ldquo;a club was joined&rdquo;, with the platform, the
         app version and a few facts about the device: its screen layout (phone, tablet, folded or unfolded), light
-        or dark theme, how new the account is (as &ldquo;first week&rdquo;, never the date) and, on iPhone, the
-        model, iOS version and text size. Each event carries a one-way scrambled code that stands in
+        or dark theme, how new the account is (as &ldquo;first week&rdquo;, never the date) and, in the iPhone and
+        Android apps, the phone&rsquo;s model, system version and text size. Each event carries a one-way scrambled code that stands in
         for your account, and a random code for that visit (held in memory, never saved on your device), so we
         can tell how many people did something but not who. Never your name, email, books, clubs or anything you
-        type. The website saves nothing in your browser for these counts; the iPhone app keeps a list of the
-        screens it has counted today, so each one counts once a day. The counts go to TelemetryDeck, which
+        type. The website saves nothing in your browser for these counts; the apps keep a list of the
+        screens they have counted today, so each one counts once a day. The counts go to TelemetryDeck, which
         scrambles the code a second time and says it never stores IP addresses. They are not used for ads or
         shared with anyone else. Usage stats are on unless you switch them off in{" "}
         <Link href="/settings#feedback" className="underline underline-offset-4">Settings → Help improve Book Worms</Link>
-        , on the website or in the iPhone app: one switch covers both. While they are off, the website keeps
+        , on the website or in the app: one switch covers them all. While they are off, the website keeps
         one cookie that says so.
       </Section>
 
       <Section title="Crash and error reports">
-        When the app crashes or a page breaks, a short report goes to Sentry, the service that collects them, so we
+        When the app crashes, stops answering or a page breaks, a short report goes to Sentry, the service that collects them, so we
         can find the fault and fix it. It says what kind of error it was, which part of our code was running, which
-        screen was open, the screen layout, the app version, and the iPhone&rsquo;s model and system version (on the
+        screen was open, the screen layout, the app version, and the phone&rsquo;s model and system version (on the
         website, the browser and its version). Never your name, email, username, books, clubs or anything you type,
         and no code that stands in for your account: we can&rsquo;t tell whose report it is. Even the error&rsquo;s own
         message is left out unless it is one we know, because it could quote a title. We ask Sentry not to keep the
         IP address a report comes from, or to work out a place from it. The website saves nothing in your
-        browser for this; the iPhone app keeps a report on your phone until it is sent. Sentry deletes reports after
+        browser for this; the apps keep a report on your phone until it is sent. Sentry deletes reports after
         90 days at most. The switch for usage stats turns these off too, and until you sign in they are on. When something breaks on our server
         while it answers the app, that is reported in the same way: which part broke, not who asked.
       </Section>
@@ -233,7 +233,7 @@ export default function PrivacyPage() {
             and the picks you turned down with your reason. Books you keep private are left out. It isn&rsquo;t sent
             your name, email or anything else about you. You can switch the list off in{" "}
             <Link href="/settings#privacy" className="underline underline-offset-4">Settings → Privacy</Link>, on the
-            website or in the iPhone app: then nothing is sent and your current list is removed.
+            website or in the app: then nothing is sent and your current list is removed.
           </li>
           <li>
             Open Library, Google Books, Hardcover, Metron and Audible receive the words you type when you search
@@ -296,7 +296,7 @@ export default function PrivacyPage() {
 
       <Section title="Deleting your account">
         Go to <Link href="/settings#account" className="underline underline-offset-4">Settings → Account</Link> and
-        choose Delete account (in the iPhone app: You → the gear → Settings → Delete account). Your profile, library,
+        choose Delete account (in the iPhone and Android apps: You → the gear → Settings → Delete account). Your profile, library,
         progress, quotes, photos, guestbook notes, replies to reviews and shelves, and book suggestions are removed, and comments you left in clubs stay for the other
         members but are no longer linked to you. So do messages in a club&rsquo;s chat; your private conversations with
         friends are deleted for both of you. You can also ask us to do it by email.
