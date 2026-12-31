@@ -12,6 +12,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -116,6 +117,9 @@ class FriendStore(
     private var known: Known? = null
     private var reading = emptyList<ReadingNow>()
     private val taps = mutableListOf<Tap>()
+
+    /** How many have been dealt with, for those who wait. */
+    private val settled = MutableStateFlow(0)
 
     private val drawn = MutableStateFlow<FriendLists?>(null)
 
@@ -227,28 +231,32 @@ class FriendStore(
     }
 
     /** Ends a friendship, takes back your request, or turns down theirs. They aren't told. */
-    suspend fun end(person: Person): Outcome {
-        if (taps.any { it.person.id == person.id }) return Outcome.Busy
+    suspend fun end(person: Person): Outcome = afterwards(person) {
         // It was taken, but its id never came.
         if (known?.standing(person.id) == Standing.Asked(null) && !refreshed()) {
-            return Outcome.Failed(if (couldnt.value == Old.Offline) BookActions.OFFLINE else BookActions.DIDNT_SAVE)
+            return@afterwards Outcome.Failed(if (couldnt.value == Old.Offline) BookActions.OFFLINE else BookActions.DIDNT_SAVE)
         }
         val id = when (val stands = known?.standing(person.id)) {
             is Standing.Friend -> stands.id
             is Standing.AsksYou -> stands.id
             is Standing.Asked -> stands.id
             else -> null
-        } ?: return busyOrDone(person)
-        return change(person, Standing.None, done = { it == Standing.None }) { backend.endFriendship(id) }
+        } ?: return@afterwards Outcome.Saved
+        change(person, Standing.None, done = { it == Standing.None }) { backend.endFriendship(id) }
     }
 
     /** Neither sees the other from then on. They aren't told. */
-    suspend fun block(person: Person): Outcome = change(person, Standing.Blocked, done = { it == Standing.Blocked }) {
-        backend.block(person.id)
-        copies.remove(userId, pageOf(person.username))
+    suspend fun block(person: Person): Outcome = afterwards(person) {
+        change(person, Standing.Blocked, done = { it == Standing.Blocked }) { backend.block(person.id) }.also { if (it == Outcome.Saved) copies.remove(userId, pageOf(person.username)) }
     }
 
     suspend fun unblock(person: Person): Outcome = change(person, Standing.None, done = { it != Standing.Blocked }) { backend.unblock(person.id) }
+
+    /** Once what's still being saved of them is. You said yes to this, so it's never dropped. */
+    private suspend fun afterwards(person: Person, work: suspend () -> Outcome): Outcome = viewModelScope.outlasting(notes) {
+        while (taps.any { it.person.id == person.id }) settled.first { taps.none { tap -> tap.person.id == person.id } }
+        work()
+    }
 
     private fun busyOrDone(person: Person): Outcome = if (taps.any { it.person.id == person.id }) Outcome.Busy else Outcome.Saved
 
@@ -262,14 +270,15 @@ class FriendStore(
             try {
                 work()
                 // Without fresh lists it stands as it was tapped.
-                if (!refreshed()) known = known?.with(tap)
+                if (!refreshed()) known?.let { keep(it.with(tap)) }
                 Outcome.Saved
             } catch (e: BackendError) {
                 val asked = (e.isUnsure || e.code == BackendError.GONE) && refreshed()
-                if (asked && e.isUnsure && known?.standing(person.id)?.let(done) == true) Outcome.Saved else Outcome.Failed(words(e, person))
+                if (asked && known?.standing(person.id)?.let(done) == true) Outcome.Saved else Outcome.Failed(words(e, person))
             } finally {
                 taps -= tap
                 draw()
+                settled.value++
             }
         }
     }

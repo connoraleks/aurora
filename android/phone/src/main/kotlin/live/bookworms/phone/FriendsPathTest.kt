@@ -20,7 +20,7 @@ class FriendsPathTest : PhoneTest() {
         signIn(asked)
         phone.tap("Social")
         phone.tap(By.desc("Accept $ASKER"))
-        phone.until("they aren't friends") { friendships(asked).let { it.length() == 1 && it.getJSONObject(0).getString("status") == "accepted" } }
+        phone.until("they aren't friends") { friendships().let { it.length() == 1 && it.getJSONObject(0).getString("status") == "accepted" } }
 
         // Friends stand in the row of faces, and lead to their page.
         phone.tap(face(ASKER))
@@ -30,9 +30,10 @@ class FriendsPathTest : PhoneTest() {
         phone.tap("Block")
         phone.sees("Block $ASKER?")
         phone.tap(By.clickable(true).hasDescendant(By.text("Block")).hasAncestor(By.hasDescendant(By.text("Cancel"))))
-        phone.until("the friendship didn't end") { friendships(asked).length() == 0 }
-        // The page closes, and the row has only its last place left.
+        phone.until("the friendship didn't end") { friendships().length() == 0 }
+        // The page closes, and the row has only their other friend left.
         phone.sees(By.desc("Add a friend"))
+        phone.sees(face(STRANGER))
         phone.doesNotSee(face(ASKER))
         assertTrue("Somebody blocked can still ask", runCatching { ask() }.isFailure)
         signOut()
@@ -40,6 +41,9 @@ class FriendsPathTest : PhoneTest() {
         // Who was blocked isn't told, and can't find them.
         signIn(asker)
         phone.tap("Social")
+        phone.sees(By.desc("Add a friend"))
+        // Nobody of the account that was here before.
+        phone.doesNotSee(face(STRANGER))
         phone.tap(By.desc("Add a friend"))
         phone.fill(FIND, ASKED)
         phone.sees("Nobody by that name yet")
@@ -57,7 +61,8 @@ class FriendsPathTest : PhoneTest() {
     /** From outside, with their own sign-in. */
     private fun ask() = asks("POST", "rest/v1/friendships", JSONObject(mapOf("addressee_id" to asked.id)), asker)
 
-    private fun friendships(reader: Reader) = JSONArray(asks("GET", "rest/v1/friendships?select=status", reader = reader))
+    /** Between the two, as the asked one sees it. */
+    private fun friendships() = JSONArray(asks("GET", "rest/v1/friendships?select=status&requester_id=eq.${asker.id}", reader = asked))
 
     /** In the row of faces, whatever it says of them after their name. */
     private fun face(name: String): BySelector = By.descStartsWith(name).clickable(true)

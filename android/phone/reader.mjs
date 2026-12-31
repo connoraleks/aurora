@@ -2,7 +2,7 @@
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
 // stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, one has no books yet,
-// one asks another to be friends, and one is a stranger to both. Prints what the tests are told, as Gradle properties.
+// one asks another to be friends, and one is that one's friend and a stranger to the first. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -128,6 +128,9 @@ const stranger = await signUp("Perpetua Lind");
 await addCopies(stranger.id, await addBooks(stranger.id, [{ title: "The Quiet Ferry", authors: ["Anselm Roe"], page_count: 260 }]), {
   "The Quiet Ferry": { status: "reading", format: "physical", total_pages: 260, progress_percent: 30, started_on: "2026-12-05" },
 });
+
+// Somebody of the asked reader's, whom the asking one shouldn't see after them on the same phone.
+await add("friendships", { requester_id: stranger.id, addressee_id: asked.id, status: "accepted", responded_at: new Date().toISOString() });
 
 const args = {
   key: publishable, email: back.email, password: back.password, userId: back.id,

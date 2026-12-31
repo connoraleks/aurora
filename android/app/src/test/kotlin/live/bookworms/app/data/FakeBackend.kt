@@ -1260,9 +1260,10 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun acceptFriend(friendshipId: String) {
         ask("acceptFriend $friendshipId")
         val id = friendshipId.removePrefix("f-")
-        if (id !in askedYou && id !in friendIds) throw BackendError(404, BackendError.GONE, "No such request")
+        // A request that's accepted isn't one anymore, for the database either.
+        if (id !in askedYou) throw BackendError(404, BackendError.GONE, "No such request")
         askedYou -= id
-        if (id !in friendIds) friendIds += id
+        friendIds += id
         after("acceptFriend")
     }
 

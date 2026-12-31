@@ -129,6 +129,22 @@ class PersonPageTest : OnPeople() {
         until { kept("ana") == null }
     }
 
+    @Test fun `a block you said yes to while they're still being accepted isn't lost`() {
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("acceptFriend")) hold.await() }
+        show("ines")
+        appears("Accept request")
+        button("Accept request").performClick()
+        until { service.asked.any { it.startsWith("acceptFriend") } }
+        more("Block")
+        dialog("Block").performClick()
+        goes("Block Ines Duarte?")
+        hold.complete(Unit)
+        until { left == 1 }
+        assertTrue("ines" in service.blockedIds)
+        assertFalse("ines" in service.friendIds)
+    }
+
     @Test fun `a block that didn't save leaves the page, and says so`() {
         show("ana")
         appears("Mostly sea stories.")
