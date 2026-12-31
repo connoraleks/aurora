@@ -129,12 +129,12 @@ class PageQuotesTest : OnPeople() {
 
     @Test fun `somebody who saved none has nothing about it`() {
         anas(TheirQuotes())
-        assertFalse(has(says("quotes")))
+        nowhere(says("quotes"))
     }
 
     @Test fun `nor somebody who hid it`() {
         anas(TheirQuotes(listOf(PageQuote(tide, salt)), 1), hidden = listOf(Panel.Quotes))
-        assertFalse(has(says("Ana's quotes")))
+        nowhere(says("Ana's quotes"))
     }
 
     @Test fun `what you can do with theirs`() {
@@ -163,7 +163,7 @@ class PageQuotesTest : OnPeople() {
 
     @Test fun `with none of your own it says where they come from`() {
         yours()
-        to("Lines you save from your books show here. Add one from any book's page, or select text while reading in the app. Pin up to three favorites to the top.")
+        to("Lines you save from your books show here. Add one from any book's page. Pin up to three favorites to the top.")
     }
 
     @Test fun `what's offered for yours`() {

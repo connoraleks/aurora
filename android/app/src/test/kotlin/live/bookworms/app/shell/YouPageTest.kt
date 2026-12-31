@@ -35,6 +35,7 @@ import live.bookworms.app.friends.anaShows
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.row
 import live.bookworms.rules.FeaturedReview
+import live.bookworms.rules.FeaturedShelf
 import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.NumbersScope
 import live.bookworms.rules.NumbersTeaser
@@ -81,8 +82,22 @@ class YouPageTest : OnPeople() {
         show()
         to("Your bookcase")
         to("Your quotes")
-        for (words in listOf("Top 8", "Theme book", "Favorites", "Customize", "Library card", "How others see it", "Pick", "Change")) assertFalse(words, has(hasText(words)))
-        assertFalse(has(says("Top 8")))
+        for (words in listOf("Top 8", "Theme book", "Favorites", "Customize", "Library card", "How others see it", "Pick", "Change")) nowhere(hasText(words))
+        nowhere(says("Top 8"))
+    }
+
+    @Test fun `a shelf you picked with nothing on it says how to fill it`() {
+        service.yourSpace = service.yourSpace.copy(shelf = FeaturedShelf("f", "Beach", null, 0, emptyList()))
+        show()
+        to("This shelf is empty. Add books to it in your Library.")
+    }
+
+    @Test fun `this year's books are yours to open, whether others see the dates or not`() {
+        service.yourReading = { it.copy(bookcase = TheirBookcase(showDates = false)) }
+        show()
+        appears("3 this year")
+        page.onNode(hasContentDescription("3 this year")).performClick()
+        assertEquals(1, opened().size)
     }
 
     @Test fun `your Top 8 is called yours`() {

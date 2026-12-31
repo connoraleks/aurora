@@ -103,7 +103,7 @@ class PagePanelsTest : OnPeople() {
     @Test fun `a panel with nothing in it isn't there`() {
         show(ProfileSpace())
         to("Ana's bookcase")
-        for (words in listOf("Top 8", "Theme book", "Favorites", "FEATURED REVIEW", "Reader portrait", "Nothing on this shelf")) assertFalse(words, has(says(words)))
+        for (words in listOf("Top 8", "Theme book", "Favorites", "FEATURED REVIEW", "Reader portrait", "Nothing on this shelf")) nowhere(says(words))
     }
 
     @Test fun `their Top 8, each by its place, and a tap opens the book`() {
@@ -132,7 +132,7 @@ class PagePanelsTest : OnPeople() {
 
     @Test fun `favorites with their books, and names without`() {
         service.photos = mapOf("Jane Austen" to "https://covers.example/jane.jpg")
-        show(ProfileSpace(favorites = Favorites(listOf("Jane Austen", "Ursula Le Guin"), listOf("Discworld"))), genres = listOf("Fantasy", "History"))
+        show(ProfileSpace(favorites = Favorites(listOf("Jane Austen", "Ursula Le Guin", "Poe"), listOf("Discworld"))), genres = listOf("Fantasy", "History"))
         to("Jane Austen, 2 read").performClick()
         to("Ursula Le Guin").performClick()
         assertEquals(listOf("author Jane Austen", "author Ursula Le Guin"), opened)
@@ -229,8 +229,8 @@ class PagePanelsTest : OnPeople() {
     @Test fun `with too little to say there's no portrait`() {
         show(ProfileSpace(), reading = { it.copy(portrait = portrait.copy(ready = false)) })
         to("Ana's bookcase")
-        assertFalse(has(says("Reader portrait")))
-        assertFalse(has(says(ReaderPortrait.EMPTY)))
+        nowhere(says("Reader portrait"))
+        nowhere(says(ReaderPortrait.EMPTY))
     }
 
     @Test fun `what anybody may see stands in for a library that isn't shared`() {

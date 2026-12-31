@@ -24,6 +24,7 @@ import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -59,6 +60,12 @@ abstract class OnPeople {
     protected fun to(words: String): SemanticsNodeInteraction {
         until { runCatching { page.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(says(words)) }.isSuccess }
         return page.onAllNodes(says(words) and hasClickAction()).run { if (fetchSemanticsNodes().isEmpty()) page.onAllNodes(says(words)).onFirst() else onFirst() }
+    }
+
+    /** Nowhere on a page that lays out only what's on the screen, from its top to its end. */
+    protected fun nowhere(what: SemanticsMatcher) {
+        val list = page.onAllNodes(hasScrollToNodeAction()).onFirst().assertExists()
+        assertTrue("it's there", runCatching { list.performScrollToNode(what) }.exceptionOrNull() is AssertionError)
     }
 
     protected fun called(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))

@@ -51,7 +51,7 @@ internal class PersonPanels(
             Panel.Review -> space.review?.let { { _ -> FeaturedReviewCard(it, covers, doors.book, report.takeIf { !yours }) } }
             Panel.Shelf -> space.shelf?.let { shelf ->
                 val opens = leads && reading?.shelves?.any { it.id == shelf.id } == true
-                { _ -> FeaturedShelfPart(shelf, covers, doors.book, if (opens) ({ showShelf(shelf.id) }) else null) }
+                { _ -> FeaturedShelfPart(shelf, yours, covers, doors.book, if (opens) ({ showShelf(shelf.id) }) else null) }
             }
             Panel.Quotes -> reading?.quotes?.takeIf { it.show(yours) }?.let { { _ -> PageQuotes(it, "$whose quotes", yours, covers, quoting, doors.book) } }
             // The bookcase is more than one part, and the rest is still to come.

@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -143,7 +143,7 @@ private fun SeriesRow(series: FavoriteBooks.Stack, name: String, open: ((key: St
 private fun OtherAuthors(title: String, names: List<String>, shown: (String) -> String, open: (String) -> Unit) = Column {
     Overline(title, Theme.colors.accent)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (name in names) Box(Modifier.heightIn(min = 48.dp).clickable(onClickLabel = TO_AUTHOR, role = Role.Button) { open(name) }, Alignment.Center) { Tag(shown(name)) }
+        for (name in names) Box(Modifier.defaultMinSize(48.dp, 48.dp).clickable(onClickLabel = TO_AUTHOR, role = Role.Button) { open(name) }, Alignment.Center) { Tag(shown(name)) }
     }
 }
 

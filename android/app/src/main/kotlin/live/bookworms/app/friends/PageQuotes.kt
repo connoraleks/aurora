@@ -47,7 +47,7 @@ internal fun TheirQuotes.show(yours: Boolean): Boolean = yours || quotes.isNotEm
 internal fun PageQuotes(all: TheirQuotes, title: String, yours: Boolean, covers: Boolean, moves: PageQuoteMoves, book: (bookId: String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     PageTitle(title, end = if (all.total > 0) ({ Text("${all.total}", color = Theme.colors.inkMuted, style = Theme.footnote) }) else null)
     if (yours && all.quotes.isEmpty()) GlassPanel(Modifier.fillMaxWidth()) {
-        Text("Lines you save from your books show here. Add one from any book's page, or select text while reading in the app. Pin up to three favorites to the top.", color = Theme.colors.inkMuted, style = Theme.footnote)
+        Text("Lines you save from your books show here. Add one from any book's page. Pin up to three favorites to the top.", color = Theme.colors.inkMuted, style = Theme.footnote)
     }
     CoverGrid(all.quotes, 280.dp, { it.quote.id }, gap = 16.dp) { one ->
         val quote = one.quote

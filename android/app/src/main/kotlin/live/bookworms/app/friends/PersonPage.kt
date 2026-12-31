@@ -156,7 +156,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                     val reader = NumbersReader(who.person.id, Words.firstName(who.person.displayName)).takeIf { mine == null }
                     part("who") {
                         val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match })
-                        PageHeader(who, books?.banner.orEmpty(), reading.numbers(), covers, model.clock(), {
+                        PageHeader(who, books?.banner.orEmpty(), reading.numbers(mine != null), covers, model.clock(), {
                             when (it) {
                                 BigNumber.Opens.Books -> doors.finished(reader, "all")
                                 BigNumber.Opens.Year -> doors.finished(reader, "${reading?.year}")
@@ -199,8 +199,8 @@ private fun ProfileSpace.behind(shelf: List<ShelfRow>): FavoriteBooks {
     return FavoriteBooks.of(if (Panel.TopBooks in shown) topBooks else emptyList(), if (Panel.Favorites in shown) favorites else Favorites(), shelf.map { Shelved(it.shelfBook(), it.bookId, it.coverUrl) })
 }
 
-/** How much they've read, by their summary, and how many they have open. */
-private fun TheirReading?.numbers(): List<BigNumber> = this?.summary?.let { BigNumber.header(it.allTime, it.thisYear, books.count { row -> row.status == "reading" }, bookcase.arranged.showDates) }.orEmpty()
+/** How much they've read, by their summary, and how many they have open. This year's books are always [yours] to open. */
+private fun TheirReading?.numbers(yours: Boolean): List<BigNumber> = this?.summary?.let { BigNumber.header(it.allTime, it.thisYear, books.count { row -> row.status == "reading" }, yours || bookcase.arranged.showDates) }.orEmpty()
 
 @Composable
 private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {

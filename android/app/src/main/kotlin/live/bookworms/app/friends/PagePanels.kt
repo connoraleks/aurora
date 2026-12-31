@@ -158,11 +158,11 @@ internal fun FeaturedReviewCard(review: FeaturedReview, covers: Boolean, open: (
     }
 }
 
-/** One of their shelves, the covers of its first books out. [all] opens the whole of it (FeaturedShelfView). */
+/** One of their shelves, the covers of its first books out. [all] opens the whole of it (FeaturedShelfView). [yours]: it's on your own page. */
 @Composable
-internal fun FeaturedShelfPart(shelf: FeaturedShelf, covers: Boolean, open: (bookId: String) -> Unit, all: (() -> Unit)?) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+internal fun FeaturedShelfPart(shelf: FeaturedShelf, yours: Boolean, covers: Boolean, open: (bookId: String) -> Unit, all: (() -> Unit)?) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     PageTitle(WordFilter.shown(shelf.name, covers), end = all?.takeIf { shelf.count > 0 }?.let { { CardAction("See all ${Words.formatCount(shelf.count)}", onClick = it) } })
     shelf.description?.let { Hint(WordFilter.shown(it, covers)) }
-    if (shelf.books.isEmpty()) Said("Nothing on this shelf yet.")
+    if (shelf.books.isEmpty()) Said(if (yours) "This shelf is empty. Add books to it in your Library." else "Nothing on this shelf yet.")
     else EvenGrid(shelf.books, { if (it >= 520.dp) 6 else 4 }, { it.id }, under = 14.dp, most = 140.dp) { PageCover(it, open) }
 }
