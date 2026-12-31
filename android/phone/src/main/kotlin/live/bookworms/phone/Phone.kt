@@ -227,6 +227,12 @@ class Phone {
 
     fun tap(words: String) = tap(button(words))
 
+    /** Taps a button that goes when it's pressed, again if it has to: a card that only just came up doesn't take the first tap. */
+    fun close(words: String) {
+        tap(words)
+        until("\"$words\" doesn't go") { afresh().findObject(button(words))?.also { runCatching { it.click() } } == null }
+    }
+
     /** Holds it until its menu opens. */
     fun hold(what: BySelector) = trying { still(what).longClick() }
 

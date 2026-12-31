@@ -24,8 +24,7 @@ class TrophiesPathTest : PhoneTest() {
         phone.tap("I finished the book")
         phone.sees("Bookworm")
         phone.sees("Finish your first book")
-        phone.tap("Nice")
-        phone.doesNotSee(phone.button("Nice"))
+        phone.close("Nice")
         phone.until("it isn't marked as seen") { mine("seen_at=not.is.null").length() == 1 }
 
         phone.tap("You")
