@@ -87,7 +87,7 @@ class StackPictures {
     private val rainy = hasContentDescription("Stack Rainy days", substring = true)
 
     @Test fun stacks() = draw("stacks", rainy)
-    @Test fun `stacks of series`() = draw("stacks-series", hasContentDescription("Stack The Stormlight Archive", substring = true), stackSeries = true)
+    @Test fun `stacks of series`() = draw("stacks-series", hasContentDescription("Stack The Stormlight Archive", substring = true), stackSeries = true) { wait(rainy) }
     @Test fun `stacks by year in a list`() = draw("stacks-list", hasText("Stack of 3 books", substring = true), GroupBy.Year, Layout.List) { reach(hasText("Read in 2024")) }
 
     @Test fun `picking stacks`() = draw("stacks-picking", rainy) {
@@ -106,6 +106,6 @@ class StackPictures {
         wait(hasText("Unstack all"))
     }
 
-    @Test fun `a stack`() = draw("stack", hasText("Read 2024–26"), at = StackKey("t1"))
+    @Test fun `a stack`() = draw("stack", hasText("Read 2024–26"), at = StackKey("t1")) { wait(hasText("Rainy days")) }
     @Test fun `a series' stack`() = draw("stack-series", hasText("3 of 5 read", substring = true), at = SeriesStackKey(Series.key("The Stormlight Archive"))) { wait(hasContentDescription("Rhythm of War", substring = true)) }
 }

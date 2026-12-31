@@ -62,6 +62,8 @@ class DragPictures {
             copies.remove(ME, "nothing")
         }
         picture(name, until = book(carried), then = {
+            // The stack's name comes after its books, and moves them down.
+            if (open != null) at(hasText("By the sea"))
             val from = at(book(carried)).center
             val page = onNode(hasScrollToNodeAction())
             page.performTouchInput { down(from) }

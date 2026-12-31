@@ -71,7 +71,14 @@ class ShelfPictures {
             }
             copies.remove(ME, "nothing")
         }
-        picture(name, theme = theme, until = book("Reading Rain"), then = then) {
+        picture(name, theme = theme, until = book("Reading Rain"), then = {
+            // The stacks' names come after the books, which stand alone until then. By series there are none.
+            if (by != GroupBy.Series) {
+                reach(book("Rainy days"))
+                onNode(hasScrollToNodeAction()).performScrollToIndex(0)
+            }
+            then()
+        }) {
             CompositionLocalProvider(LocalLayoutDirection provides if (mirrored) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 MainScreen(service, copies, Account(ME, "sam@example.com"), remember { Places().apply { select(Tab.Library) } }) {}
             }

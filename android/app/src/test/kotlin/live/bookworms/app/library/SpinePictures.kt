@@ -108,7 +108,7 @@ class SpinePictures {
         }
         wait(hasText("5 selected"))
     }
-    @Test fun `a stack opened`() = draw("spines-stack", book("Violet Hour"), at = StackKey("t1"), stacked = true)
+    @Test fun `a stack opened`() = draw("spines-stack", book("Violet Hour"), at = StackKey("t1"), stacked = true) { wait(hasText("Rainy days")) }
     @Test fun `how to show them`() = draw("spines-options", book("The Lantern Keeper")) {
         onNode(hasContentDescription("Filter and view")).performClick()
         wait(hasText("Show as"))
