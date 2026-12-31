@@ -232,6 +232,19 @@ extension AuroraAPI {
             .execute()
     }
 
+    /// Puts Home's "Set your 2027 reading goal" card away for that year, on the website too.
+    func closeGoalPrompt(year: Int) async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable {
+            let user_id: UUID
+            let goal_prompt_closed_for: Int
+        }
+        try await client
+            .from("signup_answers")
+            .upsert(Row(user_id: userId, goal_prompt_closed_for: year), onConflict: "user_id")
+            .execute()
+    }
+
     /// Whether the Make it yours walkthrough has been opened, on any device or the website.
     func hasSeenMakeItYours() async throws -> Bool {
         let userId = try await currentUserId()

@@ -73,6 +73,23 @@ describe("Invite a friend or your club", () => {
   });
 });
 
+describe("Set your reading goal", () => {
+  it("remembers the year the card was closed for, privately, and keeps the other answers", async () => {
+    const close = (who: string, year: number) =>
+      db.as(who, (q) =>
+        q("insert into public.signup_answers (goal_prompt_closed_for) values ($1) on conflict (user_id) do update set goal_prompt_closed_for = excluded.goal_prompt_closed_for", [year]),
+      );
+    await close(reader, 2027);
+    await close(friend, 2027);
+    await close(friend, 2028);
+    expect(await db.as(reader, (q) => q("select heard_from, goal_prompt_closed_for from public.signup_answers"))).toEqual([
+      { heard_from: "club", goal_prompt_closed_for: 2027 },
+    ]);
+    expect(await db.as(friend, (q) => q("select goal_prompt_closed_for from public.signup_answers"))).toEqual([{ goal_prompt_closed_for: 2028 }]);
+    await expect(close(friend, 27)).rejects.toThrow();
+  });
+});
+
 describe("Make it yours", () => {
   it("remembers on the account that it was opened, privately, and keeps the other answers", async () => {
     const seen = (userId: string) => db.as(userId, (q) => q<{ seen: boolean }>("select make_it_yours_seen_at is not null as seen from public.signup_answers"));

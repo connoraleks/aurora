@@ -44,6 +44,9 @@ final class ShelfModel {
     /// Bumps once a load's slower extras (stats, automatic stack names) are in too.
     private(set) var settledVersion = 0
 
+    /// The year whose goal card was closed on this phone, until the website's answer says so too.
+    private var closedGoalPrompt: Int?
+
     @ObservationIgnored private let api: AuroraAPI
     /// When the shelf's covers were last checked for wrong editions (once per launch is plenty).
     @ObservationIgnored private var coversCheckedAt: Date?
@@ -283,6 +286,20 @@ final class ShelfModel {
     func refreshEverything() async {
         await load(force: true)
         await settling?.value
+    }
+
+    // MARK: - Home's goal card
+
+    /// The year Home asks for a goal for, or nil when it doesn't ask.
+    var goalPrompt: Int? { stats?.goalPrompt == closedGoalPrompt ? nil : stats?.goalPrompt }
+
+    /// Puts the card away at once, in the last-seen copy too, and saves that on the account.
+    func closeGoalPrompt() {
+        guard let year = goalPrompt else { return }
+        closedGoalPrompt = year
+        stats?.goalPrompt = nil
+        saveSnapshot()
+        Task { try? await api.closeGoalPrompt(year: year) }
     }
 
     // MARK: - Changes shown before the next reload

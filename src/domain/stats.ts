@@ -423,6 +423,35 @@ export function goalYearFirst(year: number, goal: GoalChoice | null, upcoming: U
   return !goal && upcoming ? upcoming.year : year;
 }
 
+/**
+ * The year Home asks for a goal for ("Set your 2027 reading goal"), or null when it doesn't ask:
+ * the coming year all through December and the new one in January, until it has a goal or the
+ * reader closes the card for that year. Somebody with no book yet has Getting started first.
+ * Worked out here for both apps: /api/v1/stats sends it as `goalPrompt`.
+ */
+export function goalPromptYear(
+  today: string,
+  reader: { goal: GoalChoice | null; upcoming: UpcomingGoal | null; hasBook: boolean; closedFor: number | null },
+): number | null {
+  if (!isGoalSeason(today) || !reader.hasBook) return null;
+  const year = upcomingGoalYear(today) ?? Number(today.slice(0, 4));
+  const goal = reader.upcoming?.year === year ? reader.upcoming.goal : reader.goal;
+  // Closed for a later year too: the reader's day can differ between two devices at New Year.
+  return goal || (reader.closedFor ?? 0) >= year ? null : year;
+}
+
+/** What the card says under its title. The same words as GoalPromptCard in the iPhone app. */
+export function goalPromptText(startsLater: boolean): string {
+  return startsLater
+    ? "Pick a number of books, pages or hours for the year. It starts January 1."
+    : "Pick a number of books, pages or hours for the year, and we'll tell you if you're on pace.";
+}
+
+/** December and January, when readers set a goal for the new year. */
+export function isGoalSeason(today: string): boolean {
+  return ["12", "01"].includes(today.slice(5, 7));
+}
+
 /** "24 books", "5,000 pages", "1 hour". */
 export function goalTargetText(goal: GoalChoice): string {
   return `${formatCount(goal.target)} ${goalUnitName(goal.unit, goal.target)}`;
