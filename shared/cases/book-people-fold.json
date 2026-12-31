@@ -1,0 +1,14 @@
+{"from": "src/domain/book-page.ts", "cases": [
+  {"in":[],"out":null},
+  {"in":[["Ana Reyes","want_to_read"]],"out":"Ana wants to read it"},
+  {"in":[["Ana Reyes","reading"]],"out":"Ana is reading it"},
+  {"in":[["Ana Reyes","finished"]],"out":"Ana has read it"},
+  {"in":[["Ana Reyes","did_not_finish"]],"out":"Ana has it"},
+  {"in":[["Ana Reyes","want_to_read"],["Leo Park","want_to_read"]],"out":"Ana and Leo want to read it"},
+  {"in":[["Ana Reyes","reading"],["Leo Park","reading"]],"out":"Ana and Leo are reading it"},
+  {"in":[["Ana Reyes","finished"],["Leo Park","finished"]],"out":"Ana and Leo have read it"},
+  {"in":[["Ana Reyes","did_not_finish"],["Leo Park","did_not_finish"]],"out":"Ana and Leo have it"},
+  {"in":[["Ana Reyes","reading"],["Leo Park","reading"],["Priya","reading"]],"out":"Ana, Leo and Priya are reading it"},
+  {"in":[["Ana Reyes","reading"],["Leo Park","finished"],["Priya","reading"],["Sam","want_to_read"]],"out":"Ana, Leo and 2 more have it"},
+  {"in":[["Ana","finished"],["Leo","finished"],["Priya","finished"],["Sam","finished"],["Ines","finished"]],"out":"Ana, Leo and 3 more have read it"}
+]}

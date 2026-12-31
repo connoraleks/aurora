@@ -1,0 +1,34 @@
+package live.bookworms.rules
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Which page of the app an address of the website is, as the iPhone reads it (DeepLinks.webRoute). */
+class WebLinkTest {
+    private val id = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
+    private fun of(path: String) = WebLink.of("https://bookworms.live$path")
+
+    @Test fun `a book, a person and how to log from Audible`() {
+        assertEquals(WebLink.Book(id), of("/books/$id"))
+        assertEquals(WebLink.Book(id), of("/books/${id.uppercase()}/"))
+        assertEquals("the page to share it from is the book", WebLink.Book(id), of("/books/$id/share?from=card#top"))
+        assertEquals(WebLink.Person("sam_reader"), of("/people/sam_reader"))
+        assertEquals(WebLink.Person("sam_reader"), WebLink.of("https://www.BookWorms.live/people/sam_reader"))
+        assertEquals(WebLink.Audible, of("/audible"))
+    }
+
+    @Test fun `what this app shares is what it opens`() {
+        assertEquals(WebLink.Book(id), WebLink.of(WebLinks.book(id)))
+        assertEquals(WebLink.Person("sam_reader"), WebLink.of(WebLinks.person("sam_reader")))
+    }
+
+    @Test fun `nothing else`() {
+        val others = listOf(
+            "/", "/books", "/books/add", "/books/$id-", "/books/%2e%2e/$id", "/people/ab", "/people/Sam%20Reader", "/people/SamReader", "/people/sam_reader/shelf", "/people/${"a".repeat(25)}",
+            "/join/N7J9Z83NQA", "/shelves/$id", "/goal", "/audible/more", "/audible.png",
+        )
+        assertEquals(emptyList<String>(), others.filter { of(it) != null })
+        val elsewhere = listOf("http://bookworms.live/books/$id", "https://bookworms.live.example/books/$id", "https://bookworms.live@example.com/books/$id", "https://example.com/books/$id", "aurora://book/$id", "books/$id", "https://bookworms.live/books/%", "", "::")
+        assertEquals(emptyList<String>(), elsewhere.filter { WebLink.of(it) != null })
+    }
+}

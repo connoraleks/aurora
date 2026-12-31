@@ -1,0 +1,9 @@
+{"from": "src/domain/finish-times.ts", "cases": [
+  {"in":[],"out":null},
+  {"in":[["me","Sam Rivers",4]],"out":null},
+  {"in":[["ana","Ana Reyes",null]],"out":null},
+  {"in":[["ana","Ana Reyes",7]],"out":{"text":"Ana finished it in 7 days","who":"ana"}},
+  {"in":[["me","Sam Rivers",2],["ana","Ana Reyes",1]],"out":{"text":"Ana finished it in a day","who":"ana"}},
+  {"in":[["leo","Leo Park",9],["ana","Ana Reyes",7],["ines","Ines",null]],"out":{"text":"Quickest so far: Ana, in 7 days","who":"ana"}},
+  {"in":[["leo","Leo Park",1],["ana","Ana Reyes",1]],"out":{"text":"Quickest so far: Leo, in a day","who":"leo"}}
+]}
