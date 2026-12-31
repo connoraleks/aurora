@@ -1,5 +1,6 @@
 package live.bookworms.app.data
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -17,6 +18,7 @@ import live.bookworms.rules.StatusLine
  * Your page as you wrote it, besides its theme. Others see less of it: a [status] stops showing after
  * a week, and a review whose words are gone stays the one you picked ([reviewId], your copy of the book).
  */
+@Serializable
 data class MyPage(
     val status: String = "",
     /** When you last changed it, as the database writes it. */

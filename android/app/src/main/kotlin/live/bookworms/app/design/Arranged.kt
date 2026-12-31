@@ -4,14 +4,17 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import java.util.Collections
@@ -126,6 +130,16 @@ fun <T : Any> Arranged(
                 }
             }
         }
+    }
+}
+
+/** What such a row says: its place, what it is, and a [hint]. */
+@Composable
+fun InOrder(number: Int, name: String, hint: String, dim: Boolean) = Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text("$number", Modifier.widthIn(min = 16.dp), color = Theme.colors.inkMuted, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(name, color = if (dim) Theme.colors.inkMuted else Theme.colors.ink, style = Theme.body)
+        Text(hint, color = Theme.colors.inkMuted, style = Theme.footnote)
     }
 }
 

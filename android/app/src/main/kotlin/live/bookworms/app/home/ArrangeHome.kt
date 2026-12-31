@@ -23,6 +23,7 @@ import live.bookworms.app.design.Arranged
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.InOrder
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.rememberSaving
@@ -67,18 +68,9 @@ internal fun ArrangeHome(home: HomeCards, close: () -> Unit) {
                 Arranged(
                     { now().here }, { it.label }, scroll, { changed = now().placing(it) },
                     end = { card -> BareSwitch("Show ${card.label}", card !in order.hidden) { changed = now().showing(card, it) } },
-                ) { at, card -> Card(at + 1, card, card in order.hidden) }
+                ) { at, card -> InOrder(at + 1, card.label, if (card in order.hidden) "Hidden from Home" else card.hint, dim = card in order.hidden) }
             }
         }
         TextButton("Back to the usual Home", { changed = HomeOrder(); usual = true }, enabled = order != HomeOrder(), color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
-    }
-}
-
-@Composable
-private fun Card(number: Int, card: HomeCard, hidden: Boolean) = Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text("$number", Modifier.widthIn(min = 16.dp), color = Theme.colors.inkMuted, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(card.label, color = if (hidden) Theme.colors.inkMuted else Theme.colors.ink, style = Theme.body)
-        Text(if (hidden) "Hidden from Home" else card.hint, color = Theme.colors.inkMuted, style = Theme.footnote)
     }
 }

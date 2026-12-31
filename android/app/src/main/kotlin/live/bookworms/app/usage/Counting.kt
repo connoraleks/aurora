@@ -22,14 +22,14 @@ fun CountScreen(screen: Screen?) {
     }
 }
 
-/** A sheet with a name of its own. When it closes, the page under it is on again. */
+/** A sheet with a name of its own. When it closes, the page under it is on again. One with the name of the page under it is still that page. */
 @Composable
 fun CountSheet(screen: Screen) {
     val counts = LocalCounts.current
     LifecycleResumeEffect(counts, screen) {
         val under = counts.screen
-        counts.on(screen)
-        onPauseOrDispose { counts.on(under) }
+        if (under != screen) counts.on(screen)
+        onPauseOrDispose { if (under != screen) counts.on(under) }
     }
 }
 

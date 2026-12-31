@@ -79,6 +79,7 @@ import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.library.label
+import live.bookworms.app.library.words
 import live.bookworms.app.usage.CountSheet
 import live.bookworms.rules.AppTheme
 import live.bookworms.rules.Mode
@@ -200,8 +201,7 @@ private fun Sample(now: Trying, look: Look) = ThemeSample(now.theme, now.had.sta
 private fun Parts(now: Trying, look: Look, shelves: ShelfLook, wrong: String?, still: Boolean, change: (Trying) -> Unit, open: (Over) -> Unit) {
     val theme = now.theme
     val known = now.now.look
-    val out = shelves.keepsakes.size
-    ActionRow(null, "Bookcase look", listOfNotNull(shelves.style.label, Words.counted(out, "keepsake").takeIf { out > 0 }).joinToString(", "), enabled = still) { open(Over.Bookcase) }
+    ActionRow(null, "Bookcase look", shelves.words, enabled = still) { open(Over.Bookcase) }
     FormPart(wrong = wrong) { Sample(now, look) }
     if (known != null) {
         Part("Night or Paper", "For your whole app, here, on the iPhone and on the website. Friends see your page in the one they use.") {

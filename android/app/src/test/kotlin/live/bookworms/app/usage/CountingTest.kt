@@ -20,6 +20,7 @@ import live.bookworms.app.shell.BookKey
 import live.bookworms.app.shell.BookSeriesKey
 import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.CreditsKey
+import live.bookworms.app.shell.CustomizeKey
 import live.bookworms.app.shell.DiscoverKey
 import live.bookworms.app.shell.FirstPage
 import live.bookworms.app.shell.GenresKey
@@ -71,7 +72,7 @@ class CountingTest {
             BookKey("b") to Screen.Book, AuthorKey("Jane Austen") to Screen.Author, DiscoverKey("fantasy") to Screen.Discover, MoreLikeKey("Emma", emptyList()) to Screen.Discover,
             BookSeriesKey("Dune") to Screen.Series, SeriesKey(ComicSeries("33", "Saga (2012)", kind = "issue")) to Screen.Series, AwardsKey to Screen.Awards, AwardKey("hugo", "Hugo Award") to Screen.Awards,
             ImportKey to Screen.Import, StatsKey to Screen.Stats, HistoryKey() to Screen.ReadingHistory, GoalsKey to Screen.Goals, NumbersKey() to Screen.BooksInNumbers,
-            NumbersBooksKey("all", NumbersChart.entries.first()) to Screen.BooksInNumbers, SettingsKey to Screen.Settings, ReviewKey("r") to Screen.Review, NewsKey to Screen.WhatsNew, AcknowledgementsKey to Screen.Acknowledgements, PickVoteKey to Screen.HelpMePick,
+            NumbersBooksKey("all", NumbersChart.entries.first()) to Screen.BooksInNumbers, SettingsKey to Screen.Settings, CustomizeKey to Screen.CustomizePage, ReviewKey("r") to Screen.Review, NewsKey to Screen.WhatsNew, AcknowledgementsKey to Screen.Acknowledgements, PickVoteKey to Screen.HelpMePick,
             PeopleKey() to Screen.People, PersonKey("ana_reads") to Screen.Profile, TheirStackKey("ana_reads") to null,
             ChaptersKey("b") to null, StackKey("s") to null, SeriesStackKey("Dune") to null, GenresKey to null, CreditsKey to null, NoticeKey("Kotlin") to null, AudibleKey to null,
         )) assertEquals("$key", screen, screenOf(key, discovering = true))
@@ -110,6 +111,22 @@ class CountingTest {
         open = false
         page.waitForIdle()
         assertEquals(Screen.Settings, counted.screen)
+    }
+
+    @Test fun `a sheet with the name of its page is still that page`() {
+        var open by mutableStateOf(false)
+        page.setContent {
+            CompositionLocalProvider(LocalCounts provides counted) {
+                CountScreen(Screen.CustomizePage)
+                if (open) CountSheet(Screen.CustomizePage)
+            }
+        }
+        page.waitForIdle()
+        open = true
+        page.waitForIdle()
+        open = false
+        page.waitForIdle()
+        assertEquals(listOf(Screen.CustomizePage), counted.screens)
     }
 
     @Test fun `a search that stays empty for two seconds counts, once a visit`() {
