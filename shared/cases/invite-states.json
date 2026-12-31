@@ -1,0 +1,7 @@
+{"from": "src/domain/club-invites.ts", "cases": [
+  {"in":"can_invite","out":null},
+  {"in":"member","out":"In the club"},
+  {"in":"invited","out":"Invited"},
+  {"in":"declined","out":"Declined recently"},
+  {"in":"unavailable","out":"Not taking invites"}
+]}

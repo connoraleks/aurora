@@ -1,0 +1,11 @@
+{"from": "src/domain/club-roles.ts", "cases": [
+  {"in":{"me":"owner","them":"owner"},"out":{"leave":false,"edit":true,"remove":false,"role":false}},
+  {"in":{"me":"owner","them":"admin"},"out":{"leave":false,"edit":true,"remove":true,"role":true}},
+  {"in":{"me":"owner","them":"member"},"out":{"leave":false,"edit":true,"remove":true,"role":true}},
+  {"in":{"me":"admin","them":"owner"},"out":{"leave":true,"edit":true,"remove":false,"role":false}},
+  {"in":{"me":"admin","them":"admin"},"out":{"leave":true,"edit":true,"remove":false,"role":false}},
+  {"in":{"me":"admin","them":"member"},"out":{"leave":true,"edit":true,"remove":true,"role":false}},
+  {"in":{"me":"member","them":"owner"},"out":{"leave":true,"edit":false,"remove":false,"role":false}},
+  {"in":{"me":"member","them":"admin"},"out":{"leave":true,"edit":false,"remove":false,"role":false}},
+  {"in":{"me":"member","them":"member"},"out":{"leave":true,"edit":false,"remove":false,"role":false}}
+]}

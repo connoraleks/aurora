@@ -1,0 +1,5 @@
+{"from": "src/domain/club-hub.ts", "cases": [
+  {"in":1,"out":"1 report to look at"},
+  {"in":2,"out":"2 reports to look at"},
+  {"in":1200,"out":"1200 reports to look at"}
+]}

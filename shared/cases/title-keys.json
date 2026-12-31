@@ -1,0 +1,14 @@
+{"from": "src/domain/covers.ts", "cases": [
+  {"in":"Carl’s Doomsday Scenario","out":"carl s doomsday scenario"},
+  {"in":"Carl's  Doomsday Scenario","out":"carl s doomsday scenario"},
+  {"in":"Пикник на обочине","out":"пикник на обочине"},
+  {"in":"Les Misérables","out":"les miserables"},
+  {"in":"7½ Deaths","out":"7 1 2 deaths"},
+  {"in":"7 1/2 Deaths","out":"7 1 2 deaths"},
+  {"in":"7 ½ Deaths","out":"7 1 2 deaths"},
+  {"in":"ﬁn","out":"fin"},
+  {"in":"!!!","out":""},
+  {"in":"百年の孤独","out":"百年の孤独"},
+  {"in":"Straße","out":"straße"},
+  {"in":"İstanbul","out":"istanbul"}
+]}

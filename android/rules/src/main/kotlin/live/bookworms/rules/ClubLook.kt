@@ -13,6 +13,16 @@ enum class ClubRole(/** Said beside a name, and nothing for most. */ val label: 
 
     /** Whether they run it. */
     val isAdmin: Boolean get() = this != Member
+
+    // As the database has it (src/domain/club-roles.ts).
+
+    /** The owner hands it over first, or deletes it. */
+    val canLeave: Boolean get() = this != Owner
+
+    fun canRemove(them: ClubRole): Boolean = them != Owner && (this == Owner || this == Admin && them == Member)
+
+    /** Makes somebody an admin, or a member again. */
+    fun canChangeRole(them: ClubRole): Boolean = this == Owner && them != Owner
 }
 
 /** How a club looks (src/domain/club-look.ts): an emblem, which is a bookplate, a motto printed in its ink, and the [color] of its pages, "#rrggbb". */

@@ -1,0 +1,12 @@
+{"from": "src/domain/club-shared-books.ts", "cases": [
+  {"in":{"books":[],"members":1},"out":{"empty":"Once someone joins, the books you've both finished show up here.","line":null}},
+  {"in":{"books":[],"members":2},"out":{"empty":"Nothing yet. Finish a book someone here has read and it shows up here.","line":null}},
+  {"in":{"books":[{"id":"b0","title":"b0","authors":[],"cover_url":null,"readers":["r0","r1"]}],"members":2},"out":{"empty":"Nothing yet. Finish a book someone here has read and it shows up here.","line":{"text":"Both of you have read","book":"b0"}}},
+  {"in":{"books":[{"id":"b0","title":"b0","authors":[],"cover_url":null,"readers":["r0","r1"]}],"members":3},"out":{"empty":"Nothing yet. Finish a book someone here has read and it shows up here.","line":null}},
+  {"in":{"books":[{"id":"b0","title":"b0","authors":[],"cover_url":null,"readers":["r0","r1","r2"]},{"id":"b1","title":"b1","authors":[],"cover_url":null,"readers":["r0","r1"]}],"members":3},"out":{"empty":"Nothing yet. Finish a book someone here has read and it shows up here.","line":{"text":"All three of you have read","book":"b0"}}},
+  {"in":{"books":[{"id":"b0","title":"b0","authors":[],"cover_url":null,"readers":["r0","r1","r2"]}],"members":5},"out":{"empty":"Nothing yet. Finish a book someone here has read and it shows up here.","line":{"text":"Three of you have read","book":"b0"}}},
+  {"in":{"books":[{"id":"b0","title":"b0","authors":[],"cover_url":null,"readers":["r0","r1","r2","r3","r4","r5","r6","r7","r8","r9"]}],"members":12},"out":{"empty":"Nothing yet. Finish a book someone here has read and it shows up here.","line":{"text":"Ten of you have read","book":"b0"}}},
+  {"in":{"books":[{"id":"b0","title":"b0","authors":[],"cover_url":null,"readers":["r0","r1","r2","r3","r4","r5","r6","r7","r8","r9","r10"]}],"members":11},"out":{"empty":"Nothing yet. Finish a book someone here has read and it shows up here.","line":{"text":"All 11 of you have read","book":"b0"}}},
+  {"in":{"books":[{"id":"b0","title":"b0","authors":[],"cover_url":null,"readers":["r0","r1","r2","r3","r4","r5","r6","r7","r8","r9","r10","r11"]}],"members":1300},"out":{"empty":"Nothing yet. Finish a book someone here has read and it shows up here.","line":{"text":"12 of you have read","book":"b0"}}},
+  {"in":{"books":[{"id":"b0","title":"b0","authors":[],"cover_url":null,"readers":["r0","r1","r2","r3"]}],"members":3},"out":{"empty":"Nothing yet. Finish a book someone here has read and it shows up here.","line":{"text":"All four of you have read","book":"b0"}}}
+]}
