@@ -234,6 +234,7 @@ internal class NumbersWords(private val name: String? = null) {
     val nothingRated: String get() = if (name == null) "Rate a book you finished and your ratings line up here." else "Nothing rated yet."
     val nothingFinished: String get() = if (name == null) "Finish a book and it is counted here: by rating, genre, author, decade and length." else "$name hasn't finished a book here yet."
     val couldntLoad: String get() = "Couldn't load ${if (name == null) "your" else "these"} books in numbers"
+    val hidden: String get() = "${Words.possessive(name.orEmpty())} library isn't shared with you."
     val rate: String? get() = if (name == null) "Rate them" else null
     val sort: String get() = if (name == null) "Sort them" else "See them"
 }

@@ -67,6 +67,10 @@ fun NumbersBooksPage(key: NumbersBooksKey, model: NumbersModel, shelf: ShelfMode
     // A year with no book left is answered with another one.
     val group = page?.numbers?.takeIf { it.scope.param == key.scope }?.group(key.chart, key.key)?.takeIf { it.ids.isNotEmpty() }
     SubPage(back, group?.heading, again = { model.load(key.scope) }) {
+        if (key.reader != null && state.hidden) {
+            EmptyNote(NumbersWords(key.reader.firstName).hidden)
+            return@SubPage
+        }
         val lost = state.lost(key.scope)
         if (page == null) {
             if (lost == null) Waiting("Loading these books") else EmptyNote("Couldn't load these books", "Check your connection and try again.") { PillButton("Try again", { scope.launch { model.load(key.scope) } }) }

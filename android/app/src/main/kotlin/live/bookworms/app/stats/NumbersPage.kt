@@ -92,6 +92,10 @@ fun NumbersPage(model: NumbersModel, shelf: ShelfModel, doors: NumbersDoors, rea
         problem = null
         ask()
     }) {
+        if (reader != null && state.hidden) {
+            EmptyNote(words.hidden)
+            return@SubPage
+        }
         val here = state.page(picked)
         val page = here ?: state.page(before)
         if (page == null) {

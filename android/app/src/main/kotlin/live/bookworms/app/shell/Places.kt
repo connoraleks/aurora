@@ -21,6 +21,7 @@ import live.bookworms.rules.Author
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.NumbersChart
+import live.bookworms.rules.Person
 import live.bookworms.rules.Screen
 import live.bookworms.rules.StackRef
 
@@ -303,6 +304,19 @@ class Places {
 
     /** A book left your library, and its pages go wherever they're open. */
     fun leave(bookId: String) = Tab.entries.forEach { tab -> stack(tab).removeAll { it is OpenedPage && it.bookId == bookId } }
+
+    /** You and [person] don't see each other anymore, so what's open of theirs goes. */
+    fun leave(person: Person) = Tab.entries.forEach { tab ->
+        stack(tab).removeAll {
+            when (it) {
+                is PersonKey -> it.username == person.username
+                is TheirStackKey -> it.username == person.username
+                is NumbersKey -> it.reader?.id == person.id
+                is NumbersBooksKey -> it.reader?.id == person.id
+                else -> false
+            }
+        }
+    }
 
     /** What a page showed is gone, and the page goes wherever it's open. */
     fun close(page: OpenedPage) = Tab.entries.forEach { stack(it).remove(page) }

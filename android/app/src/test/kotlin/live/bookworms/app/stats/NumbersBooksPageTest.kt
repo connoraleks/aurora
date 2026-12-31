@@ -130,6 +130,10 @@ class NumbersBooksPageTest {
         service.before = { if (it.startsWith("numbers")) throw BackendError(500, "", "") }
         loads()
         appears("These may be out of date. Couldn't load their books in numbers.")
+        service.before = { if (it.startsWith("numbers")) throw BackendError(404, "not_found", "") }
+        loads()
+        appears("Ana's library isn't shared with you.")
+        page.onNode(hasText("Try again")).assertDoesNotExist()
     }
 
     @Test fun `authors new to you are several, so there's no such way on`() {

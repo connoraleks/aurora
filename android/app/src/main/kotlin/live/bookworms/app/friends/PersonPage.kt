@@ -83,10 +83,10 @@ private enum class Asking { Unfriend, Block, Report, Match }
 /**
  * Somebody else's page (PersonView on the iPhone): who they are, where you stand, what they read
  * and their bookcase as they arranged it, and in the menu what's seldom done. A book there that's also
- * your [own] can be held for the menu of your copy. Once they're blocked there's no page, and [leave] closes it wherever it's open.
+ * your [own] can be held for the menu of your copy. Once they're blocked there's no page, and [leave] closes all that's open of theirs.
  */
 @Composable
-fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, doors: PersonDoors, own: (ShelfRow) -> ShelfRow?, leave: () -> Unit, back: () -> Unit) {
+fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, doors: PersonDoors, own: (ShelfRow) -> ShelfRow?, leave: (Person) -> Unit, back: () -> Unit) {
     val known by model.page.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
     val palettes by model.palettes.collectAsStateWithLifecycle()
@@ -105,7 +105,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, do
     val who = known.who
     val stands = known.met?.let { lists?.standing(it.id) }
     val blocked = stands == Standing.Blocked && !busy
-    LaunchedEffect(blocked) { if (blocked) leave() }
+    LaunchedEffect(blocked) { if (blocked) known.met?.let(leave) }
     val reading = known.reading
     val shelf = view?.shelf != null
     BackHandler(shelf) { model.openShelf(null) }

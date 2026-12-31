@@ -51,7 +51,7 @@ class MainPathTest : PhoneTest() {
         assertTrue("Not Rainy window's blue: #%08x".format(phone.pageColor()), isBluish(phone.pageColor()))
 
         phone.tap("Social")
-        phone.sees("Your friends, clubs and messages will be here.")
+        phone.sees("Friends see your library and progress, even outside a club.")
         phone.tap("You")
         phone.sees("Phone Reader")
         phone.until("no picture was kept") { phone.files().any(::isPicture) }
