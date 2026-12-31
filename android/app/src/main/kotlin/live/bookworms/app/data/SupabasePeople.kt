@@ -18,10 +18,17 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import live.bookworms.rules.FriendBook
+import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.Person
 import live.bookworms.rules.Reads
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.SuggestionReason
+
+/** A book as it comes with what somebody did. */
+@Serializable
+internal data class FriendBookRow(val id: String, val title: String, val authors: List<String> = emptyList(), @SerialName("cover_url") val cover: String? = null) {
+    fun card() = FriendBook(id, title, authors.firstOrNull(), cover)
+}
 
 /**
  * Other readers, at the database: the same questions and changes as the iPhone app's. Row-level
@@ -85,32 +92,27 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
     }
 
     @Serializable
-    private data class Book(val id: String, val title: String, val authors: List<String> = emptyList(), @SerialName("cover_url") val cover: String? = null) {
-        fun card() = FriendBook(id, title, authors.firstOrNull(), cover)
-    }
+    private data class Open(@SerialName("started_at") val startedAt: String, @SerialName("updated_at") val updatedAt: String, val via: String? = null, val user: Person? = null, val book: FriendBookRow? = null)
 
-    @Serializable
-    private data class Open(@SerialName("started_at") val startedAt: String, @SerialName("updated_at") val updatedAt: String, val via: String? = null, val user: Person? = null, val book: Book? = null)
-
-    override suspend fun readingNow(userIds: List<String>): List<ReadingNow> {
-        if (userIds.isEmpty()) return emptyList()
-        return door.signedIn {
+    override suspend fun readingNow(userIds: List<String>?): List<ReadingNow> {
+        if (userIds?.isEmpty() == true) return emptyList()
+        return door.signedIn { me ->
             val answer = client.from("reading_presence").select(Columns.raw(Reads.READING_NOW_COLUMNS)) {
                 filter {
-                    isIn("user_id", userIds)
+                    if (userIds == null) neq("user_id", me) else isIn("user_id", userIds)
                     gte("updated_at", Instant.now().minus(Duration.ofMinutes(15)).toString())
                 }
                 order("started_at", Order.DESCENDING)
                 limit(30)
             }
             door.readable<Open>(door.rows(answer.data)).mapNotNull { row ->
-                ReadingNow(row.user?.id ?: return@mapNotNull null, row.book?.card() ?: return@mapNotNull null, row.startedAt, row.updatedAt, row.via == "log")
+                ReadingNow(row.user ?: return@mapNotNull null, row.book?.card() ?: return@mapNotNull null, row.startedAt, row.updatedAt, row.via == "log")
             }
         }
     }
 
     @Serializable
-    private data class Logged(val percent: Double, @SerialName("created_at") val at: String, val user: Person? = null, val book: Book? = null)
+    private data class Logged(val id: Long, val percent: Double, @SerialName("created_at") val at: String, val user: Person? = null, val book: FriendBookRow? = null, val cheers: List<GivenCheer> = emptyList())
 
     override suspend fun friendLogs(userIds: List<String>): List<FriendLog> {
         if (userIds.isEmpty()) return emptyList()
@@ -121,7 +123,7 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
                 limit(LOGS)
             }
             door.readable<Logged>(door.rows(answer.data)).mapNotNull { row ->
-                FriendLog(row.user?.id ?: return@mapNotNull null, row.book?.card() ?: return@mapNotNull null, row.percent, row.at)
+                FriendLog(row.user?.id ?: return@mapNotNull null, row.book?.card() ?: return@mapNotNull null, row.percent, row.at, row.id, row.cheers)
             }
         }
     }

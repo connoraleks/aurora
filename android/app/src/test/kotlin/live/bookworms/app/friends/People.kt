@@ -38,8 +38,8 @@ fun FakeBackend.withPeople() = apply {
     youAsked = listOf("tom")
     blockedIds = listOf("zed")
     suggestedPeople = listOf(SuggestedFriend(people[5].person, SuggestionReason.Club, "Tidewater"))
-    readers = listOf(ReadingNow("leo", EMMA, before(18), before(1), fromLog = false))
-    friendsLogs = listOf(FriendLog("ana", SALT, 62.5, before(120)))
+    readers = listOf(ReadingNow(somebody("leo"), EMMA, before(18), before(1), fromLog = false))
+    friendsLogs = listOf(FriendLog("ana", SALT, 62.5, before(120), 1))
     around = mapOf("ana" to before(60))
 }
 
