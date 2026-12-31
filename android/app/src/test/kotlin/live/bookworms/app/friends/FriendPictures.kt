@@ -23,6 +23,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
+import live.bookworms.app.data.EarnedTrophy
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.GuestbookNote
 import live.bookworms.app.data.ME
@@ -83,9 +84,9 @@ class FriendPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withPeople().apply { me = Me("Sam Reed", "sam") }
     private val copies = copiesHere()
     private val store = FriendStore(service, copies, ME, Notes()) { NOON }
-    private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> }, guestbook = {})
+    private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> }, guestbook = {}, trophy = { _, _ -> })
 
-    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {}, {})
+    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {}, {}, {})
 
     private val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
 
@@ -102,9 +103,10 @@ class FriendPictures {
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Social) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
     }
 
-    /** Ana and Leo were busy, and Ana's review got an answer. */
+    /** Ana and Leo were busy, Leo earned something, and Ana's review got an answer. */
     private fun busy() {
         service.withActivity()
+        service.feats = listOf(EarnedTrophy(5, service.somebody("leo"), "bookworm", 3, 5, yearly = false, before(100), listOf(GivenCheer("party", "ana"))))
         service.askedYou = emptyList()
         service.reviewed = service.reviewed.map { if (it.id == "r-ana") it.copy(review = "I read it twice. The orchard is the best character in it, and I'd have stayed another hundred pages.", moods = listOf("reflective", "tense"), pace = "slow", cheers = it.cheers + GivenCheer("fire", ME)) else it.copy(myPercent = 40.0) }
         service.replies = mapOf("r-ana" to listOf(Reply("a1", service.somebody("leo"), "Borrowing yours, then.", before(20))))

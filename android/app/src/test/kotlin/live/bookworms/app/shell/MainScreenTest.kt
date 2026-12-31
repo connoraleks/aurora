@@ -1,9 +1,11 @@
 package live.bookworms.app.shell
 
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -31,10 +33,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
+import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
@@ -71,6 +75,8 @@ import live.bookworms.rules.QuickRead
 import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
+import live.bookworms.rules.Trophy
+import live.bookworms.rules.Unlock
 import live.bookworms.rules.WebLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -79,6 +85,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -570,6 +577,33 @@ class MainScreenTest {
         appears("41%")
         page.onNodeWithText("Finished. Nice one!").assertDoesNotExist()
         assertEquals("reading", service.books.first().status)
+    }
+
+    @Test fun `what you're closest to earning is on Home, moves on with your reading, and leads to it`() {
+        fun board(value: Double) { service.boards = mapOf(ME to listOf(Trophy("bookworm", "milestones", listOf(1, 5, 25), value = value, levels = listOf(1, 2), earnedAt = "2026-12-20T10:00:00Z"))) }
+        board(20.0)
+        openPiranesi()
+        board(21.0)
+        button("I finished it").performClick()
+        appears("Finished. Nice one!")
+        tab("Home").performClick()
+        appears("Finish 25 books · 21 of 25")
+        page.onNode(hasClickAction() and hasText("Almost there: Bookworm, Level 3")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(TrophiesKey(opensOn = "bookworm"), places.stack(Tab.Home).last())
+        appears("Your trophies")
+    }
+
+    @Test fun `one you just earned isn't almost there anymore`() {
+        val worm = Trophy("bookworm", "milestones", listOf(1, 5), value = 4.0, levels = listOf(1), earnedAt = "2026-12-20T10:00:00Z")
+        service.boards = mapOf(ME to listOf(worm))
+        service.books = listOf(row("Piranesi", percent = 41.0))
+        show()
+        appears("Finish 5 books · 4 of 5")
+        service.boards = mapOf(ME to listOf(worm.copy(value = 5.0, levels = listOf(1, 2))))
+        service.unseen = listOf(Unlock("bookworm", 2, 2, yearly = false, threshold = 5))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        appears("Nice")
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("Almost there", substring = true)).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun `a book taken out of your library closes its page`() {

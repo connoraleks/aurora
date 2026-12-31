@@ -83,14 +83,15 @@ sealed interface Pinned {
 
 /** One of the numbers under a name (headerNumbers in src/domain/favorite-books.ts), and the books it [opens]. */
 data class BigNumber(val value: Int, val label: String, val opens: Opens?) {
-    enum class Opens { Books, Year, Reading }
+    enum class Opens { Books, Year, Reading, Trophies }
 
     companion object {
-        /** Books [read], those of [thisYear], and those they're [reading]. A zero is left out, and this year's books can't be listed without the dates. */
-        fun header(read: Int, thisYear: Int, reading: Int, datesShown: Boolean): List<BigNumber> = listOf(
+        /** Books [read], those of [thisYear], those they're [reading], and their [trophies]. A zero is left out, and this year's books can't be listed without the dates. */
+        fun header(read: Int, thisYear: Int, reading: Int, trophies: Int, datesShown: Boolean): List<BigNumber> = listOf(
             BigNumber(read, if (read == 1) "book read" else "books read", Opens.Books),
             BigNumber(thisYear, "this year", Opens.Year.takeIf { datesShown }),
             BigNumber(reading, "reading now", Opens.Reading),
+            BigNumber(trophies, if (trophies == 1) "trophy" else "trophies", Opens.Trophies),
         ).filter { it.value > 0 }
     }
 }

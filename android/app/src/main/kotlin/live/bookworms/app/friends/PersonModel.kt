@@ -52,23 +52,25 @@ import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.ShelfSection
 import live.bookworms.rules.SpinePalette
+import live.bookworms.rules.Trophy
 
 /**
  * Somebody's page as it's known: [who] is null until then. [gone]: there's nobody by that name, or
  * nobody you may see. [met]: whose page it was, also when it's gone. Their [reading] is only there
  * while they let you see it, and their [numbers] once they've finished a book. The [notes] in their
- * guestbook are those you may read, and null until they were asked.
+ * guestbook are those you may read, and null until they were asked. So are their [trophies].
  */
 data class KnownPerson(
     val who: Someone? = null, val gone: Boolean = false, val old: Old? = null, val met: Person? = who?.person,
     val reading: TheirReading? = null, val numbers: NumbersTeaser? = null, val notes: List<GuestbookNote>? = null,
+    val trophies: List<Trophy>? = null,
 )
 
 /** What's kept on the phone of somebody's page, all in one place so that all of it goes at once. */
 @Serializable
 internal data class PageCopy(
     val who: Someone, val reading: TheirReading? = null, val numbers: NumbersTeaser? = null, /** The shelves you folded. */ val folded: List<String> = emptyList(),
-    val notes: List<GuestbookNote>? = null,
+    val notes: List<GuestbookNote>? = null, val trophies: List<Trophy>? = null,
 )
 
 /** Somebody's page, by their [username]. It opens with what this phone last saw of it. */
@@ -194,7 +196,7 @@ class PersonModel(
             if (now.value == KnownPerson()) {
                 copies.read(userId, copy, PageCopy.serializer())?.let { last ->
                     look.update { it.copy(folded = last.folded) }
-                    now.value = KnownPerson(last.who, reading = last.reading, numbers = last.numbers, notes = last.notes?.unblocked())
+                    now.value = KnownPerson(last.who, reading = last.reading, numbers = last.numbers, notes = last.notes?.unblocked(), trophies = last.trophies)
                 }
             }
             try {
@@ -208,7 +210,7 @@ class PersonModel(
                 val same = now.value.takeIf { it.who?.person?.id == fresh.person.id }
                 val seen = same?.takeIf { fresh.seesShelf }
                 // Your own notes are always yours to read.
-                now.value = KnownPerson(fresh, reading = seen?.reading, numbers = seen?.numbers, notes = seen?.notes ?: same?.notes?.filter { it.author?.id == userId })
+                now.value = KnownPerson(fresh, reading = seen?.reading, numbers = seen?.numbers, notes = seen?.notes ?: same?.notes?.filter { it.author?.id == userId }, trophies = seen?.trophies)
                 keep()
                 // One that fails leaves the other.
                 val failed = coroutineScope {
@@ -243,19 +245,16 @@ class PersonModel(
 
     private suspend fun read(id: String) = coroutineScope {
         val here = zone()
-        val numbers = async {
-            // The page is whole without them.
-            try {
-                val fresh = backend.numbersTeaser(here, id.others())
-                now.update { it.copy(numbers = fresh) }
-            } catch (_: BackendError) {
-            }
-        }
+        // The page is whole without these.
+        val besides = listOf(
+            async { failure { backend.numbersTeaser(here, id.others()).let { fresh -> now.update { it.copy(numbers = fresh) } } } },
+            async { failure { backend.trophies(id).let { fresh -> now.update { it.copy(trophies = fresh) } } } },
+        )
         val reading = backend.reading(id, clock().atZone(here).year, here)
         inDoubt = false
         now.update { it.copy(reading = reading) }
         keep()
-        numbers.await()
+        besides.awaitAll()
         keep()
     }
 
@@ -263,7 +262,7 @@ class PersonModel(
     private suspend fun keep() {
         val known = now.value
         val who = known.who ?: return
-        if (store.standing(who.person.id) != Standing.Blocked) copies.write(userId, copy, PageCopy.serializer(), PageCopy(who, known.reading, known.numbers, look.value.folded, known.notes))
+        if (store.standing(who.person.id) != Standing.Blocked) copies.write(userId, copy, PageCopy.serializer(), PageCopy(who, known.reading, known.numbers, look.value.folded, known.notes, known.trophies))
     }
 
     fun again() {

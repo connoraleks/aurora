@@ -57,8 +57,8 @@ import live.bookworms.rules.Reads
  * The service, through Supabase's library: signing in and your profile here, books in
  * [SupabaseBooks], finding them in [SupabaseFinding], your library as a whole in
  * [SupabaseLibrary], the shelves you make in [SupabaseShelves], your numbers in [SupabaseStats],
- * your settings in [SupabaseAccount], your look in [SupabaseTheme], what's new in [SupabaseNews], other readers in [SupabasePeople] and what they
- * do in [SupabaseActivity].
+ * your settings in [SupabaseAccount], your look in [SupabaseTheme], what's new in [SupabaseNews], other readers in [SupabasePeople], what they
+ * do in [SupabaseActivity] and achievements in [SupabaseTrophies].
  * Only the Supabase files know that library. Every question runs under the same row-level security as
  * the website's and the iPhone app's.
  */
@@ -67,7 +67,7 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
     LibraryBackend by SupabaseLibrary(door, website), ShelvesBackend by SupabaseShelves(door), StacksBackend by SupabaseStacks(door, website),
     StatsBackend by SupabaseStats(door, website), GoalsBackend by SupabaseGoals(door), PicturesBackend by SupabasePictures(door, website), QuotesBackend by SupabaseQuotes(door),
     AccountBackend by SupabaseAccount(door, website), ThemeBackend by SupabaseTheme(door), NewsBackend by SupabaseNews(door, website), PeopleBackend by SupabasePeople(door),
-    ActivityBackend by SupabaseActivity(door), MyPageBackend by SupabaseMyPage(door) {
+    ActivityBackend by SupabaseActivity(door), TrophyBackend by SupabaseTrophies(door), MyPageBackend by SupabaseMyPage(door) {
 
     /**
      * [folder] holds the sealed sign-in. [open] shows an address in the browser. [languages] are the

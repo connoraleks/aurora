@@ -1,6 +1,7 @@
 package live.bookworms.app.data
 
 import kotlinx.serialization.Serializable
+import live.bookworms.rules.Achievements
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
@@ -9,6 +10,7 @@ import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ReviewPart
 import live.bookworms.rules.Reviews
+import live.bookworms.rules.StampTone
 
 /** A book somebody finished, rated or reviewed, by the [id] of their copy. */
 @Serializable
@@ -54,10 +56,23 @@ data class ReviewThread(val card: ReviewCard, val replies: List<Reply>)
 @Serializable
 data class QuoteSave(val id: String, val at: String, val user: Person, val book: FriendBook)
 
+/** An achievement a friend earned. A [yearly] one's [level] is the year. */
+@Serializable
+data class EarnedTrophy(
+    val id: Long, val user: Person, val key: String, val level: Int, val levelCount: Int, val yearly: Boolean,
+    /** As the database writes it. */
+    val at: String,
+    val cheers: List<GivenCheer> = emptyList(),
+) {
+    val title: String get() = Achievements.title(key, level, levelCount, yearly)
+    val tone: StampTone get() = if (yearly) StampTone.Gold else Achievements.tone(level, levelCount)
+}
+
 /** What a cheer is on. */
 sealed interface Cheered {
     data class Log(val id: Long) : Cheered
     data class Review(val copyId: String) : Cheered
+    data class Trophy(val id: Long) : Cheered
 }
 
 /** What friends finished, thought and saved, and what you say to it. Whose you see, the database decides each time. */
@@ -67,6 +82,9 @@ interface ActivityBackend {
 
     /** Of the last two weeks, the newest first. */
     suspend fun quoteSaves(userIds: List<String>): List<QuoteSave>
+
+    /** What they earned in the last two weeks, the newest first. */
+    suspend fun trophyFeed(userIds: List<String>): List<EarnedTrophy>
 
     /** What others gave you in the last [days], the newest first. A cheer on something this app doesn't show yet is left out. */
     suspend fun cheersReceived(days: Int, limit: Int): List<ReceivedCheer>

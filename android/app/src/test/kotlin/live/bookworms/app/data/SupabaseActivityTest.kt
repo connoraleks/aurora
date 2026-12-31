@@ -11,6 +11,7 @@ import live.bookworms.app.auth.TestKeys
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.CheeredCopy
 import live.bookworms.rules.CheeredLog
+import live.bookworms.rules.CheeredTrophy
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.Person
@@ -18,6 +19,7 @@ import live.bookworms.rules.Reads
 import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ReviewPart
+import live.bookworms.rules.StampTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -100,7 +102,7 @@ class SupabaseActivityTest {
 
     @Test fun `asks nothing about nobody`() = runBlocking {
         val backend = signedIn()
-        assertTrue(backend.reviewFeed(emptyList()).isEmpty() && backend.quoteSaves(emptyList()).isEmpty())
+        assertTrue(backend.reviewFeed(emptyList()).isEmpty() && backend.quoteSaves(emptyList()).isEmpty() && backend.trophyFeed(emptyList()).isEmpty())
         assertTrue(service.asked("/rest/v1/").isEmpty())
     }
 
@@ -113,7 +115,7 @@ class SupabaseActivityTest {
                 cheer(what = """"event":{"id":7,"percent":62.5,"book":$emmaRow}"""),
                 cheer(what = """"copy":{"id":"c1","rating":9,"review":"","book":$emmaRow}"""),
                 cheer(what = """"copy":{"id":"c2","rating":null,"review":null,"book":null}"""),
-                cheer(what = """"achievement":{"id":"a1","key":"streak","level":2}"""),
+                cheer(what = """"achievement":{"id":5,"key":"critic","level":2}"""),
                 cheer(what = """"shelf":{"id":"s1","name":"Favorites"}"""),
                 cheer(from = "null", what = """"event":{"id":7,"percent":62.5,"book":$emmaRow}"""),
                 cheer(emoji = "whale", what = """"event":{"id":7,"percent":62.5,"book":$emmaRow}"""),
@@ -124,6 +126,7 @@ class SupabaseActivityTest {
                 ReceivedCheer(person("ana"), Cheer.Fire, at, log = CheeredLog(7, 62.5, emma)),
                 ReceivedCheer(person("ana"), Cheer.Fire, at, copy = CheeredCopy("c1", ReviewPart.Rating, emma)),
                 ReceivedCheer(person("ana"), Cheer.Fire, at, copy = CheeredCopy("c2", ReviewPart.Finish, null)),
+                ReceivedCheer(person("ana"), Cheer.Fire, at, trophy = CheeredTrophy(5, "critic")),
             ),
             backend.cheersReceived(days = 30, limit = 60),
         )
@@ -155,6 +158,40 @@ class SupabaseActivityTest {
         backend.cheer(Cheered.Log(7), Cheer.Clap, give = false)
         val back = one("DELETE /rest/v1/cheers")
         assertEquals(listOf("eq.7", "eq.clap", "eq.$ME"), listOf("progress_event_id", "emoji", "from_user").map(back::param))
+    }
+
+    @Test fun `what friends earned, by whom you may see`() = runBlocking {
+        val backend = signedIn()
+        fun row(id: Int, user: String, more: String) = """{"id":$id,"user_id":"$user","earned_at":"$at",$more}"""
+        service.answer("rpc/achievement_feed", listOf(
+            row(1, "ana", """"key":"critic","level":2,"level_count":4,"yearly":false,"cheers":[{"emoji":"clap","from_user":"leo"}]"""),
+            row(2, "leo", """"key":"goal_getter","level":2026,"level_count":1,"yearly":true,"cheers":null"""),
+            row(3, "gone", """"key":"critic","level":1,"level_count":4,"yearly":false,"cheers":[]"""),
+        ).toString())
+        service.answer("/rest/v1/profiles", "[${who("leo")},${who("ana")}]")
+        val feed = backend.trophyFeed(listOf("ana", "leo", "gone"))
+        assertEquals(listOf(EarnedTrophy(1, person("ana"), "critic", 2, 4, false, at, listOf(GivenCheer("clap", "leo"))), EarnedTrophy(2, person("leo"), "goal_getter", 2026, 1, true, at)), feed)
+        assertEquals(listOf("Critic, Level 2" to StampTone.Silver, "Goal getter 2026" to StampTone.Gold), feed.map { it.title to it.tone })
+        assertEquals(json("""{"p_users":["ana","leo","gone"],"p_days":14,"p_limit":20}"""), json(one("rpc/achievement_feed").body))
+        assertEquals("in.(ana,leo,gone)", one("/rest/v1/profiles").param("id")?.replace("\"", ""))
+    }
+
+    @Test fun `no achievements ask nobody's name`() = runBlocking {
+        val backend = signedIn()
+        service.answer("rpc/achievement_feed", "[]")
+        assertTrue(backend.trophyFeed(listOf("ana")).isEmpty())
+        assertTrue(service.asked("/rest/v1/profiles").isEmpty())
+    }
+
+    @Test fun `a cheer on an achievement, and taking it back`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /rest/v1/cheers", "", 201)
+        service.answer("DELETE /rest/v1/cheers", "", 204)
+        backend.cheer(Cheered.Trophy(5), Cheer.Fire, give = true)
+        assertEquals(json("""{"user_achievement_id":5,"emoji":"fire"}"""), sent("POST /rest/v1/cheers"))
+        backend.cheer(Cheered.Trophy(5), Cheer.Fire, give = false)
+        val back = one("DELETE /rest/v1/cheers")
+        assertEquals(listOf("eq.5", "eq.fire", "eq.$ME"), listOf("user_achievement_id", "emoji", "from_user").map(back::param))
     }
 
     @Test fun `a cheer on a review, which may sit on its finish`() = runBlocking {

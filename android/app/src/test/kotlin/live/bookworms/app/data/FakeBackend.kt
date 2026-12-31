@@ -64,6 +64,8 @@ import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import live.bookworms.rules.ThemeBook
+import live.bookworms.rules.Trophy
+import live.bookworms.rules.Unlock
 import live.bookworms.rules.UpcomingGoal
 import live.bookworms.rules.WrapMonth
 
@@ -1357,6 +1359,39 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return quotesSaved.filter { it.user.id in userIds && it.user.id !in blockedIds }
     }
 
+    /** What friends earned. */
+    var feats = listOf<EarnedTrophy>()
+
+    override suspend fun trophyFeed(userIds: List<String>): List<EarnedTrophy> {
+        ask("trophyFeed")
+        return feats.filter { it.user.id in userIds && it.user.id !in blockedIds }
+    }
+
+    // Achievements
+
+    /** How far each reader is, by their id. */
+    var boards = mapOf<String, List<Trophy>>()
+
+    /** What you earned and haven't seen. */
+    var unseen = listOf<Unlock>()
+
+    /** As the database does: nothing of whoever doesn't share their library with you. */
+    override suspend fun trophies(userId: String): List<Trophy> {
+        ask("trophies $userId")
+        return boards[userId].orEmpty().takeIf { userId == ME || people.any { it.person.id == userId && it.seesShelf } }.orEmpty().also { after("trophies") }
+    }
+
+    override suspend fun newTrophies(): List<Unlock> {
+        ask("newTrophies")
+        return unseen.also { after("newTrophies") }
+    }
+
+    override suspend fun trophiesSeen() = changing("trophiesSeen") { unseen = emptyList() }
+
+    override suspend fun pinTrophies(keys: List<String>) = changing("pinTrophies ${keys.joinToString(", ")}") {
+        boards = boards + (ME to boards[ME].orEmpty().map { it.copy(pinned = it.key in keys) })
+    }
+
     override suspend fun cheersReceived(days: Int, limit: Int): List<ReceivedCheer> {
         ask("cheersReceived $days $limit")
         return cheersGot.filter { it.from.id !in blockedIds }.take(limit)
@@ -1373,6 +1408,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         val name = when (on) {
             is Cheered.Log -> "log ${on.id}"
             is Cheered.Review -> "review ${on.copyId}"
+            is Cheered.Trophy -> "trophy ${on.id}"
         }
         val mine = GivenCheer(cheer.key, ME)
         fun List<GivenCheer>.now() = if (give) this - mine + mine else this - mine
@@ -1380,6 +1416,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
             when (on) {
                 is Cheered.Log -> friendsLogs = friendsLogs.map { if (it.id == on.id) it.copy(cheers = it.cheers.now()) else it }
                 is Cheered.Review -> reviewed = reviewed.map { if (it.id == on.copyId) it.copy(cheers = it.cheers.now()) else it }
+                is Cheered.Trophy -> feats = feats.map { if (it.id == on.id) it.copy(cheers = it.cheers.now()) else it }
             }
         }
     }

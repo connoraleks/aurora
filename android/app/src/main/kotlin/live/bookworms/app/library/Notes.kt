@@ -1,8 +1,12 @@
 package live.bookworms.app.library
 
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -18,7 +22,7 @@ class FinishPlay(val style: FinishMoment, val date: String) {
 }
 
 /**
- * The one note above the tabs, and the finish moment over everything. There is one for the whole
+ * The one note above the tabs, the finish moment over everything, and the word that something was saved. There is one for the whole
  * app, because the sheet or page that changed the book is usually gone by then.
  */
 class Notes {
@@ -27,6 +31,17 @@ class Notes {
 
     private val play = MutableStateFlow<FinishPlay?>(null)
     val moment: StateFlow<FinishPlay?> = play.asStateFlow()
+
+    private val under = MutableStateFlow(false)
+
+    private val done = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Something of yours was saved, which may have earned you something. */
+    val saves: SharedFlow<Unit> = done.asSharedFlow()
+
+    fun saved() {
+        done.tryEmit(Unit)
+    }
 
     /** Takes the place of the note that was there. */
     fun show(text: String, undo: (() -> Unit)? = null) {
@@ -57,11 +72,16 @@ class Notes {
         play.value = null
     }
 
+    /** A card lies over the page, so nobody can read the note under it. */
+    fun covered(covered: Boolean) {
+        under.value = covered
+    }
+
     /**
      * Lets each note go in time. The screen that shows them runs this. [last] is how long the phone
      * wants a note that would stay for so many milliseconds to stay: longer for some readers.
      */
-    suspend fun run(last: (Long) -> Long = { it }) = combine(note, play) { told, moment -> told.takeIf { moment == null } }.collectLatest { told ->
+    suspend fun run(last: (Long) -> Long = { it }) = combine(note, play, under) { told, moment, under -> told.takeIf { moment == null && !under } }.collectLatest { told ->
         if (told == null) return@collectLatest
         delay(last(if (told.undo != null) WITH_UNDO else PLAIN))
         note.compareAndSet(told, null)

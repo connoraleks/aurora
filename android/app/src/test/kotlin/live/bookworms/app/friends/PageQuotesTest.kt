@@ -43,7 +43,7 @@ import org.junit.Test
 class PageQuotesTest : OnPeople() {
     private val studio by lazy { PictureStudio(service, PictureFiles(page.activity), copies, ME) }
     private val photos by lazy { AuthorPhotos(service) }
-    private val ways = PersonDoors(book = { opened += "book $it" }, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, person = {})
+    private val ways = PersonDoors(book = { opened += "book $it" }, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, trophies = {}, person = {})
     private val models = mutableMapOf<String, PersonModel>()
 
     private val salt = SpaceBook("salt", "The Salt Road", listOf("Ines Duarte"))
@@ -70,7 +70,7 @@ class PageQuotesTest : OnPeople() {
         service.people += Someone(Person(ME, "sam", "Sam"), seesShelf = true).let { it.copy(space = it.space.copy(showsBooks = true)) }
         service.readings += ME to TheirReading(listOf(row("Emma", "reading", 40.0)), quotes = TheirQuotes(all.map { PageQuote(it, emma) }, all.size))
         service.quotes = BookQuotes(all.toList())
-        open("sam", OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}, change = {}))
+        open("sam", OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}, moves, change = {}))
         to("Your quotes")
     }
 

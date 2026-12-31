@@ -2,6 +2,7 @@ package live.bookworms.app.friends
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -46,6 +47,7 @@ import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.SpaceBook
+import live.bookworms.rules.Trophy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -62,7 +64,7 @@ class PersonPageTest : OnPeople() {
     private fun model(username: String) = models.getOrPut(username) { PersonModel(service, store, copies, ME, username, { ZoneOffset.UTC }) { time } }
     private val ways = PersonDoors(
         book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = { opened += "numbers $it" }, finished = { reader, scope -> opened += "finished ${reader?.id} $scope" },
-        author = { opened += "author $it" }, person = { opened += "person $it" },
+        author = { opened += "author $it" }, trophies = { opened += "trophies ${it?.id}" }, person = { opened += "person $it" },
     )
     private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, photos, quotes, studio, ways, true, { null }, { left++ }) { opened += "back" } }
     private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer()) }
@@ -387,6 +389,15 @@ class PersonPageTest : OnPeople() {
         page.onNode(hasContentDescription("Most read author: Ines Duarte")).assertExists()
         to("Ana's books in numbers").performClick()
         assertEquals(listOf("numbers NumbersReader(id=ana, firstName=Ana)"), opened)
+    }
+
+    @Test fun `how many trophies they've earned leads to them`() {
+        service.anaShows()
+        service.boards = mapOf("ana" to listOf(Trophy("critic", "social", listOf(1, 10), value = 1.0, levels = listOf(1), earnedAt = before(60))))
+        show("ana")
+        appears("1 trophy")
+        page.onNode(hasContentDescription("1 trophy")).assert(SemanticsMatcher("says where it leads") { it.config[SemanticsActions.OnClick].label == "open the trophies" }).performClick()
+        assertEquals(listOf("trophies ana"), opened)
     }
 
     @Test fun `numbers that couldn't be asked say nothing`() {

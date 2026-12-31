@@ -1,5 +1,6 @@
 package live.bookworms.app.finish
 
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import live.bookworms.app.data.BackendError
@@ -40,6 +42,7 @@ import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.SettingsKey
 import live.bookworms.rules.Days
+import live.bookworms.rules.Unlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -48,6 +51,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -153,6 +157,24 @@ class FinishTest {
         button("I finished it").performClick()
         appears("Finished. Nice one!")
         assertTrue(!seen("stamp", 2_000))
+    }
+
+    @Test fun `what finishing it earned you comes after the stamp`() {
+        show()
+        fun waits() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        waits()
+        until { service.asked.contains("finishMoment") && service.asked.contains("newTrophies") }
+        service.unseen = listOf(Unlock("doorstopper", 1, 1, yearly = false, threshold = 1))
+        button("I finished it").performClick()
+        assertTrue(seen("stamp"))
+        page.mainClock.autoAdvance = false
+        waits()
+        page.mainClock.advanceTimeBy(1_000)
+        assertTrue(has("stamp"))
+        assertTrue("it waits for the stamp", page.onAllNodes(hasText("ACHIEVEMENT UNLOCKED")).fetchSemanticsNodes().isEmpty())
+        page.mainClock.autoAdvance = true
+        appears("ACHIEVEMENT UNLOCKED")
+        page.onNodeWithText("Doorstopper").assertIsDisplayed()
     }
 
     @Test fun `with the phone's animations off it's a still stamp`() {

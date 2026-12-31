@@ -54,6 +54,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -98,6 +99,7 @@ import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.AuthorPhotos
 import live.bookworms.app.friends.CustomizePage
 import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.friends.OwnPage
 import live.bookworms.app.friends.PageParts
 import live.bookworms.app.friends.PageStep
@@ -112,10 +114,16 @@ import live.bookworms.app.friends.QuotesOnPage
 import live.bookworms.app.friends.ReviewModel
 import live.bookworms.app.friends.ReviewPage
 import live.bookworms.app.friends.TheirStackPage
+import live.bookworms.app.friends.Trophies
+import live.bookworms.app.friends.TrophiesModel
+import live.bookworms.app.friends.TrophiesPage
+import live.bookworms.app.friends.TrophyMoves
+import live.bookworms.app.friends.TrophyTeller
 import live.bookworms.app.friends.YourPage
 import live.bookworms.app.friends.rememberYours
 import live.bookworms.app.goals.Goals
 import live.bookworms.app.goals.GoalsPage
+import live.bookworms.app.home.AlmostThere
 import live.bookworms.app.home.GettingStarted
 import live.bookworms.app.home.HomeCards
 import live.bookworms.app.home.HomeFriends
@@ -205,6 +213,7 @@ import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.StackRef
 import live.bookworms.rules.ThemeChoices
 import live.bookworms.rules.WhoSees
+import live.bookworms.rules.Words
 
 /** From this wide the tabs stand at the side: an open foldable, a tablet, a phone on its side. */
 private val Wide = 600.dp
@@ -258,10 +267,11 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         // Your own page is a tab.
         person = { if (it == you.me.value?.username) places.select(Tab.You) else places.open(PersonKey(it)) },
         book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { copy, shown -> places.open(ReviewKey(copy, shown)) }, guestbook = { places.land(it, Panel.Guestbook) },
+        trophy = { of, key -> places.open(TrophiesKey(of?.takeIf { it.id != account.userId }?.let { NumbersReader(it.id, Words.firstName(it.displayName)) }, key)) },
     ) }
     fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
         book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
-        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, people.person,
+        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person,
     )
     val here = places.stack(places.tab).last()
     val username = you.me.collectAsStateWithLifecycle().value?.username
@@ -293,11 +303,18 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val picture = pictured.mine
     val your = viewModel(account) { YourPage(backend, actions.notes, picture) }
     val favorites = viewModel(account, "favorites") { SearchModel(backend, copies, account.userId) }
+    val trophies = viewModel(account) { Trophies(backend, actions.notes, instant) }
+    val trophyMoves = remember(account) { TrophyMoves(trophies, looks, actions.notes::show) }
+    // What the books say counts too: a book that was added, or a change made by another page.
+    LaunchedEffect(trophies) { merge(shelf.savedChanges, mine.savedChanges).collect { trophies.check() } }
     val parts = remember(account) { PageParts(your, dress, looks, shelf, mine, favorites, backend::addToCatalog, actions.notes, instant) }
     // The app can glow with the first of your Top 8.
     LaunchedEffect(your) { your.page.mapNotNull { it?.top }.distinctUntilChanged().drop(1).collect { themes.refresh(account.userId) } }
     val home = viewModel(account) { HomeCards(backend, copies, account.userId, actions.notes) }
     LaunchedEffect(shelf, home) { shelf.loads.collect { if (it > 0) home.load() } }
+    val almost = viewModel(account) { AlmostThere(backend, copies, account.userId) }
+    // What you read brings you closer to one, and what you earned you aren't close to anymore.
+    LaunchedEffect(shelf, almost) { merge(shelf.loads.filter { it > 0 }, shelf.savedChanges, trophies.changed.drop(1)).conflate().collect { almost.load() } }
     val palettes by spines.palettes.collectAsStateWithLifecycle()
     val adding = viewModel(account) { Adding(backend, shelf, actions, counts) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
@@ -323,6 +340,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             launch { news.look() }
             launch { newer.look() }
             launch { friends.here() }
+            trophies.cameBack()
             if (back) launch { themes.refresh(account.userId) }
             back = true
             settings.load()
@@ -360,7 +378,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
-                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, instant), places.toTop, now,
+                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, instant), almost, { places.open(TrophiesKey(opensOn = it)) }, places.toTop, now,
                         notice = newer.onHome.collectAsStateWithLifecycle().value?.let { { modifier -> UpdateCard(it, get, newer::notNow, modifier) } },
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }
@@ -395,7 +413,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     Tab.You -> YouPage(you, account.email) { own ->
                         val model = viewModel(key = "person $own") { PersonModel(backend, friends, copies, account.userId, own, clock = instant) }
                         // What's read off your books is asked for once the database has a change to them.
-                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges, your.saved.drop(1), picture.saved.drop(1), dress.saved.drop(1), looks.wholes.drop(1)).conflate().collect { model.load() } }
+                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges, your.saved.drop(1), picture.saved.drop(1), dress.saved.drop(1), looks.wholes.drop(1), trophies.changed.drop(1)).conflate().collect { model.load() } }
                         PersonPage(
                             model, friends, photos, viewModel(key = "quotes $own") { QuotesOnPage(backend, shelf, actions.notes) }, studio,
                             personDoors { stack, among, layout -> places.open(if (stack == null) TheirStackKey(own, null, among, layout) else stackOf(stack, among)) },
@@ -403,7 +421,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             OwnPage(
                                 worn = themes.shown.collectAsStateWithLifecycle().value.theme != null, places.toTop, again = { you.load().join() },
                                 privacy = { places.open(PrivacyKey) }, goals = { places.open(GoalsKey) }, stats = { places.open(StatsKey) },
-                                themeBook = { dressing = Dressing.Book }, change = { if (it == null) places.open(CustomizeKey) else stepping = it },
+                                themeBook = { dressing = Dressing.Book }, trophyMoves, change = { if (it == null) places.open(CustomizeKey) else stepping = it },
                             ),
                             back = null,
                         )
@@ -432,6 +450,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     GoalsKey -> GoalsPage(shelf, goals, { places.open(BookKey(it)) }) { places.back() }
                     is NumbersKey -> NumbersPage(remember { numbers.of(opened.reader) }, shelf, NumbersDoors(places::open, { places.open(BookKey(it)) }, places::tagged), opened.reader) { places.back() }
                     is NumbersBooksKey -> NumbersBooksPage(opened, remember { numbers.of(opened.reader) }, shelf, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
+                    is TrophiesKey -> TrophiesPage(viewModel { TrophiesModel(backend, opened.reader?.id ?: account.userId) }, opened.reader, opened.opensOn, trophyMoves.takeIf { opened.reader == null }) { places.back() }
                     is HistoryKey -> HistoryPage(viewModel { HistoryModel(backend, shelf, actions, opened.day) }, shelf, { places.open(BookKey(it)) }) { places.back() }
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, suggestions, opened.like) }, suggested) { places.back() }
@@ -476,7 +495,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     stopped?.let { (id, minutes) ->
         CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }
-    if (newer.tooOld.collectAsStateWithLifecycle().value) TooOldPage(get, newer::later) else NewsTeller(news, places::newsDoor)
+    if (newer.tooOld.collectAsStateWithLifecycle().value) TooOldPage(get, newer::later) else {
+        TrophyTeller(trophies, actions.notes)
+        NewsTeller(news, places::newsDoor)
+    }
 }
 
 /** The page of one of your own stacks. */

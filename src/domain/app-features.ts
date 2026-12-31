@@ -183,7 +183,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "finish-by", name: "Finish a book by a date, and see the pages a day it takes", android: true },
     { id: "share-stats", name: "Share your reading as a picture: streak, month, year, stack, top shelf or bookmark", android: true },
     { id: "saved-words", name: "Look back at the words you saved while reading", stage: "reader" },
-    { id: "achievements", name: "Earn achievements, and see how close the next one is", stage: "people" },
+    { id: "achievements", name: "Earn achievements, and see how close the next one is", stage: "people", android: true },
   ]),
 
   ...area("Friends", "people", [
@@ -193,7 +193,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "review-replies", name: "Read a friend's review when they finish a book, cheer it and reply", screens: ["Review"], android: true },
     { id: "share-shelves", name: "Share a shelf of yours, and cheer, answer, copy or suggest a book for a friend's", screens: ["Shelf"] },
     { id: "view-profile", name: "Open someone's page and their bookcase", screens: ["Profile"], android: true },
-    { id: "friend-trophies", name: "See a friend's trophies, and what each one took", screens: ["Trophies"] },
+    { id: "friend-trophies", name: "See a friend's trophies, and what each one took", screens: ["Trophies"], android: true },
     { id: "reading-match", name: "See how well your reading matches a friend's", android: true },
     { id: "guestbook", name: "Sign a friend's guestbook", android: true },
     { id: "recommend", name: "Recommend a book to a friend, with a note" },

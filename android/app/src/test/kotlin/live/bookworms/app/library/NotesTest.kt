@@ -72,6 +72,19 @@ class NotesTest {
         assertNull(notes.now.value)
     }
 
+    @Test fun `a note waits under a card, and has its whole time after it`() = shown {
+        notes.show("Finished. Nice one!", undo = {})
+        after(400)
+        notes.covered(true)
+        after(60_000)
+        assertEquals("Finished. Nice one!", notes.now.value?.text)
+        notes.covered(false)
+        after(6_900)
+        assertEquals("Finished. Nice one!", notes.now.value?.text)
+        after(200)
+        assertNull(notes.now.value)
+    }
+
     @Test fun `Undo runs once`() = shown {
         var undone = 0
         notes.show("Moved", undo = { undone++ })

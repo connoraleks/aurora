@@ -1,5 +1,6 @@
 package live.bookworms.app.shell
 
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +22,9 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -55,10 +58,13 @@ import live.bookworms.rules.PortraitNumber
 import live.bookworms.rules.ReaderPortrait
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.ThemeBook
+import live.bookworms.rules.Trophy
+import live.bookworms.rules.Unlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 
 /** The You tab: your own page, as others see it. */
@@ -94,7 +100,63 @@ class YouPageTest : OnPeople() {
         show()
         to("Your bookcase")
         to("Your quotes")
-        for (words in listOf("Theme book", "Featured review", "Library card", "Guestbook", "Achievements", "Change")) nowhere(hasText(words))
+        for (words in listOf("Theme book", "Featured review", "Library card", "Guestbook", "Change")) nowhere(hasText(words))
+    }
+
+    private fun trophy(key: String, category: String, earned: String?, pinned: Boolean = false) =
+        Trophy(key, category, listOf(1, 5), value = if (earned == null) 0.0 else 1.0, levels = if (earned == null) emptyList() else listOf(1), earnedAt = earned, pinned = pinned)
+
+    @Test fun `your achievements stand on it, and one you pin comes to the front`() {
+        service.boards = mapOf(ME to listOf(
+            trophy("bookworm", "milestones", "2026-12-20T10:00:00Z"), trophy("critic", "social", "2026-12-19T10:00:00Z"), trophy("explorer", "range", "2026-12-18T10:00:00Z"),
+            trophy("cheerleader", "social", "2026-01-02T10:00:00Z"), trophy("duelist", "competition", null),
+        ))
+        show()
+        page.onNode(says("4 trophies")).assertExists()
+        to("4 earned")
+        assertFalse(has(says("Cheerleader")))
+        to("See all achievements").performSemanticsAction(SemanticsActions.OnClick)
+        to("Win a duel")
+        to("Cheerleader").performSemanticsAction(SemanticsActions.OnClick)
+        until { has(hasText("Pin to front")) }
+        button("Pin to front").performClick()
+        until { !has(hasText("Pin to front")) }
+        until { runCatching { page.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Cheerleader, ", substring = true)) }.isSuccess }
+    }
+
+    @Test fun `their number leads to all of them, and a pin there shows on your page`() {
+        service.boards = mapOf(ME to listOf(trophy("critic", "social", "2026-12-19T10:00:00Z")))
+        show()
+        page.onNode(hasContentDescription("1 trophy")).performClick()
+        assertEquals(listOf(TrophiesKey()), opened())
+        appears("Your trophies")
+        page.onNode(hasClickAction() and hasText("Critic")).performSemanticsAction(SemanticsActions.OnClick)
+        until { has(hasText("Pin to front")) }
+        button("Pin to front").performClick()
+        until { !has(hasText("Pin to front")) }
+        page.onNode(hasClickAction() and hasText("Critic")).performSemanticsAction(SemanticsActions.OnClick)
+        until { has(hasText("Unpin")) }
+    }
+
+    @Test fun `what you've earned since shows as the app opens, and your page has it`() {
+        service.boards = mapOf(ME to listOf(trophy("critic", "social", null)))
+        show()
+        to("Log some reading to earn your first stamp.")
+        service.boards = mapOf(ME to listOf(trophy("critic", "social", "2026-12-19T10:00:00Z")))
+        service.unseen = listOf(Unlock("critic", 1, 2, yearly = false, threshold = 1))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        appears("ACHIEVEMENT UNLOCKED")
+        page.mainClock.advanceTimeBy(500)
+        button("Nice").performClick()
+        goes("ACHIEVEMENT UNLOCKED")
+        to("1 earned")
+    }
+
+    @Test fun `without an answer there's no panel of them`() {
+        service.before = { if (it.startsWith("trophies")) throw lost }
+        show()
+        to("Your quotes")
+        nowhere(hasText("Achievements"))
     }
 
     // What leads to Customize your page

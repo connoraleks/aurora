@@ -69,14 +69,15 @@ interface Given {
   emoji: string;
   at: string;
   event?: number;
+  achievement?: number;
   copy?: string;
 }
-const received = ({ from, emoji, at, event, copy }: Given): ReceivedCheer => ({
+const received = ({ from, emoji, at, event, achievement, copy }: Given): ReceivedCheer => ({
   emoji,
   created_at: at,
   from: from ? { id: from } : null,
   event: event === undefined ? null : { id: event },
-  achievement: null,
+  achievement: achievement === undefined ? null : { id: achievement },
   copy: copy === undefined ? null : { id: copy },
 });
 const CHEERS: Given[][] = [
@@ -86,6 +87,8 @@ const CHEERS: Given[][] = [
     { from: "gavin", emoji: "party", at: "2026-12-30T12:00:00Z", event: 7 },
     { from: "gavin", emoji: "clap", at: "2026-12-30T11:00:00Z", event: 7 },
     { from: "leo", emoji: "fire", at: "2026-12-30T11:30:00Z", copy: "c1" },
+    { from: "leo", emoji: "clap", at: "2026-12-30T11:20:00Z", achievement: 7 },
+    { from: "ana", emoji: "fire", at: "2026-12-30T11:10:00Z", achievement: 7 },
     { from: "ana", emoji: "fire", at: "2026-12-29T11:30:00Z", event: 8 },
     { from: null, emoji: "fire", at: "2026-12-31T11:30:00Z", event: 9 },
     { from: "leo", emoji: "heart", at: "2026-12-31T11:30:00Z", event: 9 },

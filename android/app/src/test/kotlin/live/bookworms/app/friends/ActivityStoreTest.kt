@@ -3,14 +3,17 @@ package live.bookworms.app.friends
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Cheered
+import live.bookworms.app.data.EarnedTrophy
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Reply
@@ -106,8 +109,67 @@ class ActivityStoreTest {
         assertEquals(Old.Offline, store.feed.value!!.trouble)
     }
 
+    private val stamp get() = EarnedTrophy(5, person("ana"), "bookworm", 3, 5, yearly = false, before(100), listOf(GivenCheer("clap", "leo")))
+    private val ActivityStore.trophy get() = feed.value!!.entries.filterIsInstance<FeedEntry.Trophy>().singleOrNull()?.earned
+
+    @Test fun `what a friend earned stands among the rest, and a cheer on it shows at once`() {
+        service.feats = listOf(stamp)
+        opened { store ->
+            assertEquals(listOf("cheers-e:77", "review-r-ana", "quotes-q2", "trophy-5"), store.ids.take(4))
+            val hold = CompletableDeferred<Unit>()
+            service.before = {
+                if (it.startsWith("cheer ")) {
+                    hold.await()
+                    throw broken
+                }
+            }
+            store.cheer(Cheered.Trophy(5), Cheer.Fire, give = true)
+            assertEquals(listOf("clap", "fire"), store.trophy!!.cheers.map { it.emoji })
+            hold.complete(Unit)
+            until { store.trophy!!.cheers.size == 1 }
+            assertEquals("Couldn't send that cheer.", notes.now.value?.text)
+        }
+    }
+
+    @Test fun `an answer about trophies from after a cheer decides`() {
+        service.feats = listOf(stamp)
+        opened { store ->
+            store.cheer(Cheered.Trophy(5), Cheer.Fire, give = true)
+            until { asked("cheer ").isNotEmpty() && service.feats.single().cheers.size == 2 }
+            service.feats = listOf(stamp)
+            store.load(force = true)
+            assertEquals(1, store.trophy!!.cheers.size)
+        }
+    }
+
+    @Test fun `whoever you block or unfriend goes with what they earned and gave for it`() {
+        service.feats = listOf(stamp, stamp.copy(id = 6, user = person("leo"), cheers = emptyList()))
+        opened { store ->
+            assertEquals(Outcome.Saved, friends.block(person("leo")))
+            assertEquals(5L, store.trophy!!.id)
+            assertEquals(emptyList<GivenCheer>(), store.trophy!!.cheers)
+            assertEquals(Outcome.Saved, friends.end(person("ana")))
+            assertNull(store.trophy)
+        }
+    }
+
+    @Test fun `a copy from before there were trophies still opens`() = runBlocking {
+        store().apply { load() }
+        fun copy() = File(folder.root, "copies").walk().single { "activity" in it.name && it.extension == "json" }
+        until { runCatching { "trophies" in copy().readText() }.getOrDefault(false) }
+        val old = Regex(""","trophies":\[]""").replace(copy().readText(), "")
+        assertFalse("trophies" in old)
+        copy().writeText(old)
+        val again = store()
+        until { again.feed.value != null }
+        assertEquals(whole, again.ids)
+        assertFalse("nobody asked what they earned", again.feed.value!!.whole)
+    }
+
     @Test fun `a part that doesn't come keeps what it had, and the others are fresh`() = opened { store ->
-        for ((part, kept) in listOf("friendLogs" to "log-8", "reviewFeed" to "review-r-leo", "quoteSaves" to "quotes-q2", "cheersReceived" to "cheers-e:77")) {
+        service.feats = listOf(stamp)
+        store.load(force = true)
+        for ((part, kept) in listOf("friendLogs" to "log-8", "reviewFeed" to "review-r-leo", "quoteSaves" to "quotes-q2", "trophyFeed" to "trophy-5", "cheersReceived" to "cheers-e:77")) {
             fails(part, broken)
             store.load(force = true)
             assertTrue(part, kept in store.ids)
@@ -238,6 +300,19 @@ class ActivityStoreTest {
     @Test fun `two kinds at once are two cheers`() = opened { store ->
         for (kind in listOf(Cheer.Fire, Cheer.Party)) store.cheer(Cheered.Log(8), kind, give = true)
         assertEquals(setOf("fire", "party"), store.log(8).cheers.map { it.emoji }.toSet())
+    }
+
+    @Test fun `a cheer may earn you something once it's saved`() = opened { store ->
+        var saves = 0
+        val counting = launch(start = CoroutineStart.UNDISPATCHED) { notes.saves.collect { saves++ } }
+        fails("cheer ", broken)
+        store.cheer(Cheered.Log(8), Cheer.Fire, give = true)
+        yield()
+        assertEquals(0, saves)
+        service.before = {}
+        store.cheer(Cheered.Log(8), Cheer.Fire, give = true)
+        until { saves == 1 }
+        counting.cancel()
     }
 
     @Test fun `a cheer that isn't taken goes back and says so`() = opened { store ->

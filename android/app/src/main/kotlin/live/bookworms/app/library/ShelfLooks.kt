@@ -60,7 +60,7 @@ class ShelfLooks(private val backend: Backend, private val copies: SavedCopies, 
 
     private val whole = MutableStateFlow(0)
 
-    /** How often a look was saved as a whole: your page has it too. */
+    /** How often a look was saved as a whole, or a keepsake put away: your page has it too. */
     val wholes: StateFlow<Int> = whole.asStateFlow()
 
     private val told = MutableStateFlow<String?>(null)
@@ -128,7 +128,20 @@ class ShelfLooks(private val backend: Backend, private val copies: SavedCopies, 
 
     suspend fun putAway(keepsake: Keepsake): Outcome = change(
         "Couldn't put the ${keepsake.name()} away. Try again.", Change { it.copy(keepsakes = it.keepsakes - keepsake) },
-    ) { backend.putAway(keepsake) }
+    ) { backend.putAway(keepsake) }.also { if (it == Outcome.Saved) whole.value++ }
+
+    /** Sets out one whose stamp you have, behind the others. */
+    suspend fun setOut(keepsake: Keepsake): Outcome {
+        val had = look.value
+        if (keepsake in had.keepsakes) return Outcome.Saved
+        // The stamp may be newer than what's known here, and the database looks at it anyway.
+        val out = when (val set = Keepsakes.toggled(had.keepsakes, keepsake, earned.value.orEmpty() + keepsake)) {
+            is Keepsakes.Toggled.Out -> set.keepsakes
+            is Keepsakes.Toggled.Refused -> return Outcome.Failed(set.why)
+        }
+        val saved = save(had.copy(keepsakes = out), had.keepsakes)
+        return if (saved is Outcome.Failed && saved.words != BookActions.OFFLINE) Outcome.Failed("Couldn't change your keepsakes. Try again.") else saved
+    }
 
     /** Each waits its turn, and one that can't be saved goes back while those after it stay. */
     private suspend fun change(failed: String, change: Change, work: suspend () -> Unit): Outcome = viewModelScope.outlasting(notes) {

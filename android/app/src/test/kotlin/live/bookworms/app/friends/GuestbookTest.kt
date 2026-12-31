@@ -54,7 +54,7 @@ class GuestbookTest : OnPeople() {
     private val photos by lazy { AuthorPhotos(service) }
     private var name = "ana_reads"
     private val model by lazy { PersonModel(service, store, copies, ME, name, { ZoneOffset.UTC }) { time } }
-    private val ways = PersonDoors(book = {}, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, person = { opened += "person $it" })
+    private val ways = PersonDoors(book = {}, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, trophies = {}, person = { opened += "person $it" })
     private val plate = Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat)
 
     private fun note(id: String, words: String, by: String?, minutes: Long = 60, plate: Bookplate? = null) =
@@ -83,7 +83,7 @@ class GuestbookTest : OnPeople() {
 
     private fun showsYours() {
         name = service.you.username
-        val own = OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}, change = {})
+        val own = OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}, moves, change = {})
         shows { PersonPage(model, store, photos, quotes, studio, ways, true, { null }, {}, own, back = null) }
     }
 

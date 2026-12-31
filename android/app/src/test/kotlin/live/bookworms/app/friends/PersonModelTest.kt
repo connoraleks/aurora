@@ -41,6 +41,7 @@ import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.SpinePalette
+import live.bookworms.rules.Trophy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -232,6 +233,42 @@ class PersonModelTest {
         service.teaser = null
         model.asks()
         assertNull(model.page.value.numbers)
+    }
+
+    // Their trophies
+
+    private val worm = Trophy("bookworm", "milestones", listOf(1, 5, 10), value = 6.0, levels = listOf(1, 2), earnedAt = "2026-12-20T10:00:00Z")
+
+    @Test fun `their trophies come with the page, and are kept with it`() {
+        service.boards = mapOf("ana" to listOf(worm))
+        assertEquals(listOf(worm), model().asks().page.value.trophies)
+        val hold = CompletableDeferred<Unit>()
+        service.before = { hold.await() }
+        val model = model()
+        main.launch { model.load() }
+        assertEquals(listOf(worm), model.page.value.trophies)
+        hold.complete(Unit)
+    }
+
+    @Test fun `trophies that can't be asked leave the page whole`() {
+        service.boards = mapOf("ana" to listOf(worm))
+        val model = model().asks()
+        service.before = { if (it.startsWith("trophies")) throw BackendError(500, "500", "no") }
+        model.asks()
+        assertEquals(listOf(worm), model.page.value.trophies)
+        assertNull(model.page.value.old)
+        assertNull("never asked with an answer", main.kept(PersonModel(service, store, copies, ME, "leo_reads", { ZoneOffset.UTC }, EmptyCoroutineContext) { NOON }).asks().page.value.trophies)
+    }
+
+    @Test fun `once they share nothing their trophies go, from the copy too`() {
+        service.boards = mapOf("ana" to listOf(worm))
+        val model = model().asks()
+        hides()
+        service.asked.clear()
+        model.asks()
+        assertNull(model.page.value.trophies)
+        assertNull(kept()!!.trophies)
+        assertFalse("trophies ana" in service.asked)
     }
 
     @Test fun `the year is the one where you are`() {

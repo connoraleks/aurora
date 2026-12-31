@@ -38,7 +38,7 @@ import org.junit.Test
 class OthersSeeTest : OnPeople() {
     private val studio by lazy { PictureStudio(service, PictureFiles(page.activity), copies, ME) }
     private val photos by lazy { AuthorPhotos(service) }
-    private val ways = PersonDoors(book = { opened += "book $it" }, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, person = {})
+    private val ways = PersonDoors(book = { opened += "book $it" }, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, trophies = {}, person = {})
     private val model by lazy { PersonModel(service, store, copies, ME, "sam", { ZoneOffset.UTC }) { time } }
     private val sent get() = service.asked.filter { it.startsWith("savePageBookcase") }
 
@@ -52,7 +52,7 @@ class OthersSeeTest : OnPeople() {
 
     private fun show(yours: Boolean = true) {
         shows {
-            PersonPage(model, store, photos, quotes, studio, ways, true, { null }, {}, OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}) { opened += "change $it" }.takeIf { yours }) {}
+            PersonPage(model, store, photos, quotes, studio, ways, true, { null }, {}, OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}, moves) { opened += "change $it" }.takeIf { yours }) {}
         }
         appears("@sam")
     }

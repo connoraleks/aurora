@@ -26,13 +26,13 @@ class ProfileBookcaseTest {
     }
 
     @Serializable
-    private data class Counts(val read: Int, val year: Int, val reading: Int, val dates: Boolean)
+    private data class Counts(val read: Int, val year: Int, val reading: Int, val trophies: Int, val dates: Boolean)
 
     @Serializable
     private data class Number(val value: Int, val label: String, val opens: String?)
 
-    @Test fun `the numbers under their name`() = replay<Counts, List<Number>>("profile-numbers") { (read, year, reading, dates) ->
-        BigNumber.header(read, year, reading, dates).map { Number(it.value, it.label, it.opens?.name?.lowercase()) }
+    @Test fun `the numbers under their name`() = replay<Counts, List<Number>>("profile-numbers") { (read, year, reading, trophies, dates) ->
+        BigNumber.header(read, year, reading, trophies, dates).map { Number(it.value, it.label, it.opens?.name?.lowercase()) }
     }
 
     @Serializable

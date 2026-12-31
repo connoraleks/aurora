@@ -43,6 +43,7 @@ import live.bookworms.rules.PublicPage
 import live.bookworms.rules.ReaderPortrait
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.ThemeBook
+import live.bookworms.rules.Trophy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,7 +56,7 @@ class PagePanelsTest : OnPeople() {
     private val model by lazy { PersonModel(service, store, copies, ME, "ana_reads", { ZoneOffset.UTC }) { time } }
     private val photos by lazy { AuthorPhotos(service) }
     private val ways = PersonDoors(
-        book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = {}, finished = { _, _ -> }, author = { opened += "author $it" }, person = {},
+        book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = {}, finished = { _, _ -> }, author = { opened += "author $it" }, trophies = {}, person = {},
     )
     private var yours: Map<String, ShelfRow> = emptyMap()
 
@@ -98,6 +99,24 @@ class PagePanelsTest : OnPeople() {
         to("Toast")
         assertFalse(has(says("Theme book")))
         assertFalse(has(heading("Reading")))
+    }
+
+    private val worm = Trophy("bookworm", "milestones", listOf(1, 5), value = 1.0, levels = listOf(1), earnedAt = "2026-12-20T10:00:00Z")
+
+    @Test fun `what they earned stands on it, and each opens up close`() {
+        service.boards = mapOf("ana" to listOf(worm, Trophy("critic", "social", listOf(1), value = 0.0)))
+        show(ProfileSpace())
+        page.onNode(says("1 trophy")).assertExists()
+        to("1 earned")
+        assertFalse(has(hasText("Critic")))
+        page.onNode(hasContentDescription("Bookworm, Finish your first book")).performSemanticsAction(SemanticsActions.OnClick)
+        until { has(hasText("Earned December 20, 2026")) }
+        assertFalse(has(hasText("Pin to front")))
+        // While it's open they close their library.
+        service.people = service.people.map { if (it.person.id == "ana") it.copy(seesShelf = false) else it }
+        page.runOnIdle { model.again() }
+        until { !has(hasText("Earned December 20, 2026")) }
+        nowhere(hasText("Achievements"))
     }
 
     @Test fun `a panel with nothing in it isn't there`() {

@@ -134,4 +134,9 @@ object Tokens {
     /** The brand's gradient, and Paper's with its deeper start. */
     val aurora = listOf(0xFFE8A44A, 0xFFD9645A, 0xFF7B5EA7)
     val auroraPaper = listOf(0xFFA86D1C, 0xFFD9645A, 0xFF7B5EA7)
+
+    /** The metals of a stamp, bronze, silver and gold, where the light catches them and where it doesn't reach. */
+    val stamp = listOf(0xFFC98A5A, 0xFFC9C4BB, 0xFFE8C26A)
+    val stampLight = listOf(0xFFEFC3A0, 0xFFF3F2EE, 0xFFF9E5AD)
+    val stampDark = listOf(0xFF93592F, 0xFF8F8D88, 0xFFAB7D2C)
 }

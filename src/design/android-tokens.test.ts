@@ -61,6 +61,9 @@ function kotlinFile(): string {
     "    /** The brand's gradient, and Paper's with its deeper start. */",
     `    val aurora = ${list(shared.aurora)}`,
     `    val auroraPaper = ${list(shared.auroraPaper)}`,
+    "",
+    "    /** The metals of a stamp, bronze, silver and gold, where the light catches them and where it doesn't reach. */",
+    ...(["stamp", "stampLight", "stampDark"] as const).map((name) => `    val ${name} = ${list([shared[name].bronze, shared[name].silver, shared[name].gold])}`),
     "}",
     "",
   ].join("\n");

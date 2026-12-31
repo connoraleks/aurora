@@ -21,6 +21,7 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.friends.reader
+import live.bookworms.app.friends.stamps
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
@@ -74,6 +75,15 @@ class HomePictures {
     @Test fun home() {
         reading()
         draw("home", hasText("Up next"))
+    }
+
+    @Test fun `home, almost there`() {
+        reading()
+        service.boards = mapOf(ME to stamps())
+        draw("home-almost", hasText("This week")) {
+            waitUntilAtLeastOneExists(hasText("Almost there: Page turner, Level 2"), 5_000)
+            onNodeWithText("Also reading").performScrollTo()
+        }
     }
 
     /** A friend with a book open and one who just logged, and three cheers for two things. */

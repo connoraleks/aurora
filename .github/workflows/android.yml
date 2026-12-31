@@ -84,15 +84,15 @@ jobs:
         run: node scripts/android-verdict.mjs
 
   # The app on a simulated phone against a local Supabase and website, doing what everybody does with it
-  # (android/phone-test.sh). Four phones share the tests, so nobody waits for one to do them all: what
-  # the first three aren't told to do, the fourth does.
+  # (android/phone-test.sh). Five phones share the tests, so nobody waits for one to do them all: what
+  # the first four aren't told to do, the fifth does.
   phone:
     needs: touched
     if: needs.touched.outputs.android == 'true'
     strategy:
       fail-fast: false
       matrix:
-        phone: [first, second, third, fourth]
+        phone: [first, second, third, fourth, fifth]
     name: phone (${{ matrix.phone }})
     runs-on: ubuntu-latest
     timeout-minutes: 42
@@ -171,12 +171,14 @@ jobs:
           FIRST: live.bookworms.phone.BookPathTest,live.bookworms.phone.FindPathTest
           SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest
           THIRD: live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest,live.bookworms.phone.QuotesPathTest,live.bookworms.phone.SharePathTest,live.bookworms.phone.StacksPathTest
+          FOURTH: live.bookworms.phone.FriendsPathTest
         run: |
           case "$PHONE" in
             first) these="class=$FIRST" ;;
             second) these="class=$SECOND" ;;
             third) these="class=$THIRD" ;;
-            *) these="notClass=$FIRST,$SECOND,$THIRD" ;;
+            fourth) these="class=$FOURTH" ;;
+            *) these="notClass=$FIRST,$SECOND,$THIRD,$FOURTH" ;;
           esac
           android/phone-test.sh "-Pandroid.testInstrumentationRunnerArguments.$these"
       - name: Say what it did

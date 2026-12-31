@@ -1,8 +1,8 @@
 {"from": "src/domain/favorite-books.ts", "cases": [
-  {"in":{"read":57,"year":22,"reading":3,"dates":true},"out":[{"value":57,"label":"books read","opens":"books"},{"value":22,"label":"this year","opens":"year"},{"value":3,"label":"reading now","opens":"reading"}]},
-  {"in":{"read":57,"year":22,"reading":3,"dates":false},"out":[{"value":57,"label":"books read","opens":"books"},{"value":22,"label":"this year","opens":null},{"value":3,"label":"reading now","opens":"reading"}]},
-  {"in":{"read":1,"year":1,"reading":1,"dates":true},"out":[{"value":1,"label":"book read","opens":"books"},{"value":1,"label":"this year","opens":"year"},{"value":1,"label":"reading now","opens":"reading"}]},
-  {"in":{"read":4,"year":0,"reading":0,"dates":true},"out":[{"value":4,"label":"books read","opens":"books"}]},
-  {"in":{"read":0,"year":0,"reading":2,"dates":true},"out":[{"value":2,"label":"reading now","opens":"reading"}]},
-  {"in":{"read":0,"year":0,"reading":0,"dates":true},"out":[]}
+  {"in":{"read":57,"year":22,"reading":3,"trophies":12,"dates":true},"out":[{"value":57,"label":"books read","opens":"books"},{"value":22,"label":"this year","opens":"year"},{"value":3,"label":"reading now","opens":"reading"},{"value":12,"label":"trophies","opens":"trophies"}]},
+  {"in":{"read":57,"year":22,"reading":3,"trophies":12,"dates":false},"out":[{"value":57,"label":"books read","opens":"books"},{"value":22,"label":"this year","opens":null},{"value":3,"label":"reading now","opens":"reading"},{"value":12,"label":"trophies","opens":"trophies"}]},
+  {"in":{"read":1,"year":1,"reading":1,"trophies":1,"dates":true},"out":[{"value":1,"label":"book read","opens":"books"},{"value":1,"label":"this year","opens":"year"},{"value":1,"label":"reading now","opens":"reading"},{"value":1,"label":"trophy","opens":"trophies"}]},
+  {"in":{"read":4,"year":0,"reading":0,"trophies":2,"dates":true},"out":[{"value":4,"label":"books read","opens":"books"},{"value":2,"label":"trophies","opens":"trophies"}]},
+  {"in":{"read":0,"year":0,"reading":2,"trophies":0,"dates":true},"out":[{"value":2,"label":"reading now","opens":"reading"}]},
+  {"in":{"read":0,"year":0,"reading":0,"trophies":0,"dates":true},"out":[]}
 ]}

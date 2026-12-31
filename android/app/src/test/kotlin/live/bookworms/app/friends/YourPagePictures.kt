@@ -50,6 +50,7 @@ import live.bookworms.rules.Favorites
 import live.bookworms.rules.FeaturedReview
 import live.bookworms.rules.FeaturedShelf
 import live.bookworms.rules.GroupBy
+import live.bookworms.rules.Keepsake
 import live.bookworms.rules.PagePanels
 import live.bookworms.rules.PageStatus
 import live.bookworms.rules.Panel
@@ -98,13 +99,14 @@ class YourPagePictures {
 
     private fun says(words: String) = hasText(words, substring = true) or hasContentDescription(words, substring = true)
 
-    /** The top of the page is there before what's further down is asked, so the bookcase has to have come too. */
+    /** The top of the page is there before what's further down is asked, so the bookcase has to have come too, with its shelves. */
     @OptIn(ExperimentalTestApi::class)
-    private fun you(name: String, until: String, to: String? = null) = picture(name, until = says(until), then = {
+    private fun you(name: String, until: String, to: String? = null, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = says(until), then = {
         val page = onAllNodes(hasScrollToNodeAction()).onFirst()
-        waitUntil(timeoutMillis = 5_000) { waitForIdle(); runCatching { page.performScrollToNode(says("How others see it")) }.isSuccess }
+        waitUntil(timeoutMillis = 5_000) { waitForIdle(); runCatching { page.performScrollToNode(says("How others see it")).performScrollToNode(says("All books")) }.isSuccess }
         page.performScrollToIndex(0)
         if (to != null) page.performScrollToNode(says(to))
+        then()
     }) {
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.You) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
     }
@@ -127,6 +129,27 @@ class YourPagePictures {
     @Test fun `the review and the shelf you picked`() {
         picked()
         you("you-featured", "Change your theme book", "Change featured shelf")
+    }
+
+    private fun earned() {
+        service.earned = Keepsake.entries.take(3)
+        service.boards = mapOf(ME to stamps())
+    }
+
+    @Test fun `what you earned, and all there is to earn`() {
+        earned()
+        you("you-achievements", "right at the top of your page.", "Your bookcase") { onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(says("Achievements")) }
+        you("you-achievements-all", "right at the top of your page.", "See all achievements") {
+            onNode(hasText("See all achievements")).performSemanticsAction(SemanticsActions.OnClick)
+            onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(says("Your bookcase"))
+        }
+    }
+
+    @Test fun `one of them up close`() {
+        earned()
+        val all = service.boards.getValue(ME)
+        picture("you-achievement", until = hasText("Set it out")) { TrophySheet(all.first(), all, TrophyMoves(Trophies(service, notes), parts.looks, notes::show)) {} }
+        picture("person-achievement", until = hasText("Comes with a keepsake", substring = true)) { TrophySheet(all[3], all, null) {} }
     }
 
     @Test fun `what friends wrote in your guestbook`() {

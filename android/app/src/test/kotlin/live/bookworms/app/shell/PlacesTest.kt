@@ -12,6 +12,7 @@ import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.Panel
+import live.bookworms.rules.Person
 import live.bookworms.rules.WebLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -286,9 +287,18 @@ class PlacesTest {
         val opened = listOf(
             PersonKey("ana_reads"), TheirStackKey("ana_reads", layout = Layout.List), TheirStackKey("ana_reads", stackId = "s"), TheirStackKey("ana_reads", series = "dune", kind = BookKind.Books, layout = Layout.Spines),
             NumbersKey(ana), NumbersKey(NumbersReader("leo", "Leo")), NumbersKey(), NumbersBooksKey("all", NumbersChart.ALL, reader = ana), NumbersBooksKey("all", NumbersChart.ALL),
+            TrophiesKey(ana), TrophiesKey(ana, "critic"), TrophiesKey(), TrophiesKey(opensOn = "critic"),
         )
         opened.forEach(places::open)
         assertEquals(first(Home) + opened, Places.of(places.save()).apply { restore("ana") }.stack(Home).toList())
+    }
+
+    @Test fun `what's open of somebody you don't see anymore goes`() {
+        val (ana, leo) = NumbersReader("ana", "Ana") to NumbersReader("leo", "Leo")
+        val stay = listOf(PersonKey("leo_reads"), NumbersKey(leo), NumbersKey(), TrophiesKey(leo, "critic"), TrophiesKey())
+        (stay + listOf(PersonKey("ana_reads"), TheirStackKey("ana_reads", stackId = "s"), NumbersKey(ana), NumbersBooksKey("all", NumbersChart.ALL, reader = ana), TrophiesKey(ana), TrophiesKey(ana, "critic"))).forEach(places::open)
+        places.leave(Person("ana", "ana_reads", "Ana Reyes"))
+        assertEquals(first(Home) + stay, places.stack(Home).toList())
     }
 
     @Test fun `numbers kept before anybody else had any are yours`() {

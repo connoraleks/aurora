@@ -41,15 +41,14 @@ export const PROFILE_CASES: Record<string, SharedCases> = {
   "profile-numbers": ask(
     "src/domain/favorite-books.ts",
     [
-      { read: 57, year: 22, reading: 3, dates: true },
-      { read: 57, year: 22, reading: 3, dates: false },
-      { read: 1, year: 1, reading: 1, dates: true },
-      { read: 4, year: 0, reading: 0, dates: true },
-      { read: 0, year: 0, reading: 2, dates: true },
-      { read: 0, year: 0, reading: 0, dates: true },
+      { read: 57, year: 22, reading: 3, trophies: 12, dates: true },
+      { read: 57, year: 22, reading: 3, trophies: 12, dates: false },
+      { read: 1, year: 1, reading: 1, trophies: 1, dates: true },
+      { read: 4, year: 0, reading: 0, trophies: 2, dates: true },
+      { read: 0, year: 0, reading: 2, trophies: 0, dates: true },
+      { read: 0, year: 0, reading: 0, trophies: 0, dates: true },
     ],
-    // Trophies are another part's.
-    ({ read, year, reading, dates }) => headerNumbers({ books_all_time: read, books_this_year: year }, shelf(reading), 0, dates),
+    ({ read, year, reading, trophies, dates }) => headerNumbers({ books_all_time: read, books_this_year: year }, shelf(reading), trophies, dates),
   ),
   "match-words": ask("src/domain/reading-match.ts", [false, true], (named) => ({
     label: READING_MATCH_SHARE.label,
