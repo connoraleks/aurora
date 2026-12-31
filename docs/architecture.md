@@ -134,7 +134,9 @@ lists that and says how far it is. The design is
   whom you blocked, and every screen that names somebody draws from it (`WithPeople`, `NextStep`), so a
   request accepted on one page is accepted on all. A change shows at once and is put back when it fails.
   Somebody else's page (`PersonModel`) asks the database what you may see each time it comes up; the last answer is
-  kept like the rest, and goes when you block them or their page is gone.
+  kept like the rest, and goes when you block them or their page is gone. Their bookcase is the Library's
+  own (`TheirBookcase` hands their copies to `LibraryView`), their numbers are Books in numbers with a
+  `NumbersReader`, and nothing on them can change a book of theirs.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 
 ## Data model (phase 1 social core)

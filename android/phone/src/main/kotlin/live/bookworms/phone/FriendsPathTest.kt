@@ -5,11 +5,12 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** One asks, the other accepts and later blocks them, and a stranger's page keeps what's theirs. */
+/** One asks, the other accepts, sees what they read and later blocks them, and a stranger's page keeps what's theirs. */
 @RunWith(AndroidJUnit4::class)
 class FriendsPathTest : PhoneTest() {
     private val asker = reader("asking")
@@ -26,6 +27,10 @@ class FriendsPathTest : PhoneTest() {
         phone.tap(face(ASKER))
         phone.reaches(By.text(ASKER))
         phone.doesNotSee(phone.button("Add friend"))
+        // Their bookcase is open to a friend, but for a private book, which would stand beside the other.
+        phone.reaches(By.descContains(FOR_FRIENDS))
+        phone.doesNotSee(By.descContains(PRIVATE))
+        assertEquals("What the database hands a friend", listOf(FOR_FRIENDS), titles(asker, seenBy = asked))
         phone.tap(By.desc("More"))
         phone.tap("Block")
         phone.sees("Block $ASKER?")
@@ -54,6 +59,7 @@ class FriendsPathTest : PhoneTest() {
         phone.closeKeyboard()
         phone.tap(STRANGER)
         phone.reaches(phone.button("Add friend"))
+        phone.reaches(By.text("$STRANGER's library isn't shared with you."))
         phone.doesNotSee(By.textContains(THEIR_BOOK))
         phone.doesNotSee(By.descContains(THEIR_BOOK))
     }
@@ -64,6 +70,11 @@ class FriendsPathTest : PhoneTest() {
     /** Between the two, as the asked one sees it. */
     private fun friendships() = JSONArray(asks("GET", "rest/v1/friendships?select=status&requester_id=eq.${asker.id}", reader = asked))
 
+    /** The books of [of] that the service hands [seenBy]. */
+    private fun titles(of: Reader, seenBy: Reader): List<String> =
+        JSONArray(asks("GET", "rest/v1/user_books?select=book:books(title)&user_id=eq.${of.id}", reader = seenBy))
+            .let { rows -> List(rows.length()) { rows.getJSONObject(it).getJSONObject("book").getString("title") } }
+
     /** In the row of faces, whatever it says of them after their name. */
     private fun face(name: String): BySelector = By.descStartsWith(name).clickable(true)
 
@@ -72,6 +83,8 @@ class FriendsPathTest : PhoneTest() {
         const val ASKER = "Odile Harrow"
         const val ASKED = "Bram Castellan"
         const val STRANGER = "Perpetua Lind"
+        const val FOR_FRIENDS = "The Copper Orchard"
+        const val PRIVATE = "Letters to Nobody"
         const val THEIR_BOOK = "The Quiet Ferry"
         const val FIND = "Search friends or find people"
     }
