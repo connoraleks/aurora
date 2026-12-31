@@ -24,6 +24,8 @@ class QuotesTest {
     @Serializable
     data class Locked(val count: Int, val next: Double?)
 
+    @Test fun `and on somebody's page`() = replay<Int, String?>("quote-locked-page", Quotes::lockedOnPage)
+
     @Test fun `what's further on is counted`() = replay<Locked, String?>("quote-locked") { Quotes.locked(it.count, it.next) }
 
     @Serializable

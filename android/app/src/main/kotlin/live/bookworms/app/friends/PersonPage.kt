@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import live.bookworms.app.R
+import live.bookworms.app.book.QuotingSheet
 import live.bookworms.app.book.ReportSheet
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.Someone
@@ -38,6 +39,7 @@ import live.bookworms.app.design.Question
 import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Waiting
+import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.library.KeepsTheTop
@@ -82,7 +84,7 @@ private enum class Asking { Unfriend, Block, Report, Match }
  * [covers]: swear words are covered. Once they're blocked there's no page, and [leave] closes all that's open of theirs.
  */
 @Composable
-fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (bookId: String) -> ShelfRow?, leave: (Person) -> Unit, back: () -> Unit) {
+fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quotes: QuotesOnPage, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (bookId: String) -> ShelfRow?, leave: (Person) -> Unit, back: () -> Unit) {
     val known by model.page.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
     val palettes by model.palettes.collectAsStateWithLifecycle()
@@ -99,6 +101,8 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, stu
     val saving = rememberSaving("person")
     // What you said yes to comes after what's still being saved, and isn't dropped for it.
     val sure = rememberSaving("person sure")
+    val changing = rememberSaving("person quotes")
+    var quoting by rememberSaveable(stateSaver = keptAsText<PageQuoting?>()) { mutableStateOf(null) }
     val busy = saving.busy || sure.busy
     val who = known.who
     val stands = known.met?.let { lists?.standing(it.id) }
@@ -112,7 +116,10 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, stu
     CompositionLocalProvider(LocalShelfLook provides (reading?.bookcase?.look ?: ShelfLook()), LocalTheirs provides remember(own) { Theirs(own) }) {
         val room = shelfRoom(palettes)
         val books = remember(who?.space, reading?.books) { who?.space?.behind(reading?.books.orEmpty()) }
-        val panels = if (who == null || books == null) null else PersonPanels(who, reading, books, known.numbers, covers, photos, doors, view?.layout ?: Layout.Covers, report = { asking = Asking.Report }) {
+        val panels = if (who == null || books == null) null else PersonPanels(
+            who, reading, books, known.numbers, covers, photos, model.isYours(who.person), doors, view?.layout ?: Layout.Covers,
+            PageQuoteMoves({ one -> changing.run { quotes.of(one.book.id).pin(one.quote.id, !one.quote.pinned).also { model.again() } } }, quotes.notes::show, { own(it)?.totalPages }) { quoting = it }, report = { asking = Asking.Report },
+        ) {
             model.openShelf(it)
             toBookcase++
         }
@@ -163,7 +170,10 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, stu
         Asking.Match -> ReadingMatchSheet(who.person.id, studio) { asking = null }
         null -> {}
     }
-    listOf(saving, sure).firstNotNullOfOrNull { made -> (made.answer as? Outcome.Failed)?.let { made to it } }?.let { (made, failed) -> Problem(failed.words) { made.told() } }
+    quoting?.let { (book, what) ->
+        QuotingSheet(what, book, { quotes.of(book.id) }, { quotes.chapters(book.id) }, studio, quotes.notes, { work -> changing.run { work().also { model.again() } } }, saved = model::again) { quoting = null }
+    }
+    listOf(saving, sure, changing).firstNotNullOfOrNull { made -> (made.answer as? Outcome.Failed)?.let { made to it } }?.let { (made, failed) -> Problem(failed.words) { made.told() } }
 }
 
 /** Which books stand behind their favorites and their name. A panel they hid adds none. */

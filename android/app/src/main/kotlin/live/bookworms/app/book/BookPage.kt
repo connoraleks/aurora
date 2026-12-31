@@ -251,7 +251,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     }
     if (alreadyRead) AlreadyReadSheet(found, adding, actions.notes) { alreadyRead = false }
     reporting?.let { whose -> ReportSheet("Report review", { reason, details -> model.report(whose, reason, details) }) { reporting = null } }
-    quoting?.let { QuotingSheet(it, model, state, studio, actions.notes, doing::run) { quoting = null } }
+    quoting?.let { QuotingSheet(it, state.asSpaceBook(model.bookId), { model.quotes }, model::chapters, studio, actions.notes, doing::run) { quoting = null } }
     problem?.let { Problem(it) { problem = null } }
 }
 

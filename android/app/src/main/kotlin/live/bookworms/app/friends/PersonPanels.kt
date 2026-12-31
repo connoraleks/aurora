@@ -19,8 +19,8 @@ internal class PagePart(val key: String, val content: @Composable (width: Dp) ->
  * hid isn't here, and neither is a panel with nothing in it. [showShelf] opens one of their shelves in the bookcase.
  */
 internal class PersonPanels(
-    private val who: Someone, private val reading: TheirReading?, private val books: FavoriteBooks, private val numbers: NumbersTeaser?, private val covers: Boolean, private val photos: AuthorPhotos,
-    private val doors: PersonDoors, private val layout: Layout, private val report: () -> Unit, private val showShelf: (id: String) -> Unit,
+    private val who: Someone, private val reading: TheirReading?, private val books: FavoriteBooks, private val numbers: NumbersTeaser?, private val covers: Boolean, private val photos: AuthorPhotos, private val yours: Boolean,
+    private val doors: PersonDoors, private val layout: Layout, private val quoting: PageQuoteMoves, private val report: () -> Unit, private val showShelf: (id: String) -> Unit,
 ) {
     private val visible = who.space.panels.visible
     val bookcase = Panel.Bookcase in visible
@@ -49,8 +49,9 @@ internal class PersonPanels(
                 val opens = leads && reading?.shelves?.any { it.id == shelf.id } == true
                 { _ -> FeaturedShelfPart(shelf, covers, doors.book, if (opens) ({ showShelf(shelf.id) }) else null) }
             }
+            Panel.Quotes -> reading?.quotes?.takeIf { it.show(yours) }?.let { { _ -> PageQuotes(it, if (yours) "Your quotes" else "${Words.possessive(first)} quotes", yours, covers, quoting, doors.book) } }
             // The bookcase is more than one part, and the rest is still to come.
-            Panel.Bookcase, Panel.Achievements, Panel.Quotes, Panel.Guestbook -> null
+            Panel.Bookcase, Panel.Achievements, Panel.Guestbook -> null
         }
         return content?.let { PagePart(panel.key, it) }
     }

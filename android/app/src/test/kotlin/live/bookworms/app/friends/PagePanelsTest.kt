@@ -65,7 +65,7 @@ class PagePanelsTest : OnPeople() {
         service.people = service.people.map { if (it.person.id == "ana") it.copy(space = space.copy(showsBooks = shares), seesShelf = shares, genres = genres, open = open) else it }
         shows {
             CompositionLocalProvider(LocalBookMenu provides pretendMenu { opened += it }) {
-                PersonPage(model, store, photos, studio, ways, true, { yours[it] }, {}) {}
+                PersonPage(model, store, photos, quotes, studio, ways, true, { yours[it] }, {}) {}
             }
         }
         appears("Mostly sea stories.")

@@ -83,6 +83,9 @@ class PersonModel(
         }
     }
 
+    /** Whether it's your own page. */
+    fun isYours(person: Person): Boolean = person.id == userId
+
     /** Each time the page comes up: what they let you see may have changed. */
     suspend fun load() = viewModelScope.launch {
         turn.withLock {

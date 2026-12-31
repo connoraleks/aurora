@@ -25,10 +25,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.PageQuote
 import live.bookworms.app.data.Reply
 import live.bookworms.app.data.ReviewCard
+import live.bookworms.app.data.SavedQuote
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.TheirBookcase
+import live.bookworms.app.data.TheirQuotes
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.Notes
@@ -79,6 +82,8 @@ class FriendPictures {
     private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {})
 
     private val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
+
+    private val quotes by lazy { QuotesOnPage(service, ShelfModel(service, copies, ME), Notes()) }
 
     private fun somebody(id: String) = PersonModel(service, store, copies, ME, "${id}_reads") { NOON }
 
@@ -139,17 +144,17 @@ class FriendPictures {
 
     @Test fun `somebody who asked you`() {
         service.people = service.people.map { if (it.person.id == "ines") it.copy(bio = "Slow reader of long books. Mostly sea stories and anything with a map in the front.", clubs = listOf("Tidewater", "Night Owls")) else it }
-        picture("person-asks", until = hasText("Accept request")) { Roomy { PersonPage(somebody("ines"), store, AuthorPhotos(service), studio, nowhere, true, { null }, {}) {} } }
+        picture("person-asks", until = hasText("Accept request")) { Roomy { PersonPage(somebody("ines"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
     }
 
-    @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { Roomy { PersonPage(somebody("gone"), store, AuthorPhotos(service), studio, nowhere, true, { null }, {}) {} } }
+    @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { Roomy { PersonPage(somebody("gone"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
 
     /** Ana, who keeps her books by year on walnut, with a cat among them. */
     private fun ana() = service.anaShows { it.copy(bookcase = TheirBookcase(arrange = "year", shelf = "walnut", back = "wood", keepsakes = JsonArray(listOf(JsonPrimitive("cat"))))) }
 
     @Test fun `a friend who shows their library`() {
         ana()
-        picture("person", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), studio, nowhere, true, { null }, {}) {} } }
+        picture("person", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
     }
 
     /** In a theme of their own, with their books behind their name. */
@@ -161,7 +166,7 @@ class FriendPictures {
                 status = PageStatus("Ch. 32, do not talk to me", before(60 * 30), pinned = false), theme = PageTheme(backdrop = "library", accent = "rose", font = "mono"), showsBooks = true, topBooks = books,
             )) else it
         }
-        picture("person-dressed", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), studio, nowhere, true, { null }, {}) {} } }
+        picture("person-dressed", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
     }
 
     /** Everything Ana put on her page. */
@@ -185,7 +190,7 @@ class FriendPictures {
 
     private fun panel(name: String, words: String) = picture("person-$name", until = hasText("Theme book", ignoreCase = true, substring = true) or hasContentDescription("Theme book", substring = true), then = {
         onNode(hasScrollToNodeAction()).performScrollToNode(hasText(words, substring = true) or hasContentDescription(words, substring = true))
-    }) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), studio, nowhere, true, { null }, {}) {} } }
+    }) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
 
     @Test fun `their Top 8 and their favorites`() {
         full()
@@ -202,6 +207,16 @@ class FriendPictures {
         panel("featured", "Ana's bookcase")
     }
 
+    @Test fun `the lines they saved`() {
+        full()
+        val (salt, emma) = listOf(SpaceBook("salt", "The Salt Road", listOf("Ines Duarte")), SpaceBook("emma", "Emma", listOf("Jane Austen")))
+        service.readings += "ana" to service.readings.getValue("ana").copy(quotes = TheirQuotes(listOf(
+            PageQuote(SavedQuote("q1", "ana", "The road was salt all the way down, and nobody who walked it ever came home thirsty for anything else.", "Read this one out loud.", 62.0, "The Long Flat", pinned = true), salt),
+            PageQuote(SavedQuote("q2", "ana", "Hush.", covered = true), SpaceBook("late", "What the Lighthouse Keeper's Daughter Knew")), PageQuote(SavedQuote("q3", "ana", "It was badly done, indeed!", percent = 72.0), emma),
+        ), 8, 2))
+        panel("quotes", "more on their books' pages.")
+    }
+
     @Test fun `what anybody may see of them`() {
         full(shows = false)
         service.people = service.people.map {
@@ -210,7 +225,7 @@ class FriendPictures {
             )) else it
         }
         picture("person-public", until = hasText("Reading now"), then = { onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Night Boats, 2.5 stars")) }) {
-            Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), studio, nowhere, true, { null }, {}) {} }
+            Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} }
         }
     }
 
@@ -218,7 +233,7 @@ class FriendPictures {
         ana()
         picture("person-bookcase", until = hasText("Reads most in 2026"), then = {
             onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Want to read"))
-        }) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), studio, nowhere, true, { null }, {}) {} } }
+        }) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
     }
 
     @Test fun `your reading match with them`() {
@@ -237,5 +252,5 @@ class FriendPictures {
         picture("person-numbers", until = hasText("Ratings")) { Roomy { NumbersPage(NumbersModel(service).of(ana), ShelfModel(service, copies, ME), NumbersDoors({}, {}, {}), ana) {} } }
     }
 
-    @Test fun `a library that isn't shared`() = picture("person-hidden", until = hasText("Ana Reyes' library isn't shared with you.")) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), studio, nowhere, true, { null }, {}) {} } }
+    @Test fun `a library that isn't shared`() = picture("person-hidden", until = hasText("Ana Reyes' library isn't shared with you.")) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
 }
