@@ -14,5 +14,6 @@
   {"in":["bookmark",""],"out":"bookmark.png"},
   {"in":["stack",""],"out":"book-stack.png"},
   {"in":["top_shelf",""],"out":"top-shelf.png"},
-  {"in":["reading_match",""],"out":"reading-match.png"}
+  {"in":["reading_match",""],"out":"reading-match.png"},
+  {"in":["portrait",""],"out":"reader-portrait.png"}
 ]}

@@ -1,5 +1,8 @@
+import { bannerBooks, favoriteStacks, type ShelvedBook } from "./favorite-books";
 import { cleanNames, PANELS, PROMPTS, resolvePanels, reviewExcerpt, visiblePanels } from "./profile-showcase";
 import { backdropBooks, parseSpace, statusAge, type SpaceBook } from "./profile-space";
+import { finishedHeading, parsePublicPage } from "./public-page";
+import { withTitleSeries } from "./series-shelf";
 import { ask, type SharedCases } from "./shared-cases-ask";
 
 // What somebody put on their page: its panels, their status, theme, Top 8, favorites and answers,
@@ -71,6 +74,56 @@ function space(raw: unknown) {
 
 const NOW = "2026-12-31T12:00:00Z";
 
+/** A copy on somebody's shelf: its book's id is its title. */
+interface Shelved {
+  title: string;
+  author: string;
+  status: string;
+  rating: number | null;
+  touched: string;
+  cover: boolean;
+  series: string | null;
+  position: number | null;
+}
+
+const on = (title: string, over: Partial<Shelved> = {}): Shelved => ({
+  title, author: "Stephen King", status: "finished", rating: null, touched: "2026-12-01T00:00:00Z", cover: true, series: null, position: null, ...over,
+});
+
+const shelved = (shelf: readonly Shelved[]): ShelvedBook[] =>
+  withTitleSeries(
+    shelf.map((s) => ({
+      id: `copy-${s.title}`,
+      status: s.status,
+      rating: s.rating,
+      updated_at: s.touched,
+      book: { id: s.title, title: s.title, authors: [s.author], cover_url: s.cover ? `https://covers.example/${s.title}` : null, series_name: s.series, series_position: s.position },
+    })),
+  );
+
+const KING = [
+  on("Cell", { rating: 4 }),
+  on("It", { rating: 10 }),
+  on("Holly", { status: "want_to_read" }),
+  on("Misery", { status: "reading" }),
+  on("Carrie", { rating: 8 }),
+  on("Cujo", { status: "did_not_finish", rating: 9 }),
+  on("Dune", { author: "Frank Herbert", rating: 10 }),
+];
+const UNREAD = [on("It", { cover: false, status: "want_to_read" }), on("Cujo", { status: "want_to_read" })];
+const ALIKE = [on("Rose", { touched: "2026-12-02T00:00:00Z" }), on("Joyland"), on("Insomnia"), on("Desperation", { touched: "2026-11-01T00:00:00Z" })];
+const THREE_BODY = [
+  on("Death's End", { author: "Cixin Liu", series: "The Three-Body Problem", position: 3, status: "want_to_read" }),
+  on("The Dark Forest", { author: "Cixin Liu", series: "The Three-Body Problem", position: 2 }),
+  on("The Three-Body Problem", { author: "Cixin Liu", series: "Remembrance of Earth's Past", position: 1, cover: false }),
+  on("The Redemption of Time", { author: "Baoshu", series: "Remembrance of Earth's Past", position: 4 }),
+];
+const MANY = Array.from({ length: 15 }, (_, i) => on(`Book ${String(i + 1).padStart(2, "0")}`, { rating: 10 - (i % 5) }));
+
+const AUTHORS = { authors: ["stephen king", "Ursula K. Le Guin"], series: [] };
+const BODY = { authors: [], series: ["Three-Body Problem", "Remembrance of Earth's Past", "Earthsea", "The"] };
+const NOBODY = { authors: [], series: [] };
+
 const LONG = "word ".repeat(150);
 
 export const PAGE_CASES: Record<string, SharedCases> = {
@@ -96,6 +149,67 @@ export const PAGE_CASES: Record<string, SharedCases> = {
     "src/domain/profile-space.ts",
     [FULL, { ...FULL, theme: { backdrop: "glow" } }, { ...FULL, theme_book: null }, { ...FULL, theme_book: { ...EMMA, note: null } }, { ...FULL, theme_book: null, top_books: [] }],
     (raw) => backdropBooks(parseSpace(raw)).map((b) => b.id),
+  ),
+  /** The books behind each favorite, best first; the ones with none are names. */
+  "favorite-stacks": ask(
+    "src/domain/favorite-books.ts",
+    [
+      { favorites: AUTHORS, shelf: KING },
+      { favorites: AUTHORS, shelf: UNREAD },
+      { favorites: AUTHORS, shelf: UNREAD.slice(1) },
+      { favorites: AUTHORS, shelf: ALIKE },
+      { favorites: BODY, shelf: THREE_BODY },
+      { favorites: { authors: ["Cixin Liu"], series: ["The Three-Body Problem Series"] }, shelf: THREE_BODY },
+      { favorites: { authors: ["!"], series: ["!"] }, shelf: KING },
+      { favorites: BODY, shelf: [] },
+    ],
+    ({ favorites, shelf }) => {
+      const stacks = favoriteStacks(favorites, shelved(shelf));
+      const stack = (s: { name: string; books: SpaceBook[]; detail: string; key?: string }) => ({ name: s.name, books: s.books.map((b) => b.id), detail: s.detail, key: s.key ?? null });
+      return { authors: stacks.authors.map(stack), series: stacks.series.map(stack), otherAuthors: stacks.otherAuthors, otherSeries: stacks.otherSeries };
+    },
+  ),
+  /** The covers behind a name. */
+  "favorite-banner": ask(
+    "src/domain/favorite-books.ts",
+    [
+      { top: [], favorites: NOBODY, shelf: MANY },
+      { top: [], favorites: NOBODY, shelf: MANY.slice(0, 5) },
+      { top: [], favorites: NOBODY, shelf: MANY.slice(0, 4) },
+      { top: ["Book 09", "Book 02"], favorites: NOBODY, shelf: MANY },
+      { top: ["Dune"], favorites: { authors: ["Stephen King"], series: ["The Three-Body Problem"] }, shelf: [...THREE_BODY, ...KING] },
+      { top: ["Dune"], favorites: { authors: ["Baoshu", "Cixin Liu"], series: [] }, shelf: [...KING, ...THREE_BODY] },
+      { top: ["A", "B", "C", "D", "E"], favorites: AUTHORS, shelf: [] },
+      { top: [], favorites: AUTHORS, shelf: [...UNREAD, ...KING.slice(0, 3)] },
+    ],
+    ({ top, favorites, shelf }) => bannerBooks(top.map((id) => ({ id, title: id, authors: [], cover_url: `https://covers.example/${id}` })), favorites, shelved(shelf)).map((b) => b.id),
+  ),
+  /** What anybody may open when a library isn't shared with them. */
+  "public-page": ask(
+    "src/domain/public-page.ts",
+    [
+      null,
+      {},
+      { username: "ana" },
+      { username: "ana", name: "Ana Reyes" },
+      {
+        username: "ana", name: "Ana Reyes", books: 12, top_books: [DUNE, null], reading: [{ ...EMMA, percent: 41.8 }, { ...PAIR, percent: 130 }, { ...DUNE, percent: null }],
+        finished: [{ ...DUNE, rating: 9 }, { ...EMMA, rating: null }, { title: "No id", rating: 3 }], dates_hidden: false,
+      },
+      { username: "ana", name: "Ana Reyes", books: -1, top_books: "Dune", reading: {}, finished: [{ ...PAIR, rating: 0 }], dates_hidden: true },
+    ],
+    (raw) => {
+      const page = parsePublicPage(raw);
+      return (
+        page && {
+          name: page.name,
+          topBooks: page.space.top_books.map(spaceBook),
+          reading: page.reading.map((b) => ({ book: spaceBook(b), percent: b.percent })),
+          finished: page.finished.map((b) => ({ book: spaceBook(b), rating: b.rating })),
+          heading: finishedHeading(page),
+        }
+      );
+    },
   ),
   "status-age": ask(
     "src/domain/profile-space.ts",

@@ -22,6 +22,7 @@ import { NEWS_CASES } from "./shared-cases-news";
 import { NUMBERS_CASES } from "./shared-cases-numbers";
 import { PAGE_CASES } from "./shared-cases-page";
 import { PICTURE_CASES } from "./shared-cases-pictures";
+import { PORTRAIT_CASES } from "./shared-cases-portrait";
 import { PROFILE_CASES } from "./shared-cases-profile";
 import { QUOTES_CASES } from "./shared-cases-quotes";
 import { STATS_CASES } from "./shared-cases-stats";
@@ -314,6 +315,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...NUMBERS_CASES,
   ...PICTURE_CASES,
   ...PAGE_CASES,
+  ...PORTRAIT_CASES,
   ...PROFILE_CASES,
   ...QUOTES_CASES,
   ...GOALS_CASES,

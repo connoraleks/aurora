@@ -33,6 +33,7 @@ class SharePicturesTest {
             Moment.Month("2026-11", "November 2026", listOf("books"), true).said(),
         )
         assertEquals(Said("Share as picture", "The picture shows the book, your rating and how long it took. It doesn't name you.", "Emma, finished, on a picture"), Moment.Finished("e", "Emma").said())
+        assertEquals(Said("Share as picture", "The picture shows your portrait as it reads on your page. It doesn't name you.", "Your reader portrait on a picture"), Moment.Portrait.said())
     }
 
     @Serializable
@@ -61,6 +62,7 @@ class SharePicturesTest {
             "year_color" -> Moment.YearColor(said.toInt())
             "month" -> Moment.Month("2026-11", said, emptyList(), false)
             "reading_match" -> Moment.Match("ana", false)
+            "portrait" -> Moment.Portrait
             else -> Moment.Reading(ReadingPicture.entries.first { it.key == kind.jsonPrimitive.content })
         }.fileName
     }

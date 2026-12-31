@@ -145,6 +145,17 @@ sealed interface Moment {
         override fun problem(shape: PictureShape) = QuoteCards.problem(body, shape)
     }
 
+    /** What the app wrote about you ([ReaderPortrait]). */
+    @Serializable
+    @SerialName("portrait")
+    data object Portrait : Moment {
+        override val kind get() = "portrait"
+        override val label get() = "Share as picture"
+        override val note get() = "The picture shows your portrait as it reads on your page. It doesn't name you."
+        override val alt get() = "Your reader portrait on a picture"
+        override val fileName get() = "reader-portrait.png"
+    }
+
     /** How close your ratings and a friend's are (src/domain/reading-match.ts). It leaves the app with their stars on it, so it's only [named] when you say so. */
     @Serializable
     @SerialName("reading_match")
