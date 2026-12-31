@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppFeature } from "./app-features";
 import { releasesForAndroid } from "./whats-new-android";
+import { WHATS_NEW } from "./whats-new-list";
 import { WHATS_NEW_ICONS, WHATS_NEW_TARGETS, type WhatsNewItem, type WhatsNewRelease } from "./whats-new";
 
 const feature = (id: string, android: boolean): AppFeature => ({ id, name: id, area: "Library", stage: "books", android });
@@ -29,6 +30,11 @@ describe("releasesForAndroid", () => {
 });
 
 describe("the Android app's own What's new", () => {
+  it("sends nobody to the iPhone app", () => {
+    const words = releasesForAndroid(WHATS_NEW).flatMap((r) => r.items.map((i) => `${i.title} ${i.how}`));
+    expect(words.length).toBeGreaterThan(0);
+    expect(words.filter((said) => /iPhone|iPad|Apple/.test(said))).toEqual([]);
+  });
   const code = (file: string) => readFileSync(`android/app/src/main/kotlin/live/bookworms/app/news/${file}.kt`, "utf8");
 
   it("has a way to every place a button leads to, but for those it doesn't have yet", () => {
