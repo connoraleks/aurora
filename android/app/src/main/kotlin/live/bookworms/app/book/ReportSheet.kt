@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import live.bookworms.app.data.BackendError
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassField
@@ -32,6 +33,14 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.library.Outcome
 import live.bookworms.rules.ReportReason
+
+/** What came of sending a report. */
+internal suspend fun reported(send: suspend () -> Unit): Outcome = try {
+    send()
+    Outcome.Saved
+} catch (_: BackendError) {
+    Outcome.Failed("Couldn't send the report. Try again.")
+}
 
 /** Tells the people who run Book Worms what's wrong with something (ReportSheet on the iPhone). */
 @Composable

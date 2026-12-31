@@ -11,16 +11,20 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTextExactly
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -30,6 +34,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavKey
 import java.time.LocalDateTime
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
@@ -46,6 +51,7 @@ import live.bookworms.app.data.THIS_YEAR
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.row
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.ComicIssue
@@ -90,17 +96,35 @@ class MainScreenTest {
         appears("Good evening, Sam.")
         appears("Getting started")
         for ((name, line) in listOf(
-            "Social" to "Your friends, clubs and messages will be here.",
+            "Social" to "Friends",
             "Search" to "Add another way",
             "You" to "Your page will be here.",
         )) {
             tab(name).performClick().assertIsSelected()
             heading(name).assertIsDisplayed()
-            page.onNodeWithText(line).assertIsDisplayed()
+            page.onAllNodesWithText(line).onFirst().assertIsDisplayed()
         }
         tab("Library").performClick().assertIsSelected()
         heading("Library").assertIsDisplayed()
         tab("Home").assertIsNotSelected()
+    }
+
+    @Test fun `Social leads to all your people, and to somebody's own page, which goes everywhere once they're blocked`() {
+        service.withPeople()
+        show()
+        tab("Social").performClick()
+        appears("See all 2")
+        button("See all 2").performClick()
+        appears("Your friends")
+        button("Ana Reyes").performClick()
+        appears("Mostly sea stories.")
+        assertEquals(PersonKey("ana_reads"), places.stack(Tab.Social).last())
+        places.stack(Tab.Home) += PersonKey("ana_reads")
+        page.onNodeWithContentDescription("More").performClick()
+        button("Block").performClick()
+        page.onNode(hasText("Block") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); places.stack(Tab.Social).last() == PeopleKey() }
+        assertEquals(listOf<NavKey>(FirstPage(Tab.Home)), places.stack(Tab.Home).toList())
     }
 
     @Test fun `on a first day Home leads to Search, to your old library, and to books to read next`() {

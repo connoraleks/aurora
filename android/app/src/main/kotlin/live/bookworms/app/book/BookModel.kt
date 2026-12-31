@@ -262,12 +262,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         rest.update { it.copy(speeds = speeds) }
     }
 
-    suspend fun report(userId: String, reason: ReportReason, details: String): Outcome = try {
-        backend.report(userId, reason, details)
-        Outcome.Saved
-    } catch (_: BackendError) {
-        Outcome.Failed("Couldn't send the report. Try again.")
-    }
+    suspend fun report(userId: String, reason: ReportReason, details: String): Outcome = reported { backend.report(userId, reason, details) }
 
     /** The series your copy is named after, which only your whole library tells. */
     fun titleSeries(copyId: String): TitleSeries? = Series.byTitle(shelf.books.value.orEmpty().associate { it.id to it.seriesSource() })[copyId]
