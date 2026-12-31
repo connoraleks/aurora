@@ -54,6 +54,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import live.bookworms.app.R
+import live.bookworms.app.clubs.ClubStore
+import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.ActionRow
 import live.bookworms.app.design.CardAction
@@ -75,6 +77,7 @@ import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.Invite
 import live.bookworms.app.friends.NextStep
 import live.bookworms.app.friends.NoAnswer
+import live.bookworms.app.friends.NotLoaded
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.PeopleMoves
 import live.bookworms.app.friends.PersonRow
@@ -85,6 +88,7 @@ import live.bookworms.app.friends.noteOn
 import live.bookworms.app.library.AddByHand
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.Notes
+import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.counting
@@ -116,6 +120,7 @@ class SearchDoors(
     val comic: (ComicSeries) -> Unit,
     val issue: (ComicIssue) -> Unit,
     val place: (SearchPlace) -> Unit,
+    val club: (id: String) -> Unit,
 )
 
 /** So many of one kind show in its own scope. */
@@ -129,7 +134,7 @@ private const val MOST = 12
  * send somebody who isn't here yet.
  */
 @Composable
-fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: Notes, doors: SearchDoors, friends: FriendStore, people: PeopleDoors, me: String?, toTop: Int = 0, ready: String? = null, began: () -> Unit = {}) {
+fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: Notes, doors: SearchDoors, friends: FriendStore, people: PeopleDoors, clubs: ClubStore, me: String?, toTop: Int = 0, ready: String? = null, began: () -> Unit = {}) {
     val text = rememberTextFieldState()
     var scope by rememberSaveable { mutableStateOf(SearchScope.Top) }
     var byHand by rememberSaveable { mutableStateOf<String?>(null) }
@@ -137,6 +142,8 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
     val found by model.found.collectAsStateWithLifecycle()
     val recent by model.recent.collectAsStateWithLifecycle()
     val lists by friends.lists.collectAsStateWithLifecycle()
+    val yourClubs by clubs.lists.collectAsStateWithLifecycle()
+    val clubsLost by clubs.trouble.collectAsStateWithLifecycle()
     val books by shelf.books.collectAsStateWithLifecycle()
     val busy by adding.busy.collectAsStateWithLifecycle()
     val known by adding.known.collectAsStateWithLifecycle()
@@ -151,6 +158,7 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
     val life = LocalLifecycleOwner.current
     LaunchedEffect(shelf, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.load() } }
     Shown(friends)
+    Shown { clubs.load() }
     LaunchedEffect(model) { snapshotFlow { text.text.toString() to scope }.collect { (words, where) -> model.look(words, where) } }
     // Results for other words, or of another kind, start at their top.
     var atTopFor by rememberSaveable { mutableStateOf("") }
@@ -249,7 +257,7 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
                 } else {
                     val kept = now.books.filter { it.key in added }.mapNotNull(known::idOf).toSet()
                     WithPeople(friends, PeopleDoors({ leave { people.person(it) } }, people.book, people.people, people.review, people.guestbook, people.trophy)) { with ->
-                        Results(typed, scope, now, books.orEmpty(), kept, known, moves, doors, ::leave, hand, lists, with, me, model::again)
+                        Results(typed, scope, now, books.orEmpty(), kept, known, moves, doors, ::leave, hand, lists, with, { FoundClubs(typed, yourClubs?.clubs, clubsLost, { clubs.load(force = true) }) { leave { doors.club(it) } } }, yourClubs?.clubs.orEmpty(), me, model::again)
                     }
                 }
             }
@@ -271,7 +279,7 @@ private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () ->
     SearchScope.Series -> Hint("Search series by name. Tap one to see every book in order, yours marked.")
     SearchScope.Comics -> Hint("Search comics by series, or series and issue: Saga, Saga 12, Batman 2016.")
     SearchScope.Authors -> Hint("Search authors by name. Tap one to see their books, yours first.")
-    SearchScope.Top, SearchScope.People -> {
+    SearchScope.Top, SearchScope.People, SearchScope.Clubs -> {
         if (recent.isNotEmpty()) {
             TitledCard("Recent", end = { CardAction("Clear", onClick = forget) }) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -296,9 +304,10 @@ private fun ByHand(open: () -> Unit) = CardAction("Can't find it? Add it by hand
 @Composable
 private fun Results(
     typed: String, scope: SearchScope, found: FoundNow, shelf: List<ShelfRow>, kept: Set<String>, known: Map<String, String>,
-    moves: CatalogMoves, doors: SearchDoors, leave: (() -> Unit) -> Unit, byHand: () -> Unit, lists: FriendLists?, people: PeopleMoves, me: String?, again: () -> Unit,
+    moves: CatalogMoves, doors: SearchDoors, leave: (() -> Unit) -> Unit, byHand: () -> Unit, lists: FriendLists?, people: PeopleMoves, foundClubs: @Composable () -> Unit, clubs: List<MyClub>, me: String?, again: () -> Unit,
 ) = when (scope) {
-    SearchScope.Top -> TopResults(typed, found, shelf, kept, known, moves, doors, leave, byHand, lists, people)
+    SearchScope.Top -> TopResults(typed, found, shelf, kept, known, moves, doors, leave, byHand, lists, people, clubs)
+    SearchScope.Clubs -> foundClubs()
     SearchScope.People -> FoundPeople(people(typed, lists?.friends.orEmpty(), found.people), found.peopleAre, lists, people, me, again)
     SearchScope.Books -> {
         val mine = remember(typed, shelf, kept) { yours(typed, shelf, kept) }
@@ -324,9 +333,9 @@ private fun Results(
 @Composable
 private fun TopResults(
     typed: String, found: FoundNow, shelf: List<ShelfRow>, kept: Set<String>, known: Map<String, String>,
-    moves: CatalogMoves, doors: SearchDoors, leave: (() -> Unit) -> Unit, byHand: () -> Unit, lists: FriendLists?, people: PeopleMoves,
+    moves: CatalogMoves, doors: SearchDoors, leave: (() -> Unit) -> Unit, byHand: () -> Unit, lists: FriendLists?, people: PeopleMoves, clubs: List<MyClub>,
 ) {
-    val rows = remember(typed, found, shelf, kept, known, lists) { topRows(typed, shelf, found, kept, known, lists?.friends.orEmpty()) }
+    val rows = remember(typed, found, shelf, kept, known, lists, clubs) { topRows(typed, shelf, found, kept, known, lists?.friends.orEmpty(), clubs) }
     val booksFailed = found.booksAre == Looking.Failed
     val booksCame = booksFailed || found.booksAre == Looking.Done
     val slow = listOf(found.authorsAre to "authors", found.bookSeriesAre to "series", found.comicsAre to "comics", found.peopleAre to "people")
@@ -361,6 +370,7 @@ private fun TopLine(row: TopRow, moves: CatalogMoves, doors: SearchDoors, leave:
     is TopRow.By -> AuthorLine(row.author, "Author") { leave { doors.author(row.author) } }
     is TopRow.Comic -> ComicLine(row.series, "Comic") { leave { doors.comic(row.series) } }
     is TopRow.Somebody -> PersonLine(row.person, lists?.standing(row.person.id), people) { people.doors.person(row.person.username) }
+    is TopRow.Club -> ClubLine(row.club, "Club") { leave { doors.club(row.club.id) } }
     is TopRow.Page -> PlaceLine(row.place) { leave { doors.place(row.place) } }
 }
 
@@ -414,6 +424,18 @@ private fun FoundPeople(all: List<Person>, are: Looking, lists: FriendLists?, pe
             if (me != null) Invite(me, people)
         }
         else -> Waiting("Looking for people")
+    }
+}
+
+/** [clubs] are null until it's known which you're in, and [lost] why it isn't. */
+@Composable
+private fun FoundClubs(typed: String, clubs: List<MyClub>?, lost: Old?, again: suspend () -> Unit, open: (id: String) -> Unit) {
+    val found = remember(typed, clubs) { clubs(typed, clubs.orEmpty()) }
+    when {
+        found.isNotEmpty() -> TitledCard("Your clubs") { Lines(found, { it.id }) { ClubLine(it) { open(it.id) } } }
+        clubs == null && lost != null -> NotLoaded(lost, "your clubs", again)
+        clubs == null -> Waiting("Looking for clubs")
+        else -> Hint("None of your clubs match. Clubs are private, so search shows only the ones you're in.")
     }
 }
 

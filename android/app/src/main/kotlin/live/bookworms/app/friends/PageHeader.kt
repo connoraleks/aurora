@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,13 +51,13 @@ import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.BookplateView
 import live.bookworms.app.design.CoverArt
 import live.bookworms.app.design.OnCard
+import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.rules.BigNumber
 import live.bookworms.rules.PageStatus
 import live.bookworms.rules.ProfilePicture
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.WordFilter
-import live.bookworms.rules.Words
 
 private val Inset = 18.dp
 private val BannerHeight = 116.dp
@@ -71,7 +72,7 @@ private const val HANGING = 0.55f
  * stands on them. [covers]: swear words are covered.
  */
 @Composable
-internal fun PageHeader(who: Someone, banner: List<SpaceBook>, numbers: List<BigNumber>, covers: Boolean, now: Instant, open: (BigNumber.Opens) -> Unit, under: @Composable () -> Unit) {
+internal fun PageHeader(who: Someone, banner: List<SpaceBook>, numbers: List<BigNumber>, covers: Boolean, now: Instant, open: (BigNumber.Opens) -> Unit, club: (id: String) -> Unit, under: @Composable () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
     val accent = Theme.card.accent
     val over = banner.isNotEmpty()
@@ -86,7 +87,10 @@ internal fun PageHeader(who: Someone, banner: List<SpaceBook>, numbers: List<Big
                 if (over || Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { top() } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { top() }
                 who.space.status?.let { Status(it, covers, now) }
                 who.bio?.let { Text(it, color = Theme.colors.inkMuted) }
-                if (who.clubs.isNotEmpty()) Text("You're both in ${Words.listed(who.clubs)}.", color = Theme.colors.inkMuted, style = Theme.callout)
+                if (who.clubs.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text("You're both in", color = Theme.colors.inkMuted, style = Theme.callout)
+                    for (one in who.clubs) SmallPill(one.name, { club(one.id) })
+                }
                 if (numbers.isNotEmpty()) BigNumbers(numbers, open)
                 under()
             }

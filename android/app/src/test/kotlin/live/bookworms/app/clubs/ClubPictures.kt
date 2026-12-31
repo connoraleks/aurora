@@ -3,6 +3,7 @@ package live.bookworms.app.clubs
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -28,6 +29,7 @@ import live.bookworms.app.shell.ClubKey
 import live.bookworms.app.shell.ClubPeopleKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
+import live.bookworms.app.shell.Tab
 import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
@@ -110,6 +112,13 @@ class ClubPictures {
             MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { follow(WebLink.Join("ABCDE23456")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
         }
     }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `yours in Search`() = picture("search-clubs", until = hasText("Add another way"), then = {
+        onNode(hasClickAction() and hasText("Clubs")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        onNode(hasSetTextAction()).performTextInput("a month")
+        waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeBy(100); waitForIdle(); onAllNodes(hasText("Tidewater")).fetchSemanticsNodes().isNotEmpty() }
+    }) { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { select(Tab.Search) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {} }
 
     @Test fun `in no club yet`() {
         service.clubs = emptyList()

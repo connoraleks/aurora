@@ -60,7 +60,7 @@ abstract class OnPeople {
     /** What comes of starting a club's book. */
     protected var started: Outcome = Outcome.Saved
     protected val clubDoors = ClubDoors(
-        club = { opened += "club $it" }, people = { opened += "people of $it" }, book = { opened += "book $it" }, person = { opened += "person $it" }, start = { opened += "start" }, join = { opened += "join" },
+        club = { opened += "club $it" }, people = { opened += "people of $it" }, book = { opened += "book $it" }, person = { opened += "person $it" }, all = { opened += "clubs" }, start = { opened += "start" }, join = { opened += "join" },
         read = {
             opened += "read ${it.id}"
             started

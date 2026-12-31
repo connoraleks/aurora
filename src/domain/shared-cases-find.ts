@@ -23,7 +23,7 @@ import {
   votesLabel,
 } from "./pick-vote";
 import { addRestLabel, librarySeries, mergeSeries, numberedTitle, rankSeries, seriesCountLine, seriesLine, seriesSpace, type SeriesResult } from "./series-search";
-import { bookKey, LIBRARY_STATUS_LABELS, matchLibrary, matchPlaces, matchScore, rememberSearch, SEARCH_PLACES, searchWords, withoutShown } from "./search";
+import { bookKey, LIBRARY_STATUS_LABELS, matchClubs, matchLibrary, matchPlaces, matchScore, rememberSearch, SEARCH_PLACES, searchWords, withoutShown } from "./search";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { shelveNotice } from "./shelve";
 import { authorOfTop, authorScore, foundScore, TOP_KINDS, topResults, withAuthorOfTop, type TopKind } from "./top-results";
@@ -54,7 +54,7 @@ const CATALOG: Author[] = [
 ];
 
 /** Android has these pages by now; the rest join as they're built. */
-const PLACES_HERE = ["import", "settings", "theme", "discover", "awards", "stats", "numbers", "goal", "whats-new"];
+const PLACES_HERE = ["import", "settings", "theme", "make-it-yours", "discover", "awards", "stats", "numbers", "goal", "whats-new", "new-club"];
 
 type Status = "reading" | "want_to_read" | "finished" | "did_not_finish";
 
@@ -261,7 +261,15 @@ export const FIND_CASES: Record<string, SharedCases> = {
     ["king", "stephen", "shining", "k", "zzz", "", "bronte", "the"].map((query) => ({ query, shelf: SHELF })),
     ({ query, shelf }) => matchLibrary(query, shelf, 3).map((e) => e.id),
   ),
-  "search-places": ask("src/domain/search.ts", ["import", "goodreads", "storygraph csv", "pulitzer", "disc", "recomm", "re", "book", "stats", "streak", "genre", "goal", "reading st", "settings", "whats new", "updates", ""], (query) =>
+  "search-clubs": ask(
+    "src/domain/search.ts",
+    ["worm", "fantasy", "book", "sea st", "zzz", ""].map((query) => ({
+      query,
+      clubs: [{ name: "Night Owls", description: "Fantasy, late." }, { name: "Book Worms", description: null }, { name: "Tidewater", description: "Sea stories and a book a month." }],
+    })),
+    ({ query, clubs }) => matchClubs(query, clubs).map((club) => club.name),
+  ),
+  "search-places": ask("src/domain/search.ts", ["import", "goodreads", "storygraph csv", "pulitzer", "disc", "recomm", "re", "book", "stats", "streak", "genre", "goal", "reading st", "settings", "whats new", "updates", "club", "start a", "new", ""], (query) =>
     matchPlaces(query, SEARCH_PLACES.filter((p) => PLACES_HERE.includes(p.id))).map(({ id, title }) => ({ id, title })),
   ),
   "search-without-shown": ask(

@@ -180,7 +180,7 @@ class SupabasePeopleTest {
         service.answer("rpc/profile_space", """{"status":{"text":"Ch. 32","set_at":"2026-12-30T10:00:00+00:00","pinned":false},"theme":{"backdrop":"night","accent":"rose"},"shows_books":false,"top_books":[]}""")
         service.answer("rpc/public_page", """{"username":"ana_reads","name":"Ana","top_books":[{"id":"b1","title":"Emma"}],"reading":[],"finished":[]}""")
         val ana = Someone(
-            person("ana"), "Mostly sea stories.", seesShelf = false, takesRequests = true, clubs = listOf("Tidewater"), genres = listOf("fantasy"),
+            person("ana"), "Mostly sea stories.", seesShelf = false, takesRequests = true, clubs = listOf(SharedClub("c1", "Tidewater")), genres = listOf("fantasy"),
             space = ProfileSpace(PageStatus("Ch. 32", "2026-12-30T10:00:00+00:00", false), PageTheme(backdrop = "night", accent = "rose")), open = PublicPage("Ana", listOf(SpaceBook("b1", "Emma"))),
             bookplate = Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat),
         )

@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,13 +55,19 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import java.time.LocalDateTime
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import live.bookworms.app.clubs.ClubPanel
+import live.bookworms.app.clubs.ClubsHere
+import live.bookworms.app.clubs.ClubsNow
+import live.bookworms.app.clubs.now
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.BookCover
+import live.bookworms.app.design.CardAction
 import live.bookworms.app.design.Chevron
 import live.bookworms.app.design.CoverShape
 import live.bookworms.app.design.GlassPanel
@@ -109,11 +116,11 @@ import live.bookworms.rules.Words
  * Home (HomeView on the iPhone): the book you're in, your week, what else you're reading and what's
  * next. A tap on a book [open]s its page and one on the week your [stats] or your [goals]. [find] leads to Search and [import] to bringing your library. With
  * nothing on the go [next] offers some to read. A [notice] stands over the rest. Its cards stand in the order your [home] has. [toTop] goes up with each tap on the open tab, which
- * brings the page back to its top. [friends] who read now and who cheered you on stand around the book. A tap on what you're [almost] there on leads to that [trophy].
+ * brings the page back to its top. [friends] who read now and who cheered you on stand around the book, and your [clubs] have a card too. A tap on what you're [almost] there on leads to that [trophy].
  */
 @Composable
 fun HomeScreen(
-    shelf: ShelfModel, me: Me?, home: HomeCards, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit, goals: () -> Unit, friends: HomeFriends, almost: AlmostThere, trophy: (key: String) -> Unit,
+    shelf: ShelfModel, me: Me?, home: HomeCards, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit, goals: () -> Unit, friends: HomeFriends, clubs: ClubsHere, almost: AlmostThere, trophy: (key: String) -> Unit,
     toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, notice: (@Composable (Modifier) -> Unit)? = null, next: @Composable (Modifier) -> Unit, open: (bookId: String) -> Unit,
 ) {
     var logging by rememberSaveable { mutableStateOf<String?>(null) }
@@ -130,6 +137,7 @@ fun HomeScreen(
 
     Shown { friends.activity.loadHome() }
     Shown(start::load)
+    Shown { clubs.store.load() }
     val news by friends.activity.home.collectAsStateWithLifecycle()
     val at = moment(friends.now)
     val others = remember(news, at) { news.copy(reading = news.reading.filter { it.isStill(at) }) }
@@ -142,7 +150,14 @@ fun HomeScreen(
     val closeInvitation: () -> Unit = { scope.launch { (start.close() as? Outcome.Failed)?.let { problem = it.words } } }
     val clear: () -> Unit = { scope.launch { (friends.activity.clearCheers() as? Outcome.Failed)?.let { problem = it.words } } }
 
-    BooksPage(shelf, friends.activity::loadHome) { state, trying, again ->
+    val yours = clubs.now(at)
+    val besides: suspend () -> Unit = {
+        coroutineScope {
+            launch { clubs.store.load(force = true) }
+            friends.activity.loadHome()
+        }
+    }
+    BooksPage(shelf, besides) { state, trying, again ->
         BoxWithConstraints {
             val room = LocalPageRoom.current
             val direction = LocalLayoutDirection.current
@@ -171,10 +186,10 @@ fun HomeScreen(
                         val empty = state == ShelfState.Empty
                         val day = start.today(hasBook = !empty, me)
                         Books(
-                            books.orEmpty(), numbers, near, others, at, friends, clear, order, twoColumns(width, Theme.largeText), sides, { logging = it.id }, stats, goals, trophy,
+                            books.orEmpty(), numbers, near, others, at, friends, clear, yours.takeIf { !it.lists?.clubs.isNullOrEmpty() }?.let { { modifier -> YourClubs(it, alone = (state as? ShelfState.Books)?.old == null, modifier) } }, order, twoColumns(width, Theme.largeText), width >= STACKED, sides, { logging = it.id }, stats, goals, trophy,
                             first = when (day) {
-                                FirstDay.Invite -> ({ BringSomebody(invite, closeInvitation, it) })
-                                is FirstDay.Steps -> ({ GettingStartedCard(day, find, import, { friends.doors.people(true) }, start::hide, it) })
+                                is FirstDay.Invite -> ({ BringSomebody(invite, clubs.doors.start.takeIf { day.start }, closeInvitation, it) })
+                                is FirstDay.Steps -> ({ GettingStartedCard(day, find, import, clubs.doors.all, { friends.doors.people(true) }, start::hide, it) })
                                 // It says nothing of "Nothing on the go" until it's known which of the two it is.
                                 FirstDay.Wait -> if (empty) ({}) else null
                                 FirstDay.Nothing -> null
@@ -201,6 +216,9 @@ fun HomeScreen(
 
 /** At large text a column would hold a word or two a line. */
 internal fun twoColumns(width: Dp, largeText: Boolean): Boolean = width >= if (largeText) 1150.dp else 600.dp
+
+/** From here two columns each stand by themselves under the book and your week. */
+private val STACKED = 800.dp
 
 /** "Good morning, Ana.", or without a name until that's known. */
 @Composable
@@ -239,13 +257,13 @@ private fun Today(stats: ReadingStats, now: () -> LocalDateTime) {
  * is told [first] stands under the book you're in, or over everything without one. With none on the
  * go the book's place has what's said [between] books, unless that [asks] for a book already, and some that
  * are [suggested]. With [twoColumns] the usual Home has your week beside the book you're in, or the
- * first list while there's none to show, and what's next runs the width of the page. Any other order
+ * first list while there's none to show, your [clubs] beside what else you're reading, or on a [wide] page under your week, and what's next runs the width of the page. Any other order
  * stands two to a row. The cheers you got and who reads now go under the book while it's first, and
  * else the cheers go on top.
  */
 @Composable
 private fun Books(
-    books: List<ShelfRow>, stats: ReadingStats?, almost: Trophy?, news: HomeNews, now: Instant, friends: HomeFriends, clear: () -> Unit, order: HomeOrder, twoColumns: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit, openGoals: () -> Unit, openTrophy: (key: String) -> Unit,
+    books: List<ShelfRow>, stats: ReadingStats?, almost: Trophy?, news: HomeNews, now: Instant, friends: HomeFriends, clear: () -> Unit, clubs: (@Composable (Modifier) -> Unit)?, order: HomeOrder, twoColumns: Boolean, wide: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit, openGoals: () -> Unit, openTrophy: (key: String) -> Unit,
     first: (@Composable (Modifier) -> Unit)?, asks: Boolean, between: @Composable (Modifier) -> Unit, suggested: @Composable (Modifier) -> Unit, open: (ShelfRow) -> Unit,
 ) {
     val reading = remember(books) { books.reading() }
@@ -272,6 +290,7 @@ private fun Books(
                 HomeCard.Friends -> news.reading.isNotEmpty()
                 HomeCard.Week -> numbers != null || almost != null
                 HomeCard.Also -> also.isNotEmpty()
+                HomeCard.Clubs -> clubs != null
                 HomeCard.Next -> next.isNotEmpty()
                 else -> true
             }
@@ -280,6 +299,7 @@ private fun Books(
             when (it) {
                 HomeCard.Week -> week(false, modifier)
                 HomeCard.Also -> others(modifier)
+                HomeCard.Clubs -> clubs?.invoke(modifier)
                 HomeCard.Next -> UpNext(next, sides, open)
                 HomeCard.Friends -> readers(sides)
                 else -> if (book != null) lead(modifier) else {
@@ -342,9 +362,10 @@ private fun Books(
         }
         return
     }
+    val anyoneReads = news.reading.isNotEmpty() && HomeCard.Friends !in order.hidden
     val under = @Composable {
         cheers?.invoke(narrow)
-        if (news.reading.isNotEmpty() && HomeCard.Friends !in order.hidden) readers(sides)
+        if (anyoneReads) readers(sides)
         if (book != null) first?.invoke(narrow)
     }
     if (book == null && !asks) first?.invoke(narrow)
@@ -352,6 +373,34 @@ private fun Books(
         Row(inner.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             lead(Modifier.weight(1f).fillMaxHeight())
             week(true, Modifier.weight(1f).fillMaxHeight())
+        }
+        // With nothing for the column under the book the clubs would stand beside a hole.
+        val columns = wide && clubs != null && (cheers != null || anyoneReads || book == null || first != null || also.isNotEmpty())
+        if (columns) {
+            Columns(inner, {
+                cheers?.invoke(Modifier)
+                if (anyoneReads) readers(PaddingValues())
+                if (book != null) first?.invoke(Modifier)
+                if (reading.isEmpty()) suggested(Modifier)
+                if (also.isNotEmpty()) others(Modifier)
+            }) { clubs(Modifier) }
+            if (next.isNotEmpty()) UpNext(next, sides, open)
+            return
+        }
+        under()
+        if (reading.isEmpty()) suggested(narrow)
+        val beside = clubs != null && (also.isNotEmpty() || next.isNotEmpty())
+        if (beside) Columns(inner, { if (also.isNotEmpty()) others(Modifier) else UpNext(next, PaddingValues(), open) }) { clubs?.invoke(Modifier) } else {
+            if (also.isNotEmpty()) others(inner)
+            clubs?.invoke(narrow)
+        }
+        if (next.isNotEmpty() && (!beside || also.isNotEmpty())) UpNext(next, sides, open)
+        return
+    }
+    if (clubs != null) {
+        Columns(inner, { lead(Modifier) }) {
+            week(false, Modifier)
+            clubs(Modifier)
         }
         under()
         if (reading.isEmpty()) suggested(narrow)
@@ -374,6 +423,12 @@ private fun Books(
     week(false, narrow)
     if (also.isNotEmpty() && next.isNotEmpty()) UpNext(next, sides, open)
     if (reading.isEmpty()) suggested(narrow)
+}
+
+/** Two columns, each with what it has under each other. */
+@Composable
+private fun Columns(modifier: Modifier, left: @Composable () -> Unit, right: @Composable () -> Unit) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    for (column in listOf(left, right)) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(28.dp)) { column() }
 }
 
 /** How many of what's next stand on Home. The Library has them all. */
@@ -448,6 +503,21 @@ private fun NothingOnTheGo(find: () -> Unit, modifier: Modifier) = GlassPanel(mo
 
 @Composable
 private fun Named(name: String, modifier: Modifier = Modifier) = Text(name, modifier.semantics { heading() }, style = Theme.display(22))
+
+/** How many of your clubs have a card on Home. Social has them all. */
+private const val CLUBS = 3
+
+/** The first of your clubs, as Social shows them. [alone]: when they may be old, nothing else on the page has said so. */
+@Composable
+private fun YourClubs(now: ClubsNow, alone: Boolean, modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val lists = now.lists ?: return@Column
+    if (lists.clubs.size > CLUBS) Beside(Modifier.fillMaxWidth()) {
+        Named("Your clubs")
+        CardAction("See all ${Words.formatCount(lists.clubs.size)}", onClick = now.doors.all)
+    } else Named("Your clubs")
+    if (alone) now.trouble?.let { OutOfDate(it, what = "clubs") }
+    for (club in lists.clubs.take(CLUBS)) key(club.id) { ClubPanel(club, lists.cards[club.id], now.books, now.doors) }
+}
 
 @Composable
 private fun AlsoReading(name: String, rows: List<ShelfRow>, stats: ReadingStats?, open: (ShelfRow) -> Unit, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -33,6 +33,7 @@ import live.bookworms.app.data.Reply
 import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.data.SavedQuote
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.SharedClub
 import live.bookworms.app.data.TheirBookcase
 import live.bookworms.app.data.TheirQuotes
 import live.bookworms.app.data.copiesHere
@@ -86,7 +87,7 @@ class FriendPictures {
     private val store = FriendStore(service, copies, ME, Notes()) { NOON }
     private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> }, guestbook = {}, trophy = { _, _ -> })
 
-    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {}, {}, {})
+    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {})
 
     private val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
 
@@ -156,7 +157,7 @@ class FriendPictures {
     private fun Roomy(content: @Composable () -> Unit) = CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp), content = content)
 
     @Test fun `somebody who asked you`() {
-        service.people = service.people.map { if (it.person.id == "ines") it.copy(bio = "Slow reader of long books. Mostly sea stories and anything with a map in the front.", clubs = listOf("Tidewater", "Night Owls")) else it }
+        service.people = service.people.map { if (it.person.id == "ines") it.copy(bio = "Slow reader of long books. Mostly sea stories and anything with a map in the front.", clubs = listOf(SharedClub("tide", "Tidewater"), SharedClub("owls", "Night Owls"))) else it }
         picture("person-asks", until = hasText("Accept request")) { Roomy { PersonPage(somebody("ines"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
     }
 

@@ -292,7 +292,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     ) }
     fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
         book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
-        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person,
+        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) },
     )
     val here = places.stack(places.tab).last()
     val username = you.me.collectAsStateWithLifecycle().value?.username
@@ -346,7 +346,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     var starting by rememberSaveable { mutableStateOf(false) }
     val clubDoors = remember(places, adding) {
         ClubDoors(
-            club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, start = { starting = true }, join = places::join,
+            club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join,
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
@@ -357,7 +357,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val vote = viewModel(account) { PickVoteModel(backend, actions.notes) }
     val numbers = viewModel(account) { NumbersModel(backend) }
     val nextRead = viewModel(account) { NextReadModel(backend, suggestions) }
-    val gettingStarted = viewModel(account) { GettingStarted(backend, friends, copies, account.userId, actions.notes) }
+    val gettingStarted = viewModel(account) { GettingStarted(backend, friends, clubs, copies, account.userId, actions.notes) }
     val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }
     val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
     val filler = viewModel(account, "add books") { SearchModel(backend, copies, account.userId) }
@@ -415,7 +415,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
-                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, instant), almost, { places.open(TrophiesKey(opensOn = it)) }, places.toTop, now,
+                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, instant), ClubsHere(clubs, shelf, clubDoors), almost, { places.open(TrophiesKey(opensOn = it)) }, places.toTop, now,
                         notice = newer.onHome.collectAsStateWithLifecycle().value?.let { { modifier -> UpdateCard(it, get, newer::notNow, modifier) } },
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }
@@ -441,12 +441,13 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                                 SearchPlace.Awards -> places.open(AwardsKey)
                                 SearchPlace.Import -> places.open(ImportKey)
                                 SearchPlace.News -> places.open(NewsKey)
+                                SearchPlace.StartClub -> starting = true
                                 SearchPlace.Stats -> places.open(StatsKey)
                                 SearchPlace.Goals -> places.open(GoalsKey)
                                 SearchPlace.Numbers -> places.open(NumbersKey())
                             }
-                        }),
-                        friends, people, you.me.collectAsStateWithLifecycle().value?.username, places.toTop, places.finding, places::found,
+                        }, club = { places.open(ClubKey(it)) }),
+                        friends, people, clubs, you.me.collectAsStateWithLifecycle().value?.username, places.toTop, places.finding, places::found,
                     )
                     Tab.You -> YouPage(you, account.email) { own ->
                         val model = viewModel(key = "person $own") { PersonModel(backend, friends, copies, account.userId, own, clock = instant) }

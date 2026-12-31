@@ -15,5 +15,8 @@
   {"in":"settings","out":[{"id":"settings","title":"Settings"}]},
   {"in":"whats new","out":[{"id":"whats-new","title":"What's new"}]},
   {"in":"updates","out":[{"id":"whats-new","title":"What's new"}]},
+  {"in":"club","out":[{"id":"new-club","title":"Start a club"}]},
+  {"in":"start a","out":[{"id":"new-club","title":"Start a club"}]},
+  {"in":"new","out":[{"id":"whats-new","title":"What's new"},{"id":"awards","title":"Book awards"},{"id":"new-club","title":"Start a club"}]},
   {"in":"","out":[]}
 ]}

@@ -28,11 +28,11 @@ import live.bookworms.rules.Friends
 import live.bookworms.rules.Person
 import live.bookworms.rules.SearchMatch
 
-/** What you're looking for. Clubs join when those are in the app. */
+/** What you're looking for. */
 enum class SearchScope(val title: String) {
     /** The best of every kind in one list, so nobody says first what they're looking for. */
     Top("Top Results"),
-    Books("Books"), Series("Series"), Comics("Comics"), Authors("Authors"), People("People"),
+    Books("Books"), Series("Series"), Comics("Comics"), Authors("Authors"), People("People"), Clubs("Clubs"),
 }
 
 enum class Looking { Idle, Loading, Done, Failed }

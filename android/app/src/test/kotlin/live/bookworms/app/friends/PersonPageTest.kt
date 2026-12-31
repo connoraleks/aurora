@@ -26,6 +26,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.SharedClub
 import live.bookworms.app.data.Someone
 import live.bookworms.app.data.TheirBookcase
 import live.bookworms.app.data.TheirReading
@@ -64,7 +65,7 @@ class PersonPageTest : OnPeople() {
     private fun model(username: String) = models.getOrPut(username) { PersonModel(service, store, copies, ME, username, { ZoneOffset.UTC }) { time } }
     private val ways = PersonDoors(
         book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = { opened += "numbers $it" }, finished = { reader, scope -> opened += "finished ${reader?.id} $scope" },
-        author = { opened += "author $it" }, trophies = { opened += "trophies ${it?.id}" }, person = { opened += "person $it" },
+        author = { opened += "author $it" }, trophies = { opened += "trophies ${it?.id}" }, person = { opened += "person $it" }, club = { opened += "club $it" },
     )
     private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, photos, quotes, studio, ways, true, { null }, { left++ }) { opened += "back" } }
     private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer()) }
@@ -75,13 +76,15 @@ class PersonPageTest : OnPeople() {
     }
 
     @Test fun `it says who they are, and which clubs you share`() {
-        service.people = service.people.map { if (it.person.id == "ana") it.copy(clubs = listOf("Tidewater", "Night Owls")) else it }
+        service.people = service.people.map { if (it.person.id == "ana") it.copy(clubs = listOf(SharedClub("tide", "Tidewater"), SharedClub("owls", "Night Owls"))) else it }
         show("ana")
         appears("Mostly sea stories.")
         page.onNode(isHeading() and hasText("Ana Reyes")).assertIsDisplayed()
         page.onNode(hasText("@ana_reads")).assertIsDisplayed()
-        page.onNode(hasText("You're both in Tidewater and Night Owls.")).assertIsDisplayed()
+        page.onNode(hasText("You're both in")).assertIsDisplayed()
         page.everyTargetIsBigEnough()
+        button("Night Owls").performClick()
+        assertEquals(listOf("club owls"), opened)
     }
 
     private fun space(change: (Someone) -> Someone) {

@@ -49,10 +49,10 @@ import live.bookworms.rules.ClubWords
 import live.bookworms.rules.MeetingTimes
 import live.bookworms.rules.SpaceBook
 
-/** Where what's about a club leads. [club] and [people] take its id, [person] a username. [start] and [join] get you into one. [read] puts a book in your library, as one you're reading. */
+/** Where what's about a club leads. [club] and [people] take its id, [person] a username. [all] is every club of yours. [start] and [join] get you into one. [read] puts a book in your library, as one you're reading. */
 class ClubDoors(
     val club: (String) -> Unit, val people: (String) -> Unit, val book: (String) -> Unit, val person: (String) -> Unit,
-    val start: () -> Unit, val join: () -> Unit, val read: suspend (SpaceBook) -> Outcome,
+    val all: () -> Unit, val start: () -> Unit, val join: () -> Unit, val read: suspend (SpaceBook) -> Outcome,
 )
 
 /** Your copy of the club's book, and how far you are in it: your library says it once [books] is in, so a log moves the card at once. */

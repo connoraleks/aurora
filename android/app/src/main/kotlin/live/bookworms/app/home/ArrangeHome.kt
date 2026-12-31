@@ -24,8 +24,8 @@ import live.bookworms.app.library.Outcome
 import live.bookworms.rules.HomeCard
 import live.bookworms.rules.HomeOrder
 
-/** The cards Home has on Android so far. The league, friends reading now and your clubs come with their pages. */
-internal val Here = listOf(HomeCard.Current, HomeCard.Friends, HomeCard.Week, HomeCard.Also, HomeCard.Next)
+/** The cards Home has on Android so far. The league comes with its page. */
+internal val Here = listOf(HomeCard.Current, HomeCard.Friends, HomeCard.Week, HomeCard.Also, HomeCard.Clubs, HomeCard.Next)
 
 /** Those of them you have, in your order. */
 internal val HomeOrder.here: List<HomeCard> get() = order.filter { it in Here }
@@ -54,7 +54,7 @@ internal fun ArrangeHome(home: HomeCards, close: () -> Unit) {
         done = saving.done(false), action = SheetAction("Save", saving.busy) { saving.run { if (now() == known) Outcome.Saved else home.save(now(), all = usual) } }, scroll = scroll,
     ) {
         FormPart(
-            "Drag the handles. Your greeting stays at the top. A card with nothing to show, like Up next with an empty list, stays out of the way on its own. It's the same on the iPhone app and the website, which have a few more cards.",
+            "Drag the handles. Your greeting stays at the top. A card with nothing to show, like Up next with an empty list, stays out of the way on its own. It's the same on the iPhone app and the website, which also have last week's league.",
             (saving.answer as? Outcome.Failed)?.words,
         ) {
             GlassPanel(padding = 0.dp) {

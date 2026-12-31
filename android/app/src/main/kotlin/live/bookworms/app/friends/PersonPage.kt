@@ -87,7 +87,7 @@ import live.bookworms.rules.Words
 class PersonDoors(
     val book: (bookId: String) -> Unit, val stack: (StackRef?, among: BookKind?, Layout) -> Unit, val numbers: (NumbersReader?) -> Unit,
     /** What they finished, "all" or in a year. */ val finished: (NumbersReader?, scope: String) -> Unit, val author: (name: String) -> Unit, val trophies: (NumbersReader?) -> Unit,
-    val person: (username: String) -> Unit,
+    val person: (username: String) -> Unit, val club: (id: String) -> Unit,
 )
 
 /**
@@ -201,7 +201,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                                 BigNumber.Opens.Reading -> doors.stack(null, null, Layout.List)
                                 BigNumber.Opens.Trophies -> doors.trophies(reader)
                             }
-                        }) { if (mine != null) YourSteps({ mine.change(null) }) { asking = Asking.Card } else NextSteps(who, stands, busy, steps) }
+                        }, doors.club) { if (mine != null) YourSteps({ mine.change(null) }) { asking = Asking.Card } else NextSteps(who, stands, busy, steps) }
                     }
                     all(before)
                     if (panels.bookcase) {

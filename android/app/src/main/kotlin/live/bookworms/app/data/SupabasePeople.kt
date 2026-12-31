@@ -167,7 +167,7 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
                 val answer = client.from("club_memberships").select(Columns.raw("user_id, club:clubs(id, name)")) { filter { isIn("user_id", listOf(me, person.id)) } }
                 val (mine, theirs) = door.readable<Member>(door.rows(answer.data)).partition { it.userId == me }
                 val ids = mine.mapNotNull { it.club?.id }.toSet()
-                theirs.mapNotNull { it.club }.filter { it.id in ids }.map { it.name }
+                theirs.mapNotNull { it.club }.filter { it.id in ids }.map { SharedClub(it.id, it.name) }
             }
             val space = async { ProfileSpace.of(json(door.call("profile_space", "p_user" to JsonPrimitive(person.id)))) }
             val access = door.readable<Access>(door.rows(door.call("profile_access", "p_user" to JsonPrimitive(person.id)))).firstOrNull()

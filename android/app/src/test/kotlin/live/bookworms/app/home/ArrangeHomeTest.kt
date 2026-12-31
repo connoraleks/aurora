@@ -55,7 +55,7 @@ class ArrangeHomeTest {
         turn.setContent { BookWormsTheme { ArrangeHome(home) { closes++ } } }
         load()
         until { home.known.value }
-        until { rows().size == 5 }
+        until { rows().size == 6 }
     }
     private fun load() { CoroutineScope(Dispatchers.Main).launch { home.load() } }
 
@@ -68,7 +68,7 @@ class ArrangeHomeTest {
     private val saved get() = service.asked.filter { it.startsWith("save") }
 
     private val usual = listOf(
-        "1 Continue reading The book you're in, ready to pick up", "2 Reading now Friends who are reading right now", "3 This week Your streak, the week's reading and your goal", "4 Also reading The other books you have on the go", "5 Up next The next books on your list",
+        "1 Continue reading The book you're in, ready to pick up", "2 Reading now Friends who are reading right now", "3 This week Your streak, the week's reading and your goal", "4 Also reading The other books you have on the go", "5 Your clubs Your clubs and what they're reading", "6 Up next The next books on your list",
     )
 
     @Test fun `the cards this phone has, in your order, each with what it's for`() {

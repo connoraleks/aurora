@@ -1,5 +1,6 @@
 package live.bookworms.app.search
 
+import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.library.idOf
 import live.bookworms.app.library.key
@@ -47,6 +48,10 @@ internal sealed interface TopRow {
         override val key get() = "person ${person.id}"
     }
 
+    data class Club(val club: MyClub) : TopRow {
+        override val key get() = "club ${club.id}"
+    }
+
     data class Page(val place: SearchPlace) : TopRow {
         override val key get() = "page ${place.id}"
     }
@@ -81,11 +86,17 @@ internal fun people(query: String, friends: List<Person>, found: List<Person>): 
     return Friends.match(friends, query) + found.filter { it.id !in ids }
 }
 
+/** So many of your clubs that fit. */
+private const val MOST_CLUBS = 20
+
+/** Your clubs that fit. Nobody finds one they aren't in. */
+internal fun clubs(query: String, clubs: List<MyClub>): List<MyClub> = SearchMatch.clubs(query, clubs, MOST_CLUBS, { it.name }, { it.description })
+
 /**
  * The best of every kind for [query], in the order [TopResults] gives them (topRows in the iPhone's
  * SearchView). Yours fit as you type, and what a catalog found joins when it comes.
  */
-internal fun topRows(query: String, shelf: List<ShelfRow>, found: FoundNow, kept: Set<String> = emptySet(), known: Map<String, String> = emptyMap(), friends: List<Person> = emptyList()): List<TopRow> {
+internal fun topRows(query: String, shelf: List<ShelfRow>, found: FoundNow, kept: Set<String> = emptySet(), known: Map<String, String> = emptyMap(), friends: List<Person> = emptyList(), clubs: List<MyClub> = emptyList()): List<TopRow> {
     fun score(title: String, others: List<String?> = emptyList()) = TopResults.foundScore(query, title, others)
     val yours = yours(query, shelf, kept)
     val mine = yours.map { TopEntry(it, score(it.book.title, it.book.authors + (it.ownSeriesName ?: it.book.seriesName)), own = true) }
@@ -105,6 +116,7 @@ internal fun topRows(query: String, shelf: List<ShelfRow>, found: FoundNow, kept
             group(TopKind.Book, books, TopRow::Found),
             group(TopKind.Author, writers, TopRow::By),
             group(TopKind.Comic, found.comics.map { TopEntry(it, score(it.name)) }, TopRow::Comic),
+            group(TopKind.Club, clubs(query, clubs).map { TopEntry(it, score(it.name, listOf(it.description)), own = true) }, TopRow::Club),
             group(TopKind.Person, people(query, friends, found.people).map { TopEntry(it, TopResults.personScore(query, it.displayName, it.username), own = it in friends) }, TopRow::Somebody),
             group(TopKind.Place, SearchMatch.places(query).map { TopEntry(it, score(it.title, listOf(it.words))) }, TopRow::Page),
         ),

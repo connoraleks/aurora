@@ -59,13 +59,13 @@ class FriendsNowTest : OnPeople() {
         service.home = HomeOrder.of(cards.toList(), without)
         val shelf = ShelfModel(service, copies, ME)
         val actions = BookActions(service, shelf, notes) { "2026-12-31" }
-        val start = GettingStarted(service, store, copies, ME, notes)
+        val start = GettingStarted(service, store, yourClubs, copies, ME, notes)
         home = HomeCards(service, copies, ME, notes)
         CoroutineScope(Dispatchers.Main).launch { home.load() }
         shows {
             CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                 HomeScreen(
-                    shelf, Me("Sam Reed", "sam"), home, actions, service::chapters, start, {}, {}, {}, {}, HomeFriends(activity, doors, { opened += "cheers" }) { time }, AlmostThere(service, copies, ME), {}, 0, { LocalDateTime.of(2026, 12, 31, 12, 0) }, next = {},
+                    shelf, Me("Sam Reed", "sam"), home, actions, service::chapters, start, {}, {}, {}, {}, HomeFriends(activity, doors, { opened += "cheers" }) { time }, clubs, AlmostThere(service, copies, ME), {}, 0, { LocalDateTime.of(2026, 12, 31, 12, 0) }, next = {},
                 ) { opened += it }
             }
         }

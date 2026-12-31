@@ -34,11 +34,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.serializer
+import live.bookworms.app.clubs.ClubDoors
+import live.bookworms.app.clubs.ClubStore
+import live.bookworms.app.clubs.ClubsHere
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.Invitation
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
@@ -60,11 +64,13 @@ import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
+import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.ShelfModelTest
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.someStats
+import live.bookworms.rules.ClubRole
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.GoalChoice
@@ -88,8 +94,10 @@ import org.robolectric.annotation.Config
 class HomeScreenTest {
     @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
 
+    private val tidewater get() = listOf(MyClub("tide", "Tidewater", ClubRole.Member, 4))
     private val service = FakeBackend().apply {
         withPeople()
+        clubs = tidewater
         youAsked = emptyList()
         readers = emptyList()
         stats = ReadingStats("2026-12-29", mapOf("Piranesi" to FinishEstimate("160 pages left", 4.0, 1, "2026-12-30"), "Emma" to FinishEstimate("9h left")))
@@ -118,7 +126,8 @@ class HomeScreenTest {
         val actions = BookActions(service, shelf, notes) { "2026-12-29" }
         val next = NextReadModel(service, SuggestionParts(shelf, Adding(service, shelf, actions), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes))
         friends = FriendStore(service, copies, ME, notes) { NOON }
-        start = GettingStarted(service, friends, copies, ME, notes)
+        val clubs = ClubStore(service, copies, ME, notes) { NOON }
+        start = GettingStarted(service, friends, clubs, copies, ME, notes)
         home = HomeCards(service, copies, ME, notes)
         val activity = ActivityStore(service, friends, copies, ME, notes) { NOON }
         almost = AlmostThere(service, copies, ME)
@@ -128,7 +137,7 @@ class HomeScreenTest {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }), {}) { NOON }, almost, trophies::add, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }), {}) { NOON }, ClubsHere(clubs, shelf, ClubDoors({}, {}, {}, {}, {}, {}, {}) { Outcome.Saved }), almost, trophies::add, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }
@@ -241,6 +250,14 @@ class HomeScreenTest {
 
     private fun nobody() {
         service.friendIds = emptyList()
+        service.clubs = emptyList()
+    }
+
+    /** In no club, which is said nothing about because the first steps were put away. */
+    private fun noClub() {
+        service.clubs = emptyList()
+        val notes = Notes()
+        GettingStarted(service, FriendStore(service, copies, ME, notes) { NOON }, ClubStore(service, copies, ME, notes) { NOON }, copies, ME, notes).hide()
     }
 
     @Test fun `a first day asks for a book, or for your library from elsewhere, and for a friend`() {
@@ -265,8 +282,8 @@ class HomeScreenTest {
         appears("NOTHING ON THE GO")
         isGone("Getting started")
         runBlocking {
-            assertEquals(true, GettingStarted(service, friends, copies, ME, Notes()).known())
-            assertEquals(false, GettingStarted(service, friends, copies, "someone else", Notes()).known())
+            assertEquals(true, GettingStarted(service, friends, ClubStore(service, copies, ME, Notes()), copies, ME, Notes()).known())
+            assertEquals(false, GettingStarted(service, friends, ClubStore(service, copies, "someone else", Notes()), copies, "someone else", Notes()).known())
         }
     }
 
@@ -303,6 +320,7 @@ class HomeScreenTest {
 
     @Test fun `somebody you asked counts, as soon as you did`() {
         nobody()
+        service.clubs = tidewater
         service.books = shelf
         show()
         appears("Getting started")
@@ -392,7 +410,7 @@ class HomeScreenTest {
         logged()
         show()
         appears("Reading's better together")
-        page.onNodeWithText("Bring a friend along. They can log however they read: paper, e-reader or audiobook.").assertExists()
+        page.onNodeWithText("Bring a friend or your whole club along. They can log however they read: paper, e-reader or audiobook.").assertExists()
         isGone("Getting started")
         page.everyTargetIsBigEnough()
         button("Invite a friend").performScrollTo().performClick()
@@ -439,6 +457,7 @@ class HomeScreenTest {
 
     @Test fun `with a friend nobody is asked to bring one`() {
         logged()
+        service.clubs = tidewater
         service.friendIds = listOf("ana")
         show()
         appears("Up next")
@@ -536,6 +555,7 @@ class HomeScreenTest {
 
     @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
     fun `from 600 wide they run under what's next`() {
+        noClub()
         service.books = listOf(row("Circe", "want_to_read"))
         service.quickRows = picks
         show()
@@ -584,6 +604,7 @@ class HomeScreenTest {
 
     @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
     fun `from 600 wide your other books stand beside the one you're in`() {
+        noClub()
         service.books = shelf
         show()
         appears("Also reading")
@@ -596,6 +617,7 @@ class HomeScreenTest {
 
     @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
     fun `with only one other shelf, that one stands beside it`() {
+        noClub()
         service.books = shelf.filter { it.id != "Emma" }
         show()
         appears("Up next")
@@ -926,6 +948,7 @@ class HomeScreenTest {
 
     @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
     fun `from 600 wide your own order stands two to a row, and what's next on its own`() {
+        noClub()
         placed("also", "week", "next", "current")
         show()
         ordered()
@@ -964,6 +987,7 @@ class HomeScreenTest {
 
     @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
     fun `two columns with nothing on the go`() {
+        noClub()
         placed("week", "current", "next")
         service.books = listOf(row("Circe", "want_to_read"))
         service.quickRows = picks
