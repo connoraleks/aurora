@@ -59,6 +59,7 @@ android {
             it.inputs.dir(cases).withPathSensitivity(PathSensitivity.RELATIVE)
             it.systemProperty("shared.cases", cases.asFile.absolutePath)
             it.maxHeapSize = "3g"
+            it.testLogging { showStandardStreams = true }
             it.maxParallelForks = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
         }
     }
