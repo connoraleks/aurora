@@ -1,6 +1,6 @@
 import { bannerBooks, favoriteStacks, type ShelvedBook } from "./favorite-books";
 import { cleanNames, PANELS, PROMPTS, resolvePanels, reviewExcerpt, visiblePanels } from "./profile-showcase";
-import { backdropBooks, parseSpace, statusAge, type SpaceBook } from "./profile-space";
+import { backdropBooks, GUESTBOOK_MAX, guestbookError, guestbookTitle, parseSpace, statusAge, type SpaceBook } from "./profile-space";
 import { finishedHeading, parsePublicPage } from "./public-page";
 import { withTitleSeries } from "./series-shelf";
 import { ask, type SharedCases } from "./shared-cases-ask";
@@ -149,6 +149,16 @@ export const PAGE_CASES: Record<string, SharedCases> = {
     "src/domain/profile-space.ts",
     [FULL, { ...FULL, theme: { backdrop: "glow" } }, { ...FULL, theme_book: null }, { ...FULL, theme_book: { ...EMMA, note: null } }, { ...FULL, theme_book: null, top_books: [] }],
     (raw) => backdropBooks(parseSpace(raw)).map((b) => b.id),
+  ),
+  /** Its title, how long a note may be, and what the database says against one. */
+  guestbook: ask(
+    "src/domain/profile-space.ts",
+    [
+      { first: "Ana", yours: false, said: "" },
+      { first: "James", yours: false, said: "guestbook_rate_limit" },
+      { first: "Ana", yours: true, said: 'new row violates row-level security policy for table "guestbook_entries"' },
+    ],
+    ({ first, yours, said }) => ({ most: GUESTBOOK_MAX, title: guestbookTitle(first, yours), error: guestbookError(said) }),
   ),
   /** The books behind each favorite, best first; the ones with none are names. */
   "favorite-stacks": ask(
