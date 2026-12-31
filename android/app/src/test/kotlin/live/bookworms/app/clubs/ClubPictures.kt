@@ -7,11 +7,13 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import java.time.LocalDateTime
 import java.time.ZoneId
+import live.bookworms.app.data.ClubMember
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.InvitePreview
 import live.bookworms.app.data.ME
@@ -22,11 +24,14 @@ import live.bookworms.app.design.picture
 import live.bookworms.app.friends.NOON
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.ClubKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ClubLook
+import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
@@ -55,6 +60,30 @@ class ClubPictures {
 
     @OptIn(ExperimentalTestApi::class)
     private fun ComposeUiTest.typed(field: String, words: String) = onNode(hasSetTextAction() and hasText(field)).performTextInput(words)
+
+    private fun club(name: String, until: String = "Tidewater", id: String = "tide", to: String? = null) = picture(name, until = hasText(until), then = {
+        if (to != null) onNode(hasText(to)).performScrollTo()
+    }) {
+        MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey(id)) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    private fun wears(look: ClubLook) {
+        service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(look = look) }
+    }
+
+    @Test fun `a club's page`() = club("club")
+
+    @Test fun `with its emblem, its color and a crowd`() {
+        wears(ClubLook(Bookplate(PlateFrame.entries.first(), PlateInk.entries.last(), PlateMotif.Feather, "TW"), "One more chapter", "#2f6f8f"))
+        val more = (1..6).map { Person("m$it", "m$it", "Reader $it") }
+        service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(members = club.members + more.map { ClubMember(it.id, ClubRole.Member, "2026-12-20T10:00:00+00:00", it) }) }
+        service.places = service.places.mapValues { (_, all) -> all + more.map { ClubPlace(it.id, 12.0) } + ClubPlace("left", 40.0) }
+        club("club-color")
+    }
+
+    @Test fun `and its members`() = club("club-members", to = "Members")
+
+    @Test fun `one without a book`() = club("club-bookless", "Quiet Pages", "quiet")
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun `starting one`() = picture("clubs-start", until = hasText("Your clubs"), then = {

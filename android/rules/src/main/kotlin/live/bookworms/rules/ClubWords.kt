@@ -1,6 +1,9 @@
 package live.bookworms.rules
 
+import kotlinx.serialization.Serializable
+
 /** Where a member is in the club's book. Of somebody whose reading you may not see there's none. */
+@Serializable
 data class ClubPlace(val userId: String, val percent: Double, val finished: Boolean = false)
 
 /** What a club's cards and its page say (src/domain/club-cards.ts, club-hub.ts and club-invites.ts). */

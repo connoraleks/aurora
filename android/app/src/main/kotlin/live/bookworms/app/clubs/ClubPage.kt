@@ -1,0 +1,118 @@
+package live.bookworms.app.clubs
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.launch
+import live.bookworms.app.data.Club
+import live.bookworms.app.data.GlowBook
+import live.bookworms.app.design.EmptyNote
+import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.PageDress
+import live.bookworms.app.design.Problem
+import live.bookworms.app.design.SmallPill
+import live.bookworms.app.design.Theme
+import live.bookworms.app.design.Waiting
+import live.bookworms.app.design.dressOf
+import live.bookworms.app.design.rememberGlow
+import live.bookworms.app.design.rememberSaving
+import live.bookworms.app.friends.NumberCell
+import live.bookworms.app.friends.NumberCells
+import live.bookworms.app.library.LocalBookMenu
+import live.bookworms.app.library.Old
+import live.bookworms.app.library.OutOfDate
+import live.bookworms.app.library.Outcome
+import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.shell.SubPage
+import live.bookworms.rules.ClubRoom
+
+/**
+ * A club's page (ClubView on the iPhone): its name over the book it reads, everyone's place in that
+ * and what to do about it, then its numbers and its members. All of it is in the club's own color,
+ * or without one lit by the book. Your own place is your library's to say.
+ */
+@Composable
+fun ClubPage(model: ClubModel, shelf: ShelfModel, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
+    val known by model.page.collectAsStateWithLifecycle()
+    val books by shelf.books.collectAsStateWithLifecycle()
+    val life = LocalLifecycleOwner.current
+    LaunchedEffect(model, shelf, life) {
+        life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            launch { shelf.load() }
+            model.load()
+        }
+    }
+    val starting = rememberSaving("start the club's book")
+    val menu = LocalBookMenu.current
+    val club = known.club
+    val book = club?.current?.book
+    val mine = remember(books, book) { books?.find { it.bookId == book?.id } }
+    val places = remember(known.places, books, mine) { if (books == null) known.places else known.places?.withYours(me, mine) }
+    val theme = club?.look?.theme
+    val light = book?.takeIf { theme == null }?.let { one -> one.coverUrl?.let { rememberGlow(remember(one) { listOf(GlowBook(one.id, one.title, it)) }) } }
+    PageDress(theme?.let { dressOf(Theme.look, it) }, null) {
+        SubPage(back, width = 720.dp, glow = light, again = {
+            shelf.load(force = true)
+            model.load()
+        }) {
+            when {
+                club != null -> {
+                    known.old?.let { OutOfDate(it, what = "club", whose = "this") }
+                    ClubHeading(club)
+                    ClubBookCard(club, places, me, mine, books != null, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy))
+                    known.room?.let { RoomNumbers(it, club, now()) }
+                    MembersCard(club, places, known.room, doors)
+                }
+                known.gone -> EmptyNote("Club not found", "You may have left this club.")
+                known.old != null -> EmptyNote(if (known.old == Old.Offline) "You're not connected. Connect to see this club." else "Couldn't load this club.") { SmallPill("Try again", model::again) }
+                else -> WhenSlow { Waiting("Loading the club") }
+            }
+        }
+    }
+    (starting.answer as? Outcome.Failed)?.let { Problem(it.words) { starting.told() } }
+}
+
+@Composable
+private fun ClubHeading(club: Club) {
+    val words = @Composable { room: Modifier ->
+        Column(room, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(club.name, Modifier.semantics { heading() }, style = Theme.display(28))
+            ClubMotto(club.look)
+        }
+    }
+    val emblem = @Composable { ClubEmblem(club.look, 68.dp, says = club.look.emblemLabel(club.name)) }
+    if (Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        emblem()
+        words(Modifier)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        emblem()
+        words(Modifier.weight(1f))
+    }
+}
+
+/** What it has read together, in big numbers. */
+@Composable
+private fun RoomNumbers(room: ClubRoom, club: Club, now: Instant) {
+    val zone = ZoneId.systemDefault()
+    GlassPanel(Modifier.fillMaxWidth(), padding = 18.dp) {
+        NumberCells(Modifier.fillMaxWidth()) { for (stat in room.stats(club.finished, now.atZone(zone).toLocalDate().toString(), zone)) NumberCell(stat.value, stat.label) }
+    }
+}

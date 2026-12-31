@@ -248,9 +248,9 @@ fun ClearButton(clear: () -> Unit) = Box(
 
 /** The see-through card everything stands on. */
 @Composable
-fun GlassPanel(modifier: Modifier = Modifier, corner: Dp = 24.dp, padding: Dp = 20.dp, content: @Composable () -> Unit) {
+fun GlassPanel(modifier: Modifier = Modifier, corner: Dp = 24.dp, padding: Dp = 20.dp, edge: Color = Theme.card.line, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(corner)
-    Box(modifier.clip(shape).background(Theme.card.surface).border(1.dp, Theme.card.line, shape).padding(padding)) { OnCard(content) }
+    Box(modifier.clip(shape).background(Theme.card.surface).border(1.dp, edge, shape).padding(padding)) { OnCard(content) }
 }
 
 /**

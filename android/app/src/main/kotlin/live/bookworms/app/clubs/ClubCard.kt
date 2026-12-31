@@ -165,13 +165,13 @@ private fun Name(club: MyClub) {
 
 /** What somebody is in a club, when they're more than a member. */
 @Composable
-internal fun RoleTag(role: ClubRole) {
-    val owns = role == ClubRole.Owner
-    Text(
-        role.label ?: return, Modifier.background(if (owns) Theme.colors.accentSoft else Theme.colors.surfaceSunken, CircleShape).padding(horizontal = 9.dp, vertical = 3.dp),
-        color = if (owns) Theme.colors.accent else Theme.colors.inkMuted, maxLines = 1, style = Theme.footnote.copy(fontWeight = FontWeight.Medium),
-    )
-}
+internal fun RoleTag(role: ClubRole) = role.label?.let { ClubTag(it, strong = role == ClubRole.Owner) } ?: Unit
+
+@Composable
+internal fun ClubTag(label: String, strong: Boolean) = Text(
+    label, Modifier.background(if (strong) Theme.colors.accentSoft else Theme.colors.surfaceSunken, CircleShape).padding(horizontal = 9.dp, vertical = 3.dp),
+    color = if (strong) Theme.colors.accent else Theme.colors.inkMuted, maxLines = 1, style = Theme.footnote.copy(fontWeight = FontWeight.Medium),
+)
 
 @Composable
 private fun Meeting(card: ClubCard) = Text(card.meeting?.let { "Next meeting ${MeetingTimes.text(it.at, ZoneId.systemDefault().id)}" } ?: "No meeting scheduled", color = Theme.colors.inkMuted, style = Theme.footnote)
