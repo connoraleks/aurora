@@ -192,6 +192,8 @@ class OthersSeeTest : OnPeople() {
             }
         }
         press(radio("Author"))
+        // The sheet grows when the authors come, and its ✕ goes up with it.
+        until { pins().size == 2 }
         called("Close").performClick()
         goes(TITLE)
         gate.complete(Unit)
