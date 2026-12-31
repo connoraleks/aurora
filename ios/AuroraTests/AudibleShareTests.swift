@@ -18,7 +18,9 @@ final class AudibleShareTests: XCTestCase {
     private let player = "9:41\n≡: Chapter 2\n10:00 5h 0m left -30:00\n1.0×"
 
     /// What the app writes to the snapshot for this book (WidgetSync.chapterMarks).
-    private var marks: [WidgetSnapshot.ChapterMark] {
+    private var marks: [WidgetSnapshot.ChapterMark] { marks(of: lists) }
+
+    private func marks(of lists: Chapters.Lists) -> [WidgetSnapshot.ChapterMark] {
         Chapters.merge(lists).map {
             .init(title: $0.title, start: $0.startPercent, end: $0.endPercent, audioStart: $0.audioStart, audioEnd: $0.audioEnd)
         }
@@ -37,8 +39,42 @@ final class AudibleShareTests: XCTestCase {
     }
 
     func testTheSnapshotsMarksGiveBackTheSameChapters() {
-        let rebuilt = Chapters.Lists(marks: marks, audioSeconds: 36000)
-        XCTAssertEqual(Chapters.merge(rebuilt), Chapters.merge(lists))
+        XCTAssertEqual(AudibleLog.Book(snapshot: book("Listening", percent: 45)).chapters, Chapters.merge(lists))
+    }
+
+    /// Only the Dedication is in both of this book's lists: the ebook names its chapters, the
+    /// audiobook numbers them. It lasts 40 seconds, and nothing after it may be placed in it.
+    /// (Stoner, 2026-12-30: 4h 5m in was saved as 2.83%, "Dedication".)
+    func testAChapterThatMatchesAloneDoesNotSwallowTheRestOfTheBook() {
+        let mixed = Chapters.Lists(
+            text: [
+                .init(title: "Introduction", startPercent: 0.317),
+                .init(title: "Dedication", startPercent: 2.785),
+                .init(title: "The Farm", startPercent: 2.889),
+                .init(title: "The University", startPercent: 38.148),
+            ],
+            audio: [
+                .init(title: "Opening Credits", startSeconds: 0),
+                .init(title: "Dedication", startSeconds: 11),
+                .init(title: "Chapter 1", startSeconds: 51),
+                .init(title: "Chapter 2", startSeconds: 14484),
+            ],
+            audioSeconds: 35194
+        )
+        var stoner = book("Stoner", percent: 32.42, chapters: false)
+        stoner.chapters = marks(of: mixed)
+        stoner.audioSeconds = 35194
+        stoner.totalSeconds = 35160
+        XCTAssertEqual(AudibleLog.Book(snapshot: stoner).chapters, Chapters.merge(mixed))
+
+        let snapshot = WidgetSnapshot(reading: [stoner], goal: nil, streak: nil, updatedAt: .distantPast)
+        let screen = "9:41\n≡: Chapter 2\n03:36 5h 41m left -22:44\n1.0×"
+        guard case .log(_, let place) = AudibleShare.plan(text: screen, snapshot: snapshot) else {
+            return XCTFail("expected a log")
+        }
+        XCTAssertEqual(place.positionSeconds, 14700)
+        XCTAssertEqual(place.percent, 41.81, accuracy: 0.01)
+        XCTAssertEqual(place.chapter, "The University")
     }
 
     func testAScreenshotIsPlacedInTheBookYoureListeningTo() {

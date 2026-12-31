@@ -14,7 +14,11 @@ enum AudibleLog {
         /// The listener's own audiobook length, remembered from earlier logs.
         var totalSeconds: Int?
         var isAudiobook: Bool
-        var lists: Chapters.Lists
+        /// The book's chapters, already merged (`Chapters.merge`). Never lists to merge again: a
+        /// chapter's audio end can't be worked out once the ones that didn't match are gone.
+        var chapters: [Chapters.Chapter]
+        /// The length of the narration the chapters' audio times come from.
+        var audioSeconds: Int?
     }
 
     struct Place: Equatable {
@@ -39,15 +43,15 @@ enum AudibleLog {
     /// Where the screenshot puts you in this book, or nil when it can't be placed (no length and
     /// no chapter list that names the chapter on screen).
     static func place(text: String, in book: Book) -> (reading: PlayerScreenshot.Reading, place: Place?) {
-        let chapters = Chapters.merge(book.lists)
+        let chapters = book.chapters
         let r = PlayerScreenshot.read(text, chapters: chapters)
-        let total = book.totalSeconds ?? book.lists.audioSeconds
+        let total = book.totalSeconds ?? book.audioSeconds
 
         if let left = r.bookLeft, let total, total > 0 {
             let value = Int((Double(left) * (r.speed ?? 1)).rounded())
             if value <= total {
                 let position = total - value
-                let p = Chapters.sameAudioEdition(book: book.lists.audioSeconds, listener: total)
+                let p = Chapters.sameAudioEdition(book: book.audioSeconds, listener: total)
                     ? Chapters.percent(fromAudio: position, total: total, chapters: chapters)
                     : Chapters.clamp(Double(position) / Double(total) * 100)
                 return (r, Place(percent: p, positionSeconds: position, totalSeconds: total,
@@ -64,10 +68,10 @@ enum AudibleLog {
                 p = Chapters.percent(in: c, time: .left(l), fallbackLength: fallback)
             }
             var position: Int?
-            if c.audioStart != nil, let audioTotal = book.lists.audioSeconds {
+            if c.audioStart != nil, let audioTotal = book.audioSeconds {
                 position = Chapters.audio(fromPercent: p, total: audioTotal, chapters: chapters)
             }
-            return (r, Place(percent: p, positionSeconds: position, totalSeconds: position != nil ? book.lists.audioSeconds : nil,
+            return (r, Place(percent: p, positionSeconds: position, totalSeconds: position != nil ? book.audioSeconds : nil,
                              chapter: c.title, byChapter: true, speed: r.speed))
         }
         return (r, nil)

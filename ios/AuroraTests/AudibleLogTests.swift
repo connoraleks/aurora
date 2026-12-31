@@ -24,7 +24,8 @@ final class AudibleLogTests: XCTestCase {
 
     private func book(_ n: Int, percent: Double, total: Int? = nil, audiobook: Bool = true, lists: Chapters.Lists) -> AudibleLog.Book {
         AudibleLog.Book(id: UUID(uuidString: "00000000-0000-4000-8000-00000000000\(n)")!, percent: percent,
-                        totalSeconds: total, isAudiobook: audiobook, lists: lists)
+                        totalSeconds: total, isAudiobook: audiobook,
+                        chapters: Chapters.merge(lists), audioSeconds: lists.audioSeconds)
     }
 
     func testTimeLeftPlacesTheBookWhenItsLengthIsKnown() {
