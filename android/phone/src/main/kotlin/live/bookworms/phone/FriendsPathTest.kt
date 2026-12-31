@@ -64,8 +64,8 @@ class FriendsPathTest : PhoneTest() {
     /** Between the two, as the asked one sees it. */
     private fun friendships() = JSONArray(asks("GET", "rest/v1/friendships?select=status&requester_id=eq.${asker.id}", reader = asked))
 
-    /** In the row of faces, whatever it says of them after their name. */
-    private fun face(name: String): BySelector = By.descStartsWith(name).clickable(true)
+    /** In the row of faces, whatever it says of them after their name. The words are a part of their own in what's pressed. */
+    private fun face(name: String): BySelector = By.clickable(true).hasDescendant(By.descStartsWith(name), 1)
 
     private companion object {
         /** As reader.mjs named them. */
