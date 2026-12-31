@@ -1,4 +1,4 @@
-import { closeWalkthrough, expect, test, walkthroughWorks } from "./readers";
+import { closeWalkthrough, expect, saved, test, walkthroughWorks } from "./readers";
 
 test("an account that hasn't had Make it yours gets it once, and closing it is enough", async ({ reader }) => {
   const { page } = await reader("Robin Tester", { walked: false });
@@ -61,7 +61,8 @@ test("a new reader's genres and favorite books dress the walkthrough and their p
     await page.getByRole("button", { name: `Add ${title}` }).click();
     await expect(page.getByRole("button", { name: `Remove ${title}` })).toBeVisible();
   }
-  await page.getByRole("button", { name: "Remove The Salt Road" }).click();
+  // Saves go one after the other, and opening the page again below would drop one that waits.
+  await saved(page, () => page.getByRole("button", { name: "Remove The Salt Road" }).click(), /"topBooks":\["[^"]+"\]/);
   await expect(page.getByRole("button", { name: "Remove The Salt Road" })).toHaveCount(0);
 
   // Their own book stands on the shelf they dress, in place of the stand-ins.

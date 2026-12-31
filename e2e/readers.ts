@@ -148,9 +148,10 @@ export async function addToLibrary(page: Page, title: string) {
  * order), and waits for the server's answer to it: the next step may be somebody else's page.
  * `waitForLoadState("networkidle")` can't do this: once a page has been quiet, it returns at once.
  * A save with nothing in it ("[]") is a new stamp's card saying it was seen, not what `act` did.
+ * `what` tells it from an earlier save that may still be waiting for its turn.
  */
-export async function saved(page: Page, act: () => Promise<unknown>) {
-  const asked = page.waitForRequest((r) => r.method() === "POST" && "next-action" in r.headers() && r.postData() !== "[]");
+export async function saved(page: Page, act: () => Promise<unknown>, what = /^(?!\[\]$)/) {
+  const asked = page.waitForRequest((r) => r.method() === "POST" && "next-action" in r.headers() && what.test(r.postData() ?? ""));
   await act();
   await (await asked).response();
 }
