@@ -1,0 +1,15 @@
+{"from": "src/domain/club-look.ts", "cases": [
+  {"in":{},"out":{"emblem":null,"motto":"","color":null,"ink":"charcoal","shown":null,"theme":null}},
+  {"in":{"emblem":{"frame":"round","ink":"navy","motif":"worm","initials":"TR"},"motto":"Read slowly","color":"#1F5136"},"out":{"emblem":{"frame":"round","ink":"navy","motif":"worm","initials":"TR"},"motto":"Read slowly","color":"#1f5136","ink":"navy","shown":"#1f5136","theme":{"backdrop":"#1f5136","accent":"#1f5136"}}},
+  {"in":{"emblem":{"frame":"round","ink":"navy","motif":"worm","initials":"TR"}},"out":{"emblem":{"frame":"round","ink":"navy","motif":"worm","initials":"TR"},"motto":"","color":null,"ink":"navy","shown":"#1f3a68","theme":{"backdrop":"#1f3a68","accent":"#1f3a68"}}},
+  {"in":{"color":"7a1f2b"},"out":{"emblem":null,"motto":"","color":"#7a1f2b","ink":"charcoal","shown":"#7a1f2b","theme":{"backdrop":"#7a1f2b","accent":"#7a1f2b"}}},
+  {"in":{"color":"green"},"out":{"emblem":null,"motto":"","color":null,"ink":"charcoal","shown":null,"theme":null}},
+  {"in":{"motto":"  Read\n\n slowly,   talk\tfast "},"out":{"emblem":null,"motto":"Read slowly, talk fast","color":null,"ink":"charcoal","shown":null,"theme":null}},
+  {"in":{"motto":"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"},"out":{"emblem":null,"motto":"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé","color":null,"ink":"charcoal","shown":null,"theme":null}},
+  {"in":{"motto":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"},"out":{"emblem":null,"motto":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","color":null,"ink":"charcoal","shown":null,"theme":null}},
+  {"in":{"motto":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b"},"out":{"emblem":null,"motto":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","color":null,"ink":"charcoal","shown":null,"theme":null}},
+  {"in":{"motto":7},"out":{"emblem":null,"motto":"","color":null,"ink":"charcoal","shown":null,"theme":null}},
+  {"in":{"emblem":{"frame":"banner","ink":"navy","motif":"worm"}},"out":{"emblem":null,"motto":"","color":null,"ink":"charcoal","shown":null,"theme":null}},
+  {"in":{"emblem":{"frame":"seal","ink":"forest","motif":"dragon","initials":"ab"}},"out":{"emblem":{"frame":"seal","ink":"forest","motif":null,"initials":"AB"},"motto":"","color":null,"ink":"forest","shown":"#1f5136","theme":{"backdrop":"#1f5136","accent":"#1f5136"}}},
+  {"in":{"emblem":{"frame":"seal","ink":"forest","motif":"dragon"}},"out":{"emblem":null,"motto":"","color":null,"ink":"charcoal","shown":null,"theme":null}}
+]}

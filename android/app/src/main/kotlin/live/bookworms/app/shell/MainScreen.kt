@@ -487,6 +487,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         places.leave(it)
                         numbers.forget(it.id)
                     }, land = places.landing?.takeIf { it.username == opened.username }?.panel, landed = places::landed) { places.back() }
+                    is ClubKey, is ClubPeopleKey -> Unit
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username, clock = instant) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }

@@ -8,6 +8,9 @@ sealed interface WebLink {
     data class Book(val id: String) : WebLink
     data class Person(val username: String) : WebLink
 
+    /** An invitation to a club, by its [code]. */
+    data class Join(val code: String) : WebLink
+
     /** How to log from Audible. */
     data object Audible : WebLink
 
@@ -30,6 +33,7 @@ sealed interface WebLink {
             return when (parts.firstOrNull()) {
                 "books" -> parts.getOrNull(1)?.lowercase()?.takeIf(ID::matches)?.let(::Book)
                 "people" -> parts.getOrNull(1)?.takeIf { parts.size == 2 && USERNAME.matches(it) }?.let(::Person)
+                "join" -> parts.getOrNull(1)?.takeIf { parts.size == 2 && InviteCodes.isWhole(it) }?.let { Join(InviteCodes.normalize(it)) }
                 "audible" -> Audible.takeIf { parts.size == 1 }
                 else -> null
             }

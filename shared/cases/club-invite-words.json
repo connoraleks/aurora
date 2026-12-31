@@ -1,0 +1,5 @@
+{"from": "src/domain/club-invites.ts", "cases": [
+  {"in":{"inviter":"Ana Reyes","members":4,"book":"Piranesi","club":"Night Owls"},"out":{"line":"Ana Reyes invited you · 4 members · reading Piranesi","declined":"Declined. Night Owls can invite you again in a week."}},
+  {"in":{"inviter":null,"members":1,"book":null,"club":"Night Owls"},"out":{"line":"You're invited · 1 member","declined":"Declined. Night Owls can invite you again in a week."}},
+  {"in":{"inviter":"Ana Reyes","members":2,"book":null,"club":"Emma's"},"out":{"line":"Ana Reyes invited you · 2 members","declined":"Declined. Emma's can invite you again in a week."}}
+]}

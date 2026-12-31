@@ -1,0 +1,11 @@
+{"from": "src/domain/club-room.ts", "cases": [
+  {"in":{"role":"owner","founder":"me"},"out":"Founder"},
+  {"in":{"role":"owner","founder":"ana"},"out":"Owner"},
+  {"in":{"role":"owner","founder":null},"out":"Owner"},
+  {"in":{"role":"admin","founder":"me"},"out":"Founder"},
+  {"in":{"role":"admin","founder":"ana"},"out":"Admin"},
+  {"in":{"role":"admin","founder":null},"out":"Admin"},
+  {"in":{"role":"member","founder":"me"},"out":"Founder"},
+  {"in":{"role":"member","founder":"ana"},"out":null},
+  {"in":{"role":"member","founder":null},"out":null}
+]}

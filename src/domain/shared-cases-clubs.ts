@@ -1,0 +1,241 @@
+import { clubProgressLabel, myProgressLabel, newCommentsLabel, roundLine } from "./club-cards";
+import { clubStanding } from "./club-hub";
+import { declinedNote, inviteSummary } from "./club-invites";
+import { clubColor, clubInk, emblemLabel, parseClubLook } from "./club-look";
+import { clubTheme, memberBadge, memberLine, parseClubRoom, roomStats } from "./club-room";
+import { formatInviteCode, isWellFormedInviteCode, normalizeInviteCode } from "./invites";
+import { formatMeetingTime } from "./meetings";
+import { passedYou, raceLeft, raceSpots, rankBoard, type RaceRow } from "./race";
+import { ask, type SharedCases } from "./shared-cases-ask";
+
+// Clubs: how one looks, what its cards and its page say, and who is where in its book
+// (shared-cases.ts says what these are for).
+
+const EMBLEM = { frame: "round", ink: "navy", motif: "worm", initials: "TR" };
+const LOOKS = [
+  {},
+  { emblem: EMBLEM, motto: "Read slowly", color: "#1F5136" },
+  { emblem: EMBLEM },
+  { color: "7a1f2b" },
+  { color: "green" },
+  { motto: "  Read\n\n slowly,   talk\tfast " },
+  { motto: "é".repeat(70) },
+  { motto: "😀".repeat(61) },
+  { motto: `${"a".repeat(59)} b` },
+  { motto: 7 },
+  // One this app can't draw is none at all.
+  { emblem: { frame: "banner", ink: "navy", motif: "worm" } },
+  { emblem: { frame: "seal", ink: "forest", motif: "dragon", initials: "ab" } },
+  { emblem: { frame: "seal", ink: "forest", motif: "dragon" } },
+];
+
+type Percent = number | null;
+
+const place = (user_id: string, progress_percent: number) => ({ user_id, progress_percent });
+const NAMES: Record<string, string> = { me: "Me Myself", ana: "Ana", ben: "Ben" };
+const STANDINGS = [
+  { rows: [], me: "me" },
+  { rows: [place("ana", 71.9), place("me", 42.6)], me: "me" },
+  { rows: [place("me", 71.9), place("ana", 42.6)], me: "me" },
+  // Not a whole percent ahead is a tie, and a tie is a lead.
+  { rows: [place("ana", 71.9), place("me", 71.1)], me: "me" },
+  { rows: [place("me", 12)], me: "me" },
+  { rows: [place("me", 100)], me: "me" },
+  { rows: [place("ana", 100), place("me", 100)], me: "me" },
+  { rows: [place("ana", 100), place("me", 99.9)], me: "me" },
+  { rows: [place("ana", 30), place("ben", 30)], me: "me" },
+  { rows: [place("ana", 100), place("ben", 30)], me: "me" },
+  { rows: [place("me", 0)], me: "me" },
+  { rows: [place("ana", 0), place("me", 0)], me: "me" },
+  { rows: [place("ana", 0)], me: null },
+];
+
+const NOW = "2027-01-04";
+const book = (id: string, readers: unknown) => ({ id, title: id, authors: ["An Author", 3], cover_url: null, readers });
+const ROOMS = [
+  null,
+  "no",
+  {},
+  { since: "2027-01-04T03:30:00Z", founder: "ana", books_read: 0, members: [], shared_count: 0, shared: [] },
+  { since: "2026-12-18T10:00:00Z", founder: null, books_read: 1, members: [{ id: "ana", this_year: 1, all_time: 1 }, { id: 4 }, null], shared_count: 1, shared: [book("one", ["ana", "ben"])] },
+  { since: "2023-01-04T10:00:00Z", founder: "ben", books_read: 1240, members: [{ id: "ana", this_year: "2", all_time: 40.7 }, { id: "ben" }], shared_count: 21, shared: [book("one", ["ana", "ben", 5]), book("alone", ["ana"]), { id: "x" }, book("odd", "ana")] },
+  { since: "2026-12-18T10:00:00Z", books_read: -4, shared_count: 0, shared: [book("one", ["ana", "ben"])] },
+];
+
+const LINES = [
+  { current: "Emma", percent: 100, finished: true, thisYear: 3, allTime: 9 },
+  { current: "Emma", percent: 41.9, finished: false, thisYear: 3, allTime: 9 },
+  { current: "Emma", percent: 0, finished: false, thisYear: 3, allTime: 9 },
+  { current: "Emma", percent: null, finished: false, thisYear: 1, allTime: 9 },
+  { current: null, percent: 41, finished: false, thisYear: 0, allTime: 1240 },
+  { current: null, percent: null, finished: false, thisYear: 0, allTime: 0 },
+  { current: "Emma", percent: null, finished: false, thisYear: null, allTime: null },
+];
+
+const row = (user_id: string, percent: number, finished = false, week_ago_percent = percent): RaceRow => ({ user_id, percent, week_ago_percent, finished });
+const RACES: { rows: RaceRow[]; me: string | null }[] = [
+  { rows: [], me: "me" },
+  { rows: [row("me", 40)], me: "me" },
+  { rows: [row("ana", 71.4), row("me", 42), row("ben", 3)], me: "me" },
+  { rows: [row("a", 42.9), row("b", 42.1), row("me", 42.5)], me: "me" },
+  { rows: ["a", "b", "c", "d"].map((id) => row(id, 10)), me: "me" },
+  { rows: [...["a", "b", "c", "d"].map((id) => row(id, 10)), row("me", 10)], me: "me" },
+  { rows: ["a", "b", "c", "d", "e", "f"].map((id) => row(id, 60, true)), me: null },
+  { rows: [row("a", 0), row("b", 0), row("me", 0)], me: "me" },
+  { rows: [row("a", 100), row("b", 98), row("c", 96), row("me", 95.5)], me: "me" },
+  { rows: [row("a", -3), row("b", 120)], me: "me" },
+];
+const PASSES: { rows: RaceRow[]; me: string | null }[] = [
+  { rows: [row("me", 40), row("ana", 50, false, 30), row("ben", 60, false, 39.9), row("cy", 60, false, 40)], me: "me" },
+  { rows: [row("me", 40), row("ana", 100, true, 30)], me: "me" },
+  { rows: [row("me", 0), row("ana", 50, false, 0)], me: "me" },
+  { rows: [row("me", 100), row("ana", 100, false, 0)], me: "me" },
+  { rows: [row("me", 40, true), row("ana", 50, false, 0)], me: "me" },
+  { rows: [row("ana", 50, false, 0)], me: "me" },
+  { rows: [row("ana", 50, false, 0)], me: null },
+];
+
+/** What a browser makes of `raceLeft` for a line of 100, with a gap in percent. */
+function left(spots: ReturnType<typeof raceSpots>, index: number, gap: number): number {
+  const css = raceLeft(spots, index, `${gap}%`);
+  const read = /^max\((.+?), min\((.+)\)\)$/.exec(css);
+  if (!read) throw new Error(`Not a place: ${css}`);
+  const sum = (text: string) => {
+    const [, at, , times, by] = /^(?:(-?[\d.]+)%( - ))?(\d+) \* ([\d.]+)%$/.exec(text)!;
+    return at === undefined ? Number(times) * Number(by) : Number(at) - Number(times) * Number(by);
+  };
+  return Math.max(sum(read[1]), Math.min(...read[2].split(", ").map(sum)));
+}
+
+// What a time zone is called elsewhere ("BST", "GMT+1") is the phone's to say.
+const ZONES = [
+  { zone: "America/New_York", named: true },
+  { zone: "America/New_York", named: false },
+  { zone: "Europe/London", named: false },
+  { zone: "Asia/Kolkata", named: false },
+  { zone: "Nowhere/Land", named: false },
+];
+
+export const CLUBS_CASES: Record<string, SharedCases> = {
+  "club-look": ask("src/domain/club-look.ts", LOOKS, (stored) => {
+    const look = parseClubLook(stored);
+    const theme = clubTheme(look);
+    return { emblem: look.emblem ? { ...look.emblem, initials: look.emblem.initials ?? "" } : null, motto: look.motto, color: look.color, ink: clubInk(look), shown: clubColor(look), theme: theme && { backdrop: theme.backdropColor, accent: theme.accentColor } };
+  }),
+
+  "club-emblem": ask(
+    "src/domain/club-look.ts",
+    [
+      { emblem: EMBLEM, club: "Tuesday Readers" },
+      { emblem: EMBLEM, club: "The Club" },
+      { emblem: { ...EMBLEM, initials: "" }, club: null },
+      { emblem: { frame: "seal", ink: "forest", initials: "ABC" }, club: null },
+    ],
+    ({ emblem, club }) => emblemLabel(parseClubLook({ emblem }).emblem!, club ?? undefined),
+  ),
+
+  "club-card-words": ask(
+    "src/domain/club-cards.ts",
+    [
+      { mine: null, average: null, readers: 0, comments: 0, nominations: 0 },
+      { mine: 0, average: 0, readers: 2, comments: 1, nominations: 1 },
+      { mine: 41.9, average: 50.5, readers: 3, comments: 3, nominations: 3 },
+      { mine: 99.9, average: 99.4, readers: 1, comments: -1, nominations: 12 },
+      { mine: 100, average: 12, readers: 0, comments: 12, nominations: 0 },
+    ] as { mine: Percent; average: Percent; readers: number; comments: number; nominations: number }[],
+    ({ mine, average, readers, comments, nominations }) => ({
+      mine: myProgressLabel(mine),
+      average: clubProgressLabel(average, readers),
+      comments: newCommentsLabel(comments),
+      voting: roundLine({ id: "r", status: "voting", nominations }),
+      nominating: roundLine({ id: "r", status: "nominating", nominations }),
+    }),
+  ),
+
+  "club-invite-words": ask(
+    "src/domain/club-invites.ts",
+    [
+      { inviter: "Ana Reyes", members: 4, book: "Piranesi", club: "Night Owls" },
+      { inviter: null, members: 1, book: null, club: "Night Owls" },
+      { inviter: "Ana Reyes", members: 2, book: null, club: "Emma's" },
+    ],
+    ({ inviter, members, book, club }) => ({ line: inviteSummary({ inviter_name: inviter, member_count: members, current_book_title: book }), declined: declinedNote(club) }),
+  ),
+
+  "club-standing": ask("src/domain/club-hub.ts", STANDINGS, ({ rows, me }) => clubStanding(rows, me, (id) => NAMES[id])),
+
+  "club-room": ask(
+    "src/domain/club-room.ts",
+    ROOMS.flatMap((stored) => [0, 1, 3].map((clubBooks) => ({ stored, clubBooks }))),
+    ({ stored, clubBooks }) => {
+      const room = parseClubRoom(stored);
+      return (
+        room && {
+          since: room.since,
+          founder: room.founder,
+          booksRead: room.booksRead,
+          members: Object.fromEntries(room.members),
+          sharedCount: room.sharedCount,
+          shared: room.shared.map((b) => ({ id: b.id, readers: b.readers })),
+          stats: roomStats(room, NOW, "America/New_York", clubBooks),
+        }
+      );
+    },
+  ),
+
+  "club-member-line": ask("src/domain/club-room.ts", LINES, ({ current, percent, finished, thisYear, allTime }) =>
+    memberLine({
+      current: current ? { title: current } : null,
+      place: percent == null ? null : { percent, finished },
+      reading: thisYear == null || allTime == null ? null : { thisYear, allTime },
+      joinedAt: "2026-12-05T01:30:00.123+00:00",
+    }),
+  ),
+
+  "club-member-badge": ask(
+    "src/domain/club-room.ts",
+    (["owner", "admin", "member"] as const).flatMap((role) => ["me", "ana", null].map((founder) => ({ role, founder }))),
+    ({ role, founder }) => memberBadge({ user_id: "me", role }, founder, { enabled: false, canEdit: false, titles: [] } as unknown as Parameters<typeof memberBadge>[2]),
+  ),
+
+  "race-spots": ask("src/domain/race.ts", RACES, ({ rows, me }) => raceSpots(rows, me)),
+
+  "race-places": ask(
+    "src/domain/race.ts",
+    RACES.map((race) => ({ ...race, gap: 9 })),
+    ({ rows, me, gap }) => {
+      const spots = raceSpots(rows, me);
+      return spots.map((_, index) => Math.round(left(spots, index, gap) * 1000) / 1000);
+    },
+  ),
+
+  "race-passed": ask("src/domain/race.ts", PASSES, ({ rows, me }) => passedYou(rows, me)),
+
+  "race-board": ask(
+    "src/domain/race.ts",
+    [
+      [],
+      [
+        { user_id: "a", days_this_week: 3, books_this_year: 9, streak: 0 },
+        { user_id: "b", days_this_week: 7, books_this_year: 0, streak: 2 },
+        { user_id: "c", days_this_week: 3, books_this_year: 1, streak: 5 },
+        { user_id: "d", days_this_week: 3, books_this_year: 12, streak: 0 },
+        { user_id: "e", days_this_week: 3, books_this_year: 9, streak: 0 },
+      ],
+    ],
+    (rows) => rankBoard(rows).map((r) => r.user_id),
+  ),
+
+  "invite-codes": ask("src/domain/invites.ts", ["ABCDE-FGHJK", " abcde fghjk ", "ABCDEFGHJ", "ABCDEFGHJKL", "ABCDEFGHI0", "ABCDEFGHJ1", "", "é2345-67899", "23456-789AB"], (typed) => ({
+    code: normalizeInviteCode(typed),
+    shown: formatInviteCode(typed),
+    whole: isWellFormedInviteCode(typed),
+  })),
+
+  "meeting-time": ask(
+    "src/domain/meetings.ts",
+    ["2027-01-05T00:30:00Z", "2027-07-04T16:05:00+00:00", "2027-03-14T07:00:00.5Z", "infinity"].flatMap((at) => ZONES.map((asked) => ({ at, ...asked }))),
+    // Which kind of space stands before "PM" is the phone's to pick.
+    ({ at, zone, named }) => formatMeetingTime(at, zone, { withZone: named }).replace(/\s/g, " "),
+  ),
+};
