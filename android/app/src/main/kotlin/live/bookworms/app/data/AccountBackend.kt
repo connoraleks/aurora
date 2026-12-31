@@ -84,6 +84,10 @@ interface AccountBackend {
     /** Puts Home's card for it away, for good. */
     suspend fun closeInvitation()
 
+    /** Whether Make it yours was open once, on any phone or the website. */
+    suspend fun hadMakeItYours(): Boolean
+    suspend fun sawMakeItYours()
+
     /** How many reports wait, or null for everyone who doesn't run Book Worms. */
     suspend fun openReports(): Int?
 

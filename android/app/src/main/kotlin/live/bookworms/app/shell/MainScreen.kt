@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -151,6 +152,11 @@ import live.bookworms.app.library.StackStore
 import live.bookworms.app.library.TagStore
 import live.bookworms.app.library.rememberSeveral
 import live.bookworms.app.log.LocalProgressUnit
+import live.bookworms.app.making.AtTheStart
+import live.bookworms.app.making.MakeItYours
+import live.bookworms.app.making.MakeItYoursSheet
+import live.bookworms.app.making.MakingParts
+import live.bookworms.app.making.Start
 import live.bookworms.app.news.NewsModel
 import live.bookworms.app.news.NewsTeller
 import live.bookworms.app.news.ThisPhone
@@ -180,8 +186,8 @@ import live.bookworms.app.settings.MyPicture
 import live.bookworms.app.settings.NoticePage
 import live.bookworms.app.settings.PictureChooser
 import live.bookworms.app.settings.ProfileModel
-import live.bookworms.app.settings.SettingsDoors
 import live.bookworms.app.settings.PublicPagePanel
+import live.bookworms.app.settings.SettingsDoors
 import live.bookworms.app.settings.SettingsModel
 import live.bookworms.app.settings.SettingsPage
 import live.bookworms.app.share.MonthWrapModel
@@ -277,6 +283,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val here = places.stack(places.tab).last()
     val username = you.me.collectAsStateWithLifecycle().value?.username
     LaunchedEffect(here, username) { if (username != null && here == PersonKey(username)) places.mine(username) }
+    val atStart = viewModel(account) { AtTheStart(backend, copies, account.userId) }
     val newer = viewModel(account) { UpdateModel(backend, phone) }
     val update by newer.ready.collectAsStateWithLifecycle()
     val get = { update?.let { if (!context.openLink(it.url)) actions.notes.show(NO_BROWSER) } ?: Unit }
@@ -339,6 +346,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             launch { timer.refresh() }
             launch { finish.load() }
             launch { news.look() }
+            launch { atStart.look() }
             launch { newer.look() }
             launch { friends.here() }
             trophies.cameBack()
@@ -348,6 +356,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             you.load()
         }
     }
+    // Make it yours is open, because somebody asked for it or by itself.
+    var making by rememberSaveable { mutableStateOf<Making?>(null) }
+    val makeItYours = { making = Making.Asked }
     val timed by timer.now.collectAsStateWithLifecycle()
     var stopped by rememberSaveable { mutableStateOf<Stopped?>(null) }
     // Your theme's sheet is open: at its top, or at its book.
@@ -400,6 +411,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             when (it) {
                                 SearchPlace.Settings -> places.open(SettingsKey)
                                 SearchPlace.Theme -> dressing = Dressing.Top
+                                SearchPlace.MakeItYours -> makeItYours()
                                 SearchPlace.Discover -> places.discover()
                                 SearchPlace.Awards -> places.open(AwardsKey)
                                 SearchPlace.Import -> places.open(ImportKey)
@@ -440,9 +452,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, suggestions, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey()) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
-                    SettingsKey, PrivacyKey -> SettingsPage(settings, profile, pictured, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get) { dressing = Dressing.Top }, update, atPrivacy = opened == PrivacyKey) { places.back() }
+                    SettingsKey, PrivacyKey -> SettingsPage(settings, profile, pictured, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get, makeItYours) { dressing = Dressing.Top }, update, atPrivacy = opened == PrivacyKey) { places.back() }
                     CustomizeKey -> CustomizePage(parts, { stepping = it }) { places.back() }
-                    NewsKey -> WhatsNewPage(news, places::newsDoor) { places.back() }
+                    NewsKey -> WhatsNewPage(news, { places.newsDoor(it, makeItYours) }) { places.back() }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     CreditsKey -> CreditsPage(actions.notes::show) { places.back() }
                     AcknowledgementsKey -> AcknowledgementsPage(actions.notes::show, places::open) { places.back() }
@@ -493,12 +505,25 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
     stepping?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { PageSteps(it, parts) { stepping = null } } }
     dressing?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ThemeSheet(dress, shelf, looks, actions.notes, atBook = it == Dressing.Book) { dressing = null } } }
+    making?.let { how ->
+        LaunchedEffect(atStart) { atStart.opened() }
+        CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
+            val model = viewModel { MakeItYours(your, dress, looks) }
+            val all = remember(account) { MakingParts(parts, library, home, finish, pictured, you.me) { now().toLocalDate() } }
+            MakeItYoursSheet(model, all, byItself = how == Making.ByItself) { making = null }
+        }
+    }
     stopped?.let { (id, minutes) ->
         CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }
     if (newer.tooOld.collectAsStateWithLifecycle().value) TooOldPage(get, newer::later) else {
         TrophyTeller(trophies, actions.notes)
-        NewsTeller(news, places::newsDoor)
+        val opens by atStart.opens.collectAsStateWithLifecycle()
+        if (opens == Start.Walkthrough) {
+            val busy = places.stack(places.tab).size > 1 || !LocalWindowInfo.current.isWindowFocused || WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            LaunchedEffect(atStart) { if (busy) atStart.pass() else making = Making.ByItself }
+        }
+        NewsTeller(news, opens == Start.News) { places.newsDoor(it, makeItYours) }
     }
 }
 
@@ -507,6 +532,9 @@ private fun stackOf(stack: StackRef, among: BookKind?): OpenedPage = when (stack
     is StackRef.Own -> StackKey(stack.id)
     is StackRef.OfSeries -> SeriesStackKey(stack.key, among)
 }
+
+/** How Make it yours came to be open. */
+private enum class Making { Asked, ByItself }
 
 /** Where Theme and colors opens. */
 private enum class Dressing { Top, Book }

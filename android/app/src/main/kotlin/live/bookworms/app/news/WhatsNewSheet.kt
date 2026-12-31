@@ -42,12 +42,12 @@ import live.bookworms.rules.NewsItem
 import live.bookworms.rules.NewsUpdate
 import live.bookworms.rules.Screen
 
-/** Tells what's new once the page had a quiet second: nothing open over it, and nobody typing. */
+/** Tells what's new once the page had a quiet second: nothing open over it, and nobody typing. Unless it [may], it waits. */
 @Composable
-internal fun NewsTeller(model: NewsModel, door: (to: String) -> (() -> Unit)?) {
+internal fun NewsTeller(model: NewsModel, may: Boolean, door: (to: String) -> (() -> Unit)?) {
     val waiting by model.waiting.collectAsStateWithLifecycle()
     val telling by model.telling.collectAsStateWithLifecycle()
-    if (waiting != null) {
+    if (may && waiting != null) {
         val quiet = LocalWindowInfo.current.isWindowFocused && WindowInsets.ime.getBottom(LocalDensity.current) == 0
         LaunchedEffect(quiet) {
             if (!quiet) return@LaunchedEffect

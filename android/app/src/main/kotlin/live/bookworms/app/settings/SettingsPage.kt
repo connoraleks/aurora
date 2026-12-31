@@ -50,7 +50,7 @@ import live.bookworms.rules.WEEKLY_PICKS_HINT
 import live.bookworms.rules.WhoSees
 
 /** Where Settings leads. */
-class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit, val update: () -> Unit, val theme: () -> Unit)
+class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit, val update: () -> Unit, val making: () -> Unit, val theme: () -> Unit)
 
 /** Settings (SettingsView on the iPhone), a card for each of its sections. The app wears [theme]. A [newer] version is out, or null. With [atPrivacy] it opens at who may see what of yours. */
 @Composable
@@ -85,6 +85,8 @@ fun SettingsPage(
             val settings = known.settings
             ProfileCard(known.profile, profile, picture) { doors.open(GenresKey) }
             SettingsCard("Appearance", { ActionRow(null, "Theme and colors", theme, onClick = doors.theme) }, {
+                ActionRow(null, "Make it yours", "A few quick picks: a theme, your picture, a bookcase, and where to find the rest.", onClick = doors.making)
+            }, {
                 PickRow("Icon size", IconSize.of(settings.iconSize), IconSize.entries, "Large makes the round buttons and the tabs bigger, and the website's buttons too.", wrong(Setting.Icons)) { model.set(Setting.Icons, it) }
             }, note = "Night or Paper, your colors, the glow and your bookcase's look are all in Theme and colors, and the website matches.")
             if (moment) FinishCard(finish, today)

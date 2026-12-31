@@ -99,6 +99,26 @@ class SupabaseAccountTest {
         Unit
     }
 
+    @Test fun `whether Make it yours was open, also before there's anything to remember`() = runBlocking {
+        val backend = signedIn()
+        for ((answer, had) in listOf("[]" to false, """[{"make_it_yours_seen_at":null}]""" to false, """[{"make_it_yours_seen_at":"2026-12-30T10:00:00+00:00"}]""" to true)) {
+            service.answer("/signup_answers", answer)
+            assertEquals(answer, had, backend.hadMakeItYours())
+        }
+        assertEquals("eq.$ME", service.asked("/signup_answers").last().param("user_id"))
+        assertEquals("make_it_yours_seen_at", service.asked("/signup_answers").last().param("select"))
+    }
+
+    @Test fun `that it was open is kept, and leaves the rest alone`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/signup_answers", "", 201)
+        backend.sawMakeItYours()
+        val row = sent("/signup_answers").jsonObject
+        assertEquals(setOf("user_id", "make_it_yours_seen_at"), row.keys)
+        Instant.parse(row.getValue("make_it_yours_seen_at").jsonPrimitive.content)
+        Unit
+    }
+
     @Test fun `your settings, or nothing when you never chose any`() = runBlocking {
         val backend = signedIn()
         service.answer("/rest/v1/user_settings", """[{"theme":"paper","icon_size":"large","default_format":"ebook","shelf_visibility":"only_me","show_reading_now":false,"public_page":true}]""")

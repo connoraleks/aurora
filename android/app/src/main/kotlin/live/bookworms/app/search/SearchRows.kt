@@ -225,6 +225,7 @@ internal val SearchPlace.icon: Int
         SearchPlace.Import -> R.drawable.download
         SearchPlace.Settings -> R.drawable.gear
         SearchPlace.Theme -> R.drawable.palette
+        SearchPlace.MakeItYours -> R.drawable.sparkles
         SearchPlace.Discover -> R.drawable.discover
         SearchPlace.Awards -> R.drawable.trophy
         SearchPlace.News -> R.drawable.sparkles
