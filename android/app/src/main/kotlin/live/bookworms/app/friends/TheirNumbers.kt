@@ -41,19 +41,20 @@ import live.bookworms.rules.Words
 data class NumbersReader(val id: String, val firstName: String)
 
 private val Edge = 6.dp
+private const val TO_BOOKS = "open the books"
 
 /**
  * The numbers under a name, each over its word or two: in one line where they fit, else two by two
- * (BigNumbers on the iPhone). One that [opens][BigNumber.opens] something leads to the books it counts.
+ * (BigNumbers on the iPhone). One that [opens][BigNumber.opens] something leads to what it counts.
  */
 @Composable
 internal fun BigNumbers(numbers: List<BigNumber>, open: (BigNumber.Opens) -> Unit) = NumberCells(Modifier.fillMaxWidth()) {
-    for (number in numbers) NumberCell(Words.formatCount(number.value), number.label, number.opens?.let { { open(it) } })
+    for (number in numbers) NumberCell(Words.formatCount(number.value), number.label, number.opens?.let { { open(it) } }, if (number.opens == BigNumber.Opens.Trophies) "open the trophies" else TO_BOOKS)
 }
 
 @Composable
-internal fun NumberCell(value: String, label: String, open: (() -> Unit)? = null) =
-    Column(Modifier.number("$value $label", open, "open the books").widthIn(min = 48.dp).heightIn(min = 48.dp).padding(horizontal = Edge), Arrangement.Center) {
+internal fun NumberCell(value: String, label: String, open: (() -> Unit)? = null, does: String = TO_BOOKS) =
+    Column(Modifier.number("$value $label", open, does).widthIn(min = 48.dp).heightIn(min = 48.dp).padding(horizontal = Edge), Arrangement.Center) {
         Number(value, 24)
         Text(label, color = Theme.colors.inkMuted, style = Theme.footnote)
     }

@@ -123,7 +123,7 @@ class HomeScreenTest {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}), {}) { NOON }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }), {}) { NOON }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }

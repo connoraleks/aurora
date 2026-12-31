@@ -134,6 +134,11 @@ data class NumbersKey(val reader: NumbersReader? = null) : OpenedPage
 @SerialName("numbers books")
 data class NumbersBooksKey(val scope: String, val chart: NumbersChart, val key: String = "", val reader: NumbersReader? = null) : OpenedPage
 
+/** All your achievements, or a [reader]'s, with the one that led there on top ([opensOn], its key). */
+@Serializable
+@SerialName("trophies")
+data class TrophiesKey(val reader: NumbersReader? = null, val opensOn: String? = null) : OpenedPage
+
 /** Your settings and your account. */
 @Serializable
 @SerialName("settings")
@@ -226,6 +231,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is HistoryKey -> Screen.ReadingHistory
         GoalsKey -> Screen.Goals
         is NumbersKey, is NumbersBooksKey -> Screen.BooksInNumbers
+        is TrophiesKey -> Screen.Trophies
         SettingsKey, PrivacyKey -> Screen.Settings
         CustomizeKey -> Screen.CustomizePage
         NewsKey -> Screen.WhatsNew
@@ -399,6 +405,7 @@ class Places {
                 is TheirStackKey -> it.username == person.username
                 is NumbersKey -> it.reader?.id == person.id
                 is NumbersBooksKey -> it.reader?.id == person.id
+                is TrophiesKey -> it.reader?.id == person.id
                 else -> false
             }
         }

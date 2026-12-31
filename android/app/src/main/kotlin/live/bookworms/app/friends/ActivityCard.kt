@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,12 +46,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import java.time.ZoneId
 import live.bookworms.app.data.Cheered
+import live.bookworms.app.data.EarnedTrophy
 import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Lines
 import live.bookworms.app.design.ProgressLine
 import live.bookworms.app.design.RowDivider
+import live.bookworms.app.design.StampFace
 import live.bookworms.app.design.Stars
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
@@ -57,6 +61,7 @@ import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
+import live.bookworms.app.design.tone
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.rules.Activity
@@ -65,12 +70,13 @@ import live.bookworms.rules.Days
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.Percent
 import live.bookworms.rules.Person
+import live.bookworms.rules.StampTone
 import live.bookworms.rules.Words
 
 /** Lines that show before you ask for the others. */
 internal const val FEED_SHOWN = 8
 
-/** What friends read, finished, thought and saved, and who cheered you on, the newest first (Activity on the iPhone's Friends page). [says]: the page doesn't say yet that it couldn't be asked. [lit]: the line you came for, which comes into view and stands out while it's set. */
+/** What friends read, finished, thought, saved and earned, and who cheered you on, the newest first (Activity on the iPhone's Friends page). [says]: the page doesn't say yet that it couldn't be asked. [lit]: the line you came for, which comes into view and stands out while it's set. */
 @Composable
 internal fun ActivityCard(feed: Feed?, says: Boolean, moves: ReviewMoves, again: suspend () -> Unit, modifier: Modifier = Modifier, lit: String? = null) = TitledCard("Activity", modifier) {
     val entries = feed?.entries.orEmpty()
@@ -102,7 +108,8 @@ private fun Rows(entries: List<FeedEntry>, moves: ReviewMoves, lit: String?) = C
         when (entry) {
             is FeedEntry.Progress -> Progress(entry, moves)
             is FeedEntry.Review -> Review(entry.card, moves)
-            is FeedEntry.Quotes -> Entry(entry.book, moves, entry.at) { Headline(entry.person.displayName, entry.person, entry.book, sentence("${Activity.quoteVerb(entry.count)} ", entry.book.title), moves.doors) }
+            is FeedEntry.Trophy -> Earned(entry.earned, moves)
+            is FeedEntry.Quotes -> Entry({ Cover(entry.book, moves) }, entry.at) { Headline(entry.person.displayName, entry.person, entry.book, sentence("${Activity.quoteVerb(entry.count)} ", entry.book.title), moves.doors) }
             is FeedEntry.Cheered -> CheeredYou(entry.group, moves)
         }
     } }
@@ -124,11 +131,18 @@ private fun CameFor(lit: Boolean, line: @Composable () -> Unit) {
     }) { line() }
 }
 
-/** A line of the feed: the book's cover, what happened, and when. [under] has the rest of the width. */
+// The words beside a cover or a stamp lead there too, so TalkBack needn't hear it twice.
 @Composable
-private fun Entry(book: FriendBook?, moves: ReviewMoves, at: String, under: (@Composable () -> Unit)? = null, headline: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    // The words beside it lead there too, so TalkBack needn't hear it twice.
-    if (book != null) Box(Modifier.clearAndSetSemantics {}) { BookCover(book.title, book.author, book.coverUrl, Modifier.width(36.dp).clip(RoundedCornerShape(4.dp)).clickable { moves.doors.book(book.id) }, small = true) }
+private fun Cover(book: FriendBook, moves: ReviewMoves) =
+    Box(Modifier.clearAndSetSemantics {}) { BookCover(book.title, book.author, book.coverUrl, Modifier.width(36.dp).clip(RoundedCornerShape(4.dp)).clickable { moves.doors.book(book.id) }, small = true) }
+
+@Composable
+private fun Stamp(key: String, tone: StampTone, open: () -> Unit) = Box(Modifier.clearAndSetSemantics {}) { StampFace(key, tone, 36.dp, Modifier.clip(CircleShape).clickable(onClick = open)) }
+
+/** A line of the feed: a [picture] of what it's about, what happened, and when. [under] has the rest of the width. */
+@Composable
+private fun Entry(picture: (@Composable () -> Unit)?, at: String, under: (@Composable () -> Unit)? = null, headline: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    picture?.invoke()
     val time = @Composable { Text(Days.shortDay(Days.dayKey(at, ZoneId.systemDefault().id)), color = Theme.colors.inkMuted, style = Theme.footnote) }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Large words need the whole line.
@@ -147,11 +161,15 @@ private fun Entry(book: FriendBook?, moves: ReviewMoves, at: String, under: (@Co
 
 /** Who, which opens their page, and what they did, which opens the book. */
 @Composable
-internal fun Headline(name: String, person: Person, book: FriendBook, words: AnnotatedString, doors: PeopleDoors) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+internal fun Headline(name: String, person: Person, book: FriendBook, words: AnnotatedString, doors: PeopleDoors) = Headline(name, person, words, doors, "Open the book") { doors.book(book.id) }
+
+/** The same about anything else, which [open] leads to. */
+@Composable
+private fun Headline(name: String, person: Person, words: AnnotatedString, doors: PeopleDoors, label: String, open: () -> Unit) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Box(Modifier.reaching().clip(Soft).clickable(onClickLabel = "Open their page", role = Role.Button) { doors.person(person.username) }.widthIn(min = 48.dp).heightIn(min = 48.dp), contentAlignment = Alignment.BottomStart) {
         Text(name, Modifier.seen(), color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
     }
-    Told(words, "Open the book") { doors.book(book.id) }
+    Told(words, label, open)
 }
 
 private val Soft = RoundedCornerShape(8.dp)
@@ -173,7 +191,7 @@ internal fun sentence(verb: String, title: String, end: String = "", gain: Strin
 private fun Progress(entry: FeedEntry.Progress, moves: ReviewMoves) {
     val log = entry.log
     val done = log.percent >= 100
-    Entry(log.book, moves, log.at, {
+    Entry({ Cover(log.book, moves) }, log.at, {
         if (!done) ProgressLine(log.percent, Modifier.widthIn(max = 220.dp), height = 3.dp)
         CheerBar(Cheers.tally(log.cheers, moves.me), { cheer, give -> moves.cheer(Cheered.Log(log.id), cheer, give) })
     }) {
@@ -184,10 +202,19 @@ private fun Progress(entry: FeedEntry.Progress, moves: ReviewMoves) {
     }
 }
 
+/** "**Ana Reyes** earned **Bookworm, Level 3**", with its stamp. */
+@Composable
+private fun Earned(earned: EarnedTrophy, moves: ReviewMoves) {
+    val open = { moves.doors.trophy(earned.user, earned.key) }
+    Entry({ Stamp(earned.key, earned.tone, open) }, earned.at, {
+        CheerBar(Cheers.tally(earned.cheers, moves.me), { cheer, give -> moves.cheer(Cheered.Trophy(earned.id), cheer, give) })
+    }) { Headline(earned.user.displayName, earned.user, sentence("earned ", earned.title), moves.doors, "Open the trophy", open) }
+}
+
 @Composable
 private fun Review(card: ReviewCard, moves: ReviewMoves) {
     var shown by rememberSaveable { mutableStateOf(false) }
-    Entry(card.book, moves, card.at, { ReviewWords(card, moves, shown, { shown = true }, lines = 6) }) { ReviewHeadline(card, moves) }
+    Entry({ Cover(card.book, moves) }, card.at, { ReviewWords(card, moves, shown, { shown = true }, lines = 6) }) { ReviewHeadline(card, moves) }
 }
 
 /** "**Ana Reyes** finished **Emma** 🎉", with the stars under it. Your own says "You". */
@@ -199,14 +226,18 @@ internal fun ReviewHeadline(card: ReviewCard, moves: ReviewMoves) = Column(verti
 
 /** "**Ana and Leo** cheered your progress in Emma", with which cheers, and where you were. */
 @Composable
-private fun CheeredYou(group: Cheers.Group, moves: ReviewMoves) = Entry(group.latest.book, moves, group.latest.at) {
+private fun CheeredYou(group: Cheers.Group, moves: ReviewMoves) = Entry(
+    group.latest.trophy?.let { { Stamp(it.key, StampTone.Gold) { moves.doors.trophy(null, it.key) } } } ?: group.latest.book?.let { { Cover(it, moves) } }, group.latest.at,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val words = buildAnnotatedString {
             withStyle(SpanStyle(color = Theme.colors.ink, fontWeight = FontWeight.SemiBold)) { append(group.names) }
             append(" cheered ${group.latest.subject}")
         }
         val (copy, book) = group.latest.copy to group.latest.book
+        val trophy = group.latest.trophy
         when {
+            trophy != null -> Told(words, "Open your trophy") { moves.doors.trophy(null, trophy.key) }
             copy != null && book != null -> Told(words, "Open your review") { moves.doors.review(copy.id, false) }
             book != null -> Told(words, "Open the book") { moves.doors.book(book.id) }
             group.people.size == 1 -> Told(words, "Open their page") { moves.doors.person(group.people.single().username) }

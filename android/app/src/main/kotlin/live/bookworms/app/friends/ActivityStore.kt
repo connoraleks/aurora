@@ -19,6 +19,7 @@ import kotlinx.serialization.Serializable
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Cheered
+import live.bookworms.app.data.EarnedTrophy
 import live.bookworms.app.data.FriendLog
 import live.bookworms.app.data.QuoteSave
 import live.bookworms.app.data.ReadingNow
@@ -62,6 +63,11 @@ sealed interface FeedEntry {
 
     /** The quotes [person] saved from a book that day. */
     data class Quotes(val person: Person, val book: FriendBook, val count: Int, override val at: String, override val id: String) : FeedEntry
+
+    data class Trophy(val earned: EarnedTrophy) : FeedEntry {
+        override val id get() = "trophy-${earned.id}"
+        override val at get() = earned.at
+    }
 
     data class Cheered(val group: Cheers.Group) : FeedEntry {
         override val id get() = "$CHEERS${group.key}"
@@ -109,14 +115,15 @@ class ActivityStore(
 
     /** What's kept on the phone. A part is null until it was asked. */
     @Serializable
-    private data class Known(val days: List<Day>? = null, val reviews: List<ReviewCard>? = null, val quotes: List<Saves>? = null, val cheers: List<ReceivedCheer>? = null) {
-        val isWhole get() = days != null && reviews != null && quotes != null && cheers != null
+    private data class Known(val days: List<Day>? = null, val reviews: List<ReviewCard>? = null, val quotes: List<Saves>? = null, val cheers: List<ReceivedCheer>? = null, val trophies: List<EarnedTrophy>? = null) {
+        val isWhole get() = days != null && reviews != null && quotes != null && cheers != null && trophies != null
     }
 
     private var known: Known? = null
 
-    /** When its logs and its reviews were asked for, and those reviews that were asked for again since. Before any question for the copy. */
+    /** When its logs, trophies and reviews were asked for, and those reviews that were asked for again since. Before any question for the copy. */
     private var logsAt = 0L
+    private var trophiesAt = 0L
     private var reviewsAt = 0L
     private val asked = HashMap<String, Long>()
 
@@ -197,10 +204,12 @@ class ActivityStore(
             val at = Ticks.next()
             val reviews = part { backend.reviewFeed(ids) }
             val quotes = part { backend.quoteSaves(ids) }
+            val trophies = part { backend.trophyFeed(ids) }
             val got = part { backend.cheersReceived(HISTORY_DAYS, HISTORY) }
             val before = known ?: Known()
-            val fresh = Known(logs?.rows?.let(::days) ?: before.days, reviews.await() ?: before.reviews, quotes.await()?.let(::saves) ?: before.quotes, got.await() ?: before.cheers)
+            val fresh = Known(logs?.rows?.let(::days) ?: before.days, reviews.await() ?: before.reviews, quotes.await()?.let(::saves) ?: before.quotes, got.await() ?: before.cheers, trophies.await() ?: before.trophies)
             logs?.takeIf { it.rows != null }?.let { logsAt = it.at }
+            if (trophies.await() != null) trophiesAt = at
             if (reviews.await() != null) {
                 reviewsAt = at
                 asked.clear()
@@ -258,6 +267,7 @@ class ActivityStore(
             reviews?.filter { it.user.id in yours }?.map { it.without(blocked) },
             quotes?.filter { it.last.user.id in yours },
             cheers?.filter { it.from.id !in blocked },
+            trophies?.filter { it.user.id in yours }?.map { it.copy(cheers = it.cheers.without(blocked)) },
         )
     }
 
@@ -277,6 +287,7 @@ class ActivityStore(
         val entries = left.map { days[it] }.map { (log, gain) -> FeedEntry.Progress(people.getValue(log.userId), log.copy(cheers = laid.value.over(Cheered.Log(log.id), log.cheers, logsAt)), gain) } +
             cards.map(FeedEntry::Review) +
             shown.quotes.orEmpty().map { (last, count) -> FeedEntry.Quotes(last.user, last.book, count, last.at, "quotes-${last.id}") } +
+            shown.trophies.orEmpty().map { FeedEntry.Trophy(it.copy(cheers = laid.value.over(Cheered.Trophy(it.id), it.cheers, trophiesAt))) } +
             Cheers.group(shown.cheers.orEmpty()).map(FeedEntry::Cheered)
         drawn.value = Feed(entries.sortedByDescending { Days.instant(it.at) }, trouble, shown.isWhole)
     }

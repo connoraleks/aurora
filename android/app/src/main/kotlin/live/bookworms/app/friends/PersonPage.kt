@@ -77,10 +77,10 @@ import live.bookworms.rules.Shelved
 import live.bookworms.rules.StackRef
 import live.bookworms.rules.Words
 
-/** Where somebody's page leads. A stack without a name is what they're reading now, and numbers of nobody are your own. */
+/** Where somebody's page leads. A stack without a name is what they're reading now, and numbers and [trophies] of nobody are your own. */
 class PersonDoors(
     val book: (bookId: String) -> Unit, val stack: (StackRef?, among: BookKind?, Layout) -> Unit, val numbers: (NumbersReader?) -> Unit,
-    /** What they finished, "all" or in a year. */ val finished: (NumbersReader?, scope: String) -> Unit, val author: (name: String) -> Unit,
+    /** What they finished, "all" or in a year. */ val finished: (NumbersReader?, scope: String) -> Unit, val author: (name: String) -> Unit, val trophies: (NumbersReader?) -> Unit,
     val person: (username: String) -> Unit,
 )
 
@@ -193,7 +193,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                                 BigNumber.Opens.Books -> doors.finished(reader, "all")
                                 BigNumber.Opens.Year -> doors.finished(reader, "${reading?.year}")
                                 BigNumber.Opens.Reading -> doors.stack(null, null, Layout.List)
-                                BigNumber.Opens.Trophies -> {}
+                                BigNumber.Opens.Trophies -> doors.trophies(reader)
                             }
                         }) { if (mine != null) Customize { mine.change(null) } else NextSteps(who, stands, busy, steps) }
                     }

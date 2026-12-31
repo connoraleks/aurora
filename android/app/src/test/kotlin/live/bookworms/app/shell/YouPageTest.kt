@@ -120,6 +120,20 @@ class YouPageTest : OnPeople() {
         until { runCatching { page.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Cheerleader, ", substring = true)) }.isSuccess }
     }
 
+    @Test fun `their number leads to all of them, and a pin there shows on your page`() {
+        service.boards = mapOf(ME to listOf(trophy("critic", "social", "2026-12-19T10:00:00Z")))
+        show()
+        page.onNode(hasContentDescription("1 trophy")).performClick()
+        assertEquals(listOf(TrophiesKey()), opened())
+        appears("Your trophies")
+        page.onNode(hasClickAction() and hasText("Critic")).performSemanticsAction(SemanticsActions.OnClick)
+        until { has(hasText("Pin to front")) }
+        button("Pin to front").performClick()
+        until { !has(hasText("Pin to front")) }
+        page.onNode(hasClickAction() and hasText("Critic")).performSemanticsAction(SemanticsActions.OnClick)
+        until { has(hasText("Unpin")) }
+    }
+
     @Test fun `without an answer there's no panel of them`() {
         service.before = { if (it.startsWith("trophies")) throw lost }
         show()

@@ -12,6 +12,6 @@ import live.bookworms.app.library.Notes
 fun crowdOf(service: FakeBackend, notes: Notes, opened: MutableList<Any> = mutableListOf(), covers: Boolean = true): BookCrowd {
     val copies = copiesHere()
     val friends = FriendStore(service, copies, ME, notes)
-    val doors = PeopleDoors({ opened += "person $it" }, { opened += "book $it" }, { opened += "people $it" }, { id, shown -> opened += "review $id $shown" }, { opened += "guestbook $it" })
+    val doors = PeopleDoors({ opened += "person $it" }, { opened += "book $it" }, { opened += "people $it" }, { id, shown -> opened += "review $id $shown" }, { opened += "guestbook $it" }, { who, key -> opened += "trophy ${who?.id} $key" })
     return BookCrowd(ActivityStore(service, friends, copies, ME, notes), friends, doors, covers)
 }

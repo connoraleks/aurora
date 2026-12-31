@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -63,13 +64,14 @@ internal fun TrophySheet(one: Trophy, all: List<Trophy>, mine: TrophyMoves?, clo
 
 /**
  * One achievement set big (AchievementDetails on the iPhone): what it took and when, what the next level
- * takes, and of your own its pin and its keepsake. [pinned] comes after it was put in front or taken from there.
+ * takes, and of your own its pin and its keepsake. [named]: nothing over it says its name. [pinned] comes after it was put in front or taken from there.
  */
 @Composable
-internal fun TrophyDetails(one: Trophy, all: List<Trophy>, mine: TrophyMoves?, size: Dp = 120.dp, pinned: () -> Unit = {}) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
+internal fun TrophyDetails(one: Trophy, all: List<Trophy>, mine: TrophyMoves?, size: Dp = 120.dp, named: Boolean = false, pinned: () -> Unit = {}) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
     val saving = rememberSaving("trophy ${one.key}")
     if (mine != null) DisposableEffect(saving) { onDispose { saving.left(mine.say) } }
     StampFace(one.key, one.tone, size)
+    if (named) Text(one.name, Modifier.semantics { heading() }, textAlign = TextAlign.Center, style = Theme.display(26))
     Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         one.earnedText?.let { Text(it, textAlign = TextAlign.Center, style = Theme.callout) }
         one.earnedAt?.takeIf { one.earned }?.let { Small("Earned ${Days.text(Days.dayKey(it, ZoneId.systemDefault().id), "MMMM d, y")}") }

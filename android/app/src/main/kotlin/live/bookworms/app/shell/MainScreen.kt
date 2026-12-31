@@ -98,6 +98,7 @@ import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.AuthorPhotos
 import live.bookworms.app.friends.CustomizePage
 import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.friends.OwnPage
 import live.bookworms.app.friends.PageParts
 import live.bookworms.app.friends.PageStep
@@ -113,6 +114,8 @@ import live.bookworms.app.friends.ReviewModel
 import live.bookworms.app.friends.ReviewPage
 import live.bookworms.app.friends.TheirStackPage
 import live.bookworms.app.friends.Trophies
+import live.bookworms.app.friends.TrophiesModel
+import live.bookworms.app.friends.TrophiesPage
 import live.bookworms.app.friends.TrophyMoves
 import live.bookworms.app.friends.YourPage
 import live.bookworms.app.friends.rememberYours
@@ -207,6 +210,7 @@ import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.StackRef
 import live.bookworms.rules.ThemeChoices
 import live.bookworms.rules.WhoSees
+import live.bookworms.rules.Words
 
 /** From this wide the tabs stand at the side: an open foldable, a tablet, a phone on its side. */
 private val Wide = 600.dp
@@ -260,10 +264,11 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         // Your own page is a tab.
         person = { if (it == you.me.value?.username) places.select(Tab.You) else places.open(PersonKey(it)) },
         book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { copy, shown -> places.open(ReviewKey(copy, shown)) }, guestbook = { places.land(it, Panel.Guestbook) },
+        trophy = { of, key -> places.open(TrophiesKey(of?.takeIf { it.id != account.userId }?.let { NumbersReader(it.id, Words.firstName(it.displayName)) }, key)) },
     ) }
     fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
         book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
-        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, people.person,
+        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person,
     )
     val here = places.stack(places.tab).last()
     val username = you.me.collectAsStateWithLifecycle().value?.username
@@ -436,6 +441,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     GoalsKey -> GoalsPage(shelf, goals, { places.open(BookKey(it)) }) { places.back() }
                     is NumbersKey -> NumbersPage(remember { numbers.of(opened.reader) }, shelf, NumbersDoors(places::open, { places.open(BookKey(it)) }, places::tagged), opened.reader) { places.back() }
                     is NumbersBooksKey -> NumbersBooksPage(opened, remember { numbers.of(opened.reader) }, shelf, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
+                    is TrophiesKey -> TrophiesPage(viewModel { TrophiesModel(backend, opened.reader?.id ?: account.userId) }, opened.reader, opened.opensOn, trophyMoves.takeIf { opened.reader == null }) { places.back() }
                     is HistoryKey -> HistoryPage(viewModel { HistoryModel(backend, shelf, actions, opened.day) }, shelf, { places.open(BookKey(it)) }) { places.back() }
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, suggestions, opened.like) }, suggested) { places.back() }

@@ -1,8 +1,10 @@
 package live.bookworms.app.friends
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -10,12 +12,18 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import live.bookworms.app.data.EarnedTrophy
 import live.bookworms.app.data.Reply
 import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.social.SocialPage
 import live.bookworms.app.social.SocialPart
+import live.bookworms.rules.Cheer
+import live.bookworms.rules.CheeredTrophy
 import live.bookworms.rules.FriendBook
+import live.bookworms.rules.GivenCheer
+import live.bookworms.rules.ReceivedCheer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,6 +72,26 @@ class ActivityCardTest : OnPeople() {
         to("Leo cheered your progress").performClick()
         to("Ana cheered your review").performClick()
         assertEquals(listOf("book salt", "person ana_reads", "book emma", "review mine"), opened)
+    }
+
+    @Test fun `a trophy a friend earned leads to it, and can be cheered`() {
+        service.feats = listOf(EarnedTrophy(5, service.somebody("ana"), "bookworm", 3, 5, yearly = false, before(10)), EarnedTrophy(6, service.somebody("leo"), "goal_getter", 2026, 1, yearly = true, before(12), listOf(GivenCheer("clap", "ana"))))
+        show()
+        // The cheers under it reach up to its words, so not in the middle of what they reach.
+        for (words in listOf("earned Bookworm, Level 3", "earned Goal getter 2026")) to(words).performTouchInput { click(Offset(20f, 20f)) }
+        assertEquals(listOf("trophy ana bookworm", "trophy leo goal_getter"), opened)
+        cheers("Applause, 1").performClick()
+        appears("Applause, 2")
+        assertEquals(listOf("cheer trophy 6 clap true"), service.asked.filter { it.startsWith("cheer ") })
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `a trophy of yours they cheered leads to it`() {
+        val (ana, leo) = listOf("ana", "leo").map(service::somebody)
+        service.cheersGot = listOf(ReceivedCheer(leo, Cheer.Fire, before(3), trophy = CheeredTrophy(9, "doorstopper")), ReceivedCheer(ana, Cheer.Party, before(4), trophy = CheeredTrophy(9, "doorstopper")))
+        show()
+        to("Leo and Ana cheered your Doorstopper stamp").performClick()
+        assertEquals(listOf("trophy yours doorstopper"), opened)
     }
 
     @Test fun `a cheer says its kind, how many there are and whether it's yours`() {
