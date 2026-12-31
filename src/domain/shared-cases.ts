@@ -8,6 +8,7 @@ import { DEFAULT_THEME, parseTheme, type PageTheme } from "./profile-space";
 import { amountPercent, percentText, reachPercent, wholePercent } from "./progress";
 import { formatStars } from "./reviews";
 import { ACCOUNT_CASES } from "./shared-cases-account";
+import { ACHIEVEMENTS_CASES } from "./shared-cases-achievements";
 import { ACTIVITY_CASES } from "./shared-cases-activity";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { BOOK_CASES } from "./shared-cases-book";
@@ -304,6 +305,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
 
   "app-theme": ask("src/domain/app-theme.ts", THEMES, themeColors),
 
+  ...ACHIEVEMENTS_CASES,
   ...BOOK_CASES,
   ...BOOK_PEOPLE_CASES,
   ...FIND_CASES,

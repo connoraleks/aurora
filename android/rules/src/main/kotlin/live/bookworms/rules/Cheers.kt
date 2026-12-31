@@ -29,16 +29,21 @@ data class CheeredLog(val id: Long, val percent: Double, val book: FriendBook? =
 @Serializable
 data class CheeredCopy(val id: String, val part: ReviewPart = ReviewPart.Finish, val book: FriendBook? = null)
 
+/** An achievement of yours that was cheered. */
+@Serializable
+data class CheeredTrophy(val id: Long, val key: String)
+
 /** A cheer somebody gave you. */
 @Serializable
-data class ReceivedCheer(val from: Person, val cheer: Cheer, val at: String, val log: CheeredLog? = null, val copy: CheeredCopy? = null) {
+data class ReceivedCheer(val from: Person, val cheer: Cheer, val at: String, val log: CheeredLog? = null, val copy: CheeredCopy? = null, val trophy: CheeredTrophy? = null) {
     /** What it's about. The same thing has the same one. */
-    val key: String? get() = log?.let { "e:${it.id}" } ?: copy?.let { "r:${it.id}" }
+    val key: String? get() = log?.let { "e:${it.id}" } ?: trophy?.let { "a:${it.id}" } ?: copy?.let { "r:${it.id}" }
 
     val book: FriendBook? get() = log?.book ?: copy?.book
 
-    /** "your progress in Dune", "your review of Dune" */
+    /** "your progress in Dune", "your review of Dune", "your Doorstopper stamp" */
     val subject: String get() {
+        if (trophy != null) return "your ${Achievements.name(trophy.key)} stamp"
         val title = book?.title ?: return "your reading"
         if (log != null) return if (log.percent >= 100) "your finish of $title" else "your progress in $title"
         return "your ${copy?.part?.key} of $title"

@@ -1,0 +1,7 @@
+{"from": "src/domain/achievements.ts", "cases": [
+  {"in":"milestones","out":"Milestones"},
+  {"in":"range","out":"Range"},
+  {"in":"social","out":"Friends and clubs"},
+  {"in":"competition","out":"Competition"},
+  {"in":"hidden","out":"Surprises"}
+]}

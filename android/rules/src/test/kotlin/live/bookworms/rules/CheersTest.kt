@@ -17,7 +17,7 @@ class CheersTest {
     }
 
     @Serializable
-    private data class Given(val from: String?, val emoji: String, val at: String, val event: Long? = null, val copy: String? = null)
+    private data class Given(val from: String?, val emoji: String, val at: String, val event: Long? = null, val achievement: Long? = null, val copy: String? = null)
 
     @Serializable
     private data class Group(val key: String, val at: String, val people: List<String>, val emojis: List<String>)
@@ -25,7 +25,7 @@ class CheersTest {
     @Test fun `one line for each thing cheered`() = replay<List<Given>, List<Group>>("cheer-groups") { given ->
         // Rows without anybody, of another kind, or about nothing don't get as far as here.
         val cheers = given.mapNotNull {
-            ReceivedCheer(person(it.from ?: return@mapNotNull null), Cheer.of(it.emoji) ?: return@mapNotNull null, it.at, it.event?.let { id -> CheeredLog(id, 10.0) }, it.copy?.let { id -> CheeredCopy(id) }).takeIf { row -> row.key != null }
+            ReceivedCheer(person(it.from ?: return@mapNotNull null), Cheer.of(it.emoji) ?: return@mapNotNull null, it.at, it.event?.let { id -> CheeredLog(id, 10.0) }, it.copy?.let { id -> CheeredCopy(id) }, it.achievement?.let { id -> CheeredTrophy(id, "critic") }).takeIf { row -> row.key != null }
         }
         Cheers.group(cheers).map { Group(it.key, it.latest.at, it.people.map(Person::id), it.cheers.map(Cheer::key)) }
     }
@@ -42,6 +42,7 @@ class CheersTest {
         fun says(log: CheeredLog? = null, copy: CheeredCopy? = null) = ReceivedCheer(person("ana"), Cheer.Clap, "2026-12-30T10:00:00Z", log, copy).subject
         assertEquals("your progress in The Salt Road", says(CheeredLog(1, 99.9, salt)))
         assertEquals("your finish of The Salt Road", says(CheeredLog(1, 100.0, salt)))
+        assertEquals("your Doorstopper stamp", ReceivedCheer(person("ana"), Cheer.Clap, "2026-12-30T10:00:00Z", trophy = CheeredTrophy(1, "doorstopper")).subject)
         assertEquals("your reading", says(CheeredLog(1, 100.0)))
         assertEquals("your review of The Salt Road", says(copy = CheeredCopy("c", ReviewPart.Review, salt)))
         assertEquals("your rating of The Salt Road", says(copy = CheeredCopy("c", ReviewPart.Rating, salt)))

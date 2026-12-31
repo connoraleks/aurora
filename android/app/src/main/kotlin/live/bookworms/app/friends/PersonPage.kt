@@ -234,7 +234,7 @@ private fun ProfileSpace.behind(shelf: List<ShelfRow>): FavoriteBooks {
 }
 
 /** How much they've read, by their summary, and how many they have open. This year's books are always [yours] to open. */
-private fun TheirReading?.numbers(yours: Boolean): List<BigNumber> = this?.summary?.let { BigNumber.header(it.allTime, it.thisYear, books.count { row -> row.status == "reading" }, yours || bookcase.arranged.showDates) }.orEmpty()
+private fun TheirReading?.numbers(yours: Boolean): List<BigNumber> = this?.summary?.let { BigNumber.header(it.allTime, it.thisYear, books.count { row -> row.status == "reading" }, 0, yours || bookcase.arranged.showDates) }.orEmpty()
 
 @Composable
 private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {
