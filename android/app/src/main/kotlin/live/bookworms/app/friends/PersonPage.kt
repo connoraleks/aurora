@@ -1,14 +1,9 @@
 package live.bookworms.app.friends
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -18,11 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -33,12 +25,10 @@ import live.bookworms.app.book.ReportSheet
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.Someone
 import live.bookworms.app.data.TheirReading
-import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.Choice
 import live.bookworms.app.design.ChoiceMenu
 import live.bookworms.app.design.EmptyNote
-import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.LocalShelfLook
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
@@ -46,7 +36,6 @@ import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
 import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.SmallPill
-import live.bookworms.app.design.Theme
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberSaving
@@ -66,8 +55,13 @@ import live.bookworms.app.share.ReadingMatchSheet
 import live.bookworms.app.shell.GridPage
 import live.bookworms.rules.BigNumber
 import live.bookworms.rules.BookKind
+import live.bookworms.rules.FavoriteBooks
+import live.bookworms.rules.Favorites
+import live.bookworms.rules.Panel
 import live.bookworms.rules.Person
+import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.ShelfLook
+import live.bookworms.rules.Shelved
 import live.bookworms.rules.StackRef
 import live.bookworms.rules.Words
 
@@ -83,10 +77,11 @@ private enum class Asking { Unfriend, Block, Report, Match }
 /**
  * Somebody else's page (PersonView on the iPhone): who they are, where you stand, what they read
  * and their bookcase as they arranged it, and in the menu what's seldom done. A book there that's also
- * your [own] can be held for the menu of your copy. Once they're blocked there's no page, and [leave] closes all that's open of theirs.
+ * your [own] can be held for the menu of your copy. The page is in their colors, and what opens over it in yours.
+ * [covers]: swear words are covered. Once they're blocked there's no page, and [leave] closes all that's open of theirs.
  */
 @Composable
-fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, doors: PersonDoors, own: (ShelfRow) -> ShelfRow?, leave: (Person) -> Unit, back: () -> Unit) {
+fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (ShelfRow) -> ShelfRow?, leave: (Person) -> Unit, back: () -> Unit) {
     val known by model.page.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
     val palettes by model.palettes.collectAsStateWithLifecycle()
@@ -113,7 +108,8 @@ fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, do
     LaunchedEffect(spines, reading) { if (spines) model.findColors() }
     CompositionLocalProvider(LocalShelfLook provides (reading?.bookcase?.look ?: ShelfLook()), LocalTheirs provides remember(own) { Theirs(own) }) {
         val room = shelfRoom(palettes)
-        GridPage(
+        val books = remember(who?.space, reading?.books) { who?.space?.behind(reading?.books.orEmpty()) }
+        Worn(who?.space) { GridPage(
             back, null, again = { model.load(); store.load(force = true) }, end = if (who == null) null else ({ More(stands is Standing.Friend) { asking = it } }),
             frame = { grid, width, page ->
                 KeepsTheTop(grid, view, remember(room, width) { room(width) })
@@ -127,13 +123,13 @@ fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, do
                     val reader = NumbersReader(who.person.id, Words.firstName(who.person.displayName))
                     part("who") {
                         val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match })
-                        Header(who, stands, busy, steps, reading.numbers()) {
+                        PageHeader(who, books?.banner.orEmpty(), reading.numbers(), covers, model.clock(), {
                             when (it) {
                                 BigNumber.Opens.Books -> doors.finished(reader, "all")
                                 BigNumber.Opens.Year -> doors.finished(reader, "${reading?.year}")
                                 BigNumber.Opens.Reading -> doors.stack(null, null, Layout.List)
                             }
-                        }
+                        }) { NextSteps(who, stands, busy, steps) }
                     }
                     if (reading?.goal != null || reading?.summary != null || known.numbers != null) part("reading") { TheirReadingCard(reader.firstName, reading, known.numbers) { doors.numbers(reader) } }
                     theirBookcase(known, who, view, model, room(width), doors) { options = true }
@@ -142,7 +138,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, do
                 known.old != null -> part("failed") { EmptyNote(if (known.old == Old.Offline) "You're not connected. Connect to see this page." else "Couldn't load this page.") { SmallPill("Try again", model::again) } }
                 else -> part("waiting") { WhenSlow { Waiting("Loading their page") } }
             }
-        }
+        } }
     }
     view?.let { if (options) TheirOptions(it, model) { options = false } }
     if (who != null) when (asking) {
@@ -153,6 +149,12 @@ fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, do
         null -> {}
     }
     listOf(saving, sure).firstNotNullOfOrNull { made -> (made.answer as? Outcome.Failed)?.let { made to it } }?.let { (made, failed) -> Problem(failed.words) { made.told() } }
+}
+
+/** Which books stand behind their favorites and their name. A panel they hid adds none. */
+private fun ProfileSpace.behind(shelf: List<ShelfRow>): FavoriteBooks {
+    val shown = panels.visible
+    return FavoriteBooks.of(if (Panel.TopBooks in shown) topBooks else emptyList(), if (Panel.Favorites in shown) favorites else Favorites(), shelf.map { Shelved(it.shelfBook(), it.bookId, it.coverUrl) })
 }
 
 /** How much they've read, by their summary, and how many they have open. */
@@ -170,28 +172,6 @@ private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {
 }
 
 private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit)
-
-/** Their picture and name, what they say of themselves, and your next step with them. */
-@Composable
-private fun Header(who: Someone, stands: Standing?, busy: Boolean, steps: Steps, numbers: List<BigNumber>, open: (BigNumber.Opens) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), corner = 28.dp, padding = 18.dp) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val top = @Composable {
-            Avatar(who.person.avatarUrl, who.person.displayName, Modifier.size(84.dp))
-            Names(who.person)
-        }
-        if (Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { top() } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { top() }
-        who.bio?.let { Text(it, color = Theme.colors.inkMuted) }
-        if (who.clubs.isNotEmpty()) Text("You're both in ${Words.listed(who.clubs)}.", color = Theme.colors.inkMuted, style = Theme.callout)
-        if (numbers.isNotEmpty()) BigNumbers(numbers, open)
-        NextSteps(who, stands, busy, steps)
-    }
-}
-
-@Composable
-private fun Names(person: Person) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text(person.displayName, Modifier.semantics { heading() }, style = Theme.display(30))
-    Text("@${person.username}", color = Theme.colors.inkMuted, style = Theme.callout)
-}
 
 /** Nothing for a friend who keeps their library to themselves, and for somebody who takes no requests. */
 @Composable

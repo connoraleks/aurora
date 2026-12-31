@@ -1,28 +1,47 @@
 package live.bookworms.app.friends
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.Someone
 import live.bookworms.app.data.TheirBookcase
 import live.bookworms.app.data.TheirReading
+import live.bookworms.app.design.Theme
+import live.bookworms.app.design.dress
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Layout
 import live.bookworms.app.share.PictureFiles
 import live.bookworms.app.share.PictureStudio
+import live.bookworms.rules.Mode
+import live.bookworms.rules.PagePanels
+import live.bookworms.rules.PageStatus
+import live.bookworms.rules.PageTheme
+import live.bookworms.rules.Panel
+import live.bookworms.rules.ProfileSpace
+import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -39,7 +58,7 @@ class PersonPageTest : OnPeople() {
     private val ways = PersonDoors(
         book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = { opened += "numbers $it" }, finished = { reader, scope -> opened += "finished ${reader.id} $scope" },
     )
-    private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, studio, ways, { null }, { left++ }) { opened += "back" } }
+    private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, studio, ways, true, { null }, { left++ }) { opened += "back" } }
     private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer()) }
     private fun keeps(id: String, copy: PageCopy) = runBlocking { copies.write(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer(), copy) }
     private fun more(name: String) {
@@ -55,6 +74,57 @@ class PersonPageTest : OnPeople() {
         page.onNode(hasText("@ana_reads")).assertIsDisplayed()
         page.onNode(hasText("You're both in Tidewater and Night Owls.")).assertIsDisplayed()
         page.everyTargetIsBigEnough()
+    }
+
+    private fun space(change: (Someone) -> Someone) {
+        service.people = service.people.map { if (it.person.id == "ana") change(it) else it }
+    }
+
+    /** How words are drawn, by where the page has them first. */
+    private fun style(words: String): TextStyle {
+        val drawn = mutableListOf<TextLayoutResult>()
+        page.onAllNodes(hasText(words)).onFirst().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(drawn) }
+        return drawn.single().layoutInput.style
+    }
+
+    @Test fun `their page wears their theme, and what you ask of it yours`() {
+        service.anaShows()
+        space { it.copy(space = ProfileSpace(theme = PageTheme(accent = "rose", font = "mono"))) }
+        show("ana")
+        appears("Mostly sea stories.")
+        assertEquals(FontFamily.Monospace, style("Ana Reyes").fontFamily)
+        to("Filter and view").performClick()
+        appears("Show as")
+        assertEquals(Theme.serif, style("Filter and view").fontFamily)
+        assertEquals(dress(null, Mode.Night).card.ink, style("Filter and view").color)
+    }
+
+    @Test fun `their status is one stop, with its age, and its swear words covered`() {
+        space { it.copy(space = ProfileSpace(status = PageStatus("Ch. 32, do not fucking talk to me", before(60 * 30), pinned = false))) }
+        show("ana")
+        appears("Status: ")
+        page.onNode(hasContentDescription("Status: Ch. 32, do not f•••••• talk to me. Set yesterday")).assertIsDisplayed()
+        assertFalse(has(says("fucking")))
+    }
+
+    private fun left(what: SemanticsMatcher) = page.onNode(what).getUnclippedBoundsInRoot().left
+
+    /** With covers enough they run behind the top of the card, and the picture stands on them, over the name. */
+    @Test fun `five covers make a banner, and four don't`() {
+        val books = (1..5).map { SpaceBook("b$it", "Book $it", coverUrl = "https://covers.example/$it.jpg") }
+        space { it.copy(space = ProfileSpace(topBooks = books.take(4))) }
+        show("ana")
+        appears("@ana_reads")
+        val name = isHeading() and hasText("Ana Reyes")
+        assertTrue(left(name) > left(hasText("Mostly sea stories.")) + 70.dp)
+        space { it.copy(space = ProfileSpace(topBooks = books)) }
+        page.runOnIdle { models.getValue("ana_reads").again() }
+        until { left(name) == left(hasText("Mostly sea stories.")) }
+        assertFalse("They're only for looks.", has(says("Book 1")))
+        // Hidden, they aren't behind the name either.
+        space { it.copy(space = ProfileSpace(topBooks = books, panels = PagePanels(hidden = listOf(Panel.TopBooks)))) }
+        page.runOnIdle { models.getValue("ana_reads").again() }
+        until { left(name) > left(hasText("Mostly sea stories.")) + 70.dp }
     }
 
     @Test fun `somebody new can be asked, and the request taken back`() {

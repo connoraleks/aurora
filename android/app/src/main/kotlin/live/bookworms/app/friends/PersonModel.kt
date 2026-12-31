@@ -56,7 +56,7 @@ internal data class PageCopy(val who: Someone, val reading: TheirReading? = null
 /** Somebody's page, by their [username]. It opens with what this phone last saw of it. */
 class PersonModel(
     private val backend: Backend, private val store: FriendStore, private val copies: SavedCopies, private val userId: String, private val username: String,
-    private val zone: () -> ZoneId = ZoneId::systemDefault, private val aside: CoroutineContext = Dispatchers.Default, private val clock: () -> Instant = Instant::now,
+    private val zone: () -> ZoneId = ZoneId::systemDefault, private val aside: CoroutineContext = Dispatchers.Default, internal val clock: () -> Instant = Instant::now,
 ) : ViewModel() {
     private val now = MutableStateFlow(KnownPerson())
     val page: StateFlow<KnownPerson> = now.asStateFlow()

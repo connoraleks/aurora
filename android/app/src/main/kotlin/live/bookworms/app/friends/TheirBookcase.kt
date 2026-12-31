@@ -8,13 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.R
 import live.bookworms.app.data.Someone
@@ -55,7 +52,7 @@ import live.bookworms.rules.Words
 internal fun LazyGridScope.theirBookcase(known: KnownPerson, who: Someone, view: LibraryView?, model: PersonModel, room: ShelfRoom, doors: PersonDoors, options: () -> Unit) {
     val first = Words.firstName(who.person.displayName)
     val reading = known.reading
-    line("bookcase") { Text("${Words.possessive(first)} bookcase", Modifier.padding(top = 8.dp, bottom = 6.dp).semantics { heading() }, style = Theme.display(22)) }
+    line("bookcase") { PageTitle("${Words.possessive(first)} bookcase", Modifier.padding(top = 8.dp, bottom = 6.dp)) }
     when {
         !who.seesShelf -> line("not shared") { Said("${Words.possessive(who.person.displayName)} library isn't shared with you.") }
         reading == null && known.old != null -> line("failed") { EmptyNote(if (known.old == Old.Offline) "You're not connected. Connect to see their books." else "Couldn't load ${Words.possessive(first)} library.") { SmallPill("Try again", model::again) } }

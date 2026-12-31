@@ -389,7 +389,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is PersonKey -> PersonPage(viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, friends, studio, PersonDoors(
                         book = { places.open(BookKey(it)) }, stack = { stack, among, layout -> places.open(TheirStackKey(opened.username, stack, among, layout)) },
                         numbers = { places.open(NumbersKey(it)) }, finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) },
-                    ), rememberYours(shelf), leave = {
+                    ), covers, rememberYours(shelf), leave = {
                         places.leave(it)
                         numbers.forget(it.id)
                     }) { places.back() }

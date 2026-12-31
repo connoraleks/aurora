@@ -47,6 +47,10 @@ import live.bookworms.app.stats.NumbersDoors
 import live.bookworms.app.stats.NumbersModel
 import live.bookworms.app.stats.NumbersPage
 import live.bookworms.rules.GivenCheer
+import live.bookworms.rules.PageStatus
+import live.bookworms.rules.PageTheme
+import live.bookworms.rules.ProfileSpace
+import live.bookworms.rules.SpaceBook
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -63,7 +67,7 @@ class FriendPictures {
 
     private val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
 
-    private fun somebody(id: String) = PersonModel(service, store, copies, ME, "${id}_reads")
+    private fun somebody(id: String) = PersonModel(service, store, copies, ME, "${id}_reads") { NOON }
 
     @Test fun `the Friends page, in the app`() = picture("social-friends", until = hasText("Ines Duarte")) {
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Social) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
@@ -122,24 +126,36 @@ class FriendPictures {
 
     @Test fun `somebody who asked you`() {
         service.people = service.people.map { if (it.person.id == "ines") it.copy(bio = "Slow reader of long books. Mostly sea stories and anything with a map in the front.", clubs = listOf("Tidewater", "Night Owls")) else it }
-        picture("person-asks", until = hasText("Accept request")) { Roomy { PersonPage(somebody("ines"), store, studio, nowhere, { null }, {}) {} } }
+        picture("person-asks", until = hasText("Accept request")) { Roomy { PersonPage(somebody("ines"), store, studio, nowhere, true, { null }, {}) {} } }
     }
 
-    @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { Roomy { PersonPage(somebody("gone"), store, studio, nowhere, { null }, {}) {} } }
+    @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { Roomy { PersonPage(somebody("gone"), store, studio, nowhere, true, { null }, {}) {} } }
 
     /** Ana, who keeps her books by year on walnut, with a cat among them. */
     private fun ana() = service.anaShows { it.copy(bookcase = TheirBookcase(arrange = "year", shelf = "walnut", back = "wood", keepsakes = JsonArray(listOf(JsonPrimitive("cat"))))) }
 
     @Test fun `a friend who shows their library`() {
         ana()
-        picture("person", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, { null }, {}) {} } }
+        picture("person", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, true, { null }, {}) {} } }
+    }
+
+    /** In a theme of their own, with their books behind their name. */
+    @Test fun `a friend's page as they dressed it`() {
+        ana()
+        val books = listOf("The Salt Road", "Emma", "Persuasion", "Low Tide", "The Copper Orchard", "Night Boats").mapIndexed { i, title -> SpaceBook("b$i", title, listOf("Jane Austen"), "https://covers.example/$i.jpg") }
+        service.people = service.people.map {
+            if (it.person.id == "ana") it.copy(space = ProfileSpace(
+                status = PageStatus("Ch. 32, do not talk to me", before(60 * 30), pinned = false), theme = PageTheme(backdrop = "library", accent = "rose", font = "mono"), showsBooks = true, topBooks = books,
+            )) else it
+        }
+        picture("person-dressed", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, true, { null }, {}) {} } }
     }
 
     @Test fun `their bookcase`() {
         ana()
         picture("person-bookcase", until = hasText("Reads most in 2026"), then = {
             onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Want to read"))
-        }) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, { null }, {}) {} } }
+        }) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, true, { null }, {}) {} } }
     }
 
     @Test fun `your reading match with them`() {
@@ -158,5 +174,5 @@ class FriendPictures {
         picture("person-numbers", until = hasText("Ratings")) { Roomy { NumbersPage(NumbersModel(service).of(ana), ShelfModel(service, copies, ME), NumbersDoors({}, {}, {}), ana) {} } }
     }
 
-    @Test fun `a library that isn't shared`() = picture("person-hidden", until = hasText("Ana Reyes' library isn't shared with you.")) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, { null }, {}) {} } }
+    @Test fun `a library that isn't shared`() = picture("person-hidden", until = hasText("Ana Reyes' library isn't shared with you.")) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, true, { null }, {}) {} } }
 }
