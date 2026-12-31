@@ -1,7 +1,8 @@
-// Makes nine readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes twelve readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
-// stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, and one has no books yet. Prints what the tests are told, as Gradle properties.
+// stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, one has no books yet,
+// one asks another to be friends, and one is a stranger to both. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -120,6 +121,14 @@ const settling = await signUp("Settling Reader");
 
 const finding = await signUp("Finding Reader");
 
+// The names FriendsPathTest looks for: nobody else's has a word of them.
+const asking = await signUp("Odile Harrow");
+const asked = await signUp("Bram Castellan");
+const stranger = await signUp("Perpetua Lind");
+await addCopies(stranger.id, await addBooks(stranger.id, [{ title: "The Quiet Ferry", authors: ["Anselm Roe"], page_count: 260 }]), {
+  "The Quiet Ferry": { status: "reading", format: "physical", total_pages: 260, progress_percent: 30, started_on: "2026-12-05" },
+});
+
 const args = {
   key: publishable, email: back.email, password: back.password, userId: back.id,
   bookedEmail: booked.email, bookedPassword: booked.password, bookedUserId: booked.id,
@@ -130,5 +139,7 @@ const args = {
   aimingEmail: aiming.email, aimingPassword: aiming.password, aimingUserId: aiming.id,
   settlingEmail: settling.email, settlingPassword: settling.password, settlingUserId: settling.id,
   findingEmail: finding.email, findingPassword: finding.password, findingUserId: finding.id,
+  askingEmail: asking.email, askingPassword: asking.password, askingUserId: asking.id,
+  askedEmail: asked.email, askedPassword: asked.password, askedUserId: asked.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

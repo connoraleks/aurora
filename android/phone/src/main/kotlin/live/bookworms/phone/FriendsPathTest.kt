@@ -1,0 +1,73 @@
+package live.bookworms.phone
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** One asks, the other accepts and later blocks them, and a stranger's page keeps what's theirs. */
+@RunWith(AndroidJUnit4::class)
+class FriendsPathTest : PhoneTest() {
+    private val asker = reader("asking")
+    private val asked = reader("asked")
+
+    @Test fun twoReadersBecomeFriendsAndOneBlocksTheOther() {
+        ask()
+        signIn(asked)
+        phone.tap("Social")
+        phone.tap(By.desc("Accept $ASKER"))
+        phone.until("they aren't friends") { friendships(asked).let { it.length() == 1 && it.getJSONObject(0).getString("status") == "accepted" } }
+
+        // Friends stand in the row of faces, and lead to their page.
+        phone.tap(face(ASKER))
+        phone.reaches(By.text(ASKER))
+        phone.doesNotSee(phone.button("Add friend"))
+        phone.tap(By.desc("More"))
+        phone.tap("Block")
+        phone.sees("Block $ASKER?")
+        phone.tap(By.clickable(true).hasDescendant(By.text("Block")).hasAncestor(By.hasDescendant(By.text("Cancel"))))
+        phone.until("the friendship didn't end") { friendships(asked).length() == 0 }
+        // The page closes, and the row has only its last place left.
+        phone.sees(By.desc("Add a friend"))
+        phone.doesNotSee(face(ASKER))
+        assertTrue("Somebody blocked can still ask", runCatching { ask() }.isFailure)
+        signOut()
+
+        // Who was blocked isn't told, and can't find them.
+        signIn(asker)
+        phone.tap("Social")
+        phone.tap(By.desc("Add a friend"))
+        phone.fill(FIND, ASKED)
+        phone.sees("Nobody by that name yet")
+        phone.tap(By.desc("Clear the search"))
+
+        // A stranger's page has their name, and nothing they read.
+        phone.fill(FIND, "Perpetua")
+        phone.closeKeyboard()
+        phone.tap(STRANGER)
+        phone.reaches(phone.button("Add friend"))
+        phone.doesNotSee(By.textContains(THEIR_BOOK))
+        phone.doesNotSee(By.descContains(THEIR_BOOK))
+    }
+
+    /** From outside, with their own sign-in. */
+    private fun ask() = asks("POST", "rest/v1/friendships", JSONObject(mapOf("addressee_id" to asked.id)), asker)
+
+    private fun friendships(reader: Reader) = JSONArray(asks("GET", "rest/v1/friendships?select=status", reader = reader))
+
+    /** In the row of faces, whatever it says of them after their name. */
+    private fun face(name: String): BySelector = By.descStartsWith(name).clickable(true)
+
+    private companion object {
+        /** As reader.mjs named them. */
+        const val ASKER = "Odile Harrow"
+        const val ASKED = "Bram Castellan"
+        const val STRANGER = "Perpetua Lind"
+        const val THEIR_BOOK = "The Quiet Ferry"
+        const val FIND = "Search friends or find people"
+    }
+}

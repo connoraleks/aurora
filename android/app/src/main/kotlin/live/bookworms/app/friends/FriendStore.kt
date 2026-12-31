@@ -130,6 +130,7 @@ class FriendStore(
     /** One question at a time, so an older answer never comes in after a newer one. */
     private val turn = Mutex()
     private var loadedAt: Instant? = null
+    private var heard: Instant? = null
     private var asking: Job? = null
     private var writing: Job? = null
 
@@ -194,6 +195,18 @@ class FriendStore(
         return when {
             blocked.any { it.id == personId } -> Standing.Blocked
             else -> pairs.friends.of()?.let(Standing::Friend) ?: pairs.incoming.of()?.let(Standing::AsksYou) ?: pairs.outgoing.of()?.let { Standing.Asked(it.ifEmpty { null }) } ?: Standing.None
+        }
+    }
+
+    /** You're in the app, for those who may see when you were last around. Not again for a while. */
+    suspend fun here() {
+        val at = now()
+        if (heard?.let { Duration.between(it, at) < HERE } == true) return
+        heard = at
+        try {
+            backend.active()
+        } catch (_: BackendError) {
+            heard = null
         }
     }
 
@@ -311,6 +324,8 @@ class FriendStore(
 
         /** As on the iPhone and the website (src/domain/freshness.ts). */
         private val GAP: Duration = Duration.ofSeconds(10)
+
+        private val HERE: Duration = Duration.ofMinutes(5)
 
         /** The database's own rules say no. */
         private const val REFUSED = "42501"

@@ -263,6 +263,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             launch { finish.load() }
             launch { news.look() }
             launch { newer.look() }
+            launch { friends.here() }
             if (back) launch { themes.refresh(account.userId) }
             back = true
             settings.load()

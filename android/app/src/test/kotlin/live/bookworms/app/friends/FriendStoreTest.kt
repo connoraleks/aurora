@@ -281,4 +281,20 @@ class FriendStoreTest {
         assertEquals(BookActions.DIDNT_SAVE, notes.now.value?.text)
         assertEquals(Standing.Friend("f-ana"), store.standing("ana"))
     }
+
+    @Test fun `you say you're here once in five minutes, and again when it wasn't heard`() = runBlocking {
+        fun said() = service.asked.count { it == "active" }
+        val store = store()
+        service.before = { if (it == "active") throw lost }
+        store.here()
+        service.before = {}
+        store.here()
+        assertEquals(2, said())
+        clock = NOON.plusSeconds(299)
+        store.here()
+        assertEquals(2, said())
+        clock = NOON.plusSeconds(300)
+        store.here()
+        assertEquals(3, said())
+    }
 }

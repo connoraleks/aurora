@@ -186,8 +186,8 @@ export const APP_FEATURES: readonly AppFeature[] = [
   ]),
 
   ...area("Friends", "people", [
-    { id: "find-friends", name: "Find people, and send, accept or decline friend requests", screens: ["Friends", "People"] },
-    { id: "invite-friend", name: "Invite a friend with a link" },
+    { id: "find-friends", name: "Find people, and send, accept or decline friend requests", screens: ["Friends", "People"], android: true },
+    { id: "invite-friend", name: "Invite a friend with a link", android: true },
     { id: "friend-feed", name: "See what friends are reading, and cheer it" },
     { id: "review-replies", name: "Read a friend's review when they finish a book, cheer it and reply", screens: ["Review"] },
     { id: "share-shelves", name: "Share a shelf of yours, and cheer, answer, copy or suggest a book for a friend's", screens: ["Shelf"] },
@@ -202,8 +202,8 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "duels", name: "Challenge a friend to a reading duel" },
     { id: "lending-shelf", name: "Borrow a paper book from a friend, or join its waitlist", screens: ["Lending shelf"] },
     { id: "lend-a-copy", name: "Lend your own copy, and ask for it back" },
-    { id: "block-report", name: "Block, unblock or report someone" },
-    { id: "unfriend", name: "Unfriend someone" },
+    { id: "block-report", name: "Block, unblock or report someone", android: true },
+    { id: "unfriend", name: "Unfriend someone", android: true },
   ]),
 
   ...area("Clubs", "people", [
