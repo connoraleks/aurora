@@ -303,7 +303,7 @@ private fun Cards(
     val people: (@Composable () -> Unit)? = if (state.reviews.isEmpty() && run == null) null else ({
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (state.reviews.isNotEmpty()) ReaderReviews(state.reviews, { report(it.user.id) })
-            if (run != null) ComicCard(run, state.book?.seriesPosition, state.today, adding)
+            if (run != null) ComicCard(run, state.book?.seriesPosition, adding)
         }
     })
     val gap = Arrangement.spacedBy(16.dp)

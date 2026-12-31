@@ -135,10 +135,8 @@ class BookPagePictures {
         have("reading", 0.0, "Tidebreakers (2019) #12") { it.copy(book = it.book.copy(comicKind = Comics.ISSUE)) }
         service.book = service.book!!.copy(comicKind = Comics.ISSUE, metronSeriesId = "33", seriesName = "Tidebreakers (2019)", seriesPosition = 12.0)
         draw("book-run", "Catch up on the run") {
-            // Clear of the tabs before the tap.
+            // "On a date" stays off: its day is the phone's own, so it would be another picture every day.
             onNode(hasText("More")).performScrollTo()
-            onNode(hasText("On a date")).performClick()
-            onNode(hasText("Mark read")).performScrollTo()
         }
     }
 

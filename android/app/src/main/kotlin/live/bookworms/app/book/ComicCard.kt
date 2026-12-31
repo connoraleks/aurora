@@ -6,12 +6,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 import kotlin.math.ceil
 import kotlinx.coroutines.launch
 import live.bookworms.app.design.FormPart
@@ -27,11 +29,11 @@ import live.bookworms.rules.ComicSeries
 
 /** Catching up on a run from one of its issues: every earlier one read at once (ComicPanel on the iPhone). */
 @Composable
-internal fun ComicCard(run: ComicSeries, position: Double?, today: String, adding: Adding) = TitledCard("Catch up on the run") {
+internal fun ComicCard(run: ComicSeries, position: Double?, adding: Adding) = TitledCard("Catch up on the run") {
+    val today = remember { LocalDate.now().toString() }
     val through = rememberTextFieldState(position?.takeIf { it > 1 }?.let { "${ceil(it).toInt() - 1}" }.orEmpty())
     var dated by rememberSaveable { mutableStateOf(false) }
-    var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    val day = picked ?: today
+    var day by rememberSaveable { mutableStateOf(today) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var wrong by rememberSaveable { mutableStateOf<String?>(null) }
     val busy = run.key in adding.busy.collectAsStateWithLifecycle().value
@@ -51,5 +53,5 @@ internal fun ComicCard(run: ComicSeries, position: Double?, today: String, addin
             scope.launch { (adding.addSeries(run, "finished", last, day.takeIf { dated }) as? Outcome.Failed)?.let { wrong = it.words } }
         }, kind = PillKind.Secondary, enabled = last != null && !busy, working = busy)
     }
-    if (picking) PickDay(day, today, { picking = false }) { picked = it }
+    if (picking) PickDay(day, today, { picking = false }) { day = it }
 }
