@@ -66,14 +66,18 @@ internal class Notices(val libraries: List<Notice>, val fonts: List<Notice>, pri
     fun text(notice: Notice) = notice.texts.joinToString("\n\n") { texts[it] }
 
     companion object {
-        fun of(context: Context): Notices = context.assets.open("acknowledgements.json").use { Json.decodeFromString(it.readBytes().decodeToString()) }
+        /** Once read, so that the list stands at once when you come back to it, and where you left it. */
+        @Volatile var kept: Notices? = null
+            private set
+
+        fun of(context: Context): Notices = kept ?: context.assets.open("acknowledgements.json").use { Json.decodeFromString<Notices>(it.readBytes().decodeToString()) }.also { kept = it }
     }
 }
 
 @Composable
 private fun notices(): Notices? {
     val app = LocalContext.current.applicationContext
-    val read by produceState<Notices?>(null) { value = withContext(Dispatchers.IO) { Notices.of(app) } }
+    val read by produceState(Notices.kept) { if (value == null) value = withContext(Dispatchers.IO) { Notices.of(app) } }
     return read
 }
 
