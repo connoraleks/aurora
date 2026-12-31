@@ -30,6 +30,7 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.outlasting
+import live.bookworms.app.library.twice
 import live.bookworms.app.library.unlessOffline
 import live.bookworms.rules.Activity
 import live.bookworms.rules.Cheer
@@ -328,14 +329,6 @@ class ActivityStore(
             if (wrong != null) notes.show(NOT_SENT.unlessOffline(wrong))
             return
         }
-    }
-
-    /** What's the same done twice is done once more when nobody knows whether it was done. */
-    private suspend fun twice(work: suspend () -> Unit) = try {
-        work()
-    } catch (e: BackendError) {
-        if (!e.isUnsure) throw e
-        work()
     }
 
     /** The line of the feed about the newest cheer you got. One that Home has and the feed doesn't yet is asked for first. */

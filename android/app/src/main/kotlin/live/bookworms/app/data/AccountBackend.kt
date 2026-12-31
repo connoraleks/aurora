@@ -52,6 +52,10 @@ data class AccountSettings(
 /** A note to the people who make the app. */
 data class Feedback(val words: String, val screen: String, val version: String, val device: String)
 
+/** What decides if Home asks you to bring somebody: whether you logged any reading yet, and put that card away, on any device. */
+@Serializable
+data class Invitation(@SerialName("has_logged") val hasLogged: Boolean, val done: Boolean)
+
 /** Everything Settings asks and saves, by the rules of [BookBackend]. */
 interface AccountBackend {
     suspend fun profile(): Profile
@@ -72,6 +76,11 @@ interface AccountBackend {
 
     /** Apple keeps a list of the apps you signed in to, and only you can take one off it. */
     suspend fun joinedWithApple(): Boolean
+
+    suspend fun invitation(): Invitation
+
+    /** Puts Home's card for it away, for good. */
+    suspend fun closeInvitation()
 
     /** How many reports wait, or null for everyone who doesn't run Book Worms. */
     suspend fun openReports(): Int?

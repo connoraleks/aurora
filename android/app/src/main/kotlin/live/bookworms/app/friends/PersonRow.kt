@@ -64,8 +64,11 @@ internal class PeopleMoves(val store: FriendStore, val doors: PeopleDoors, priva
     fun unblock(person: Person) = run { store.unblock(person) }
 
     /** Your own link, for somebody who isn't here yet. */
-    fun invite(username: String) = share("Add me on Book Worms\n${WebLinks.person(username)}")
+    fun invite(username: String) = share(invitation(username))
 }
+
+/** What somebody who isn't here yet gets from you. */
+internal fun invitation(username: String) = "Add me on Book Worms\n${WebLinks.person(username)}"
 
 /** Gives a page what it can do with people, and shows over it why something didn't work. */
 @Composable

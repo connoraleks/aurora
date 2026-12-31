@@ -624,6 +624,15 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun sendFeedback(feedback: Feedback) = changing("sendFeedback") { this.feedback += feedback }
 
+    var invitation = Invitation(hasLogged = false, done = false)
+
+    override suspend fun invitation(): Invitation {
+        ask("invitation")
+        return invitation.also { after("invitation") }
+    }
+
+    override suspend fun closeInvitation() = changing("closeInvitation") { invitation = invitation.copy(done = true) }
+
     override suspend fun joinedWithApple(): Boolean {
         ask("joinedWithApple")
         return withApple

@@ -8,6 +8,7 @@ import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.storage.storage
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -68,6 +69,19 @@ internal class SupabaseAccount(private val door: SupabaseDoor, private val websi
             put("device", feedback.device)
         }
         client.from("feedback").insert(row)
+        Unit
+    }
+
+    override suspend fun invitation(): Invitation = door.signedIn {
+        json.decodeFromJsonElement<Invitation>(door.rows(door.call("invite_prompt_state")).first())
+    }
+
+    override suspend fun closeInvitation() = door.signedIn { me ->
+        val row = buildJsonObject {
+            put("user_id", me)
+            put("invite_prompt_done_at", Instant.now().toString())
+        }
+        client.from("signup_answers").upsert(row) { onConflict = "user_id" }
         Unit
     }
 

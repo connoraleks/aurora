@@ -267,7 +267,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val vote = viewModel(account) { PickVoteModel(backend, actions.notes) }
     val numbers = viewModel(account) { NumbersModel(backend) }
     val nextRead = viewModel(account) { NextReadModel(backend, parts) }
-    val gettingStarted = viewModel(account) { GettingStarted(copies, account.userId) }
+    val gettingStarted = viewModel(account) { GettingStarted(backend, friends, copies, account.userId, actions.notes) }
     val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }
     val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
     val filler = viewModel(account, "add books") { SearchModel(backend, copies, account.userId) }
