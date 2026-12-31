@@ -276,7 +276,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val look by looks.look.collectAsStateWithLifecycle()
     LaunchedEffect(shelf, looks) { shelf.loads.collect { if (it > 0) looks.load() } }
     val your = viewModel(account) { YourPage(backend, actions.notes) }
-    val parts = remember(account) { PageParts(your, dress, looks, shelf, mine, actions.notes, instant) }
+    val favorites = viewModel(account, "favorites") { SearchModel(backend, copies, account.userId) }
+    val parts = remember(account) { PageParts(your, dress, looks, shelf, mine, favorites, backend::addToCatalog, actions.notes, instant) }
     // The app can glow with the first of your Top 8.
     LaunchedEffect(your) { your.page.mapNotNull { it?.top }.distinctUntilChanged().drop(1).collect { themes.refresh(account.userId) } }
     val home = viewModel(account) { HomeCards(backend, copies, account.userId, actions.notes) }

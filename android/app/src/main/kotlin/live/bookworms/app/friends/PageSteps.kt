@@ -35,7 +35,9 @@ internal fun PageSteps(step: PageStep, parts: PageParts, close: () -> Unit) = wh
     PageStep.Look -> BookcaseLook(parts.looks, parts.notes, close)
     PageStep.Questions -> QuestionsStep(parts, close)
     PageStep.Arrange -> ArrangeStep(parts, close)
-    PageStep.Top, PageStep.Favorites, PageStep.Featured -> Unit
+    PageStep.Top -> TopStep(parts, close)
+    PageStep.Favorites -> FavoritesStep(parts, close)
+    PageStep.Featured -> FeaturedStep(parts, close)
 }
 
 /** [on] with what this step holds of [draft], and nothing else of it. */
@@ -63,9 +65,14 @@ internal class Changing(private val draft: () -> MyPage, /** What your account h
     }
 }
 
-/** The sheet of one step. It's there to change once your page is loaded, and its own part of it is saved by itself. */
+/**
+ * The sheet of one step. It's there to change once your page is loaded, and its own part of it is saved by
+ * itself. [finish] puts in what's still in a field. While something [waits] to be put in, nothing is saved.
+ */
 @Composable
-internal fun StepSheet(step: PageStep, your: YourPage, notes: Notes, close: () -> Unit, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.(Changing) -> Unit) {
+internal fun StepSheet(
+    step: PageStep, your: YourPage, notes: Notes, close: () -> Unit, scroll: ScrollState = rememberScrollState(), waits: Boolean = false, finish: (MyPage) -> MyPage = { it }, content: @Composable ColumnScope.(Changing) -> Unit,
+) {
     CountSheet(Screen.CustomizePage)
     val known by your.page.collectAsStateWithLifecycle()
     val saving = rememberSaving("page ${step.name}")
@@ -82,9 +89,9 @@ internal fun StepSheet(step: PageStep, your: YourPage, notes: Notes, close: () -
     }
     val here = draft
     val saved = known ?: here?.had
-    val unsaved = here != null && saved != null && step.taking(here.now, saved).tidied() != saved.tidied()
+    val unsaved = here != null && saved != null && step.taking(finish(here.now), saved).tidied() != saved.tidied()
     fun save() {
-        if (here != null) saving.run { your.save { step.taking(here.now, it) } }
+        if (here != null && !waits) saving.run { finish(here.now).let { mine -> your.save { step.taking(mine, it) } } }
     }
     AppSheet(
         step.title,
@@ -92,7 +99,7 @@ internal fun StepSheet(step: PageStep, your: YourPage, notes: Notes, close: () -
             saving.left(notes::show)
             close()
         },
-        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, enabled = here != null, run = ::save), save = ::save, scroll = scroll,
+        unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, enabled = here != null && !waits, run = ::save), save = ::save, scroll = scroll,
     ) {
         if (here == null || saved == null) {
             if (failed) NoPage { tries++ } else WhenSlow { Waiting("Loading your page") }

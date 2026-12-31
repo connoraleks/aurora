@@ -118,4 +118,14 @@ object FavoriteGenres {
         .distinctBy { it.lowercase(Locale.ROOT) }
         .take(MOST)
         .map { it.take(1).uppercase(Locale.ROOT) + it.drop(1) }
+
+    /** [all] with this one, or without it when it's there. */
+    fun picking(all: List<String>, genre: String): List<String> = all.filterNot { it.equals(genre, ignoreCase = true) }.let { if (it.size < all.size) it else of(all + genre) }
+
+    /** [all] with one of your own words. Null when it can't be added: it's nothing, or there's no room. */
+    fun adding(all: List<String>, typed: String): List<String>? {
+        val genre = of(listOf(typed)).firstOrNull() ?: return null
+        if (all.any { it.equals(genre, ignoreCase = true) }) return all
+        return if (all.size >= MOST) null else of(all + genre)
+    }
 }

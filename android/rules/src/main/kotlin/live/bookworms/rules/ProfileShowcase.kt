@@ -106,12 +106,12 @@ object ProfileShowcase {
     /** One line to each question, and none without words. */
     fun cleanAnswers(answers: List<PromptAnswer>): List<PromptAnswer> = answers.map { it.copy(answer = Words.oneLine(it.answer).take(LONGEST_ANSWER).trim()) }.filter { it.answer.isNotEmpty() }.distinctBy(PromptAnswer::prompt).take(MOST_ANSWERS)
 
-    fun excerpt(review: String): Excerpt {
+    fun excerpt(review: String, most: Int = EXCERPT): Excerpt {
         val text = review.trim()
-        if (text.length <= EXCERPT) return Excerpt(text, false)
-        val head = text.take(EXCERPT)
+        if (text.length <= most) return Excerpt(text, false)
+        val head = text.take(most)
         val space = head.lastIndexOf(' ')
-        return Excerpt("${(if (space > EXCERPT * 0.6) head.take(space) else head).trimEnd()}…", true)
+        return Excerpt("${(if (space > most * 0.6) head.take(space) else head).trimEnd()}…", true)
     }
 
     fun answers(stored: JsonElement?): List<PromptAnswer> = cleanAnswers(

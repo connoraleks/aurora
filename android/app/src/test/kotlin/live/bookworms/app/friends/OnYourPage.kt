@@ -11,7 +11,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +21,7 @@ import live.bookworms.app.design.AppThemeStore
 import live.bookworms.app.library.MyShelves
 import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.search.SearchModel
 import live.bookworms.app.theme.ThemeModel
 
 /** Customize your page, with its steps opening over it. */
@@ -28,7 +29,7 @@ abstract class OnYourPage : OnPeople() {
     protected val shelf by lazy { ShelfModel(service, copies, ME) }
     private val mine by lazy { MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes) }
     protected val your by lazy { YourPage(service, notes) { time } }
-    protected val parts by lazy { PageParts(your, ThemeModel(service, AppThemeStore(service, copies), ME, notes), ShelfLooks(service, copies, ME, notes), shelf, mine, notes) { time } }
+    protected val parts by lazy { PageParts(your, ThemeModel(service, AppThemeStore(service, copies), ME, notes), ShelfLooks(service, copies, ME, notes), shelf, mine, SearchModel(service, copies, ME), service::addToCatalog, notes) { time } }
 
     /** The step that's open. */
     protected var step by mutableStateOf<PageStep?>(null)
@@ -61,7 +62,7 @@ abstract class OnYourPage : OnPeople() {
     protected fun field(name: String) = page.onNode(hasSetTextAction() and hasText(name))
     protected fun write(name: String, words: String) = field(name).performTextReplacement(words)
     protected fun toggle(name: String) = page.onNode(isToggleable() and says(name))
-    protected fun tap(name: String) = button(name).performScrollTo().performClick()
+    protected fun tap(name: String) = button(name).performSemanticsAction(SemanticsActions.OnClick)
 
     /** The rows that can be moved, top to bottom. */
     protected fun moves() = page.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)).fetchSemanticsNodes().sortedBy { it.boundsInRoot.top }

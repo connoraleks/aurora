@@ -33,9 +33,11 @@ import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.library.words
+import live.bookworms.app.search.SearchModel
 import live.bookworms.app.shell.SubPage
 import live.bookworms.app.theme.ThemeModel
 import live.bookworms.rules.Days
+import live.bookworms.rules.FoundBook
 import live.bookworms.rules.StatusLine
 import live.bookworms.rules.ThemeChoices
 import live.bookworms.rules.TopBooks
@@ -46,7 +48,14 @@ enum class PageStep(val title: String) {
 }
 
 /** Whose they are: all that's yours and can stand on your page. */
-class PageParts(val your: YourPage, val dress: ThemeModel, val looks: ShelfLooks, val shelf: ShelfModel, val mine: MyShelves, val notes: Notes, val now: () -> Instant)
+class PageParts(
+    val your: YourPage, val dress: ThemeModel, val looks: ShelfLooks, val shelf: ShelfModel, val mine: MyShelves,
+    /** Finds a favorite. Its own, so Search doesn't bring up what was looked for here. */
+    val finder: SearchModel,
+    /** The id of a book that was found, which Book Worms has from then on. */
+    val catalog: suspend (FoundBook) -> String,
+    val notes: Notes, val now: () -> Instant,
+)
 
 /** Everything on your page in one list, each with what's chosen now (CustomizePageSheet on the iPhone). A step opens as a sheet, and is saved there. */
 @Composable

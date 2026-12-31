@@ -2,6 +2,7 @@ package live.bookworms.rules
 
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AccountChoicesTest {
@@ -37,6 +38,19 @@ class AccountChoicesTest {
 
     @Serializable
     data class Suggested(val genres: List<String>, val most: Int)
+
+    @Test fun `a genre is picked and taken off by one tap, and your own words join them while there's room`() {
+        val two = listOf("Horror", "Cozy crime")
+        assertEquals(listOf("Horror", "Cozy crime", "Poetry"), FavoriteGenres.picking(two, "poetry"))
+        assertEquals(listOf("Horror"), FavoriteGenres.picking(two, "COZY crime"))
+        assertEquals(two + "Westerns", FavoriteGenres.adding(two, " westerns "))
+        assertEquals(two, FavoriteGenres.adding(two, "horror"))
+        assertNull(FavoriteGenres.adding(two, "  "))
+        val full = List(FavoriteGenres.MOST) { "Genre $it" }
+        assertNull(FavoriteGenres.adding(full, "One more"))
+        assertEquals(full, FavoriteGenres.adding(full, "genre 3"))
+        assertEquals(full, FavoriteGenres.picking(full, "One more"))
+    }
 
     @Test fun `the genres it suggests`() = replay<String, Suggested>("suggested-genres") { Suggested(FavoriteGenres.SUGGESTED, FavoriteGenres.MOST) }
 

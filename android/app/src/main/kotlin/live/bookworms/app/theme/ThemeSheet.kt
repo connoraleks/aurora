@@ -87,7 +87,6 @@ import live.bookworms.rules.PageTheme
 import live.bookworms.rules.Screen
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ThemeChoices
-import live.bookworms.rules.Words
 
 /** What you're trying on. Colors of your own stay for when you come back to them from a ready-made theme. */
 @Serializable
