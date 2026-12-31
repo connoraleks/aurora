@@ -82,7 +82,7 @@ class TagsRowTest {
         until { service.tags["c1"] == listOf("beach", "Mom's") }
         page.onNode(row and hasText("beach, Mom's")).assertExists()
         page.onNode(hasText("Tags you use")).assertDoesNotExist()
-        named("Remove tag beach").performScrollTo().performClick()
+        named("Remove tag beach").performSemanticsAction(SemanticsActions.OnClick) // The tabs float over it.
         until { service.tags["c1"] == listOf("Mom's") && count(hasContentDescription("Your tag beach")) == 0 }
     }
 
@@ -157,7 +157,7 @@ class TagsRowTest {
         page.runOnIdle { places.select(Tab.Home) }
         there(row)
         open()
-        page.onNode(hasText("beach") and hasClickAction() and hasText("Tags").not()).performScrollTo().performClick()
+        page.onNode(hasText("beach") and hasClickAction() and hasText("Tags").not()).performSemanticsAction(SemanticsActions.OnClick) // The tabs float over it.
         until { places.tab == Tab.Library }
     }
 

@@ -22,6 +22,7 @@ import live.bookworms.app.data.WhatsNew
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.design.picture
+import live.bookworms.app.friends.reader
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
@@ -44,6 +45,8 @@ import org.robolectric.RuntimeEnvironment
 class NewsPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply {
         me = Me("Sam Reed", "sam")
+        people = listOf(reader("ana", "Ana Reyes"))
+        friendIds = listOf("ana")
         books = listOf(row("The Lantern Keeper", percent = 42.0, author = "Mara Ellison"), row("The Quiet Tide", "want_to_read", author = "Ines Moreau"))
         stats = someStats
     }
