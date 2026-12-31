@@ -16,7 +16,7 @@ export default {
       title: "Your pages an hour",
       how: "Read or listen in the iPhone app, or log from an Audible screenshot that shows its speed. Your speed is on Stats, for reading and for listening. Only you see it.",
       icon: "chart",
-      feature: "reading-speed",
+      feature: ["reading-speed", "read-ebook"],
       action: { label: "Open Stats", to: "stats" },
     },
     {
