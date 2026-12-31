@@ -36,6 +36,7 @@ Google's page, read December 31, 2026: https://support.google.com/googleplay/and
 | Personal info: user IDs | Yes | No | App functionality, account management, analytics | Username, account id; the scrambled code in usage stats |
 | Photos and videos: photos | Yes | Yes | App functionality | Profile picture, a cover of your own |
 | Files and docs | Yes, used and thrown away | Yes | App functionality | The export file of an import. Read by our server, not stored |
+| Contacts | Yes | Yes | App functionality | Who your friends are, whom you asked and whom you blocked. Google counts this "social graph information" as contacts; the phone's own contacts are never read |
 | App activity: app interactions | Yes | Yes | Analytics, app functionality | Usage stats, unless switched off; when you were last active |
 | App activity: in-app search history | Yes | Yes | App functionality | The words of a search, which our server passes to the book catalogs without saying whose they are |
 | App activity: other user-generated content | Yes | Yes | App functionality | Bio, reviews, quotes, notes, tags, feedback |
@@ -54,7 +55,6 @@ Google's page, read December 31, 2026: https://support.google.com/googleplay/and
 | Messages | **Not yet.** Changes with chats (part 7 of the people stage): "other in-app messages" becomes yes |
 | Audio files | Nothing is recorded or sent |
 | Calendar | Nothing is read. Adding a meeting to it (part 4) stays on the phone |
-| Contacts | The phone's contacts are never read. **Look again with friends** (part 2): Google counts "social graph information" here |
 | Web browsing | Pages open in the phone's own browser, which tells the app nothing |
 | Installed apps | Never looked at |
 | Device or other IDs | None is read. The code for a visit is made up, kept in memory and gone when the app closes. **Changes with notifications** (part 7): a token for this copy of the app |

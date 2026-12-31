@@ -6,6 +6,7 @@ import live.bookworms.app.shell.Tab.Library
 import live.bookworms.app.shell.Tab.Search
 import live.bookworms.app.shell.Tab.Social
 import live.bookworms.app.shell.Tab.You
+import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.NumbersChart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -193,6 +194,22 @@ class PlacesTest {
         assertFalse(reopened().apply { restore("ben") }.discovering)
         places.turn(discovering = false)
         assertFalse(places.discovering)
+    }
+
+    @Test fun `Social stays at the part you turned to`() {
+        assertEquals(SocialPart.Friends, places.social)
+        places.turn(SocialPart.Messages)
+        places.select(Home)
+        assertEquals(SocialPart.Messages, places.social)
+        assertEquals(SocialPart.Messages, reopened().apply { restore("ana") }.social)
+        assertEquals(SocialPart.Friends, reopened().apply { restore("ben") }.social)
+    }
+
+    @Test fun `the pages about people come back`() {
+        places.select(Social)
+        places.open(PeopleKey(find = true))
+        places.open(PersonKey("ana_reads"))
+        assertEquals(first(Social) + PeopleKey(find = true) + PersonKey("ana_reads"), reopened().apply { restore("ana") }.stack(Social).toList())
     }
 
     @Test fun `a removed book's pages go from every tab`() {

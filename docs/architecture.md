@@ -130,6 +130,11 @@ lists that and says how far it is. The design is
   was counted and which screens today. `CrashReports` writes a report to a file and sends it, a crash the
   next time the app opens; Android's own record tells it when the app stopped answering. Neither uses a
   library. The switch stops both at once, also when it can't be saved yet.
+- **Friends** are in one place too: `FriendStore` has who your friends are, who asked, whom you asked and
+  whom you blocked, and every screen that names somebody draws from it (`WithPeople`, `NextStep`), so a
+  request accepted on one page is accepted on all. A change shows at once and is put back when it fails.
+  Somebody else's page (`PersonModel`) asks the database what you may see each time it comes up; the last answer is
+  kept like the rest, and goes when you block them or their page is gone.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 
 ## Data model (phase 1 social core)

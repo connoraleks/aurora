@@ -85,6 +85,12 @@ import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.discover.Tastes
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
+import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.PeopleDoors
+import live.bookworms.app.friends.PeopleModel
+import live.bookworms.app.friends.PeoplePage
+import live.bookworms.app.friends.PersonModel
+import live.bookworms.app.friends.PersonPage
 import live.bookworms.app.goals.Goals
 import live.bookworms.app.goals.GoalsPage
 import live.bookworms.app.home.GettingStarted
@@ -145,6 +151,7 @@ import live.bookworms.app.settings.SettingsPage
 import live.bookworms.app.share.MonthWrapModel
 import live.bookworms.app.share.PictureFiles
 import live.bookworms.app.share.PictureStudio
+import live.bookworms.app.social.SocialPage
 import live.bookworms.app.stats.HistoryModel
 import live.bookworms.app.stats.HistoryPage
 import live.bookworms.app.stats.NumbersBooksPage
@@ -193,7 +200,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val start = bars.calculateStartPadding(direction)
     val end = bars.calculateEndPadding(direction)
     val counts = LocalCounts.current
-    CountScreen(screenOf(places.stack(places.tab).last(), places.discovering))
+    CountScreen(screenOf(places.stack(places.tab).last(), places.discovering, places.social))
     // Your books and all that changes them, for every page.
     val shelf = viewModel(account) { ShelfModel(backend, copies, account.userId) }
     val you = viewModel(account) { YouModel(backend, copies, account.userId) }
@@ -211,7 +218,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val stacks = viewModel(account) { StackStore(backend, shelf, actions, copies, account.userId, actions.notes) }
     val dress = viewModel(account) { ThemeModel(backend, themes, account.userId, actions.notes) }
     val yours = viewModel(account) { AccountModel(backend, actions.notes, counts) }
-    val news = viewModel(account) { NewsModel(backend, phone) { now().atZone(ZoneId.systemDefault()).toInstant() } }
+    val instant = { now().atZone(ZoneId.systemDefault()).toInstant() }
+    val news = viewModel(account) { NewsModel(backend, phone, instant) }
+    val friends = viewModel(account) { FriendStore(backend, copies, account.userId, actions.notes, counts, instant) }
+    val people = remember(places) { PeopleDoors(person = { places.open(PersonKey(it)) }, book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }) }
     val newer = viewModel(account) { UpdateModel(backend, phone) }
     val update by newer.ready.collectAsStateWithLifecycle()
     val get = { update?.let { if (!context.openLink(it.url)) actions.notes.show(NO_BROWSER) } ?: Unit }
@@ -253,6 +263,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             launch { finish.load() }
             launch { news.look() }
             launch { newer.look() }
+            launch { friends.here() }
             if (back) launch { themes.refresh(account.userId) }
             back = true
             settings.load()
@@ -302,7 +313,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             drops = drops, palettes = palettes, isSeenBy = settings.now.collectAsStateWithLifecycle().value?.let { WhoSees.of(it.settings.shelfVisibility) },
                         ) { places.open(BookKey(it)) }
                     }
-                    Tab.Social -> ComingPage("Social", "Your friends, clubs and messages will be here.")
+                    Tab.Social -> SocialPage(places.social, places::turn, friends, people, places.toTop, instant)
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
                         SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(BookSeriesKey(it.name, it.author)) }, comic = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
@@ -318,7 +329,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                                 SearchPlace.Numbers -> places.open(NumbersKey)
                             }
                         }),
-                        places.toTop, places.finding, places::found,
+                        friends, people, you.me.collectAsStateWithLifecycle().value?.username, places.toTop, places.finding, places::found,
                     )
                     Tab.You -> YouPage(you, account.email)
                 }
@@ -354,6 +365,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is SeriesKey -> SeriesPage(viewModel { SeriesModel(backend, opened.series) }, adding, actions.notes) { places.back() }
                     AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
                     is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
+                    is PeopleKey -> PeoplePage(friends, viewModel { PeopleModel(backend) }, you.me.collectAsStateWithLifecycle().value?.username, people, opened.find, instant) { places.back() }
+                    is PersonKey -> PersonPage(viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, friends, leave = { places.close(opened) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
                 }
             } }

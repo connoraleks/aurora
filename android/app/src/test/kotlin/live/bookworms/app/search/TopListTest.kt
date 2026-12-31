@@ -5,6 +5,7 @@ import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Person
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,6 +27,7 @@ class TopListTest {
             is TopRow.OfSeries -> "series ${it.series.name}"
             is TopRow.By -> "author ${it.author.name}"
             is TopRow.Comic -> "comic ${it.series.name}"
+            is TopRow.Somebody -> "person ${it.person.displayName}"
             is TopRow.Page -> "page ${it.place.title}"
         }
     }
@@ -57,6 +59,15 @@ class TopListTest {
     @Test fun `an author whose books you have says so`() {
         val writer = topRows("dune", listOf(messiah), found.copy(authors = emptyList())).filterIsInstance<TopRow.By>().single().author
         assertEquals("Frank Herbert" to 1, writer.name to writer.libraryCount)
+    }
+
+    @Test fun `people by their name or their username, a friend before a stranger who fits as well`() {
+        val ana = Person("ana", "ana_reads", "Dune Reyes")
+        val people = listOf(Person("x", "dunes", "Xavier"), ana, Person("y", "y_reads", "Dune Young"))
+        assertEquals(
+            listOf("person Dune Reyes", "person Xavier", "person Dune Young"),
+            named(topRows("dune", emptyList(), FoundNow("dune", people = people), friends = listOf(ana))),
+        )
     }
 
     @Test fun `the app's own pages`() =

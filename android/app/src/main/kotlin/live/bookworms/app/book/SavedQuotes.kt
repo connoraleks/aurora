@@ -200,12 +200,7 @@ class SavedQuotes(private val backend: Backend, private val shelf: ShelfModel, p
 
     private suspend fun Post.isThere() = backend.hasPosted(clubBookId, words, percent)
 
-    suspend fun report(id: String, reason: ReportReason, details: String): Outcome = try {
-        backend.reportQuote(id, reason, details)
-        Outcome.Saved
-    } catch (_: BackendError) {
-        Outcome.Failed("Couldn't send the report. Try again.")
-    }
+    suspend fun report(id: String, reason: ReportReason, details: String): Outcome = reported { backend.reportQuote(id, reason, details) }
 
     private suspend fun inTurn(work: suspend () -> Outcome): Outcome = shelf.viewModelScope.outlasting(notes) { turn.withLock { work() } }
 

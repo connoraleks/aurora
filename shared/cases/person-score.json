@@ -1,0 +1,20 @@
+{"from": "src/domain/top-results.ts", "cases": [
+  {"in":{"query":"ana","username":"ana_reads","display_name":"Ana Reyes"},"out":3},
+  {"in":{"query":"ana","username":"salt_and_ink","display_name":"Sam O'Dell"},"out":1},
+  {"in":{"query":"@ana","username":"ana_reads","display_name":"Ana Reyes"},"out":3},
+  {"in":{"query":"@ana","username":"salt_and_ink","display_name":"Sam O'Dell"},"out":1},
+  {"in":{"query":" @ana_reads","username":"ana_reads","display_name":"Ana Reyes"},"out":4},
+  {"in":{"query":" @ana_reads","username":"salt_and_ink","display_name":"Sam O'Dell"},"out":1},
+  {"in":{"query":"ana reads","username":"ana_reads","display_name":"Ana Reyes"},"out":4},
+  {"in":{"query":"ana reads","username":"salt_and_ink","display_name":"Sam O'Dell"},"out":1},
+  {"in":{"query":"ana reyes","username":"ana_reads","display_name":"Ana Reyes"},"out":4},
+  {"in":{"query":"ana reyes","username":"salt_and_ink","display_name":"Sam O'Dell"},"out":1},
+  {"in":{"query":"reyes","username":"ana_reads","display_name":"Ana Reyes"},"out":2},
+  {"in":{"query":"reyes","username":"salt_and_ink","display_name":"Sam O'Dell"},"out":1},
+  {"in":{"query":"salt","username":"ana_reads","display_name":"Ana Reyes"},"out":1},
+  {"in":{"query":"salt","username":"salt_and_ink","display_name":"Sam O'Dell"},"out":3},
+  {"in":{"query":"@salt_and_ink","username":"ana_reads","display_name":"Ana Reyes"},"out":1},
+  {"in":{"query":"@salt_and_ink","username":"salt_and_ink","display_name":"Sam O'Dell"},"out":4},
+  {"in":{"query":"zz","username":"ana_reads","display_name":"Ana Reyes"},"out":1},
+  {"in":{"query":"zz","username":"salt_and_ink","display_name":"Sam O'Dell"},"out":1}
+]}

@@ -40,6 +40,10 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.NOON
+import live.bookworms.app.friends.PeopleDoors
+import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -60,6 +64,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -93,8 +99,10 @@ class SearchScreenTest {
     private val ready = mutableStateOf<String?>(null)
     private val counted = Counted(Screen.Search)
 
+    private val copies = copiesHere()
+    private val friends by lazy { FriendStore(service, copies, ME, notes) { NOON } }
+
     private fun show(put: (@Composable () -> Unit) -> Unit = page::setContent) {
-        val copies = copiesHere()
         shelf = ShelfModel(service, copies, ME)
         actions = BookActions(service, shelf, notes) { "2026-12-29" }
         val adding = Adding(service, shelf, actions) { "2026-12-29" }
@@ -102,7 +110,7 @@ class SearchScreenTest {
         put {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp()), LocalCounts provides counted) {
-                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add), toTop.intValue, ready.value) { ready.value = null }
+                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add), friends, PeopleDoors({ opened += "person $it" }, opened::add, opened::add), "sam", toTop.intValue, ready.value) { ready.value = null }
                 }
             }
         }
@@ -162,6 +170,56 @@ class SearchScreenTest {
         button("Add a book by hand").performClick()
         appears("Add to my library")
         page.everyTargetIsBigEnough()
+    }
+
+    // People
+
+    @Test fun `people are among the top results, and say where you stand`() {
+        service.withPeople()
+        service.people = service.people.map { if (it.person.id in listOf("ana", "ines", "priya")) it.copy(person = it.person.copy(displayName = "${it.person.id} Vale")) else it }
+        show()
+        type("vale", waitFor = "Person · Friend request")
+        says("Person · Friend")
+        says("Person · @priya_reads")
+        named("Add priya Vale").inView().performClick()
+        appears("Requested")
+        named("Accept ines Vale").inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); "ines" in service.friendIds }
+        assertTrue("priya" in service.youAsked)
+        page.everyTargetIsBigEnough()
+        button("ana Vale").inView().performClick()
+        assertEquals("person ana_reads", opened.last())
+    }
+
+    @Test fun `people have a list of their own`() {
+        service.withPeople()
+        show()
+        scope("People")
+        type("an", waitFor = "Ana Reyes")
+        heading("People").assertIsDisplayed()
+        says("Friend")
+        page.onNodeWithText("Person · Friend").assertDoesNotExist()
+    }
+
+    @Test fun `nobody by that name leads to your own link`() {
+        service.withPeople()
+        show()
+        scope("People")
+        type("xyzzy", waitFor = "Nobody by that name yet. Try their @username, or send them your profile link.")
+        button("Invite a friend").inView().performClick()
+        val sent = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertTrue("${sent?.extras}", sent != null)
+    }
+
+    @Test fun `people who can't be looked for say so, and can be asked again`() {
+        service.withPeople()
+        service.before = { if (it.startsWith("findPeople")) throw BackendError(null, "offline", "") }
+        show()
+        scope("People")
+        type("priya", waitFor = "Couldn't search for people")
+        service.before = {}
+        button("Try again").performClick()
+        appears("Priya Nair")
     }
 
     // What's found

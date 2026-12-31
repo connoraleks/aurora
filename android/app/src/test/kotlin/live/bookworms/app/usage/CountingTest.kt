@@ -30,6 +30,8 @@ import live.bookworms.app.shell.NewsKey
 import live.bookworms.app.shell.NoticeKey
 import live.bookworms.app.shell.NumbersBooksKey
 import live.bookworms.app.shell.NumbersKey
+import live.bookworms.app.shell.PeopleKey
+import live.bookworms.app.shell.PersonKey
 import live.bookworms.app.shell.PickVoteKey
 import live.bookworms.app.shell.SeriesKey
 import live.bookworms.app.shell.SeriesStackKey
@@ -38,6 +40,7 @@ import live.bookworms.app.shell.StackKey
 import live.bookworms.app.shell.StatsKey
 import live.bookworms.app.shell.Tab
 import live.bookworms.app.shell.screenOf
+import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.Screen
@@ -55,9 +58,10 @@ class CountingTest {
 
     @Test fun `each page goes by the iPhone's name for it, and one it doesn't count by none`() {
         assertEquals(
-            listOf(Screen.Home, Screen.Library, null, Screen.Profile, Screen.Search),
+            listOf(Screen.Home, Screen.Library, Screen.Friends, Screen.Profile, Screen.Search),
             Tab.entries.map { screenOf(FirstPage(it), discovering = false) },
         )
+        assertEquals("your clubs and messages don't count until they're there", listOf(null, null), listOf(SocialPart.Clubs, SocialPart.Messages).map { screenOf(FirstPage(Tab.Social), social = it) })
         assertEquals("Discover is the Library's other half", Screen.Discover, screenOf(FirstPage(Tab.Library), discovering = true))
         assertEquals("and only the Library's", Screen.Home, screenOf(FirstPage(Tab.Home), discovering = true))
         for ((key, screen) in listOf(
@@ -65,6 +69,7 @@ class CountingTest {
             BookSeriesKey("Dune") to Screen.Series, SeriesKey(ComicSeries("33", "Saga (2012)", kind = "issue")) to Screen.Series, AwardsKey to Screen.Awards, AwardKey("hugo", "Hugo Award") to Screen.Awards,
             ImportKey to Screen.Import, StatsKey to Screen.Stats, HistoryKey() to Screen.ReadingHistory, GoalsKey to Screen.Goals, NumbersKey to Screen.BooksInNumbers,
             NumbersBooksKey("all", NumbersChart.entries.first()) to Screen.BooksInNumbers, SettingsKey to Screen.Settings, NewsKey to Screen.WhatsNew, AcknowledgementsKey to Screen.Acknowledgements, PickVoteKey to Screen.HelpMePick,
+            PeopleKey() to Screen.People, PersonKey("ana_reads") to Screen.Profile,
             ChaptersKey("b") to null, StackKey("s") to null, SeriesStackKey("Dune") to null, GenresKey to null, CreditsKey to null, NoticeKey("Kotlin") to null,
         )) assertEquals("$key", screen, screenOf(key, discovering = true))
     }

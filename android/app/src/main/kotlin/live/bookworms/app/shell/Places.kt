@@ -14,6 +14,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.MoreLike
+import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.ComicSeries
@@ -159,12 +160,22 @@ data class NoticeKey(val name: String) : OpenedPage
 @SerialName("pick")
 data object PickVoteKey : OpenedPage
 
-/** What a page is called in the usage stats, or null for one the iPhone doesn't count either. [discovering]: the Library is open at Discover. */
-internal fun screenOf(page: NavKey, discovering: Boolean): Screen? = when (page) {
+/** All your people, or [find] somebody new among them. */
+@Serializable
+@SerialName("people")
+data class PeopleKey(val find: Boolean = false) : OpenedPage
+
+/** Somebody's own page. */
+@Serializable
+@SerialName("person")
+data class PersonKey(val username: String) : OpenedPage
+
+/** What a page is called in the usage stats, or null for one the iPhone doesn't count either. [discovering]: the Library is open at Discover. [social]: where Social is open. */
+internal fun screenOf(page: NavKey, discovering: Boolean = false, social: SocialPart = SocialPart.Friends): Screen? = when (page) {
     is FirstPage -> when (page.tab) {
         Tab.Home -> Screen.Home
         Tab.Library -> if (discovering) Screen.Discover else Screen.Library
-        Tab.Social -> null
+        Tab.Social -> if (social == SocialPart.Friends) Screen.Friends else null
         Tab.Search -> Screen.Search
         Tab.You -> Screen.Profile
     }
@@ -183,6 +194,8 @@ internal fun screenOf(page: NavKey, discovering: Boolean): Screen? = when (page)
         NewsKey -> Screen.WhatsNew
         AcknowledgementsKey -> Screen.Acknowledgements
         PickVoteKey -> Screen.HelpMePick
+        is PeopleKey -> Screen.People
+        is PersonKey -> Screen.Profile
         is ChaptersKey, is StackKey, is SeriesStackKey, GenresKey, CreditsKey, is NoticeKey -> null
     }
     else -> null
@@ -206,6 +219,10 @@ class Places {
 
     /** The Library is open at Discover, not at your own books. */
     var discovering by mutableStateOf(false)
+        private set
+
+    /** Where Social is open. */
+    var social by mutableStateOf(SocialPart.Friends)
         private set
 
     /** The tab that sent you to Search. */
@@ -255,6 +272,11 @@ class Places {
         this.discovering = discovering
     }
 
+    /** To another part of Social. */
+    fun turn(social: SocialPart) {
+        this.social = social
+    }
+
     /** To the Library, at Discover. */
     fun discover() {
         tab = Tab.Library
@@ -301,6 +323,7 @@ class Places {
         from = null
         finding = null
         discovering = false
+        social = SocialPart.Friends
         Tab.entries.forEach(::toFirstPage)
     }
 
@@ -311,6 +334,7 @@ class Places {
         putString(TAB, tab.name)
         putString(FROM, from?.name)
         putBoolean(DISCOVERING, discovering)
+        putString(SOCIAL, social.name)
         for (tab in Tab.entries) {
             putStringArrayList(PAGES + tab.name, ArrayList(stack(tab).filterIsInstance<OpenedPage>().map { Json.encodeToString(it) }))
         }
@@ -321,6 +345,7 @@ class Places {
         private const val TAB = "tab"
         private const val FROM = "from"
         private const val DISCOVERING = "discovering"
+        private const val SOCIAL = "social"
         private const val PAGES = "pages "
 
         fun of(saved: Bundle?) = Places().apply {
@@ -328,6 +353,7 @@ class Places {
             tab = Tab.entries.find { it.name == saved?.getString(TAB) } ?: Tab.Home
             from = Tab.entries.find { it.name == saved?.getString(FROM) }
             discovering = saved?.getBoolean(DISCOVERING) == true
+            social = SocialPart.entries.find { it.name == saved?.getString(SOCIAL) } ?: SocialPart.Friends
             for (tab in Tab.entries) stack(tab) += saved?.getStringArrayList(PAGES + tab.name).orEmpty().mapNotNull(::page)
         }
 

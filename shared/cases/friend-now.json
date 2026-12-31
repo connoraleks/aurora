@@ -1,0 +1,10 @@
+{"from": "src/domain/social.ts", "cases": [
+  {"in":{"updatedAt":"2026-12-31T12:00:00.000Z","via":"reader"},"out":true},
+  {"in":{"updatedAt":"2026-12-31T11:55:00.000Z","via":"reader"},"out":true},
+  {"in":{"updatedAt":"2026-12-31T11:54:58.800Z","via":"reader"},"out":false},
+  {"in":{"updatedAt":"2026-12-31T11:54:58.800Z","via":"log"},"out":true},
+  {"in":{"updatedAt":"2026-12-31T11:45:00.000Z","via":"log"},"out":true},
+  {"in":{"updatedAt":"2026-12-31T11:44:58.800Z","via":"log"},"out":false},
+  {"in":{"updatedAt":"2026-12-31T12:01:00.000Z","via":"reader"},"out":true},
+  {"in":{"updatedAt":"2026-12-31T12:01:01.200Z","via":"log"},"out":false}
+]}

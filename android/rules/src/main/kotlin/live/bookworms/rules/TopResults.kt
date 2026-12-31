@@ -68,6 +68,9 @@ object TopResults {
         }
     }
 
+    /** Somebody on Book Worms, by their name or their @username. */
+    fun personScore(query: String, name: String, username: String): Int = maxOf(foundScore(query, name), SearchMatch.score(query.trimStart().removePrefix("@"), username))
+
     /**
      * The author to add when you typed a book's or a series' title: "dune" also offers Frank
      * Herbert. Null when an author fits already ([fits] is how well each does), or no title starts

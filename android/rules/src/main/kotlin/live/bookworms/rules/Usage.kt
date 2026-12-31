@@ -90,6 +90,9 @@ class Signal private constructor(val type: UsageEvent, val details: Map<String, 
         val Onboarded = Signal(UsageEvent.OnboardingFinished)
         val FeedbackSent = Signal(UsageEvent.FeedbackSent)
 
+        /** You asked somebody to be friends. Who, is never sent. */
+        val FriendRequested = Signal(UsageEvent.FriendRequested)
+
         fun viewed(screen: Screen) = Signal(UsageEvent.ScreenViewed, mapOf("Screen.name" to screen.word))
 
         /** An error was shown on [screen]. What it said is never sent. */
