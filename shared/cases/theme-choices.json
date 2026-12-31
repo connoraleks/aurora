@@ -1,0 +1,6 @@
+{"from": "src/domain/settings.ts", "cases": [
+  {"in":"modes","out":[{"key":"night","label":"Night","hint":null},{"key":"paper","label":"Paper","hint":null},{"key":"system","label":"Match device","hint":null}]},
+  {"in":"glows","out":[{"key":"cover","label":"Full","hint":"A cover glows behind the page, with more books along the bottom: your theme book, or with the Book Worms theme the book you're reading."},{"key":"calm","label":"Calm","hint":"Only the soft wash of that cover at the top. Nothing along the bottom, nothing moving."},{"key":"plain","label":"Off","hint":"No covers behind the page, only your backdrop."}]},
+  {"in":"cards","out":[{"key":"match","label":"See-through","hint":"Your backdrop shows through your cards."},{"key":"plain","label":"Solid","hint":"Dark cards on Night, light ones on Paper, whatever your backdrop is."},{"key":"accent","label":"Accent","hint":"Your cards take your accent color, deep on Night and pale on Paper so text stays easy to read."},{"key":"custom","label":"Custom","hint":"Any color you like, deep on Night and pale on Paper so text stays easy to read."}]},
+  {"in":"fonts","out":[{"key":"serif","label":"Classic","hint":null},{"key":"sans","label":"Clean","hint":null},{"key":"rounded","label":"Rounded","hint":null},{"key":"mono","label":"Typewriter","hint":null}]}
+]}

@@ -1,0 +1,3 @@
+{"from": "src/domain/app-theme.ts", "cases": [
+  {"in":"themes","out":[{"id":"default","label":"Book Worms","backdrop":"glow","accent":"cream","font":"serif"},{"id":"cover","label":"Book cover","backdrop":"cover","accent":"cream","font":"serif"},{"id":"library","label":"Old library","backdrop":"library","accent":"amber","font":"serif"},{"id":"rain","label":"Rainy window","backdrop":"rain","accent":"sky","font":"sans"},{"id":"night","label":"Night sky","backdrop":"night","accent":"lilac","font":"serif"},{"id":"meadow","label":"Meadow","backdrop":"meadow","accent":"sage","font":"rounded"},{"id":"sunset","label":"Sunset","backdrop":"sunset","accent":"rose","font":"serif"}]}
+]}

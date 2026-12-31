@@ -1,0 +1,6 @@
+{"from": "src/domain/profile-space.ts", "cases": [
+  {"in":{"title":"Dune","appWide":true},"out":"Your page and app glow with the colors of Dune."},
+  {"in":{"title":"Dune","appWide":false},"out":"Your page glows with the colors of Dune."},
+  {"in":{"title":null,"appWide":true},"out":"Pick a theme book or a Top 8 book and your page and app glow with its cover."},
+  {"in":{"title":null,"appWide":false},"out":"Pick a theme book or a Top 8 book and your page glows with its cover."}
+]}

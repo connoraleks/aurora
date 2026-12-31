@@ -1,0 +1,3 @@
+{"from": "src/domain/profile-space.ts", "cases": [
+  {"in":"words","out":{"accent":"#5b8def","backdrop":"#2f6f73","card":"#6b4a7a","noteMax":140,"bookHint":"One book that sums you up, shown big near the top of your page, with a line about it. Its cover glows behind your page and app with any theme but Book Worms.","glowHint":"Only you see it.","look":{"theme":"night","style":"cover","intensity":100}}}
+]}

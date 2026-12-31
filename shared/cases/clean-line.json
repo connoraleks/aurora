@@ -1,0 +1,8 @@
+{"from": "src/domain/profile-space.ts", "cases": [
+  {"in":"","out":""},
+  {"in":"   ","out":""},
+  {"in":"I reread it\n\nevery  winter ","out":"I reread it every winter"},
+  {"in":" twice a year ","out":"twice a year"},
+  {"in":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+  {"in":"word word word word word word word word word word word word word word word word word word word word word word word word word word word ends here and goes on","out":"word word word word word word word word word word word word word word word word word word word word word word word word word word word ends "}
+]}

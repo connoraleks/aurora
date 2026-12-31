@@ -116,11 +116,14 @@ object AppTheme {
     /** The backdrop color you picked yourself, which the page shows as it is. */
     private fun trueColor(theme: PageTheme): String? = if (theme.backdrop == "custom") theme.backdropColor else null
 
+    /** What a color of your own washes with: a lighter tint, the color, a deeper shade. */
+    fun ownStops(color: String): List<String> = listOf(mix(color, "#ffffff", 0.25), color, mix(color, "#000000", 0.35))
+
     /** A theme's backdrop colors, or null for the app's own glow and Book cover's. */
-    private fun washStops(theme: PageTheme): List<String>? {
-        if (theme.backdrop != "custom") return backdropStops[theme.backdrop]
-        return theme.backdropColor?.let { listOf(mix(it, "#ffffff", 0.25), it, mix(it, "#000000", 0.35)) }
-    }
+    fun stops(theme: PageTheme): List<String>? = if (theme.backdrop == "custom") theme.backdropColor?.let(::ownStops) else backdropStops[theme.backdrop]
+
+    /** How much of the app's own colors a page without a color of its own takes. */
+    fun glowOpacity(mode: Mode): Double = if (mode == Mode.Night) 0.3 else 0.15
 
     /** The hardest thing to read on over a page of this color: Night's lightest, Paper's darkest. */
     private fun Side.hardest(page: String): String = if (name == Mode.Paper) mix(page, sunken) else mix(mix(page, glass), glass)
@@ -132,7 +135,7 @@ object AppTheme {
 
     /** What the page is filled with, corner to corner. Null for the app's own glow. */
     fun pageColors(theme: PageTheme, mode: Mode): List<String>? =
-        trueColor(theme)?.let { listOf(it, it) } ?: washStops(theme)?.let { side(mode).wash(it) }
+        trueColor(theme)?.let { listOf(it, it) } ?: stops(theme)?.let { side(mode).wash(it) }
 
     /** The page's plain background and its menus, where the gradient doesn't reach. */
     fun pagePlain(theme: PageTheme, mode: Mode): Plain {
@@ -143,7 +146,7 @@ object AppTheme {
     }
 
     /** The accent before it's made readable. */
-    private fun accentTone(theme: PageTheme, mode: Mode): String {
+    fun accentTone(theme: PageTheme, mode: Mode): String {
         if (theme.accent == "custom" && theme.accentColor != null) return theme.accentColor
         val (night, paper) = presetAccents[theme.accent] ?: presetAccents.getValue("cream")
         return if (mode == Mode.Night) night else paper
@@ -178,7 +181,7 @@ object AppTheme {
 
     /** True when text needs the firmer tones ([WashedPalette]): the page or its cards are filled with a color. */
     fun isWashed(theme: PageTheme): Boolean =
-        washStops(theme) != null || theme.cards == "accent" || (theme.cards == "custom" && theme.cardColor != null)
+        stops(theme) != null || theme.cards == "accent" || (theme.cards == "custom" && theme.cardColor != null)
 
     /** Which mode's text reads on a page of this color, whichever stands out more. */
     fun textMode(color: String): Mode = if (contrast("#ffffff", color) >= contrast("#000000", color)) Mode.Night else Mode.Paper
@@ -300,7 +303,7 @@ object AppTheme {
     /** A deep shade of the page's color: pale covers stand out from it, and light text reads. On a page nearly as dark it's a lighter one. */
     fun shelfBack(theme: PageTheme, mode: Mode): String {
         val own = trueColor(theme)
-        val color = own ?: washStops(theme)?.first() ?: return if (mode == Mode.Night) "#3d3731" else "#4a3f35"
+        val color = own ?: stops(theme)?.first() ?: return if (mode == Mode.Night) "#3d3731" else "#4a3f35"
         val page = pageColors(theme, mode)!![1]
         // A color you picked fills the page as it is, so its own lightness counts.
         val side = if (own != null) textMode(own) else mode
