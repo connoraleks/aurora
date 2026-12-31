@@ -58,7 +58,7 @@ class SettingsPathTest : PhoneTest() {
 
         // What the website says is new, which this account is too young to be told by itself.
         phone.tap("What's new")
-        phone.reaches(By.text("One search for everything"))
+        phone.reaches(By.text("Every series has a page"))
         phone.tap(By.desc("Back"))
 
         phone.tap("Delete account…")
