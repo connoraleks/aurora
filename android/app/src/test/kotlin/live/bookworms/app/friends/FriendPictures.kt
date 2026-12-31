@@ -23,6 +23,7 @@ import java.time.ZoneId
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.GuestbookNote
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.PageQuote
@@ -50,6 +51,7 @@ import live.bookworms.app.shell.TheirStackKey
 import live.bookworms.app.stats.NumbersDoors
 import live.bookworms.app.stats.NumbersModel
 import live.bookworms.app.stats.NumbersPage
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.FeaturedReview
 import live.bookworms.rules.FeaturedShelf
@@ -58,6 +60,9 @@ import live.bookworms.rules.FormatShare
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.PageStatus
 import live.bookworms.rules.PageTheme
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.PortraitLine
 import live.bookworms.rules.PortraitNumber
 import live.bookworms.rules.ProfileSpace
@@ -215,6 +220,18 @@ class FriendPictures {
             PageQuote(SavedQuote("q2", "ana", "Hush.", covered = true), SpaceBook("late", "What the Lighthouse Keeper's Daughter Knew")), PageQuote(SavedQuote("q3", "ana", "It was badly done, indeed!", percent = 72.0), emma),
         ), 8, 2))
         panel("quotes", "more on their books' pages.")
+    }
+
+    /** Three ways to be there: a picture with a bookplate beside the name, a bookplate as the picture, and neither. */
+    @Test fun `the guestbook, with the box to sign it`() {
+        full()
+        val plate = Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat, "LP")
+        service.guestbooks = mapOf("ana" to listOf(
+            GuestbookNote("n1", "You HAVE to read The Copper Orchard next. Bring tissues.", before(12), service.somebody("leo").copy(avatarUrl = "https://pictures.example/leo/photo.jpg"), plate),
+            GuestbookNote("n2", "Thanks for the loan! It's back on your shelf, with one more coffee ring.", before(60 * 26), service.somebody("tom"), Bookplate(PlateFrame.Seal, PlateInk.Teal, PlateMotif.Moon)),
+            GuestbookNote("n3", "Hello from the other coast.", before(60 * 24 * 9), service.you, null),
+        ))
+        panel("guestbook", "Hello from the other coast.")
     }
 
     @Test fun `what anybody may see of them`() {

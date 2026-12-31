@@ -326,6 +326,13 @@ class Phone {
         until("the keyboard stayed") { keyboard() == null }
     }
 
+    /** All of what can be pressed stands above the keyboard, which is up. */
+    fun seesAboveKeyboard(words: String) = until("\"$words\" isn't above the keyboard") {
+        val keys = keyboard()
+        val thing = afresh().findObject(By.clickable(true).hasDescendant(By.text(words)))?.visibleBounds
+        keys != null && thing != null && thing.bottom <= keys.top && thing.height() >= 44 * instrumentation.context.resources.displayMetrics.density
+    }
+
     /** Where the keyboard is, when it's up. */
     private fun keyboard(): Rect? = instrumentation.uiAutomation.run {
         clearCache() // What it knows of the windows can be old.

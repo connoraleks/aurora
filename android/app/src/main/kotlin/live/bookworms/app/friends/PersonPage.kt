@@ -2,7 +2,9 @@ package live.bookworms.app.friends
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -196,6 +198,8 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                         val anybodys = who.open.takeIf { !who.seesShelf }
                         if (anybodys == null) theirBookcase(known, who, view, model, room(width), doors, mine?.privacy, { asking = Asking.OthersSee }) { options = true } else part("bookcase") { PublicBooks(anybodys, Words.firstName(who.person.displayName), doors.book) }
                     }
+                    // Stars under the last books would stand too close to what follows.
+                    if (panels.bookcase && panels.after.isNotEmpty()) line("under bookcase") { Spacer(Modifier.height(12.dp)) }
                     all(panels.after)
                 }
                 // You had another username until just now, and the page that goes by it is on its way.

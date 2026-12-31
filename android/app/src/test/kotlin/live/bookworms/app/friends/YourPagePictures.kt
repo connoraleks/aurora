@@ -22,6 +22,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.GlowBook
+import live.bookworms.app.data.GuestbookNote
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.MyPage
@@ -118,6 +119,16 @@ class YourPagePictures {
     @Test fun `the review and the shelf you picked`() {
         picked()
         you("you-featured", "Change your theme book", "Change featured shelf")
+    }
+
+    @Test fun `what friends wrote in your guestbook`() {
+        picked()
+        you("you-guestbook-empty", "Change your theme book", "Friends can leave you notes here")
+        service.guestbooks = mapOf(ME to listOf(
+            GuestbookNote("n1", "You HAVE to read The Copper Orchard next. Bring tissues.", before(12), service.somebody("leo"), Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat, "LP")),
+            GuestbookNote("n2", "Thanks for the loan!", before(60 * 26), service.somebody("ana"), null),
+        ))
+        you("you-guestbook", "Change your theme book", "Thanks for the loan!")
     }
 
     @OptIn(ExperimentalTestApi::class)
