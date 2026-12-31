@@ -32,6 +32,9 @@ data class TheirLook(
     val folded: List<String> = emptyList(),
 )
 
+/** Their books as others see them. With the dates hidden the database sends others none, and your own page leaves out yours. */
+internal val TheirReading.seen: List<ShelfRow> get() = if (bookcase.arranged.showDates) books else books.map { it.copy(finishedOn = null) }
+
 /** Lays somebody's books out as your own Library is, but as they arranged them. */
 internal class TheirBooks {
     private val layouter = Layouter()
@@ -43,9 +46,10 @@ internal class TheirBooks {
             kind = look.kind, arrangement = bookcase.arrangement, layout = look.layout, folded = look.folded, shelves = reading.shelves, shelf = look.shelf, shelfOrder = look.order,
             stacks = reading.stacks, pinned = bookcase.pinned,
         )
-        val view = layouter.view(asked, reading.books).withKeepsakes(reading.bookcase.look)
+        val books = reading.seen
+        val view = layouter.view(asked, books).withKeepsakes(reading.bookcase.look)
         val kind = look.kind ?: return view
-        val these = Bookcase.matches(reading.books.shelfBooks(), "", null, kind).mapTo(HashSet()) { it.id }
+        val these = Bookcase.matches(books.shelfBooks(), "", null, kind).mapTo(HashSet()) { it.id }
         val on = reading.shelves.associate { shelf -> shelf.id to shelf.books.count(these::contains) }
         return view.copy(books = these.size, shelves = view.shelves.map { it.copy(books = on.getValue(it.id)) })
     }

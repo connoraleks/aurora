@@ -8,6 +8,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,9 +42,11 @@ import live.bookworms.app.library.outlasting
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.Person
+import live.bookworms.rules.PinChoice
 import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ShelfOrder
+import live.bookworms.rules.ShelfSection
 import live.bookworms.rules.SpinePalette
 
 /**
@@ -97,6 +101,10 @@ class PersonModel(
 
     /** How their bookcase is arranged for others. On your own page a change shows before it's saved. */
     val arranged: StateFlow<ProfileBookcase?> = combine(now, changing) { known, changes -> known.reading?.after(changes)?.bookcase?.arranged }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The groups others see that can come first. A change to them shows before it's saved. */
+    val pins: Flow<List<PinChoice>> = combine(now.map { it.reading }.distinctUntilChanged(), changing) { reading, changes -> reading?.after(changes) }.mapNotNull { it }
+        .map { reading -> withContext(aside) { reading.bookcase.arranged.choices(TheirBooks().view(reading, TheirLook()).sections.map { ShelfSection(it.key, it.title, emptyList()) }) } }
 
     private fun TheirReading.after(changes: List<(ProfileBookcase) -> ProfileBookcase>) =
         if (changes.isEmpty()) this else copy(bookcase = bookcase.arranged(changes.fold(bookcase.arranged) { at, change -> change(at) }))

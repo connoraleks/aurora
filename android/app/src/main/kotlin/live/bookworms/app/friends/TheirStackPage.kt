@@ -93,10 +93,10 @@ private fun TheirStackKey.title(reading: TheirReading?, on: SectionView?): Strin
 
 private fun TheirStackKey.shelf(reading: TheirReading): SectionView? = when {
     stackId != null -> {
-        val byId = reading.books.associateBy { it.id }
-        val books = Stacks.order(reading.books.filter { it.stackId == stackId }.shelfBooks()).map { byId.getValue(it.id) }
+        val byId = reading.seen.associateBy { it.id }
+        val books = Stacks.order(reading.seen.filter { it.stackId == stackId }.shelfBooks()).map { byId.getValue(it.id) }
         stackShelf(books, undated = if (reading.bookcase.arranged.showDates) "Read, date unknown" else "Read")
     }
-    series != null -> seriesShelf(reading.books, series, kind, emptyList())
-    else -> reading.books.filter { it.status == "reading" }.takeIf { it.isNotEmpty() }?.let { books -> SectionView("reading", "Reading now", Words.counted(books.size, "book"), books.map(::Standing)) }
+    series != null -> seriesShelf(reading.seen, series, kind, emptyList())
+    else -> reading.seen.filter { it.status == "reading" }.takeIf { it.isNotEmpty() }?.let { books -> SectionView("reading", "Reading now", Words.counted(books.size, "book"), books.map(::Standing)) }
 }
