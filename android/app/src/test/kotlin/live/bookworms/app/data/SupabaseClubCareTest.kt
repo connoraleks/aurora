@@ -67,10 +67,10 @@ class SupabaseClubCareTest {
     @Test fun `asks somebody in, and takes it back`() = runBlocking {
         val backend = signedIn()
         service.answer("rpc/club_pending_invites", """[{"id":"i1","invitee_id":"ana","username":"ana_reads","display_name":"Ana","avatar_url":null,"inviter_name":"Sam","created_at":"2026-12-30T10:00:00+00:00"}]""")
-        service.answer("rpc/invite_to_club", "\"i1\"")
+        service.answer("rpc/invite_to_club", "\"i2\"")
         service.answer("rpc/cancel_club_invite", "", 204)
         assertEquals(listOf(PendingInvite("i1", Person("ana", "ana_reads", "Ana"))), backend.pendingInvites("c1"))
-        backend.inviteToClub("c1", "ana")
+        assertEquals("i2", backend.inviteToClub("c1", "ana"))
         backend.cancelInvite("i1")
         assertEquals(json("""{"p_club":"c1"}"""), json(one("rpc/club_pending_invites").body))
         assertEquals(json("""{"p_club":"c1","p_user":"ana"}"""), json(one("rpc/invite_to_club").body))

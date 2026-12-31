@@ -210,6 +210,20 @@ class ClubsOnHomeTest : OnClubs() {
         assertEquals(listOf("start"), opened)
     }
 
+    @Test fun `who runs a club can invite people to the smallest`() {
+        nobody()
+        service.clubs = listOf(MyClub("big", "Big Readers", ClubRole.Owner, 9), MyClub("small", "Small Hours", ClubRole.Admin, 2), MyClub("tiny", "Two of Us", ClubRole.Member, 1))
+        service.invitation = Invitation(hasLogged = true, done = false)
+        show("Reading's better together")
+        page.everyTargetIsBigEnough()
+        press("Invite your club")
+        assertEquals(listOf("invite to small"), opened)
+        assertFalse(has(hasText("Start a club")))
+        service.clubs = service.clubs.filter { it.id == "tiny" }
+        later { yourClubs.load(force = true) }
+        goes("Invite your club")
+    }
+
     @Test fun `somebody in a club isn't asked to start one, and with a friend too nobody is asked anything`() {
         nobody()
         more(1)

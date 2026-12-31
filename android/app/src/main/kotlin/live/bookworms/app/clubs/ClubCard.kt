@@ -49,10 +49,10 @@ import live.bookworms.rules.ClubWords
 import live.bookworms.rules.MeetingTimes
 import live.bookworms.rules.SpaceBook
 
-/** Where what's about a club leads. [club] and [people] take its id, [person] a username. [all] is every club of yours. [start] and [join] get you into one. [read] puts a book in your library, as one you're reading. */
+/** Where what's about a club leads. [club] and [people] take its id, [person] a username. [all] is every club of yours. [start] and [join] get you into one, and [invite] others into this one. [read] puts a book in your library, as one you're reading. */
 class ClubDoors(
     val club: (String) -> Unit, val people: (String) -> Unit, val book: (String) -> Unit, val person: (String) -> Unit,
-    val all: () -> Unit, val start: () -> Unit, val join: () -> Unit, val read: suspend (SpaceBook) -> Outcome,
+    val all: () -> Unit, val start: () -> Unit, val join: () -> Unit, val invite: (String) -> Unit, val read: suspend (SpaceBook) -> Outcome,
 )
 
 /** Your copy of the club's book, and how far you are in it: your library says it once [books] is in, so a log moves the card at once. */
@@ -90,8 +90,9 @@ internal fun ClubPanel(club: MyClub, card: ClubCard?, books: List<ShelfRow>?, do
 
 private fun BookMenu.about(club: MyClub, book: SpaceBook?, yours: Yours, doors: ClubDoors) = buildList {
     add(Choice("View club", R.drawable.groups) { doors.club(club.id) })
+    if (book != null) add(Choice("View book", R.drawable.book) { doors.book(book.id) })
+    if (club.role.isAdmin) add(Choice("Invite people", R.drawable.person_add) { doors.invite(club.id) })
     if (book == null) return@buildList
-    add(Choice("View book", R.drawable.book) { doors.book(book.id) })
     if (yours.percent == null) {
         add(Choice("Start reading", R.drawable.plus, apart = true) { does { doors.read(book) } })
     } else if (yours.percent < 100 && yours.row != null) {

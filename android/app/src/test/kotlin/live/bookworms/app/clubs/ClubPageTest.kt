@@ -71,6 +71,21 @@ class ClubPageTest : OnClubs() {
         assertFalse("all of them are there", has(hasText("All 4 members")))
     }
 
+    @Test fun `who runs it can invite people from here`() {
+        show()
+        appears("Members")
+        button("Invite").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("invite to tide"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `a member can't invite anybody`() {
+        tide { it.copy(role = ClubRole.Member) }
+        show()
+        appears("Members")
+        assertFalse(has(hasText("Invite")))
+    }
+
     @Test fun `six of a larger club, and the way to all of them`() {
         tide { it.copy(members = it.members + (1..5).map { n -> ClubMember("m$n", ClubRole.Member, "2026-12-20T10:00:00+00:00", Person("m$n", "m$n", "Reader $n")) }) }
         show()

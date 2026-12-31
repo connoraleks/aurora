@@ -1685,11 +1685,17 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return pending[clubId].orEmpty()
     }
 
-    override suspend fun inviteToClub(clubId: String, userId: String) = changing("inviteToClub $clubId $userId") {
-        pending = pending + (clubId to pending[clubId].orEmpty() + PendingInvite("asked-$userId", askable.getValue(clubId).first { it.person.id == userId }.person))
+    override suspend fun inviteToClub(clubId: String, userId: String): String {
+        changing("inviteToClub $clubId $userId") {
+            pending = pending + (clubId to listOf(PendingInvite("asked-$userId", askable.getValue(clubId).first { it.person.id == userId }.person)) + pending[clubId].orEmpty())
+        }
+        return "asked-$userId"
     }
 
-    override suspend fun cancelInvite(id: String) = changing("cancelInvite $id") { pending = pending.mapValues { (_, all) -> all.filter { it.id != id } } }
+    override suspend fun cancelInvite(id: String) = changing("cancelInvite $id") {
+        if (pending.values.flatten().none { it.id == id }) throw BackendError(404, ClubsBackend.NO_SUCH_INVITE, "this invite is no longer open")
+        pending = pending.mapValues { (_, all) -> all.filter { it.id != id } }
+    }
 
     override suspend fun inviteLinks(clubId: String): List<InviteLink> {
         ask("inviteLinks $clubId")

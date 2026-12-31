@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubMember
 import live.bookworms.app.design.Avatar
+import live.bookworms.app.design.Beside
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Lines
 import live.bookworms.app.design.SmallPill
@@ -85,20 +86,26 @@ fun ClubPeople(model: ClubModel, me: String, doors: ClubDoors, back: () -> Unit)
     }
 }
 
-/** A card with its [title] and a word [under] it. */
+/** A card with its [title] and a word [under] it, and what can be done at the [end]. */
 @Composable
-private fun Part(title: String, under: String, content: @Composable () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
+private fun Part(title: String, under: String, end: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column {
-            Text(title, Modifier.semantics { heading() }, style = Theme.display(20))
-            Text(under, color = Theme.colors.inkMuted, style = Theme.footnote)
+        val name = @Composable {
+            Column {
+                Text(title, Modifier.semantics { heading() }, style = Theme.display(20))
+                Text(under, color = Theme.colors.inkMuted, style = Theme.footnote)
+            }
+        }
+        if (end == null) name() else Beside(Modifier.fillMaxWidth()) {
+            name()
+            end()
         }
         content()
     }
 }
 
 @Composable
-private fun Members(club: Club, doors: ClubDoors) = Part("Members", ClubWords.members(club.members.size)) {
+private fun Members(club: Club, doors: ClubDoors) = Part("Members", ClubWords.members(club.members.size), if (club.role.isAdmin) ({ SmallPill("Invite", { doors.invite(club.id) }) }) else null) {
     Lines(club.members, { it.userId }) { member ->
         val line = member.person?.let { "@${it.username}" } ?: ClubRoom.memberLine(null, null, null, member.joinedAt)
         MemberRow(member, line, member.role.label, doors.person, strong = member.role == ClubRole.Owner)

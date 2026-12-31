@@ -48,7 +48,7 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
         door.readable<Asked>(door.rows(door.call("club_pending_invites", club(clubId)))).map { PendingInvite(it.id, Person(it.userId, it.username, it.name, it.picture)) }
     }
 
-    override suspend fun inviteToClub(clubId: String, userId: String) = does("invite_to_club", club(clubId), user(userId))
+    override suspend fun inviteToClub(clubId: String, userId: String): String = door.signedIn { door.json.parseToJsonElement(door.call("invite_to_club", club(clubId), user(userId))).jsonPrimitive.content }
     override suspend fun cancelInvite(id: String) = does("cancel_club_invite", "p_invite" to JsonPrimitive(id))
 
     private suspend fun does(function: String, vararg params: Pair<String, JsonPrimitive>) = door.signedIn {

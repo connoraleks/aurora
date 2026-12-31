@@ -6,14 +6,18 @@ import live.bookworms.app.data.ClubCard
 import live.bookworms.app.data.ClubInvitation
 import live.bookworms.app.data.ClubMember
 import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.InviteLink
+import live.bookworms.app.data.InviteOption
 import live.bookworms.app.data.InvitedBook
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.NextMeeting
+import live.bookworms.app.data.PendingInvite
 import live.bookworms.app.friends.withPeople
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubRoom
+import live.bookworms.rules.InviteState
 import live.bookworms.rules.MemberReading
 import live.bookworms.rules.Race
 import live.bookworms.rules.SharedBook
@@ -41,5 +45,11 @@ fun FakeBackend.withClubs() = apply {
     ))
     places = mapOf("salt" to listOf(ClubPlace(ME, 41.0), ClubPlace("ana", 71.4), ClubPlace("leo", 12.0)))
     rooms = mapOf("tide" to ClubRoom("2026-12-14T10:00:00+00:00", ME, 124, mapOf(ME to MemberReading(9, 40), "ana" to MemberReading(31, 1_204), "leo" to MemberReading(0, 8)), 21, common))
+    askable = mapOf("tide" to listOf(
+        InviteOption(somebody("ana"), friend = true, InviteState.Member), InviteOption(somebody("ines"), friend = true, InviteState.Declined), InviteOption(somebody("priya"), friend = true, InviteState.CanInvite),
+        InviteOption(somebody("tom"), friend = false, InviteState.CanInvite), InviteOption(somebody("quiet"), friend = false, InviteState.Unavailable),
+    ))
+    pending = mapOf("tide" to listOf(PendingInvite("p-tom", somebody("tom"))))
+    links = mapOf("tide" to listOf(InviteLink("l-1", "ABCDE23456", ClubRole.Member, "2027-01-07T12:00:00+00:00", null, 2, false), InviteLink("l-2", "FGHJK23456", ClubRole.Admin, "2027-01-30T12:00:00+00:00", 5, 1, false)))
     weeks = mapOf("tide" to listOf(Race.Week("leo", 0, 0, 0), Race.Week(ME, 3, 1, 1), Race.Week("ana", 5, 31, 12)))
 }

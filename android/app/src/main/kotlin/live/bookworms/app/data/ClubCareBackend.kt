@@ -40,7 +40,8 @@ interface ClubCareBackend {
 
     suspend fun pendingInvites(clubId: String): List<PendingInvite>
 
-    suspend fun inviteToClub(clubId: String, userId: String)
+    /** The invite's id. */
+    suspend fun inviteToClub(clubId: String, userId: String): String
 
     suspend fun cancelInvite(id: String)
 

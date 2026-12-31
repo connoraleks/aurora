@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -41,9 +42,11 @@ import androidx.navigation3.runtime.NavKey
 import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
+import live.bookworms.app.clubs.withClubs
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.ClubCareBackend
 import live.bookworms.app.data.ComicPage
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
@@ -207,6 +210,24 @@ class MainScreenTest {
     }
 
     /** What TalkBack makes "Home, tab, 1 of 4, selected" of. */
+    @Test fun `people are invited from a club's page, and that ends when you aren't in it anymore`() {
+        service.withClubs()
+        show()
+        page.runOnIdle { places.open(ClubKey("tide")) }
+        appears("Members")
+        button("Invite").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Priya Nair")
+        page.onNodeWithContentDescription("Close").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodesWithText("Priya Nair").fetchSemanticsNodes().isEmpty() }
+        button("Invite").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Priya Nair")
+        service.clubs = service.clubs.filter { it.id != "tide" }
+        service.before = { if (it.startsWith("inviteToClub")) throw BackendError(403, ClubCareBackend.NOT_YOURS, "only club admins can invite people") }
+        page.onNodeWithContentDescription("Invite Priya Nair").performSemanticsAction(SemanticsActions.OnClick)
+        appears("You're not in Tidewater anymore.")
+        page.onAllNodesWithText("Create invite link").assertCountEquals(0)
+    }
+
     @Test fun `the four are a list of tabs to TalkBack, in order`() {
         show()
         val group = page.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).fetchSemanticsNode()

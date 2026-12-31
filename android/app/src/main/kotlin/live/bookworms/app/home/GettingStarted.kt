@@ -232,15 +232,15 @@ private fun Step(title: String, detail: String, done: Boolean, action: String, a
     }
 }
 
-/** "Reading's better together" (InvitePromptCard on the iPhone), after your first log. [start]s a club when you're in none. */
+/** "Reading's better together" (InvitePromptCard on the iPhone), after your first log. [start]s a club when you're in none, or [club] brings people into one you run. */
 @Composable
-internal fun BringSomebody(invite: () -> Unit, start: (() -> Unit)?, close: () -> Unit, modifier: Modifier = Modifier) = GlassPanel(modifier.fillMaxWidth()) {
+internal fun BringSomebody(invite: () -> Unit, start: (() -> Unit)?, club: (() -> Unit)?, close: () -> Unit, modifier: Modifier = Modifier) = GlassPanel(modifier.fillMaxWidth()) {
     Column {
         Closable("Reading's better together", "Hide invite card", close)
         Text("Bring a friend or your whole club along. They can log however they read: paper, e-reader or audiobook.", color = Theme.colors.inkMuted, style = Theme.callout)
         FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SmallPill("Invite a friend", invite, icon = R.drawable.share, strong = true)
-            if (start != null) SmallPill("Start a club", start)
+            if (start != null) SmallPill("Start a club", start) else if (club != null) SmallPill("Invite your club", club)
         }
     }
 }

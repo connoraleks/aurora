@@ -14,4 +14,6 @@ class WebLinksTest {
     @Test fun `an author on Open Library`() = assertEquals("https://openlibrary.org/authors/OL1A", WebLinks.openLibraryAuthor("OL1A"))
 
     @Test fun `a book has its page on the website`() = assertEquals("https://bookworms.live/books/b1", WebLinks.book("b1"))
+
+    @Test fun `an invite's link has its code`() = assertEquals("https://bookworms.live/join/ABCDE23456", WebLinks.join("ABCDE23456"))
 }
