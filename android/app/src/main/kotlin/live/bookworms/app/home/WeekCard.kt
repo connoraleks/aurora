@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -29,20 +30,22 @@ import live.bookworms.app.stats.GoalSummary
 import live.bookworms.app.stats.WEEK_LEAST
 import live.bookworms.app.stats.WeekBars
 import live.bookworms.rules.ReadingDays
+import live.bookworms.rules.Trophy
 
 /**
  * Your week and the year's goal (ThisWeekCard on the iPhone). The week is one button to all your
- * [stats], and what's under it another to your [goals]. A [compact] one stands beside another card:
+ * [stats], what's under it another to your [goals], and at its foot is the achievement you're
+ * closest to, [almost], which leads to all of them. A [compact] one stands beside another card:
  * its words share their lines, and what height that one has over goes to the bars.
  */
 @Composable
-internal fun WeekCard(week: ReadingStats, compact: Boolean, stats: () -> Unit, goals: () -> Unit, modifier: Modifier = Modifier) = GlassPanel(modifier.fillMaxWidth(), padding = 0.dp) {
+internal fun WeekCard(week: ReadingStats, compact: Boolean, almost: Trophy?, stats: () -> Unit, goals: () -> Unit, trophy: (key: String) -> Unit, modifier: Modifier = Modifier) = GlassPanel(modifier.fillMaxWidth(), padding = 0.dp) {
     val space = if (compact) 12.dp else 16.dp
     Column(if (compact) Modifier.fillMaxHeight() else Modifier) {
         Week(week, compact, space, (if (compact) Modifier.weight(1f) else Modifier).clickable(role = Role.Button, onClick = stats).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = space))
         RowDivider(Modifier.padding(horizontal = 20.dp))
         val goal = week.currentGoal
-        val inner = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = goals).heightIn(min = 48.dp).padding(start = 20.dp, end = 20.dp, top = space, bottom = 20.dp)
+        val inner = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = goals).heightIn(min = 48.dp).padding(start = 20.dp, end = 20.dp, top = space, bottom = if (almost == null) 20.dp else space)
         if (compact && goal != null) {
             Row(inner, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 GoalSummary(goal, week.year.year, Modifier.weight(1f), ring = 46.dp)
@@ -53,6 +56,10 @@ internal fun WeekCard(week: ReadingStats, compact: Boolean, stats: () -> Unit, g
                 goal?.let { GoalSummary(it, week.year.year) }
                 More(if (goal == null && week.upcomingGoal?.goal == null) "Set a goal" else "See your goals")
             }
+        }
+        if (almost != null) {
+            RowDivider(Modifier.padding(horizontal = 20.dp))
+            AlmostThereRow(almost, Modifier.clickable(role = Role.Button) { trophy(almost.key) }.padding(start = 20.dp, end = 20.dp, top = space, bottom = 20.dp))
         }
     }
 }

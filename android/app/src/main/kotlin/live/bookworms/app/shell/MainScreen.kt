@@ -54,6 +54,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -122,6 +123,7 @@ import live.bookworms.app.friends.YourPage
 import live.bookworms.app.friends.rememberYours
 import live.bookworms.app.goals.Goals
 import live.bookworms.app.goals.GoalsPage
+import live.bookworms.app.home.AlmostThere
 import live.bookworms.app.home.GettingStarted
 import live.bookworms.app.home.HomeCards
 import live.bookworms.app.home.HomeFriends
@@ -310,6 +312,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     LaunchedEffect(your) { your.page.mapNotNull { it?.top }.distinctUntilChanged().drop(1).collect { themes.refresh(account.userId) } }
     val home = viewModel(account) { HomeCards(backend, copies, account.userId, actions.notes) }
     LaunchedEffect(shelf, home) { shelf.loads.collect { if (it > 0) home.load() } }
+    val almost = viewModel(account) { AlmostThere(backend, copies, account.userId) }
+    // What you read brings you closer to one, and what you earned you aren't close to anymore.
+    LaunchedEffect(shelf, almost) { merge(shelf.loads.filter { it > 0 }, shelf.savedChanges, trophies.changed.drop(1)).conflate().collect { almost.load() } }
     val palettes by spines.palettes.collectAsStateWithLifecycle()
     val adding = viewModel(account) { Adding(backend, shelf, actions, counts) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
@@ -373,7 +378,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
-                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, instant), places.toTop, now,
+                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, instant), almost, { places.open(TrophiesKey(opensOn = it)) }, places.toTop, now,
                         notice = newer.onHome.collectAsStateWithLifecycle().value?.let { { modifier -> UpdateCard(it, get, newer::notNow, modifier) } },
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }

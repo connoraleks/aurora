@@ -55,6 +55,7 @@ import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.NOON
 import live.bookworms.app.friends.PeopleDoors
+import live.bookworms.app.friends.stamps
 import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
@@ -105,9 +106,11 @@ class HomeScreenTest {
     private var stats = 0
     private var goals = 0
     private val people = mutableListOf<String>()
+    private val trophies = mutableListOf<String>()
     private lateinit var friends: FriendStore
     private lateinit var start: GettingStarted
     private lateinit var home: HomeCards
+    private lateinit var almost: AlmostThere
 
     private fun show() {
         val shelf = ShelfModel(service, copies, ME)
@@ -118,12 +121,14 @@ class HomeScreenTest {
         start = GettingStarted(service, friends, copies, ME, notes)
         home = HomeCards(service, copies, ME, notes)
         val activity = ActivityStore(service, friends, copies, ME, notes) { NOON }
+        almost = AlmostThere(service, copies, ME)
         CoroutineScope(Dispatchers.Main).launch { home.load() }
+        CoroutineScope(Dispatchers.Main).launch { almost.load() }
         page.setContent {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }), {}) { NOON }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }), {}) { NOON }, almost, trophies::add, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }
@@ -733,6 +738,71 @@ class HomeScreenTest {
         val also = heading("Also reading").place()
         assertTrue(also.top >= card.bottom && also.left < lead.right)
         page.everyTargetIsBigEnough()
+    }
+
+    /** 24 of 25 books, the closest of three. */
+    private fun close() {
+        service.boards = mapOf(ME to stamps().map { if (it.key == "bookworm") it.copy(value = 24.0, levels = listOf(1, 2)) else it })
+    }
+    private fun closest() = opens("Almost there: Bookworm, Level 3")
+
+    @Test fun `what you're closest to earning stands under the goal, and leads to it`() {
+        close()
+        withStats()
+        appears("Almost there")
+        closest().assert(hasText("Finish 25 books · 24 of 25"))
+        assertTrue(closest().performScrollTo().place().top >= opens("23 of 24 books in 2026").place().bottom)
+        assertTrue(closest().place().bottom <= heading("Also reading").place().top)
+        page.everyTargetIsBigEnough()
+        closest().performClick()
+        assertEquals(Triple(listOf("bookworm"), 0, 0), Triple(trophies, stats, goals))
+    }
+
+    @Test fun `with nothing close there's nothing of it`() {
+        service.boards = mapOf(ME to stamps().filter { it.key == "duelist" })
+        withStats()
+        until { service.asked.any { it == "trophies $ME" } }
+        assertTrue(page.onAllNodes(hasText("Almost there", substring = true)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `without your numbers it stands on a card of its own`() {
+        close()
+        service.books = shelf
+        show()
+        appears("Almost there")
+        isGone("This week")
+        assertTrue(closest().performScrollTo().place().bottom <= heading("Also reading").place().top)
+        page.everyTargetIsBigEnough()
+        closest().performClick()
+        assertEquals(listOf("bookworm"), trophies)
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `beside the book too, whether your numbers are there or not`() {
+        close()
+        withStats()
+        appears("Almost there")
+        val row = closest().place()
+        assertTrue(row.left >= opens("Piranesi").place().right)
+        assertTrue(row.bottom <= heading("Also reading").place().top)
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `and with two to a row it's there without your numbers`() {
+        close()
+        service.books = shelf
+        show()
+        appears("Almost there")
+        closest().performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `it goes with your week when that's switched off`() {
+        close()
+        placed(without = listOf("week"))
+        show()
+        ordered()
+        until { almost.now.value != null }
+        assertTrue(page.onAllNodes(hasText("Almost there", substring = true)).fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun `with large text the week's words go under each other`() {

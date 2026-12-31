@@ -102,17 +102,18 @@ import live.bookworms.rules.Greeting
 import live.bookworms.rules.HomeCard
 import live.bookworms.rules.HomeOrder
 import live.bookworms.rules.Percent
+import live.bookworms.rules.Trophy
 import live.bookworms.rules.Words
 
 /**
  * Home (HomeView on the iPhone): the book you're in, your week, what else you're reading and what's
  * next. A tap on a book [open]s its page and one on the week your [stats] or your [goals]. [find] leads to Search and [import] to bringing your library. With
  * nothing on the go [next] offers some to read. A [notice] stands over the rest. Its cards stand in the order your [home] has. [toTop] goes up with each tap on the open tab, which
- * brings the page back to its top. [friends] who read now and who cheered you on stand around the book.
+ * brings the page back to its top. [friends] who read now and who cheered you on stand around the book. A tap on what you're [almost] there on leads to that [trophy].
  */
 @Composable
 fun HomeScreen(
-    shelf: ShelfModel, me: Me?, home: HomeCards, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit, goals: () -> Unit, friends: HomeFriends,
+    shelf: ShelfModel, me: Me?, home: HomeCards, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit, goals: () -> Unit, friends: HomeFriends, almost: AlmostThere, trophy: (key: String) -> Unit,
     toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, notice: (@Composable (Modifier) -> Unit)? = null, next: @Composable (Modifier) -> Unit, open: (bookId: String) -> Unit,
 ) {
     var logging by rememberSaveable { mutableStateOf<String?>(null) }
@@ -121,6 +122,7 @@ fun HomeScreen(
     val lost by shelf.statsLost.collectAsStateWithLifecycle()
     val order by home.order.collectAsStateWithLifecycle()
     val known by home.known.collectAsStateWithLifecycle()
+    val near by almost.now.collectAsStateWithLifecycle()
     var arranging by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val seen = remember { toTop }
@@ -169,7 +171,7 @@ fun HomeScreen(
                         val empty = state == ShelfState.Empty
                         val day = start.today(hasBook = !empty, me)
                         Books(
-                            books.orEmpty(), numbers, others, at, friends, clear, order, twoColumns(width, Theme.largeText), sides, { logging = it.id }, stats, goals,
+                            books.orEmpty(), numbers, near, others, at, friends, clear, order, twoColumns(width, Theme.largeText), sides, { logging = it.id }, stats, goals, trophy,
                             first = when (day) {
                                 FirstDay.Invite -> ({ BringSomebody(invite, closeInvitation, it) })
                                 is FirstDay.Steps -> ({ GettingStartedCard(day, find, import, { friends.doors.people(true) }, start::hide, it) })
@@ -243,14 +245,14 @@ private fun Today(stats: ReadingStats, now: () -> LocalDateTime) {
  */
 @Composable
 private fun Books(
-    books: List<ShelfRow>, stats: ReadingStats?, news: HomeNews, now: Instant, friends: HomeFriends, clear: () -> Unit, order: HomeOrder, twoColumns: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit, openGoals: () -> Unit,
+    books: List<ShelfRow>, stats: ReadingStats?, almost: Trophy?, news: HomeNews, now: Instant, friends: HomeFriends, clear: () -> Unit, order: HomeOrder, twoColumns: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit, openGoals: () -> Unit, openTrophy: (key: String) -> Unit,
     first: (@Composable (Modifier) -> Unit)?, asks: Boolean, between: @Composable (Modifier) -> Unit, suggested: @Composable (Modifier) -> Unit, open: (ShelfRow) -> Unit,
 ) {
     val reading = remember(books) { books.reading() }
     val next = remember(books) { books.upNext().take(NEXT) }
     val alone = HomeCard.Current in order.hidden
     val also = if (alone) reading else reading.drop(1)
-    val week = stats?.takeIf { it.known }
+    val numbers = stats?.takeIf { it.known }
     val book = reading.firstOrNull()
     val lead = @Composable { modifier: Modifier -> if (book != null) Current(book, stats, { log(book) }, { open(book) }, modifier) else if (asks) first?.invoke(modifier) else between(modifier) }
     val others = @Composable { modifier: Modifier -> AlsoReading(if (alone) "Reading" else "Also reading", also, stats, open, modifier) }
@@ -258,13 +260,17 @@ private fun Books(
     val narrow = inner.widthIn(max = 640.dp)
 
     val cheers: (@Composable (Modifier) -> Unit)? = if (news.cheers.isEmpty()) null else ({ CheersForYou(news.cheers, friends.cheers, clear, it) })
+    // Without your week the one you're closest to stands on a card of its own.
+    val week = @Composable { compact: Boolean, modifier: Modifier ->
+        if (numbers != null) WeekCard(numbers, compact, almost, openStats, openGoals, openTrophy, modifier) else if (almost != null) AlmostThereCard(almost, openTrophy, modifier)
+    }
     val readers = @Composable { room: PaddingValues -> ReadingNowRow(news.reading, news.friends, now, friends.doors, room) }
 
     if (!twoColumns || order.here != Here || order.hidden.any { it in Here && it != HomeCard.Friends }) {
         val cards = order.here.filter {
             it !in order.hidden && when (it) {
                 HomeCard.Friends -> news.reading.isNotEmpty()
-                HomeCard.Week -> week != null
+                HomeCard.Week -> numbers != null || almost != null
                 HomeCard.Also -> also.isNotEmpty()
                 HomeCard.Next -> next.isNotEmpty()
                 else -> true
@@ -272,7 +278,7 @@ private fun Books(
         }
         val card: @Composable (HomeCard, Modifier) -> Unit = { it, modifier ->
             when (it) {
-                HomeCard.Week -> week?.let { WeekCard(it, compact = false, openStats, openGoals, modifier) }
+                HomeCard.Week -> week(false, modifier)
                 HomeCard.Also -> others(modifier)
                 HomeCard.Next -> UpNext(next, sides, open)
                 HomeCard.Friends -> readers(sides)
@@ -323,10 +329,10 @@ private fun Books(
         for (row in if (!asks) HomeOrder.rows(left) else left.map(::listOf)) {
             when {
                 row.size == 1 -> card(row[0], if (row[0] == HomeCard.Current) narrow else inner)
-                book != null && week != null && row.toSet() == setOf(HomeCard.Current, HomeCard.Week) -> Row(inner.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                book != null && numbers != null && row.toSet() == setOf(HomeCard.Current, HomeCard.Week) -> Row(inner.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     for (it in row) {
                         val half = Modifier.weight(1f).fillMaxHeight()
-                        if (it == HomeCard.Week) WeekCard(week, compact = true, openStats, openGoals, half) else lead(half)
+                        if (it == HomeCard.Week) week(true, half) else lead(half)
                     }
                 }
                 else -> Row(inner, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -342,10 +348,10 @@ private fun Books(
         if (book != null) first?.invoke(narrow)
     }
     if (book == null && !asks) first?.invoke(narrow)
-    if (week != null) {
+    if (numbers != null) {
         Row(inner.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             lead(Modifier.weight(1f).fillMaxHeight())
-            WeekCard(week, compact = true, openStats, openGoals, Modifier.weight(1f).fillMaxHeight())
+            week(true, Modifier.weight(1f).fillMaxHeight())
         }
         under()
         if (reading.isEmpty()) suggested(narrow)
@@ -356,6 +362,7 @@ private fun Books(
     if (also.isEmpty() && next.isEmpty()) {
         lead(narrow)
         under()
+        week(false, narrow)
         if (reading.isEmpty()) suggested(narrow)
         return
     }
@@ -364,6 +371,7 @@ private fun Books(
         Box(Modifier.weight(1f)) { if (also.isNotEmpty()) others(Modifier) else UpNext(next, PaddingValues(), open) }
     }
     under()
+    week(false, narrow)
     if (also.isNotEmpty() && next.isNotEmpty()) UpNext(next, sides, open)
     if (reading.isEmpty()) suggested(narrow)
 }
