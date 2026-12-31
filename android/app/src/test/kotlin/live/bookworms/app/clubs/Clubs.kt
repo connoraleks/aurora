@@ -32,7 +32,7 @@ fun FakeBackend.withClubs() = apply {
     clubPages = mapOf("tide" to Club(
         "tide", "Tidewater", ClubRole.Owner, "Sea stories, once a month.",
         members = listOf(ClubMember(ME, ClubRole.Owner, "2026-12-14T10:00:00+00:00", you), ClubMember("ana", ClubRole.Admin, "2026-12-14T11:00:00+00:00", somebody("ana")), ClubMember("leo", ClubRole.Member, "2026-12-15T10:00:00+00:00", somebody("leo")), ClubMember("left", ClubRole.Member, "2026-12-16T10:00:00+00:00")),
-        books = listOf(ClubBook("cb-salt", ROAD, current = true)), finished = 3,
+        books = listOf(ClubBook("cb-salt", ROAD, current = true)), finished = listOf("Persuasion", "Ulysses", "Emma").map { ClubBook("cb-$it", SpaceBook("b-$it", it), current = false) },
     ))
     places = mapOf("salt" to listOf(ClubPlace(ME, 41.0), ClubPlace("ana", 71.4), ClubPlace("leo", 12.0)))
     rooms = mapOf("tide" to ClubRoom("2026-12-14T10:00:00+00:00", ME, 124, mapOf(ME to MemberReading(9, 40), "ana" to MemberReading(31, 1_204), "leo" to MemberReading(0, 8)), 21))

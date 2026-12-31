@@ -119,6 +119,6 @@ private fun ClubHeading(club: Club) {
 private fun RoomNumbers(room: ClubRoom, club: Club, now: Instant) {
     val zone = ZoneId.systemDefault()
     GlassPanel(Modifier.fillMaxWidth(), padding = 18.dp) {
-        NumberCells(Modifier.fillMaxWidth()) { for (stat in room.stats(club.finished, now.atZone(zone).toLocalDate().toString(), zone)) NumberCell(stat.value, stat.label) }
+        NumberCells(Modifier.fillMaxWidth()) { for (stat in room.stats(club.finished.size, now.atZone(zone).toLocalDate().toString(), zone)) NumberCell(stat.value, stat.label) }
     }
 }

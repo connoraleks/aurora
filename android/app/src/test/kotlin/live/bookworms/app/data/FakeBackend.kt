@@ -1,6 +1,7 @@
 package live.bookworms.app.data
 
 import android.net.Uri
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
@@ -40,6 +41,7 @@ import live.bookworms.rules.GoalPace
 import live.bookworms.rules.Guestbook
 import live.bookworms.rules.HeardFrom
 import live.bookworms.rules.HomeOrder
+import live.bookworms.rules.InviteState
 import live.bookworms.rules.Keepsake
 import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.Keepsakes
@@ -1654,6 +1656,105 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("clubWeeks $id $zone")
         return weeks[id].orEmpty()
     }
+
+    /** Who can be asked into each club. Whoever is in it, or was asked, can't. */
+    var askable = mapOf<String, List<InviteOption>>()
+    var pending = mapOf<String, List<PendingInvite>>()
+    var links = mapOf<String, List<InviteLink>>()
+    var clubReports = mapOf<String, List<ClubReport>>()
+
+    /** The clubs whose chat is switched off. */
+    var quietClubs = setOf<String>()
+
+    private val yours = BackendError(403, ClubCareBackend.NOT_YOURS, "It isn't yours to change")
+
+    private fun changesClub(id: String, change: (Club) -> Club) {
+        val now = clubPages[id] ?: throw yours
+        clubPages = clubPages + (id to change(now).also { next -> clubs = clubs.map { if (it.id == id) it.copy(name = next.name, role = next.role, members = next.members.size, description = next.description) else it } })
+    }
+
+    override suspend fun inviteOptions(clubId: String, words: String?): List<InviteOption> {
+        ask("inviteOptions $clubId $words")
+        val asked = pending[clubId].orEmpty().map { it.person.id }
+        return askable[clubId].orEmpty().filter { if (words == null) it.friend else words.lowercase() in "${it.person.displayName} ${it.person.username}".lowercase() }
+            .map { if (it.person.id in asked) it.copy(state = InviteState.Invited) else it }
+    }
+
+    override suspend fun pendingInvites(clubId: String): List<PendingInvite> {
+        ask("pendingInvites $clubId")
+        return pending[clubId].orEmpty()
+    }
+
+    override suspend fun inviteToClub(clubId: String, userId: String) = changing("inviteToClub $clubId $userId") {
+        pending = pending + (clubId to pending[clubId].orEmpty() + PendingInvite("asked-$userId", askable.getValue(clubId).first { it.person.id == userId }.person))
+    }
+
+    override suspend fun cancelInvite(id: String) = changing("cancelInvite $id") { pending = pending.mapValues { (_, all) -> all.filter { it.id != id } } }
+
+    override suspend fun inviteLinks(clubId: String): List<InviteLink> {
+        ask("inviteLinks $clubId")
+        return links[clubId].orEmpty()
+    }
+
+    override suspend fun makeInviteLink(clubId: String, role: ClubRole, until: Instant) = changing("makeInviteLink $clubId ${role.name} $until") {
+        val made = links.values.sumOf { it.size } + 1
+        links = links + (clubId to listOf(InviteLink("link-$made", "MADE%06d".format(made).replace('0', 'A').replace('1', 'B'), role, "$until", null, 0, false)) + links[clubId].orEmpty())
+    }
+
+    override suspend fun revokeInviteLink(id: String) = changing("revokeInviteLink $id") {
+        if (links.values.flatten().none { it.id == id }) throw yours
+        links = links.mapValues { (_, all) -> all.filter { it.id != id } }
+    }
+
+    override suspend fun describeClub(clubId: String, name: String, description: String?) = changing("describeClub $clubId $name, $description") { changesClub(clubId) { it.copy(name = name, description = description) } }
+
+    override suspend fun clubChat(clubId: String): Boolean {
+        ask("clubChat $clubId")
+        return clubId !in quietClubs
+    }
+
+    override suspend fun setClubChat(clubId: String, on: Boolean) = changing("setClubChat $clubId $on") { quietClubs = if (on) quietClubs - clubId else quietClubs + clubId }
+
+    override suspend fun setClubRole(clubId: String, userId: String, role: ClubRole) = changing("setClubRole $clubId $userId ${role.name}") {
+        changesClub(clubId) { club -> club.copy(members = club.members.map { if (it.userId == userId) it.copy(role = role) else it }) }
+    }
+
+    override suspend fun handOverClub(clubId: String, userId: String) = changing("handOverClub $clubId $userId") {
+        changesClub(clubId) { club ->
+            club.copy(role = ClubRole.Admin, members = club.members.map { if (it.userId == userId) it.copy(role = ClubRole.Owner) else if (it.role == ClubRole.Owner) it.copy(role = ClubRole.Admin) else it })
+        }
+    }
+
+    override suspend fun takeOutOfClub(clubId: String, userId: String) = changing("takeOutOfClub $clubId $userId") {
+        if (userId == ME) clubs = clubs.filter { it.id != clubId } else changesClub(clubId) { club -> club.copy(members = club.members.filter { it.userId != userId }) }
+    }
+
+    override suspend fun deleteClub(clubId: String) = changing("deleteClub $clubId") {
+        clubs = clubs.filter { it.id != clubId }
+        clubPages = clubPages - clubId
+    }
+
+    override suspend fun reportClub(clubId: String, reason: ReportReason, details: String?) = ask("reportClub $clubId ${reason.key} $details")
+
+    override suspend fun openReports(clubId: String): Int {
+        ask("openReports $clubId")
+        return clubReports[clubId].orEmpty().count { it.status == ReportStatus.Open }
+    }
+
+    override suspend fun clubReports(clubId: String): List<ClubReport> {
+        ask("clubReports $clubId")
+        return clubReports[clubId].orEmpty()
+    }
+
+    override suspend fun closeReport(clubId: String, id: String, status: ReportStatus) = changing("closeReport $clubId $id ${status.name}") { reported { if (it.id == id) it.copy(status = status) else it } }
+
+    private fun reported(change: (ClubReport) -> ClubReport) {
+        clubReports = clubReports.mapValues { (_, all) -> all.map(change) }
+    }
+
+    override suspend fun hideComment(id: String) = changing("hideComment $id") { hides(id) }
+    override suspend fun hideMessage(id: String) = changing("hideMessage $id") { hides(id) }
+    private fun hides(id: String) = reported { if (it.what?.id == id) it.copy(what = it.what?.copy(hidden = true)) else it }
 
     override suspend fun goodreadsFile(): ByteArray {
         ask("goodreadsFile")
