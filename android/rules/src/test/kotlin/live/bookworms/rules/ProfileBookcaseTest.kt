@@ -35,6 +35,50 @@ class ProfileBookcaseTest {
         BigNumber.header(read, year, reading, dates).map { Number(it.value, it.label, it.opens?.name?.lowercase()) }
     }
 
+    @Serializable
+    private data class Choice(val arrange: String? = null, val stackSeries: Boolean? = null, val showDates: Boolean? = null, val pinned: List<String>? = null) {
+        val made get() = ProfileBookcase.of(arrange, stackSeries, showDates, pinned)
+    }
+
+    @Serializable
+    private data class Change(val from: Choice, val change: Choice)
+
+    @Test fun `the years need their dates`() = replay<Change, Choice>("page-bookcase-change") { (from, change) ->
+        val was = from.made
+        val now = when {
+            change.arrange != null -> was.grouped(change.made.arrange)
+            change.showDates != null -> was.showingDates(change.showDates)
+            else -> was.copy(stackSeries = change.stackSeries == true)
+        }
+        Choice(now.arrange.key, now.stackSeries, now.showDates, now.pinned)
+    }
+
+    @Serializable
+    private data class Pinning(val pinned: List<String>, val key: String, val on: Boolean, val showing: List<String>)
+
+    @Serializable
+    private data class Answer(val pinned: List<String>? = null, val error: String? = null)
+
+    @Test fun `a group is pinned while there's room, and only a group`() = replay<Pinning, Answer>("page-bookcase-pin") { (pinned, key, on, showing) ->
+        when (val answer = ProfileBookcase(pinned = pinned).pinning(key, on, showing)) {
+            is Pinned.Done -> Answer(answer.bookcase.pinned)
+            is Pinned.Refused -> Answer(error = answer.words)
+        }
+    }
+
+    @Test fun `the groups that can be pinned, the pinned ones first`() = replay<List<String>, List<PinChoice>>("page-bookcase-pins") { pinned ->
+        ProfileBookcase(pinned = pinned).choices(listOf("reading", "author-a", "author-b", "author-c", "author-single").map { ShelfSection(it, it.uppercase(), emptyList()) })
+    }
+
+    @Test fun `only what can be pinned is kept`() = replay<List<String>, List<String>>("page-bookcase-stored") { ProfileBookcase(pinned = it).storedPins }
+
+    @Test fun `a shelf's pin is found and taken off however its id is written`() {
+        val pinned = ProfileBookcase(pinned = listOf("shelf-0a-b"))
+        val choice = pinned.choices(listOf(ShelfSection("shelf-0A-B", "Beach", emptyList()))).single()
+        assertEquals(PinChoice("shelf-0a-b", "Beach", true), choice)
+        assertEquals(Pinned.Done(ProfileBookcase()), pinned.pinning(choice.key, false, emptyList()))
+    }
+
     @Test fun `a shelf is pinned whichever way its id is written`() {
         val shelf = ShelfSection("shelf-0A-B", "Beach", emptyList())
         assertEquals(listOf(shelf), ProfileBookcase(pinned = listOf("shelf-0a-b")).pinnedFirst(listOf(shelf)))

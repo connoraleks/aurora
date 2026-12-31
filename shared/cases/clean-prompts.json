@@ -1,0 +1,6 @@
+{"from": "src/domain/profile-showcase.ts", "cases": [
+  {"in":[],"out":[]},
+  {"in":[{"key":"gift","answer":"  Good \n Omens "},{"key":"snack","answer":" "}],"out":[{"key":"gift","answer":"Good Omens"}]},
+  {"in":[{"key":"gift","answer":"One"},{"key":"gift","answer":"Two"},{"key":"snack","answer":"Toast"},{"key":"where","answer":"Bed"},{"key":"next","answer":"Dune"}],"out":[{"key":"gift","answer":"One"},{"key":"snack","answer":"Toast"},{"key":"where","answer":"Bed"}]},
+  {"in":[{"key":"gift","answer":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y"}],"out":[{"key":"gift","answer":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+]}

@@ -1,0 +1,3 @@
+{"from": "src/domain/profile-space.ts", "cases": [
+  {"in":"limits","out":{"status":80,"top":8,"names":5,"name":60,"answers":3,"answer":140}}
+]}

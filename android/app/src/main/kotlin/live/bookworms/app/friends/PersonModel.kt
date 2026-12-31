@@ -9,11 +9,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -27,14 +29,18 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Someone
 import live.bookworms.app.data.TheirReading
+import live.bookworms.app.data.changes
+import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.ColorSearch
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.LibraryView
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
+import live.bookworms.app.library.outlasting
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.Person
+import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.SpinePalette
@@ -64,6 +70,12 @@ class PersonModel(
     private val look = MutableStateFlow(TheirLook())
     private val laid = MutableStateFlow<LibraryView?>(null)
 
+    /** What you changed of how others see your bookcase and isn't saved yet, in turn. */
+    private val changing = MutableStateFlow<List<(ProfileBookcase) -> ProfileBookcase>>(emptyList())
+
+    /** An answer got lost, and how your bookcase stands couldn't be asked since. */
+    private var inDoubt = false
+
     /** Their books on their shelves. Null until they're known, and when they aren't for you to see. */
     val view: StateFlow<LibraryView?> = laid.asStateFlow()
 
@@ -78,9 +90,55 @@ class PersonModel(
     init {
         viewModelScope.launch {
             val books = TheirBooks()
-            combine(now.map { it.reading }.distinctUntilChanged(), look) { reading, look -> reading to look }
+            combine(now.map { it.reading }.distinctUntilChanged(), changing, look) { reading, changes, look -> reading?.after(changes) to look }
                 .collect { (reading, look) -> laid.value = reading?.let { withContext(aside) { books.view(it, look) } } }
         }
+    }
+
+    /** How their bookcase is arranged for others. On your own page a change shows before it's saved. */
+    val arranged: StateFlow<ProfileBookcase?> = combine(now, changing) { known, changes -> known.reading?.after(changes)?.bookcase?.arranged }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun TheirReading.after(changes: List<(ProfileBookcase) -> ProfileBookcase>) =
+        if (changes.isEmpty()) this else copy(bookcase = bookcase.arranged(changes.fold(bookcase.arranged) { at, change -> change(at) }))
+
+    /** Changes how others see your bookcase. It shows at once, and goes back when it didn't save. */
+    suspend fun arrange(change: (ProfileBookcase) -> ProfileBookcase): Outcome {
+        changing.update { it + change }
+        return viewModelScope.outlasting(store.notes) {
+            turn.withLock {
+                try {
+                    if (inDoubt) stands(backend.pageBookcase())
+                    val had = now.value.reading?.bookcase?.arranged ?: return@withLock Outcome.Failed(BookActions.DIDNT_SAVE)
+                    val next = change(had)
+                    try {
+                        backend.savePageBookcase(had, next)
+                        stands(next)
+                    } catch (e: BackendError) {
+                        if (!e.isUnsure) throw e
+                        inDoubt = true
+                        val there = try {
+                            backend.pageBookcase()
+                        } catch (_: BackendError) {
+                            throw e
+                        }
+                        stands(there)
+                        if (there.changes(next).keys.any(had.changes(next)::contains)) throw e
+                    }
+                    Outcome.Saved
+                } catch (e: BackendError) {
+                    Outcome.Failed(if (e.isOffline) BookActions.OFFLINE else BookActions.DIDNT_SAVE)
+                } finally {
+                    changing.update { it - change }
+                }
+            }
+        }
+    }
+
+    /** Your bookcase stands like this on your account. */
+    private suspend fun stands(bookcase: ProfileBookcase) {
+        inDoubt = false
+        now.update { known -> known.copy(reading = known.reading?.let { it.copy(bookcase = it.bookcase.arranged(bookcase)) }) }
+        keep()
     }
 
     /** Whether it's your own page. */
@@ -127,6 +185,7 @@ class PersonModel(
             }
         }
         val reading = backend.reading(id, clock().atZone(here).year, here)
+        inDoubt = false
         now.update { it.copy(reading = reading) }
         keep()
         numbers.await()

@@ -97,6 +97,9 @@ data class TheirBookcase(
 ) {
     val arranged: ProfileBookcase by lazy { ProfileBookcase.of(arrange, stackSeries, showDates, pinned) }
     val look: ShelfLook by lazy { ShelfLook.of(shelf, back, edge, keepsakes, spots) }
+
+    /** Built the same, but arranged like this. */
+    fun arranged(now: ProfileBookcase) = copy(arrange = now.arrange.key, stackSeries = now.stackSeries, showDates = now.showDates, pinned = now.storedPins)
 }
 
 @Serializable

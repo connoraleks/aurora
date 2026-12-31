@@ -6,19 +6,19 @@ import kotlinx.serialization.json.JsonElement
 
 /** Everything a page can show, in the order a page starts with (PANELS in src/domain/profile-showcase.ts). */
 @Serializable
-enum class Panel(val key: String) {
-    @SerialName("theme_book") ThemeBook("theme_book"),
-    @SerialName("top_books") TopBooks("top_books"),
-    @SerialName("favorites") Favorites("favorites"),
-    @SerialName("prompts") Prompts("prompts"),
-    @SerialName("reading") Reading("reading"),
-    @SerialName("portrait") Portrait("portrait"),
-    @SerialName("achievements") Achievements("achievements"),
-    @SerialName("review") Review("review"),
-    @SerialName("shelf") Shelf("shelf"),
-    @SerialName("bookcase") Bookcase("bookcase"),
-    @SerialName("quotes") Quotes("quotes"),
-    @SerialName("guestbook") Guestbook("guestbook"),
+enum class Panel(val key: String, val label: String, /** What it shows, for whoever arranges it. */ val hint: String) {
+    @SerialName("theme_book") ThemeBook("theme_book", "Theme book", "The one book that sums you up"),
+    @SerialName("top_books") TopBooks("top_books", "Top 8", "Your all-time favorites, in order"),
+    @SerialName("favorites") Favorites("favorites", "Favorites", "Authors, series and genres you love"),
+    @SerialName("prompts") Prompts("prompts", "Questions", "Your answers to up to three questions"),
+    @SerialName("reading") Reading("reading", "Reading stats", "This year, your streak and your goal"),
+    @SerialName("portrait") Portrait("portrait", "Reader portrait", "What your reading says about you, written by the app"),
+    @SerialName("achievements") Achievements("achievements", "Achievements", "Stamps you've earned, pinned ones first"),
+    @SerialName("review") Review("review", "Featured review", "One review you're proud of"),
+    @SerialName("shelf") Shelf("shelf", "Featured shelf", "One of your shelves, covers out"),
+    @SerialName("bookcase") Bookcase("bookcase", "Bookcase", "Everything in your library"),
+    @SerialName("quotes") Quotes("quotes", "Quotes", "Lines you saved, pinned ones first"),
+    @SerialName("guestbook") Guestbook("guestbook", "Guestbook", "Notes from friends"),
 }
 
 /** How somebody arranged their page: every panel in their [order], and those they've [hidden]. */
@@ -26,6 +26,11 @@ enum class Panel(val key: String) {
 data class PagePanels(val order: List<Panel> = Panel.entries, val hidden: List<Panel> = emptyList()) {
     /** Those the page shows, top to bottom. */
     val visible: List<Panel> get() = order - hidden.toSet()
+
+    /** The order and the hidden ones as they're kept: nothing for the usual order. */
+    val stored: Pair<List<String>, List<String>> get() = (if (order == Panel.entries) emptyList() else order.map { it.key }) to order.filter { it in hidden }.map { it.key }
+
+    fun showing(panel: Panel, on: Boolean): PagePanels = copy(hidden = if (on) hidden - panel else hidden - panel + panel)
 
     companion object {
         /** From what's stored. A panel its owner never placed comes right after the one it usually follows, and the usual first one goes last. */
@@ -83,12 +88,23 @@ data class Excerpt(val text: String, val cut: Boolean)
 object ProfileShowcase {
     const val MOST_FAVORITES = 5
     const val LONGEST_NAME = 60
-    private const val MOST_ANSWERS = 3
-    private const val LONGEST_ANSWER = 140
+    const val MOST_ANSWERS = 3
+    const val LONGEST_ANSWER = 140
+    private const val MOST_SUGGESTED = 6
     private const val EXCERPT = 600
 
     /** One of each, however it's written, and no more than fit. */
     fun cleanNames(names: List<String>): List<String> = names.map { Words.oneLine(it).take(LONGEST_NAME).trim() }.filter(String::isNotEmpty).distinctBy(String::lowercase).take(MOST_FAVORITES)
+
+    /** The names that come up most among [all] in your library, but for those [chosen] already. */
+    fun suggested(all: List<String>, chosen: List<String>): List<String> {
+        val taken = chosen.mapTo(HashSet(), String::lowercase)
+        return all.map(Words::oneLine).filter { it.isNotEmpty() && it.length <= LONGEST_NAME && it.lowercase() !in taken }.groupBy(String::lowercase).values
+            .sortedByDescending { it.size }.take(MOST_SUGGESTED).map { it.first() }
+    }
+
+    /** One line to each question, and none without words. */
+    fun cleanAnswers(answers: List<PromptAnswer>): List<PromptAnswer> = answers.map { it.copy(answer = Words.oneLine(it.answer).take(LONGEST_ANSWER).trim()) }.filter { it.answer.isNotEmpty() }.distinctBy(PromptAnswer::prompt).take(MOST_ANSWERS)
 
     fun excerpt(review: String): Excerpt {
         val text = review.trim()
@@ -98,11 +114,9 @@ object ProfileShowcase {
         return Excerpt("${(if (space > EXCERPT * 0.6) head.take(space) else head).trimEnd()}…", true)
     }
 
-    internal fun answers(stored: JsonElement?): List<PromptAnswer> = stored.items.mapNotNull { item ->
-        val prompt = Prompt.entries.find { it.key == item.parts?.get("key").text } ?: return@mapNotNull null
-        val answer = item.parts?.get("answer").text?.let { Words.oneLine(it).take(LONGEST_ANSWER).trim() }
-        if (answer.isNullOrEmpty()) null else PromptAnswer(prompt, answer)
-    }.distinctBy(PromptAnswer::prompt).take(MOST_ANSWERS)
+    fun answers(stored: JsonElement?): List<PromptAnswer> = cleanAnswers(
+        stored.items.mapNotNull { item -> Prompt.entries.find { it.key == item.parts?.get("key").text }?.let { PromptAnswer(it, item.parts?.get("answer").text.orEmpty()) } },
+    )
 
     internal fun review(stored: JsonElement?): FeaturedReview? {
         val book = SpaceBook.of(stored) ?: return null

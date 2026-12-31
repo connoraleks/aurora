@@ -1,0 +1,7 @@
+{"from": "src/domain/profile-showcase.ts", "cases": [
+  {"in":{"all":[],"chosen":[]},"out":[]},
+  {"in":{"all":["Jane Austen","Frank Herbert","jane  austen","Emily Brontë"],"chosen":[]},"out":["Jane Austen","Frank Herbert","Emily Brontë"]},
+  {"in":{"all":["Jane Austen","Frank Herbert","jane austen"],"chosen":["JANE AUSTEN"]},"out":["Frank Herbert"]},
+  {"in":{"all":["","  ","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"," Ann "],"chosen":[]},"out":["Ann"]},
+  {"in":{"all":["A","B","C","D","E","F","G","G"],"chosen":["C"]},"out":["G","A","B","D","E","F"]}
+]}
