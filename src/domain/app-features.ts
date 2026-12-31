@@ -211,7 +211,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "clubs-list", name: "See your clubs, and start one", screens: ["Clubs"], android: true },
     { id: "join-club", name: "Join a club from a link or a code", screens: ["Join a club"], android: true },
     { id: "club-page", name: "Open a club's page: its book, its room, its next meeting and its people", screens: ["Club"] },
-    { id: "club-invite", name: "Invite people to a club, by link or in the app" },
+    { id: "club-invite", name: "Invite people to a club, by link or in the app", android: true },
     { id: "club-discussion", name: "Discuss the book without spoilers, with replies and reactions", screens: ["Club discussion"] },
     { id: "club-comment-place", name: "Say which page, pages or chapter a comment is about" },
     { id: "club-meetings", name: "Plan meetings, say if you're coming and add them to your calendar", screens: ["Club meetings"] },
@@ -231,7 +231,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "club-room", name: "Decorate your club's room: its shelf, keepsakes, color, emblem and motto" },
     { id: "club-card", name: "Share your club card as a picture" },
     { id: "club-settings", name: "Run a club: its details, cover art, admins, owner and reports", screens: ["Club settings"] },
-    { id: "club-leave", name: "Leave a club, or delete one you own" },
+    { id: "club-leave", name: "Leave a club, or delete one you own", android: true },
     { id: "club-report", name: "Report a club, a comment or a meeting" },
   ]),
 
