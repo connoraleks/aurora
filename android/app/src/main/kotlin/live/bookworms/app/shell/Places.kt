@@ -294,10 +294,13 @@ class Places {
         )
     }
 
-    /** Your own page is the You tab. Whoever sent you a link to it didn't say it was yours. */
+    /** Your own page is the You tab's first. Whoever sent you a link to it didn't say it was yours. */
     fun mine(username: String) {
         val own = PersonKey(username)
-        if (stack(tab).last() == own) select(Tab.You)
+        if (stack(tab).last() == own) {
+            select(Tab.You)
+            toFirstPage(Tab.You)
+        }
         close(own)
     }
 

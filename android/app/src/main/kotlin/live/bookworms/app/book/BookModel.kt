@@ -191,6 +191,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         shelf.load()
         // Books that just came bring your people with them.
         if (opened && shelf.loads.value == before) readReaders()
+        if (opened) quotes.load()
         opened = true
     }
 

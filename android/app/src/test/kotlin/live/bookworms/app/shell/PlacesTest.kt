@@ -97,6 +97,14 @@ class PlacesTest {
         assertEquals(You to first(Home) + BookKey("b1"), places.tab to places.stack(Home).toList())
     }
 
+    @Test fun `and shows it, not what you left open there`() {
+        places.select(You)
+        places.open(StatsKey)
+        places.follow(WebLink.Person("ana_reads"))
+        places.mine("ana_reads")
+        assertEquals(first(You), places.stack(You).toList())
+    }
+
     // After the phone closed the app
 
     private fun reopened() = Places.of(places.save())

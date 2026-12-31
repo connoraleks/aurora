@@ -54,6 +54,14 @@ class FriendsPathTest : PhoneTest() {
         phone.reaches(By.text("No replies yet. Be the first."))
         phone.tap(By.desc("Back"))
 
+        // On the book's page they stand under With your people, with what they wrote.
+        val book = "books/${copy(asker, FOR_FRIENDS).getString("book_id")}"
+        phone.follow(book)
+        phone.reaches(By.text("With your people"))
+        phone.reaches(By.text("$ASKER finished it"))
+        phone.reaches(By.text(THEIR_WORDS))
+        phone.tap("Social")
+
         // Friends stand in the row of faces, and lead to their page.
         phone.tap(face(ASKER), first = Direction.UP)
         phone.reaches(By.text(ASKER))
@@ -74,6 +82,11 @@ class FriendsPathTest : PhoneTest() {
         phone.reaches(By.text("Activity"))
         phone.doesNotSee(finish)
         assertTrue("Somebody blocked can still ask", runCatching { ask() }.isFailure)
+        // The book is still open on Home, and they're gone from it.
+        phone.tap("Home")
+        phone.reaches(By.text("None of your friends or clubs have this one yet."))
+        phone.doesNotSee(By.text(THEIR_WORDS))
+        phone.tap(By.desc("Back"))
         signOut()
 
         // Who was blocked isn't told, and can't find them.

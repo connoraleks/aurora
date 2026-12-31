@@ -152,8 +152,11 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     val scope = rememberCoroutineScope()
     val doing = remember { Doing(scope) { problem = it } }
     val saved by model.quotes.state.collectAsStateWithLifecycle()
+    val lists by crowd.friends.lists.collectAsStateWithLifecycle()
+    /** Nothing of theirs is on the page. */
+    val blocked = remember(lists) { lists?.blocked.orEmpty().mapTo(HashSet()) { it.id } }
     val quotes = @Composable {
-        QuotesRow(state, model.bookId, saved, QuoteMoves({ scope.launch { model.quotes.load() } }, { quote -> doing.run { model.quotes.pin(quote.id, !quote.pinned) } }, doing.say) { quoting = it })
+        QuotesRow(state, model.bookId, saved.copy(others = saved.others.filter { it.userId !in blocked }), QuoteMoves({ scope.launch { model.quotes.load() } }, { quote -> doing.run { model.quotes.pin(quote.id, !quote.pinned) } }, doing.say) { quoting = it })
     }
 
     val yourTags by tags.index.collectAsStateWithLifecycle()
@@ -162,8 +165,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     }
 
     val cheering by crowd.activity.cheering.collectAsStateWithLifecycle()
-    val lists by crowd.friends.lists.collectAsStateWithLifecycle()
-    val people = state.readers?.let { readers -> remember(readers, cheering, lists) { PeopleRows.of(readers, crowd.activity.userId, lists?.blocked.orEmpty().mapTo(HashSet()) { it.id }, cheering) } }
+    val people = state.readers?.let { readers -> remember(readers, cheering, blocked) { PeopleRows.of(readers, crowd.activity.userId, blocked, cheering) } }
     val context = LocalContext.current
     val yourPeople = YourPeople(
         people, ReviewMoves(crowd.activity.userId, crowd.covers, crowd.doors, crowd.activity::cheer), { reporting = it },

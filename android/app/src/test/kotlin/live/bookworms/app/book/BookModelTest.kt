@@ -12,12 +12,14 @@ import kotlinx.coroutines.withTimeout
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
+import live.bookworms.app.data.BookQuotes
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.ReviewCard
+import live.bookworms.app.data.SavedQuote
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.friends.Ticks
 import live.bookworms.app.library.ShelfModel
@@ -146,6 +148,18 @@ class BookModelTest {
         assertEquals("not twice as it opens", 1, asked())
         model.shown()
         assertEquals(2, asked())
+    }
+
+    @Test fun `and so are the lines they saved`() = test {
+        service.quotes = BookQuotes(listOf(SavedQuote("q1", "ana", "Careful.", username = "ana_reads", displayName = "Ana Reyes")))
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        model.shown()
+        until { model.quotes.state.value.others.size == 1 }
+        // You unfriended them on their page.
+        service.quotes = BookQuotes()
+        model.shown()
+        assertEquals(0, model.quotes.state.value.others.size)
     }
 
     @Test fun `and with your books, which put you among them`() = test {

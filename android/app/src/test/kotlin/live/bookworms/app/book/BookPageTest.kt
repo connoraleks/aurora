@@ -36,6 +36,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -50,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
+import live.bookworms.app.data.BookQuotes
 import live.bookworms.app.data.BookRatings
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.Collects
@@ -59,6 +61,7 @@ import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.ReviewCard
+import live.bookworms.app.data.SavedQuote
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.Someone
 import live.bookworms.app.data.copiesHere
@@ -880,13 +883,18 @@ class BookPageTest {
 
     @Test fun `whoever you block is off the page at once`() {
         ana()
+        service.quotes = BookQuotes(listOf(SavedQuote("q1", "ana", "The tide keeps its own time.", username = "ana_reads", displayName = "Ana Reyes")))
         show()
         appears("S••• hot.")
+        appears("Quotes")
+        button("Quotes").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        appears("“The tide keeps its own time.”")
         val late = CompletableDeferred<Unit>()
-        service.before = { if (it.startsWith("bookPeople")) late.await() }
+        service.before = { if (it.startsWith("bookPeople") || it.startsWith("quotes")) late.await() }
         page.runOnIdle { crowd.friends.viewModelScope.launch { crowd.friends.load(); crowd.friends.block(ana) } }
         goes("S••• hot.")
         appears("None of your friends or clubs have this one yet.")
+        goes("“The tide keeps its own time.”")
         late.complete(Unit)
     }
 
