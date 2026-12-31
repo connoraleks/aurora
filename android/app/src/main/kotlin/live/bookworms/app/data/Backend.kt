@@ -28,7 +28,7 @@ data class Providers(val apple: Boolean = false, val google: Boolean = false)
  *
  * Whatever goes wrong comes out as a [BackendError] or [UsernameTaken].
  */
-interface Backend : BookBackend, FindBackend, LibraryBackend, ShelvesBackend, StacksBackend, StatsBackend, GoalsBackend, PicturesBackend, QuotesBackend, AccountBackend {
+interface Backend : BookBackend, FindBackend, LibraryBackend, ShelvesBackend, StacksBackend, StatsBackend, GoalsBackend, PicturesBackend, QuotesBackend, AccountBackend, ThemeBackend {
     val session: StateFlow<Session>
 
     /** Whether to ask this address for a password or email it a code. */
@@ -57,11 +57,6 @@ interface Backend : BookBackend, FindBackend, LibraryBackend, ShelvesBackend, St
 
     /** Your books, the latest change first. */
     suspend fun library(): List<ShelfRow>
-    suspend fun look(): Look
-    suspend fun pageTheme(): SavedTheme?
-
-    /** What a theme glows with: its theme book first, then the Top 8. */
-    suspend fun glowBooks(userId: String): List<GlowBook>
 }
 
 /** [status] is null when no answer came back at all: no connection, or none in time. */

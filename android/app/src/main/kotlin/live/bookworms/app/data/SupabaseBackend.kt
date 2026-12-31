@@ -41,7 +41,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -54,10 +53,10 @@ import live.bookworms.rules.HeardFrom
 import live.bookworms.rules.Reads
 
 /**
- * The service, through Supabase's library: signing in, your profile and your theme here, books in
+ * The service, through Supabase's library: signing in and your profile here, books in
  * [SupabaseBooks], finding them in [SupabaseFinding], your library as a whole in
- * [SupabaseLibrary], the shelves you make in [SupabaseShelves], your numbers in [SupabaseStats] and
- * your settings in [SupabaseAccount].
+ * [SupabaseLibrary], the shelves you make in [SupabaseShelves], your numbers in [SupabaseStats],
+ * your settings in [SupabaseAccount] and your look in [SupabaseTheme].
  * Only the Supabase files know that library. Every question runs under the same row-level security as
  * the website's and the iPhone app's.
  */
@@ -65,7 +64,7 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
     Backend, BookBackend by SupabaseBooks(door, website), FindBackend by SupabaseFinding(door, website),
     LibraryBackend by SupabaseLibrary(door, website), ShelvesBackend by SupabaseShelves(door), StacksBackend by SupabaseStacks(door, website),
     StatsBackend by SupabaseStats(door, website), GoalsBackend by SupabaseGoals(door), PicturesBackend by SupabasePictures(door, website), QuotesBackend by SupabaseQuotes(door),
-    AccountBackend by SupabaseAccount(door, website) {
+    AccountBackend by SupabaseAccount(door, website), ThemeBackend by SupabaseTheme(door) {
 
     /**
      * [folder] holds the sealed sign-in. [open] shows an address in the browser. [languages] are the
@@ -259,7 +258,7 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
         }
     }
 
-    // Your books and theme
+    // Your books
 
     override suspend fun library(): List<ShelfRow> = door.signedIn { me ->
         val columns = Columns.raw("${Reads.MY_SHELF_COLUMNS}, book:books(${Reads.SHELF_BOOK_COLUMNS})")
@@ -268,21 +267,5 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
             order("updated_at", Order.DESCENDING)
         }
         door.readable(door.rows(answer.data))
-    }
-
-    override suspend fun look(): Look = door.signedIn { me ->
-        door.rows(client.from("user_settings").select(Columns.raw(Reads.SETTINGS_COLUMNS)) { filter { eq("user_id", me) } }.data)
-            .firstOrNull()?.let { json.decodeFromJsonElement<Look>(it) } ?: Look()
-    }
-
-    override suspend fun pageTheme(): SavedTheme? = door.signedIn { me ->
-        door.rows(client.from("profile_pages").select(Columns.raw(Reads.PAGE_THEME_COLUMNS)) { filter { eq("user_id", me) } }.data)
-            .firstOrNull()?.let { json.decodeFromJsonElement<SavedTheme>(it) }
-    }
-
-    override suspend fun glowBooks(userId: String): List<GlowBook> = door.signedIn {
-        val space = json.parseToJsonElement(client.postgrest.rpc("profile_space", buildJsonObject { put("p_user", userId) }).data) as? JsonObject
-        val top = (space?.get("top_books") as? JsonArray).orEmpty().mapNotNull { door.orNothing<GlowBook>(it) }
-        (listOfNotNull(space?.get("theme_book")?.let { door.orNothing<GlowBook>(it) }) + top).distinctBy { it.id }
     }
 }

@@ -87,12 +87,7 @@ class ThemeChoicesTest {
         assertEquals("We made your color a little darker on Paper cards and darker on the page so buttons and links stay easy to read. The hue stays yours.", note("#f0d060", "#f4f0e0"))
     }
 
-    @Test fun `one that reads everywhere is as you picked it`() {
-        val fits = (0..255).firstNotNullOfOrNull { v ->
-            val gray = "#%02x%02x%02x".format(v, v, v)
-            PageTheme(accent = "custom", accentColor = gray).takeIf { AppTheme.resolveAccent(it).let { r -> r?.night == gray && r.paper == gray } }
-        }
-        // No color reads on both, so the words are for a page of your own at most.
-        assertEquals(null, fits)
+    @Test fun `without a color of your own there, the app keeps its accent`() {
+        assertEquals("The color of buttons, links and little touches.", ThemeChoices.accentNote(PageTheme(accent = "custom")))
     }
 }

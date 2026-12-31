@@ -13,6 +13,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
@@ -35,6 +36,7 @@ import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Moment
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.PaceGoal
+import live.bookworms.rules.PageTheme
 import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.PictureLook
 import live.bookworms.rules.PictureShape
@@ -74,6 +76,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     var look = Look()
     var theme: SavedTheme? = null
     var glow = listOf<GlowBook>()
+    var themeBook: GlowBook? = null
+    var themeNote = ""
+    var status = ""
+
+    /** What your account has of your theme. */
+    val worn get() = Worn(theme?.page ?: PageTheme(), theme?.appWide ?: true, themeBook, themeNote, look)
 
     private suspend fun ask(question: String) {
         asked += question
@@ -177,6 +185,36 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("glowBooks $userId")
         return glow
     }
+
+    override suspend fun myTheme(userId: String): MyTheme {
+        ask("myTheme")
+        val seen = try {
+            look()
+        } catch (_: BackendError) {
+            null
+        }
+        return MyTheme(worn.copy(look = seen), status, glow)
+    }
+
+    override suspend fun saveTheme(from: Worn, to: Worn) {
+        val row = from.changes(to)
+        if (row.isEmpty()) return
+        changing("saveTheme $row") {
+            theme = Json.decodeFromJsonElement<SavedTheme>(JsonObject(whole.encodeToJsonElement(theme ?: SavedTheme()).jsonObject + row.filterKeys { "theme_" !in it }))
+            if ("theme_book_id" in row) {
+                themeBook = to.book
+                themeNote = row["theme_note"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            }
+        }
+    }
+
+    override suspend fun saveLook(from: Look, to: Look) {
+        val row = from.changes(to)
+        if (row.isEmpty()) return
+        changing("saveLook $row") { look = Json.decodeFromJsonElement<Look>(JsonObject(whole.encodeToJsonElement(look).jsonObject + row)) }
+    }
+
+    private val whole = Json { encodeDefaults = true }
 
     // Books. Each change is noted as it's asked, and shows in what's asked for next.
 
