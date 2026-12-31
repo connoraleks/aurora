@@ -37,8 +37,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -50,6 +52,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import live.bookworms.app.R
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ReadyPicture
 
 /**
@@ -94,15 +97,27 @@ internal fun Modifier.pictureCircle() = clip(CircleShape).border(1.dp, Theme.col
 
 /** An image to keep as your picture ([live.bookworms.app.data.Backend.setAvatar]). */
 object PictureFile {
-    private const val SIDE = 512
+    internal const val SIDE = 512
 
     /** The same file the website and the iPhone make: the whole square, not the circle. */
-    suspend fun png(context: Context, picture: ReadyPicture): ByteArray = withContext(Dispatchers.Default) {
+    suspend fun png(context: Context, picture: ReadyPicture): ByteArray {
         val drawings = Drawings.of(context)
-        val image = ImageBitmap(SIDE, SIDE)
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(SIDE.toFloat(), SIDE.toFloat())) {
-            with(drawings) { draw(picture) }
+        return png { with(drawings) { draw(picture) } }
+    }
+
+    /** On its paper to the corners. It's mostly seen small, so it's drawn as a small one is. */
+    suspend fun png(context: Context, plate: Bookplate): ByteArray {
+        val drawings = PlateDrawings.of(context)
+        val measurer = TextMeasurer(createFontFamilyResolver(context), Density(1f), LayoutDirection.Ltr)
+        return png {
+            drawRect(color(Bookplate.PAPER))
+            scale(plate.frame.scale.toFloat()) { with(drawings) { draw(plate, measurer, small = true) } }
         }
+    }
+
+    private suspend fun png(draw: DrawScope.() -> Unit): ByteArray = withContext(Dispatchers.Default) {
+        val image = ImageBitmap(SIDE, SIDE)
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(SIDE.toFloat(), SIDE.toFloat()), draw)
         ByteArrayOutputStream().also { image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 }

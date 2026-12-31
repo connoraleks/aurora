@@ -41,6 +41,9 @@ import live.bookworms.app.design.CoverShape
 import live.bookworms.app.design.CoverTap
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.Hint
+import live.bookworms.app.design.LocalPhotos
+import live.bookworms.app.design.PhonePhotos
+import live.bookworms.app.design.PickedPhoto
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.TextButton
@@ -55,6 +58,7 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.search.authors
 import live.bookworms.app.search.yours
+import live.bookworms.rules.UploadedCovers
 
 /** The covers there are for a book. It lives with the page under the sheet, so they're there after the phone turned. */
 class CoverModel(private val actions: BookActions, private val bookId: String) : ViewModel() {
@@ -95,10 +99,10 @@ fun CoverSheet(row: ShelfRow, actions: BookActions, pick: (coverUrl: String?) ->
     LaunchedEffect(covers) { covers.load() }
     val sending = rememberSaving("own cover of ${row.id}")
     val context = LocalContext.current.applicationContext
-    val photos = LocalCoverPhotos.current ?: remember(context) { PhoneCoverPhotos(context) }
+    val photos = LocalPhotos.current ?: remember(context) { PhonePhotos(context, size = UploadedCovers::fit) }
     val gallery = rememberLauncherForActivityResult(PickVisualMedia()) { picture ->
         if (picture != null) sending.run {
-            var photo: CoverPhoto? = null
+            var photo: PickedPhoto? = null
             actions.uploadCover(row, { photos.open(picture)?.also { photo = it }?.jpeg }) { address ->
                 // It's here already, so it needn't be loaded to be shown.
                 photo?.let { keepCover(context, address, it.image) }

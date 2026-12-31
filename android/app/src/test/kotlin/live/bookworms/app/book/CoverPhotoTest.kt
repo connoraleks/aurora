@@ -11,8 +11,11 @@ import android.graphics.Color
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import androidx.compose.foundation.layout.size
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import live.bookworms.app.design.PhonePhotos
+import live.bookworms.rules.UploadedCovers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -36,7 +39,7 @@ class CoverPhotoTest {
         file.outputStream().use { bitmap.compress(format, 95, it) }
     }
 
-    private fun sent(): Bitmap? = runBlocking { PhoneCoverPhotos(context).open(Uri.fromFile(file)) }?.jpeg?.also { File(context.cacheDir, "sent.jpg").writeBytes(it) }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+    private fun sent(): Bitmap? = runBlocking { PhonePhotos(context, size = UploadedCovers::fit).open(Uri.fromFile(file)) }?.jpeg?.also { File(context.cacheDir, "sent.jpg").writeBytes(it) }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
 
     private fun near(color: Int, x: Int, y: Int, bitmap: Bitmap) = bitmap.getPixel(x, y).let { maxOf(Math.abs(Color.red(it) - Color.red(color)), Math.abs(Color.blue(it) - Color.blue(color))) < 30 }
 
@@ -81,7 +84,7 @@ class CoverPhotoTest {
         }
         album.attachInfo(context, ProviderInfo().apply { authority = "album" })
         ShadowContentResolver.registerProviderInternal("album", album)
-        assertNull(runBlocking { PhoneCoverPhotos(context).open(Uri.parse("content://album/1")) })
+        assertNull(runBlocking { PhonePhotos(context, size = UploadedCovers::fit).open(Uri.parse("content://album/1")) })
     }
 
     @Test fun `what isn't a picture, or isn't there, is no cover`() {

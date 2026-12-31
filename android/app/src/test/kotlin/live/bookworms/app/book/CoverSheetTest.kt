@@ -28,6 +28,9 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.LocalPhotos
+import live.bookworms.app.design.Photos
+import live.bookworms.app.design.PickedPhoto
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -76,11 +79,11 @@ class CoverSheetTest {
     }
     /** One in a cloud album takes a while. */
     private var opening = CompletableDeferred(Unit)
-    private var photo: CoverPhoto? = CoverPhoto(byteArrayOf(1, 2, 3), Bitmap.createBitmap(20, 30, Bitmap.Config.ARGB_8888))
+    private var photo: PickedPhoto? = PickedPhoto(byteArrayOf(1, 2, 3), Bitmap.createBitmap(20, 30, Bitmap.Config.ARGB_8888))
 
     private fun show() {
         turns.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides gallery, LocalCoverPhotos provides CoverPhotos { opening.await(); photo }) {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides gallery, LocalPhotos provides Photos { opening.await(); photo }) {
                 BookWormsTheme { if (open) CoverSheet(service.books[0], actions, { picks += it }) { open = false } }
             }
         }
@@ -198,7 +201,7 @@ class CoverSheetTest {
         button("Upload your own").performClick()
         appears("Couldn't read that picture. Try another one.")
         assertEquals(emptyList<String>(), asked("uploadCover"))
-        photo = CoverPhoto(byteArrayOf(1), Bitmap.createBitmap(2, 3, Bitmap.Config.ARGB_8888))
+        photo = PickedPhoto(byteArrayOf(1), Bitmap.createBitmap(2, 3, Bitmap.Config.ARGB_8888))
         service.before = { if (it.startsWith("uploadCover")) throw BackendError(500, "", "") }
         button("Upload your own").performClick()
         appears("Couldn't upload that picture. Try again.")
