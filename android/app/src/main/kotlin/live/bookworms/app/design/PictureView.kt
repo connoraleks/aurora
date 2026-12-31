@@ -90,7 +90,7 @@ internal fun initial(name: String): String {
 
 /** How every profile picture is cropped: round, with a hairline, so a pale one still has an edge on a pale page. */
 @Composable
-private fun Modifier.pictureCircle() = clip(CircleShape).border(1.dp, Theme.colors.line, CircleShape)
+internal fun Modifier.pictureCircle() = clip(CircleShape).border(1.dp, Theme.colors.line, CircleShape)
 
 /** An image to keep as your picture ([live.bookworms.app.data.Backend.setAvatar]). */
 object PictureFile {

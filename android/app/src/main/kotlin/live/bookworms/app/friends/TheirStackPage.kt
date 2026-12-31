@@ -47,7 +47,7 @@ import live.bookworms.rules.Words
  * there to look at: their stacks are theirs to change. A book that's also your [own] has the menu of your copy.
  */
 @Composable
-internal fun TheirStackPage(key: TheirStackKey, model: PersonModel, own: (ShelfRow) -> ShelfRow?, book: (bookId: String) -> Unit, back: () -> Unit) {
+internal fun TheirStackPage(key: TheirStackKey, model: PersonModel, own: (bookId: String) -> ShelfRow?, book: (bookId: String) -> Unit, back: () -> Unit) {
     val known by model.page.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
     val palettes by model.palettes.collectAsStateWithLifecycle()

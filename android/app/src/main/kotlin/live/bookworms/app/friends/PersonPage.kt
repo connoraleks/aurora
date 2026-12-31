@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -68,20 +69,20 @@ import live.bookworms.rules.Words
 /** Where somebody's page leads. A stack without a name is what they're reading now. */
 class PersonDoors(
     val book: (bookId: String) -> Unit, val stack: (StackRef?, among: BookKind?, Layout) -> Unit, val numbers: (NumbersReader) -> Unit,
-    /** What they finished, "all" or in a year. */ val finished: (NumbersReader, scope: String) -> Unit,
+    /** What they finished, "all" or in a year. */ val finished: (NumbersReader, scope: String) -> Unit, val author: (name: String) -> Unit,
 )
 
 /** What lies over the page. */
 private enum class Asking { Unfriend, Block, Report, Match }
 
 /**
- * Somebody else's page (PersonView on the iPhone): who they are, where you stand, what they read
- * and their bookcase as they arranged it, and in the menu what's seldom done. A book there that's also
+ * Somebody else's page (PersonView on the iPhone): who they are, where you stand, and what they put on it in
+ * the order they chose, their bookcase among it; and in the menu what's seldom done. A book there that's also
  * your [own] can be held for the menu of your copy. The page is in their colors, and what opens over it in yours.
  * [covers]: swear words are covered. Once they're blocked there's no page, and [leave] closes all that's open of theirs.
  */
 @Composable
-fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (ShelfRow) -> ShelfRow?, leave: (Person) -> Unit, back: () -> Unit) {
+fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (bookId: String) -> ShelfRow?, leave: (Person) -> Unit, back: () -> Unit) {
     val known by model.page.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
     val palettes by model.palettes.collectAsStateWithLifecycle()
@@ -93,6 +94,8 @@ fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, do
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.load() } }
     Shown(store)
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
+    // Goes up each time a shelf is to be shown in their bookcase.
+    var toBookcase by remember { mutableIntStateOf(0) }
     val saving = rememberSaving("person")
     // What you said yes to comes after what's still being saved, and isn't dropped for it.
     val sure = rememberSaving("person sure")
@@ -109,16 +112,24 @@ fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, do
     CompositionLocalProvider(LocalShelfLook provides (reading?.bookcase?.look ?: ShelfLook()), LocalTheirs provides remember(own) { Theirs(own) }) {
         val room = shelfRoom(palettes)
         val books = remember(who?.space, reading?.books) { who?.space?.behind(reading?.books.orEmpty()) }
+        val panels = if (who == null || books == null) null else PersonPanels(who, reading, books, known.numbers, covers, photos, doors, view?.layout ?: Layout.Covers, report = { asking = Asking.Report }) {
+            model.openShelf(it)
+            toBookcase++
+        }
+        val before = panels?.before.orEmpty()
         Worn(who?.space) { GridPage(
             back, null, again = { model.load(); store.load(force = true) }, end = if (who == null) null else ({ More(stands is Standing.Friend) { asking = it } }),
             frame = { grid, width, page ->
                 KeepsTheTop(grid, view, remember(room, width) { room(width) })
+                // Under the page's title, what's said of the copy, who it is, and what stands before it.
+                LaunchedEffect(toBookcase) { if (toBookcase > 0) grid.animateScrollToItem((if (known.old != null) 3 else 2) + before.size) }
                 page()
             },
         ) { width ->
             fun part(key: String, content: @Composable () -> Unit) = line(key) { Box(Modifier.padding(bottom = 16.dp)) { content() } }
+            fun all(parts: List<PagePart>) = parts.forEach { part(it.key) { it.content(width) } }
             when {
-                who != null -> {
+                who != null && panels != null -> {
                     known.old?.let { part("old") { OutOfDate(it, what = "page", whose = "their") } }
                     val reader = NumbersReader(who.person.id, Words.firstName(who.person.displayName))
                     part("who") {
@@ -131,8 +142,12 @@ fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, do
                             }
                         }) { NextSteps(who, stands, busy, steps) }
                     }
-                    if (reading?.goal != null || reading?.summary != null || known.numbers != null) part("reading") { TheirReadingCard(reader.firstName, reading, known.numbers) { doors.numbers(reader) } }
-                    theirBookcase(known, who, view, model, room(width), doors) { options = true }
+                    all(before)
+                    if (panels.bookcase) {
+                        val anybodys = who.open.takeIf { !who.seesShelf }
+                        if (anybodys == null) theirBookcase(known, who, view, model, room(width), doors) { options = true } else part("bookcase") { PublicBooks(anybodys, reader.firstName, doors.book) }
+                    }
+                    all(panels.after)
                 }
                 known.gone -> part("gone") { EmptyNote("Profile not found", "They may have changed their username.") }
                 known.old != null -> part("failed") { EmptyNote(if (known.old == Old.Offline) "You're not connected. Connect to see this page." else "Couldn't load this page.") { SmallPill("Try again", model::again) } }

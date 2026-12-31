@@ -57,10 +57,10 @@ val LocalBookMenu = staticCompositionLocalOf<BookMenu?> { null }
 /** Set where the books and stacks that stand there are somebody else's: then a book has the menu of your [own] copy of it, if you have one, and a stack has none. */
 val LocalTheirs = staticCompositionLocalOf<Theirs?> { null }
 
-class Theirs(val own: (ShelfRow) -> ShelfRow?)
+class Theirs(val own: (bookId: String) -> ShelfRow?)
 
 /** Whose menu this book has. */
-private fun Theirs?.menuOf(row: ShelfRow?) = if (this == null || row == null) row else own(row)
+private fun Theirs?.menuOf(row: ShelfRow?) = if (this == null || row == null) row else own(row.bookId)
 
 /** What a menu asks before anything is changed. */
 private enum class Asks { Log, FinishDate, Cover, NewShelf, Remove, RenameStack, Unstack }
@@ -212,6 +212,10 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, actions: B
 /** Gives [content] what holding it does, when the book is yours. */
 @Composable
 internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, place: Choice? = null, content: @Composable (Hold?) -> Unit) = Held(LocalTheirs.current.menuOf(row), { choices(it, place) }, modifier, content)
+
+/** The same for a book on somebody's page, wherever it stands there. */
+@Composable
+internal fun Held(bookId: String, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Held(LocalTheirs.current?.own(bookId), { choices(it) }, modifier, content)
 
 /** The same for a stack of yours. */
 @Composable

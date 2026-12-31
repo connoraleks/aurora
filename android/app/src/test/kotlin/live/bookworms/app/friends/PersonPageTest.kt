@@ -51,14 +51,16 @@ import org.junit.Test
 class PersonPageTest : OnPeople() {
     private var left = 0
     private val studio by lazy { PictureStudio(service, PictureFiles(page.activity), copies, ME) }
+    private val photos by lazy { AuthorPhotos(service) }
     private val models = mutableMapOf<String, PersonModel>()
 
     /** It stays when the phone turns, as in the app. */
     private fun model(username: String) = models.getOrPut(username) { PersonModel(service, store, copies, ME, username, { ZoneOffset.UTC }) { time } }
     private val ways = PersonDoors(
         book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = { opened += "numbers $it" }, finished = { reader, scope -> opened += "finished ${reader.id} $scope" },
+        author = { opened += "author $it" },
     )
-    private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, studio, ways, true, { null }, { left++ }) { opened += "back" } }
+    private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, photos, studio, ways, true, { null }, { left++ }) { opened += "back" } }
     private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer()) }
     private fun keeps(id: String, copy: PageCopy) = runBlocking { copies.write(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer(), copy) }
     private fun more(name: String) {
@@ -120,7 +122,7 @@ class PersonPageTest : OnPeople() {
         space { it.copy(space = ProfileSpace(topBooks = books)) }
         page.runOnIdle { models.getValue("ana_reads").again() }
         until { left(name) == left(hasText("Mostly sea stories.")) }
-        assertFalse("They're only for looks.", has(says("Book 1")))
+        assertFalse("They're only for looks.", has(hasContentDescription("Book 1")))
         // Hidden, they aren't behind the name either.
         space { it.copy(space = ProfileSpace(topBooks = books, panels = PagePanels(hidden = listOf(Panel.TopBooks)))) }
         page.runOnIdle { models.getValue("ana_reads").again() }

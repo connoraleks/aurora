@@ -47,24 +47,30 @@ private val Edge = 6.dp
  * (BigNumbers on the iPhone). One that [opens][BigNumber.opens] something leads to the books it counts.
  */
 @Composable
-internal fun BigNumbers(numbers: List<BigNumber>, open: (BigNumber.Opens) -> Unit) = Layout({
-    for (number in numbers) {
-        val opens = number.opens
-        Column(Modifier.number("${Words.formatCount(number.value)} ${number.label}", opens?.let { { open(it) } }, "open the books").widthIn(min = 48.dp).heightIn(min = 48.dp).padding(horizontal = Edge), Arrangement.Center) {
-            Number(Words.formatCount(number.value), 24)
-            Text(number.label, color = Theme.colors.inkMuted, style = Theme.footnote)
-        }
+internal fun BigNumbers(numbers: List<BigNumber>, open: (BigNumber.Opens) -> Unit) = NumberCells(Modifier.fillMaxWidth()) {
+    for (number in numbers) NumberCell(Words.formatCount(number.value), number.label, number.opens?.let { { open(it) } })
+}
+
+@Composable
+internal fun NumberCell(value: String, label: String, open: (() -> Unit)? = null) =
+    Column(Modifier.number("$value $label", open, "open the books").widthIn(min = 48.dp).heightIn(min = 48.dp).padding(horizontal = Edge), Arrangement.Center) {
+        Number(value, 24)
+        Text(label, color = Theme.colors.inkMuted, style = Theme.footnote)
     }
-}, Modifier.fillMaxWidth()) { cells, room ->
+
+/** No wider than its cells where they stand in one line and [modifier] doesn't say otherwise. */
+@Composable
+internal fun NumberCells(modifier: Modifier = Modifier, cells: @Composable () -> Unit) = Layout(cells, modifier) { cells, room ->
     // What a finger can hit reaches past the words, which stand in line with the rest of the card.
     val edge = Edge.roundToPx()
     val gap = 22.dp.roundToPx() - 2 * edge
     val wants = cells.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-    val across = if (wants.sum() + gap * (cells.size - 1) <= room.maxWidth) cells.size else 2
+    val line = wants.sum() + gap * (cells.size - 1)
+    val across = if (line <= room.maxWidth) cells.size else 2
     val half = (room.maxWidth - gap) / 2
     val rows = cells.mapIndexed { i, cell -> cell.measure(Constraints(maxWidth = if (across == cells.size) wants[i] else half)) }.chunked(across)
     val under = 8.dp.roundToPx()
-    layout(room.maxWidth, rows.sumOf { row -> row.maxOf { it.height } } + under * (rows.size - 1)) {
+    layout(if (across == cells.size) (line - 2 * edge).coerceAtLeast(room.minWidth) else room.maxWidth, rows.sumOf { row -> row.maxOf { it.height } } + under * (rows.size - 1)) {
         var y = 0
         for (row in rows) {
             var x = 0
