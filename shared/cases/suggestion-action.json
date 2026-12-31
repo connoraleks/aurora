@@ -1,0 +1,6 @@
+{"from": "src/domain/friend-suggestions.ts", "cases": [
+  {"in":"invited_you","out":"Add back"},
+  {"in":"joined_from_you","out":"Add"},
+  {"in":"club","out":"Add"},
+  {"in":"mutual","out":"Add"}
+]}

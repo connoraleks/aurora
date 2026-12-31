@@ -1,5 +1,6 @@
 package live.bookworms.rules
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.junit.Test
 
@@ -27,6 +28,12 @@ class TopResultsTest {
 
     @Test
     fun `scores an author like the website`() = replay<Asked, Int>("top-author-score") { TopResults.authorScore(it.query, it.author) }
+
+    @Serializable
+    data class Somebody(val query: String, @SerialName("display_name") val name: String, val username: String)
+
+    @Test
+    fun `scores a person like the website`() = replay<Somebody, Int>("person-score") { TopResults.personScore(it.query, it.name, it.username) }
 
     @Serializable
     data class Writer(val authors: List<Named>, val titles: List<Title>) {

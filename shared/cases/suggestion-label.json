@@ -1,0 +1,11 @@
+{"from": "src/domain/friend-suggestions.ts", "cases": [
+  {"in":{"reason":"invited_you","club_name":null,"mutual_friends":3},"out":"Invited you"},
+  {"in":{"reason":"joined_from_you","club_name":"Tidewater","mutual_friends":0},"out":"Joined from your invite"},
+  {"in":{"reason":"club","club_name":"Tidewater","mutual_friends":2},"out":"In Tidewater"},
+  {"in":{"reason":"club","club_name":null,"mutual_friends":0},"out":"In one of your clubs"},
+  {"in":{"reason":"club","club_name":"","mutual_friends":0},"out":"In one of your clubs"},
+  {"in":{"reason":"mutual","club_name":null,"mutual_friends":0},"out":"Friend of a friend"},
+  {"in":{"reason":"mutual","club_name":null,"mutual_friends":1},"out":"1 friend in common"},
+  {"in":{"reason":"mutual","club_name":null,"mutual_friends":2},"out":"2 friends in common"},
+  {"in":{"reason":"mutual","club_name":null,"mutual_friends":12},"out":"12 friends in common"}
+]}

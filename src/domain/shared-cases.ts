@@ -11,6 +11,7 @@ import { ACCOUNT_CASES } from "./shared-cases-account";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { BOOK_CASES } from "./shared-cases-book";
 import { FIND_CASES } from "./shared-cases-find";
+import { FRIENDS_CASES } from "./shared-cases-friends";
 import { GOALS_CASES } from "./shared-cases-goals";
 import { KEEPSAKE_CASES } from "./shared-cases-keepsakes";
 import { LIBRARY_CASES } from "./shared-cases-library";
@@ -303,6 +304,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...STATS_CASES,
   ...THEME_CASES,
   ...NEWS_CASES,
+  ...FRIENDS_CASES,
   ...USAGE_CASES,
   ...NUMBERS_CASES,
   ...PICTURE_CASES,
