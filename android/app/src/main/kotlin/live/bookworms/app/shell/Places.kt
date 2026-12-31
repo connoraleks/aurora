@@ -180,6 +180,11 @@ data class TheirStackKey(val username: String, val stackId: String? = null, val 
     constructor(username: String, stack: StackRef?, kind: BookKind?, layout: Layout) : this(username, (stack as? StackRef.Own)?.id, (stack as? StackRef.OfSeries)?.key, kind, layout)
 }
 
+/** The review of a copy, with its replies. [shown]: you had asked to see it past your spoiler shield. */
+@Serializable
+@SerialName("review")
+data class ReviewKey(val copyId: String, val shown: Boolean = false) : OpenedPage
+
 /** What a page is called in the usage stats, or null for one the iPhone doesn't count either. [discovering]: the Library is open at Discover. [social]: where Social is open. */
 internal fun screenOf(page: NavKey, discovering: Boolean = false, social: SocialPart = SocialPart.Friends): Screen? = when (page) {
     is FirstPage -> when (page.tab) {
@@ -206,6 +211,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         PickVoteKey -> Screen.HelpMePick
         is PeopleKey -> Screen.People
         is PersonKey -> Screen.Profile
+        is ReviewKey -> Screen.Review
         is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey -> null
     }
     else -> null

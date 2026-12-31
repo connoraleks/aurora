@@ -26,6 +26,7 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.Reply
+import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.TheirBookcase
 import live.bookworms.app.data.copiesHere
@@ -82,6 +83,24 @@ class FriendPictures {
             onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Activity"))
             onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Activity"))).performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.35f, durationMillis = 800) }
         }) { MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Social) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {} }
+    }
+
+    private fun review(id: String, activity: ActivityStore = ActivityStore(service, store, copies, ME, Notes()) { NOON }) = @Composable {
+        Roomy { ReviewPage(ReviewModel(service, activity, store, id), activity, asked = false, covers = true, doors, now = { NOON }) {} }
+    }
+
+    @Test fun `a review and what others said to it`() {
+        busy()
+        service.replies = mapOf("r-ana" to listOf(
+            Reply("a1", service.somebody("leo"), "Borrowing yours, then.", before(20)), Reply("a2", service.somebody("ana"), "It's by the door. Bring back the last one you borrowed first, please.", before(12)), Reply("a3", service.you, "Next on my list.", before(0)),
+        ))
+        picture("friend-review", until = hasText("Borrowing yours", substring = true), content = review("r-ana"))
+    }
+
+    @Test fun `and under yours`() {
+        service.reviewed = listOf(ReviewCard("mine", service.you, SALT, "finished", before(60 * 50), rating = 8, review = "Slow, and then not at all.", finishedOn = "2026-12-29"))
+        service.replies = mapOf("mine" to listOf(Reply("b1", service.somebody("ana"), "You were right about the ending.", before(5))))
+        picture("friend-review-yours", until = hasText("You were right", substring = true), content = review("mine"))
     }
 
     @Test fun `the list of people`() =

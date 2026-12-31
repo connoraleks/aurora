@@ -16,7 +16,6 @@ import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.social.SocialPage
 import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.FriendBook
-import live.bookworms.rules.GivenCheer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

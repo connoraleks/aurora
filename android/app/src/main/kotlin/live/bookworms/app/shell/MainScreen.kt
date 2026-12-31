@@ -92,6 +92,8 @@ import live.bookworms.app.friends.PeopleModel
 import live.bookworms.app.friends.PeoplePage
 import live.bookworms.app.friends.PersonDoors
 import live.bookworms.app.friends.PersonModel
+import live.bookworms.app.friends.ReviewModel
+import live.bookworms.app.friends.ReviewPage
 import live.bookworms.app.friends.PersonPage
 import live.bookworms.app.friends.TheirStackPage
 import live.bookworms.app.friends.rememberYours
@@ -228,7 +230,11 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val friends = viewModel(account) { FriendStore(backend, copies, account.userId, actions.notes, counts, instant) }
     val activity = viewModel(account) { ActivityStore(backend, friends, copies, account.userId, actions.notes, instant) }
     val covers = settings.now.collectAsStateWithLifecycle().value?.profile?.filterProfanity ?: true
-    val people = remember(places) { PeopleDoors(person = { places.open(PersonKey(it)) }, book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { _, _ -> }) }
+    val people = remember(places) { PeopleDoors(
+        // Your own page is a tab.
+        person = { if (it == you.me.value?.username) places.select(Tab.You) else places.open(PersonKey(it)) },
+        book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { copy, shown -> places.open(ReviewKey(copy, shown)) },
+    ) }
     val newer = viewModel(account) { UpdateModel(backend, phone) }
     val update by newer.ready.collectAsStateWithLifecycle()
     val get = { update?.let { if (!context.openLink(it.url)) actions.notes.show(NO_BROWSER) } ?: Unit }
@@ -377,6 +383,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         book = { places.open(BookKey(it)) }, stack = { stack, among, layout -> places.open(TheirStackKey(opened.username, stack, among, layout)) },
                         numbers = { places.open(NumbersKey(it)) }, finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) },
                     ), rememberYours(shelf), leave = { places.close(opened) }) { places.back() }
+                    is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
                 }

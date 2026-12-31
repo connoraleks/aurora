@@ -46,6 +46,7 @@ import live.bookworms.app.data.ImportCheck
 import live.bookworms.app.data.Imports
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.Reply
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.THIS_YEAR
 import live.bookworms.app.data.copiesHere
@@ -53,6 +54,8 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.friends.anaShows
+import live.bookworms.app.friends.before
+import live.bookworms.app.friends.withActivity
 import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.row
@@ -133,6 +136,20 @@ class MainScreenTest {
         page.onNode(hasText("Block") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         page.waitUntil(5_000) { page.waitForIdle(); places.stack(Tab.Social).last() == PeopleKey() }
         assertEquals(listOf<NavKey>(FirstPage(Tab.Home)), places.stack(Tab.Home).toList())
+    }
+
+    @Test fun `a review opens from Social with its replies, and your own name there leads to your tab`() {
+        service.withActivity()
+        service.replies = mapOf("r-ana" to listOf(Reply("a1", service.you, "Next on my list.", before(5))))
+        service.me = Me(service.you.displayName, service.you.username)
+        show()
+        tab("Social").performClick()
+        page.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("I read it twice."))
+        button("1 reply").performClick()
+        appears("Replies")
+        assertEquals(ReviewKey("r-ana"), places.stack(Tab.Social).last())
+        page.onNodeWithContentDescription("Sam Rivers' page").performClick()
+        tab("You").assertIsSelected()
     }
 
     @Test fun `on a first day Home leads to Search, to your old library, and to books to read next`() {
