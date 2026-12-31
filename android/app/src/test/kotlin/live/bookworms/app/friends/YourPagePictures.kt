@@ -62,7 +62,6 @@ import live.bookworms.rules.Prompt
 import live.bookworms.rules.PromptAnswer
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.ThemeBook
-import live.bookworms.rules.Trophy
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -132,15 +131,9 @@ class YourPagePictures {
         you("you-featured", "Change your theme book", "Change featured shelf")
     }
 
-    /** Some of each metal, with and without levels, one of them with a keepsake, and a few still to earn. */
     private fun earned() {
-        fun one(key: String, category: String, steps: List<Int>, value: Double, reached: Int, at: String?) = Trophy(key, category, steps, value = value, levels = (1..reached).toList(), earnedAt = at)
         service.earned = Keepsake.entries.take(3)
-        service.boards = mapOf(ME to listOf(
-            one("bookworm", "milestones", listOf(1, 5, 25, 50, 100), 31.0, 3, "2026-12-20T10:00:00Z"), one("page_turner", "milestones", listOf(1_000, 10_000, 50_000), 9_120.0, 1, "2026-03-02T10:00:00Z"), one("on_a_roll", "milestones", listOf(7, 30, 100), 4.0, 0, null),
-            one("doorstopper", "range", listOf(1), 1.0, 1, "2026-12-12T10:00:00Z"), one("explorer", "range", listOf(5, 10), 10.0, 2, "2026-11-30T10:00:00Z"), one("time_traveller", "range", listOf(1), 0.0, 0, null),
-            one("critic", "social", listOf(1, 10, 50), 3.0, 1, "2026-05-01T10:00:00Z"), one("duelist", "competition", listOf(1, 10), 0.0, 0, null), one("night_owl", "hidden", listOf(1), 1.0, 1, "2026-01-05T10:00:00Z"),
-        ))
+        service.boards = mapOf(ME to stamps())
     }
 
     @Test fun `what you earned, and all there is to earn`() {

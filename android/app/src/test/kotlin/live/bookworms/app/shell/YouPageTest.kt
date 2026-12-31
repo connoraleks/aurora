@@ -1,5 +1,6 @@
 package live.bookworms.app.shell
 
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -57,10 +59,12 @@ import live.bookworms.rules.ReaderPortrait
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.ThemeBook
 import live.bookworms.rules.Trophy
+import live.bookworms.rules.Unlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 
 /** The You tab: your own page, as others see it. */
@@ -132,6 +136,20 @@ class YouPageTest : OnPeople() {
         until { !has(hasText("Pin to front")) }
         page.onNode(hasClickAction() and hasText("Critic")).performSemanticsAction(SemanticsActions.OnClick)
         until { has(hasText("Unpin")) }
+    }
+
+    @Test fun `what you've earned since shows as the app opens, and your page has it`() {
+        service.boards = mapOf(ME to listOf(trophy("critic", "social", null)))
+        show()
+        to("Log some reading to earn your first stamp.")
+        service.boards = mapOf(ME to listOf(trophy("critic", "social", "2026-12-19T10:00:00Z")))
+        service.unseen = listOf(Unlock("critic", 1, 2, yearly = false, threshold = 1))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        appears("ACHIEVEMENT UNLOCKED")
+        page.mainClock.advanceTimeBy(500)
+        button("Nice").performClick()
+        goes("ACHIEVEMENT UNLOCKED")
+        to("1 earned")
     }
 
     @Test fun `without an answer there's no panel of them`() {

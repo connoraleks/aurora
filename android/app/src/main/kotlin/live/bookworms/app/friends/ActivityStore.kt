@@ -330,6 +330,7 @@ class ActivityStore(
             val wrong = try {
                 twice { backend.cheer(spot.on, spot.cheer, give) }
                 saved[spot] = Cheering.Given(give, Ticks.next())
+                notes.saved()
                 null
             } catch (e: BackendError) {
                 e

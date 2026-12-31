@@ -24,6 +24,7 @@ import live.bookworms.rules.Person
 import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.ReviewPart
 import live.bookworms.rules.SuggestionReason
+import live.bookworms.rules.Trophy
 
 /** Made-up readers. */
 fun reader(id: String, name: String, bio: String? = null, takesRequests: Boolean = true, clubs: List<String> = emptyList()) =
@@ -82,4 +83,14 @@ fun FakeBackend.withActivity() = apply {
     )
     quotesSaved = listOf(QuoteSave("q2", before(90), ana, SALT), QuoteSave("q1", before(95), ana, SALT))
     cheersGot = listOf(ReceivedCheer(leo, Cheer.Fire, before(30), log = CheeredLog(77, 40.0, EMMA)), ReceivedCheer(ana, Cheer.Party, before(60 * 50), copy = CheeredCopy("mine", ReviewPart.Review, SALT)))
+}
+
+/** Some of each metal, with and without levels, two of them with a keepsake, and a few still to earn. */
+fun stamps(): List<Trophy> {
+    fun one(key: String, category: String, steps: List<Int>, value: Double, reached: Int, at: String?) = Trophy(key, category, steps, value = value, levels = (1..reached).toList(), earnedAt = at)
+    return listOf(
+        one("bookworm", "milestones", listOf(1, 5, 25, 50, 100), 31.0, 3, "2026-12-20T10:00:00Z"), one("page_turner", "milestones", listOf(1_000, 10_000, 50_000), 9_120.0, 1, "2026-03-02T10:00:00Z"), one("on_a_roll", "milestones", listOf(7, 30, 100), 4.0, 0, null),
+        one("doorstopper", "range", listOf(1), 1.0, 1, "2026-12-12T10:00:00Z"), one("explorer", "range", listOf(5, 10), 10.0, 2, "2026-11-30T10:00:00Z"), one("time_traveller", "range", listOf(1), 0.0, 0, null),
+        one("critic", "social", listOf(1, 10, 50), 3.0, 1, "2026-05-01T10:00:00Z"), one("duelist", "competition", listOf(1, 10), 0.0, 0, null), one("night_owl", "hidden", listOf(1), 1.0, 1, "2026-01-05T10:00:00Z"),
+    )
 }

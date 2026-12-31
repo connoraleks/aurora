@@ -49,10 +49,10 @@ sealed interface Outcome {
 
 /**
  * What came of [work], which goes on when the page that asked for it goes away. If it fails then,
- * [notes] say so, because that page can't.
+ * [notes] say so, because that page can't. They pass on that something was saved, too.
  */
 internal suspend fun CoroutineScope.outlasting(notes: Notes?, work: suspend () -> Outcome): Outcome {
-    val going = async { work() }
+    val going = async { work().also { if (it == Outcome.Saved) notes?.saved() } }
     try {
         return going.await()
     } catch (left: CancellationException) {

@@ -1,8 +1,12 @@
 package live.bookworms.app.library
 
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -18,7 +22,7 @@ class FinishPlay(val style: FinishMoment, val date: String) {
 }
 
 /**
- * The one note above the tabs, and the finish moment over everything. There is one for the whole
+ * The one note above the tabs, the finish moment over everything, and the word that something was saved. There is one for the whole
  * app, because the sheet or page that changed the book is usually gone by then.
  */
 class Notes {
@@ -27,6 +31,15 @@ class Notes {
 
     private val play = MutableStateFlow<FinishPlay?>(null)
     val moment: StateFlow<FinishPlay?> = play.asStateFlow()
+
+    private val done = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Something of yours was saved, which may have earned you something. */
+    val saves: SharedFlow<Unit> = done.asSharedFlow()
+
+    fun saved() {
+        done.tryEmit(Unit)
+    }
 
     /** Takes the place of the note that was there. */
     fun show(text: String, undo: (() -> Unit)? = null) {

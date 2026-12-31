@@ -75,8 +75,7 @@ fun FinishOverlay(notes: Notes, buzzes: Boolean, modifier: Modifier = Modifier) 
 
 @Composable
 private fun Playing(play: FinishPlay, buzzes: Boolean, played: () -> Unit, modifier: Modifier) {
-    val context = LocalContext.current
-    val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val still = staysStill()
     val feel = LocalHapticFeedback.current
     var on by remember { mutableStateOf(false) }
     val pressed = remember { Animatable(if (still) 1f else 0f) }
@@ -115,6 +114,13 @@ private fun Playing(play: FinishPlay, buzzes: Boolean, played: () -> Unit, modif
             },
         )
     }
+}
+
+/** The phone's animations are off. */
+@Composable
+internal fun staysStill(): Boolean {
+    val context = LocalContext.current
+    return remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 }
 
 /** Two rings, FINISHED across the middle and the day under it. It's a picture, so its words don't grow. */

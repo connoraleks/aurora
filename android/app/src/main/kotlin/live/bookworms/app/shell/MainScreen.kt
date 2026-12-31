@@ -117,6 +117,7 @@ import live.bookworms.app.friends.Trophies
 import live.bookworms.app.friends.TrophiesModel
 import live.bookworms.app.friends.TrophiesPage
 import live.bookworms.app.friends.TrophyMoves
+import live.bookworms.app.friends.TrophyTeller
 import live.bookworms.app.friends.YourPage
 import live.bookworms.app.friends.rememberYours
 import live.bookworms.app.goals.Goals
@@ -300,8 +301,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val picture = pictured.mine
     val your = viewModel(account) { YourPage(backend, actions.notes, picture) }
     val favorites = viewModel(account, "favorites") { SearchModel(backend, copies, account.userId) }
-    val trophies = viewModel(account) { Trophies(backend, actions.notes) }
+    val trophies = viewModel(account) { Trophies(backend, actions.notes, instant) }
     val trophyMoves = remember(account) { TrophyMoves(trophies, looks, actions.notes::show) }
+    // What the books say counts too: a book that was added, or a change made by another page.
+    LaunchedEffect(trophies) { merge(shelf.savedChanges, mine.savedChanges).collect { trophies.check() } }
     val parts = remember(account) { PageParts(your, dress, looks, shelf, mine, favorites, backend::addToCatalog, actions.notes, instant) }
     // The app can glow with the first of your Top 8.
     LaunchedEffect(your) { your.page.mapNotNull { it?.top }.distinctUntilChanged().drop(1).collect { themes.refresh(account.userId) } }
@@ -332,6 +335,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             launch { news.look() }
             launch { newer.look() }
             launch { friends.here() }
+            trophies.cameBack()
             if (back) launch { themes.refresh(account.userId) }
             back = true
             settings.load()
@@ -486,7 +490,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     stopped?.let { (id, minutes) ->
         CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }
-    if (newer.tooOld.collectAsStateWithLifecycle().value) TooOldPage(get, newer::later) else NewsTeller(news, places::newsDoor)
+    if (newer.tooOld.collectAsStateWithLifecycle().value) TooOldPage(get, newer::later) else {
+        TrophyTeller(trophies, actions.notes)
+        NewsTeller(news, places::newsDoor)
+    }
 }
 
 /** The page of one of your own stacks. */

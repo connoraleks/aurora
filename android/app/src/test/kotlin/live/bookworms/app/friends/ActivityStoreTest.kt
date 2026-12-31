@@ -3,11 +3,13 @@ package live.bookworms.app.friends
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Cheered
@@ -298,6 +300,19 @@ class ActivityStoreTest {
     @Test fun `two kinds at once are two cheers`() = opened { store ->
         for (kind in listOf(Cheer.Fire, Cheer.Party)) store.cheer(Cheered.Log(8), kind, give = true)
         assertEquals(setOf("fire", "party"), store.log(8).cheers.map { it.emoji }.toSet())
+    }
+
+    @Test fun `a cheer may earn you something once it's saved`() = opened { store ->
+        var saves = 0
+        val counting = launch(start = CoroutineStart.UNDISPATCHED) { notes.saves.collect { saves++ } }
+        fails("cheer ", broken)
+        store.cheer(Cheered.Log(8), Cheer.Fire, give = true)
+        yield()
+        assertEquals(0, saves)
+        service.before = {}
+        store.cheer(Cheered.Log(8), Cheer.Fire, give = true)
+        until { saves == 1 }
+        counting.cancel()
     }
 
     @Test fun `a cheer that isn't taken goes back and says so`() = opened { store ->
