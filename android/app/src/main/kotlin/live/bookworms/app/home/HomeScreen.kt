@@ -94,13 +94,13 @@ import live.bookworms.rules.Words
 /**
  * Home (HomeView on the iPhone): the book you're in, your week, what else you're reading and what's
  * next. A tap on a book [open]s its page and one on the week your [stats] or your [goals]. [find] leads to Search and [import] to bringing your library. With
- * nothing on the go [next] offers some to read. Its cards stand in the order your [home] has. [toTop] goes up with each tap on the open tab, which
+ * nothing on the go [next] offers some to read. A [notice] stands over the rest. Its cards stand in the order your [home] has. [toTop] goes up with each tap on the open tab, which
  * brings the page back to its top.
  */
 @Composable
 fun HomeScreen(
     shelf: ShelfModel, me: Me?, home: HomeCards, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit, goals: () -> Unit,
-    toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, next: @Composable (Modifier) -> Unit, open: (bookId: String) -> Unit,
+    toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, notice: (@Composable (Modifier) -> Unit)? = null, next: @Composable (Modifier) -> Unit, open: (bookId: String) -> Unit,
 ) {
     var logging by rememberSaveable { mutableStateOf<String?>(null) }
     val books by shelf.books.collectAsStateWithLifecycle()
@@ -135,6 +135,7 @@ fun HomeScreen(
                     val old = (state as? ShelfState.Books)?.old
                     if (old != null) OutOfDate(old) else lost?.takeIf { numbers?.known == true }?.let { OutOfDate(it, what = "stats") }
                 }
+                notice?.invoke(Modifier.padding(sides).widthIn(max = 640.dp))
                 when (state) {
                     ShelfState.Loading -> WhenSlow { Waiting(Modifier.padding(sides)) }
                     is ShelfState.Failed -> NoBooks(state.offline, trying, Modifier.padding(sides), again)

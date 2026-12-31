@@ -19,11 +19,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import live.bookworms.app.BuildConfig
+import live.bookworms.app.book.Heading
 import live.bookworms.app.design.ActionRow
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassField
-import live.bookworms.app.book.Heading
 import live.bookworms.app.design.NO_BROWSER
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.SUPPORT
@@ -32,9 +32,10 @@ import live.bookworms.app.design.openLink
 import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.design.writeTo
 import live.bookworms.app.library.Outcome
+import live.bookworms.app.news.NewVersion
+import live.bookworms.app.news.UpdateRow
 import live.bookworms.app.shell.AcknowledgementsKey
 import live.bookworms.app.shell.CreditsKey
-import live.bookworms.app.shell.OpenedPage
 
 /** Telling us what's wrong or missing. */
 @Composable
@@ -73,7 +74,7 @@ private val Most = InputTransformation.maxLengthTrim(2_000)
 
 /** Where to ask, what's agreed, and whose work this is made with. */
 @Composable
-internal fun AboutCard(model: AccountModel, open: (OpenedPage) -> Unit) {
+internal fun AboutCard(model: AccountModel, newer: NewVersion?, doors: SettingsDoors) {
     val reports by model.reports.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.lookForReports() }
     val app = LocalContext.current
@@ -81,6 +82,7 @@ internal fun AboutCard(model: AccountModel, open: (OpenedPage) -> Unit) {
     @Composable fun Leads(label: String, to: String, value: String? = null) = ActionRow(null, label, value, lead = false) { if (!app.openLink(BuildConfig.WEBSITE + to)) say(NO_BROWSER) }
     SettingsCard(
         "About",
+        newer?.let { { UpdateRow(it, doors.update) } },
         reports?.let { waiting -> { Leads("Reports inbox", "/reports", if (waiting == 0) "All clear" else "$waiting waiting") } },
         {
             ActionRow(null, "Contact support", SUPPORT, lead = false) {
@@ -95,8 +97,8 @@ internal fun AboutCard(model: AccountModel, open: (OpenedPage) -> Unit) {
         { Leads("How it's paid for", "/support#paid-for") },
         { Leads("Terms of Use", "/terms") },
         { Leads("Privacy Policy", "/privacy") },
-        { ActionRow(null, "Book data credits") { open(CreditsKey) } },
-        { ActionRow(null, "Acknowledgements") { open(AcknowledgementsKey) } },
+        { ActionRow(null, "Book data credits") { doors.open(CreditsKey) } },
+        { ActionRow(null, "Acknowledgements") { doors.open(AcknowledgementsKey) } },
         note = "Book Worms ${BuildConfig.VERSION_NAME}",
     )
 }

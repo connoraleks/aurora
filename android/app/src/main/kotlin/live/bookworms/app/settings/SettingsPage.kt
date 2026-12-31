@@ -20,6 +20,7 @@ import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.news.NewVersion
 import live.bookworms.app.shell.GenresKey
 import live.bookworms.app.shell.ImportKey
 import live.bookworms.app.shell.OpenedPage
@@ -34,12 +35,12 @@ import live.bookworms.rules.WEEKLY_PICKS_HINT
 import live.bookworms.rules.WhoSees
 
 /** Where Settings leads. */
-class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit, val theme: () -> Unit)
+class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit, val update: () -> Unit, val theme: () -> Unit)
 
-/** Settings (SettingsView on the iPhone), a card for each of its sections. The app wears [theme]. */
+/** Settings (SettingsView on the iPhone), a card for each of its sections. The app wears [theme]. A [newer] version is out, or null. */
 @Composable
 fun SettingsPage(
-    model: SettingsModel, profile: ProfileModel, finish: FinishStyle, account: AccountModel, theme: String, today: () -> LocalDate, doors: SettingsDoors, back: () -> Unit,
+    model: SettingsModel, profile: ProfileModel, finish: FinishStyle, account: AccountModel, theme: String, today: () -> LocalDate, doors: SettingsDoors, newer: NewVersion?, back: () -> Unit,
 ) = SubPage(leaving(profile, back), "Settings", end = { SaveProfile(profile.waits) { profile.save() } }) {
     val mine by model.now.collectAsStateWithLifecycle()
     val trouble by model.trouble.collectAsStateWithLifecycle()
@@ -91,9 +92,9 @@ fun SettingsPage(
         }
     }
     // You can leave without a connection, and ask for help.
-    AccountCard(account, mine?.profile?.username, today, doors.signOut)
+    AccountCard(account, mine?.profile?.username, today, doors)
     HelpCard(account)
-    AboutCard(account, doors.open)
+    AboutCard(account, newer, doors)
 }
 
 /** Until they're there, or while they can't be. */

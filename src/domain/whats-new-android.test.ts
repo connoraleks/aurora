@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppFeature } from "./app-features";
 import { releasesForAndroid } from "./whats-new-android";
-import type { WhatsNewItem, WhatsNewRelease } from "./whats-new";
+import { WHATS_NEW_ICONS, WHATS_NEW_TARGETS, type WhatsNewItem, type WhatsNewRelease } from "./whats-new";
 
 const feature = (id: string, android: boolean): AppFeature => ({ id, name: id, area: "Library", stage: "books", android });
 const features = [feature("stacks", true), feature("tags", true), feature("league", false)];
@@ -24,5 +25,19 @@ describe("releasesForAndroid", () => {
   });
   it("leaves out what is only on the website, and keeps what is only in the apps", () => {
     expect(titles(release("2026-12-20", item("Site", "stacks", ["web"]), item("App", "stacks", ["ios"])))).toEqual([["2026-12-20", "App"]]);
+  });
+});
+
+describe("the Android app's own What's new", () => {
+  const code = (file: string) => readFileSync(`android/app/src/main/kotlin/live/bookworms/app/news/${file}.kt`, "utf8");
+
+  it("has a way to every place a button leads to, but for those it doesn't have yet", () => {
+    const missing = WHATS_NEW_TARGETS.filter((to) => !code("WhatsNewPage").includes(`"${to}" ->`));
+    // Take one off this list with the part of the app that brings it.
+    expect(missing).toEqual(["clubs", "friends", "messages", "league", "make-it-yours"]);
+  });
+  it("draws every icon", () => {
+    // What it doesn't know is drawn as a star.
+    expect(WHATS_NEW_ICONS.filter((icon) => icon !== "star" && !code("WhatsNewSheet").includes(`"${icon}" ->`))).toEqual([]);
   });
 });
