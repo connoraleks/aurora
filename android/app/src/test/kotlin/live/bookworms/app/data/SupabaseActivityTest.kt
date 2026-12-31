@@ -171,7 +171,7 @@ class SupabaseActivityTest {
         service.answer("/rest/v1/profiles", "[${who("leo")},${who("ana")}]")
         val feed = backend.trophyFeed(listOf("ana", "leo", "gone"))
         assertEquals(listOf(EarnedTrophy(1, person("ana"), "critic", 2, 4, false, at, listOf(GivenCheer("clap", "leo"))), EarnedTrophy(2, person("leo"), "goal_getter", 2026, 1, true, at)), feed)
-        assertEquals(listOf("Critic, Level 2" to StampTone.Bronze, "Goal getter 2026" to StampTone.Gold), feed.map { it.title to it.tone })
+        assertEquals(listOf("Critic, Level 2" to StampTone.Silver, "Goal getter 2026" to StampTone.Gold), feed.map { it.title to it.tone })
         assertEquals(json("""{"p_users":["ana","leo","gone"],"p_days":14,"p_limit":20}"""), json(one("rpc/achievement_feed").body))
         assertEquals("in.(ana,leo,gone)", one("/rest/v1/profiles").param("id")?.replace("\"", ""))
     }
