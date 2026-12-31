@@ -13,5 +13,7 @@
   {"in":"goal","out":[{"id":"goal","title":"Goals"}]},
   {"in":"reading st","out":[{"id":"stats","title":"Reading stats"}]},
   {"in":"settings","out":[{"id":"settings","title":"Settings"}]},
+  {"in":"whats new","out":[{"id":"whats-new","title":"What's new"}]},
+  {"in":"updates","out":[{"id":"whats-new","title":"What's new"}]},
   {"in":"","out":[]}
 ]}

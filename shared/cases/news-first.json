@@ -1,0 +1,9 @@
+{"from": "src/domain/whats-new.ts", "cases": [
+  {"in":0,"out":0},
+  {"in":1,"out":1},
+  {"in":6,"out":6},
+  {"in":7,"out":7},
+  {"in":8,"out":8},
+  {"in":9,"out":6},
+  {"in":33,"out":6}
+]}

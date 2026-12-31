@@ -1,0 +1,6 @@
+{"from": "src/domain/whats-new.ts", "cases": [
+  {"in":[],"out":[]},
+  {"in":[{"title":"0","how":"How.","icon":"star"},{"title":"1","how":"How.","icon":"star"},{"title":"2","how":"How.","icon":"star"},{"title":"3","how":"How.","icon":"star"},{"title":"4","how":"How.","icon":"star"},{"title":"5","how":"How.","icon":"star","headline":true},{"title":"6","how":"How.","icon":"star"},{"title":"7","how":"How.","icon":"star"}],"out":["0","1","2","3","4","5","6","7"]},
+  {"in":[{"title":"0","how":"How.","icon":"star"},{"title":"1","how":"How.","icon":"star"},{"title":"2","how":"How.","icon":"star"},{"title":"3","how":"How.","icon":"star"},{"title":"4","how":"How.","icon":"star","headline":true},{"title":"5","how":"How.","icon":"star"},{"title":"6","how":"How.","icon":"star"},{"title":"7","how":"How.","icon":"star","headline":true},{"title":"8","how":"How.","icon":"star"}],"out":["4","7","0","1","2","3","5","6","8"]},
+  {"in":[{"title":"0","how":"How.","icon":"star"},{"title":"1","how":"How.","icon":"star"},{"title":"2","how":"How.","icon":"star"},{"title":"3","how":"How.","icon":"star"},{"title":"4","how":"How.","icon":"star"},{"title":"5","how":"How.","icon":"star"},{"title":"6","how":"How.","icon":"star"},{"title":"7","how":"How.","icon":"star"},{"title":"8","how":"How.","icon":"star"}],"out":["0","1","2","3","4","5","6","7","8"]}
+]}
