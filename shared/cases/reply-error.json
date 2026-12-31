@@ -1,0 +1,7 @@
+{"from": "src/domain/reviews.ts", "cases": [
+  {"in":"review_reply_rate_limit","out":"You've written a lot of replies today. Try again tomorrow."},
+  {"in":"P0002: review not found","out":"That review isn't there anymore."},
+  {"in":"violates check constraint \"review_replies_body_length\"","out":"Replies can be 1000 characters at most."},
+  {"in":"timeout","out":"Couldn't post your reply. Try again."},
+  {"in":"","out":"Couldn't post your reply. Try again."}
+]}

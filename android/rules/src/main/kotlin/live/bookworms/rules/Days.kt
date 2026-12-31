@@ -1,5 +1,6 @@
 package live.bookworms.rules
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -21,6 +22,18 @@ object Days {
 
     /** A moment as the database writes it ("2026-12-24T03:30:00.5+00:00"). */
     fun instant(text: String): Instant = OffsetDateTime.parse(text).toInstant()
+
+    /** "Just now", "12 min ago", "3 h ago", and from a day on the date, with its year when it isn't this one. */
+    fun noteTime(at: Instant, now: Instant, zone: ZoneId): String {
+        val minutes = Duration.between(at, now).toMinutes()
+        val day = at.atZone(zone).toLocalDate()
+        return when {
+            minutes < 1 -> "Just now"
+            minutes < 60 -> "$minutes min ago"
+            minutes < 24 * 60 -> "${minutes / 60} h ago"
+            else -> text("$day", if (day.year == now.atZone(zone).year) "MMM d" else "MMM d, yyyy")
+        }
+    }
 
     /** The calendar day of an instant ("2026-12-24T03:30:00Z") in a time zone. */
     fun dayKey(instant: String, zone: String): String =

@@ -8,6 +8,7 @@ import { DEFAULT_THEME, parseTheme, type PageTheme } from "./profile-space";
 import { amountPercent, percentText, reachPercent, wholePercent } from "./progress";
 import { formatStars } from "./reviews";
 import { ACCOUNT_CASES } from "./shared-cases-account";
+import { ACTIVITY_CASES } from "./shared-cases-activity";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { BOOK_CASES } from "./shared-cases-book";
 import { FIND_CASES } from "./shared-cases-find";
@@ -314,4 +315,5 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...GOALS_CASES,
   ...KEEPSAKE_CASES,
   ...ACCOUNT_CASES,
+  ...ACTIVITY_CASES,
 };

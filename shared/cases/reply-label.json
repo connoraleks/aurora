@@ -1,0 +1,6 @@
+{"from": "src/domain/reviews.ts", "cases": [
+  {"in":0,"out":"Reply"},
+  {"in":1,"out":"1 reply"},
+  {"in":2,"out":"2 replies"},
+  {"in":31,"out":"31 replies"}
+]}

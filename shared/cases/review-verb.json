@@ -1,0 +1,14 @@
+{"from": "src/domain/reviews.ts", "cases": [
+  {"in":{"status":"finished","rating":null,"review":null,"finished_on":"2026-12-20","at":"2026-12-20T18:00:00Z"},"out":"finished"},
+  {"in":{"status":"finished","rating":8,"review":"Oh.","finished_on":"2026-12-20","at":"2026-12-20T18:00:00Z"},"out":"finished"},
+  {"in":{"status":"finished","rating":null,"review":null,"finished_on":"2026-12-20","at":"2026-12-28T00:00:00Z"},"out":"finished"},
+  {"in":{"status":"finished","rating":null,"review":null,"finished_on":"2026-12-20","at":"2026-12-28T00:00:01Z"},"out":"finished"},
+  {"in":{"status":"finished","rating":8,"review":null,"finished_on":"2026-12-20","at":"2026-12-29T00:00:00Z"},"out":"rated"},
+  {"in":{"status":"finished","rating":8,"review":"Oh.","finished_on":"2026-12-20","at":"2026-12-29T00:00:00Z"},"out":"reviewed"},
+  {"in":{"status":"finished","rating":null,"review":"","finished_on":"2026-12-20","at":"2026-12-29T00:00:00Z"},"out":"finished"},
+  {"in":{"status":"finished","rating":8,"review":null,"finished_on":"2026-12-20","at":"2026-12-11T00:00:00Z"},"out":"rated"},
+  {"in":{"status":"finished","rating":null,"review":null,"finished_on":null,"at":"2026-12-20T18:00:00Z"},"out":"finished"},
+  {"in":{"status":"finished","rating":3,"review":null,"finished_on":null,"at":"2026-12-20T18:00:00Z"},"out":"rated"},
+  {"in":{"status":"reading","rating":3,"review":null,"finished_on":null,"at":"2026-12-20T18:00:00Z"},"out":"rated"},
+  {"in":{"status":"did_not_finish","rating":3,"review":"No.","finished_on":"2026-12-20","at":"2026-12-20T18:00:00Z"},"out":"didn't finish"}
+]}

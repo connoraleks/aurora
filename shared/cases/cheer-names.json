@@ -1,0 +1,7 @@
+{"from": "src/domain/social.ts", "cases": [
+  {"in":["Gavin"],"out":"Gavin"},
+  {"in":["Gavin","Ana"],"out":"Gavin and Ana"},
+  {"in":["Gavin","Ana","Leo"],"out":"Gavin, Ana and Leo"},
+  {"in":["Gavin","Ana","Leo","Gavin"],"out":"Gavin, Ana and 2 others"},
+  {"in":["Gavin","Ana","Leo","Gavin","Ana"],"out":"Gavin, Ana and 3 others"}
+]}
