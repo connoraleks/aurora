@@ -77,7 +77,7 @@ class FriendPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withPeople().apply { me = Me("Sam Reed", "sam") }
     private val copies = copiesHere()
     private val store = FriendStore(service, copies, ME, Notes()) { NOON }
-    private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> })
+    private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> }, guestbook = {})
 
     private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {}, {})
 

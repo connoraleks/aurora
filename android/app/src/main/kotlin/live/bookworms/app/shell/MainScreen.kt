@@ -199,6 +199,7 @@ import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.IconSize
 import live.bookworms.rules.NumbersChart
+import live.bookworms.rules.Panel
 import live.bookworms.rules.ProgressUnit
 import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.StackRef
@@ -256,7 +257,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val people = remember(places) { PeopleDoors(
         // Your own page is a tab.
         person = { if (it == you.me.value?.username) places.select(Tab.You) else places.open(PersonKey(it)) },
-        book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { copy, shown -> places.open(ReviewKey(copy, shown)) },
+        book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { copy, shown -> places.open(ReviewKey(copy, shown)) }, guestbook = { places.land(it, Panel.Guestbook) },
     ) }
     fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
         book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
@@ -446,7 +447,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is PersonKey -> PersonPage(viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, friends, photos, viewModel { QuotesOnPage(backend, shelf, actions.notes) }, studio, personDoors { stack, among, layout -> places.open(TheirStackKey(opened.username, stack, among, layout)) }, covers, rememberYours(shelf), leave = {
                         places.leave(it)
                         numbers.forget(it.id)
-                    }) { places.back() }
+                    }, land = places.landing?.takeIf { it.username == opened.username }?.panel, landed = places::landed) { places.back() }
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }

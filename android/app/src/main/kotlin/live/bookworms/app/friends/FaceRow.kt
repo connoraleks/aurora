@@ -72,7 +72,7 @@ private val Photo = 56.dp
 private val across @Composable get() = if (Theme.largeText) 104.dp else 72.dp
 
 @Composable
-private fun FriendFace(person: Person, status: FriendStatus, now: Instant, doors: PeopleDoors) = HeldFriend(person, status.book?.id, doors) { hold ->
+private fun FriendFace(person: Person, status: FriendStatus, now: Instant, doors: PeopleDoors) = HeldFriend(person, status.book?.id, friend = true, doors) { hold ->
     val reading = status.reading
     val says = spoken(person, status, now)
     Box(

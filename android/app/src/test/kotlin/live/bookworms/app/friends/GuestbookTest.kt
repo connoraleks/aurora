@@ -1,5 +1,9 @@
 package live.bookworms.app.friends
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -11,10 +15,9 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
@@ -34,6 +37,8 @@ import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.ProfileSpace
+import live.bookworms.rules.Prompt
+import live.bookworms.rules.PromptAnswer
 import live.bookworms.rules.ReportReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,6 +48,7 @@ import org.junit.Test
 /** The notes friends leave on a page. */
 class GuestbookTest : OnPeople() {
     private var left = 0
+    private var landed by mutableStateOf(false)
     private val studio by lazy { PictureStudio(service, PictureFiles(page.activity), copies, ME) }
     private val photos by lazy { AuthorPhotos(service) }
     private var name = "ana_reads"
@@ -68,10 +74,16 @@ class GuestbookTest : OnPeople() {
         appears("@$name")
     }
 
+    /** Opened by "Sign guestbook", from wherever they were held. */
+    private fun lands() {
+        runBlocking { store.load(force = true) }
+        shows { PersonPage(model, store, photos, quotes, studio, ways, true, { null }, {}, land = Panel.Guestbook.takeIf { !landed }, landed = { landed = true }) {} }
+    }
+
     private fun showsYours() {
         name = service.you.username
         val own = OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}, change = {})
-        shows { PersonPage(model, store, photos, quotes, studio, ways, true, { null }, {}, own, null) }
+        shows { PersonPage(model, store, photos, quotes, studio, ways, true, { null }, {}, own, back = null) }
     }
 
     private val box get() = page.onNode(hasSetTextAction() and hasText("Sign Ana's guestbook"))
@@ -121,7 +133,7 @@ class GuestbookTest : OnPeople() {
         service.before = { if (it.startsWith("signGuestbook")) hold.await() }
         val press = to("Post note").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
         page.runOnUiThread {
-            repeat(2) { press() }
+            repeat(2) { assertTrue(press()) }
         }
         hold.complete(Unit)
         until { service.guestbooks["ana"].orEmpty().isNotEmpty() }
@@ -254,6 +266,49 @@ class GuestbookTest : OnPeople() {
         show()
         until { "guestbook ana" in service.asked }
         nowhere(hasText("Ana's guestbook"))
+    }
+
+    @Test fun `it opens at the guestbook, once all above it is there`() {
+        change("ana") { it.copy(seesShelf = true) }
+        service.anaShows()
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("reading")) hold.await() }
+        lands()
+        appears("@ana_reads")
+        assertFalse(landed)
+        hold.complete(Unit)
+        until { landed }
+        page.onNode(isHeading() and hasText("Ana's guestbook")).assertIsDisplayed()
+        assertTrue(has(hasText("Post note")))
+        to("@ana_reads").assertIsDisplayed()
+    }
+
+    @Test fun `also where they put it, before their bookcase`() {
+        change("ana") { it.copy(seesShelf = true, space = ProfileSpace(panels = PagePanels(order = listOf(Panel.Favorites, Panel.Prompts, Panel.Guestbook, Panel.Bookcase)), prompts = List(3) { n -> PromptAnswer(Prompt.entries[n], "Answer ".repeat(60)) })) }
+        service.anaShows()
+        lands()
+        until { landed }
+        page.onNode(isHeading() and hasText("Ana's guestbook")).assertIsDisplayed()
+    }
+
+    @Test fun `it opens at its top when they hid it`() {
+        change("ana") { it.copy(space = ProfileSpace(panels = PagePanels(hidden = listOf(Panel.Guestbook)))) }
+        lands()
+        until { landed }
+        page.onNode(hasText("@ana_reads")).assertIsDisplayed()
+    }
+
+    @Test fun `whoever scrolls meanwhile stays where they are`() {
+        service.anaShows()
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("guestbook")) hold.await() }
+        lands()
+        to("The Salt Road")
+        val at = { page.onAllNodes(says("The Salt Road")).onFirst().getUnclippedBoundsInRoot().top }
+        val before = at()
+        hold.complete(Unit)
+        until { landed }
+        assertEquals(before, at())
     }
 
     @Test fun `the box and its button stay above the keyboard while you write`() {

@@ -21,12 +21,16 @@ import live.bookworms.rules.Author
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.NumbersChart
+import live.bookworms.rules.Panel
 import live.bookworms.rules.Person
 import live.bookworms.rules.Screen
 import live.bookworms.rules.StackRef
 import live.bookworms.rules.WebLink
 
 enum class Tab { Home, Library, Social, You, Search }
+
+/** A [panel] of somebody's page, which it's to open at. */
+data class Landing(val username: String, val panel: Panel)
 
 /** Where a tab starts. Pages opened on it go on top. */
 data class FirstPage(val tab: Tab) : NavKey
@@ -263,6 +267,10 @@ class Places {
     var cheering by mutableStateOf(false)
         private set
 
+    /** Somebody's page was opened to show this, and hasn't yet. Whoever goes on meanwhile isn't taken there later. */
+    var landing by mutableStateOf<Landing?>(null)
+        private set
+
     /** The tab that sent you to Search. */
     private var from by mutableStateOf<Tab?>(null)
 
@@ -276,6 +284,7 @@ class Places {
 
     /** A tap on a tab. On the open one it goes back to its first page, and from there to that one's top. */
     fun select(tab: Tab) {
+        landing = null
         from = null
         when {
             tab != this.tab -> this.tab = tab
@@ -286,10 +295,21 @@ class Places {
 
     /** Puts a page on the open tab. A second tap on the same cover does nothing, and one that's open further down comes up. */
     fun open(page: OpenedPage) {
+        landing = null
         val pages = stack(tab)
         if (pages.last() == page) return
         pages -= page
         pages += page
+    }
+
+    /** Opens somebody's page at a [panel]. */
+    fun land(username: String, panel: Panel) {
+        open(PersonKey(username))
+        landing = Landing(username, panel)
+    }
+
+    fun landed() {
+        landing = null
     }
 
     /** To what a [link] from outside the app is about, on Home. The other tabs stay as they are. */
@@ -317,6 +337,7 @@ class Places {
 
     /** To Search, for [words] or ready to look for any book, with the way back to this tab. */
     fun find(words: String = "") {
+        landing = null
         val here = tab
         tab = Tab.Search
         toFirstPage(tab)
@@ -340,6 +361,7 @@ class Places {
 
     /** To the cheers you got, among what your friends do. */
     fun cheers() {
+        landing = null
         tab = Tab.Social
         from = null
         toFirstPage(tab)
@@ -353,6 +375,7 @@ class Places {
 
     /** To the Library, at Discover. */
     fun discover() {
+        landing = null
         tab = Tab.Library
         from = null
         toFirstPage(tab)
@@ -386,6 +409,7 @@ class Places {
 
     /** Closes the top page, else goes to Home. False when there's nothing left but to leave the app. */
     fun back(): Boolean {
+        landing = null
         val pages = stack(tab)
         when {
             pages.size > 1 -> pages.removeAt(pages.lastIndex)
@@ -412,6 +436,7 @@ class Places {
         discovering = false
         social = SocialPart.Friends
         cheering = false
+        landing = null
         Tab.entries.forEach(::toFirstPage)
     }
 

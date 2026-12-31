@@ -55,14 +55,16 @@ class PeoplePageTest : OnPeople() {
         page.everyTargetIsBigEnough()
     }
 
-    @Test fun `a friend leads to their page and their book, and holding them offers both`() {
+    @Test fun `a friend leads to their page and their book, and holding them offers both and their guestbook`() {
         show()
         appears("Leo Park")
         page.onNode(hasClickAction() and hasText("Leo Park")).performClick()
         called("Emma").performClick()
         page.onNode(hasClickAction() and hasText("Leo Park")).performSemanticsAction(SemanticsActions.OnLongClick)
         pick("View book")
-        assertEquals(listOf("person leo_reads", "book emma", "book emma"), opened)
+        page.onNode(hasClickAction() and hasText("Leo Park")).performSemanticsAction(SemanticsActions.OnLongClick)
+        pick("Sign guestbook")
+        assertEquals(listOf("person leo_reads", "book emma", "book emma", "guestbook leo_reads"), opened)
     }
 
     @Test fun `opened to find somebody, the cursor is in the box`() {

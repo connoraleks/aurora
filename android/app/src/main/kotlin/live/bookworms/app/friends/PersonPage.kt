@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
@@ -94,17 +95,19 @@ private enum class Asking { Unfriend, Block, Report, Match, Portrait, OthersSee 
  * the order they chose, their bookcase among it; and in the menu what's seldom done. A book there that's also
  * your [own] can be held for the menu of your copy. The page is in their colors, and what opens over it in yours.
  * [mine] is there on the You tab, where it's your own page: others see it so too, but nothing on it is
- * for a friend, and there's no way back from it. [covers]: swear words are covered. Once they're blocked there's no page, and [leave] closes all that's open of theirs.
+ * for a friend, and there's no way back from it. [covers]: swear words are covered. Once they're blocked there's no page, and [leave] closes all that's open of theirs. It opens at the panel [land], once what's above it is there, and has [landed] then or when they don't show it.
  */
 @Composable
-fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quotes: QuotesOnPage, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (bookId: String) -> ShelfRow?, leave: (Person) -> Unit, mine: OwnPage? = null, back: (() -> Unit)?) {
+fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quotes: QuotesOnPage, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (bookId: String) -> ShelfRow?, leave: (Person) -> Unit, mine: OwnPage? = null, land: Panel? = null, landed: () -> Unit = {}, back: (() -> Unit)?) {
     val known by model.page.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
+    val settled by model.settled.collectAsStateWithLifecycle()
     val palettes by model.palettes.collectAsStateWithLifecycle()
     // The shelf that's open comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> model.also { it.back(left) } })) { model }
     var options by rememberSaveable { mutableStateOf(false) }
     val lists by store.lists.collectAsStateWithLifecycle()
+    val trouble by store.trouble.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.load() } }
     if (mine == null) Shown(store)
@@ -155,7 +158,20 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                 LaunchedEffect(mine?.toTop) { if (mine?.toTop != seen) grid.animateScrollToItem(0) }
                 KeepsTheTop(grid, view, remember(room, width) { room(width) })
                 // Under the page's title, what's said of the copy, who it is, and what stands before it.
-                LaunchedEffect(toBookcase) { if (toBookcase > 0) grid.animateScrollToItem((if (known.old != null) 3 else 2) + before.size) }
+                val first = if (known.old != null) 3 else 2
+                LaunchedEffect(toBookcase) { if (toBookcase > 0) grid.animateScrollToItem(first + before.size) }
+                val start = remember(land) { grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset }
+                val there = settled && (mine != null || lists != null || trouble != null)
+                LaunchedEffect(land, there) {
+                    if (land == null || !there) return@LaunchedEffect
+                    // Once it's drawn, the page knows how much stands on it.
+                    withFrameNanos {}
+                    val after = panels?.after.orEmpty()
+                    val place = before.at(land)?.let { first + it } ?: after.at(land)?.let { grid.layoutInfo.totalItemsCount - after.size + it }
+                    // Whoever looks at something already stays there.
+                    if (place != null && start == grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset) grid.animateScrollToItem(place)
+                    landed()
+                }
                 page()
             },
         ) { width ->
@@ -204,6 +220,8 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
     }
     listOf(saving, sure, changing).firstNotNullOfOrNull { made -> (made.answer as? Outcome.Failed)?.let { made to it } }?.let { (made, failed) -> Problem(failed.words) { made.told() } }
 }
+
+private fun List<PagePart>.at(panel: Panel): Int? = indexOfFirst { it.key == panel.key }.takeIf { it >= 0 }
 
 /** Which books stand behind their favorites and their name. A panel they hid adds none. */
 private fun ProfileSpace.behind(shelf: List<ShelfRow>): FavoriteBooks {

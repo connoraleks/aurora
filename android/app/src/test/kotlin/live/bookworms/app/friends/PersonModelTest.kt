@@ -3,10 +3,12 @@ package live.bookworms.app.friends
 import java.io.File
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import live.bookworms.app.MainNow
@@ -38,6 +40,7 @@ import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.SpinePalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,7 +56,7 @@ class PersonModelTest {
     private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private val store by lazy { main.kept(FriendStore(service, copies, ME, Notes()) { NOON }) }
 
-    private fun model() = main.kept(PersonModel(service, store, copies, ME, "ana_reads", { ZoneOffset.UTC }, EmptyCoroutineContext) { NOON })
+    private fun model(aside: CoroutineContext = EmptyCoroutineContext) = main.kept(PersonModel(service, store, copies, ME, "ana_reads", { ZoneOffset.UTC }, aside) { NOON })
     private fun kept() = runBlocking { copies.read(ME, FriendStore.pageOf("ana_reads"), PageCopy.serializer()) }
     private fun PersonModel.asks() = apply { runBlocking { load() } }
     private fun hides() {
@@ -231,6 +234,36 @@ class PersonModelTest {
         val model = main.kept(PersonModel(service, store, copies, ME, "ana_reads", { ZoneId.of("Pacific/Kiritimati") }, EmptyCoroutineContext) { NOON })
         model.asks()
         assertEquals(2027, service.readingYear)
+    }
+
+    // The page can be shown at any place on it
+
+    @Test fun `it's settled once all was asked, and their books are laid out`() {
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("reading")) hold.await() }
+        val model = model()
+        main.launch { model.load() }
+        assertNotNull(model.page.value.who)
+        assertFalse("their books are still to come", model.settled.value)
+        hold.complete(Unit)
+        assertTrue(model.settled.value)
+        assertNotNull(model.view.value)
+    }
+
+    @Test fun `it isn't settled while their books are being laid out`() {
+        val later = StandardTestDispatcher()
+        val model = model(later).asks()
+        assertNotNull(model.page.value.reading)
+        val early = model.settled.value
+        later.scheduler.runCurrent()
+        assertFalse(early)
+        assertNotNull(model.view.value)
+        assertTrue(model.settled.value)
+    }
+
+    @Test fun `it's settled too when nothing could be asked`() {
+        service.before = { throw offline }
+        assertTrue(model().asks().settled.value)
     }
 
     // Their guestbook

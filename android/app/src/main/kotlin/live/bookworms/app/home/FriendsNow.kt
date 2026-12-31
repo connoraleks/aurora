@@ -58,20 +58,20 @@ import live.bookworms.rules.Words
 /** What Home shows of others, and where it leads: to people, and by [cheers] to all the cheers you got. */
 class HomeFriends(val activity: ActivityStore, val doors: PeopleDoors, val cheers: () -> Unit, val now: () -> Instant = Instant::now)
 
-/** Who has a book open right now (ReadingNowStrip on the iPhone), in a row that runs off the page's [sides]. */
+/** Who has a book open right now (ReadingNowStrip on the iPhone), in a row that runs off the page's [sides]. Who's only in a club with you isn't among your [friends]. */
 @Composable
-internal fun ReadingNowRow(reading: List<ReadingNow>, now: Instant, doors: PeopleDoors, sides: PaddingValues, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+internal fun ReadingNowRow(reading: List<ReadingNow>, friends: Set<String>, now: Instant, doors: PeopleDoors, sides: PaddingValues, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(Modifier.padding(sides), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(7.dp).background(Theme.colors.success, CircleShape))
         Overline("Reading now")
     }
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(sides), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (one in reading) key(one.userId) { Reader(one, now, doors) }
+        for (one in reading) key(one.userId) { Reader(one, one.userId in friends, now, doors) }
     }
 }
 
 @Composable
-private fun Reader(one: ReadingNow, now: Instant, doors: PeopleDoors) = HeldFriend(one.person, one.book.id, doors) { hold ->
+private fun Reader(one: ReadingNow, friend: Boolean, now: Instant, doors: PeopleDoors) = HeldFriend(one.person, one.book.id, friend, doors) { hold ->
     val across = if (Theme.largeText) 200.dp else 140.dp
     GlassPanel(
         Modifier.clip(PanelShape).combinedClickable(role = Role.Button, onClickLabel = "Open their page", onLongClickLabel = hold.says, onLongClick = hold.act) { doors.person(one.person.username) }, padding = 0.dp,

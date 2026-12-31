@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
@@ -81,6 +82,14 @@ class PersonModel(
 
     private val look = MutableStateFlow(TheirLook())
     private val laid = MutableStateFlow<LibraryView?>(null)
+    private val asked = MutableStateFlow(false)
+
+    /** What [laid] was made of. */
+    private val shown = MutableStateFlow<TheirReading?>(null)
+    private val still = MutableStateFlow(false)
+
+    /** All of the page was asked for since it opened, whatever came of it, and is laid out. Nothing above a place on it moves it away anymore. */
+    val settled: StateFlow<Boolean> = still.asStateFlow()
 
     /** What you changed of how others see your bookcase and isn't saved yet, in turn. */
     private val changing = MutableStateFlow<List<(ProfileBookcase) -> ProfileBookcase>>(emptyList())
@@ -103,7 +112,14 @@ class PersonModel(
         viewModelScope.launch {
             val books = TheirBooks()
             combine(now.map { it.reading }.distinctUntilChanged(), changing, look) { reading, changes, look -> reading?.after(changes) to look }
-                .collect { (reading, look) -> laid.value = reading?.let { withContext(aside) { books.view(it, look) } } }
+                .collect { (reading, look) ->
+                    laid.value = reading?.let { withContext(aside) { books.view(it, look) } }
+                    shown.value = reading
+                }
+        }
+        viewModelScope.launch {
+            combine(asked, now, shown) { asked, known, shown -> asked && known.reading == shown }.first { it }
+            still.value = true
         }
         // Whoever you block is off the page at once, and out of its copy.
         viewModelScope.launch {
@@ -202,6 +218,8 @@ class PersonModel(
                 failed.firstNotNullOfOrNull { it }?.let { throw it }
             } catch (e: BackendError) {
                 now.update { it.copy(old = if (e.isOffline) Old.Offline else Old.Failed) }
+            } finally {
+                asked.value = true
             }
         }
     }.join()

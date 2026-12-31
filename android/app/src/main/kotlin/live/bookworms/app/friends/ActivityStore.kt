@@ -77,8 +77,8 @@ sealed interface FeedEntry {
 /** [whole]: every part of it has been asked, so what isn't there didn't happen. */
 data class Feed(val entries: List<FeedEntry>, val trouble: Old? = null, val whole: Boolean = true)
 
-/** What Home says of others: who has a book open, and who cheered you on since you last put that away. The newest first. */
-data class HomeNews(val reading: List<ReadingNow> = emptyList(), val cheers: List<ReceivedCheer> = emptyList())
+/** What Home says of others: who has a book open, and who cheered you on since you last put that away. The newest first. Not all of them are your [friends]. */
+data class HomeNews(val reading: List<ReadingNow> = emptyList(), val cheers: List<ReceivedCheer> = emptyList(), val friends: Set<String> = emptySet())
 
 /** Without anything of whoever is [blocked]. */
 internal fun ReviewCard.without(blocked: Set<String>) = copy(cheers = cheers.without(blocked), last = last?.takeIf { it.authorId !in blocked })
@@ -291,7 +291,7 @@ class ActivityStore(
     private fun drawHome() {
         val blocked = friends.lists.value?.blocked.orEmpty().mapTo(HashSet()) { it.id }
         val until = listOfNotNull(cleared, tapped).maxOrNull()
-        news.value = HomeNews(reading.filter { it.userId !in blocked }, cheers.filter { it.from.id !in blocked && (until == null || Days.instant(it.at) > until) })
+        news.value = HomeNews(reading.filter { it.userId !in blocked }, cheers.filter { it.from.id !in blocked && (until == null || Days.instant(it.at) > until) }, friends.lists.value?.friends.orEmpty().mapTo(HashSet()) { it.id })
     }
 
     // Cheering
