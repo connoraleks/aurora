@@ -4,15 +4,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -21,6 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.Reply
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.TheirBookcase
 import live.bookworms.app.data.copiesHere
@@ -40,6 +45,7 @@ import live.bookworms.app.shell.TheirStackKey
 import live.bookworms.app.stats.NumbersDoors
 import live.bookworms.app.stats.NumbersModel
 import live.bookworms.app.stats.NumbersPage
+import live.bookworms.rules.GivenCheer
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -50,7 +56,7 @@ class FriendPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withPeople().apply { me = Me("Sam Reed", "sam") }
     private val copies = copiesHere()
     private val store = FriendStore(service, copies, ME, Notes()) { NOON }
-    private val doors = PeopleDoors(person = {}, book = {}, people = {})
+    private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> })
 
     private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> })
 
@@ -60,6 +66,22 @@ class FriendPictures {
 
     @Test fun `the Friends page, in the app`() = picture("social-friends", until = hasText("Ines Duarte")) {
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Social) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    /** Ana and Leo were busy, and Ana's review got an answer. */
+    private fun busy() {
+        service.withActivity()
+        service.askedYou = emptyList()
+        service.reviewed = service.reviewed.map { if (it.id == "r-ana") it.copy(review = "I read it twice. The orchard is the best character in it, and I'd have stayed another hundred pages.", moods = listOf("reflective", "tense"), pace = "slow", cheers = it.cheers + GivenCheer("fire", ME)) else it.copy(myPercent = 40.0) }
+        service.replies = mapOf("r-ana" to listOf(Reply("a1", service.somebody("leo"), "Borrowing yours, then.", before(20))))
+    }
+
+    @Test fun `what friends do, in the app`() {
+        busy()
+        picture("social-activity", until = hasText("I read it twice", substring = true), then = {
+            onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Activity"))
+            onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Activity"))).performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.35f, durationMillis = 800) }
+        }) { MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Social) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {} }
     }
 
     @Test fun `the list of people`() =

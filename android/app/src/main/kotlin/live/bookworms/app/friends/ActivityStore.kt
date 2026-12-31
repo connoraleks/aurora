@@ -90,7 +90,7 @@ class ActivityStore(
     private val backend: Backend,
     private val friends: FriendStore,
     private val copies: SavedCopies,
-    private val userId: String,
+    val userId: String,
     private val notes: Notes,
     private val now: () -> Instant = Instant::now,
 ) : ViewModel() {

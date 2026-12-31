@@ -33,7 +33,7 @@ import org.junit.Test
 class SocialPageTest : OnPeople() {
     private var part by mutableStateOf(SocialPart.Friends)
 
-    private fun show() = shows { SocialPage(part, { part = it }, store, doors, now = { time }) }
+    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, now = { time }) }
     private fun faces() = page.onNode(hasScrollToNodeAction() and hasContentDescription("Your friends"))
 
     @Test fun `it opens on Friends, and the switch leads to clubs and messages`() {

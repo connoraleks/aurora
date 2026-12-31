@@ -85,6 +85,7 @@ import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.discover.Tastes
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
+import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.PeopleModel
@@ -225,7 +226,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val instant = { now().atZone(ZoneId.systemDefault()).toInstant() }
     val news = viewModel(account) { NewsModel(backend, phone, instant) }
     val friends = viewModel(account) { FriendStore(backend, copies, account.userId, actions.notes, counts, instant) }
-    val people = remember(places) { PeopleDoors(person = { places.open(PersonKey(it)) }, book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }) }
+    val activity = viewModel(account) { ActivityStore(backend, friends, copies, account.userId, actions.notes, instant) }
+    val covers = settings.now.collectAsStateWithLifecycle().value?.profile?.filterProfanity ?: true
+    val people = remember(places) { PeopleDoors(person = { places.open(PersonKey(it)) }, book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { _, _ -> }) }
     val newer = viewModel(account) { UpdateModel(backend, phone) }
     val update by newer.ready.collectAsStateWithLifecycle()
     val get = { update?.let { if (!context.openLink(it.url)) actions.notes.show(NO_BROWSER) } ?: Unit }
@@ -317,7 +320,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             drops = drops, palettes = palettes, isSeenBy = settings.now.collectAsStateWithLifecycle().value?.let { WhoSees.of(it.settings.shelfVisibility) },
                         ) { places.open(BookKey(it)) }
                     }
-                    Tab.Social -> SocialPage(places.social, places::turn, friends, people, places.toTop, instant)
+                    Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, places.toTop, instant)
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
                         SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(BookSeriesKey(it.name, it.author)) }, comic = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {

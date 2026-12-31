@@ -38,9 +38,11 @@ abstract class OnPeople {
     protected var time: Instant = NOON
     protected val lost = BackendError(null, "offline", "")
     protected val copies = copiesHere()
-    protected val store by lazy { FriendStore(service, copies, ME, Notes()) { time } }
+    protected val notes = Notes()
+    protected val store by lazy { FriendStore(service, copies, ME, notes) { time } }
+    protected val activity by lazy { ActivityStore(service, store, copies, ME, notes) { time } }
     protected val opened = mutableListOf<String>()
-    protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" })
+    protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" }, review = { id, shown -> opened += "review $id${if (shown) " shown" else ""}" })
     protected val turn = StateRestorationTester(page)
 
     protected fun shows(content: @Composable () -> Unit) = turn.setContent { BookWormsTheme(content = content) }
