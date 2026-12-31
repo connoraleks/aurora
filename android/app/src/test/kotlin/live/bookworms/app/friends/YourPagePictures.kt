@@ -99,11 +99,11 @@ class YourPagePictures {
 
     private fun says(words: String) = hasText(words, substring = true) or hasContentDescription(words, substring = true)
 
-    /** The top of the page is there before what's further down is asked, so the bookcase has to have come too. */
+    /** The top of the page is there before what's further down is asked, so the bookcase has to have come too, with its shelves. */
     @OptIn(ExperimentalTestApi::class)
     private fun you(name: String, until: String, to: String? = null, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = says(until), then = {
         val page = onAllNodes(hasScrollToNodeAction()).onFirst()
-        waitUntil(timeoutMillis = 5_000) { waitForIdle(); runCatching { page.performScrollToNode(says("How others see it")) }.isSuccess }
+        waitUntil(timeoutMillis = 5_000) { waitForIdle(); runCatching { page.performScrollToNode(says("How others see it")).performScrollToNode(says("All books")) }.isSuccess }
         page.performScrollToIndex(0)
         if (to != null) page.performScrollToNode(says(to))
         then()

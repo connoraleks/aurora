@@ -933,6 +933,31 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 20))
     }
 
+    /// At New Year Home asks for a goal: closing the card puts it away.
+    func testTheGoalCardCloses() {
+        open("home", ["-showcaseHome", "newyear"])
+        let card = text("reading goal")
+        XCTAssertTrue(card.waitForExistence(timeout: 40))
+        keepPicture("home-goal-card")
+        app.buttons["Hide reading goal card"].firstMatch.tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 20), "it didn't close")
+    }
+
+    /// Setting a goal from the card saves it, closes the editor and puts the card away.
+    func testTheGoalCardSetsAGoal() {
+        open("home", ["-showcaseHome", "newyear"])
+        let set = app.buttons["Set a goal"].firstMatch
+        XCTAssertTrue(set.waitForExistence(timeout: 40))
+        XCTAssertEqual(app.buttons.matching(identifier: "Set a goal").count, 1, "This week asks for a goal too")
+        set.tap()
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20))
+        keepPicture("home-goal-editor")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 20), "the editor stayed open")
+        XCTAssertTrue(app.buttons["Hide reading goal card"].firstMatch.waitForNonExistence(timeout: 20), "the card stayed")
+    }
+
     /// Make it yours opens by itself for an account that hasn't had it, says why, and closes.
     func testMakeItYoursOpensByItselfAndCloses() {
         open("home", ["-makeItYoursDue"])

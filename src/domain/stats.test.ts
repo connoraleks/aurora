@@ -13,6 +13,8 @@ import {
   describeGoalPace,
   goalPace,
   goalCount,
+  goalPromptText,
+  goalPromptYear,
   goalTargetText,
   goalYearFirst,
   upcomingGoalYear,
@@ -365,6 +367,34 @@ describe("next year's goal", () => {
     expect(goalTargetText({ unit: "books", target: 24 })).toBe("24 books");
     expect(goalTargetText({ unit: "pages", target: 5000 })).toBe("5,000 pages");
     expect(goalTargetText({ unit: "hours", target: 1 })).toBe("1 hour");
+  });
+
+  // Home's "Set your 2027 reading goal" card, for both apps.
+  it("is asked for on Home in December and January, until it's set or closed", () => {
+    const books = { unit: "books", target: 30 } as const;
+    const ask = (today: string, reader: Partial<Parameters<typeof goalPromptYear>[1]> = {}) => {
+      const next = upcomingGoalYear(today);
+      return goalPromptYear(today, { goal: null, upcoming: next ? { year: next, goal: null } : null, hasBook: true, closedFor: null, ...reader });
+    };
+    expect(ask("2026-11-30")).toBeNull();
+    expect(ask("2026-12-01")).toBe(2027);
+    expect(ask("2027-01-01")).toBe(2027);
+    expect(ask("2027-01-31")).toBe(2027);
+    expect(ask("2027-02-01")).toBeNull();
+    // This year's goal says nothing about next year's.
+    expect(ask("2026-12-31", { goal: books })).toBe(2027);
+    expect(ask("2026-12-31", { upcoming: { year: 2027, goal: books } })).toBeNull();
+    expect(ask("2027-01-01", { goal: books })).toBeNull();
+    // Closed in December stays closed in January, and the next New Year asks again.
+    expect(ask("2027-01-01", { closedFor: 2027 })).toBeNull();
+    expect(ask("2027-12-01", { closedFor: 2027 })).toBe(2028);
+    // Nothing on the shelf yet: Getting started comes first.
+    expect(ask("2027-01-01", { hasBook: false })).toBeNull();
+  });
+
+  it("is asked for in the same words on iPhone", () => {
+    const swift = readFileSync("ios/Aurora/Home/HomeView.swift", "utf8");
+    for (const later of [true, false]) expect(swift).toContain(`"${goalPromptText(later)}"`);
   });
 
   // ios/Aurora/Domain/YearGoal.swift offers the same year in the same month.

@@ -41,6 +41,9 @@ class Trophies(private val backend: TrophyBackend, private val notes: Notes, pri
 
     private var saving = false
 
+    /** Those in front as the page still showed them at the last pin, and as they are since. */
+    private var since: Pair<List<String>, List<String>>? = null
+
     private var queue = emptyList<Unlock>()
     private var before = emptyList<Unlock>()
     private val up = MutableStateFlow<Card?>(null)
@@ -117,12 +120,14 @@ class Trophies(private val backend: TrophyBackend, private val notes: Notes, pri
     /** Has one stand in front, or not anymore. [pinned] are those that do now, in their order. */
     suspend fun pin(key: String, on: Boolean, pinned: List<String>): Outcome {
         if (saving) return Outcome.Busy
-        val others = pinned - key
+        val others = (since?.takeIf { it.first == pinned }?.second ?: pinned) - key
         if (on && others.size >= Achievements.FRONT) return Outcome.Failed("You can pin three. Unpin one first.")
         saving = true
         return viewModelScope.outlasting(notes) {
             try {
-                twice { backend.pinTrophies(if (on) others + key else others) }
+                val front = if (on) others + key else others
+                twice { backend.pinTrophies(front) }
+                since = pinned to front
                 times.value++
                 Outcome.Saved
             } catch (e: BackendError) {

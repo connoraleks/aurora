@@ -21,6 +21,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
 import java.time.Duration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import live.bookworms.app.auth.keyboard
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.rules.FinishMoment
@@ -98,6 +101,21 @@ class TrophyCardTest : OnPeople() {
         passes()
         button("Nice").performClick()
         until { !open }
+    }
+
+    @Test fun `a note with Undo is still there after it`() {
+        show(worm)
+        val note = CoroutineScope(Dispatchers.Main).launch { notes.run() }
+        notes.show("Finished. Nice one!", undo = {})
+        appears("ACHIEVEMENT UNLOCKED")
+        passes()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20))
+        assertEquals("Finished. Nice one!", notes.now.value?.text)
+        button("Nice").performClick()
+        until { !open }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
+        assertEquals(null, notes.now.value)
+        note.cancel()
     }
 
     @Test fun `just one says so`() {

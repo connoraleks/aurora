@@ -19,7 +19,7 @@ class StacksPathTest : PhoneTest() {
         signIn(reader)
         // What they read before earned them their first achievement.
         phone.sees("You've earned 1 achievement")
-        phone.tap("Nice")
+        phone.close("Nice")
         phone.tap("Library")
         phone.sees("4 books")
 

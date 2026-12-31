@@ -42,6 +42,26 @@ class TrophiesTest {
         assertEquals(2, trophies.changed.value)
     }
 
+    @Test fun `a second one keeps the first, also while the page still shows them as they were`() = runBlocking {
+        trophies.pin("critic", true, listOf("bookworm"))
+        trophies.pin("explorer", true, listOf("bookworm"))
+        assertEquals("pinTrophies bookworm, critic, explorer", sent.last())
+        assertEquals(Outcome.Failed("You can pin three. Unpin one first."), trophies.pin("night_owl", true, listOf("bookworm")))
+        trophies.pin("bookworm", false, listOf("bookworm"))
+        assertEquals("pinTrophies critic, explorer", sent.last())
+        // The page has them now.
+        trophies.pin("critic", false, listOf("explorer", "critic"))
+        assertEquals("pinTrophies explorer", sent.last())
+    }
+
+    @Test fun `one that didn't save isn't taken for pinned`() = runBlocking {
+        service.before = { throw BackendError(500, "XX000", "no") }
+        trophies.pin("critic", true, listOf("bookworm"))
+        service.before = {}
+        trophies.pin("explorer", true, listOf("bookworm"))
+        assertEquals("pinTrophies bookworm, explorer", sent.last())
+    }
+
     @Test fun `a fourth waits until one is taken off`() = runBlocking {
         assertEquals(Outcome.Failed("You can pin three. Unpin one first."), trophies.pin("critic", true, listOf("a", "b", "c")))
         assertEquals(emptyList<String>(), sent)

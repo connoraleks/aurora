@@ -641,6 +641,9 @@ enum ShowcaseFixtures {
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
+        case "set_reading_goal":
+            goalWasSet = true
+            return NSNull()
         case "reader_goal":
             // The year's goal with its progress, in the unit `-showcaseGoal` picks. Next year's isn't set.
             if let year = params["p_year"] as? Int, year > Calendar.current.component(.year, from: Date()) { return [Any]() }
@@ -1493,8 +1496,10 @@ enum ShowcaseFixtures {
             "allTime": ["pages": 41_200, "seconds": 520_000, "activeDays": 812, "booksFinished": 133, "issuesFinished": 0],
             "hasActivity": true,
             // `goal` is the books goal alone, as servers from before goals had units send it.
-            "goal": Showcase.goalUnit == .books ? yearGoal as Any : NSNull(),
-            "yearGoal": yearGoal,
+            "goal": Showcase.goalUnit == .books && !asksForGoal ? yearGoal as Any : NSNull(),
+            "yearGoal": asksForGoal ? NSNull() : yearGoal as Any,
+            // `-showcaseHome newyear`: no goal yet, so Home asks for one. Once set, it stops.
+            "goalPrompt": asksForGoal ? (UpcomingGoal.year(on: day(0)) ?? Calendar.current.component(.year, from: Date())) as Any : NSNull(),
             // As the server sends it: next year's goal on offer in December, none set yet.
             "upcomingGoal": UpcomingGoal.year(on: day(0)).map { ["year": $0, "goal": NSNull()] as [String: Any] } as Any? ?? NSNull(),
             "weekDaysGoal": 5,
@@ -1599,6 +1604,10 @@ enum ShowcaseFixtures {
             "days": days,
         ]
     }
+
+    /// `-showcaseHome newyear`, until a goal is set.
+    static var asksForGoal: Bool { Showcase.homeState.contains("newyear") && !goalWasSet }
+    nonisolated(unsafe) static var goalWasSet = false
 
     /// The year's goal as /api/v1/stats sends it, in the unit `-showcaseGoal` picks.
     static var yearGoal: [String: Any] {

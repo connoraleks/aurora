@@ -33,6 +33,10 @@ type Known = { why: string; website?: string[]; iPhone?: string[] };
 /** Columns of a table both apps read, which only one of them asks for, and why that is fine. */
 const KNOWN_COLUMNS: Known[] = [
   {
+    why: "Whether Home asks for a goal is worked out by the website and sent with the stats (goalPrompt)",
+    website: ["signup_answers.goal_prompt_closed_for"],
+  },
+  {
     why: "Catalog upkeep runs on the website's server: finding covers, details, where to get a book, and matching imports",
     website: [
       "books.apple_books_checked_at",

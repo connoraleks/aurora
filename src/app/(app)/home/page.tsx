@@ -31,6 +31,7 @@ import {
   type HomeCard,
 } from "@/domain/home-arrangement";
 import { byRecentActivity } from "@/domain/bookcase";
+import { GoalPrompt } from "@/components/goal-prompt";
 import { GettingStarted } from "@/components/getting-started";
 import { InvitePrompt } from "@/components/invite-prompt";
 import { MAKE_IT_YOURS_START } from "@/domain/make-it-yours";
@@ -231,23 +232,26 @@ export default async function HomePage() {
             {streakText(stats.streaks.current, stats.streaks.atRisk, stats.lastSevenDays)}
           </p>
           <WeekBars days={stats.lastSevenDays} today={stats.today} className="min-[800px]:h-26" />
-          <div className="border-t border-line pt-5 min-[800px]:pt-3">
-            <ReadingGoal
-              year={stats.year.year}
-              pace={stats.yearGoal}
-              upcoming={stats.upcomingGoal}
-              compact
-              link={
-                // Under the goal in the narrow column beside the book, where the line has no room for it.
-                <Link
-                  href="/goals"
-                  className="tap-target text-sm whitespace-nowrap text-ink-muted hover:text-ink min-[600px]:max-[799px]:order-last"
-                >
-                  Your goals →
-                </Link>
-              }
-            />
-          </div>
+          {/* While the goal card asks about the new year, this one doesn't ask too. */}
+          {(stats.yearGoal || !stats.goalPrompt) && (
+            <div className="border-t border-line pt-5 min-[800px]:pt-3">
+              <ReadingGoal
+                year={stats.year.year}
+                pace={stats.yearGoal}
+                upcoming={stats.goalPrompt ? null : stats.upcomingGoal}
+                compact
+                link={
+                  // Under the goal in the narrow column beside the book, where the line has no room for it.
+                  <Link
+                    href="/goals"
+                    className="tap-target text-sm whitespace-nowrap text-ink-muted hover:text-ink min-[600px]:max-[799px]:order-last"
+                  >
+                    Your goals →
+                  </Link>
+                }
+              />
+            </div>
+          )}
           {almost?.next && profile && (
             <Link
               href={`/people/${profile.username}#achievements`}
@@ -422,8 +426,12 @@ export default async function HomePage() {
       </ul>
     </ClearableCheers>
   );
+  // One card that asks something at a time: at New Year the goal comes first (see goalPromptYear),
+  // and the first-day cards are back once it's set or closed.
   const firstDay =
-    showsInvite && profile ? (
+    stats?.goalPrompt ? (
+      <GoalPrompt key={stats.goalPrompt} year={stats.goalPrompt} startsLater={stats.goalPrompt > stats.year.year} />
+    ) : showsInvite && profile ? (
       <InvitePrompt
         username={profile.username}
         club={inviteClubTarget(clubs.map((c) => ({ id: c.id, role: c.role, memberCount: c.member_count })))}

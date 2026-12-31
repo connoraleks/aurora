@@ -35,6 +35,8 @@ class Notes {
     /** A sheet shows the moment itself, so what lies under it doesn't. */
     val shownAbove = MutableStateFlow(false)
 
+    private val under = MutableStateFlow(false)
+
     private val done = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Something of yours was saved, which may have earned you something. */
@@ -73,11 +75,16 @@ class Notes {
         play.value = null
     }
 
+    /** A card lies over the page, so nobody can read the note under it. */
+    fun covered(covered: Boolean) {
+        under.value = covered
+    }
+
     /**
      * Lets each note go in time. The screen that shows them runs this. [last] is how long the phone
      * wants a note that would stay for so many milliseconds to stay: longer for some readers.
      */
-    suspend fun run(last: (Long) -> Long = { it }) = combine(note, play) { told, moment -> told.takeIf { moment == null } }.collectLatest { told ->
+    suspend fun run(last: (Long) -> Long = { it }) = combine(note, play, under) { told, moment, under -> told.takeIf { moment == null && !under } }.collectLatest { told ->
         if (told == null) return@collectLatest
         delay(last(if (told.undo != null) WITH_UNDO else PLAIN))
         note.compareAndSet(told, null)
