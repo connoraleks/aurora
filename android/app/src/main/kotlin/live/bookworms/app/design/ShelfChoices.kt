@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +60,14 @@ import live.bookworms.rules.ShelfStyle
 
 private val Between = 8.dp
 private val Inside = 6.dp
+
+/** What there is to choose of one thing, under its [name], and what there is to say [about] it. */
+@Composable
+fun Part(name: String, about: String? = null, choices: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Text(name, Modifier.semantics { heading() }, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.Medium))
+    choices()
+    if (about != null) Hint(about)
+}
 
 /** One of a few drawn choices, with its name under it, and what there is to say [about] it. The picked one has the heavier outline. */
 @Composable

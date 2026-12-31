@@ -36,10 +36,11 @@ private const val MOST = 60
 
 /**
  * Picks one of your books that others may see, the ones you want to read first (LibraryBookPicker on
- * the iPhone). None is offered until it's known which are private.
+ * the iPhone). None is offered until it's known which are private. Where a private one stays
+ * hidden from others by itself, [all] are offered, the ones you were last in first.
  */
 @Composable
-fun LibraryPicker(title: String, shelf: ShelfModel, except: Set<String>, pick: (ShelfRow) -> Unit, close: () -> Unit) {
+fun LibraryPicker(title: String, shelf: ShelfModel, except: Set<String>, pick: (ShelfRow) -> Unit, all: Boolean = false, close: () -> Unit) {
     val books by shelf.books.collectAsStateWithLifecycle()
     val private by shelf.private.collectAsStateWithLifecycle()
     val typed = rememberTextFieldState()
@@ -51,10 +52,10 @@ fun LibraryPicker(title: String, shelf: ShelfModel, except: Set<String>, pick: (
         shelf.refresh()
         asking = false
     }
-    LaunchedEffect(Unit) { if (shelf.books.value == null || shelf.private.value == null) ask() }
+    LaunchedEffect(Unit) { if (shelf.books.value == null || !all && shelf.private.value == null) ask() }
     AppSheet(title, close, done = done) {
         val mine = books
-        val hidden = private
+        val hidden = if (all) emptySet() else private
         if (mine == null || hidden == null) {
             if (asking) {
                 Waiting("Loading your books")
@@ -64,7 +65,7 @@ fun LibraryPicker(title: String, shelf: ShelfModel, except: Set<String>, pick: (
             }
             return@AppSheet
         }
-        Choices(remember(mine, hidden) { mine.filter { it.id !in hidden }.sortedBy { it.status != "want_to_read" } }, typed, except) {
+        Choices(remember(mine, hidden) { if (all) mine.sortedByDescending { it.updatedAt }.distinctBy { it.bookId } else mine.filter { it.id !in hidden }.sortedBy { it.status != "want_to_read" } }, typed, except) {
             if (!done) pick(it)
             done = true
         }

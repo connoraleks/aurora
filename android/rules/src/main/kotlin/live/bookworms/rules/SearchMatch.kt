@@ -5,6 +5,8 @@ import java.text.Normalizer
 /** The app's own pages that Search can take you to. The rest of the iPhone's join as they're built. */
 enum class SearchPlace(val id: String, val title: String, val words: String) {
     Import("import", "Import from Goodreads and more", "import goodreads storygraph hardcover audible csv"),
+    Settings("settings", "Settings", "account profile photo picture avatar password"),
+    Theme("theme", "Theme and colors", "theme dark light mode night paper background backdrop glow accent color font bookcase bookshelf"),
     Discover("discover", "Discover", "suggestions recommendations"),
     Awards("awards", "Book awards", "prize winners nominees pulitzer booker hugo nebula edgar newbery national"),
     Stats("stats", "Reading stats", "stats streak pages time"),

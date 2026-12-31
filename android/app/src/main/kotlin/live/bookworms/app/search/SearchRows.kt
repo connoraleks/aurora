@@ -200,6 +200,8 @@ internal val ComicIssue.facts: List<String> get() = listOfNotNull(seriesName, st
 internal val SearchPlace.icon: Int
     get() = when (this) {
         SearchPlace.Import -> R.drawable.download
+        SearchPlace.Settings -> R.drawable.gear
+        SearchPlace.Theme -> R.drawable.palette
         SearchPlace.Discover -> R.drawable.discover
         SearchPlace.Awards -> R.drawable.trophy
         SearchPlace.Stats -> R.drawable.chart

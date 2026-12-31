@@ -14,6 +14,7 @@ import live.bookworms.app.data.Worn
 import live.bookworms.app.data.changes
 import live.bookworms.app.data.line
 import live.bookworms.app.design.AppThemeStore
+import live.bookworms.app.design.Shown
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
@@ -29,6 +30,9 @@ class ThemeModel(private val backend: ThemeBackend, private val themes: AppTheme
 
     /** What your account has, as far as the phone knows. Null before it was asked. */
     val account: StateFlow<Worn?> = known.asStateFlow()
+
+    /** What the app wears now. */
+    val shown: StateFlow<Shown> = themes.shown
 
     private val turn = Mutex()
 

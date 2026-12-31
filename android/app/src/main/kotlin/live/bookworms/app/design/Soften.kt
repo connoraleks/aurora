@@ -84,10 +84,11 @@ class GlowArt(val top: Bitmap?, val shelf: List<Bitmap>) {
         private const val CIRCLE_BLUR = 70
         private const val TOP_BLUR = 60
 
-        fun of(covers: List<Bitmap>, widthDp: Int, heightDp: Int): GlowArt {
+        /** The first one lights the top, unless none of them is [led] by it. */
+        fun of(covers: List<Bitmap>, widthDp: Int, heightDp: Int, led: Boolean = true): GlowArt {
             val lead = covers.firstOrNull() ?: return Waiting
-            val foot = covers.drop(1).ifEmpty { covers }.take(if (widthDp < 640) 3 else 6)
-            return GlowArt(top(lead, max(1, widthDp / CELL), max(1, (heightDp * 0.6f / CELL).roundToInt())), foot.map(::circle))
+            val foot = covers.drop(if (led) 1 else 0).ifEmpty { covers }.take(if (widthDp < 640) 3 else 6)
+            return GlowArt(if (!led) null else top(lead, max(1, widthDp / CELL), max(1, (heightDp * 0.6f / CELL).roundToInt())), foot.map(::circle))
         }
 
         private fun top(cover: Bitmap, w: Int, h: Int): Bitmap {

@@ -246,7 +246,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "own-theme-shown", name: "Have your colors, heading font and theme book across the whole app", stage: "base", android: true },
     { id: "your-page", name: "See your own page as your friends do" },
     { id: "customize-page", name: "Customize your page: panels, status, theme book and questions you answer", screens: ["Customize page"] },
-    { id: "theme-choices", name: "Pick your theme: Night or Paper, background, accent, cards and font" },
+    { id: "theme-choices", name: "Pick your theme: Night or Paper, background, accent, cards and font", android: true },
     { id: "top-8", name: "Pick your Top 8, favorite authors and favorite series" },
     { id: "featured", name: "Feature a review and a shelf on your page" },
     { id: "bookplate", name: "Make a bookplate" },

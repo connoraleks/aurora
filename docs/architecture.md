@@ -117,6 +117,9 @@ lists that and says how far it is. The design is
   it, saves that one column alone, and puts it back when it couldn't. What the app thanks others for is
   `assets/acknowledgements.json`, written by `npm run notices:android` from what a release is built from.
 - **Your theme** is worked out once, in `AppThemeStore`, and worn by the whole app through `Theme`.
+  `ThemeSheet` is where you pick it: nothing changes before you save, and only what you changed is sent.
+  In the app's own look Home and the Library glow with the book you're reading (`rememberCurrentReads`);
+  a theme with colors or books of its own lights every page alike.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 
 ## Data model (phase 1 social core)

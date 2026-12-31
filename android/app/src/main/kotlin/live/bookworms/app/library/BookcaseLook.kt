@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +43,7 @@ import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.KeepsakeFace
 import live.bookworms.app.design.OutlinedChoice
+import live.bookworms.app.design.Part
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.ShelfFace
 import live.bookworms.app.design.ShelfSample
@@ -200,11 +200,4 @@ private fun Edge(style: ShelfStyle, edge: ShelfEdge) = Column(Modifier.widthIn(m
         ShelfEdge.Thin -> Stars(RATING, Modifier.padding(start = 6.dp), size = 10.dp)
         ShelfEdge.Names -> Box(Modifier.padding(start = 6.dp)) { ThinName(face, null, "Dune", null) }
     }
-}
-
-@Composable
-private fun Part(name: String, about: String? = null, choices: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    Text(name, Modifier.semantics { heading() }, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.Medium))
-    choices()
-    if (about != null) Hint(about)
 }

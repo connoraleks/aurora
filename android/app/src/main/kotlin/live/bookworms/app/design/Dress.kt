@@ -24,6 +24,14 @@ data class Dress(
     val shelf: ShelfTones,
 )
 
+/** What a theme's headings are written in. */
+fun headings(font: String): FontFamily = when (font) {
+    "sans" -> FontFamily.Default
+    "rounded" -> Theme.rounded
+    "mono" -> FontFamily.Monospace
+    else -> Theme.serif
+}
+
 /** "#rrggbb", as the rules write colors. */
 fun color(hex: String, alpha: Double = 1.0): Color = Color(0xFF000000 or hex.drop(1).toLong(16)).copy(alpha = alpha.toFloat())
 
@@ -37,12 +45,7 @@ fun dress(theme: PageTheme?, mode: Mode, firm: Boolean = false): Dress {
         page = own?.let { colors(worn, AppTheme.textMode(it), Place.Page, firm).copy(bg = card.bg, surface = card.surface, surfaceRaised = card.surfaceRaised) } ?: card,
         card = card,
         wash = AppTheme.pageColors(worn, mode)?.map(::color),
-        headings = when (worn.font) {
-            "sans" -> FontFamily.Default
-            "rounded" -> Theme.rounded
-            "mono" -> FontFamily.Monospace
-            else -> Theme.serif
-        },
+        headings = headings(worn.font),
         shelf = color(AppTheme.shelfBack(worn, mode)).let { back ->
             ShelfTones(back, color(AppTheme.shelfColor(worn, mode)), AppTheme.shelfHaze(worn, mode)?.color() ?: back.copy(alpha = AppTheme.SHELF_HAZE.toFloat()))
         },
