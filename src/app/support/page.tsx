@@ -69,9 +69,12 @@ export default function SupportPage() {
             library and comes back the next time you open it. Remove from all devices deletes a book in your iCloud
             everywhere; the files on your server and in Dropbox are never touched.
           </Faq>
-          <Faq q="How do I delete my account?">
-            Settings → Account → Delete account, on the website or in the iPhone app. It removes your profile,
-            library and progress straight away.
+          <Faq id="delete-account" q="How do I delete my account?">
+            Settings → Account → Delete account, in the iPhone app, in the Android app or on the website. It removes your
+            profile, library and progress straight away. Without the app, sign in here on the website and choose{" "}
+            <Link href="/settings#account" className="underline underline-offset-4">Delete account in Settings</Link>, or
+            email us from the address you sign in with and we&rsquo;ll delete it for you. What goes and what stays is in{" "}
+            <Link href="/privacy" className="underline underline-offset-4">Privacy</Link>.
           </Faq>
         </dl>
       </Section>

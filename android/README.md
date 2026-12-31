@@ -6,7 +6,7 @@ and which of it is here. How it is put together: "Android app" in [docs/architec
 | Folder | What's in it |
 | --- | --- |
 | `rules` | Plain Kotlin without Android: rules, words, and the generated `Tokens.kt` and `Reads.kt` |
-| `app` | The app: `auth`, `shell` (tabs and pages), `home`, `library`, `search`, `discover`, `awards`, `author`, `series`, `pick` (friends vote on your next read), `importing`, `book` (a book's page), `stats` (your numbers, the books behind them and your reading history), `goals`, `share` (your reading as pictures), `log`, `timer`, `finish`, `settings`, `theme` (Theme and colors), `design`, `data` (the service and what the phone keeps) |
+| `app` | The app: `auth`, `shell` (tabs and pages), `home`, `library`, `search`, `discover`, `awards`, `author`, `series`, `pick` (friends vote on your next read), `importing`, `book` (a book's page), `stats` (your numbers, the books behind them and your reading history), `goals`, `share` (your reading as pictures), `log`, `timer`, `finish`, `settings`, `theme` (Theme and colors), `news` (what's new), `usage` (usage stats and crash reports), `design`, `data` (the service and what the phone keeps) |
 | `phone` | Tests that use the app from the outside, on a simulated phone |
 
 ## Building
@@ -24,6 +24,9 @@ cd android
 A debug build may also talk to a local Supabase: use `http://127.0.0.1:54321` and run `adb reverse tcp:54321 tcp:54321`.
 The website it asks for searches, covers and imports is bookworms.live, which only knows readers of the real service. For a
 local one set `AURORA_WEBSITE=http://127.0.0.1:3000` and run `adb reverse tcp:3000 tcp:3000` too.
+
+A build from a computer sends no usage stats and no crash reports. To try them, build with `AURORA_REPORTS=test`: they
+arrive marked as a test (TelemetryDeck's test mode; Sentry project `bookworms-android`, environment `test`).
 
 ## Tests
 

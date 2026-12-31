@@ -271,7 +271,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "feedback", name: "Send feedback from inside the app", screens: ["Send feedback"], android: true },
     { id: "whats-new", name: "See what's new after an update", screens: ["What's new"], android: true },
     { id: "update-notice", name: "Hear when a newer version is ready, or when yours is too old to work", android: true },
-    { id: "usage-choice", name: "Choose whether to share anonymous usage stats and crash reports" },
+    { id: "usage-choice", name: "Choose whether to share anonymous usage stats and crash reports", android: true },
     { id: "help", name: "Get help, write to us, and read the terms and privacy policy", android: true },
     { id: "credits", name: "See whose data and work the app uses", screens: ["Acknowledgements"], android: true },
   ]),
