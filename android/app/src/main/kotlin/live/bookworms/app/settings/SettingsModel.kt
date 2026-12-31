@@ -38,6 +38,7 @@ enum class Setting(val column: String, val what: String) {
     Messages("messages_from", "who can message you"),
     Reading("show_reading_now", "Show when I'm reading"),
     Picks("weekly_picks", "Picked for you"),
+    Stats("share_usage_stats", "your choice about usage stats"),
 }
 
 /** What Settings is about: what you say about yourself, and what you chose. */
@@ -60,7 +61,11 @@ private val json = Json { encodeDefaults = true }
  * the phone so the app opens as you have it. A choice shows as soon as you make it and goes back
  * when it can't be saved. Each is sent alone: what you chose elsewhere since stays as it is.
  */
-class SettingsModel(private val backend: AccountBackend, private val copies: SavedCopies, private val userId: String, private val notes: Notes) : ViewModel() {
+class SettingsModel(
+    private val backend: AccountBackend, private val copies: SavedCopies, private val userId: String, private val notes: Notes,
+    /** Whether usage stats and crash reports may be sent: what the account says, and what you pick, as soon as it's known. */
+    private val obey: (stats: Boolean) -> Unit = {},
+) : ViewModel() {
     /** What your account has, as far as the phone knows. */
     private var saved: Mine? = null
 
@@ -103,7 +108,10 @@ class SettingsModel(private val backend: AccountBackend, private val copies: Sav
                     val before = changes
                     val fresh = ask()
                     val current = changes == before
-                    if (current) known(fresh)
+                    if (current) {
+                        obey(fresh.settings.shareUsageStats)
+                        known(fresh)
+                    }
                 } while (!current)
                 couldnt.value = null
             } catch (e: BackendError) {
@@ -120,6 +128,7 @@ class SettingsModel(private val backend: AccountBackend, private val copies: Sav
         picked[setting] = value
         changes++
         draw()
+        if (setting == Setting.Stats) obey(value.boolean)
         if (saving?.isActive != true) saving = viewModelScope.launch { savePicks() }
     }
 
@@ -138,6 +147,7 @@ class SettingsModel(private val backend: AccountBackend, private val copies: Sav
             if (still) picked -= setting
             changes++
             if (failed == null) saved?.let { known(it.with(setting, value)) } else draw()
+            if (failed != null && setting == Setting.Stats) drawn.value?.let { obey(it.settings.shareUsageStats) }
             if (failed != null && still) say(setting, "Couldn't save ${setting.what}. ${failed.again}")
         }
     }

@@ -53,6 +53,8 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
+import live.bookworms.app.usage.Counted
+import live.bookworms.rules.Screen
 import live.bookworms.rules.TextChapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -70,8 +72,9 @@ class LogSheetTest {
 
     private val service = FakeBackend().apply { books = listOf(row("Piranesi", percent = 41.0, id = "c1").copy(format = "physical", totalPages = 272)) }
     private val notes = Notes()
+    private val counted = Counted(Screen.Book)
     private val shelf = ShelfModel(service, copiesHere(), ME)
-    private val actions = BookActions(service, shelf, notes, timed = { ended += it }) { "2026-12-29" }
+    private val actions = BookActions(service, shelf, notes, timed = { ended += it }, counts = counted) { "2026-12-29" }
     private var open by mutableStateOf(true)
     private val ended = mutableListOf<String>()
     private val turns by lazy { StateRestorationTester(page) }
@@ -129,6 +132,7 @@ class LogSheetTest {
         closes()
         assertEquals(listOf(NewLog("physical", 50.0, page = 136)), service.logged)
         assertEquals("Nothing was timed", emptyList<String>(), ended)
+        assertEquals(listOf("Progress.logged · physical · page · book page · false"), counted.signals)
         assertNull("A log says nothing, as on the iPhone", notes.now.value)
     }
 
@@ -153,6 +157,7 @@ class LogSheetTest {
         button("Save").performClick()
         closes()
         assertEquals(12_900, service.logged.single().positionSeconds)
+        assertEquals(listOf("Progress.logged · audiobook · left · screenshot · false"), counted.signals)
     }
 
     @Test fun `only for listening`() {

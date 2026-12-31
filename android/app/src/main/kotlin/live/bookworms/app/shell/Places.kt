@@ -18,6 +18,7 @@ import live.bookworms.rules.Author
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.NumbersChart
+import live.bookworms.rules.Screen
 
 enum class Tab { Home, Library, Social, You, Search }
 
@@ -157,6 +158,35 @@ data class NoticeKey(val name: String) : OpenedPage
 @Serializable
 @SerialName("pick")
 data object PickVoteKey : OpenedPage
+
+/** What a page is called in the usage stats, or null for one the iPhone doesn't count either. [discovering]: the Library is open at Discover. */
+internal fun screenOf(page: NavKey, discovering: Boolean): Screen? = when (page) {
+    is FirstPage -> when (page.tab) {
+        Tab.Home -> Screen.Home
+        Tab.Library -> if (discovering) Screen.Discover else Screen.Library
+        Tab.Social -> null
+        Tab.Search -> Screen.Search
+        Tab.You -> Screen.Profile
+    }
+    is OpenedPage -> when (page) {
+        is BookKey -> Screen.Book
+        is AuthorKey -> Screen.Author
+        is DiscoverKey, is MoreLikeKey -> Screen.Discover
+        is BookSeriesKey, is SeriesKey -> Screen.Series
+        AwardsKey, is AwardKey -> Screen.Awards
+        ImportKey -> Screen.Import
+        StatsKey -> Screen.Stats
+        is HistoryKey -> Screen.ReadingHistory
+        GoalsKey -> Screen.Goals
+        NumbersKey, is NumbersBooksKey -> Screen.BooksInNumbers
+        SettingsKey -> Screen.Settings
+        NewsKey -> Screen.WhatsNew
+        AcknowledgementsKey -> Screen.Acknowledgements
+        PickVoteKey -> Screen.HelpMePick
+        is ChaptersKey, is StackKey, is SeriesStackKey, GenresKey, CreditsKey, is NoticeKey -> null
+    }
+    else -> null
+}
 
 /**
  * Where you are in the app: the open tab, and the pages opened on each. They come back after the

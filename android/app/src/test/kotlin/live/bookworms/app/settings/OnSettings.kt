@@ -1,6 +1,7 @@
 package live.bookworms.app.settings
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
@@ -26,6 +27,8 @@ import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.SettingsKey
+import live.bookworms.app.usage.Counted
+import live.bookworms.app.usage.LocalCounts
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,7 +50,13 @@ abstract class OnSettings {
     protected var signedOut = 0
     private val account = Account(ME, "sam@example.com")
 
-    protected fun show() = turn.setContent { BookWormsTheme { MainScreen(service, copies, account, places, { LocalDateTime.of(2026, 12, 30, 19, 0) }) { signedOut++ } } }
+    /** What was counted, and what the switch for that said. */
+    protected val counted = Counted()
+    protected val obeyed = mutableListOf<Boolean>()
+
+    protected fun show() = turn.setContent {
+        CompositionLocalProvider(LocalCounts provides counted) { BookWormsTheme { MainScreen(service, copies, account, places, { LocalDateTime.of(2026, 12, 30, 19, 0) }, obey = obeyed::add) { signedOut++ } } }
+    }
 
     protected fun open() {
         places.open(SettingsKey)

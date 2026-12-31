@@ -93,7 +93,7 @@ fun SettingsPage(
     }
     // You can leave without a connection, and ask for help.
     AccountCard(account, mine?.profile?.username, today, doors)
-    HelpCard(account)
+    HelpCard(account, mine?.settings?.shareUsageStats, wrong(Setting.Stats)) { model.set(Setting.Stats, it) }
     AboutCard(account, newer, doors)
 }
 
@@ -112,7 +112,7 @@ private fun SettingsModel.set(setting: Setting, choice: AccountChoice) = set(set
 private fun SettingsModel.set(setting: Setting, on: Boolean) = set(setting, JsonPrimitive(on))
 
 @Composable
-private fun SettingSwitch(label: String, note: String?, on: Boolean, wrong: String?, change: (Boolean) -> Unit) {
+internal fun SettingSwitch(label: String, note: String?, on: Boolean, wrong: String?, change: (Boolean) -> Unit) {
     SwitchRow(label, note, on, change)
     Under(null, wrong)
 }

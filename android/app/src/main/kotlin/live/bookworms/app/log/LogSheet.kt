@@ -64,6 +64,7 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Outcome
 import live.bookworms.rules.Format
 import live.bookworms.rules.LogMode
+import live.bookworms.rules.ProgressMode
 import live.bookworms.rules.ProgressUnit
 import live.bookworms.rules.ReadingTimer
 
@@ -110,7 +111,7 @@ fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookA
             close()
         },
         unsaved = form.unsaved, done = saving.done(form.unsaved),
-        action = SheetAction("Save", saving.busy) { form.log()?.let { log -> saving.run { actions.log(row, log, ends = form.timing) } } },
+        action = SheetAction("Save", saving.busy) { form.log()?.let { log -> saving.run { actions.log(row, log, form.timing, ProgressMode.of(form.mode), form.pictured) } } },
     ) {
         fun wrong(vararg fields: LogField) = form.wrong?.takeIf { it.field in fields }?.words
 

@@ -54,8 +54,12 @@ import live.bookworms.app.search.authors
 import live.bookworms.app.search.facts
 import live.bookworms.app.search.fresh
 import live.bookworms.app.shell.Tab.Search
+import live.bookworms.app.usage.CountEmpty
+import live.bookworms.app.usage.CountSheet
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.OwnShelves
+import live.bookworms.rules.Screen
+import live.bookworms.rules.SearchKind
 import live.bookworms.rules.SearchMatch
 
 /** So many new books show at once. */
@@ -71,6 +75,7 @@ private const val NEW_BOOKS = 12
 internal fun FillShelf(shelfId: String, model: ShelfModel, mine: MyShelves, adding: Adding, finder: SearchModel, say: (String) -> Unit, close: () -> Unit) {
     val all by mine.all.collectAsStateWithLifecycle()
     val shelf = all?.find { it.id == shelfId } ?: return
+    CountSheet(Screen.FindABook)
     val books by model.books.collectAsStateWithLifecycle()
     val found by finder.found.collectAsStateWithLifecycle()
     val busy by adding.busy.collectAsStateWithLifecycle()
@@ -109,6 +114,7 @@ internal fun FillShelf(shelfId: String, model: ShelfModel, mine: MyShelves, addi
     val searching = typed.length >= SearchMatch.MIN_QUERY
     // The words just typed may not have reached the catalogs' side yet.
     val now = if (found.query == typed) found else found.on(typed).copy(booksAre = Looking.Loading)
+    CountEmpty(SearchKind.Book, searching && now.booksAre == Looking.Done && now.books.isEmpty())
     val others = if (searching) remember(now.books, yours, known) { fresh(now.books, yours, known).take(NEW_BOOKS) } else emptyList()
 
     AppSheet("Add to ${shelf.name}", close, scroll = scroll, way = "Close", full = true) {

@@ -14,9 +14,11 @@ import live.bookworms.app.data.Collects
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesIn
+import live.bookworms.app.usage.Counted
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -32,7 +34,8 @@ class AddingTest {
     private val shelf by lazy { main.kept(ShelfModel(service, copiesIn(File(folder.root, "copies")), ME) { 0L }) }
     private val notes = Notes()
     private val actions by lazy { main.kept(BookActions(service, shelf, notes, today = { "2026-12-29" })) }
-    private val adding by lazy { main.kept(Adding(service, shelf, actions, today = { "2026-12-29" })) }
+    private val counted = Counted(Screen.Search)
+    private val adding by lazy { main.kept(Adding(service, shelf, actions, counted, today = { "2026-12-29" })) }
 
     private val piranesi = FoundBook("Piranesi", authors = listOf("Susanna Clarke"), pageCount = 272, openLibraryId = "OL1W")
     private val circe = FoundBook("Circe", bookId = "book-c1")
@@ -345,5 +348,65 @@ class AddingTest {
         }
         assertTrue((adding.addSeries(run, "finished") as Outcome.Failed).words.startsWith("Couldn't add that series."))
         assertEquals("finished", shelf.row("c7")?.status)
+    }
+
+    // Counting
+
+    @Test fun `a new book counts, by the page that asked for it`() = opened {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("shelve")) answer.await() }
+        val page = async { adding.add(piranesi, "reading") }
+        until { asked("shelve").isNotEmpty() }
+        counted.screen = Screen.Stats
+        assertEquals("not before it's there", emptyList<String>(), counted.signals)
+        answer.complete(Unit)
+        page.await()
+        assertEquals(listOf("Book.added · reading · search · book"), counted.signals)
+        adding.add(piranesi, "finished")
+        adding.add(circe, "reading")
+        assertEquals("one that moves isn't new", 1, counted.signals.size)
+    }
+
+    @Test fun `one that couldn't be added doesn't count, and one whose answer got lost does`() = opened {
+        service.before = { if (it.startsWith("shelve")) throw BackendError(500, "", "") }
+        adding.add(piranesi, "want_to_read")
+        assertEquals(emptyList<String>(), counted.signals)
+        service.before = {}
+        service.after = { if (it.startsWith("shelve")) throw lost }
+        assertEquals(Outcome.Saved, adding.add(piranesi, "want_to_read"))
+        assertEquals(listOf("Book.added · want_to_read · search · book"), counted.signals)
+    }
+
+    @Test fun `on its way to a shelf it counts too`() = opened {
+        counted.screen = Screen.FindABook
+        adding.add(piranesi, "want_to_read", onto = { Outcome.Saved })
+        adding.add(circe, "want_to_read", onto = { Outcome.Saved })
+        assertEquals(listOf("Book.added · want_to_read · search · book"), counted.signals)
+    }
+
+    @Test fun `of several at once each new one counts`() = opened {
+        counted.screen = Screen.Author
+        adding.addAll(listOf(circe, dune(1), dune(2)))
+        assertEquals(List(2) { "Book.added · want_to_read · search · book" }, counted.signals)
+    }
+
+    @Test fun `a book you read before counts as read`() = opened {
+        counted.screen = Screen.Book
+        adding.alreadyRead(piranesi, null, null)
+        assertEquals(listOf("Book.added · finished · book page · book"), counted.signals)
+        adding.alreadyRead(circe, null, null)
+        assertEquals(1, counted.signals.size)
+    }
+
+    @Test fun `an issue counts as a comic, and a run once`() = opened {
+        service.marked = 72
+        adding.addIssue(saga, "want_to_read")
+        assertEquals(listOf("Book.added · want_to_read · search · comic"), counted.signals)
+        adding.addSeries(run, "finished")
+        assertEquals("Book.added · finished · series · comic", counted.signals.last())
+        assertEquals(2, counted.signals.size)
+        service.marked = 0
+        adding.addSeries(run, "finished")
+        assertEquals("nothing new", 2, counted.signals.size)
     }
 }

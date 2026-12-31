@@ -24,8 +24,11 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.NewLog
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.copiesIn
+import live.bookworms.app.usage.Counted
 import live.bookworms.rules.FinishMoment
 import live.bookworms.rules.Format
+import live.bookworms.rules.ProgressMode
+import live.bookworms.rules.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,7 +45,8 @@ class BookActionsTest {
     private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private val shelf by lazy { main.kept(ShelfModel(service, copies, ME) { 0L }) }
     private val notes = Notes()
-    private val actions by lazy { main.kept(BookActions(service, shelf, notes, today = { "2026-12-29" })) }
+    private val actions by lazy { main.kept(BookActions(service, shelf, notes, counts = counted, today = { "2026-12-29" })) }
+    private val counted = Counted()
 
     private fun opened(work: suspend CoroutineScope.() -> Unit) = runBlocking {
         shelf.load()
@@ -775,5 +779,35 @@ class BookActionsTest {
             actions.arrange(listOf("e", "d"))
             assertTrue(shelf.books.value!!.all { it.lastActiveAt == old })
         }
+    }
+
+    // Counting
+
+    @Test fun `a log counts once it's saved, by the page it was made on`() = opened {
+        fails("saveLog", broken)
+        val log = NewLog("ebook", 50.0)
+        actions.log(shown(), log, mode = ProgressMode.Percent)
+        assertEquals(emptyList<String>(), counted.signals)
+        service.before = { if (it.startsWith("saveLog")) counted.screen = Screen.Stats }
+        actions.log(shown(), log, mode = ProgressMode.Percent)
+        assertEquals(listOf("Progress.logged · ebook · percent · home · false"), counted.signals)
+        counted.screen = Screen.Book
+        actions.log(shown(), NewLog("physical", 100.0, page = 272), mode = ProgressMode.Page)
+        assertEquals("Progress.logged · physical · page · book page · true", counted.signals.last())
+    }
+
+    @Test fun `one from the timer or a screenshot says so`() = opened {
+        actions.log(shown(), NewLog("audiobook", 50.0), ends = true, mode = ProgressMode.Left)
+        assertEquals("Progress.logged · audiobook · left · timer · false", counted.signals.last())
+        actions.log(shown(), NewLog("audiobook", 60.0), ends = true, mode = ProgressMode.Left, pictured = true)
+        assertEquals("Progress.logged · audiobook · left · screenshot · false", counted.signals.last())
+    }
+
+    @Test fun `finishing with one tap counts, and moving or a day from before doesn't`() = opened {
+        actions.setStatus(shown(), "want_to_read")
+        actions.finishEarlier(shown("c2"), "2020-05-01")
+        assertEquals(emptyList<String>(), counted.signals)
+        actions.finishToday(shown(), format = Format.Ebook)
+        assertEquals(listOf("Progress.logged · ebook · finished · home · true"), counted.signals)
     }
 }

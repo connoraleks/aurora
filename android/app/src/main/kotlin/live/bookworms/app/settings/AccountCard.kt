@@ -50,9 +50,9 @@ internal fun AccountCard(model: AccountModel, username: String?, today: () -> Lo
             ActionRow(null, change) { newPassword = true }
             Under(if (signedIn?.hasPassword == true) "Sign in with your password or a code sent to your email." else "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
         },
+        { ActionRow(null, "What's new") { doors.open(NewsKey) } },
         { SavedFileRow(model.data, today) },
         { SavedFileRow(model.library, today) },
-        { ActionRow(null, "What's new") { doors.open(NewsKey) } },
         { ActionRow(null, "Sign out", lead = false) { leaves = true } },
         { ActionRow(null, "Delete account…", color = Theme.colors.danger) { deletes = true } },
     )

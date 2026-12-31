@@ -71,17 +71,19 @@ import live.bookworms.app.design.headings
 import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.rememberGlow
 import live.bookworms.app.design.rememberSaving
-import live.bookworms.app.library.LibraryPicker
 import live.bookworms.app.library.BookcaseLook
+import live.bookworms.app.library.LibraryPicker
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.library.label
+import live.bookworms.app.usage.CountSheet
 import live.bookworms.rules.AppTheme
 import live.bookworms.rules.Mode
 import live.bookworms.rules.PageTheme
+import live.bookworms.rules.Screen
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ThemeChoices
 import live.bookworms.rules.Words
@@ -122,6 +124,7 @@ private enum class Over { Bookcase, Backdrop, Accent, Card, Book }
  */
 @Composable
 internal fun ThemeSheet(model: ThemeModel, shelf: ShelfModel, looks: ShelfLooks, notes: Notes, close: () -> Unit) {
+    CountSheet(Screen.CustomizePage)
     val account by model.account.collectAsStateWithLifecycle()
     val shown by model.shown.collectAsStateWithLifecycle()
     val saving = rememberSaving("theme")
