@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
@@ -425,10 +426,14 @@ class MakeItYoursSheetTest : OnYourPage() {
         page.mainClock.autoAdvance = false
         tap("See it again")
         var most = 0
+        var high = 0
         repeat(40) {
             page.mainClock.advanceTimeBy(50)
-            most = maxOf(most, page.onAllNodes(hasTestTag("stamp")).fetchSemanticsNodes().size)
+            val stamps = page.onAllNodes(hasTestTag("stamp")).fetchSemanticsNodes()
+            most = maxOf(most, stamps.size)
+            high = maxOf(high, stamps.maxOfOrNull { it.size.height } ?: 0)
         }
         assertEquals(1, most)
+        assertEquals("all of it", with(page.density) { 184.dp.roundToPx() }, high)
     }
 }

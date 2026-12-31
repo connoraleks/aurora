@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import live.bookworms.app.data.GlowBook
 import live.bookworms.app.data.MyTheme
 import live.bookworms.app.data.Worn
 import live.bookworms.app.friends.YourPage
@@ -109,7 +110,7 @@ class MakeItYours(private val your: YourPage, private val dress: ThemeModel, pri
                 if (now.genres == null && now.top == null) null else your.save { it.copy(genres = now.genres ?: it.genres, top = now.top ?: it.top) }.failed {
                     Waiting(it.genres.unless(now.genres), it.top.unless(now.top), it.worn, it.shelf)
                 },
-                now.worn?.let { worn -> dress.save(theme.value ?: return false, worn).failed { Waiting(it.genres, it.top, it.worn.unless(worn), it.shelf) } },
+                now.worn?.let { worn -> dress.save(dressed() ?: return false, worn).failed { Waiting(it.genres, it.top, it.worn.unless(worn), it.shelf) } },
                 now.shelf?.let { shelf -> looks.save(looks.look.value.copy(style = shelf.style, back = shelf.back, edge = shelf.edge)).failed { Waiting(it.genres, it.top, it.worn, it.shelf.unless(shelf)) } },
             )
             if (failed.isNotEmpty()) {
@@ -121,6 +122,9 @@ class MakeItYours(private val your: YourPage, private val dress: ThemeModel, pri
         said.value = null
         return true
     }
+
+    /** Your theme as it was asked, with the Top 8 you have by now: the app can glow with it. */
+    private fun dressed(): MyTheme? = theme.value?.copy(top = your.page.value?.top.orEmpty().map { GlowBook(it.id, it.title, it.coverUrl) })
 
     /** Why it isn't saved. When it is, [then] says what still waits. */
     private fun Outcome.failed(then: (Waiting) -> Waiting): String? {

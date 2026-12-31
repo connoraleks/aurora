@@ -33,6 +33,7 @@ import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.SettingsKey
+import live.bookworms.app.shell.Tab
 import live.bookworms.rules.NewsAction
 import live.bookworms.rules.NewsItem
 import live.bookworms.rules.NewsRelease
@@ -122,6 +123,51 @@ class MakingOpensTest {
         quiet()
         assertFalse("not later either", there(FIRST))
         assertFalse("and What's new neither", there("All of your look in one place."))
+    }
+
+    @Test fun `it doesn't come after a link whose page is closed again already`() {
+        val slow = CompletableDeferred<Unit>()
+        service.before = { if (it == "hadMakeItYours") slow.await() }
+        show()
+        appears("CONTINUE READING")
+        page.runOnUiThread { places.follow(WebLink.Person("ana_reads")) }
+        appears("Mostly sea stories.")
+        page.runOnUiThread { places.back() }
+        slow.complete(Unit)
+        quiet()
+        assertFalse(there(FIRST))
+        assertFalse(service.madeItYours)
+    }
+
+    @Test fun `it doesn't come after a link to your own page, which is a tab's first`() {
+        val slow = CompletableDeferred<Unit>()
+        service.before = { if (it == "hadMakeItYours") slow.await() }
+        show()
+        appears("CONTINUE READING")
+        page.runOnUiThread { places.follow(WebLink.Person("sam")) }
+        until { places.tab == Tab.You }
+        assertEquals(1, places.stack(Tab.You).size)
+        slow.complete(Unit)
+        quiet()
+        assertFalse(there(FIRST))
+        assertFalse(service.madeItYours)
+    }
+
+    @Test fun `genres picked there are in Settings behind it, which would save its own over them`() {
+        service.madeItYours = true
+        service.news = WhatsNew()
+        service.profile = service.profile.copy(genres = listOf("Poetry"))
+        places.open(SettingsKey)
+        show()
+        appears("Appearance")
+        until { page.onAllNodes(hasText("Favorite genres") and hasText("Poetry")).fetchSemanticsNodes().isNotEmpty() }
+        button("Make it yours").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        appears(FIRST)
+        button("Horror").performSemanticsAction(SemanticsActions.OnClick)
+        until { service.profile.genres == listOf("Poetry", "Horror") }
+        close()
+        goes(FIRST)
+        until { page.onAllNodes(hasText("Favorite genres") and hasText("Poetry, Horror")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** On a phone a window over the page takes this from it, and gives it back. Here nothing does. */

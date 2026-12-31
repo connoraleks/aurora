@@ -75,6 +75,7 @@ import live.bookworms.app.book.BookPage
 import live.bookworms.app.book.ChaptersModel
 import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.data.Backend
+import live.bookworms.app.data.ProfileChanges
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.saved
 import live.bookworms.app.design.AppThemeStore
@@ -322,6 +323,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val parts = remember(account) { PageParts(your, dress, looks, shelf, mine, favorites, backend::addToCatalog, actions.notes, instant) }
     // The app can glow with the first of your Top 8.
     LaunchedEffect(your) { your.page.mapNotNull { it?.top }.distinctUntilChanged().drop(1).collect { themes.refresh(account.userId) } }
+    // Settings is behind Make it yours, and saves all of your genres when you change one there.
+    LaunchedEffect(your) { your.page.mapNotNull { it?.genres }.distinctUntilChanged().drop(1).collect { settings.saw(ProfileChanges(genres = it)) } }
     val home = viewModel(account) { HomeCards(backend, copies, account.userId, actions.notes) }
     LaunchedEffect(shelf, home) { shelf.loads.collect { if (it > 0) home.load() } }
     val almost = viewModel(account) { AlmostThere(backend, copies, account.userId) }
@@ -528,7 +531,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             LaunchedEffect(atStart) {
                 // The keyboard of the sign-in is still sliding away.
                 val free = withTimeoutOrNull(1_000) { snapshotFlow { quiet }.first { it } } != null
-                if (free && places.stack(places.tab).size == 1) making = Making.ByItself else atStart.pass()
+                if (free && !places.led && places.stack(places.tab).size == 1) making = Making.ByItself else atStart.pass()
             }
         }
         NewsTeller(news, opens == Start.News) { places.newsDoor(it, makeItYours) }

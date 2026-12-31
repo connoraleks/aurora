@@ -49,7 +49,8 @@ class MakeItYoursTest {
     private val notes = Notes()
     private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private val your by lazy { main.kept(YourPage(service, notes, MyPicture(service, { byteArrayOf(1) }, { byteArrayOf(2) }, { 5 }) { _, _ -> })) }
-    private val dress by lazy { main.kept(ThemeModel(service, AppThemeStore(service, copies), ME, notes)) }
+    private val themes by lazy { AppThemeStore(service, copies) }
+    private val dress by lazy { main.kept(ThemeModel(service, themes, ME, notes)) }
     private val looks by lazy { main.kept(ShelfLooks(service, copies, ME, notes)) }
     private val making by lazy { main.kept(MakeItYours(your, dress, looks)) }
     private val sent get() = service.asked.filter { it.startsWith("save") }
@@ -63,6 +64,15 @@ class MakeItYoursTest {
 
     private fun rain() = making.change { it.copy(worn = it.worn.copy(theme = it.worn.theme.copy(backdrop = "rain"))) }
     private fun genres(vararg to: String) = making.change { it.copy(genres = to.toList()) }
+
+    @Test fun `a theme picked after your Top 8 glows with the books you have now`() = runBlocking {
+        ready()
+        making.change { it.copy(top = listOf(circe)) }
+        assertTrue(making.save())
+        making.change { it.copy(worn = it.worn.copy(theme = it.worn.theme.copy(backdrop = "rain", accent = "cover"))) }
+        assertTrue(making.save())
+        assertEquals(listOf("Circe"), themes.shown.value.glow.map { it.title })
+    }
 
     @Test fun `there's nothing to pick from until all of it is known`() = runBlocking {
         service.before = { if (it == "bookcase") throw offline }

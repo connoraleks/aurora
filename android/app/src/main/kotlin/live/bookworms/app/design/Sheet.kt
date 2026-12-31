@@ -111,19 +111,21 @@ fun AppSheet(
         sheetState = sheet, dragHandle = null, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = Theme.card.surfaceRaised, contentColor = Theme.card.ink,
     ) {
-        Column(Modifier.fillMaxWidth().staysUnlessPulled().imePadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(::leave, Modifier.size(48.dp).semantics { contentDescription = way }) { Icon(painterResource(R.drawable.close), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
-                Text(title, Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(20, most = 1.3f))
-                if (action == null) Box(Modifier.size(48.dp)) else Action(action)
+        Box {
+            Column(Modifier.fillMaxWidth().staysUnlessPulled().imePadding()) {
+                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(::leave, Modifier.size(48.dp).semantics { contentDescription = way }) { Icon(painterResource(R.drawable.close), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
+                    Text(title, Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(20, most = 1.3f))
+                    if (action == null) Box(Modifier.size(48.dp)) else Action(action)
+                }
+                Column(
+                    Modifier.weight(1f, fill = full).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (foot == null) 28.dp else 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp), content = content,
+                )
+                if (foot != null) Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) { foot() }
             }
-            Column(
-                Modifier.weight(1f, fill = full).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (foot == null) 28.dp else 12.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp), content = content,
-            )
-            if (foot != null) Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) { foot() }
+            if (over != null) Box(Modifier.matchParentSize()) { over() }
         }
-        over?.invoke()
     }
     if (asking) {
         val discard = {
