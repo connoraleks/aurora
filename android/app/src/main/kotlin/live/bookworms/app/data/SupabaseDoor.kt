@@ -7,6 +7,7 @@ import io.github.jan.supabase.annotations.SupabaseExperimental
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.FlowType
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.logging.LogLevel
@@ -34,9 +35,10 @@ import live.bookworms.app.auth.SealedVerifier
 
 /**
  * The way to the service that every question goes through: who asks, what comes back when it goes
- * wrong, and how rows are read. [folder] holds the sealed sign-in.
+ * wrong, and how rows are read. [folder] holds the sealed sign-in. [fault] hears the kind and code
+ * of what's broken, and of nothing else that goes wrong.
  */
-internal class SupabaseDoor(url: String, key: String, folder: File, keys: Keys, engine: HttpClientEngine, followsTheApp: Boolean) {
+internal class SupabaseDoor(url: String, key: String, folder: File, keys: Keys, engine: HttpClientEngine, followsTheApp: Boolean, private val fault: (type: String, code: String) -> Unit) {
     val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     val saved = SealedSession(SealedFile(File(folder, "session"), keys))
     val verifier = SealedVerifier(SealedFile(File(folder, "browser"), keys))
@@ -79,8 +81,13 @@ internal class SupabaseDoor(url: String, key: String, folder: File, keys: Keys, 
     /** The rows this version can read. When that's none of them, something is wrong, and it isn't "nothing there". */
     inline fun <reified T> readable(rows: JsonArray): List<T> {
         val read = rows.mapNotNull { orNothing<T>(it) }
-        if (read.isEmpty() && rows.isNotEmpty()) throw BackendError(200, "unreadable", "No row could be read")
+        if (read.isEmpty() && rows.isNotEmpty()) throw unreadable("rows", "No row could be read")
         return read
+    }
+
+    fun unreadable(type: String, words: String): BackendError {
+        fault(type, "unreadable")
+        return BackendError(200, "unreadable", words)
     }
 
     /** One of the database's functions. They check for themselves that what you change is yours. */
@@ -113,8 +120,11 @@ internal class SupabaseDoor(url: String, key: String, folder: File, keys: Keys, 
     } catch (e: UsernameTaken) {
         throw e
     } catch (e: PostgrestRestException) {
+        fault("PostgrestError", e.code ?: "none")
         throw BackendError(e.statusCode, e.code.orEmpty(), e.error)
     } catch (e: RestException) {
+        // A wrong code or password is no fault of ours.
+        if (e !is AuthRestException) fault(e.javaClass.simpleName, "${e.statusCode}")
         throw BackendError(e.statusCode, e.error, e.description.orEmpty())
     } catch (e: IOException) {
         throw BackendError(null, "offline", "No answer")
@@ -124,7 +134,7 @@ internal class SupabaseDoor(url: String, key: String, folder: File, keys: Keys, 
         throw BackendError(null, "no_session", "The sign-in couldn't be renewed yet")
     } catch (e: Exception) {
         // An answer this version can't read.
-        throw BackendError(200, "unreadable", "The answer couldn't be read")
+        throw unreadable(e.javaClass.simpleName, "The answer couldn't be read")
     }
 
     companion object {

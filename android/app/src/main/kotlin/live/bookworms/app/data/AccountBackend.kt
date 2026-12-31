@@ -44,6 +44,8 @@ data class AccountSettings(
     @SerialName("friend_requests_from") val friendRequestsFrom: String = "everyone",
     @SerialName("messages_from") val messagesFrom: String = "friends",
     @SerialName("show_reading_now") val showReadingNow: Boolean = true,
+    /** Usage stats and crash reports, from the website and the apps. */
+    @SerialName("share_usage_stats") val shareUsageStats: Boolean = true,
     @SerialName("weekly_picks") val weeklyPicks: Boolean = true,
 )
 
