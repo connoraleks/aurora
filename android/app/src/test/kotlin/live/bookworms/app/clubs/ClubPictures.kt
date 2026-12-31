@@ -1,0 +1,129 @@
+package live.bookworms.app.clubs
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import java.time.LocalDateTime
+import java.time.ZoneId
+import live.bookworms.app.data.ClubMember
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.InvitePreview
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.Me
+import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
+import live.bookworms.app.design.picture
+import live.bookworms.app.friends.NOON
+import live.bookworms.app.library.row
+import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.ClubKey
+import live.bookworms.app.shell.ClubPeopleKey
+import live.bookworms.app.shell.MainScreen
+import live.bookworms.app.shell.Places
+import live.bookworms.app.shell.Tab
+import live.bookworms.rules.Bookplate
+import live.bookworms.rules.ClubLook
+import live.bookworms.rules.ClubPlace
+import live.bookworms.rules.ClubRole
+import live.bookworms.rules.Person
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
+import live.bookworms.rules.WebLink
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class ClubPictures {
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withClubs().apply {
+        me = Me("Sam Reed", "sam")
+        clubs = clubs.map { if (it.id == "tide") it.copy(look = ClubLook(Bookplate(PlateFrame.entries.first(), PlateInk.entries.first(), PlateMotif.Feather, "TW"))) else it }
+        books = listOf(row("The Salt Road", "reading", 41.0, "Ines Duarte", id = "salt").let { it.copy(book = it.book.copy(id = ROAD.id)) })
+    }
+
+    private fun app(name: String, to: String? = null) = picture(name, until = hasText("Your clubs"), then = {
+        if (to != null) onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(to, substring = true))
+    }) {
+        MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs() }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    @Test fun `your clubs`() = app("clubs")
+
+    @Test fun `and further down`() = app("clubs-end", "Got an invite link?")
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun ComposeUiTest.typed(field: String, words: String) = onNode(hasSetTextAction() and hasText(field)).performTextInput(words)
+
+    private fun club(name: String, until: String = "Tidewater", id: String = "tide", to: String? = null) = picture(name, until = hasText(until), then = {
+        if (to != null) onNode(hasText(to)).performScrollTo()
+    }) {
+        MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey(id)) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    private fun wears(look: ClubLook) {
+        service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(look = look) }
+    }
+
+    @Test fun `a club's page`() = club("club")
+
+    @Test fun `with its emblem, its color and a crowd`() {
+        wears(ClubLook(Bookplate(PlateFrame.entries.first(), PlateInk.entries.last(), PlateMotif.Feather, "TW"), "One more chapter", "#2f6f8f"))
+        val more = (1..6).map { Person("m$it", "m$it", "Reader $it") }
+        service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(members = club.members + more.map { ClubMember(it.id, ClubRole.Member, "2026-12-20T10:00:00+00:00", it) }) }
+        service.places = service.places.mapValues { (_, all) -> all + more.map { ClubPlace(it.id, 12.0) } + ClubPlace("left", 40.0) }
+        club("club-color")
+    }
+
+    @Test fun `and its members`() = club("club-members", to = "Members")
+
+    private fun people(name: String, to: String? = null) = picture(name, until = hasText("People"), then = {
+        if (to != null) onNode(hasText(to)).performScrollTo()
+    }) {
+        MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")); open(ClubPeopleKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    @Test fun `everyone in it`() = people("club-people")
+
+    @Test fun `and who read most`() = people("club-leaderboard", "This week")
+
+    @Test fun `one without a book`() = club("club-bookless", "Quiet Pages", "quiet")
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `starting one`() = picture("clubs-start", until = hasText("Your clubs"), then = {
+        onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Start a club"))
+        onNode(hasText("Start a club")).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(hasText("Create club")).fetchSemanticsNodes().isNotEmpty() }
+        typed("Club name", "Night Owls")
+    }) { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs() }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {} }
+
+    @Test fun `joining one`() {
+        service.invites = mapOf("ABCDE23456" to InvitePreview("owls", "Night Owls", 6, ClubRole.Admin, ClubLook(Bookplate(PlateFrame.entries.last(), PlateInk.entries.last(), PlateMotif.Coffee), motto = "One more chapter")))
+        picture("clubs-join", until = hasText("Join club")) {
+            MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { follow(WebLink.Join("ABCDE23456")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `yours in Search`() = picture("search-clubs", until = hasText("Add another way"), then = {
+        onNode(hasClickAction() and hasText("Clubs")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        onNode(hasSetTextAction()).performTextInput("a month")
+        waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeBy(100); waitForIdle(); onAllNodes(hasText("Tidewater")).fetchSemanticsNodes().isNotEmpty() }
+    }) { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { select(Tab.Search) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {} }
+
+    @Test fun `in no club yet`() {
+        service.clubs = emptyList()
+        service.clubCards = emptyMap()
+        service.invitations = emptyList()
+        app("clubs-none")
+    }
+}

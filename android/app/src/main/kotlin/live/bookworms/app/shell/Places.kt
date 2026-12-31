@@ -211,12 +211,26 @@ data class TheirStackKey(val username: String, val stackId: String? = null, val 
 @SerialName("review")
 data class ReviewKey(val copyId: String, val shown: Boolean = false) : OpenedPage
 
+/** A club you're in. */
+@Serializable
+@SerialName("club")
+data class ClubKey(val clubId: String) : OpenedPage
+
+/** Who is in it, and how much they read. */
+@Serializable
+@SerialName("club people")
+data class ClubPeopleKey(val clubId: String) : OpenedPage
+
 /** What a page is called in the usage stats, or null for one the iPhone doesn't count either. [discovering]: the Library is open at Discover. [social]: where Social is open. */
 internal fun screenOf(page: NavKey, discovering: Boolean = false, social: SocialPart = SocialPart.Friends): Screen? = when (page) {
     is FirstPage -> when (page.tab) {
         Tab.Home -> Screen.Home
         Tab.Library -> if (discovering) Screen.Discover else Screen.Library
-        Tab.Social -> if (social == SocialPart.Friends) Screen.Friends else null
+        Tab.Social -> when (social) {
+            SocialPart.Friends -> Screen.Friends
+            SocialPart.Clubs -> Screen.Clubs
+            SocialPart.Messages -> null
+        }
         Tab.Search -> Screen.Search
         Tab.You -> Screen.Profile
     }
@@ -240,6 +254,8 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is PeopleKey -> Screen.People
         is PersonKey -> Screen.Profile
         is ReviewKey -> Screen.Review
+        is ClubKey -> Screen.Club
+        is ClubPeopleKey -> Screen.ClubMembers
         is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey -> null
     }
     else -> null
@@ -271,6 +287,10 @@ class Places {
 
     /** Social was opened for the newest cheer you got, and hasn't found it yet. */
     var cheering by mutableStateOf(false)
+        private set
+
+    /** You're joining a club with this invite's code. It's empty until you typed one, and null when you aren't. */
+    var joining by mutableStateOf<String?>(null)
         private set
 
     /** Somebody's page was opened to show this, and hasn't yet. Whoever goes on meanwhile isn't taken there later. */
@@ -322,9 +342,14 @@ class Places {
         landing = null
     }
 
-    /** To what a [link] from outside the app is about, on Home. The other tabs stay as they are. */
+    /** To what a [link] from outside the app is about, on Home, or with your clubs. The other tabs stay as they are. */
     fun follow(link: WebLink) {
         led = true
+        if (link is WebLink.Join) {
+            clubs()
+            joining = link.code
+            return
+        }
         tab = Tab.Home
         from = null
         open(
@@ -332,6 +357,7 @@ class Places {
                 is WebLink.Book -> BookKey(link.id)
                 is WebLink.Person -> PersonKey(link.username)
                 WebLink.Audible -> AudibleKey
+                is WebLink.Join -> return
             },
         )
     }
@@ -384,6 +410,24 @@ class Places {
         cheering = false
     }
 
+    /** To your clubs. */
+    fun clubs() {
+        landing = null
+        tab = Tab.Social
+        from = null
+        toFirstPage(tab)
+        social = SocialPart.Clubs
+    }
+
+    /** To join a club, with a code you still have to type. */
+    fun join() {
+        joining = ""
+    }
+
+    fun joined() {
+        joining = null
+    }
+
     /** To the Library, at Discover. */
     fun discover() {
         landing = null
@@ -415,6 +459,17 @@ class Places {
             }
         }
     }
+
+    /** You aren't in a club anymore, so what's open of it goes. False when nothing was. */
+    fun leaveClub(clubId: String): Boolean = Tab.entries.count { tab ->
+        stack(tab).removeAll {
+            when (it) {
+                is ClubKey -> it.clubId == clubId
+                is ClubPeopleKey -> it.clubId == clubId
+                else -> false
+            }
+        }
+    } > 0
 
     /** What a page showed is gone, and the page goes wherever it's open. */
     fun close(page: OpenedPage) = Tab.entries.forEach { stack(it).remove(page) }
@@ -448,6 +503,7 @@ class Places {
         discovering = false
         social = SocialPart.Friends
         cheering = false
+        joining = null
         landing = null
         led = false
         Tab.entries.forEach(::toFirstPage)
@@ -461,6 +517,7 @@ class Places {
         putString(FROM, from?.name)
         putBoolean(DISCOVERING, discovering)
         putString(SOCIAL, social.name)
+        putString(JOINING, joining)
         for (tab in Tab.entries) {
             putStringArrayList(PAGES + tab.name, ArrayList(stack(tab).filterIsInstance<OpenedPage>().map { Json.encodeToString(it) }))
         }
@@ -472,6 +529,7 @@ class Places {
         private const val FROM = "from"
         private const val DISCOVERING = "discovering"
         private const val SOCIAL = "social"
+        private const val JOINING = "joining"
         private const val PAGES = "pages "
 
         fun of(saved: Bundle?) = Places().apply {
@@ -480,6 +538,7 @@ class Places {
             from = Tab.entries.find { it.name == saved?.getString(FROM) }
             discovering = saved?.getBoolean(DISCOVERING) == true
             social = SocialPart.entries.find { it.name == saved?.getString(SOCIAL) } ?: SocialPart.Friends
+            joining = saved?.getString(JOINING)
             for (tab in Tab.entries) stack(tab) += saved?.getStringArrayList(PAGES + tab.name).orEmpty().mapNotNull(::page)
         }
 

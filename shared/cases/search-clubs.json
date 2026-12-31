@@ -1,0 +1,8 @@
+{"from": "src/domain/search.ts", "cases": [
+  {"in":{"query":"worm","clubs":[{"name":"Night Owls","description":"Fantasy, late."},{"name":"Book Worms","description":null},{"name":"Tidewater","description":"Sea stories and a book a month."}]},"out":["Book Worms"]},
+  {"in":{"query":"fantasy","clubs":[{"name":"Night Owls","description":"Fantasy, late."},{"name":"Book Worms","description":null},{"name":"Tidewater","description":"Sea stories and a book a month."}]},"out":["Night Owls"]},
+  {"in":{"query":"book","clubs":[{"name":"Night Owls","description":"Fantasy, late."},{"name":"Book Worms","description":null},{"name":"Tidewater","description":"Sea stories and a book a month."}]},"out":["Book Worms","Tidewater"]},
+  {"in":{"query":"sea st","clubs":[{"name":"Night Owls","description":"Fantasy, late."},{"name":"Book Worms","description":null},{"name":"Tidewater","description":"Sea stories and a book a month."}]},"out":["Tidewater"]},
+  {"in":{"query":"zzz","clubs":[{"name":"Night Owls","description":"Fantasy, late."},{"name":"Book Worms","description":null},{"name":"Tidewater","description":"Sea stories and a book a month."}]},"out":[]},
+  {"in":{"query":"","clubs":[{"name":"Night Owls","description":"Fantasy, late."},{"name":"Book Worms","description":null},{"name":"Tidewater","description":"Sea stories and a book a month."}]},"out":[]}
+]}

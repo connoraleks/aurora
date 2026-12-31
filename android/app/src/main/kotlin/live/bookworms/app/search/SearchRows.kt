@@ -36,6 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import live.bookworms.app.R
+import live.bookworms.app.clubs.ClubEmblem
+import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.BookCover
@@ -61,6 +63,7 @@ import live.bookworms.app.library.key
 import live.bookworms.rules.Author
 import live.bookworms.rules.AuthorSearch
 import live.bookworms.rules.BookSeries
+import live.bookworms.rules.ClubWords
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
@@ -208,6 +211,11 @@ internal fun PersonLine(person: Person, stands: Standing?, moves: PeopleMoves, o
     }
 }
 
+/** A club of yours. */
+@Composable
+internal fun ClubLine(club: MyClub, kind: String? = null, open: () -> Unit) =
+    OpenRow(club.name, listOfNotNull(kind, ClubWords.members(club.members)), open) { Lead { ClubEmblem(club.look, 40.dp) } }
+
 /** A page of the app. */
 @Composable
 internal fun PlaceLine(place: SearchPlace, open: () -> Unit) = OpenRow(place.title, listOf("In Book Worms"), open) {
@@ -229,6 +237,7 @@ internal val SearchPlace.icon: Int
         SearchPlace.Discover -> R.drawable.discover
         SearchPlace.Awards -> R.drawable.trophy
         SearchPlace.News -> R.drawable.sparkles
+        SearchPlace.StartClub -> R.drawable.groups
         SearchPlace.Stats -> R.drawable.chart
         SearchPlace.Goals -> R.drawable.target
         SearchPlace.Numbers -> R.drawable.numbers

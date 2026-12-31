@@ -1,0 +1,229 @@
+package live.bookworms.app.clubs
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.Club
+import live.bookworms.app.data.ClubMember
+import live.bookworms.app.data.ME
+import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.Outcome
+import live.bookworms.app.library.row
+import live.bookworms.rules.Bookplate
+import live.bookworms.rules.ClubLook
+import live.bookworms.rules.ClubPlace
+import live.bookworms.rules.ClubRole
+import live.bookworms.rules.Person
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.robolectric.annotation.Config
+
+/** A club's own page. */
+class ClubPageTest : OnClubs() {
+    private var id = "tide"
+    private val model by lazy { ClubModel(service, yourClubs, copies, ME, id) { ZoneOffset.UTC } }
+
+    private fun show(club: String = "tide") {
+        id = club
+        onClubs { ClubPage(model, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
+    }
+
+    private fun tide(change: (Club) -> Club) {
+        service.clubPages += "tide" to change(service.clubPages.getValue("tide"))
+    }
+
+    private fun at(words: String) = page.onNode(hasText(words)).fetchSemanticsNode().boundsInRoot
+
+    @Test fun `it says what the club reads, where everyone is, and what it has read`() {
+        show()
+        appears("The Salt Road")
+        assertTrue(has(isHeading() and hasText("Tidewater")))
+        assertTrue(has(hasText("Ines Duarte")))
+        assertTrue("the line for whoever can't see it", has(hasContentDescription("Ana Reyes 71%, You 41%, Leo Park 12%")))
+        assertTrue(has(hasText("You're at 41% · Ana Reyes leads at 71%")))
+        for (number in listOf("3 club books done", "124 books read", "21 in common", "17 days together")) assertTrue(number, has(hasContentDescription(number)))
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `its members with where they are, and what they are in it`() {
+        show()
+        appears("Members")
+        for (line in listOf("At 41%", "At 71%", "At 12%", "Founder", "Admin", "Joined December 2026")) assertTrue(line, has(hasText(line)))
+        assertTrue(has(hasText("Former member")))
+        page.onNode(hasText("Leo Park") and hasText("At 12%")).performSemanticsAction(SemanticsActions.OnClick)
+        page.onNode(isHeading() and hasText("Members")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("person leo_reads", "people of tide"), opened)
+        assertFalse("nobody to go to", page.onNode(hasText("Former member")).fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+        assertFalse("all of them are there", has(hasText("All 4 members")))
+    }
+
+    @Test fun `six of a larger club, and the way to all of them`() {
+        tide { it.copy(members = it.members + (1..5).map { n -> ClubMember("m$n", ClubRole.Member, "2026-12-20T10:00:00+00:00", Person("m$n", "m$n", "Reader $n")) }) }
+        show()
+        appears("Reader 2")
+        assertFalse(has(hasText("Reader 3")))
+        page.onNode(hasText("All 9 members")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("people of tide"), opened)
+    }
+
+    @Test fun `what you log moves all three at once, before the club is asked again`() {
+        show()
+        appears("You're at 41% · Ana Reyes leads at 71%")
+        service.before = { if (it.startsWith("club")) throw BackendError(null, "offline", "") }
+        service.books = service.books.map { it.copy(percent = 80.0) }
+        later { yourBooks.refresh() }
+        appears("You're in the lead at 80%")
+        assertTrue(has(hasContentDescription("You 80%, Ana Reyes 71%, Leo Park 12%")))
+        assertTrue(has(hasText("At 80%")))
+        assertFalse(has(says("41%")))
+    }
+
+    @Test fun `log progress is for the book you have`() {
+        show()
+        appears("Log progress")
+        assertFalse(has(hasText("Start reading")))
+        button("Log progress").performClick()
+        assertEquals(listOf("log salt"), opened)
+    }
+
+    @Test fun `one you don't have can be started, once, and says when that failed`() {
+        service.books = listOf(row("Emma"))
+        started = Outcome.Failed("Couldn't add The Salt Road.")
+        show()
+        appears("Start reading")
+        assertFalse(has(hasText("Log progress")))
+        assertTrue("you have no place in it", has(hasContentDescription("Ana Reyes 71%, Leo Park 12%")) && has(hasText("Ana Reyes leads at 71%")))
+        button("Start reading").performClick()
+        appears("Couldn't add The Salt Road.")
+        assertEquals(listOf("read salt"), opened)
+    }
+
+    @Test fun `one you finished asks for nothing`() {
+        service.books = service.books.map { it.copy(status = "finished", percent = 90.0) }
+        show()
+        appears("You've finished")
+        assertFalse(has(hasText("Log progress")) || has(hasText("Start reading")))
+        assertTrue(has(hasContentDescription("You finished, Ana Reyes 71%, Leo Park 12%")))
+        assertTrue(has(hasText("Finished The Salt Road")))
+    }
+
+    @Test fun `the book opens from its name and its cover`() {
+        show()
+        appears("The Salt Road")
+        page.onNode(isHeading() and hasText("The Salt Road")).performSemanticsAction(SemanticsActions.OnClick)
+        val name = at("The Salt Road")
+        page.onNode(isHeading() and hasText("The Salt Road")).performTouchInput { click(Offset(-with(density) { 50f * density }, height / 2f)) }
+        assertTrue(name.width > 0)
+        assertEquals(listOf("book salt", "book salt"), opened)
+    }
+
+    @Test fun `nobody began it, and nobody knows whether anybody did`() {
+        service.places = emptyMap()
+        service.books = listOf(row("Emma"))
+        show()
+        appears("Nobody has logged progress yet")
+        assertFalse(has(says("0%")))
+    }
+
+    @Test fun `places that can't be asked aren't said to be none`() {
+        service.books = listOf(row("Emma"))
+        service.before = { if (it.startsWith("clubPlaces")) throw BackendError(500, "XX000", "no") }
+        show()
+        appears("The Salt Road")
+        assertFalse(has(hasText("Nobody has logged progress yet")))
+        assertTrue(has(says("out of date")))
+        assertTrue("your numbers here would be made up", has(hasText("Leo Park")) && !has(says("0%")))
+    }
+
+    @Test fun `somebody who doesn't let you see their reading has no place and no numbers`() {
+        service.places = mapOf("salt" to listOf(ClubPlace(ME, 41.0), ClubPlace("ana", 71.4)))
+        service.rooms = service.rooms.mapValues { (_, room) -> room.copy(members = room.members - "leo") }
+        show()
+        appears("You're at 41%")
+        assertTrue(has(hasContentDescription("Ana Reyes 71%, You 41%")))
+        assertTrue(has(hasText("Leo Park") and hasText("Joined December 2026")))
+        assertFalse(has(says("0%")))
+    }
+
+    @Test fun `without a book it says who picks one`() {
+        show("quiet")
+        appears("No book picked yet")
+        assertTrue(has(hasText("An admin will pick the next read.")))
+        service.clubs = service.clubs.map { it.copy(role = ClubRole.Admin) }
+        later { model.load() }
+        appears("Choose the club's next read, or put a few up next.")
+    }
+
+    @Test fun `its emblem and motto, once it has them`() {
+        tide { it.copy(look = ClubLook(Bookplate(PlateFrame.entries.first(), PlateInk.entries.first(), PlateMotif.Feather, "TW"), "One more chapter", "#2f6f8f")) }
+        show()
+        appears("One more chapter")
+        assertTrue(has(says("Tidewater's emblem: ")))
+    }
+
+    @Test fun `it was gone before you came`() {
+        service.clubs = emptyList()
+        show()
+        appears("Club not found")
+        assertTrue(has(hasText("You may have left this club.")))
+        assertFalse(has(hasText("Try again")))
+    }
+
+    @Test fun `when it can't be asked it says so, and can be tried again`() {
+        service.before = { if (it.startsWith("club")) throw BackendError(500, "XX000", "no") }
+        show()
+        appears("Couldn't load this club.")
+        service.before = {}
+        button("Try again").performClick()
+        appears("The Salt Road")
+    }
+
+    @Test fun `without a connection the last of it stays, and says how old it is`() {
+        later { model.load() }
+        until { model.page.value.club != null }
+        service.before = { throw BackendError(null, "offline", "") }
+        show()
+        appears("These may be out of date. You're not connected.")
+        assertTrue(has(hasText("The Salt Road")))
+    }
+
+    @Test fun `while your library is on its way neither button is there`() {
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it == "library") hold.await() }
+        show()
+        appears("You're at 41%")
+        assertFalse(has(hasText("Log progress")) || has(hasText("Start reading")))
+        hold.complete(Unit)
+        appears("Log progress")
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1000dp-xhdpi") fun `with room it all stands beside the cover`() {
+        show()
+        appears("The Salt Road")
+        assertTrue(at("Log progress").left > at("The Salt Road").left)
+        assertEquals("under the name, not under the cover", at("The Salt Road").left, at("You're at 41% · Ana Reyes leads at 71%").left, 2f)
+        assertTrue("in the middle, no wider than on the iPhone", page.onNode(hasText("Members")).fetchSemanticsNode().boundsInRoot.left > 80)
+    }
+
+    @Config(fontScale = 2f)
+    @Test fun `with large text everything is still there`() {
+        show()
+        appears("The Salt Road")
+        for (words in listOf("Log progress", "Founder", "At 71%")) assertTrue(words, has(hasText(words)))
+        page.everyTargetIsBigEnough()
+    }
+}

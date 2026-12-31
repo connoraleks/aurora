@@ -11,6 +11,7 @@ enum class SearchPlace(val id: String, val title: String, val words: String) {
     Discover("discover", "Discover", "suggestions recommendations"),
     Awards("awards", "Book awards", "prize winners nominees pulitzer booker hugo nebula edgar newbery national"),
     News("whats-new", "What's new", "updates changes"),
+    StartClub("new-club", "Start a club", "new create club"),
     Stats("stats", "Reading stats", "stats streak pages time"),
     Numbers("numbers", "Your books in numbers", "numbers genres decades ratings"),
     Goals("goal", "Goals", "reading goal yearly daily challenge target"),
@@ -81,6 +82,10 @@ object SearchMatch {
     /** Your own books that fit what you typed. */
     fun <T> library(query: String, books: List<T>, limit: Int = 20, item: (T) -> Item): List<T> =
         best(books, limit) { book -> item(book).let { score(query, it.title, it.authors + it.series) } }
+
+    /** Your clubs that fit. Clubs are private, so there are only the ones you're in. */
+    fun <T> clubs(query: String, clubs: List<T>, limit: Int = 10, name: (T) -> String, about: (T) -> String?): List<T> =
+        best(clubs, limit) { score(query, name(it), listOf(about(it))) }
 
     fun places(query: String, limit: Int = 3): List<SearchPlace> =
         if (query.trim().length < MIN_QUERY) emptyList() else best(SearchPlace.entries, limit) { score(query, it.title, listOf(it.words)) }

@@ -1,0 +1,4 @@
+{"from": "src/domain/race.ts", "cases": [
+  {"in":[],"out":[]},
+  {"in":[{"user_id":"a","days_this_week":3,"books_this_year":9,"streak":0},{"user_id":"b","days_this_week":7,"books_this_year":0,"streak":2},{"user_id":"c","days_this_week":3,"books_this_year":1,"streak":5},{"user_id":"d","days_this_week":3,"books_this_year":12,"streak":0},{"user_id":"e","days_this_week":3,"books_this_year":9,"streak":0}],"out":["b","c","d","a","e"]}
+]}

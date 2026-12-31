@@ -39,6 +39,17 @@ class FindingTest {
     }
 
     @Serializable
+    data class ClubNamed(val name: String, val description: String?)
+
+    @Serializable
+    data class ClubsAsked(val query: String, val clubs: List<ClubNamed>)
+
+    @Test
+    fun `finds your clubs like the website`() = replay<ClubsAsked, List<String>>("search-clubs") { asked ->
+        SearchMatch.clubs(asked.query, asked.clubs, name = { it.name }, about = { it.description }).map { it.name }
+    }
+
+    @Serializable
     data class Shown(val shown: List<List<String?>>, val results: List<FoundBook>)
 
     @Test

@@ -84,7 +84,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "home-continue", name: "See the book you're in on Home and pick it up again", screens: ["Home"], android: true },
     { id: "home-also-up-next", name: "See the other books you have going and what's next on your list", android: true },
     { id: "home-week", name: "See your week, your streak and your goal on Home", screens: ["Home"], android: true },
-    { id: "home-clubs", name: "See your clubs and their next meetings on Home", stage: "people" },
+    { id: "home-clubs", name: "See your clubs and their next meetings on Home", android: true },
     { id: "home-book-club", name: "See where your club is in the book you're reading, on Home", stage: "people" },
     { id: "home-friends-now", name: "See friends who are reading right now, and cheer them on", android: true },
     { id: "arrange-home", name: "Put Home's cards in your own order or hide some", android: true },
@@ -152,7 +152,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
 
   ...area("Find books", "books", [
     { id: "search", name: "Search from one box: the best books, series, comics, authors and pages of the app in one list, or one kind at a time", screens: ["Search", "Find a book"], android: true },
-    { id: "search-people", name: "Find people and clubs in that same list", stage: "people" },
+    { id: "search-people", name: "Find people and clubs in that same list", android: true },
     { id: "add-from-search", name: "Add a book from search in one tap, or hold it to say you're reading it, read it, or want it on a shelf", android: true },
     { id: "add-by-hand", name: "Add a book by hand when search can't find it", android: true },
     { id: "author-page", name: "Open an author's page: their series in order and what's next for you", screens: ["Author"], android: true },
@@ -208,8 +208,8 @@ export const APP_FEATURES: readonly AppFeature[] = [
   ]),
 
   ...area("Clubs", "people", [
-    { id: "clubs-list", name: "See your clubs, and start one", screens: ["Clubs"] },
-    { id: "join-club", name: "Join a club from a link or a code", screens: ["Join a club"] },
+    { id: "clubs-list", name: "See your clubs, and start one", screens: ["Clubs"], android: true },
+    { id: "join-club", name: "Join a club from a link or a code", screens: ["Join a club"], android: true },
     { id: "club-page", name: "Open a club's page: its book, its room, its next meeting and its people", screens: ["Club"] },
     { id: "club-invite", name: "Invite people to a club, by link or in the app" },
     { id: "club-discussion", name: "Discuss the book without spoilers, with replies and reactions", screens: ["Club discussion"] },
@@ -227,7 +227,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "club-share-file", name: "Share one of your own book files with a club", stage: "reader", instead: OPEN },
     { id: "club-goal", name: "Set a goal for the year for the whole club", screens: ["Club goal"] },
     { id: "club-quests", name: "Read toward the club's monthly quest" },
-    { id: "club-members", name: "See who's in a club, how far they are and its leaderboard", screens: ["Club members"] },
+    { id: "club-members", name: "See who's in a club, how far they are and its leaderboard", screens: ["Club members"], android: true },
     { id: "club-room", name: "Decorate your club's room: its shelf, keepsakes, color, emblem and motto" },
     { id: "club-card", name: "Share your club card as a picture" },
     { id: "club-settings", name: "Run a club: its details, cover art, admins, owner and reports", screens: ["Club settings"] },

@@ -12,10 +12,13 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import java.time.LocalDateTime
 import java.time.ZoneId
+import live.bookworms.app.data.ClubCard
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.Invitation
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.MyClub
+import live.bookworms.app.data.NextMeeting
 import live.bookworms.app.data.ReadingNow
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
@@ -27,16 +30,23 @@ import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.stats.someStats
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.CheeredCopy
 import live.bookworms.rules.CheeredLog
+import live.bookworms.rules.ClubLook
+import live.bookworms.rules.ClubRole
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.HomeOrder
 import live.bookworms.rules.OutsideRating
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.ReviewPart
+import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import org.junit.Test
@@ -50,6 +60,11 @@ class HomePictures {
         me = Me("Sam Reed", "sam")
         people = listOf(reader("ana", "Ana Reyes"))
         friendIds = listOf("ana")
+        clubs = listOf(MyClub("thursday", "Thursday Night Readers", ClubRole.Member, 4, look = ClubLook(Bookplate(PlateFrame.entries.last(), PlateInk.entries.last(), PlateMotif.Coffee))))
+        clubCards = mapOf("thursday" to ClubCard(
+            "thursday", SpaceBook("book-The Lantern Keeper", "The Lantern Keeper", listOf("Mara Ellison")), "cb", mine = 42.0, average = 52.4, readers = 4, newComments = 3,
+            meeting = NextMeeting("m", "2027-01-05T19:00:00+00:00", "America/New_York"),
+        ))
     }
     private val copies = copiesHere()
 
@@ -75,6 +90,11 @@ class HomePictures {
     @Test fun home() {
         reading()
         draw("home", hasText("Up next"))
+    }
+
+    @Test fun `home, down to your clubs`() {
+        reading()
+        draw("home-clubs", hasText("Your clubs")) { onNodeWithText("Up next").performScrollTo() }
     }
 
     @Test fun `home, almost there`() {
@@ -149,21 +169,26 @@ class HomePictures {
         draw("home-empty", hasText("Find your next read"))
     }
 
+    private fun nobody() {
+        service.friendIds = emptyList()
+        service.clubs = emptyList()
+    }
+
     @Test fun `home, a book in and nobody here yet`() {
         reading()
-        service.friendIds = emptyList()
+        nobody()
         draw("home-steps", hasText("Getting started")) { onNodeWithText("Add a friend").performScrollTo() }
     }
 
     @Test fun `home, after your first log`() {
         reading()
-        service.friendIds = emptyList()
+        nobody()
         service.invitation = Invitation(hasLogged = true, done = false)
         draw("home-invite", hasText("Reading's better together")) { onNodeWithText("Also reading").performScrollTo() }
     }
 
     @Test fun `home, the first day`() {
-        service.friendIds = emptyList()
+        nobody()
         service.quickRows = picks
         draw("home-first", hasText("Find your next read"))
     }

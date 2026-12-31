@@ -21,6 +21,9 @@ import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Cheer
+import live.bookworms.rules.ClubPlace
+import live.bookworms.rules.ClubRole
+import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
@@ -53,6 +56,7 @@ import live.bookworms.rules.PictureShape
 import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.QuickRead
+import live.bookworms.rules.Race
 import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.ReportReason
@@ -1564,6 +1568,92 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun unblock(userId: String) = changing("unblock $userId") { blockedIds -= userId }
 
     override suspend fun active() = ask("active")
+
+    var clubs = listOf<MyClub>()
+    var clubCards = mapOf<String, ClubCard>()
+    var invitations = listOf<ClubInvitation>()
+
+    /** What each invite code opens. */
+    var invites = mapOf<String, InvitePreview>()
+
+    /** Clubs' own pages, by their ids. A club of [clubs] without one here has you alone in it. */
+    var clubPages = mapOf<String, Club>()
+
+    /** Who is where, by the book's id. */
+    var places = mapOf<String, List<ClubPlace>>()
+    var rooms = mapOf<String, ClubRoom>()
+    var weeks = mapOf<String, List<Race.Week>>()
+    private var declined = listOf<ClubInvitation>()
+
+    override suspend fun myClubs(): List<MyClub> {
+        ask("myClubs")
+        return clubs
+    }
+
+    override suspend fun clubCards(): Map<String, ClubCard> {
+        ask("clubCards")
+        return clubCards
+    }
+
+    override suspend fun clubInvitations(): List<ClubInvitation> {
+        ask("clubInvitations")
+        return invitations
+    }
+
+    override suspend fun createClub(name: String, description: String?): String {
+        changing("createClub $name, $description") { clubs = clubs + MyClub("club-$name", name, ClubRole.Owner, 1, description) }
+        return "club-$name"
+    }
+
+    override suspend fun previewInvite(code: String): InvitePreview? {
+        ask("previewInvite $code")
+        return invites[code].also { after("previewInvite $code") }
+    }
+
+    override suspend fun redeemInvite(code: String): String {
+        ask("redeemInvite $code")
+        val into = invites[code] ?: throw BackendError(404, ClubsBackend.NO_SUCH_INVITE, "Invalid or expired invite")
+        if (clubs.none { it.id == into.clubId }) clubs = clubs + MyClub(into.clubId, into.name, into.role, into.members + 1, look = into.look)
+        after("redeemInvite")
+        return into.clubId
+    }
+
+    override suspend fun answerInvitation(id: String, accept: Boolean) {
+        ask("answerInvitation $id $accept")
+        val open = invitations.find { it.id == id } ?: throw BackendError(404, ClubsBackend.NO_SUCH_INVITE, "Invite not found")
+        invitations = invitations - open
+        if (accept) clubs = clubs + MyClub(open.clubId, open.club, ClubRole.Member, open.members + 1, open.description) else declined = declined + open
+        after("answerInvitation")
+    }
+
+    override suspend fun undoDecline(id: String) {
+        ask("undoDecline $id")
+        val turned = declined.find { it.id == id } ?: throw BackendError(404, ClubsBackend.NO_SUCH_INVITE, "Invite not found")
+        declined = declined - turned
+        invitations = listOf(turned) + invitations
+        after("undoDecline")
+    }
+
+    override suspend fun club(id: String): Club? {
+        ask("club $id")
+        val mine = clubs.find { it.id == id } ?: return null
+        return clubPages[id] ?: Club(mine.id, mine.name, mine.role, mine.description, mine.look, listOf(ClubMember(ME, mine.role, "2026-12-01T10:00:00+00:00", me?.let { Person(ME, it.username, it.displayName, it.avatarUrl) })))
+    }
+
+    override suspend fun clubPlaces(bookId: String, members: List<String>): List<ClubPlace> {
+        ask("clubPlaces $bookId ${members.joinToString("+")}")
+        return places[bookId].orEmpty().filter { it.userId in members }
+    }
+
+    override suspend fun clubRoom(id: String, zone: ZoneId): ClubRoom? {
+        ask("clubRoom $id $zone")
+        return rooms[id]
+    }
+
+    override suspend fun clubWeeks(id: String, zone: ZoneId): List<Race.Week> {
+        ask("clubWeeks $id $zone")
+        return weeks[id].orEmpty()
+    }
 
     override suspend fun goodreadsFile(): ByteArray {
         ask("goodreadsFile")

@@ -1,0 +1,7 @@
+{"from": "src/domain/club-cards.ts", "cases": [
+  {"in":{"mine":null,"average":null,"readers":0,"comments":0,"nominations":0},"out":{"mine":"You haven't started","average":null,"comments":"No new comments","voting":"Voting is open: 0 nominations","nominating":"Taking nominations for the next book"}},
+  {"in":{"mine":0,"average":0,"readers":2,"comments":1,"nominations":1},"out":{"mine":"You 0%","average":"Club average 0%","comments":"1 new comment","voting":"Voting is open: 1 nomination","nominating":"Taking nominations: 1 so far"}},
+  {"in":{"mine":41.9,"average":50.5,"readers":3,"comments":3,"nominations":3},"out":{"mine":"You 41%","average":"Club average 51%","comments":"3 new comments","voting":"Voting is open: 3 nominations","nominating":"Taking nominations: 3 so far"}},
+  {"in":{"mine":99.9,"average":99.4,"readers":1,"comments":-1,"nominations":12},"out":{"mine":"You 99%","average":"Club average 99%","comments":"No new comments","voting":"Voting is open: 12 nominations","nominating":"Taking nominations: 12 so far"}},
+  {"in":{"mine":100,"average":12,"readers":0,"comments":12,"nominations":0},"out":{"mine":"You finished","average":null,"comments":"12 new comments","voting":"Voting is open: 0 nominations","nominating":"Taking nominations for the next book"}}
+]}

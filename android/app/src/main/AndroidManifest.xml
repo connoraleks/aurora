@@ -42,6 +42,7 @@
                 <data android:host="bookworms.live" />
                 <data android:pathPrefix="/books/" />
                 <data android:pathPrefix="/people/" />
+                <data android:pathPrefix="/join/" />
                 <data android:path="/audible" />
             </intent-filter>
         </activity>

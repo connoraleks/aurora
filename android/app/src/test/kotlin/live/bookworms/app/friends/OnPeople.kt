@@ -17,12 +17,16 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import java.time.Instant
+import live.bookworms.app.clubs.ClubDoors
+import live.bookworms.app.clubs.ClubStore
+import live.bookworms.app.clubs.ClubsHere
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.library.Notes
+import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import org.junit.Assert.assertTrue
@@ -50,6 +54,19 @@ abstract class OnPeople {
     protected val moves by lazy { TrophyMoves(trophies, looks, notes::show) }
     protected val opened = mutableListOf<String>()
     protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" }, review = { id, shown -> opened += "review $id${if (shown) " shown" else ""}" }, guestbook = { opened += "guestbook $it" }, trophy = { who, key -> opened += "trophy ${who?.id ?: "yours"} $key" })
+    protected val yourClubs by lazy { ClubStore(service, copies, ME, notes) { time } }
+    protected val yourBooks by lazy { ShelfModel(service, copies, ME) }
+
+    /** What comes of starting a club's book. */
+    protected var started: Outcome = Outcome.Saved
+    protected val clubDoors = ClubDoors(
+        club = { opened += "club $it" }, people = { opened += "people of $it" }, book = { opened += "book $it" }, person = { opened += "person $it" }, all = { opened += "clubs" }, start = { opened += "start" }, join = { opened += "join" },
+        read = {
+            opened += "read ${it.id}"
+            started
+        },
+    )
+    protected val clubs by lazy { ClubsHere(yourClubs, yourBooks, clubDoors) }
     protected val turn = StateRestorationTester(page)
 
     protected fun shows(content: @Composable () -> Unit) = turn.setContent { BookWormsTheme(content = content) }

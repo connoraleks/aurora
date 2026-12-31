@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonPrimitive
+import live.bookworms.app.clubs.ClubStore
 import live.bookworms.app.data.AuthorAnswer
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CoverOption
@@ -41,7 +42,10 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.NOON
 import live.bookworms.app.friends.withPeople
+import live.bookworms.app.home.GettingStarted
 import live.bookworms.app.search.authors
 import live.bookworms.app.search.yours
 import live.bookworms.app.shell.Account
@@ -228,8 +232,10 @@ class BookMenuTest {
 
     @Test fun `on Home the book you're in, the others and what's next all have it`() {
         service.books = listOf(row("Dune", "reading", 80.0, updated = "2026-12-05T10:00:00Z"), row("Emma", "reading", 10.0, updated = "2026-12-04T10:00:00Z"), row("Circe", "want_to_read"))
-        // With a friend nothing stands between them.
+        // With a friend, and the first steps put away, nothing stands between them.
         service.withPeople()
+        val notes = Notes()
+        GettingStarted(service, FriendStore(service, copies, ME, notes) { NOON }, ClubStore(service, copies, ME, notes) { NOON }, copies, ME, notes).hide()
         show()
         for (title in listOf("Dune", "Emma", "Circe")) {
             val what = (hasText(title) or hasContentDescription(title, substring = true)) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)

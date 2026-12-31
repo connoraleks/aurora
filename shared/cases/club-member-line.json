@@ -1,0 +1,9 @@
+{"from": "src/domain/club-room.ts", "cases": [
+  {"in":{"current":"Emma","percent":100,"finished":true,"thisYear":3,"allTime":9},"out":"Finished Emma"},
+  {"in":{"current":"Emma","percent":41.9,"finished":false,"thisYear":3,"allTime":9},"out":"At 41%"},
+  {"in":{"current":"Emma","percent":0,"finished":false,"thisYear":3,"allTime":9},"out":"3 books this year"},
+  {"in":{"current":"Emma","percent":null,"finished":false,"thisYear":1,"allTime":9},"out":"1 book this year"},
+  {"in":{"current":null,"percent":41,"finished":false,"thisYear":0,"allTime":1240},"out":"1,240 books read"},
+  {"in":{"current":null,"percent":null,"finished":false,"thisYear":0,"allTime":0},"out":"Joined December 2026"},
+  {"in":{"current":"Emma","percent":null,"finished":false,"thisYear":null,"allTime":null},"out":"Joined December 2026"}
+]}

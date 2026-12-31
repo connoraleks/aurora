@@ -1,8 +1,10 @@
 package live.bookworms.app.search
 
+import live.bookworms.app.data.MyClub
 import live.bookworms.app.library.row
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
+import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Person
@@ -28,6 +30,7 @@ class TopListTest {
             is TopRow.By -> "author ${it.author.name}"
             is TopRow.Comic -> "comic ${it.series.name}"
             is TopRow.Somebody -> "person ${it.person.displayName}"
+            is TopRow.Club -> "club ${it.club.name}"
             is TopRow.Page -> "page ${it.place.title}"
         }
     }
@@ -59,6 +62,16 @@ class TopListTest {
     @Test fun `an author whose books you have says so`() {
         val writer = topRows("dune", listOf(messiah), found.copy(authors = emptyList())).filterIsInstance<TopRow.By>().single().author
         assertEquals("Frank Herbert" to 1, writer.name to writer.libraryCount)
+    }
+
+    @Test fun `a club of yours by its name, its first letters or what it says about itself, before anybody else's`() {
+        val clubs = listOf(MyClub("c1", "Desert Reads", ClubRole.Member, 4, "Dune, mostly."), MyClub("c2", "Dune Club", ClubRole.Owner, 3), MyClub("c3", "Quiet Pages", ClubRole.Member, 2))
+        fun found(words: String) = named(topRows(words, emptyList(), FoundNow(words), clubs = clubs))
+        assertEquals(listOf("club Dune Club", "club Desert Reads"), found("dune"))
+        assertEquals(listOf("club Quiet Pages"), found("qui pa"))
+        assertEquals(listOf("club Dune Club", "person Dune Young"), named(topRows("dune", emptyList(), FoundNow("dune", people = listOf(Person("y", "y_reads", "Dune Young"))), clubs = clubs.drop(1))))
+        assertEquals(listOf("club Dune", "book Dune"), named(topRows("dune", emptyList(), FoundNow("dune", books = listOf(dune)), clubs = listOf(MyClub("c4", "Dune", ClubRole.Member, 2)))).take(2))
+        assertEquals(1, topRows("dune", emptyList(), FoundNow("dune"), clubs = clubs.drop(1)).map { it.key }.toSet().size)
     }
 
     @Test fun `people by their name or their username, a friend before a stranger who fits as well`() {

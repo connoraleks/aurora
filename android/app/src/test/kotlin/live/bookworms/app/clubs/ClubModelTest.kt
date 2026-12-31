@@ -1,0 +1,173 @@
+package live.bookworms.app.clubs
+
+import java.io.File
+import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import live.bookworms.app.MainNow
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.copiesIn
+import live.bookworms.app.friends.NOON
+import live.bookworms.app.library.Notes
+import live.bookworms.app.library.Old
+import live.bookworms.app.library.row
+import live.bookworms.rules.ClubPlace
+import live.bookworms.rules.SpaceBook
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ClubModelTest {
+    @get:Rule val main = MainNow()
+    @get:Rule val folder = TemporaryFolder()
+
+    private val service = FakeBackend().withClubs()
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
+    private val store by lazy { main.kept(ClubStore(service, copies, ME, Notes()) { NOON }) }
+    private val offline = BackendError(null, "offline", "")
+    private val refused = BackendError(500, "XX000", "no")
+
+    private fun model(id: String = "tide") = main.kept(ClubModel(service, store, copies, ME, id) { ZoneOffset.UTC })
+    private fun ClubModel.asks() = apply { runBlocking { load() } }
+    private fun kept(id: String = "tide") = runBlocking { copies.read(ME, ClubStore.pageOf(id), ClubCopy.serializer()) }
+    private fun members(change: (List<String>) -> List<String>) {
+        service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(members = change(club.members.map { it.userId }).map { id -> club.members.first { it.userId == id } }) }
+    }
+
+    @Test fun `it knows the club, where everyone is in its book, and what they read`() {
+        val page = model().asks().page.value
+        assertEquals("Tidewater", page.club?.name)
+        assertEquals(listOf(41.0, 71.4, 12.0), page.places?.map { it.percent })
+        assertEquals(124, page.room?.booksRead)
+        assertNull(page.old)
+        assertTrue("clubPlaces salt $ME+ana+leo+left" in service.asked && "clubRoom tide Z" in service.asked)
+    }
+
+    @Test fun `the first time all of it comes at once, so nothing on the page moves`() {
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("clubPlaces")) hold.await() }
+        val model = model()
+        main.launch { model.load() }
+        assertNull(model.page.value.club)
+        hold.complete(Unit)
+        assertEquals("Tidewater", model.page.value.club?.name)
+        assertEquals(3, model.page.value.places?.size)
+    }
+
+    @Test fun `it opens with what it knew, while it asks`() {
+        model().asks()
+        val hold = CompletableDeferred<Unit>()
+        service.before = { hold.await() }
+        val model = model()
+        main.launch { model.load() }
+        assertEquals("Tidewater", model.page.value.club?.name)
+        assertEquals(3, model.page.value.places?.size)
+        assertEquals(21, model.page.value.room?.sharedCount)
+        hold.complete(Unit)
+    }
+
+    @Test fun `without a connection what it knew stays, and says how old it is`() {
+        model().asks()
+        service.before = { throw offline }
+        val page = model().asks().page.value
+        assertEquals("Tidewater", page.club?.name)
+        assertEquals(Old.Offline, page.old)
+        assertFalse("not being asked isn't being out", page.gone)
+        assertEquals("Tidewater", kept()?.club?.name)
+    }
+
+    @Test fun `and one never seen says why it isn't there`() {
+        service.before = { throw refused }
+        val page = model().asks().page.value
+        assertNull(page.club)
+        assertEquals(Old.Failed, page.old)
+        assertFalse(page.gone)
+    }
+
+    @Test fun `places that can't be asked aren't said to be none`() {
+        service.before = { if (it.startsWith("clubPlaces")) throw refused }
+        val page = model().asks().page.value
+        assertEquals("Tidewater", page.club?.name)
+        assertNull(page.places)
+        assertEquals(124, page.room?.booksRead)
+        assertEquals(Old.Failed, page.old)
+    }
+
+    @Test fun `once you're out it's gone, and so is its copy`() {
+        runBlocking { store.load() }
+        val model = model().asks()
+        service.clubs = service.clubs.filter { it.id != "tide" }
+        val left = mutableListOf<String>()
+        main.launch { store.gone.collect { left += it.name } }
+        model.asks()
+        assertTrue(model.page.value.gone)
+        assertNull(model.page.value.club)
+        assertNull(model.page.value.places)
+        assertNull(kept())
+        assertEquals("your clubs hear of it, which closes its pages", listOf("Tidewater"), left)
+        assertTrue(store.lists.value!!.clubs.none { it.id == "tide" })
+    }
+
+    @Test fun `a club you're back in is there again`() {
+        val was = service.clubs
+        service.clubs = emptyList()
+        val model = model().asks()
+        assertTrue(model.page.value.gone)
+        service.clubs = was
+        model.asks()
+        assertFalse(model.page.value.gone)
+        assertEquals("Tidewater", model.page.value.club?.name)
+    }
+
+    @Test fun `who left is off the line before anything else is asked`() {
+        val model = model().asks()
+        members { it - "ana" }
+        service.before = { if (it.startsWith("clubPlaces") || it.startsWith("clubRoom")) throw offline }
+        model.asks()
+        assertEquals(listOf(ME, "leo"), model.page.value.places?.map { it.userId })
+        assertEquals(setOf(ME, "leo"), model.page.value.room?.members?.keys)
+        assertEquals(listOf(ME, "leo"), kept()?.places?.map { it.userId })
+    }
+
+    @Test fun `the places in the last book aren't places in the next one`() {
+        val model = model().asks()
+        service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(books = club.books.map { it.copy(id = "cb-emma", book = SpaceBook("emma", "Emma")) }) }
+        service.before = { if (it.startsWith("clubPlaces")) throw offline }
+        model.asks()
+        assertEquals("Emma", model.page.value.club?.current?.book?.title)
+        assertNull(model.page.value.places)
+    }
+
+    @Test fun `without a book nobody's place is asked for`() {
+        val page = model("quiet").asks().page.value
+        assertEquals("Quiet Pages", page.club?.name)
+        assertEquals(emptyList<ClubPlace>(), page.places)
+        assertTrue(service.asked.none { it.startsWith("clubPlaces") })
+        assertNull(page.old)
+    }
+
+    // Your own place
+
+    private val all = listOf(ClubPlace("ana", 71.0), ClubPlace(ME, 41.0))
+    private fun after(status: String, percent: Double) = all.withYours(ME, row("The Salt Road", status, percent))
+
+    @Test fun `your library says where you are`() {
+        assertEquals(55.0, after("reading", 55.0).last().percent, 0.0)
+        assertEquals(listOf("ana", ME), after("reading", 55.0).map { it.userId })
+        assertEquals("one you had just begun", listOf("ana", ME), listOf(all.first()).withYours(ME, row("The Salt Road", "reading", 0.0)).map { it.userId })
+    }
+
+    @Test fun `finished is all of it, whatever was logged last`() = assertEquals(ClubPlace(ME, 100.0, finished = true), after("finished", 80.0).last())
+
+    @Test fun `without the book, or not begun, you have no place`() {
+        assertEquals(listOf("ana"), all.withYours(ME, null).map { it.userId })
+        assertEquals(listOf("ana"), after("want_to_read", 0.0).map { it.userId })
+        assertEquals("but one you put aside keeps it", 2, after("want_to_read", 12.0).size)
+    }
+}

@@ -1,0 +1,11 @@
+{"from": "src/domain/invites.ts", "cases": [
+  {"in":"ABCDE-FGHJK","out":{"code":"ABCDEFGHJK","shown":"ABCDE-FGHJK","whole":true}},
+  {"in":" abcde fghjk ","out":{"code":"ABCDEFGHJK","shown":"ABCDE-FGHJK","whole":true}},
+  {"in":"ABCDEFGHJ","out":{"code":"ABCDEFGHJ","shown":"ABCDEFGHJ","whole":false}},
+  {"in":"ABCDEFGHJKL","out":{"code":"ABCDEFGHJKL","shown":"ABCDEFGHJKL","whole":false}},
+  {"in":"ABCDEFGHI0","out":{"code":"ABCDEFGHI0","shown":"ABCDE-FGHI0","whole":false}},
+  {"in":"ABCDEFGHJ1","out":{"code":"ABCDEFGHJ1","shown":"ABCDE-FGHJ1","whole":false}},
+  {"in":"","out":{"code":"","shown":"","whole":false}},
+  {"in":"é2345-67899","out":{"code":"234567899","shown":"234567899","whole":false}},
+  {"in":"23456-789AB","out":{"code":"23456789AB","shown":"23456-789AB","whole":true}}
+]}

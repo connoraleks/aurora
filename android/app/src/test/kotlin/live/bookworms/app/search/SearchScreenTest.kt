@@ -33,6 +33,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import live.bookworms.app.clubs.ClubStore
+import live.bookworms.app.clubs.withClubs
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
@@ -100,6 +102,7 @@ class SearchScreenTest {
     private val counted = Counted(Screen.Search)
 
     private val copies = copiesHere()
+    private val clubs by lazy { ClubStore(service, copies, ME, notes) { NOON } }
     private val friends by lazy { FriendStore(service, copies, ME, notes) { NOON } }
 
     private fun show(put: (@Composable () -> Unit) -> Unit = page::setContent) {
@@ -110,7 +113,7 @@ class SearchScreenTest {
         put {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp()), LocalCounts provides counted) {
-                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add), friends, PeopleDoors({ opened += "person $it" }, opened::add, opened::add, { _, _ -> }, {}, { _, _ -> }), "sam", toTop.intValue, ready.value) { ready.value = null }
+                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add) { opened += "club $it" }, friends, PeopleDoors({ opened += "person $it" }, opened::add, opened::add, { _, _ -> }, {}, { _, _ -> }), clubs, "sam", toTop.intValue, ready.value) { ready.value = null }
                 }
             }
         }
@@ -199,6 +202,48 @@ class SearchScreenTest {
         heading("People").assertIsDisplayed()
         says("Friend")
         page.onNodeWithText("Person · Friend").assertDoesNotExist()
+    }
+
+    @Test fun `a club of yours is among the top results, and opens`() {
+        service.withClubs()
+        show()
+        type("tide", waitFor = "Club · 4 members")
+        button("Tidewater").inView().performClick()
+        assertEquals("club tide", opened.last())
+        page.everyTargetIsBigEnough()
+        box.performTextClearance()
+        appears("Recent")
+        button("tide").assertIsDisplayed()
+    }
+
+    @Test fun `clubs have a list of their own, also by what they say about themselves`() {
+        service.withClubs()
+        show()
+        scope("Clubs")
+        type("sea stories", waitFor = "Tidewater")
+        heading("Your clubs").assertIsDisplayed()
+        says("4 members")
+        isGone("Quiet Pages")
+        box.performTextInput(" on the moon")
+        appears("None of your clubs match. Clubs are private, so search shows only the ones you're in.")
+    }
+
+    @Test fun `when your clubs can't be asked it says so instead of that none match`() {
+        service.withClubs()
+        service.before = { if (it == "myClubs") throw BackendError(null, "offline", "") }
+        show()
+        scope("Clubs")
+        type("tide", waitFor = "You're not connected. Connect to see your clubs.")
+        service.before = {}
+        button("Try again").inView().performClick()
+        appears("Tidewater")
+    }
+
+    @Test fun `starting a club can be looked for`() {
+        show()
+        type("start a club", waitFor = "In Book Worms")
+        button("Start a club").inView().performClick()
+        assertEquals("StartClub", opened.single().toString())
     }
 
     @Test fun `nobody by that name leads to your own link`() {

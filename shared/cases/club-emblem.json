@@ -1,0 +1,6 @@
+{"from": "src/domain/club-look.ts", "cases": [
+  {"in":{"emblem":{"frame":"round","ink":"navy","motif":"worm","initials":"TR"},"club":"Tuesday Readers"},"out":"Tuesday Readers' emblem: bookworm, initials T R"},
+  {"in":{"emblem":{"frame":"round","ink":"navy","motif":"worm","initials":"TR"},"club":"The Club"},"out":"The Club's emblem: bookworm, initials T R"},
+  {"in":{"emblem":{"frame":"round","ink":"navy","motif":"worm","initials":""},"club":null},"out":"Club emblem: bookworm"},
+  {"in":{"emblem":{"frame":"seal","ink":"forest","initials":"ABC"},"club":null},"out":"Club emblem: initials A B C"}
+]}

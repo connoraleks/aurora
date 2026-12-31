@@ -161,6 +161,12 @@ lists that and says how far it is. The design is
   `ReviewWords`, the one place that draws somebody's review.
 - **Your people on a book's page** (`BookReaders`, `PeopleRows`): who has it, what they said and how many days it took
   them are three questions and one answer, asked again when something you did could change them.
+- **Your clubs** are in `ClubStore`: which you're in, what each is up to and who asked you into one, for Social, Home,
+  Search and the steps of a first day alike. Starting and joining go through it too, so an answer that got lost is looked
+  for before anything is sent twice. A club's own page and its People page are one `ClubModel`, which asks the database
+  each time the page comes up. Once you aren't in it anymore, every page of that club closes with one line
+  (`Places.leaveClub`) and its copy goes. Somebody whose reading you may not see has no place on the line and no number,
+  never a 0. An invite's link opens `JoinClub`, and only its code is kept, not what it promised.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 - **A link to bookworms.live** comes in through `AppModel.follow`, which waits until you're signed in and set up. `WebLink`
   (rules) says which addresses have a page here; the manifest claims only those, and anything else goes on to the browser.

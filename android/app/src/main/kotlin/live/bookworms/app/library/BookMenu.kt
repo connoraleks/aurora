@@ -79,7 +79,7 @@ class BookMenu internal constructor(
         if (row.status == "finished") {
             add(Choice("Change finish date…", R.drawable.calendar) { finishEarlier(row, null) })
         } else {
-            add(Choice("Log progress", R.drawable.plus) { log(row) })
+            add(logging(row))
             add(Choice("Finished it today", R.drawable.check) { finishToday(row) })
         }
         Bookcase.statuses.filter { it != row.status }.forEachIndexed { i, status ->
@@ -94,6 +94,9 @@ class BookMenu internal constructor(
         add(Choice("Share", R.drawable.share) { share(row) })
         add(Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { takeOut(row) })
     }
+
+    /** Opens the sheet that logs where you are. */
+    internal fun logging(row: ShelfRow, apart: Boolean = false) = Choice("Log progress", R.drawable.plus, apart = apart) { log(row) }
 
     /** Asks when it was finished, starting from [day]. */
     internal fun finishOn(row: ShelfRow, day: String) = finishEarlier(row, day)

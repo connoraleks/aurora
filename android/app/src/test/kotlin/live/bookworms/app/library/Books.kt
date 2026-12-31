@@ -9,9 +9,9 @@ internal fun row(
 ) = ShelfRow(id, status, percent, updated, finished, rating, null, ShelfRow.Book("book-$id", title, listOfNotNull(author), cover))
 
 /** A menu that only says what was asked of it, and of which copy. */
-internal fun pretendMenu(says: (String) -> Unit) = BookMenu(
+internal fun pretendMenu(does: (suspend () -> Outcome) -> Unit = {}, says: (String) -> Unit) = BookMenu(
     log = { says("log ${it.id}") }, finishToday = { says("finish ${it.id}") }, finishEarlier = { row, _ -> says("finish earlier ${row.id}") },
     move = { row, status -> says("$status ${row.id}") }, cover = { says("cover ${it.id}") }, share = { says("share ${it.id}") }, takeOut = { says("remove ${it.id}") },
     shelves = ShelfMoves(mutableStateOf(null), { row, _, _, _ -> says("shelve ${row.id}") }, { _, _ -> Outcome.Saved }, { says("new shelf ${it.id}") }),
-    stacks = StackMoves(mutableStateOf(mapOf("s1" to "Yours")), { says("unstack ${it.id}") }, { says("rename $it") }, { says("take apart $it") }), does = {},
+    stacks = StackMoves(mutableStateOf(mapOf("s1" to "Yours")), { says("unstack ${it.id}") }, { says("rename $it") }, { says("take apart $it") }), does = does,
 )

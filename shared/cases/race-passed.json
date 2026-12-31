@@ -1,0 +1,9 @@
+{"from": "src/domain/race.ts", "cases": [
+  {"in":{"rows":[{"user_id":"me","percent":40,"week_ago_percent":40,"finished":false},{"user_id":"ana","percent":50,"week_ago_percent":30,"finished":false},{"user_id":"ben","percent":60,"week_ago_percent":39.9,"finished":false},{"user_id":"cy","percent":60,"week_ago_percent":40,"finished":false}],"me":"me"},"out":["ben","ana"]},
+  {"in":{"rows":[{"user_id":"me","percent":40,"week_ago_percent":40,"finished":false},{"user_id":"ana","percent":100,"week_ago_percent":30,"finished":true}],"me":"me"},"out":["ana"]},
+  {"in":{"rows":[{"user_id":"me","percent":0,"week_ago_percent":0,"finished":false},{"user_id":"ana","percent":50,"week_ago_percent":0,"finished":false}],"me":"me"},"out":[]},
+  {"in":{"rows":[{"user_id":"me","percent":100,"week_ago_percent":100,"finished":false},{"user_id":"ana","percent":100,"week_ago_percent":0,"finished":false}],"me":"me"},"out":[]},
+  {"in":{"rows":[{"user_id":"me","percent":40,"week_ago_percent":40,"finished":true},{"user_id":"ana","percent":50,"week_ago_percent":0,"finished":false}],"me":"me"},"out":[]},
+  {"in":{"rows":[{"user_id":"ana","percent":50,"week_ago_percent":0,"finished":false}],"me":"me"},"out":[]},
+  {"in":{"rows":[{"user_id":"ana","percent":50,"week_ago_percent":0,"finished":false}],"me":null},"out":[]}
+]}

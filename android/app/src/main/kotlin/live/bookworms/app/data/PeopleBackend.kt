@@ -42,6 +42,10 @@ data class ReadingNow(val person: Person, val book: FriendBook, val startedAt: S
 @Serializable
 data class FriendLog(val userId: String, val book: FriendBook, val percent: Double, val at: String, val id: Long, val cheers: List<GivenCheer> = emptyList())
 
+/** A club you're both in. */
+@Serializable
+data class SharedClub(val id: String, val name: String)
+
 /** Somebody's page: what they say of themselves, and what they let you see and do. */
 @Serializable
 data class Someone(
@@ -51,7 +55,7 @@ data class Someone(
     /** Whether they let you ask to be friends. */
     val takesRequests: Boolean = false,
     /** The clubs you're both in. */
-    val clubs: List<String> = emptyList(),
+    val clubs: List<SharedClub> = emptyList(),
     /** Their favorite genres, in their words. */
     val genres: List<String> = emptyList(),
     /** What they put on their page. */

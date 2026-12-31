@@ -20,6 +20,7 @@ import live.bookworms.app.data.AccountSettings
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
@@ -36,6 +37,7 @@ import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.SettingsKey
 import live.bookworms.app.shell.Tab
 import live.bookworms.rules.Bookplate
+import live.bookworms.rules.ClubRole
 import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
@@ -50,6 +52,7 @@ class SettingsPictures {
         me = Me("Sam Reed", "sam_reads")
         people = listOf(reader("ana", "Ana Reyes"))
         friendIds = listOf("ana")
+        clubs = listOf(MyClub("thursday", "Thursday Night Readers", ClubRole.Member, 4))
         profile = profile.copy(username = "sam_reads", displayName = "Sam Reed", bio = "Sea stories, slow mysteries and anything with a map in the front.", genres = listOf("Fantasy", "Mystery", "Nautical"))
         settings = AccountSettings(defaultFormat = "physical")
         books = listOf(row("The Lantern Keeper", percent = 42.0, author = "Mara Ellison", id = "a").copy(totalPages = 320), row("A Quiet Orchard", "want_to_read", author = "Ines Calder", id = "c"))

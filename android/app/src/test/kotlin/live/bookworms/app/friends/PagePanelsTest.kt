@@ -56,7 +56,7 @@ class PagePanelsTest : OnPeople() {
     private val model by lazy { PersonModel(service, store, copies, ME, "ana_reads", { ZoneOffset.UTC }) { time } }
     private val photos by lazy { AuthorPhotos(service) }
     private val ways = PersonDoors(
-        book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = {}, finished = { _, _ -> }, author = { opened += "author $it" }, trophies = {}, person = {},
+        book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = {}, finished = { _, _ -> }, author = { opened += "author $it" }, trophies = {}, person = {}, club = { opened += "club $it" },
     )
     private var yours: Map<String, ShelfRow> = emptyMap()
 

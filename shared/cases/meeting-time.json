@@ -1,0 +1,22 @@
+{"from": "src/domain/meetings.ts", "cases": [
+  {"in":{"at":"2027-01-05T00:30:00Z","zone":"America/New_York","named":true},"out":"Mon, Jan 4, 7:30 PM EST"},
+  {"in":{"at":"2027-01-05T00:30:00Z","zone":"America/New_York","named":false},"out":"Mon, Jan 4, 7:30 PM"},
+  {"in":{"at":"2027-01-05T00:30:00Z","zone":"Europe/London","named":false},"out":"Tue, Jan 5, 12:30 AM"},
+  {"in":{"at":"2027-01-05T00:30:00Z","zone":"Asia/Kolkata","named":false},"out":"Tue, Jan 5, 6:00 AM"},
+  {"in":{"at":"2027-01-05T00:30:00Z","zone":"Nowhere/Land","named":false},"out":"Tue, Jan 5, 12:30 AM UTC"},
+  {"in":{"at":"2027-07-04T16:05:00+00:00","zone":"America/New_York","named":true},"out":"Sun, Jul 4, 12:05 PM EDT"},
+  {"in":{"at":"2027-07-04T16:05:00+00:00","zone":"America/New_York","named":false},"out":"Sun, Jul 4, 12:05 PM"},
+  {"in":{"at":"2027-07-04T16:05:00+00:00","zone":"Europe/London","named":false},"out":"Sun, Jul 4, 5:05 PM"},
+  {"in":{"at":"2027-07-04T16:05:00+00:00","zone":"Asia/Kolkata","named":false},"out":"Sun, Jul 4, 9:35 PM"},
+  {"in":{"at":"2027-07-04T16:05:00+00:00","zone":"Nowhere/Land","named":false},"out":"Sun, Jul 4, 4:05 PM UTC"},
+  {"in":{"at":"2027-03-14T07:00:00.5Z","zone":"America/New_York","named":true},"out":"Sun, Mar 14, 3:00 AM EDT"},
+  {"in":{"at":"2027-03-14T07:00:00.5Z","zone":"America/New_York","named":false},"out":"Sun, Mar 14, 3:00 AM"},
+  {"in":{"at":"2027-03-14T07:00:00.5Z","zone":"Europe/London","named":false},"out":"Sun, Mar 14, 7:00 AM"},
+  {"in":{"at":"2027-03-14T07:00:00.5Z","zone":"Asia/Kolkata","named":false},"out":"Sun, Mar 14, 12:30 PM"},
+  {"in":{"at":"2027-03-14T07:00:00.5Z","zone":"Nowhere/Land","named":false},"out":"Sun, Mar 14, 7:00 AM UTC"},
+  {"in":{"at":"infinity","zone":"America/New_York","named":true},"out":"Time to be confirmed"},
+  {"in":{"at":"infinity","zone":"America/New_York","named":false},"out":"Time to be confirmed"},
+  {"in":{"at":"infinity","zone":"Europe/London","named":false},"out":"Time to be confirmed"},
+  {"in":{"at":"infinity","zone":"Asia/Kolkata","named":false},"out":"Time to be confirmed"},
+  {"in":{"at":"infinity","zone":"Nowhere/Land","named":false},"out":"Time to be confirmed"}
+]}

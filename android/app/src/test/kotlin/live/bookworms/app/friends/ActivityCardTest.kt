@@ -38,7 +38,7 @@ class ActivityCardTest : OnPeople() {
         service.askedYou = emptyList()
     }
 
-    private fun show(covers: Boolean = true) = shows { SocialPage(SocialPart.Friends, {}, activity, store, doors, covers, now = { time }) }
+    private fun show(covers: Boolean = true) = shows { SocialPage(SocialPart.Friends, {}, activity, store, doors, covers, clubs, now = { time }) }
 
     /** The page as it stands with Ana's review [change]d. */
     private fun ana(covers: Boolean = true, change: (ReviewCard) -> ReviewCard) {

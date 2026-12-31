@@ -84,9 +84,9 @@ class HomeCardsTest {
     @Test fun `what this phone doesn't show stays as it is on your account by now`() = runBlocking {
         val home = opened().apply { load() }
         // Meanwhile, on the iPhone.
-        service.home = HomeOrder.of(listOf("clubs", "current", "week", "friends", "also", "next", "league"), listOf("league", "also"))
+        service.home = HomeOrder.of(listOf("league", "current", "week", "friends", "also", "next", "clubs"), listOf("league", "also"))
         assertEquals(Outcome.Saved, home.save(mine))
-        assertEquals(HomeOrder.of(listOf("clubs", "next", "friends", "current", "week", "also", "league"), listOf("league", "week")), service.home)
+        assertEquals(HomeOrder.of(listOf("league", "next", "friends", "current", "week", "clubs", "also"), listOf("league", "week")), service.home)
         assertEquals(service.home, home.order.value)
     }
 

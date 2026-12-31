@@ -8,6 +8,7 @@ import live.bookworms.app.data.QuoteSave
 import live.bookworms.app.data.ReaderSummary
 import live.bookworms.app.data.ReadingNow
 import live.bookworms.app.data.ReviewCard
+import live.bookworms.app.data.SharedClub
 import live.bookworms.app.data.Someone
 import live.bookworms.app.data.SuggestedFriend
 import live.bookworms.app.data.TheirGoal
@@ -27,7 +28,7 @@ import live.bookworms.rules.SuggestionReason
 import live.bookworms.rules.Trophy
 
 /** Made-up readers. */
-fun reader(id: String, name: String, bio: String? = null, takesRequests: Boolean = true, clubs: List<String> = emptyList()) =
+fun reader(id: String, name: String, bio: String? = null, takesRequests: Boolean = true, clubs: List<SharedClub> = emptyList()) =
     Someone(Person(id, "${id}_reads", name), bio, takesRequests = takesRequests, clubs = clubs)
 
 val SALT = FriendBook("salt", "The Salt Road", "Ines Duarte")
@@ -40,7 +41,7 @@ fun before(minutes: Long) = NOON.minusSeconds(minutes * 60).toString()
 fun FakeBackend.withPeople() = apply {
     people = listOf(
         reader("ana", "Ana Reyes", "Mostly sea stories."), reader("leo", "Leo Park"), reader("ines", "Ines Duarte"), reader("tom", "Tom Okafor"), reader("zed", "Zed Moss"),
-        reader("priya", "Priya Nair", clubs = listOf("Tidewater")), reader("quiet", "Quiet Quinn", takesRequests = false),
+        reader("priya", "Priya Nair", clubs = listOf(SharedClub("tide", "Tidewater"))), reader("quiet", "Quiet Quinn", takesRequests = false),
     )
     friendIds = listOf("ana", "leo")
     askedYou = listOf("ines")
