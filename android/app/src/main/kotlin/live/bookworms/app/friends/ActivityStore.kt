@@ -368,10 +368,7 @@ class ActivityStore(
         return fresh?.let { Thread(it.card, it.replies, at) }
     }
 
-    /** What went up perhaps: nobody could say. [known] were there before the first try, so a page that has it by now doesn't hide it. */
-    private data class Unsure(val copyId: String, val said: String, val known: Set<String>)
-
-    private var unsure: Unsure? = null
+    private val once = SaidOnce()
 
     /**
      * Puts [words] under a review. When the answer gets lost they're looked for among the replies,
@@ -379,27 +376,9 @@ class ActivityStore(
      */
     suspend fun answer(copyId: String, words: String, known: Set<String>): Outcome {
         val said = words.trim()
-        return viewModelScope.outlasting(notes) {
-            val doubt = unsure?.takeIf { it.copyId == copyId && it.said == said }
-            val before = doubt?.known ?: known
-            if (doubt != null) when (isThere(copyId, said, before)) {
-                true -> return@outlasting Outcome.Saved.also { unsure = null }
-                null -> return@outlasting Outcome.Failed(BookActions.OFFLINE)
-                false -> unsure = null
-            }
-            try {
-                backend.answer(copyId, said)
-                Outcome.Saved
-            } catch (e: BackendError) {
-                val there = if (e.isUnsure) isThere(copyId, said, before) else false
-                if (there == null) unsure = Unsure(copyId, said, before)
-                if (there == true) Outcome.Saved else Outcome.Failed(e.forReader ?: Reviews.replyError("").unlessOffline(e))
-            }
-        }
+        val mine = suspend { orNull { thread(copyId)?.replies.orEmpty().filter { it.author.id == userId }.associate { it.id to it.body } } }
+        return viewModelScope.outlasting(notes) { once.say(copyId, said, known, mine, { it.forReader ?: Reviews.replyError("").unlessOffline(it) }) { backend.answer(copyId, said) } }
     }
-
-    /** Null when that can't be asked. */
-    private suspend fun isThere(copyId: String, said: String, known: Set<String>): Boolean? = orNull { thread(copyId)?.replies.orEmpty().any { it.author.id == userId && it.body == said && it.id !in known } }
 
     /** Yours, or anybody's under your review. */
     suspend fun removeReply(copyId: String, id: String): Outcome = viewModelScope.outlasting(notes) {

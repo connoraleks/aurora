@@ -12,6 +12,7 @@ import kotlinx.serialization.json.Json
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.GuestbookNote
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.SpineAnswer
 import live.bookworms.app.data.TheirQuotes
@@ -31,6 +32,7 @@ import live.bookworms.rules.PageTheme
 import live.bookworms.rules.Person
 import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ProfileSpace
+import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.SpinePalette
@@ -229,6 +231,133 @@ class PersonModelTest {
         val model = main.kept(PersonModel(service, store, copies, ME, "ana_reads", { ZoneId.of("Pacific/Kiritimati") }, EmptyCoroutineContext) { NOON })
         model.asks()
         assertEquals(2027, service.readingYear)
+    }
+
+    // Their guestbook
+
+    private val lost = BackendError(504, "timeout", "")
+    private val no = BackendError(500, "XX000", "no")
+    private fun note(id: String, words: String, by: String?) = GuestbookNote(id, words, before(60), by?.let { if (it == ME) service.you else service.somebody(it) })
+    private fun signed(vararg notes: GuestbookNote) {
+        service.guestbooks = mapOf("ana" to notes.toList())
+    }
+    private fun fails(question: String, with: BackendError) {
+        service.before = { if (it.startsWith(question)) throw with }
+    }
+    private fun said(notes: List<GuestbookNote>?) = notes?.map { it.body }
+
+    @Test fun `the notes come with the page, and are kept with it`() {
+        signed(note("n1", "Hello!", "leo"))
+        val model = model()
+        assertNull("nobody knows yet", model.page.value.notes)
+        model.asks()
+        assertEquals(listOf("Hello!"), said(model.page.value.notes))
+        assertEquals(listOf("Hello!"), said(kept()!!.notes))
+        val old = Json.encodeToString(PageCopy.serializer(), kept()!!.copy(notes = null))
+        assertFalse("nothing new in it", "notes" in old)
+        assertNull(Json.decodeFromString(PageCopy.serializer(), old).notes)
+    }
+
+    @Test fun `a friend who keeps their library has a guestbook all the same, with what you wrote`() {
+        hides()
+        signed(note("n1", "Hello!", "leo"), note("n2", "Read Emma.", ME))
+        assertEquals(listOf("Read Emma."), said(model().asks().page.value.notes))
+    }
+
+    @Test fun `once they share nothing with you only your own notes stay, before anything else is asked`() {
+        signed(note("n1", "Hello!", "leo"), note("n2", "Read Emma.", ME))
+        model().asks()
+        hides()
+        fails("guestbook", offline)
+        val model = model().asks()
+        assertEquals(listOf("Read Emma."), said(model.page.value.notes))
+        assertEquals(listOf("Read Emma."), said(kept()!!.notes))
+        service.people = service.people.map { if (it.person.id == "ana") it.copy(person = Person("new", "ana_reads", "Somebody New")) else it }
+        assertNull("they aren't on somebody else's page", model().asks().page.value.notes)
+    }
+
+    @Test fun `notes that can't be asked leave the rest, and the page says it's old`() {
+        signed(note("n1", "Hello!", "leo"))
+        fails("guestbook", offline)
+        val model = model().asks()
+        assertNull(model.page.value.notes)
+        assertEquals(5, model.page.value.reading?.books?.size)
+        assertEquals(Old.Offline, model.page.value.old)
+        service.before = {}
+        model.asks()
+        fails("guestbook", offline)
+        model.asks()
+        assertEquals(listOf("Hello!"), said(model.page.value.notes))
+        fails("reading ", no)
+        signed(note("n3", "Newer", "leo"))
+        model.asks()
+        assertEquals("books that can't be asked leave the notes", listOf("Newer"), said(model.page.value.notes))
+        assertEquals(Old.Failed, model.page.value.old)
+        assertEquals(listOf("Newer"), said(kept()!!.notes))
+    }
+
+    @Test fun `a note goes up once, also when the answer gets lost`() = runBlocking {
+        val model = model().asks()
+        assertEquals(Outcome.Saved, model.sign("Read Emma."))
+        assertEquals("it's there when that's said", listOf("Read Emma."), said(model.page.value.notes))
+        service.after = { if (it == "signGuestbook") throw lost }
+        assertEquals(Outcome.Saved, model.sign(" Read it now. "))
+        assertEquals(1, service.asked.count { "Read it now." in it })
+        // The same words from before aren't it.
+        service.after = {}
+        fails("signGuestbook", lost)
+        assertEquals(Outcome.Failed("Couldn't post that note. Try again."), model.sign("Read Emma."))
+    }
+
+    @Test fun `when it can't be looked for either, the next try looks first`() = runBlocking {
+        val model = model().asks()
+        service.after = { if (it == "signGuestbook") throw lost }
+        fails("guestbook", offline)
+        assertEquals(Outcome.Failed("Couldn't post that note. Try again."), model.sign("Read Emma."))
+        assertEquals("still nobody knows, so nothing is sent", Outcome.Failed(BookActions.OFFLINE), model.sign("Read Emma."))
+        service.before = {}
+        service.after = {}
+        model.asks()
+        assertEquals(Outcome.Saved, model.sign("Read Emma."))
+        assertEquals(1, service.guestbooks.getValue("ana").size)
+    }
+
+    @Test fun `what the database says against a note is said`() = runBlocking {
+        val model = model().asks()
+        service.refusesNotes = "guestbook_rate_limit"
+        assertEquals(Outcome.Failed("You've left a lot of notes today. Try again tomorrow."), model.sign("Read Emma."))
+        fails("signGuestbook", offline)
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), model.sign("Read Emma."))
+    }
+
+    @Test fun `a note is taken down, and one that's gone already is too`() = runBlocking {
+        signed(note("n1", "Oops", ME), note("n2", "Hm", "leo"))
+        val model = model().asks()
+        assertEquals(Outcome.Saved, model.removeNote("n1"))
+        assertEquals(listOf("Hm"), said(model.page.value.notes))
+        assertEquals(Outcome.Saved, model.removeNote("n1"))
+        fails("removeNote", BackendError(404, BackendError.GONE, ""))
+        assertEquals(Outcome.Failed("Couldn't remove that note. Try again."), model.removeNote("n2"))
+        fails("removeNote", offline)
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), model.removeNote("n2"))
+        service.before = {}
+        service.after = { if (it == "removeNote") throw lost }
+        assertEquals("the answer got lost", Outcome.Saved, model.removeNote("n2"))
+    }
+
+    @Test fun `a note can be reported`() = runBlocking {
+        assertEquals(Outcome.Saved, model().asks().reportNote("n1", ReportReason.entries.first(), "  "))
+        assertTrue("reportNote n1 ${ReportReason.entries.first().key} null" in service.asked)
+    }
+
+    @Test fun `notes of whoever you block go at once, from the copy too`() {
+        signed(note("n1", "Hello!", "leo"), note("n2", "Read Emma.", ME))
+        runBlocking { store.load() }
+        val model = model().asks()
+        fails("guestbook", offline)
+        runBlocking { store.block(service.somebody("leo")) }
+        assertEquals(listOf("Read Emma."), said(model.page.value.notes))
+        assertEquals(listOf("Read Emma."), said(kept()!!.notes))
     }
 
     @Test fun `once they're blocked no copy is written`() {

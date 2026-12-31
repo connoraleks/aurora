@@ -7,6 +7,7 @@ import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ import kotlinx.serialization.json.Json
 import live.bookworms.app.book.reported
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.GuestbookNote
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Someone
 import live.bookworms.app.data.TheirReading
@@ -39,7 +41,9 @@ import live.bookworms.app.library.LibraryView
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.outlasting
+import live.bookworms.app.library.unlessOffline
 import live.bookworms.rules.BookKind
+import live.bookworms.rules.Guestbook
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.Person
 import live.bookworms.rules.PinChoice
@@ -52,16 +56,20 @@ import live.bookworms.rules.SpinePalette
 /**
  * Somebody's page as it's known: [who] is null until then. [gone]: there's nobody by that name, or
  * nobody you may see. [met]: whose page it was, also when it's gone. Their [reading] is only there
- * while they let you see it, and their [numbers] once they've finished a book.
+ * while they let you see it, and their [numbers] once they've finished a book. The [notes] in their
+ * guestbook are those you may read, and null until they were asked.
  */
 data class KnownPerson(
     val who: Someone? = null, val gone: Boolean = false, val old: Old? = null, val met: Person? = who?.person,
-    val reading: TheirReading? = null, val numbers: NumbersTeaser? = null,
+    val reading: TheirReading? = null, val numbers: NumbersTeaser? = null, val notes: List<GuestbookNote>? = null,
 )
 
 /** What's kept on the phone of somebody's page, all in one place so that all of it goes at once. */
 @Serializable
-internal data class PageCopy(val who: Someone, val reading: TheirReading? = null, val numbers: NumbersTeaser? = null, /** The shelves you folded. */ val folded: List<String> = emptyList())
+internal data class PageCopy(
+    val who: Someone, val reading: TheirReading? = null, val numbers: NumbersTeaser? = null, /** The shelves you folded. */ val folded: List<String> = emptyList(),
+    val notes: List<GuestbookNote>? = null,
+)
 
 /** Somebody's page, by their [username]. It opens with what this phone last saw of it. */
 class PersonModel(
@@ -96,6 +104,16 @@ class PersonModel(
             val books = TheirBooks()
             combine(now.map { it.reading }.distinctUntilChanged(), changing, look) { reading, changes, look -> reading?.after(changes) to look }
                 .collect { (reading, look) -> laid.value = reading?.let { withContext(aside) { books.view(it, look) } } }
+        }
+        // Whoever you block is off the page at once, and out of its copy.
+        viewModelScope.launch {
+            store.lists.map { it?.blocked.orEmpty() }.distinctUntilChanged().collect {
+                val had = now.value.notes
+                val left = had?.unblocked()
+                if (left == had) return@collect
+                now.update { known -> known.copy(notes = left) }
+                keep()
+            }
         }
     }
 
@@ -161,7 +179,7 @@ class PersonModel(
             if (now.value == KnownPerson()) {
                 copies.read(userId, copy, PageCopy.serializer())?.let { last ->
                     look.update { it.copy(folded = last.folded) }
-                    now.value = KnownPerson(last.who, reading = last.reading, numbers = last.numbers)
+                    now.value = KnownPerson(last.who, reading = last.reading, numbers = last.numbers, notes = last.notes?.unblocked())
                 }
             }
             try {
@@ -172,15 +190,39 @@ class PersonModel(
                     return@withLock
                 }
                 // What isn't shared anymore goes before anything else is asked.
-                val same = now.value.takeIf { fresh.seesShelf && it.who?.person?.id == fresh.person.id }
-                now.value = KnownPerson(fresh, reading = same?.reading, numbers = same?.numbers)
+                val same = now.value.takeIf { it.who?.person?.id == fresh.person.id }
+                val seen = same?.takeIf { fresh.seesShelf }
+                // Your own notes are always yours to read.
+                now.value = KnownPerson(fresh, reading = seen?.reading, numbers = seen?.numbers, notes = seen?.notes ?: same?.notes?.filter { it.author?.id == userId })
                 keep()
-                if (fresh.seesShelf) read(fresh.person.id)
+                // One that fails leaves the other.
+                val failed = coroutineScope {
+                    listOf(async { failure { readNotes(fresh.person.id) } }, async { failure { if (fresh.seesShelf) read(fresh.person.id) } }).awaitAll()
+                }
+                failed.firstNotNullOfOrNull { it }?.let { throw it }
             } catch (e: BackendError) {
                 now.update { it.copy(old = if (e.isOffline) Old.Offline else Old.Failed) }
             }
         }
     }.join()
+
+    private suspend fun failure(ask: suspend () -> Unit): BackendError? = try {
+        ask()
+        null
+    } catch (e: BackendError) {
+        e
+    }
+
+    private suspend fun readNotes(id: String) {
+        val fresh = backend.guestbook(id)
+        now.update { it.copy(notes = fresh.unblocked()) }
+        keep()
+    }
+
+    private fun List<GuestbookNote>.unblocked(): List<GuestbookNote> {
+        val blocked = store.lists.value?.blocked.orEmpty().mapTo(HashSet()) { it.id }
+        return filter { it.author?.id !in blocked }
+    }
 
     private suspend fun read(id: String) = coroutineScope {
         val here = zone()
@@ -204,7 +246,7 @@ class PersonModel(
     private suspend fun keep() {
         val known = now.value
         val who = known.who ?: return
-        if (store.standing(who.person.id) != Standing.Blocked) copies.write(userId, copy, PageCopy.serializer(), PageCopy(who, known.reading, known.numbers, look.value.folded))
+        if (store.standing(who.person.id) != Standing.Blocked) copies.write(userId, copy, PageCopy.serializer(), PageCopy(who, known.reading, known.numbers, look.value.folded, known.notes))
     }
 
     fun again() {
@@ -212,6 +254,41 @@ class PersonModel(
     }
 
     suspend fun report(person: Person, reason: ReportReason, details: String): Outcome = reported { backend.report(person.id, reason, details) }
+
+    // Their guestbook
+
+    private val once = SaidOnce()
+
+    /** The notes, asked again. Null when they can't be, or when there's nobody here. */
+    private suspend fun notesNow(): List<GuestbookNote>? = turn.withLock {
+        val id = now.value.who?.person?.id ?: return@withLock null
+        if (failure { readNotes(id) } == null) now.value.notes else null
+    }
+
+    private fun List<GuestbookNote>.yours() = filter { it.author?.id == userId }.associate { it.id to it.body }
+
+    /** Leaves a note. It's on the page once the database has it. */
+    suspend fun sign(words: String): Outcome {
+        val person = now.value.who?.person ?: return Outcome.Failed(Guestbook.error(""))
+        val said = words.trim()
+        return viewModelScope.outlasting(store.notes) {
+            val before = now.value.notes ?: notesNow().orEmpty()
+            once.say(person.id, said, before.yours().keys, { notesNow()?.yours() }, { it.forReader ?: Guestbook.error("").unlessOffline(it) }) { backend.signGuestbook(person.id, said) }.also { notesNow() }
+        }
+    }
+
+    /** Takes a note down: one of yours, or anybody's on your page. */
+    suspend fun removeNote(id: String): Outcome = viewModelScope.outlasting(store.notes) {
+        try {
+            backend.removeNote(id)
+            Outcome.Saved.also { notesNow() }
+        } catch (e: BackendError) {
+            val gone = (e.isUnsure || e.code == BackendError.GONE) && notesNow()?.none { it.id == id } == true
+            if (gone) Outcome.Saved else Outcome.Failed("Couldn't remove that note. Try again.".unlessOffline(e))
+        }
+    }
+
+    suspend fun reportNote(id: String, reason: ReportReason, details: String): Outcome = reported { backend.reportNote(id, reason, details.trim().ifEmpty { null }) }
 
     /** Friends may see more, so the page is asked again. */
     suspend fun accept(person: Person): Outcome = store.accept(person).also { if (it == Outcome.Saved) load() }
