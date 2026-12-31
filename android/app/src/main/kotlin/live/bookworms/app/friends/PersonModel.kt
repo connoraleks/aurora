@@ -41,7 +41,6 @@ import live.bookworms.app.library.Layout
 import live.bookworms.app.library.LibraryView
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
-import live.bookworms.app.library.outlasting
 import live.bookworms.app.library.unlessOffline
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.Guestbook
@@ -146,7 +145,7 @@ class PersonModel(
     /** Changes how others see your bookcase. It shows at once, and goes back when it didn't save. */
     suspend fun arrange(change: (ProfileBookcase) -> ProfileBookcase): Outcome {
         changing.update { it + change }
-        return viewModelScope.outlasting(store.notes) {
+        return store.outlasting {
             turn.withLock {
                 try {
                     if (inDoubt) stands(backend.pageBookcase())
@@ -217,7 +216,7 @@ class PersonModel(
                 }
                 failed.firstNotNullOfOrNull { it }?.let { throw it }
             } catch (e: BackendError) {
-                now.update { it.copy(old = if (e.isOffline) Old.Offline else Old.Failed) }
+                old(e)
             } finally {
                 asked.value = true
             }
@@ -283,23 +282,34 @@ class PersonModel(
         if (failure { readNotes(id) } == null) now.value.notes else null
     }
 
+    /** A change to them was saved. When they can't be asked now, the page says that it's old. */
+    private suspend fun shows() = turn.withLock {
+        val id = now.value.who?.person?.id ?: return@withLock
+        failure { readNotes(id) }?.let(::old)
+    }
+
+    private fun old(e: BackendError) = now.update { it.copy(old = if (e.isOffline) Old.Offline else Old.Failed) }
+
     private fun List<GuestbookNote>.yours() = filter { it.author?.id == userId }.associate { it.id to it.body }
 
     /** Leaves a note. It's on the page once the database has it. */
     suspend fun sign(words: String): Outcome {
         val person = now.value.who?.person ?: return Outcome.Failed(Guestbook.error(""))
         val said = words.trim()
-        return viewModelScope.outlasting(store.notes) {
+        return store.outlasting {
             val before = now.value.notes ?: notesNow().orEmpty()
-            once.say(person.id, said, before.yours().keys, { notesNow()?.yours() }, { it.forReader ?: Guestbook.error("").unlessOffline(it) }) { backend.signGuestbook(person.id, said) }.also { notesNow() }
+            once.say(person.id, said, before.yours().keys, { notesNow()?.yours() }, { it.forReader ?: Guestbook.error("").unlessOffline(it) }) { backend.signGuestbook(person.id, said) }.also { if (it == Outcome.Saved) shows() else notesNow() }
         }
     }
 
     /** Takes a note down: one of yours, or anybody's on your page. */
-    suspend fun removeNote(id: String): Outcome = viewModelScope.outlasting(store.notes) {
+    suspend fun removeNote(id: String): Outcome = store.outlasting {
         try {
             backend.removeNote(id)
-            Outcome.Saved.also { notesNow() }
+            now.update { it.copy(notes = it.notes?.filterNot { note -> note.id == id }) }
+            keep()
+            shows()
+            Outcome.Saved
         } catch (e: BackendError) {
             val gone = (e.isUnsure || e.code == BackendError.GONE) && notesNow()?.none { it.id == id } == true
             if (gone) Outcome.Saved else Outcome.Failed("Couldn't remove that note. Try again.".unlessOffline(e))

@@ -93,7 +93,7 @@ internal fun SaidRow(
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { asked = true }.semantics { contentDescription = "More for ${Words.possessive(name)} ${moves.thing}" }, contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.more), null, Modifier.size(22.dp), tint = Theme.colors.inkMuted)
             }
-            ChoiceMenu(asked, { asked = false }, listOf(Choice(moves.removal, R.drawable.remove, danger = true, pick = moves.take), Choice("Report", R.drawable.flag, apart = true, pick = moves.report)))
+            ChoiceMenu(asked, { asked = false }, listOf(Choice(moves.removal, R.drawable.remove, danger = true, enabled = !moves.busy, pick = moves.take), Choice("Report", R.drawable.flag, apart = true, pick = moves.report)))
         }
         else if (moves.own) TextButton(moves.removal, moves.take, enabled = !moves.busy, style = Small)
         else TextButton("Report", moves.report, style = Small)
