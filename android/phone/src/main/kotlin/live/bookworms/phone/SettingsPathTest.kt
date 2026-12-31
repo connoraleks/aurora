@@ -19,8 +19,13 @@ class SettingsPathTest : PhoneTest() {
         phone.tap(By.desc("Settings"))
         phone.fill("Name", "Rowan Vale")
         phone.closeKeyboard()
-        phone.tap("Save")
+        // A name saves by itself, and a username waits.
         phone.until("the name isn't kept") { profile().getString("display_name") == "Rowan Vale" }
+        val username = profile().getString("username").take(20) + "_rv"
+        phone.fill("Username", username)
+        phone.closeKeyboard()
+        phone.tap("Save")
+        phone.until("the username isn't kept") { profile().getString("username") == username }
         phone.doesNotSee(phone.button("Save"))
 
         pick("Celebrate with", "Nothing")
@@ -41,7 +46,6 @@ class SettingsPathTest : PhoneTest() {
         phone.tap("Send")
         phone.sees("Thanks! We read every note.")
 
-        val username = profile().getString("username")
         phone.tap("Delete account…")
         phone.fill("Type $username to confirm", username)
         phone.closeKeyboard()
