@@ -23,8 +23,8 @@ async function ask(path, method, body, headers = {}) {
 }
 const add = (table, rows) => ask(`/rest/v1/${table}`, "POST", rows, { Prefer: "return=representation" });
 
-/** Somebody with a password who is all set up. `picture` is a file for their profile. */
-async function signUp(name, picture) {
+/** Somebody with a password who is all set up. `picture` is a file for their profile. `fresh`: Make it yours has yet to come by itself. */
+async function signUp(name, picture, fresh = false) {
   const username = `t_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
   const email = `${username}@example.com`;
   const password = randomUUID();
@@ -36,7 +36,7 @@ async function signUp(name, picture) {
   await ask(`/rest/v1/profiles?id=eq.${id}`, "PATCH", {
     username, display_name: name, onboarded_at: now, ...(picture && { avatar_url: `${api}/storage/v1/object/public/avatars/${id}/phone.png` }),
   });
-  await add("signup_answers", { user_id: id, make_it_yours_seen_at: now });
+  if (!fresh) await add("signup_answers", { user_id: id, make_it_yours_seen_at: now });
   return { id, email, password };
 }
 const addBooks = (by, books) => add("books", books.map((book) => ({ ...book, created_by: by })));
@@ -178,12 +178,17 @@ await addCopies(earning.id, await addBooks(earning.id, [{ title: "The Lantern Ke
 });
 await add("friendships", { requester_id: watching.id, addressee_id: earning.id, status: "accepted", responded_at: new Date().toISOString() });
 
+const making = await signUp("Making Reader", undefined, true);
+await addCopies(making.id, await addBooks(making.id, [{ title: "Harbor Lights", authors: ["Ida Moss"], page_count: 300 }]), {
+  "Harbor Lights": { status: "reading", format: "physical", total_pages: 300, progress_percent: 40, started_on: "2026-12-01" },
+});
+
 // Everybody has every achievement already and has seen it, or the card for a new one would lie over what a test
 // looks at. Two have yet to get their first: it's what their tests are about.
 const stamps = await ask("/rest/v1/achievements?select=key,thresholds,yearly", "GET");
 const year = new Date().getFullYear();
 const seen_at = "2026-01-01T12:00:00Z";
-for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning]) {
+for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making]) {
   const has = [stacking, earning].includes(who) ? stamps.filter((stamp) => stamp.key !== "bookworm") : stamps;
   await add("user_achievements", has.flatMap(({ key, thresholds, yearly }) =>
     (yearly ? [year - 1, year, year + 1] : thresholds.map((_, i) => i + 1)).map((level) => ({ user_id: who.id, key, level, earned_at: seen_at, seen_at, backfilled: true }))));
@@ -205,5 +210,6 @@ const args = {
   dressingEmail: dressing.email, dressingPassword: dressing.password, dressingUserId: dressing.id,
   watchingEmail: watching.email, watchingPassword: watching.password, watchingUserId: watching.id,
   earningEmail: earning.email, earningPassword: earning.password, earningUserId: earning.id,
+  makingEmail: making.email, makingPassword: making.password, makingUserId: making.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

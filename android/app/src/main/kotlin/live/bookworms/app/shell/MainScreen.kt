@@ -25,9 +25,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -56,9 +58,11 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import live.bookworms.app.author.AuthorModel
 import live.bookworms.app.author.AuthorScreen
 import live.bookworms.app.awards.AwardModel
@@ -520,8 +524,12 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         TrophyTeller(trophies, actions.notes)
         val opens by atStart.opens.collectAsStateWithLifecycle()
         if (opens == Start.Walkthrough) {
-            val busy = places.stack(places.tab).size > 1 || !LocalWindowInfo.current.isWindowFocused || WindowInsets.ime.getBottom(LocalDensity.current) > 0
-            LaunchedEffect(atStart) { if (busy) atStart.pass() else making = Making.ByItself }
+            val quiet by rememberUpdatedState(LocalWindowInfo.current.isWindowFocused && WindowInsets.ime.getBottom(LocalDensity.current) == 0)
+            LaunchedEffect(atStart) {
+                // The keyboard of the sign-in is still sliding away.
+                val free = withTimeoutOrNull(1_000) { snapshotFlow { quiet }.first { it } } != null
+                if (free && places.stack(places.tab).size == 1) making = Making.ByItself else atStart.pass()
+            }
         }
         NewsTeller(news, opens == Start.News) { places.newsDoor(it, makeItYours) }
     }

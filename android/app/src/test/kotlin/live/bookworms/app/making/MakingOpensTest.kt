@@ -45,6 +45,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter.from
 
 private const val BY_ITSELF = "A few quick ways to make Book Worms yours."
 private const val FIRST = "Step 1 of 6"
@@ -120,6 +122,40 @@ class MakingOpensTest {
         quiet()
         assertFalse("not later either", there(FIRST))
         assertFalse("and What's new neither", there("All of your look in one place."))
+    }
+
+    /** On a phone a window over the page takes this from it, and gives it back. Here nothing does. */
+    private fun focus(has: Boolean) = page.runOnUiThread {
+        ReflectionHelpers.callInstanceMethod<Unit>(page.activity.window.decorView.viewTreeObserver, "dispatchOnWindowFocusChange", from(Boolean::class.java, has))
+    }
+
+    /** The answer comes while something has the screen for so long. */
+    private fun answered(whileBusy: Long) {
+        val slow = CompletableDeferred<Unit>()
+        service.before = { if (it == "hadMakeItYours") slow.await() }
+        show()
+        appears("CONTINUE READING")
+        page.mainClock.autoAdvance = false
+        focus(false)
+        page.waitForIdle()
+        slow.complete(Unit)
+        page.waitForIdle()
+        page.mainClock.advanceTimeBy(whileBusy)
+        focus(true)
+        page.waitForIdle()
+        page.mainClock.autoAdvance = true
+        quiet()
+    }
+
+    @Test fun `it waits a moment for what's just going, such as the keyboard you signed in with`() {
+        answered(whileBusy = 600)
+        appears(FIRST)
+    }
+
+    @Test fun `what stays longer has the screen`() {
+        answered(whileBusy = 1_500)
+        assertFalse(there(FIRST))
+        assertFalse(service.madeItYours)
     }
 
     @Test fun `without an answer nothing comes`() {
