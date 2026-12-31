@@ -208,11 +208,28 @@ class PlacesTest {
         assertEquals(SocialPart.Friends, reopened().apply { restore("ben") }.social)
     }
 
+    @Test fun `a cheer leads to all of them, among your friends`() {
+        places.select(Social)
+        places.turn(SocialPart.Messages)
+        places.open(PeopleKey())
+        places.select(Home)
+        places.cheers()
+        assertEquals(Social to first(Social), places.tab to places.stack(Social).toList())
+        assertEquals(SocialPart.Friends to true, places.social to places.cheering)
+        places.cheered()
+        assertFalse(places.cheering)
+        places.cheers()
+        places.forget()
+        assertFalse(places.cheering)
+        assertTrue(places.back().not())
+    }
+
     @Test fun `the pages about people come back`() {
         places.select(Social)
         places.open(PeopleKey(find = true))
         places.open(PersonKey("ana_reads"))
-        assertEquals(first(Social) + PeopleKey(find = true) + PersonKey("ana_reads"), reopened().apply { restore("ana") }.stack(Social).toList())
+        places.open(ReviewKey("r1", shown = true))
+        assertEquals(first(Social) + PeopleKey(find = true) + PersonKey("ana_reads") + ReviewKey("r1", shown = true), reopened().apply { restore("ana") }.stack(Social).toList())
     }
 
     @Test fun `a removed book's pages go from every tab`() {

@@ -55,7 +55,7 @@ class ArrangeHomeTest {
         turn.setContent { BookWormsTheme { ArrangeHome(home) { closes++ } } }
         load()
         until { home.known.value }
-        until { rows().size == 4 }
+        until { rows().size == 5 }
     }
     private fun load() { CoroutineScope(Dispatchers.Main).launch { home.load() } }
 
@@ -68,7 +68,7 @@ class ArrangeHomeTest {
     private val saved get() = service.asked.filter { it.startsWith("save") }
 
     private val usual = listOf(
-        "1 Continue reading The book you're in, ready to pick up", "2 This week Your streak, the week's reading and your goal", "3 Also reading The other books you have on the go", "4 Up next The next books on your list",
+        "1 Continue reading The book you're in, ready to pick up", "2 Reading now Friends who are reading right now", "3 This week Your streak, the week's reading and your goal", "4 Also reading The other books you have on the go", "5 Up next The next books on your list",
     )
 
     @Test fun `the cards this phone has, in your order, each with what it's for`() {
@@ -83,13 +83,13 @@ class ArrangeHomeTest {
         show()
         val high = handle("Continue reading").getUnclippedBoundsInRoot().run { bottom - top }
         handle("Continue reading").performTouchInput { swipe(center, center + Offset(0f, (high * 1.9f).toPx()), 400) }
-        until { rows().first().startsWith("1 This week") }
+        until { rows().first().startsWith("1 Reading now") }
         assertEquals("2 Continue reading The book you're in, ready to pick up", rows()[1])
         assertEquals(emptyList<String>(), saved)
         button("Save").performClick()
         until { closes == 1 }
-        assertEquals("the others keep the places they had", listOf("saveHomeOrder week,league,friends,current,also,clubs,next|"), saved)
-        assertEquals(HomeCard.Week, home.order.value.order.first())
+        assertEquals("the others keep the places they had", listOf("saveHomeOrder friends,league,current,week,also,clubs,next|"), saved)
+        assertEquals(HomeCard.Friends, home.order.value.order.first())
     }
 
     @Test fun `or moved from its handle's menu`() {
@@ -103,7 +103,7 @@ class ArrangeHomeTest {
     @Test fun `a card that's switched off says so, and comes back`() {
         show()
         switch("This week").performClick()
-        until { rows()[1] == "2 This week Hidden from Home" }
+        until { rows()[2] == "3 This week Hidden from Home" }
         switch("This week").assertIsOff()
         button("Save").performClick()
         until { closes == 1 }
@@ -152,15 +152,15 @@ class ArrangeHomeTest {
         button("Save").performClick()
         appears("Couldn't save your Home. Check your connection and try again.")
         assertEquals(0, closes)
-        assertEquals("3 Also reading Hidden from Home", rows()[2])
+        assertEquals("4 Also reading Hidden from Home", rows()[3])
     }
 
     @Test fun `turning the phone keeps what you changed`() {
         show()
         switch("Also reading").performClick()
-        until { rows()[2] == "3 Also reading Hidden from Home" }
+        until { rows()[3] == "4 Also reading Hidden from Home" }
         turn.emulateSavedInstanceStateRestore()
-        until { rows().getOrNull(2) == "3 Also reading Hidden from Home" }
+        until { rows().getOrNull(3) == "4 Also reading Hidden from Home" }
     }
 
     @Test fun `what changed elsewhere shows until you change something`() {

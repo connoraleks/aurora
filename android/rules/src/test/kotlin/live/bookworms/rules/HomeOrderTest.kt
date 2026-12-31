@@ -22,6 +22,17 @@ class HomeOrderTest {
     @Test
     fun `two to a row, and the wide ones on their own`() = replay<List<HomeCard>, List<List<HomeCard>>>("home-rows") { HomeOrder.rows(it) }
 
+    @Serializable
+    private data class Around(val strips: List<HomeCard>, val side: HomeCard?, val rest: List<HomeCard>)
+
+    @Serializable
+    private data class Led(val lead: Around?, val strips: Int)
+
+    @Test
+    fun `with the book first, what goes under it and what stands beside it`() = replay<List<HomeCard>, Led>("home-lead") {
+        Led(HomeOrder.lead(it)?.let { (strips, side, rest) -> Around(strips, side, rest) }, HomeOrder.strips(it))
+    }
+
     @Test
     fun `moving the cards an app has leaves the others in their places`() {
         val home = HomeOrder.of(listOf("clubs", "current", "league", "week", "friends", "also", "next"), listOf("league"))

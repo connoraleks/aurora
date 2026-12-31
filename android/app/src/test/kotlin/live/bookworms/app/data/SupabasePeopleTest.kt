@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.auth.TestKeys
 import live.bookworms.rules.FriendBook
+import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.Keepsake
 import live.bookworms.rules.Person
@@ -120,23 +121,26 @@ class SupabasePeopleTest {
         service.answer("/rest/v1/reading_presence", listOf(row("ana", "Emma", null), row("leo", "Emma", "log"), row(null, "Emma", null), row("tom", null, null)).toString())
         val emma = FriendBook("b1", "Emma", "Jane Austen", "https://covers.example/e.jpg")
         assertEquals(
-            listOf("ana" to false, "leo" to true).map { (id, log) -> ReadingNow(id, emma, "2026-12-31T11:40:00+00:00", "2026-12-31T11:58:00+00:00", log) },
+            listOf("ana" to false, "leo" to true).map { (id, log) -> ReadingNow(person(id), emma, "2026-12-31T11:40:00+00:00", "2026-12-31T11:58:00+00:00", log) },
             backend.readingNow(listOf("ana", "leo", "tom")),
         )
         val asked = one("/rest/v1/reading_presence")
         assertEquals("in.(ana,leo,tom)", asked.param("user_id")?.replace("\"", ""))
         val since = Instant.parse(asked.param("updated_at")!!.removePrefix("gte."))
         assertTrue("$since", java.time.Duration.between(since, Instant.now()).toMinutes() in 14..15)
+        assertEquals(2, backend.readingNow(null).size)
+        val everybody = service.asked("/rest/v1/reading_presence").last()
+        assertEquals("neq.$ME", everybody.param("user_id"))
     }
 
     @Test fun `the places friends logged`() = runBlocking {
         val backend = signedIn()
         service.answer(
             "/rest/v1/progress_events",
-            """[{"id":7,"percent":62.5,"format":"ebook","created_at":"2026-12-31T10:00:00+00:00","user":${who("ana")},"book":{"id":"b1","title":"Emma","authors":[],"cover_url":null},"cheers":[]},
+            """[{"id":7,"percent":62.5,"format":"ebook","created_at":"2026-12-31T10:00:00+00:00","user":${who("ana")},"book":{"id":"b1","title":"Emma","authors":[],"cover_url":null},"cheers":[{"emoji":"clap","from_user":"leo"}]},
                 {"id":6,"percent":20,"format":"ebook","created_at":"2026-12-31T09:00:00+00:00","user":${who("ana")},"book":null,"cheers":[]}]""",
         )
-        assertEquals(listOf(FriendLog("ana", FriendBook("b1", "Emma"), 62.5, "2026-12-31T10:00:00+00:00")), backend.friendLogs(listOf("ana")))
+        assertEquals(listOf(FriendLog("ana", FriendBook("b1", "Emma"), 62.5, "2026-12-31T10:00:00+00:00", 7, listOf(GivenCheer("clap", "leo")))), backend.friendLogs(listOf("ana")))
         val asked = one("/rest/v1/progress_events")
         assertEquals("300", asked.param("limit"))
         assertEquals("created_at.desc", asked.param("order")?.substringBefore(".nulls"))

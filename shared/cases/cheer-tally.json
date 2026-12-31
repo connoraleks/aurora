@@ -1,0 +1,5 @@
+{"from": "src/domain/social.ts", "cases": [
+  {"in":{"rows":[],"me":"ana"},"out":[{"cheer":"clap","count":0,"mine":false},{"cheer":"fire","count":0,"mine":false},{"cheer":"party","count":0,"mine":false}]},
+  {"in":{"rows":[["clap","leo"],["party","ana"],["clap","ana"],["heart","leo"]],"me":"ana"},"out":[{"cheer":"clap","count":2,"mine":true},{"cheer":"fire","count":0,"mine":false},{"cheer":"party","count":1,"mine":true}]},
+  {"in":{"rows":[["clap","leo"]],"me":null},"out":[{"cheer":"clap","count":1,"mine":false},{"cheer":"fire","count":0,"mine":false},{"cheer":"party","count":0,"mine":false}]}
+]}

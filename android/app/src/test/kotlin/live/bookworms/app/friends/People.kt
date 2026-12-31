@@ -4,17 +4,25 @@ import java.time.Instant
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FriendLog
 import live.bookworms.app.data.MyShelf
+import live.bookworms.app.data.QuoteSave
 import live.bookworms.app.data.ReaderSummary
 import live.bookworms.app.data.ReadingNow
+import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.data.Someone
 import live.bookworms.app.data.SuggestedFriend
 import live.bookworms.app.data.TheirGoal
 import live.bookworms.app.data.TheirReading
 import live.bookworms.app.library.row
+import live.bookworms.rules.Cheer
+import live.bookworms.rules.CheeredCopy
+import live.bookworms.rules.CheeredLog
 import live.bookworms.rules.FriendBook
+import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.NumbersScope
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.Person
+import live.bookworms.rules.ReceivedCheer
+import live.bookworms.rules.ReviewPart
 import live.bookworms.rules.SuggestionReason
 
 /** Made-up readers. */
@@ -38,8 +46,8 @@ fun FakeBackend.withPeople() = apply {
     youAsked = listOf("tom")
     blockedIds = listOf("zed")
     suggestedPeople = listOf(SuggestedFriend(people[5].person, SuggestionReason.Club, "Tidewater"))
-    readers = listOf(ReadingNow("leo", EMMA, before(18), before(1), fromLog = false))
-    friendsLogs = listOf(FriendLog("ana", SALT, 62.5, before(120)))
+    readers = listOf(ReadingNow(somebody("leo"), EMMA, before(18), before(1), fromLog = false))
+    friendsLogs = listOf(FriendLog("ana", SALT, 62.5, before(120), 1))
     around = mapOf("ana" to before(60))
 }
 
@@ -56,4 +64,22 @@ fun FakeBackend.anaShows(change: (TheirReading) -> TheirReading = { it }) {
         ),
     ))
     teaser = NumbersTeaser(NumbersScope("year", 2026), 31, listOf(NumbersTeaser.Genre("fantasy", "Fantasy", 9), NumbersTeaser.Genre("romance", "Romance", 6)), NumbersTeaser.Author("Ines Duarte", 4), 4.1)
+}
+
+val COPPER = FriendBook("copper", "The Copper Orchard", "Tom Hale")
+
+/** Ana finished one and wrote about it, Leo rated one, Ana saved two quotes, and Leo cheered you on twice. */
+fun FakeBackend.withActivity() = apply {
+    withPeople()
+    val (ana, leo) = listOf("ana", "leo").map(::somebody)
+    reviewed = listOf(
+        ReviewCard("r-ana", ana, COPPER, "finished", before(60), rating = 9, review = "I read it twice.", finishedOn = "2026-12-31", cheers = listOf(GivenCheer("clap", "leo"))),
+        ReviewCard("r-leo", leo, EMMA, "finished", before(60 * 30), rating = 7, finishedOn = "2026-12-30"),
+    )
+    friendsLogs = listOf(
+        FriendLog("ana", COPPER, 100.0, before(61), 9), FriendLog("ana", SALT, 62.5, before(120), 8), FriendLog("ana", SALT, 60.0, before(130), 7), FriendLog("ana", SALT, 50.0, before(60 * 26), 6),
+        FriendLog("leo", EMMA, 100.0, before(60 * 31), 5),
+    )
+    quotesSaved = listOf(QuoteSave("q2", before(90), ana, SALT), QuoteSave("q1", before(95), ana, SALT))
+    cheersGot = listOf(ReceivedCheer(leo, Cheer.Fire, before(30), log = CheeredLog(77, 40.0, EMMA)), ReceivedCheer(ana, Cheer.Party, before(60 * 50), copy = CheeredCopy("mine", ReviewPart.Review, SALT)))
 }

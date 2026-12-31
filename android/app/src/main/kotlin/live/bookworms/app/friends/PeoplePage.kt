@@ -94,7 +94,7 @@ fun PeoplePage(store: FriendStore, model: PeopleModel, me: String?, doors: Peopl
             if (found.words.length >= SearchMatch.MIN_QUERY) {
                 results(found, lists, everybody, me, at, moves, model::again)
             } else if (lists == null || everybody == null) {
-                item("waiting") { NoPeople(trouble, store) }
+                item("waiting") { NoPeople(trouble) { store.load(force = true) } }
             } else {
                 trouble?.let { item("old") { OutOfDate(it, what = "friends") } }
                 lists?.let { everyone(it, everybody, at, moves) }

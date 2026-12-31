@@ -1,5 +1,5 @@
 import { finishByLabel, finishPlan, latestFinishBy, planLine, type DailyAverage, type FinishGoal, type PlanCopy } from "./finish-by";
-import { homeRows, homeToStore, isUsualHomeOrder, resolveHome, shownHomeCards, type HomeCard } from "./home-arrangement";
+import { homeLead, homeRows, homeStripCount, homeToStore, isUsualHomeOrder, resolveHome, shownHomeCards, type HomeCard } from "./home-arrangement";
 import { paceProgress, startingUnit, suggestEnd, suggestTarget, weekLabel, type PaceGoal, type PaceUnit } from "./pace-goal";
 import { describeToday } from "./rings";
 import { ask, type SharedCases } from "./shared-cases-ask";
@@ -142,4 +142,12 @@ export const GOALS_CASES: Record<string, SharedCases> = {
     },
   ),
   "home-rows": ask("src/domain/home-arrangement.ts", [["current", "week", "also", "next"], ["week", "next", "current", "also"], ["next", "also"], ["also", "week", "clubs"], []] as HomeCard[][], homeRows),
+  "home-lead": ask(
+    "src/domain/home-arrangement.ts",
+    [
+      ["current", "friends", "week", "also", "next"], ["current", "league", "friends", "week"], ["current", "week", "friends", "also"], ["current", "friends", "next", "week"], ["current", "friends"], ["current"],
+      ["friends", "current", "week"], ["week", "friends", "current"], ["friends", "league"], [],
+    ] as HomeCard[][],
+    (cards) => ({ lead: homeLead(cards), strips: homeStripCount(cards) }),
+  ),
 };

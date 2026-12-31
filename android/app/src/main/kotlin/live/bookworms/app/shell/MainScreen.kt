@@ -85,6 +85,7 @@ import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.discover.Tastes
 import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
+import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.PeopleModel
@@ -92,12 +93,15 @@ import live.bookworms.app.friends.PeoplePage
 import live.bookworms.app.friends.PersonDoors
 import live.bookworms.app.friends.PersonModel
 import live.bookworms.app.friends.PersonPage
+import live.bookworms.app.friends.ReviewModel
+import live.bookworms.app.friends.ReviewPage
 import live.bookworms.app.friends.TheirStackPage
 import live.bookworms.app.friends.rememberYours
 import live.bookworms.app.goals.Goals
 import live.bookworms.app.goals.GoalsPage
 import live.bookworms.app.home.GettingStarted
 import live.bookworms.app.home.HomeCards
+import live.bookworms.app.home.HomeFriends
 import live.bookworms.app.home.HomeScreen
 import live.bookworms.app.importing.ImportModel
 import live.bookworms.app.importing.ImportPage
@@ -225,7 +229,13 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val instant = { now().atZone(ZoneId.systemDefault()).toInstant() }
     val news = viewModel(account) { NewsModel(backend, phone, instant) }
     val friends = viewModel(account) { FriendStore(backend, copies, account.userId, actions.notes, counts, instant) }
-    val people = remember(places) { PeopleDoors(person = { places.open(PersonKey(it)) }, book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }) }
+    val activity = viewModel(account) { ActivityStore(backend, friends, copies, account.userId, actions.notes, instant) }
+    val covers = settings.now.collectAsStateWithLifecycle().value?.profile?.filterProfanity ?: true
+    val people = remember(places) { PeopleDoors(
+        // Your own page is a tab.
+        person = { if (it == you.me.value?.username) places.select(Tab.You) else places.open(PersonKey(it)) },
+        book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { copy, shown -> places.open(ReviewKey(copy, shown)) },
+    ) }
     val newer = viewModel(account) { UpdateModel(backend, phone) }
     val update by newer.ready.collectAsStateWithLifecycle()
     val get = { update?.let { if (!context.openLink(it.url)) actions.notes.show(NO_BROWSER) } ?: Unit }
@@ -303,7 +313,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
-                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, places.toTop, now,
+                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, instant), places.toTop, now,
                         notice = newer.onHome.collectAsStateWithLifecycle().value?.let { { modifier -> UpdateCard(it, get, newer::notNow, modifier) } },
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }
@@ -317,7 +327,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             drops = drops, palettes = palettes, isSeenBy = settings.now.collectAsStateWithLifecycle().value?.let { WhoSees.of(it.settings.shelfVisibility) },
                         ) { places.open(BookKey(it)) }
                     }
-                    Tab.Social -> SocialPage(places.social, places::turn, friends, people, places.toTop, instant)
+                    Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, places.toTop, instant, places.cheering, places::cheered)
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
                         SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(BookSeriesKey(it.name, it.author)) }, comic = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
@@ -377,6 +387,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         places.leave(it)
                         numbers.forget(it.id)
                     }) { places.back() }
+                    is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
                 }

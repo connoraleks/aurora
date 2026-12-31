@@ -86,7 +86,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "home-week", name: "See your week, your streak and your goal on Home", screens: ["Home"], android: true },
     { id: "home-clubs", name: "See your clubs and their next meetings on Home", stage: "people" },
     { id: "home-book-club", name: "See where your club is in the book you're reading, on Home", stage: "people" },
-    { id: "home-friends-now", name: "See friends who are reading right now, and cheer them on", stage: "people" },
+    { id: "home-friends-now", name: "See friends who are reading right now, and cheer them on", android: true },
     { id: "arrange-home", name: "Put Home's cards in your own order or hide some", android: true },
     // On Android the club and friend steps come with "people".
     { id: "getting-started", name: "Follow the first steps on Home when you're new", android: true },
@@ -188,8 +188,8 @@ export const APP_FEATURES: readonly AppFeature[] = [
   ...area("Friends", "people", [
     { id: "find-friends", name: "Find people, and send, accept or decline friend requests", screens: ["Friends", "People"], android: true },
     { id: "invite-friend", name: "Invite a friend with a link", android: true },
-    { id: "friend-feed", name: "See what friends are reading, and cheer it" },
-    { id: "review-replies", name: "Read a friend's review when they finish a book, cheer it and reply", screens: ["Review"] },
+    { id: "friend-feed", name: "See what friends are reading, and cheer it", android: true },
+    { id: "review-replies", name: "Read a friend's review when they finish a book, cheer it and reply", screens: ["Review"], android: true },
     { id: "share-shelves", name: "Share a shelf of yours, and cheer, answer, copy or suggest a book for a friend's", screens: ["Shelf"] },
     { id: "view-profile", name: "Open someone's page and their bookcase", screens: ["Profile"], android: true },
     { id: "friend-trophies", name: "See a friend's trophies, and what each one took", screens: ["Trophies"] },

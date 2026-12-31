@@ -125,11 +125,18 @@ const finding = await signUp("Finding Reader");
 const asking = await signUp("Odile Harrow");
 // One book of theirs is for friends to see, and one only for them.
 const forFriends = { status: "finished", progress_percent: 100, started_on: "2026-11-01", finished_on: "2026-11-15" };
-await addCopies(asking.id, await addBooks(asking.id, [
+const finished = await addCopies(asking.id, await addBooks(asking.id, [
   { title: "The Copper Orchard", authors: ["Lena Voss"], page_count: 290 },
   { title: "Letters to Nobody", authors: ["Piet Arden"], page_count: 180 },
 ]), { "The Copper Orchard": { ...forFriends, private: false }, "Letters to Nobody": { ...forFriends, private: true } });
+// What they thought of each comes after, as it does in the app: stars a book arrives with are no news to anybody.
+for (const [at, review] of ["Slow to start, then I couldn't stop.", "The last letter is mine."].entries()) {
+  await ask(`/rest/v1/user_books?id=eq.${finished[at].id}`, "PATCH", { rating: 9, review });
+}
 const asked = await signUp("Bram Castellan");
+await addCopies(asked.id, await addBooks(asked.id, [{ title: "The Salt Almanac", authors: ["Ida Renn"], page_count: 400 }]), {
+  "The Salt Almanac": { status: "reading", format: "physical", total_pages: 400, progress_percent: 10, started_on: "2026-12-10" },
+});
 const stranger = await signUp("Perpetua Lind");
 await addCopies(stranger.id, await addBooks(stranger.id, [{ title: "The Quiet Ferry", authors: ["Anselm Roe"], page_count: 260 }]), {
   "The Quiet Ferry": { status: "reading", format: "physical", total_pages: 260, progress_percent: 30, started_on: "2026-12-05" },
@@ -150,5 +157,6 @@ const args = {
   findingEmail: finding.email, findingPassword: finding.password, findingUserId: finding.id,
   askingEmail: asking.email, askingPassword: asking.password, askingUserId: asking.id,
   askedEmail: asked.email, askedPassword: asked.password, askedUserId: asked.id,
+  strangerEmail: stranger.email, strangerPassword: stranger.password, strangerUserId: stranger.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

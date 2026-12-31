@@ -181,6 +181,11 @@ data class TheirStackKey(val username: String, val stackId: String? = null, val 
     constructor(username: String, stack: StackRef?, kind: BookKind?, layout: Layout) : this(username, (stack as? StackRef.Own)?.id, (stack as? StackRef.OfSeries)?.key, kind, layout)
 }
 
+/** The review of a copy, with its replies. [shown]: you had asked to see it past your spoiler shield. */
+@Serializable
+@SerialName("review")
+data class ReviewKey(val copyId: String, val shown: Boolean = false) : OpenedPage
+
 /** What a page is called in the usage stats, or null for one the iPhone doesn't count either. [discovering]: the Library is open at Discover. [social]: where Social is open. */
 internal fun screenOf(page: NavKey, discovering: Boolean = false, social: SocialPart = SocialPart.Friends): Screen? = when (page) {
     is FirstPage -> when (page.tab) {
@@ -207,6 +212,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         PickVoteKey -> Screen.HelpMePick
         is PeopleKey -> Screen.People
         is PersonKey -> Screen.Profile
+        is ReviewKey -> Screen.Review
         is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey -> null
     }
     else -> null
@@ -234,6 +240,10 @@ class Places {
 
     /** Where Social is open. */
     var social by mutableStateOf(SocialPart.Friends)
+        private set
+
+    /** Social was opened for the newest cheer you got, and hasn't found it yet. */
+    var cheering by mutableStateOf(false)
         private set
 
     /** The tab that sent you to Search. */
@@ -286,6 +296,19 @@ class Places {
     /** To another part of Social. */
     fun turn(social: SocialPart) {
         this.social = social
+    }
+
+    /** To the cheers you got, among what your friends do. */
+    fun cheers() {
+        tab = Tab.Social
+        from = null
+        toFirstPage(tab)
+        social = SocialPart.Friends
+        cheering = true
+    }
+
+    fun cheered() {
+        cheering = false
     }
 
     /** To the Library, at Discover. */
@@ -348,6 +371,7 @@ class Places {
         finding = null
         discovering = false
         social = SocialPart.Friends
+        cheering = false
         Tab.entries.forEach(::toFirstPage)
     }
 

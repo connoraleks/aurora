@@ -2,6 +2,8 @@ package live.bookworms.app.friends
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
@@ -11,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -23,6 +26,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.Instant
 import kotlinx.coroutines.launch
+import live.bookworms.app.book.BookPageLayout
 import live.bookworms.app.design.Lines
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Theme
@@ -36,35 +40,73 @@ import live.bookworms.rules.Words
 
 /** Asks how your friends are doing while the page is on the screen. */
 @Composable
-internal fun Shown(store: FriendStore) {
+internal fun Shown(load: suspend () -> Unit) {
     val life = LocalLifecycleOwner.current
-    LaunchedEffect(store, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { store.load() } }
+    val ask by rememberUpdatedState(load)
+    LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { ask() } }
 }
 
-/** Your friends, and what waits for your answer (FriendsView on the iPhone). */
-internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, now: Instant, moves: PeopleMoves) {
-    if (lists == null) return item("waiting") { NoPeople(trouble, moves.store) }
+@Composable
+internal fun Shown(store: FriendStore) = Shown { store.load() }
+
+/**
+ * Your friends, what waits for your answer, and what they do (FriendsView on the iPhone): under each
+ * other, or with room what they do [beside] the rest. What they do is in the last item. [lit]: the line of it you came for.
+ */
+internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, feed: Feed?, beside: BookPageLayout, now: Instant, moves: PeopleMoves, answers: ReviewMoves, again: suspend () -> Unit, lit: String? = null) {
+    if (lists == null) return item("waiting") { NoPeople(trouble, again) }
     if (trouble != null) item("old") { OutOfDate(trouble, what = "friends") }
-    item("faces") { FaceRow(remember(lists, now) { lists.at(now) }, now, moves.doors) }
-    if (lists.incoming.isNotEmpty()) item("for you") { ForYou(lists.incoming, moves, Modifier.widthIn(max = 640.dp)) }
+    val faces = @Composable { FaceRow(remember(lists, now) { lists.at(now) }, now, moves.doors) }
+    val forYou: (@Composable (Modifier) -> Unit)? = if (lists.incoming.isEmpty()) null else ({ ForYou(lists.incoming, moves, it) })
+    val activity = @Composable { modifier: Modifier -> ActivityCard(feed, says = trouble == null, answers, again, modifier, lit) }
+    when (beside) {
+        BookPageLayout.Single -> {
+            item("faces") { faces() }
+            if (forYou != null) item("for you") { forYou(Modifier) }
+            item("activity") { activity(Modifier) }
+        }
+        BookPageLayout.TwoCards -> {
+            item("faces") { faces() }
+            item("cards") {
+                if (forYou == null) activity(Modifier) else Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    forYou(Modifier.weight(1f))
+                    activity(Modifier.weight(1f))
+                }
+            }
+        }
+        BookPageLayout.SideBySide, BookPageLayout.SideBySideTwoCards -> item("cards") {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(Modifier.width(360.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    faces()
+                    forYou?.invoke(Modifier)
+                }
+                activity(Modifier.weight(1f))
+            }
+        }
+    }
 }
 
 /** They're on their way, or can't be asked. */
 @Composable
-internal fun NoPeople(trouble: Old?, store: FriendStore) {
-    if (trouble == null) return WhenSlow { Waiting("Loading your friends") }
+internal fun NoPeople(trouble: Old?, again: suspend () -> Unit) {
+    if (trouble == null) WhenSlow { Waiting("Loading your friends") } else NotLoaded(trouble, "your friends", again)
+}
+
+/** Nothing is known of [what], and the last try failed. */
+@Composable
+internal fun NotLoaded(trouble: Old?, what: String, again: suspend () -> Unit) {
     val scope = rememberCoroutineScope()
     var trying by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text(
-            if (trouble == Old.Offline) "You're not connected. Connect to see your friends." else "Couldn't load your friends.",
+            if (trouble == Old.Offline) "You're not connected. Connect to see $what." else "Couldn't load $what.",
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted,
         )
         PillButton("Try again", {
             scope.launch {
                 trying = true
                 try {
-                    store.load(force = true)
+                    again()
                 } finally {
                     trying = false
                 }

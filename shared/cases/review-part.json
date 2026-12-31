@@ -1,0 +1,6 @@
+{"from": "src/domain/reviews.ts", "cases": [
+  {"in":{"review":"Oh.","rating":3},"out":"review"},
+  {"in":{"review":"","rating":3},"out":"rating"},
+  {"in":{"review":null,"rating":3},"out":"rating"},
+  {"in":{"review":null,"rating":null},"out":"finish"}
+]}

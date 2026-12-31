@@ -18,6 +18,7 @@ import live.bookworms.rules.AppVersions
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.Cheer
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
@@ -26,6 +27,7 @@ import live.bookworms.rules.FixState
 import live.bookworms.rules.FixWeek
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.GetACopy
+import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.GoalChoice
 import live.bookworms.rules.GoalPace
 import live.bookworms.rules.HeardFrom
@@ -44,7 +46,9 @@ import live.bookworms.rules.PictureLook
 import live.bookworms.rules.PictureShape
 import live.bookworms.rules.QuickRead
 import live.bookworms.rules.ReaderNumbers
+import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.Reviews
 import live.bookworms.rules.ShelfGoal
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
@@ -1204,7 +1208,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     var friendsLogs = listOf<FriendLog>()
     var around = mapOf<String, String>()
 
-    private fun somebody(id: String) = people.first { it.person.id == id }.person
+    fun somebody(id: String) = people.first { it.person.id == id }.person
     private fun pairs(ids: List<String>) = ids.filter { it !in blockedIds }.map { Friendship("f-$it", somebody(it)) }
 
     override suspend fun friendships(): Friendships {
@@ -1227,15 +1231,96 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return people.map { it.person }.filter { it.id !in blockedIds && (words.lowercase() in it.displayName.lowercase() || it.username.startsWith(words.lowercase())) }
     }
 
-    override suspend fun readingNow(userIds: List<String>): List<ReadingNow> {
-        ask("readingNow")
-        return readers.filter { it.userId in userIds }
+    override suspend fun readingNow(userIds: List<String>?): List<ReadingNow> {
+        ask(if (userIds == null) "readingNow everybody" else "readingNow")
+        return readers.filter { it.userId !in blockedIds && (userIds == null || it.userId in userIds) }
     }
 
     override suspend fun friendLogs(userIds: List<String>): List<FriendLog> {
         ask("friendLogs")
         return friendsLogs.filter { it.userId in userIds }
     }
+
+    // What friends do
+
+    /** What friends finished, rated or reviewed, and the replies under each, by its copy's id. */
+    var reviewed = listOf<ReviewCard>()
+    var replies = mapOf<String, List<Reply>>()
+    var quotesSaved = listOf<QuoteSave>()
+    var cheersGot = listOf<ReceivedCheer>()
+    var clearedAt: String? = null
+
+    private fun replied(card: ReviewCard): ReviewCard {
+        val under = replies[card.id].orEmpty()
+        return card.copy(replies = under.size, last = under.lastOrNull()?.takeIf { !card.waits }?.let { LastReply(it.author.id, it.author.displayName, it.body, it.at) })
+    }
+
+    override suspend fun reviewFeed(userIds: List<String>): List<ReviewCard> {
+        ask("reviewFeed")
+        return reviewed.filter { it.user.id in userIds && it.user.id !in blockedIds }.map(::replied).also { after("reviewFeed") }
+    }
+
+    override suspend fun quoteSaves(userIds: List<String>): List<QuoteSave> {
+        ask("quoteSaves")
+        return quotesSaved.filter { it.user.id in userIds && it.user.id !in blockedIds }
+    }
+
+    override suspend fun cheersReceived(days: Int, limit: Int): List<ReceivedCheer> {
+        ask("cheersReceived $days $limit")
+        return cheersGot.filter { it.from.id !in blockedIds }.take(limit)
+    }
+
+    override suspend fun cheersCleared(): String? {
+        ask("cheersCleared")
+        return clearedAt
+    }
+
+    override suspend fun clearCheers() = changing("clearCheers") { clearedAt = cheersGot.maxOfOrNull { it.at } }
+
+    override suspend fun cheer(on: Cheered, cheer: Cheer, give: Boolean) {
+        val name = when (on) {
+            is Cheered.Log -> "log ${on.id}"
+            is Cheered.Review -> "review ${on.copyId}"
+        }
+        val mine = GivenCheer(cheer.key, ME)
+        fun List<GivenCheer>.now() = if (give) this - mine + mine else this - mine
+        changing("cheer $name ${cheer.key} $give") {
+            when (on) {
+                is Cheered.Log -> friendsLogs = friendsLogs.map { if (it.id == on.id) it.copy(cheers = it.cheers.now()) else it }
+                is Cheered.Review -> reviewed = reviewed.map { if (it.id == on.copyId) it.copy(cheers = it.cheers.now()) else it }
+            }
+        }
+    }
+
+    override suspend fun review(copyId: String): ReviewThread? {
+        ask("review $copyId")
+        val card = reviewed.find { it.id == copyId && it.user.id !in blockedIds } ?: return null
+        return ReviewThread(replied(card), replies[copyId].orEmpty()).also { after("review") }
+    }
+
+    /** Who you are to others. */
+    var you = Person(ME, "sam", "Sam Rivers")
+
+    /** What the database says against the next replies. */
+    var refusesReplies: String? = null
+
+    override suspend fun answer(copyId: String, words: String) {
+        ask("answer $copyId $words")
+        val refusal = refusesReplies ?: if (reviewed.none { it.id == copyId }) "review not found" else null
+        if (refusal != null) throw BackendError(400, "P0001", "The reply wasn't taken", forReader = Reviews.replyError(refusal))
+        val under = replies[copyId].orEmpty()
+        replies = replies + (copyId to under + Reply("mine-${under.size}", you, words.trim(), "2026-12-31T12:00:00Z"))
+        after("answer")
+    }
+
+    override suspend fun removeReply(id: String) {
+        ask("removeReply $id")
+        if (replies.values.flatten().none { it.id == id }) throw BackendError(404, BackendError.GONE, "No such reply of yours")
+        replies = replies.mapValues { (_, under) -> under.filter { it.id != id } }
+        after("removeReply")
+    }
+
+    override suspend fun reportReply(id: String, reason: ReportReason, details: String?) = ask("reportReply $id ${reason.key} $details")
 
     override suspend fun lastActive(userIds: List<String>): Map<String, String> {
         ask("lastActive")

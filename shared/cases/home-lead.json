@@ -1,0 +1,12 @@
+{"from": "src/domain/home-arrangement.ts", "cases": [
+  {"in":["current","friends","week","also","next"],"out":{"lead":{"strips":["friends"],"side":"week","rest":["also","next"]},"strips":0}},
+  {"in":["current","league","friends","week"],"out":{"lead":{"strips":["league","friends"],"side":"week","rest":[]},"strips":0}},
+  {"in":["current","week","friends","also"],"out":{"lead":{"strips":[],"side":"week","rest":["friends","also"]},"strips":0}},
+  {"in":["current","friends","next","week"],"out":{"lead":{"strips":["friends"],"side":null,"rest":["next","week"]},"strips":0}},
+  {"in":["current","friends"],"out":{"lead":{"strips":["friends"],"side":null,"rest":[]},"strips":0}},
+  {"in":["current"],"out":{"lead":{"strips":[],"side":null,"rest":[]},"strips":0}},
+  {"in":["friends","current","week"],"out":{"lead":null,"strips":1}},
+  {"in":["week","friends","current"],"out":{"lead":null,"strips":0}},
+  {"in":["friends","league"],"out":{"lead":null,"strips":2}},
+  {"in":[],"out":{"lead":null,"strips":0}}
+]}

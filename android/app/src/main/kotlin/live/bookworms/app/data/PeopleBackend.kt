@@ -5,6 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import live.bookworms.rules.FriendBook
+import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.GoalChoice
 import live.bookworms.rules.GoalUnit
 import live.bookworms.rules.Person
@@ -28,11 +29,13 @@ data class SuggestedFriend(val person: Person, val reason: SuggestionReason, val
 }
 
 /** Somebody who has a book open, or just said where they are in it ([fromLog]). Times are as the database writes them. */
-data class ReadingNow(val userId: String, val book: FriendBook, val startedAt: String, val updatedAt: String, val fromLog: Boolean)
+data class ReadingNow(val person: Person, val book: FriendBook, val startedAt: String, val updatedAt: String, val fromLog: Boolean) {
+    val userId: String get() = person.id
+}
 
-/** Where a friend said they are. */
+/** Where a friend said they are, by the [id] of what they logged. */
 @Serializable
-data class FriendLog(val userId: String, val book: FriendBook, val percent: Double, val at: String)
+data class FriendLog(val userId: String, val book: FriendBook, val percent: Double, val at: String, val id: Long, val cheers: List<GivenCheer> = emptyList())
 
 /** Somebody's page: what they say of themselves, and what they let you see and do. */
 @Serializable
@@ -109,8 +112,8 @@ interface PeopleBackend {
     /** By the start of a username or anything in a name, ten at most, and never you. Nobody under two letters. */
     suspend fun findPeople(words: String): List<Person>
 
-    /** Which of these read now, by what was said in the last quarter of an hour. */
-    suspend fun readingNow(userIds: List<String>): List<ReadingNow>
+    /** Which of these read now, by what was said in the last quarter of an hour. With null, everybody whose reading you may see. */
+    suspend fun readingNow(userIds: List<String>?): List<ReadingNow>
 
     /** The last places these logged, the newest first. */
     suspend fun friendLogs(userIds: List<String>): List<FriendLog>

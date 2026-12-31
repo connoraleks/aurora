@@ -77,8 +77,7 @@ class FriendLists(
     fun at(now: Instant): Moment {
         val ids = friends.mapTo(HashSet()) { it.id }
         val statuses = Friends.statuses(
-            reading.filter { it.userId in ids && Friends.isReadingNow(Days.instant(it.updatedAt), it.fromLog, now) }
-                .map { it.userId to FriendStatus.Reading(it.book, Days.instant(it.startedAt), if (it.fromLog) Days.instant(it.updatedAt) else null) },
+            reading.filter { it.userId in ids && it.isStill(now) }.map { it.userId to it.asReading() },
             logs.filter { it.userId in ids }.map { it.userId to FriendStatus.Latest(it.book, it.percent, Days.instant(it.at)) },
             around.filterKeys { it in ids }.map { (id, at) -> id to Days.instant(at) },
         )
@@ -126,6 +125,10 @@ class FriendStore(
     /** Null until they're known. */
     val lists: StateFlow<FriendLists?> = drawn.asStateFlow()
 
+    /** Who your friends are by the database, without a tap that's still being saved. */
+    private val sure = MutableStateFlow(emptySet<String>())
+    internal val saved: StateFlow<Set<String>> = sure.asStateFlow()
+
     private val couldnt = MutableStateFlow<Old?>(null)
 
     /** They couldn't be asked the last time, so they may be old. */
@@ -172,11 +175,33 @@ class FriendStore(
         return true
     }
 
+    /** What friends logged last, asked for [at] that time (Ticks). [rows] is null when that failed, and [lost] says how. */
+    internal class Logs(val rows: List<FriendLog>?, val at: Long, val lost: Old?)
+
+    private var logged: Logs? = null
+
+    /** By the last question, once its answer is in. Null when there never was one. */
+    internal suspend fun logs(): Logs? {
+        do {
+            val job = asking
+            job?.join()
+        } while (job !== asking)
+        return logged
+    }
+
     private fun askWhatTheyreUpTo(ids: List<String>) {
         asking?.cancel()
         asking = viewModelScope.launch {
             val open = orNull { backend.readingNow(ids) }
-            val logs = orNull { backend.friendLogs(ids) }
+            val at = Ticks.next()
+            val logs = async {
+                try {
+                    backend.friendLogs(ids).also { logged = Logs(it, at, null) }
+                } catch (e: BackendError) {
+                    logged = Logs(null, at, if (e.isOffline) Old.Offline else Old.Failed)
+                    null
+                }
+            }
             val around = orNull { backend.lastActive(ids) }
             reading = open.await().orEmpty()
             val now = known ?: return@launch
@@ -314,6 +339,7 @@ class FriendStore(
     private fun keep(fresh: Known) {
         known = fresh
         draw()
+        sure.value = fresh.pairs.friends.mapTo(HashSet()) { it.person.id }
         writing?.cancel()
         writing = viewModelScope.launch { copies.write(userId, COPY, Known.serializer(), fresh) }
     }
@@ -332,7 +358,7 @@ class FriendStore(
         private const val COPY = "friends"
 
         /** As on the iPhone and the website (src/domain/freshness.ts). */
-        private val GAP: Duration = Duration.ofSeconds(10)
+        internal val GAP: Duration = Duration.ofSeconds(10)
 
         private val HERE: Duration = Duration.ofMinutes(5)
 
@@ -343,3 +369,7 @@ class FriendStore(
         fun pageOf(username: String) = "person $username"
     }
 }
+
+/** Whether they still have it open. */
+internal fun ReadingNow.isStill(now: Instant) = Friends.isReadingNow(Days.instant(updatedAt), fromLog, now)
+internal fun ReadingNow.asReading() = FriendStatus.Reading(book, Days.instant(startedAt), if (fromLog) Days.instant(updatedAt) else null)

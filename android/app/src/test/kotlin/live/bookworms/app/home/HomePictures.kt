@@ -2,29 +2,38 @@ package live.bookworms.app.home
 
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import java.time.LocalDateTime
+import java.time.ZoneId
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.ReadingNow
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
+import live.bookworms.app.friends.reader
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.stats.someStats
+import live.bookworms.rules.Cheer
+import live.bookworms.rules.CheeredCopy
+import live.bookworms.rules.CheeredLog
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.FriendBook
 import live.bookworms.rules.HomeOrder
 import live.bookworms.rules.OutsideRating
+import live.bookworms.rules.ReceivedCheer
+import live.bookworms.rules.ReviewPart
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import org.junit.Test
@@ -37,8 +46,11 @@ class HomePictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { me = Me("Sam Reed", "sam") }
     private val copies = copiesHere()
 
+    private val evening = LocalDateTime.of(2026, 12, 29, 19, 0)
+    private fun ago(minutes: Long) = evening.minusMinutes(minutes).atZone(ZoneId.systemDefault()).toInstant().toString()
+
     private fun draw(name: String, shown: SemanticsMatcher, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = shown, then = { waitUntilAtLeastOneExists(hasText("Good evening, Sam."), 5_000); then() }) {
-        MainScreen(service, copies, remember { Account(ME, "sam@example.com") }, remember { Places() }, { LocalDateTime.of(2026, 12, 29, 19, 0) }) {}
+        MainScreen(service, copies, remember { Account(ME, "sam@example.com") }, remember { Places() }, { evening }) {}
     }
 
     private fun reading() {
@@ -56,6 +68,31 @@ class HomePictures {
     @Test fun home() {
         reading()
         draw("home", hasText("Up next"))
+    }
+
+    /** A friend with a book open and one who just logged, and three cheers for two things. */
+    private fun friends() {
+        reading()
+        service.people = listOf(reader("ana", "Ana Reyes"), reader("leo", "Leo Park"), reader("priya", "Priya Nair"))
+        service.friendIds = listOf("ana", "leo", "priya")
+        val (ana, leo, priya) = service.people.map { it.person }
+        val keeper = FriendBook("keeper", "The Lantern Keeper", "Mara Ellison")
+        service.readers = listOf(ReadingNow(leo, FriendBook("salt", "The Salt Road of the Northern Isles"), ago(65), ago(1), fromLog = false), ReadingNow(ana, FriendBook("emma", "Emma"), ago(3), ago(3), fromLog = true))
+        service.cheersGot = listOf(
+            ReceivedCheer(priya, Cheer.Fire, ago(20), log = CheeredLog(1, 42.0, keeper)), ReceivedCheer(ana, Cheer.Clap, ago(30), log = CheeredLog(1, 42.0, keeper)),
+            ReceivedCheer(leo, Cheer.Party, ago(90), copy = CheeredCopy("r", ReviewPart.Review, FriendBook("tide", "The Quiet Tide"))),
+        )
+    }
+
+    @Test fun `home, with friends reading and cheering`() {
+        friends()
+        draw("home-friends", hasText("READING NOW"))
+    }
+
+    @Test fun `home, with friends, in your own order`() {
+        friends()
+        service.home = HomeOrder.of(listOf("current", "friends", "also", "next", "week"), emptyList())
+        draw("home-friends-arranged", hasText("READING NOW"))
     }
 
     @Test fun `home, in your own order`() {

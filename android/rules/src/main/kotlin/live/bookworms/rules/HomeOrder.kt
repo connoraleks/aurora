@@ -37,6 +37,9 @@ data class HomeOrder(val order: List<HomeCard> = HomeCard.entries, val hidden: S
 
     fun showing(card: HomeCard, on: Boolean): HomeOrder = copy(hidden = if (on) hidden - card else hidden + card)
 
+    /** Home with the book first: the [strips] right under it, the card at its [side], and the [rest]. */
+    data class Lead(val strips: List<HomeCard>, val side: HomeCard?, val rest: List<HomeCard>)
+
     companion object {
         /**
          * From what's kept. A card that was never placed comes right after the one it usually
@@ -52,6 +55,24 @@ data class HomeOrder(val order: List<HomeCard> = HomeCard.entries, val hidden: S
         }
 
         private fun known(keys: List<String>): List<HomeCard> = keys.distinct().mapNotNull { key -> HomeCard.entries.find { it.key == key } }
+
+        /** The short ones, which stand under the book or at the top. */
+        private val STRIPS = setOf(HomeCard.League, HomeCard.Friends)
+
+        /** How many of the [cards] at the top are short. */
+        fun strips(cards: List<HomeCard>): Int = cards.takeWhile { it in STRIPS }.size
+
+        /**
+         * With the book first, the news and the short cards after it go under it, and the next one
+         * [beside][Lead.side] all that where two fit. Null when another card is first: the news go on top then.
+         */
+        fun lead(cards: List<HomeCard>): Lead? {
+            if (cards.firstOrNull() != HomeCard.Current) return null
+            val after = cards.drop(1)
+            val strips = strips(after)
+            val side = after.getOrNull(strips)?.takeIf { !it.wide }
+            return Lead(after.take(strips), side, after.drop(strips + if (side == null) 0 else 1))
+        }
 
         /** Two to a row. A wide one has its own, and so has one left without another. */
         fun rows(cards: List<HomeCard>): List<List<HomeCard>> = buildList {

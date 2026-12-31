@@ -1,0 +1,9 @@
+{"from": "src/domain/friend-feed.ts", "cases": [
+  {"in":{"gain":null,"percent":40},"out":null},
+  {"in":{"gain":0.9,"percent":40},"out":null},
+  {"in":{"gain":1,"percent":40},"out":"+1%"},
+  {"in":{"gain":10.99,"percent":40},"out":"+10%"},
+  {"in":{"gain":-3,"percent":40},"out":null},
+  {"in":{"gain":30,"percent":100},"out":null},
+  {"in":{"gain":30,"percent":99.9},"out":"+30%"}
+]}

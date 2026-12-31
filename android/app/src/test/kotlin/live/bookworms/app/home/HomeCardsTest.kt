@@ -86,7 +86,7 @@ class HomeCardsTest {
         // Meanwhile, on the iPhone.
         service.home = HomeOrder.of(listOf("clubs", "current", "week", "friends", "also", "next", "league"), listOf("league", "also"))
         assertEquals(Outcome.Saved, home.save(mine))
-        assertEquals(HomeOrder.of(listOf("clubs", "next", "current", "friends", "week", "also", "league"), listOf("league", "week")), service.home)
+        assertEquals(HomeOrder.of(listOf("clubs", "next", "friends", "current", "week", "also", "league"), listOf("league", "week")), service.home)
         assertEquals(service.home, home.order.value)
     }
 

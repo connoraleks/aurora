@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import live.bookworms.app.R
+import live.bookworms.app.design.GlowArt
 import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.page
@@ -58,14 +60,14 @@ import live.bookworms.app.library.line
 /** How a page of its own is held up: its [page], pulled down to ask [again], and the buttons that stay while it moves. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Frame(back: (() -> Unit)?, again: (suspend () -> Unit)?, end: (@Composable () -> Unit)?, page: @Composable () -> Unit) {
+private fun Frame(back: (() -> Unit)?, again: (suspend () -> Unit)?, end: (@Composable () -> Unit)?, glow: GlowArt? = null, page: @Composable () -> Unit) {
     val room = LocalPageRoom.current
     val direction = LocalLayoutDirection.current
     val top = room.calculateTopPadding()
     val scope = rememberCoroutineScope()
     var asked by remember { mutableStateOf(false) }
     // A tab's own first page lies on what's drawn there already.
-    Box(if (back == null) Modifier.fillMaxSize() else Modifier.page()) {
+    Box(if (back == null) Modifier.fillMaxSize() else Modifier.page(glow)) {
         if (again == null) {
             page()
         } else {
@@ -101,16 +103,17 @@ private fun PageName(title: String?) = Box(Modifier.fillMaxWidth().heightIn(min 
 
 /**
  * A page that lies on a tab's first one: a round way back, its [title] between that and what stands
- * at the [end], and its [content] in a column down the middle. With [again] it can be pulled down.
+ * at the [end], and its [content] in a column down the middle. With [again] it can be pulled down,
+ * and one about a book is lit by its cover ([glow]).
  */
 @Composable
 internal fun SubPage(
     back: () -> Unit, title: String? = null, width: Dp = 640.dp, scroll: ScrollState = rememberScrollState(),
-    again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
-) = Frame(back, again, end) {
+    again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, glow: GlowArt? = null, content: @Composable ColumnScope.() -> Unit,
+) = Frame(back, again, end, glow) {
     val room = LocalPageRoom.current
     val direction = LocalLayoutDirection.current
-    Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().imePadding().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.padding(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction), top = room.calculateTopPadding() + 4.dp, bottom = room.calculateBottomPadding() + 40.dp).widthIn(max = width).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
