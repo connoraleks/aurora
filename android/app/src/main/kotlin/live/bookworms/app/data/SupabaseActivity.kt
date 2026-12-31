@@ -24,42 +24,44 @@ import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ReviewPart
 import live.bookworms.rules.Reviews
 
+/** What somebody made of a book, as the function app.review_card gives it everywhere. */
+@Serializable
+internal data class ReviewRow(
+    val id: String,
+    val user: Person? = null,
+    val book: FriendBookRow? = null,
+    val status: String = "finished",
+    val rating: Int? = null,
+    val review: String? = null,
+    @SerialName("review_has_spoilers") val spoilers: Boolean = false,
+    val moods: List<String> = emptyList(),
+    val pace: String? = null,
+    @SerialName("finished_on") val finishedOn: String? = null,
+    val at: String,
+    val waits: Boolean = false,
+    @SerialName("my_percent") val myPercent: Double? = null,
+    val cheers: List<GivenCheer> = emptyList(),
+    @SerialName("reply_count") val replies: Int = 0,
+    @SerialName("last_reply") val last: Last? = null,
+) {
+    @Serializable
+    data class Last(@SerialName("author_id") val authorId: String, @SerialName("author_name") val authorName: String, val body: String, @SerialName("created_at") val at: String)
+
+    /** Null when its person or its book is one you may not see. */
+    fun card(): ReviewCard? = if (user == null || book == null) null else ReviewCard(
+        id, user, book.card(), status, at, rating, review, spoilers, moods, pace, finishedOn, waits, myPercent, cheers, replies, last?.let { LastReply(it.authorId, it.authorName, it.body, it.at) },
+    )
+}
+
 /** What friends do, at the database: the same questions and changes as the iPhone app's. */
 internal class SupabaseActivity(private val door: SupabaseDoor) : ActivityBackend {
     private val client = door.client
-
-    @Serializable
-    private data class Last(@SerialName("author_id") val authorId: String, @SerialName("author_name") val authorName: String, val body: String, @SerialName("created_at") val at: String)
-
-    @Serializable
-    private data class Card(
-        val id: String,
-        val user: Person? = null,
-        val book: FriendBookRow? = null,
-        val status: String = "finished",
-        val rating: Int? = null,
-        val review: String? = null,
-        @SerialName("review_has_spoilers") val spoilers: Boolean = false,
-        val moods: List<String> = emptyList(),
-        val pace: String? = null,
-        @SerialName("finished_on") val finishedOn: String? = null,
-        val at: String,
-        val waits: Boolean = false,
-        @SerialName("my_percent") val myPercent: Double? = null,
-        val cheers: List<GivenCheer> = emptyList(),
-        @SerialName("reply_count") val replies: Int = 0,
-        @SerialName("last_reply") val last: Last? = null,
-    ) {
-        fun shown() = if (user == null || book == null) null else ReviewCard(
-            id, user, book.card(), status, at, rating, review, spoilers, moods, pace, finishedOn, waits, myPercent, cheers, replies, last?.let { LastReply(it.authorId, it.authorName, it.body, it.at) },
-        )
-    }
 
     override suspend fun reviewFeed(userIds: List<String>): List<ReviewCard> {
         if (userIds.isEmpty()) return emptyList()
         return door.signedIn {
             val answer = door.call("review_feed", "p_users" to JsonArray(userIds.map(::JsonPrimitive)), "p_days" to JsonPrimitive(FEED_DAYS), "p_limit" to JsonPrimitive(REVIEWS))
-            door.readable<Card>(door.rows(answer)).mapNotNull(Card::shown)
+            door.readable<ReviewRow>(door.rows(answer)).mapNotNull(ReviewRow::card)
         }
     }
 
@@ -147,7 +149,7 @@ internal class SupabaseActivity(private val door: SupabaseDoor) : ActivityBacken
     }
 
     @Serializable
-    private data class Thread(val review: Card? = null, val replies: JsonArray = JsonArray(emptyList()))
+    private data class Thread(val review: ReviewRow? = null, val replies: JsonArray = JsonArray(emptyList()))
 
     @Serializable
     private data class Answer(val id: String, val author: Person, val body: String, @SerialName("created_at") val at: String)
@@ -157,7 +159,7 @@ internal class SupabaseActivity(private val door: SupabaseDoor) : ActivityBacken
         val row = door.json.parseToJsonElement(answer)
         if (row is JsonNull) return@signedIn null
         val thread = door.orNothing<Thread>(row)
-        val card = thread?.review?.shown() ?: throw door.unreadable("review", "The review couldn't be read")
+        val card = thread?.review?.card() ?: throw door.unreadable("review", "The review couldn't be read")
         ReviewThread(card, door.readable<Answer>(thread.replies).map { Reply(it.id, it.author, it.body, it.at) })
     }
 

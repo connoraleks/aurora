@@ -59,6 +59,7 @@ import live.bookworms.rules.Days
 import live.bookworms.rules.Estimates
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FinishPlans
+import live.bookworms.rules.FinishTimes
 import live.bookworms.rules.Format
 import live.bookworms.rules.Percent
 import live.bookworms.rules.ReadingSpeed
@@ -80,15 +81,20 @@ internal class BookMoves(
     val review: () -> Unit,
     /** As a picture. A private book stays off those, so this is null for one, and until it's known. */
     val share: (() -> Unit)?,
+    /** To in how many days others read it. */
+    val times: () -> Unit,
 )
 
-/** Where you are with the book, and what comes next. [finishing] while that's being saved. */
+/** Where you are with the book, and what comes next. [finishing] while that's being saved. [pace] is how quickly others got through it. */
 @Composable
-internal fun StateCard(state: BookState, copy: ShelfRow, moves: BookMoves, finishing: Boolean, modifier: Modifier = Modifier) = GlassPanel(modifier.fillMaxWidth()) {
+internal fun StateCard(state: BookState, copy: ShelfRow, moves: BookMoves, finishing: Boolean, modifier: Modifier = Modifier, pace: FinishTimes.Pace? = null) = GlassPanel(modifier.fillMaxWidth()) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val status = @Composable { StatusPill(copy.status, state.isIssue, moves) }
         when (copy.status) {
-            "reading" -> Reading(state, copy, status)
+            "reading" -> {
+                Reading(state, copy, status)
+                pace?.let { PaceNote(it, moves.times) }
+            }
             "want_to_read" -> OnYourList(copy, status)
             else -> Done(state, copy, moves.share, status)
         }

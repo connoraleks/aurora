@@ -5,6 +5,7 @@ import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -16,12 +17,18 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReadingStats
+import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.data.copiesIn
+import live.bookworms.app.friends.Ticks
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
 import live.bookworms.app.stats.someStats
+import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.FinishGoal
+import live.bookworms.rules.FinishTime
+import live.bookworms.rules.FriendBook
+import live.bookworms.rules.Person
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -89,17 +96,95 @@ class BookModelTest {
         until { model.state.value.log?.size == 2 }
     }
 
-    @Test fun `others' reviews are asked for again once the shield is saved, not while it's on its way`() = test {
+    private val ana = Person("ana", "ana_reads", "Ana Reyes")
+    private fun reviewed(rating: Int) = ReviewCard("a1", ana, FriendBook("book-c1", "Piranesi", null), "finished", "2026-12-30T10:00:00+00:00", rating)
+    private fun asked() = service.asked.count { it == "bookPeople book-c1" }
+
+    @Test fun `who of your people has it, what they thought and how fast they read it come together`() = test {
+        service.bookPeople = listOf(BookPerson("ana", "ana_reads", "Ana Reyes", status = "finished", rating = 8))
+        service.reviewed = listOf(reviewed(8))
+        service.finishTimes = listOf(FinishTime("ana", "ana_reads", "Ana Reyes", place = 1, days = 7))
+        shelf.load()
+        val late = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("finishTimes")) late.await() }
+        val before = Ticks.next()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { "finishTimes book-c1" in service.asked && "bookReviews book-c1" in service.asked }
+        assertNull("not a word before all of it is there", model.state.value.readers)
+        val during = Ticks.next()
+        late.complete(Unit)
+        until { model.state.value.readers != null }
+        val readers = model.state.value.readers!!
+        assertEquals(Triple(service.bookPeople, listOf(reviewed(8)), service.finishTimes), Triple(readers.people, readers.cards, readers.times))
+        assertTrue("a cheer given while it was asked for isn't in it", readers.at in before + 1..<during)
+        assertEquals("once, though your books and the page came at the same time", 1, asked())
+    }
+
+    @Test fun `what came of your people stays when one question fails, and the page says so`() = test {
+        service.reviewed = listOf(reviewed(8))
         shelf.load()
         val model = main.kept(BookModel(service, shelf, "book-c1"))
         until { !model.state.value.loading }
-        val asked = { service.asked.count { it.startsWith("readerReviews") } }
+        assertFalse(model.state.value.failed)
+        service.reviewed = listOf(reviewed(2))
+        service.before = { if (it.startsWith("finishTimes")) throw lost }
+        model.shown()
+        model.shown()
+        assertEquals(8, model.state.value.readers!!.cards.single().rating)
+        assertTrue(model.state.value.failed)
+        service.before = {}
+        model.shown()
+        assertEquals(2, model.state.value.readers!!.cards.single().rating)
+        assertFalse(model.state.value.failed)
+    }
+
+    @Test fun `your people are asked for again when you come back to the page`() = test {
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        model.shown()
+        until { !model.state.value.loading }
+        assertEquals("not twice as it opens", 1, asked())
+        model.shown()
+        assertEquals(2, asked())
+    }
+
+    @Test fun `and with your books, which put you among them`() = test {
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { !model.state.value.loading }
+        shelf.refresh()
+        until { asked() == 2 }
+    }
+
+    @Test fun `and once the shield is saved, not while it's on its way`() = test {
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { !model.state.value.loading }
         val before = asked()
         val off = shelf.show("c1") { it.copy(spoilerShield = !it.spoilerShield) }
         delay(20)
         assertEquals(before, asked())
         shelf.keep(off)
         until { asked() == before + 1 }
+    }
+
+    @Test fun `an older answer about your people never comes in after a newer one`() = test {
+        service.reviewed = listOf(reviewed(8))
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { !model.state.value.loading }
+        model.shown()
+        val slow = CompletableDeferred<Unit>()
+        var first = true
+        service.after = { if (it.startsWith("bookReviews") && first) { first = false; slow.await() } }
+        val older = launch { model.shown() }
+        until { !first }
+        service.reviewed = listOf(reviewed(2))
+        val newer = launch { model.shown() }
+        delay(20)
+        slow.complete(Unit)
+        joinAll(older, newer)
+        assertEquals(2, model.state.value.readers!!.cards.single().rating)
     }
 
     @Test fun `how fast you read it is asked for once it's finished, and again with your books`() = test {

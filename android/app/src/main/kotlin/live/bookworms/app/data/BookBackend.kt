@@ -1,6 +1,8 @@
 package live.bookworms.app.data
 
 import kotlinx.serialization.json.JsonElement
+import live.bookworms.rules.BookPerson
+import live.bookworms.rules.FinishTime
 
 /**
  * Everything the app asks and saves about a book. A copy is one book in your library
@@ -21,8 +23,14 @@ interface BookBackend {
     /** What a comic's volume collects, or null for every other book. */
     suspend fun collects(bookId: String): Collects?
 
-    /** What others you can see made of a book, the latest first. */
-    suspend fun readerReviews(bookId: String): List<ReaderReview>
+    /** Your friends and clubmates who have a book, in any edition, in the order they stand. */
+    suspend fun bookPeople(bookId: String): List<BookPerson>
+
+    /** What everybody you can see made of a book, you too, the latest first: one card for each. */
+    suspend fun bookReviews(bookId: String): List<ReviewCard>
+
+    /** In how many days you, your friends and your clubmates read a book, and who's still at it. */
+    suspend fun finishTimes(bookId: String): List<FinishTime>
 
     /** Your copies only you can see. */
     suspend fun privateIds(): Set<String>

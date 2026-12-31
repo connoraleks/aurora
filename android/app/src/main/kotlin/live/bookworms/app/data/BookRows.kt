@@ -181,28 +181,6 @@ sealed interface CopyChange {
     }
 }
 
-/** What somebody you can see made of a book, as the function book_reviews gives it. */
-@Serializable
-data class ReaderReview(
-    val user: Person,
-    val status: String,
-    val rating: Int? = null,
-    val review: String? = null,
-    @SerialName("review_has_spoilers") val hasSpoilers: Boolean = false,
-    val moods: List<String> = emptyList(),
-    val pace: String? = null,
-    /** You're reading it together: nothing of what they thought came along until you finish too. */
-    val waits: Boolean = false,
-    /** How far you are in it yourself, while your spoiler shield is on. */
-    @SerialName("my_percent") val myPercent: Double? = null,
-) {
-    @Serializable
-    data class Person(val id: String, val username: String, @SerialName("display_name") val displayName: String, @SerialName("avatar_url") val avatarUrl: String? = null)
-
-    /** Somebody who only finished it says nothing about it. */
-    val saysSomething: Boolean get() = waits || rating != null || !review.isNullOrEmpty() || moods.isNotEmpty() || pace != null
-}
-
 /** One audiobook at Audible. */
 @Serializable
 data class AudibleEdition(

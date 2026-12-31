@@ -100,7 +100,7 @@ class QuotesRowTest {
         val goals = Goals(service, shelf, MyShelves(service, shelf.books, { shelf.refresh() }, copiesHere(), ME, notes), notes)
         val studio = PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copiesHere(), ME)
         turns.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, tags, goals, studio, {}, {}, back = {}, leave = {}) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, tags, goals, studio, crowdOf(service, notes), {}, {}, back = {}, leave = {}) } }
         }
         appears("Quotes")
     }

@@ -1,5 +1,6 @@
 package live.bookworms.app.book
 
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -39,6 +41,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewModelScope
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
@@ -54,9 +57,10 @@ import live.bookworms.app.data.CoverOption
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.ReaderReview
 import live.bookworms.app.data.ReadingStats
+import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.data.Someone
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
@@ -75,13 +79,17 @@ import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.someStats
 import live.bookworms.app.timer.TimerModel
+import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.Comics
 import live.bookworms.rules.DailyAverage
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FinishGoal
+import live.bookworms.rules.FinishTime
+import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GetACopy
 import live.bookworms.rules.Moment
+import live.bookworms.rules.Person
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -90,6 +98,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -115,6 +124,8 @@ class BookPageTest {
     private val notes = Notes()
     private val opened = mutableListOf<Any>()
     private var left = 0
+    private var covers = true
+    private val crowd by lazy { crowdOf(service, notes, opened, covers) }
 
     private fun copy(status: String, percent: Double, finished: String? = null, kind: String? = null) =
         row("Piranesi", status, percent, "Susanna Clarke", finished = finished, id = "c1").let { it.copy(startedOn = "2026-12-03", book = it.book.copy(comicKind = kind)) }
@@ -132,7 +143,7 @@ class BookPageTest {
         val tags = TagStore(service, copiesHere(), ME)
         val goals = Goals(service, shelf, MyShelves(service, shelf.books, { shelf.refresh() }, copiesHere(), ME, notes), notes)
         page.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, tags, goals, PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copiesHere(), ME), opened::add, {}, back = { left++ }, leave = { left++ }) } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { BookPage(model, actions, adding, timer, tags, goals, PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copiesHere(), ME), crowd, opened::add, {}, back = { left++ }, leave = { left++ }) } }
         }
         appears(waitFor)
     }
@@ -820,44 +831,123 @@ class BookPageTest {
         assertEquals(listOf(1L), service.log.map { it.id })
     }
 
-    // What others made of it
+    // Your people
 
-    private fun ana(change: (ReaderReview) -> ReaderReview = { it }) {
-        service.reviews = listOf(change(ReaderReview(ReaderReview.Person("u2", "ana", "Ana Lopez"), "finished", 8, "Shit hot.")))
+    private val ana = Person("ana", "ana_reads", "Ana Reyes")
+
+    private fun ana(change: (ReviewCard) -> ReviewCard = { it }) {
+        service.people = listOf(Someone(ana))
+        service.bookPeople = listOf(BookPerson("ana", "ana_reads", "Ana Reyes", status = "finished", percent = 100.0, rating = 8))
+        service.reviewed = listOf(change(ReviewCard("r-ana", ana, FriendBook("book-c1", "Piranesi", null), "finished", "2026-12-20T10:00:00Z", 8, "Shit hot.")))
     }
 
     @Test fun `what your people said is on the page, in the words you asked for`() {
         ana()
         show()
-        says("With your people")
+        appears("With your people")
         says("S••• hot.")
+        button("Ana Reyes finished it").performScrollTo().performClick()
+        button("Reply").performScrollTo().performClick()
+        assertEquals(listOf("person ana_reads", "review r-ana false"), opened)
     }
 
     @Test fun `and as they wrote it when you'd rather`() {
-        service.me = service.me!!.copy(filterProfanity = false)
+        covers = false
         ana()
         show()
-        says("Shit hot.")
+        appears("Shit hot.")
     }
 
     @Test fun `it's asked for again once you've finished`() {
         ana { it.copy(review = null, rating = null, waits = true) }
         show()
-        appears("With your people")
+        appears("You're reading this together. What Ana thought opens when you finish too.")
         ana()
         button("I finished it").performScrollTo().performClick()
         appears("S••• hot.")
     }
 
+    @Test fun `a cheer shows at once`() {
+        ana()
+        show()
+        appears("S••• hot.")
+        val late = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("cheer ")) late.await() }
+        named("Applause").performScrollTo().performClick()
+        named("Applause, 1").assertIsDisplayed()
+        late.complete(Unit)
+    }
+
+    @Test fun `whoever you block is off the page at once`() {
+        ana()
+        show()
+        appears("S••• hot.")
+        val late = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("bookPeople")) late.await() }
+        page.runOnIdle { crowd.friends.viewModelScope.launch { crowd.friends.load(); crowd.friends.block(ana) } }
+        goes("S••• hot.")
+        appears("None of your friends or clubs have this one yet.")
+        late.complete(Unit)
+    }
+
     @Test fun `a review can be reported`() {
         ana()
         show()
+        appears("Report review")
         button("Report review").performScrollTo().performClick()
         appears("What's wrong?")
         page.onNode(isSelectable() and hasText("Spam", substring = true)).performClick()
         button("Send report").performScrollTo().performClick()
         appears("Reported. Thanks.")
-        assertTrue(service.asked.any { it.startsWith("report u2 spam") })
+        assertTrue(service.asked.any { it.startsWith("report ana spam") })
+    }
+
+    @Test fun `with nobody you can share the book`() {
+        show()
+        appears("None of your friends or clubs have this one yet.")
+        button("Share it").performScrollTo().performClick()
+        val sent = shadowOf(page.activity).nextStartedActivity.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+        assertEquals("https://bookworms.live/books/book-c1", sent.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test fun `not knowing isn't nobody`() {
+        service.before = { if (it.startsWith("finishTimes")) throw BackendError(500, "", "") }
+        show()
+        appears("Couldn't load the rest of this book.")
+        isGone("With your people")
+        isGone("None of your friends or clubs have this one yet.")
+        service.before = {}
+        button("Try again").performScrollTo().performClick()
+        appears("None of your friends or clubs have this one yet.")
+        isGone("Couldn't load the rest of this book.")
+    }
+
+    // How fast they read it
+
+    private fun times(vararg more: FinishTime) {
+        service.finishTimes = listOf(FinishTime("ana", "ana_reads", "Ana Reyes", place = 1, days = 7)) + more
+    }
+
+    @Test fun `while you read, how fast others did leads to their days`() {
+        times()
+        show()
+        appears("Ana finished it in 7 days")
+        isGone("7 days")
+        page.onNodeWithText("Ana finished it in 7 days").performScrollTo().performClick()
+        appears("7 days")
+        page.waitForIdle()
+        button("Finish times").assertIsDisplayed()
+        page.onNodeWithText("Ana finished it in 7 days").assertIsNotDisplayed()
+    }
+
+    @Test fun `once you've finished, everybody's days are open, and stay as you leave them`() {
+        have(copy("finished", 100.0, "2026-12-12"))
+        times(FinishTime(ME, "sam", "Sam Rivers", place = 2, days = 9))
+        show()
+        appears("9 days")
+        isGone("Ana finished it in 7 days")
+        button("Finish times").performScrollTo().performClick()
+        goes("9 days")
     }
 
     // Its chapters
@@ -943,8 +1033,9 @@ class BookPageTest {
     fun `two cards beside each other from 600`() {
         show()
         appears("About this book")
-        assertEquals(top("About this book"), top("More"))
-        assertTrue(left("41%") < 60.dp && top("41%") < top("More") && left("More") > 300.dp)
+        assertEquals(top("About this book"), top("With your people"))
+        assertEquals(left("About this book"), left("More"))
+        assertTrue(left("41%") < 60.dp && top("41%") < top("About this book") && top("About this book") < top("More") && left("With your people") > 300.dp)
     }
 
     @Test @Config(qualifiers = "w840dp-h700dp-land-xhdpi")
@@ -959,8 +1050,9 @@ class BookPageTest {
     fun `three columns on a tablet`() {
         show()
         appears("About this book")
-        assertEquals(top("About this book"), top("More"))
-        assertTrue(left("41%") < left("About this book") && left("About this book") < left("More"))
+        assertEquals(top("About this book"), top("With your people"))
+        assertEquals(left("About this book"), left("More"))
+        assertTrue(left("41%") < left("About this book") && left("About this book") < left("With your people"))
     }
 
     @Test @Config(fontScale = 2f)
