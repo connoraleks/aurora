@@ -145,6 +145,9 @@ struct ReadingStats: Codable {
     var yearGoal: GoalPace?
     /// In December, next year and the goal set for it so far (older servers send none).
     var upcomingGoal: UpcomingGoal?
+    /// The year Home's "Set your 2027 reading goal" card asks about; nil when it doesn't show. The
+    /// website works out when (goalPromptYear in src/domain/stats.ts; older servers send none).
+    var goalPrompt: Int?
     /// By shelf entry id.
     let estimates: [String: FinishEstimate]
     /// Today, this week and streak rings (older servers send none).

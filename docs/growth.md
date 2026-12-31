@@ -37,3 +37,14 @@ the place of Getting started, which comes back after it's closed.
   "Start a club" if they're in no club; no club button if they're only a member somewhere.
 - Closing it saves `signup_answers.invite_prompt_done_at`, so it stays closed on every device.
   `invite_prompt_state()` answers both "logged anything?" and "closed it?" in one call.
+
+## "Set your 2027 reading goal" on Home
+
+- Shows in December (for the coming year) and January, on web and iPhone, to readers with a book in
+  their library and no goal for that year. The App Store event of the same name isn't linked to it.
+- One rule for both apps: `goalPromptYear` in `src/domain/stats.ts`. `/api/v1/stats` sends the year as
+  `goalPrompt`, so the iPhone app only draws the card.
+- It takes the place of the invite card and Getting started until a goal is set or it's closed, and
+  This week leaves out its own "Set a goal" meanwhile.
+- Closing it saves the year in `signup_answers.goal_prompt_closed_for`: closed on every device, and
+  asked again for the next year.

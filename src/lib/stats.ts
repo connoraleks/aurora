@@ -11,6 +11,8 @@ import {
   isGoalUnit,
   streaks,
   totalsBetween,
+  goalPromptYear,
+  isGoalSeason,
   upcomingGoalYear,
   weekday,
   yearGoal,
@@ -63,6 +65,8 @@ export interface ReadingStats {
   goal: GoalPace | null;
   /** In December, next year and the goal set for it so far (so it can be set ahead). Otherwise null. */
   upcomingGoal: UpcomingGoal | null;
+  /** The year Home's "Set your reading goal" card asks about, or null when it doesn't show. */
+  goalPrompt: number | null;
   /** Books with a day to finish them by, soonest first: the reader's own dates and their clubs'. */
   finishGoals: FinishGoal[];
   /** Shelves whose books the reader wants to read, in the order the goals were set. */
@@ -257,6 +261,19 @@ export async function loadRingGoals(supabase: SupabaseClient, userId: string): P
 }
 
 /**
+ * The last year the reader closed Home's goal card for. When that can't be read, it counts as
+ * closed: a card that asks again after being closed is worse than one that waits for the next visit.
+ */
+async function loadGoalPromptClosed(supabase: SupabaseClient, userId: string): Promise<number | null> {
+  const { data, error } = await supabase
+    .from("signup_answers")
+    .select("goal_prompt_closed_for")
+    .eq("user_id", userId)
+    .maybeSingle<{ goal_prompt_closed_for: number | null }>();
+  return error ? Infinity : (data?.goal_prompt_closed_for ?? null);
+}
+
+/**
  * Everything the stats page shows, for one reader. Takes the Supabase client so the web
  * app (cookie session) and /api/v1 (bearer token) share it; RLS limits rows to the reader.
  */
@@ -270,7 +287,7 @@ export async function loadReadingStats(
   const year = Number(today.slice(0, 4));
   const nextYear = upcomingGoalYear(today);
   // One round trip: nothing here needs another query's answer first.
-  const [shelfRes, goalRow, nextGoalRow, ringGoals, daysRes, readingEvents, fixed, finishDates, shelfGoals, paceGoal] = await Promise.all([
+  const [shelfRes, goalRow, nextGoalRow, ringGoals, daysRes, readingEvents, fixed, finishDates, shelfGoals, paceGoal, promptClosedFor] = await Promise.all([
     supabase
       .from("user_books")
       .select(
@@ -288,6 +305,7 @@ export async function loadReadingStats(
     loadFinishDates(supabase, userId, today),
     loadShelfGoals(supabase, userId),
     loadPaceGoal(supabase, userId),
+    isGoalSeason(today) ? loadGoalPromptClosed(supabase, userId) : null,
   ]);
   const { dailyGoal, weekDaysGoal, dailyGoalUnit, dailyGoalMinutes } = ringGoals;
   if (shelfRes.error) throw shelfRes.error;
@@ -328,6 +346,10 @@ export async function loadReadingStats(
     ? yearGoal(goalRow.unit, goalRow.target, goalRow.unit === "books" ? yearStats.booksFinished : goalRow.done, today)
     : null;
 
+  const upcomingGoal = nextYear
+    ? { year: nextYear, goal: nextGoalRow ? { unit: nextGoalRow.unit, target: nextGoalRow.target } : null }
+    : null;
+
   const streakInfo = streaks(streakDays(days, fixed), today);
   const lastSevenDays = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(today, i - 6);
@@ -364,9 +386,8 @@ export async function loadReadingStats(
     hasActivity: days.size > 0,
     yearGoal: goal,
     goal: goal?.unit === "books" ? goalPace(goal.target, goal.finished, today) : null,
-    upcomingGoal: nextYear
-      ? { year: nextYear, goal: nextGoalRow ? { unit: nextGoalRow.unit, target: nextGoalRow.target } : null }
-      : null,
+    upcomingGoal,
+    goalPrompt: goalPromptYear(today, { goal, upcoming: upcomingGoal, hasBook: shelf.length > 0, closedFor: promptClosedFor }),
     finishGoals: mergeFinishGoals(shelf, finishDates.own, finishDates.clubs),
     shelfGoals,
     paceGoal,

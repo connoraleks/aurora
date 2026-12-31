@@ -112,10 +112,18 @@ final class YearGoalTests: XCTestCase {
          "yearGoal":{"unit":"hours","target":100,"finished":60,"percent":60,"delta":10,"status":"ahead","perMonthNeeded":6.7,"daysLeft":183},
          "estimates":{},"dailyGoal":20,"weekDaysGoal":3}
         """#
+        // An older website says nothing about the goal card: it doesn't show.
         let stats = try JSONDecoder().decode(ReadingStats.self, from: Data(json.utf8))
         XCTAssertNil(stats.goal)
         XCTAssertEqual(stats.currentGoal?.goalUnit, .hours)
         XCTAssertEqual(stats.weekDaysGoal, 3)
+        XCTAssertNil(stats.goalPrompt)
+    }
+
+    /// The same words as `goalPromptText` in src/domain/stats.ts, whose test reads this app's.
+    @MainActor func testGoalCardSaysWhenItStarts() {
+        XCTAssertTrue(GoalPromptCard.text(startsLater: true).hasSuffix("It starts January 1."))
+        XCTAssertFalse(GoalPromptCard.text(startsLater: false).contains("January 1"))
     }
 
     func testUnits() {

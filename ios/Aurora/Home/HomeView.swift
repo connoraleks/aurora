@@ -34,6 +34,9 @@ struct HomeView: View {
     /// For "Invite a friend or your club": logged anything yet, and put the card away?
     @State private var invitePrompt: (hasLogged: Bool, done: Bool)?
     @State private var startingClub = false
+    /// The new year whose goal is being set, from the goal card. Here and not on the card, which
+    /// goes away as the goal is saved.
+    @State private var settingGoal: GoalYear?
     @State private var importingBooks = false
     /// Find friends, from Getting started. Closing it comes back to Home.
     @State private var findingFriends = false
@@ -159,6 +162,9 @@ struct HomeView: View {
                     await loadSocial()
                     path.append(ClubRoute.invite(id))
                 }
+            }
+            .sheet(item: $settingGoal) { year in
+                GoalEditor(api: api, years: [year]) { await shelf.refreshEverything() }
             }
             .sheet(isPresented: $arranging) {
                 ArrangeHomeSheet(api: api, current: arrangement) { saved in
@@ -585,11 +591,19 @@ struct HomeView: View {
         .boxed()
     }
 
-    /// One first-day card at a time: after the first log the invite card stands in for
-    /// Getting started, which comes back once it's closed (as on the website).
+    /// One card that asks something at a time: at New Year the goal comes first, then after the
+    /// first log the invite card stands in for Getting started, which comes back once it's closed
+    /// (as on the website). They wait for the stats, which say whether to ask for a goal.
     private var firstDayCard: AnyView {
         Group {
-            if let clubs, let friendCount, !shelf.isLoading {
+            if let year = shelf.goalPrompt {
+                let startsLater = year > (shelf.stats?.year.year ?? year)
+                GoalPromptCard(year: year, startsLater: startsLater) {
+                    settingGoal = GoalYear(year: year, startsLater: startsLater)
+                } onClose: {
+                    Motion.run { shelf.closeGoalPrompt() }
+                }
+            } else if let clubs, let friendCount, !shelf.isLoading, shelf.stats != nil || shelf.settledVersion > 0 {
                 if let invitePrompt, let username = shelf.username, showsInvitePrompt {
                     InvitePromptCard(username: username, club: InvitePromptCard.clubTarget(clubs)) { target in
                         switch target {
@@ -838,7 +852,8 @@ struct HomeView: View {
     private func thisWeek(fillsHeight: Bool = false) -> AnyView {
         Group {
             if let stats = shelf.stats {
-                ThisWeekCard(stats: stats, showsLink: true, almost: almost, username: shelf.username, fillsHeight: fillsHeight,
+                ThisWeekCard(stats: stats, showsLink: true, asksForGoal: shelf.goalPrompt == nil, almost: almost,
+                             username: shelf.username, fillsHeight: fillsHeight,
                              isCompact: HomeLayout.compactWeek(width: width, largeText: typeSize.isAccessibilitySize))
             } else if let almost, almost.next != nil, let username = shelf.username {
                 NavigationLink(value: PersonRoute(username: username, section: .achievements)) {
@@ -1146,6 +1161,37 @@ struct InvitePromptCard: View {
             Button(club == .start ? "Start a club" : "Invite your club") { openClub(club) }
                 .buttonStyle(.smallPill)
         }
+    }
+}
+
+/// "Set your 2027 reading goal", in December and January; the same card and words as the website's
+/// GoalPrompt. It goes once the year has a goal, or when closed (which puts it away on the website too).
+struct GoalPromptCard: View {
+    let year: Int
+    let startsLater: Bool
+    let onSet: () -> Void
+    let onClose: () -> Void
+
+    static func text(startsLater: Bool) -> String {
+        startsLater
+            ? "Pick a number of books, pages or hours for the year. It starts January 1."
+            : "Pick a number of books, pages or hours for the year, and we'll tell you if you're on pace."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Set your \(String(year)) reading goal").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                Spacer()
+                CardCloseButton(label: "Hide reading goal card", action: onClose)
+            }
+            Text(Self.text(startsLater: startsLater))
+                .font(.subheadline).foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Set a goal", action: onSet).buttonStyle(.smallPill(selected: true))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
     }
 }
 
@@ -1553,6 +1599,8 @@ enum HomeLayout {
 struct ThisWeekCard: View {
     let stats: ReadingStats
     var showsLink = false
+    /// Off while Home's goal card is asking, so the two don't both say "Set a goal".
+    var asksForGoal = true
     var almost: AchievementBoardEntry?
     var username: String?
     /// In Home's two-column rows the card stretches to its neighbour's height.
@@ -1638,7 +1686,7 @@ struct ThisWeekCard: View {
             if showsLink && !opensGoalsByArrow { MoreLabel(stats.currentGoal == nil && stats.upcomingGoal?.choice == nil ? "Set a goal" : "See your goals") }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        if showsLink {
+        if showsLink, asksForGoal || stats.currentGoal != nil {
             Divider().overlay(Theme.line)
             NavigationLink(value: ReadingRoute.goals) { words.contentShape(Rectangle()) }.buttonStyle(.plain)
                 .accessibilityHint(opensGoalsByArrow ? "Opens your goals" : "")
