@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { APP_FEATURES, IOS_APP_STORE_URL, IOS_TESTFLIGHT_URL, OLDEST_IOS_VERSION, versionInfoFrom, webUpdateReady } from "./app-update";
+import { compareVersions } from "./app-store-updates.mjs";
+import { ANDROID_URL, APP_FEATURES, IOS_APP_STORE_URL, IOS_TESTFLIGHT_URL, NEWEST_ANDROID_VERSION, OLDEST_ANDROID_VERSION, OLDEST_IOS_VERSION, versionInfoFrom, webUpdateReady } from "./app-update";
 
 describe("versionInfoFrom", () => {
   it("reads the announced App Store version and TestFlight build", () => {
     expect(versionInfoFrom({ release: "1.1.0", testflight: 15, review: { "1.1.0": "IN_REVIEW" } }, "abc123")).toEqual({
       ios: { version: "1.1.0", oldest: OLDEST_IOS_VERSION, testflightBuild: 15, appStoreUrl: IOS_APP_STORE_URL, testflightUrl: IOS_TESTFLIGHT_URL },
+      android: { version: NEWEST_ANDROID_VERSION, oldest: OLDEST_ANDROID_VERSION, url: ANDROID_URL },
       web: "abc123",
       features: APP_FEATURES,
     });
@@ -23,6 +25,11 @@ describe("versionInfoFrom", () => {
       expect(info.web).toBeNull();
     }
     expect(versionInfoFrom({}, "  ").web).toBeNull();
+  });
+
+  it("never asks Android to update to something older than what still works", () => {
+    if (NEWEST_ANDROID_VERSION !== null) expect(compareVersions(NEWEST_ANDROID_VERSION, OLDEST_ANDROID_VERSION)).toBeGreaterThanOrEqual(0);
+    expect(ANDROID_URL).toBe("https://play.google.com/store/apps/details?id=live.bookworms.app");
   });
 
   it("links to the App Store listing and the TestFlight app", () => {
