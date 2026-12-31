@@ -83,7 +83,7 @@ class YourPagePathTest : PhoneTest() {
         phone.seesAboveKeyboard("Post note")
         phone.tap("Post note")
         phone.until("the owner doesn't get the note") { notes(reader) == listOf(NOTE) }
-        phone.closeKeyboard()
+        phone.keyboardGoes()
         phone.reaches(By.text(NOTE))
         assertTrue("A stranger can sign", runCatching { asks("POST", "rest/v1/guestbook_entries", JSONObject(mapOf("profile_id" to reader.id, "body" to "Hello?")), reader("stranger")) }.isFailure)
         phone.tap(By.desc("Back"))

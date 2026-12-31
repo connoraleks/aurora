@@ -329,8 +329,11 @@ class Phone {
         if (keyboard() == null) return
         Log.i("phone", "Presses Back to close the keyboard")
         device.pressBack()
-        until("the keyboard stayed") { keyboard() == null }
+        keyboardGoes()
     }
+
+    /** By itself, as when what was written is sent. Pressing Back while it goes would leave the page instead. */
+    fun keyboardGoes() = until("the keyboard stayed") { keyboard() == null }
 
     /** All of what can be pressed stands above the keyboard, which is up. */
     fun seesAboveKeyboard(words: String) = until("\"$words\" isn't above the keyboard") {
