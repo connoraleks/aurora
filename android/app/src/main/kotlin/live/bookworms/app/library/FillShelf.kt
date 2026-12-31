@@ -1,5 +1,6 @@
 package live.bookworms.app.library
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -46,6 +48,7 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.search.Cover
+import live.bookworms.app.search.FoundNow
 import live.bookworms.app.search.GoogleCredit
 import live.bookworms.app.search.Looking
 import live.bookworms.app.search.SearchModel
@@ -63,7 +66,7 @@ import live.bookworms.rules.SearchKind
 import live.bookworms.rules.SearchMatch
 
 /** So many new books show at once. */
-private const val NEW_BOOKS = 12
+internal const val NEW_BOOKS = 12
 
 /**
  * "Add books" on one of your own shelves (AddToShelfSheet on the iPhone): your books and new ones,
@@ -88,17 +91,6 @@ internal fun FillShelf(shelfId: String, model: ShelfModel, mine: MyShelves, addi
     val typed = text.text.trim().toString()
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
-    val keys = LocalSoftwareKeyboardController.current
-    val focus = remember { FocusRequester() }
-    var began by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(typed) { finder.look(typed, SearchScope.Books) }
-    LaunchedEffect(Unit) {
-        if (!began) focus.requestFocus()
-        began = true
-    }
-    // It covers half of the list.
-    val dragged by scroll.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(dragged) { if (dragged) keys?.hide() }
 
     fun run(change: suspend () -> Outcome) {
         scope.launch { (change() as? Outcome.Failed)?.let { say(it.words) } }
@@ -112,34 +104,17 @@ internal fun FillShelf(shelfId: String, model: ShelfModel, mine: MyShelves, addi
         OwnShelves.picks(typed, rows, opened.toSet(), rows.filter { it.bookId in cameIn }.map { it.id }.toSet(), { it.id }) { SearchMatch.Item(it.book.title, it.book.authors, it.ownSeriesName ?: it.book.seriesName) }
     }
     val searching = typed.length >= SearchMatch.MIN_QUERY
-    // The words just typed may not have reached the catalogs' side yet.
-    val now = if (found.query == typed) found else found.on(typed).copy(booksAre = Looking.Loading)
+    val now = found.to(typed)
     CountEmpty(SearchKind.Book, searching && now.booksAre == Looking.Done && now.books.isEmpty())
     val others = if (searching) remember(now.books, yours, known) { fresh(now.books, yours, known).take(NEW_BOOKS) } else emptyList()
 
     AppSheet("Add to ${shelf.name}", close, scroll = scroll, way = "Close", full = true) {
-        GlassField(
-            text, "Title, author or ISBN", Modifier.focusRequester(focus), name = "Search for books to add to ${shelf.name}",
-            keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-            onSubmit = {
-                finder.again()
-                keys?.hide()
-            },
-            start = { TextIcon(R.drawable.tab_search, 22.dp, Theme.colors.inkMuted, Modifier.padding(end = 2.dp)) },
-            end = {
-                if (text.text.isNotEmpty()) {
-                    ClearButton {
-                        text.clearText()
-                        focus.requestFocus()
-                    }
-                }
-            },
-        )
+        FinderField(text, "Title, author or ISBN", "Search for books to add to ${shelf.name}", finder, scroll)
         if (yours.isNotEmpty()) {
             TitledCard("In your library") {
                 Lines(yours, { it.id }) { row ->
                     val on = row.id in shelf.books
-                    FillRow(row.book.title, row.book.authors, row.coverUrl, listOfNotNull(row.book.authors.joinToString(), SearchMatch.statusLabel(row.status)), null, on) { put(row.id, !on) }
+                    FillRow(row.book.title, row.book.authors, row.coverUrl, listOfNotNull(row.book.authors.joinToString(), SearchMatch.statusLabel(row.status)), null, on, SHELF) { put(row.id, !on) }
                 }
             }
         }
@@ -149,7 +124,7 @@ internal fun FillShelf(shelfId: String, model: ShelfModel, mine: MyShelves, addi
                     val copy = known.idOf(book)?.let { id -> rows.find { it.bookId == id } }
                     val on = copy != null && copy.id in shelf.books
                     val note = if (book.key in added && copy?.status == "want_to_read") "On Want to read too" else book.copy(shelf = copy?.status ?: book.shelf).knownLabel
-                    FillRow(book.title, book.authors, book.coverUrl, book.facts, note, on, busy = book.key in busy) { if (copy == null) add(book) else put(copy.id, !on) }
+                    FillRow(book.title, book.authors, book.coverUrl, book.facts, note, on, SHELF, busy = book.key in busy) { if (copy == null) add(book) else put(copy.id, !on) }
                 }
                 GoogleCredit(others)
             }
@@ -157,18 +132,61 @@ internal fun FillShelf(shelfId: String, model: ShelfModel, mine: MyShelves, addi
         if (!searching) {
             if (yours.isEmpty()) Hint("Every book in your library is on this shelf. Search for a new one.")
         } else {
-            when (now.booksAre) {
-                Looking.Failed -> Hint("Book search isn't responding. Try again in a moment.")
-                Looking.Done -> if (yours.isEmpty() && others.isEmpty()) Hint("No books match. Try fewer words.")
-                else -> if (others.isEmpty()) Waiting("Looking for books")
-            }
+            FinderSays(now, others.isNotEmpty(), yours.isNotEmpty() || others.isNotEmpty())
         }
     }
 }
 
-/** One book to put on the shelf, or to take off again. */
+private const val SHELF = "this shelf"
+
+/** Looks for books with what you type in it. It's where you begin, and its keyboard goes as you scroll through what was found. */
 @Composable
-private fun FillRow(title: String, authors: List<String>, coverUrl: String?, facts: List<String>, note: String?, on: Boolean, busy: Boolean = false, tap: () -> Unit) {
+internal fun FinderField(text: TextFieldState, label: String, name: String, finder: SearchModel, scroll: ScrollState) {
+    val typed = text.text.trim().toString()
+    val keys = LocalSoftwareKeyboardController.current
+    val focus = remember { FocusRequester() }
+    var began by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(typed) { finder.look(typed, SearchScope.Books) }
+    LaunchedEffect(Unit) {
+        if (!began) focus.requestFocus()
+        began = true
+    }
+    // It covers half of the list.
+    val dragged by scroll.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) { if (dragged) keys?.hide() }
+    GlassField(
+        text, label, Modifier.focusRequester(focus), name = name,
+        keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+        onSubmit = {
+            finder.again()
+            keys?.hide()
+        },
+        start = { TextIcon(R.drawable.tab_search, 22.dp, Theme.colors.inkMuted, Modifier.padding(end = 2.dp)) },
+        end = {
+            if (text.text.isNotEmpty()) {
+                ClearButton {
+                    text.clearText()
+                    focus.requestFocus()
+                }
+            }
+        },
+    )
+}
+
+/** What was found for [typed]. The words just typed may not have reached the catalogs' side yet. */
+internal fun FoundNow.to(typed: String): FoundNow = if (query == typed) this else on(typed).copy(booksAre = Looking.Loading)
+
+/** How the search goes, when what it [found] doesn't say it. [any]: something is listed. */
+@Composable
+internal fun FinderSays(found: FoundNow, others: Boolean, any: Boolean) = when (found.booksAre) {
+    Looking.Failed -> Hint("Book search isn't responding. Try again in a moment.")
+    Looking.Done -> if (any) Unit else Hint("No books match. Try fewer words.")
+    else -> if (others) Unit else Waiting("Looking for books")
+}
+
+/** One book to put [among] others, or to take off again. */
+@Composable
+internal fun FillRow(title: String, authors: List<String>, coverUrl: String?, facts: List<String>, note: String?, on: Boolean, among: String, busy: Boolean = false, tap: () -> Unit) {
     val words = @Composable { modifier: Modifier ->
         Row(modifier.semantics(mergeDescendants = true) {}.heightIn(min = 48.dp).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(title, authors, coverUrl)
@@ -178,7 +196,7 @@ private fun FillRow(title: String, authors: List<String>, coverUrl: String?, fac
     val button = @Composable {
         SmallPill(
             if (busy) "Adding…" else if (on) "Added" else "Add", tap, icon = if (on && !busy) R.drawable.check else null,
-            says = if (busy) "Adding $title" else if (on) "Added. Take $title off this shelf" else "Add $title", enabled = !busy, strong = on,
+            says = if (busy) "Adding $title" else if (on) "Added. Take $title off $among" else "Add $title", enabled = !busy, strong = on,
         )
     }
     // The largest text needs the whole width for the title.

@@ -1,6 +1,7 @@
 package live.bookworms.app.data
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.rules.PageTheme
@@ -51,7 +52,7 @@ internal fun Worn.changes(to: Worn): JsonObject = changes(columns(), to.columns(
 
 internal fun Look.changes(to: Look): JsonObject = changes(columns(), to.columns())
 
-private fun changes(from: List<Map<String, JsonPrimitive>>, to: List<Map<String, JsonPrimitive>>) =
+internal fun changes(from: List<Map<String, JsonElement>>, to: List<Map<String, JsonElement>>) =
     JsonObject(from.zip(to).filter { (was, now) -> was != now }.flatMap { it.second.entries }.associate { it.key to it.value })
 
 private fun Worn.columns() = with(theme) {

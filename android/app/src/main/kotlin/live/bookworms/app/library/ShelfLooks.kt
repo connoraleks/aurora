@@ -58,6 +58,11 @@ class ShelfLooks(private val backend: Backend, private val copies: SavedCopies, 
     /** The keepsakes your stamps come with. Null until your account has answered. */
     val earned: StateFlow<List<Keepsake>?> = has.asStateFlow()
 
+    private val whole = MutableStateFlow(0)
+
+    /** How often a look was saved as a whole: your page has it too. */
+    val wholes: StateFlow<Int> = whole.asStateFlow()
+
     private val told = MutableStateFlow<String?>(null)
 
     /** Why the style you picked isn't there. */
@@ -165,6 +170,7 @@ class ShelfLooks(private val backend: Backend, private val copies: SavedCopies, 
                     changes++
                     told.value = null
                     known(look.copy(keepsakes = out, spots = saved.spots))
+                    whole.value++
                     Outcome.Saved
                 }
             } finally {

@@ -16,7 +16,8 @@ internal class PagePart(val key: String, val content: @Composable (width: Dp) ->
 
 /**
  * What somebody put on their page, in their order: [before] their [bookcase] and [after] it. What they
- * hid isn't here, and neither is a panel with nothing in it. [mine] is there on your own page, whose portrait you can [share]. [showShelf] opens one of their shelves in the bookcase.
+ * hid isn't here, and neither is a panel with nothing in it. [mine] is there on your own page: what's on it can be changed where it stands, an empty Top 8 and
+ * empty favorites say what they're for, and you can [share] your portrait. [showShelf] opens one of their shelves in the bookcase.
  */
 internal class PersonPanels(
     private val who: Someone, private val reading: TheirReading?, private val books: FavoriteBooks, private val numbers: NumbersTeaser?, private val covers: Boolean, private val photos: AuthorPhotos,
@@ -35,23 +36,24 @@ internal class PersonPanels(
     private fun part(panel: Panel): PagePart? {
         val space = who.space
         val yours = mine != null
+        val change = { step: PageStep -> mine?.let { { it.change(step) } } }
         val first = Words.firstName(who.person.displayName)
         val whose = if (yours) "Your" else Words.possessive(first)
         val content: (@Composable (Dp) -> Unit)? = when (panel) {
-            Panel.ThemeBook -> space.themeBook?.let { { _ -> ThemeBookCard(it, covers, doors.book) } }
-            Panel.TopBooks -> space.topBooks.takeIf { it.isNotEmpty() }?.let { { _ -> TopEight(it, whose, doors.book) } }
-            Panel.Favorites -> if (space.favorites.authors.isEmpty() && space.favorites.series.isEmpty() && who.genres.isEmpty()) null else ({
-                FavoritesCard(books, who.genres, covers, photos, doors.author, if (leads) ({ doors.stack(StackRef.OfSeries(it), null, layout) }) else null)
+            Panel.ThemeBook -> space.themeBook?.let { { _ -> ThemeBookCard(it, covers, doors.book, mine?.themeBook) } }
+            Panel.TopBooks -> space.topBooks.takeIf { it.isNotEmpty() || yours }?.let { { _ -> TopEight(it, whose, doors.book, change(PageStep.Top)) } }
+            Panel.Favorites -> if (space.favorites.authors.isEmpty() && space.favorites.series.isEmpty() && who.genres.isEmpty() && !yours) null else ({
+                FavoritesCard(books, who.genres, covers, photos, doors.author, if (leads) ({ doors.stack(StackRef.OfSeries(it), null, layout) }) else null, change(PageStep.Favorites))
             })
             Panel.Prompts -> space.prompts.takeIf { it.isNotEmpty() }?.let { { width -> Answers(it, covers, wide = width >= PageWide && it.size > 1) } }
             Panel.Reading -> if (reading?.goal == null && reading?.summary == null && numbers == null && !yours) null else ({
                 ReadingCard(first.takeIf { !yours }, reading, numbers, mine) { doors.numbers(if (yours) null else NumbersReader(who.person.id, first)) }
             })
             Panel.Portrait -> reading?.portrait?.takeIf { it.ready || yours }?.let { { _ -> PortraitCard(it, if (yours) share else null) } }
-            Panel.Review -> space.review?.let { { _ -> FeaturedReviewCard(it, covers, doors.book, report.takeIf { !yours }) } }
+            Panel.Review -> space.review?.let { { _ -> FeaturedReviewCard(it, covers, doors.book, report.takeIf { !yours }, change(PageStep.Featured)) } }
             Panel.Shelf -> space.shelf?.let { shelf ->
                 val opens = leads && reading?.shelves?.any { it.id == shelf.id } == true
-                { _ -> FeaturedShelfPart(shelf, yours, covers, doors.book, if (opens) ({ showShelf(shelf.id) }) else null) }
+                { _ -> FeaturedShelfPart(shelf, covers, doors.book, if (opens) ({ showShelf(shelf.id) }) else null, change(PageStep.Featured)) }
             }
             Panel.Quotes -> reading?.quotes?.takeIf { it.show(yours) }?.let { { _ -> PageQuotes(it, "$whose quotes", yours, covers, quoting, doors.book) } }
             // The bookcase is more than one part, and the rest is still to come.

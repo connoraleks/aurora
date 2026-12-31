@@ -129,8 +129,7 @@ class ProfileModel(private val backend: AccountBackend, private val settings: Se
     /** Takes one off, or adds it when there's room. */
     fun pick(genre: String) {
         val now = genresNow ?: return
-        val without = now.filterNot { it.equals(genre, ignoreCase = true) }
-        val next = if (without.size < now.size) without else FavoriteGenres.of(now + genre)
+        val next = FavoriteGenres.picking(now, genre)
         if (next == now) return
         show(next)
         soon(400)
@@ -138,11 +137,9 @@ class ProfileModel(private val backend: AccountBackend, private val settings: Se
 
     /** One of your own words. False when it can't be added. */
     fun add(typed: String): Boolean {
-        val genre = FavoriteGenres.of(listOf(typed)).firstOrNull() ?: return false
         val now = genresNow ?: return false
-        if (now.any { it.equals(genre, ignoreCase = true) }) return true
-        if (now.size >= FavoriteGenres.MOST) return false
-        pick(genre)
+        val next = FavoriteGenres.adding(now, typed) ?: return false
+        if (next != now) pick((next - now.toSet()).single())
         return true
     }
 

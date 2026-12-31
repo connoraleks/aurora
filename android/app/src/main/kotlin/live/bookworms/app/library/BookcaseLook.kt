@@ -61,11 +61,15 @@ import live.bookworms.rules.ShelfEdge
 import live.bookworms.rules.ShelfLabel
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
+import live.bookworms.rules.Words
 
 private const val RATING = 9
 
 /** The parts of a look, as they're kept while the phone turns. */
 private val asKeys = listSaver<ShelfLook?, String>({ look -> look?.let { listOf(it.style.key, it.back.key, it.edge.key) }.orEmpty() }, { it.takeIf { it.isNotEmpty() }?.let { (style, back, edge) -> ShelfLook.of(style, back, edge) } })
+
+/** "Oak, 2 keepsakes". */
+internal val ShelfLook.words: String get() = listOfNotNull(style.label, Words.counted(keepsakes.size, "keepsake").takeIf { keepsakes.isNotEmpty() }).joinToString(", ")
 
 /** The boards your books stand on, their front, what's behind them and the keepsakes among them, saved together ("Bookcase look" on the iPhone). */
 @Composable

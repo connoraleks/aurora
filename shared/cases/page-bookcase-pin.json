@@ -1,0 +1,13 @@
+{"from": "src/domain/profile-bookcase.ts", "cases": [
+  {"in":{"pinned":[],"key":"series-a","on":true,"showing":["series-a"]},"out":{"pinned":["series-a"]}},
+  {"in":{"pinned":["series-a","author-b"],"key":"series-a","on":false,"showing":[]},"out":{"pinned":["author-b"]}},
+  {"in":{"pinned":["series-a","author-b"],"key":"series-a","on":true,"showing":["series-a","author-b"]},"out":{"pinned":["author-b","series-a"]}},
+  {"in":{"pinned":[],"key":"reading","on":true,"showing":["reading"]},"out":{"error":"That group can't be pinned."}},
+  {"in":{"pinned":[],"key":"year-2026","on":true,"showing":["year-2026"]},"out":{"error":"That group can't be pinned."}},
+  {"in":{"pinned":[],"key":"author-single","on":true,"showing":["author-single"]},"out":{"error":"That group can't be pinned."}},
+  {"in":{"pinned":[],"key":"genre-none","on":true,"showing":["genre-none"]},"out":{"error":"That group can't be pinned."}},
+  {"in":{"pinned":[],"key":"genre-fantasy","on":true,"showing":["genre-fantasy"]},"out":{"pinned":["genre-fantasy"]}},
+  {"in":{"pinned":[],"key":"shelf-1","on":true,"showing":["shelf-1"]},"out":{"pinned":["shelf-1"]}},
+  {"in":{"pinned":["series-0","series-1","series-2","series-3","series-4","series-5","series-6","series-7","series-8","series-9","series-10","series-11"],"key":"author-new","on":true,"showing":["series-0","series-1","series-2","series-3","series-4","series-5","series-6","series-7","series-8","series-9","series-10","series-11","author-new"]},"out":{"error":"You can pin 12 groups. Unpin one first."}},
+  {"in":{"pinned":["series-0","series-1","series-2","series-3","series-4","series-5","series-6","series-7","series-8","series-9","series-10","series-11"],"key":"author-new","on":true,"showing":["author-new","series-0","series-1"]},"out":{"pinned":["series-0","series-1","series-3","series-4","series-5","series-6","series-7","series-8","series-9","series-10","series-11","author-new"]}}
+]}

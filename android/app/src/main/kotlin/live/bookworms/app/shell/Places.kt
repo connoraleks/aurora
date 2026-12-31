@@ -140,6 +140,11 @@ data object SettingsKey : OpenedPage
 @SerialName("privacy")
 data object PrivacyKey : OpenedPage
 
+/** Your own page, for changing it. */
+@Serializable
+@SerialName("customize")
+data object CustomizeKey : OpenedPage
+
 /** Everything that came out. */
 @Serializable
 @SerialName("news")
@@ -218,6 +223,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         GoalsKey -> Screen.Goals
         is NumbersKey, is NumbersBooksKey -> Screen.BooksInNumbers
         SettingsKey, PrivacyKey -> Screen.Settings
+        CustomizeKey -> Screen.CustomizePage
         NewsKey -> Screen.WhatsNew
         AcknowledgementsKey -> Screen.Acknowledgements
         PickVoteKey -> Screen.HelpMePick

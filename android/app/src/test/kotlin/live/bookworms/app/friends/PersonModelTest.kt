@@ -5,7 +5,9 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
@@ -14,16 +16,20 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.SpineAnswer
 import live.bookworms.app.data.TheirQuotes
 import live.bookworms.app.data.copiesIn
+import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
+import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.label
 import live.bookworms.app.library.reading
 import live.bookworms.app.library.row
 import live.bookworms.app.stats.read
 import live.bookworms.rules.BookKind
+import live.bookworms.rules.GroupBy
 import live.bookworms.rules.PageTheme
 import live.bookworms.rules.Person
+import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.SpaceBook
@@ -89,6 +95,93 @@ class PersonModelTest {
         val old = Json.encodeToString(PageCopy.serializer(), kept()!!.let { it.copy(who = it.who.copy(space = ProfileSpace()), reading = it.reading!!.copy(quotes = TheirQuotes())) })
         assertFalse("nothing new in it", "space" in old || "quotes" in old)
         assertEquals(ProfileSpace(), Json.decodeFromString(PageCopy.serializer(), old).who.space)
+    }
+
+    // How others see your own bookcase
+
+    private val offline = BackendError(null, "offline", "")
+    private val sent get() = service.asked.filter { it.startsWith("savePageBookcase") }
+    private fun yours() = main.kept(PersonModel(service, store, copies, ME, "sam", { ZoneOffset.UTC }, EmptyCoroutineContext) { NOON }).asks()
+    private fun keptYours() = runBlocking { copies.read(ME, FriendStore.pageOf("sam"), PageCopy.serializer()) }!!.reading!!.bookcase.arranged
+    private fun titles(model: PersonModel) = model.view.value!!.sections.map { it.title }
+
+    @Test fun `your bookcase changes for others at once, and stays once it's saved`() = runBlocking {
+        service.books = listOf(row("Emma", "finished", 100.0, "Jane Austen", finished = "2026-02-01"), row("Persuasion", "finished", 100.0, "Jane Austen", finished = "2025-02-01"))
+        val model = yours()
+        val gate = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("savePageBookcase")) gate.await() }
+        val saving = async { model.arrange { it.grouped(GroupBy.Author) } }
+        yield()
+        assertEquals(GroupBy.Author, model.arranged.value?.arrange)
+        assertTrue(titles(model).any { "Austen" in it })
+        assertEquals("not kept before it's saved", GroupBy.Status, keptYours().arrange)
+        gate.complete(Unit)
+        assertEquals(Outcome.Saved, saving.await())
+        assertEquals(listOf("""savePageBookcase {"bookcase_arrange":"author"}"""), sent)
+        assertEquals(GroupBy.Author, model.arranged.value?.arrange)
+        assertEquals(GroupBy.Author, keptYours().arrange)
+    }
+
+    @Test fun `hiding the dates takes the years with them`() = runBlocking {
+        service.pageBookcase = ProfileBookcase(GroupBy.Year)
+        val model = yours()
+        assertEquals(Outcome.Saved, model.arrange { it.showingDates(false) })
+        assertEquals(listOf("""savePageBookcase {"bookcase_arrange":"status","bookcase_show_dates":false}"""), sent)
+    }
+
+    @Test fun `what didn't save goes back, and what you changed right after stays`() = runBlocking {
+        val model = yours()
+        val gate = CompletableDeferred<Unit>()
+        val later = CompletableDeferred<Unit>()
+        service.before = {
+            if ("bookcase_arrange" in it) {
+                gate.await()
+                throw BackendError(500, "XX000", "no")
+            }
+            if ("bookcase_stack" in it) later.await()
+        }
+        val first = async { model.arrange { it.grouped(GroupBy.Author) } }
+        val second = async { model.arrange { it.copy(stackSeries = true) } }
+        yield()
+        assertEquals(ProfileBookcase(GroupBy.Author, stackSeries = true), model.arranged.value)
+        gate.complete(Unit)
+        assertEquals(Outcome.Failed(BookActions.DIDNT_SAVE), first.await())
+        assertEquals("still shown while it saves", ProfileBookcase(stackSeries = true), model.arranged.value)
+        later.complete(Unit)
+        assertEquals(Outcome.Saved, second.await())
+        assertEquals(ProfileBookcase(stackSeries = true), model.arranged.value)
+        assertEquals(ProfileBookcase(stackSeries = true), service.pageBookcase)
+    }
+
+    @Test fun `an answer about your bookcase that got lost is asked for`() = runBlocking {
+        val model = yours()
+        service.after = { if (it.startsWith("savePageBookcase")) throw offline }
+        assertEquals("it had arrived", Outcome.Saved, model.arrange { it.grouped(GroupBy.Author) })
+        assertEquals(GroupBy.Author, model.arranged.value?.arrange)
+        service.before = { if (it == "pageBookcase") throw offline }
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), model.arrange { it.copy(stackSeries = true) })
+        assertEquals("as last known", false, model.arranged.value?.stackSeries)
+        // It was saved after all, so the next one takes it off again rather than thinking it's off.
+        service.before = {}
+        service.after = {}
+        assertEquals(Outcome.Saved, model.arrange { it.copy(stackSeries = false) })
+        assertEquals("""savePageBookcase {"bookcase_stack_series":false}""", sent.last())
+        assertFalse(service.pageBookcase.stackSeries)
+    }
+
+    @Test fun `a page that comes meanwhile doesn't take your change off the screen`() = runBlocking {
+        val model = yours()
+        val gate = CompletableDeferred<Unit>()
+        service.before = { if (it == "reading $ME") gate.await() }
+        val again = async { model.load() }
+        yield()
+        val change = async { model.arrange { it.grouped(GroupBy.Author) } }
+        yield()
+        assertEquals(GroupBy.Author, model.arranged.value?.arrange)
+        gate.complete(Unit)
+        again.await()
+        assertEquals(Outcome.Saved, change.await())
+        assertEquals(GroupBy.Author, model.arranged.value?.arrange)
     }
 
     @Test fun `a private book of theirs goes at the next answer`() {

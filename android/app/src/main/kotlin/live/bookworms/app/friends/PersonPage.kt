@@ -16,6 +16,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -77,11 +79,14 @@ class PersonDoors(
     /** What they finished, "all" or in a year. */ val finished: (NumbersReader?, scope: String) -> Unit, val author: (name: String) -> Unit,
 )
 
-/** What your own page has besides: where it leads, and [again], which asks who you are. [worn]: the app wears its theme already. It goes to its top when [toTop] goes up. */
-class OwnPage(val worn: Boolean, val toTop: Int, val again: suspend () -> Unit, val privacy: () -> Unit, val goals: () -> Unit, val stats: () -> Unit)
+/**
+ * What your own page has besides: where it leads, and [again], which asks who you are. [worn]: the app wears its theme already.
+ * It goes to its top when [toTop] goes up. [change] opens a step of Customize your page over it, or with none the list of them, and [themeBook] your theme at its book.
+ */
+class OwnPage(val worn: Boolean, val toTop: Int, val again: suspend () -> Unit, val privacy: () -> Unit, val goals: () -> Unit, val stats: () -> Unit, val themeBook: () -> Unit, val change: (PageStep?) -> Unit)
 
 /** What lies over the page. */
-private enum class Asking { Unfriend, Block, Report, Match, Portrait }
+private enum class Asking { Unfriend, Block, Report, Match, Portrait, OthersSee }
 
 /**
  * Somebody's page (PersonView on the iPhone): who they are, where you stand, and what they put on it in
@@ -162,12 +167,12 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                                 BigNumber.Opens.Year -> doors.finished(reader, "${reading?.year}")
                                 BigNumber.Opens.Reading -> doors.stack(null, null, Layout.List)
                             }
-                        }) { NextSteps(who, stands, busy, steps) }
+                        }) { if (mine != null) Customize { mine.change(null) } else NextSteps(who, stands, busy, steps) }
                     }
                     all(before)
                     if (panels.bookcase) {
                         val anybodys = who.open.takeIf { !who.seesShelf }
-                        if (anybodys == null) theirBookcase(known, who, view, model, room(width), doors, mine?.privacy) { options = true } else part("bookcase") { PublicBooks(anybodys, Words.firstName(who.person.displayName), doors.book) }
+                        if (anybodys == null) theirBookcase(known, who, view, model, room(width), doors, mine?.privacy, { asking = Asking.OthersSee }) { options = true } else part("bookcase") { PublicBooks(anybodys, Words.firstName(who.person.displayName), doors.book) }
                     }
                     all(panels.after)
                 }
@@ -185,6 +190,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
         Asking.Report -> ReportSheet("Report ${who.person.displayName}", { reason, details -> model.report(who.person, reason, details) }) { asking = null }
         Asking.Match -> ReadingMatchSheet(who.person.id, studio) { asking = null }
         Asking.Portrait -> SharePictureSheet(Moment.Portrait, studio) { asking = null }
+        Asking.OthersSee -> OthersSee(model, { mine?.change?.invoke(PageStep.Look) }) { asking = null }
         null -> {}
     }
     quoting?.let { (book, what) ->
@@ -214,6 +220,9 @@ private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {
 }
 
 private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit)
+
+@Composable
+private fun Customize(open: () -> Unit) = PillButton("Customize", open, Modifier.fillMaxWidth().semantics { contentDescription = "Customize your page" }, PillKind.Secondary, icon = { ButtonIcon(R.drawable.palette, PillKind.Secondary) })
 
 /** Nothing for a friend who keeps their library to themselves, and for somebody who takes no requests. */
 @Composable

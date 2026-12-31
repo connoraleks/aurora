@@ -9,19 +9,27 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.GlowBook
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.MyPage
 import live.bookworms.app.data.PageQuote
 import live.bookworms.app.data.SavedQuote
 import live.bookworms.app.data.SavedTheme
@@ -34,15 +42,19 @@ import live.bookworms.app.friends.OnPeople
 import live.bookworms.app.friends.anaShows
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.row
+import live.bookworms.rules.Favorites
 import live.bookworms.rules.FeaturedReview
 import live.bookworms.rules.FeaturedShelf
 import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.NumbersScope
 import live.bookworms.rules.NumbersTeaser
+import live.bookworms.rules.PagePanels
 import live.bookworms.rules.PageTheme
+import live.bookworms.rules.Panel
 import live.bookworms.rules.PortraitNumber
 import live.bookworms.rules.ReaderPortrait
 import live.bookworms.rules.SpaceBook
+import live.bookworms.rules.ThemeBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -82,8 +94,132 @@ class YouPageTest : OnPeople() {
         show()
         to("Your bookcase")
         to("Your quotes")
-        for (words in listOf("Top 8", "Theme book", "Favorites", "Customize", "Library card", "How others see it", "Pick", "Change")) nowhere(hasText(words))
+        for (words in listOf("Theme book", "Featured review", "Library card", "Guestbook", "Achievements", "Change")) nowhere(hasText(words))
+    }
+
+    // What leads to Customize your page
+
+    /** What was picked for each part of your page. */
+    private fun picked() {
+        val emma = SpaceBook("emma", "Emma")
+        service.themeBook = GlowBook("emma", "Emma", null)
+        service.profile = service.profile.copy(genres = listOf("Fantasy"))
+        service.myPage = MyPage(top = listOf(emma), reviewId = "r", shelfId = "f")
+        service.yourSpace = service.yourSpace.copy(
+            themeBook = ThemeBook(emma, null), topBooks = listOf(emma), favorites = Favorites(authors = listOf("Jane Austen")),
+            review = FeaturedReview(emma, 9, "Badly done, and so well.", spoilers = false), shelf = FeaturedShelf("f", "Beach", null, 1, listOf(emma)),
+        )
+    }
+
+    private fun titled(words: String) = heading(words) and hasAnyAncestor(isDialog())
+
+    /** The step a button leads to, which closes onto the page again. */
+    private fun leads(button: String, step: String) {
+        to(button).performSemanticsAction(SemanticsActions.OnClick)
+        until { has(titled(step)) }
+        page.onNode(hasContentDescription("Cancel") and hasAnyAncestor(isDialog())).performClick()
+        until { !has(titled(step)) }
+        assertEquals(emptyList<Any>(), opened())
+    }
+
+    @Test fun `all of it can be changed from its top`() {
+        show()
+        called("Customize your page").performClick()
+        assertEquals(listOf(CustomizeKey), opened())
+        appears("Arrange your page")
+        page.runOnIdle { places.back() }
+        appears("@sam")
+    }
+
+    @Test fun `a Top 8 and favorites you have yet to pick say what they're for`() {
+        show()
+        to("Your eight all-time favorite books, in your order, right at the top of your page.")
+        page.everyTargetIsBigEnough()
+        leads("Pick your Top 8", "Top 8")
+        to("The authors, series and genres you love. You can also answer a few questions, feature a review or a shelf, and put it all in your own order.")
+        page.everyTargetIsBigEnough()
+        leads("Add favorites", "Favorites")
+    }
+
+    @Test fun `what you picked leads to where it's changed`() {
+        picked()
+        show()
+        for ((button, step) in listOf("Change your theme book" to "Theme and colors", "Change your Top 8" to "Top 8", "Change favorites" to "Favorites", "Change featured review" to "Featured", "Change featured shelf" to "Featured")) {
+            to(button)
+            page.everyTargetIsBigEnough()
+            leads(button, step)
+        }
+        assertFalse(has(says("Your eight all-time favorite books")))
+    }
+
+    @Test fun `the theme book is changed right where it stands among your theme`() {
+        picked()
+        show()
+        to("Change your theme book").performClick()
+        until { runCatching { page.onNode(hasSetTextAction() and hasText("A line about it")).assertIsDisplayed() }.isSuccess }
+    }
+
+    @Test fun `what you hid stays away here too`() {
+        service.yourSpace = service.yourSpace.copy(panels = PagePanels(hidden = listOf(Panel.TopBooks, Panel.Favorites)))
+        show()
+        to("Your quotes")
         nowhere(says("Top 8"))
+        nowhere(says("Favorites"))
+        nowhere(says("Add favorites"))
+    }
+
+    @Test fun `what you saved is there right after`() {
+        show()
+        to("Pick your Top 8").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Add a book")
+        button("Add a book").performSemanticsAction(SemanticsActions.OnClick)
+        appears("In your library")
+        called("Add Emma").performClick()
+        appears("Favorites, 1 of 8")
+        page.onAllNodes(hasContentDescription("Close") and hasAnyAncestor(isDialog())).onLast().performClick()
+        until { !has(says("Favorites, 1 of 8")) }
+        button("Save").performClick()
+        until { !has(titled("Top 8")) }
+        to("Number 1: Emma")
+        called("Change your Top 8").assertExists()
+    }
+
+    @Test fun `a theme book you took off is gone right after, though the rest of the theme can't be saved`() {
+        picked()
+        show()
+        service.before = { if (it.startsWith("saveLook")) throw BackendError(500, "XX000", "no") }
+        to("Change your theme book").performClick()
+        appears("A line about it")
+        button("Remove").performSemanticsAction(SemanticsActions.OnClick)
+        page.onNode(hasClickAction() and hasText("Paper")).performSemanticsAction(SemanticsActions.OnClick)
+        button("Save").performClick()
+        appears("Your theme is saved, but Night or Paper and the glow aren't.")
+        page.onNode(hasContentDescription("Cancel") and hasAnyAncestor(isDialog())).performClick()
+        dialog("Discard").performClick()
+        until { !has(titled("Theme and colors")) }
+        until { !has(says("Change your theme book")) }
+        to("Your bookcase")
+        nowhere(says("Theme book"))
+    }
+
+    @Test fun `a look you gave your bookcase is asked for again too`() {
+        show()
+        to("How others see it").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Bookcase look")
+        page.onNode(hasClickAction() and hasText("Bookcase look")).performSemanticsAction(SemanticsActions.OnClick)
+        appears("Oak")
+        page.onNode(hasClickAction() and hasText("White")).performSemanticsAction(SemanticsActions.OnClick)
+        val before = service.asked.size
+        page.onAllNodes(hasClickAction() and hasText("Save")).onLast().performClick()
+        until { service.asked.drop(before).any { it.startsWith("saveShelfLook") } }
+        until { service.asked.drop(before).any { it.startsWith("someone sam") } }
+    }
+
+    @Test fun `none of it is on somebody else's page`() {
+        service.anaShows { it }
+        places.open(PersonKey("ana_reads"))
+        show("@ana_reads")
+        for (words in listOf("Customize", "Change", "Pick your Top 8", "Add favorites", "Your eight all-time")) nowhere(says(words))
     }
 
     @Test fun `a shelf you picked with nothing on it says how to fill it`() {
@@ -117,7 +253,7 @@ class YouPageTest : OnPeople() {
         service.yourReading = { it.copy(bookcase = TheirBookcase(arrange = "shelves")) }
         show()
         to("Change who can see it")
-        called("View").performClick()
+        to("View").performSemanticsAction(SemanticsActions.OnClick)
         appears("Grouped by your shelves")
     }
 
@@ -150,7 +286,7 @@ class YouPageTest : OnPeople() {
         to("All stats").performClick()
         assertEquals(listOf(StatsKey), opened())
         page.runOnIdle { places.back() }
-        to("Your books in numbers").performClick()
+        to("Your books in numbers").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf(NumbersKey()), opened())
         assertTrue(service.asked.none { it == "numbersTeaser of $ME" })
     }

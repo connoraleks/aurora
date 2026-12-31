@@ -275,15 +275,15 @@ fun SwitchRow(label: String, note: String?, on: Boolean, change: (Boolean) -> Un
 
 /** One answer of a few, with a [note] on what it means. */
 @Composable
-fun RadioRow(label: String, on: Boolean, note: String? = null, pick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton, onClick = pick).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+fun RadioRow(label: String, on: Boolean, note: String? = null, enabled: Boolean = true, pick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().selectable(on, enabled, role = Role.RadioButton, onClick = pick).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label)
+        Text(label, color = if (enabled) Theme.colors.ink else Theme.colors.inkMuted)
         if (note != null) Text(note, color = Theme.colors.inkMuted, style = Theme.footnote)
     }
-    RadioButton(on, null, colors = RadioButtonDefaults.colors(Theme.colors.accent, Theme.colors.fieldEdge))
+    RadioButton(on, null, enabled = enabled, colors = RadioButtonDefaults.colors(Theme.colors.accent, Theme.colors.fieldEdge))
 }
 
 /** A switch without a line of its own, which it [says] to TalkBack. */

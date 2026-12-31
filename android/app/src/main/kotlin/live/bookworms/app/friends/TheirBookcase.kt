@@ -47,19 +47,21 @@ import live.bookworms.app.library.shelves
 import live.bookworms.app.search.CatalogMoves
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.GroupBy
+import live.bookworms.rules.LibraryArrangement
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.Words
 
-/** Somebody's books on the shelves they chose, or why there are none. On your own page [privacy] leads to who sees them. [room] is how those are built on a page this wide. */
-internal fun LazyGridScope.theirBookcase(known: KnownPerson, who: Someone, view: LibraryView?, model: PersonModel, room: ShelfRoom, doors: PersonDoors, privacy: (() -> Unit)?, options: () -> Unit) {
+/** Somebody's books on the shelves they chose, or why there are none. On your own page [privacy] leads to who sees them, and [arrange] to how. [room] is how those are built on a page this wide. */
+internal fun LazyGridScope.theirBookcase(known: KnownPerson, who: Someone, view: LibraryView?, model: PersonModel, room: ShelfRoom, doors: PersonDoors, privacy: (() -> Unit)?, arrange: () -> Unit, options: () -> Unit) {
     val yours = privacy != null
     val whose = if (yours) "your" else Words.possessive(Words.firstName(who.person.displayName))
     val reading = known.reading
-    line("bookcase") { PageTitle("${whose.replaceFirstChar(Char::uppercase)} bookcase", Modifier.padding(top = 8.dp, bottom = if (yours) 0.dp else 6.dp)) }
+    line("bookcase") { PageTitle("${whose.replaceFirstChar(Char::uppercase)} bookcase", Modifier.padding(top = 8.dp, bottom = if (yours) 4.dp else 6.dp)) }
     if (privacy != null) line("seen by") {
-        Column {
+        Column(Modifier.padding(bottom = 14.dp)) {
             Text("This is what people who can see your library see${if (reading == null || reading.bookcase.arranged.showDates) "" else ", without when you read each book"}.", color = Theme.colors.inkMuted, style = Theme.footnote)
             CardAction("Change who can see it", onClick = privacy)
+            reading?.bookcase?.arranged?.let { SmallPill("How others see it: ${it.arrangement.said}", arrange, icon = R.drawable.squares) }
         }
     }
     when {
@@ -88,6 +90,9 @@ internal fun LazyGridScope.theirBookcase(known: KnownPerson, who: Someone, view:
 
 @Composable
 internal fun Said(words: String) = GlassPanel(Modifier.fillMaxWidth()) { Hint(words) }
+
+/** "Author · series stacked". */
+private val LibraryArrangement.said get() = by.label + if (stackSeries) " · series stacked" else ""
 
 private fun optionsName(view: LibraryView) = if (view.offersKind) "Filter and view" else "View"
 

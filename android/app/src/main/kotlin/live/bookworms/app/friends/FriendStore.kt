@@ -97,7 +97,7 @@ class FriendStore(
     private val backend: PeopleBackend,
     private val copies: SavedCopies,
     private val userId: String,
-    private val notes: Notes,
+    internal val notes: Notes,
     private val counts: Counts = NoCounts,
     private val now: () -> Instant = Instant::now,
 ) : ViewModel() {

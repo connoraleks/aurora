@@ -51,10 +51,10 @@ private const val TO_AUTHOR = "open this author's books"
 /**
  * The authors they love as portraits or as their own books by them, series as stacks of those, and what
  * they have no book of as a name; then the genres (FavoritesPanelView on the iPhone). [series] leads to
- * one's books, where those are on the page.
+ * one's books, where those are on the page. You can [change] your own, and with none yet it says what they're for.
  */
 @Composable
-internal fun FavoritesCard(books: FavoriteBooks, genres: List<String>, covers: Boolean, photos: AuthorPhotos, author: (String) -> Unit, series: ((key: String) -> Unit)?) = TitledCard("Favorites") {
+internal fun FavoritesCard(books: FavoriteBooks, genres: List<String>, covers: Boolean, photos: AuthorPhotos, author: (String) -> Unit, series: ((key: String) -> Unit)?, change: (() -> Unit)?) {
     val shown = { name: String -> WordFilter.shown(name, covers) }
     val groups = buildList<@Composable () -> Unit> {
         if (books.authors.isNotEmpty()) add { Authors(books.authors, shown, photos, author) }
@@ -67,9 +67,12 @@ internal fun FavoritesCard(books: FavoriteBooks, genres: List<String>, covers: B
         }
         if (genres.isNotEmpty()) add { genres.joinToString(transform = shown).let { Hint(it, Modifier.clearAndSetSemantics { contentDescription = "Favorite genres: $it" }) } }
     }
-    groups.forEachIndexed { i, group ->
-        if (i > 0) RowDivider()
-        group()
+    TitledCard("Favorites", end = change?.let { { Change("favorites", it, if (groups.isEmpty()) "Add" else "Change") } }) {
+        if (groups.isEmpty()) Hint("The authors, series and genres you love. You can also answer a few questions, feature a review or a shelf, and put it all in your own order.")
+        groups.forEachIndexed { i, group ->
+            if (i > 0) RowDivider()
+            group()
+        }
     }
 }
 

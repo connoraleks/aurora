@@ -1,0 +1,6 @@
+{"from": "src/domain/profile-space.ts", "cases": [
+  {"in":"","out":""},
+  {"in":"  ","out":""},
+  {"in":" Ch. 32,\n do not  talk to me ","out":"Ch. 32, do not talk to me"},
+  {"in":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+]}

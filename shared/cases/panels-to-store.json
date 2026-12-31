@@ -1,0 +1,6 @@
+{"from": "src/domain/profile-showcase.ts", "cases": [
+  {"in":{"order":["theme_book","top_books","favorites","prompts","reading","portrait","achievements","review","shelf","bookcase","quotes","guestbook"],"hidden":[]},"out":{"order":[],"hidden":[]}},
+  {"in":{"order":["theme_book","top_books","favorites","prompts","reading","portrait","achievements","review","shelf","bookcase","quotes","guestbook"],"hidden":["guestbook","reading"]},"out":{"order":[],"hidden":["reading","guestbook"]}},
+  {"in":{"order":["guestbook","quotes","bookcase","shelf","review","achievements","portrait","reading","prompts","favorites","top_books","theme_book"],"hidden":[]},"out":{"order":["guestbook","quotes","bookcase","shelf","review","achievements","portrait","reading","prompts","favorites","top_books","theme_book"],"hidden":[]}},
+  {"in":{"order":["guestbook","quotes","bookcase","shelf","review","achievements","portrait","reading","prompts","favorites","top_books","theme_book"],"hidden":["theme_book","guestbook"]},"out":{"order":["guestbook","quotes","bookcase","shelf","review","achievements","portrait","reading","prompts","favorites","top_books","theme_book"],"hidden":["guestbook","theme_book"]}}
+]}

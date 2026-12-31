@@ -23,6 +23,7 @@ import live.bookworms.rules.Cheer
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
+import live.bookworms.rules.Favorites
 import live.bookworms.rules.FinishGoal
 import live.bookworms.rules.FinishTime
 import live.bookworms.rules.FixState
@@ -41,11 +42,13 @@ import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Moment
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.PaceGoal
+import live.bookworms.rules.PageStatus
 import live.bookworms.rules.PageTheme
 import live.bookworms.rules.Person
 import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.PictureLook
 import live.bookworms.rules.PictureShape
+import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.QuickRead
 import live.bookworms.rules.ReaderNumbers
@@ -55,8 +58,10 @@ import live.bookworms.rules.Reviews
 import live.bookworms.rules.ShelfGoal
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
+import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
+import live.bookworms.rules.ThemeBook
 import live.bookworms.rules.UpcomingGoal
 import live.bookworms.rules.WrapMonth
 
@@ -225,7 +230,57 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
             if ("theme_book_id" in row) {
                 themeBook = to.book
                 themeNote = row["theme_note"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                yourSpace = yourSpace.copy(themeBook = themeBook?.let { ThemeBook(SpaceBook(it.id, it.title, emptyList(), it.coverUrl), themeNote.ifEmpty { null }) })
             }
+        }
+    }
+
+    /** Your page as you wrote it, besides its theme, and how others see your bookcase. */
+    var myPage = MyPage()
+    var pageBookcase = ProfileBookcase()
+
+    override suspend fun myPage(): MyPage {
+        ask("myPage")
+        return myPage.copy(genres = profile.genres)
+    }
+
+    override suspend fun savePage(from: MyPage, to: MyPage) {
+        val row = from.changes(to)
+        if (row.isEmpty()) return
+        changing("savePage $row") {
+            val set = if (to.status == myPage.status) myPage.statusAt else "2026-12-31T12:00:00Z".takeIf { to.status.isNotEmpty() }
+            fun <T> new(column: String, value: T, old: T) = if (column in row) value else old
+            myPage = MyPage(
+                new("status_text", to.status, myPage.status), new("status_text", set, myPage.statusAt), new("status_text", to.pinned, myPage.pinned), myPage.top,
+                Favorites(new("favorite_authors", to.favorites.authors, myPage.favorites.authors), new("favorite_series", to.favorites.series, myPage.favorites.series)), emptyList(),
+                new("prompts", to.answers, myPage.answers), new("featured_review_id", to.reviewId, myPage.reviewId), new("featured_collection_id", to.shelfId, myPage.shelfId), new("panel_order", to.panels, myPage.panels),
+            )
+            yourSpace = yourSpace.copy(
+                status = myPage.run { statusAt?.let { PageStatus(status, it, pinned) } }, panels = myPage.panels, favorites = myPage.favorites, prompts = myPage.answers,
+                review = yourSpace.review.takeIf { myPage.reviewId != null }, shelf = yourSpace.shelf.takeIf { myPage.shelfId != null },
+            )
+        }
+    }
+
+    /** Of books that are on it, on your shelves or in the [catalog]. */
+    override suspend fun saveTop(bookIds: List<String>) = changing("saveTop ${bookIds.joinToString()}") {
+        val known = myPage.top + books.map { SpaceBook(it.bookId, it.book.title, it.book.authors, it.coverUrl) } + catalog.map { (id, book) -> SpaceBook(id, book.title, book.authors, book.coverUrl) }
+        myPage = myPage.copy(top = bookIds.map { id -> known.first { it.id == id } })
+        yourSpace = yourSpace.copy(topBooks = myPage.top)
+    }
+
+    override suspend fun pageBookcase(): ProfileBookcase {
+        ask("pageBookcase")
+        return pageBookcase
+    }
+
+    override suspend fun savePageBookcase(from: ProfileBookcase, to: ProfileBookcase) {
+        val row = from.changes(to)
+        if (row.isNotEmpty()) changing("savePageBookcase $row") {
+            pageBookcase = ProfileBookcase(
+                if ("bookcase_arrange" in row) to.arrange else pageBookcase.arrange, if ("bookcase_stack_series" in row) to.stackSeries else pageBookcase.stackSeries,
+                if ("bookcase_show_dates" in row) to.showDates else pageBookcase.showDates, if ("bookcase_pinned" in row) to.pinned else pageBookcase.pinned,
+            )
         }
     }
 
@@ -1378,7 +1433,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun reading(userId: String, year: Int, zone: ZoneId): TheirReading {
         readingYear = year
         ask("reading $userId")
-        return readings[userId] ?: if (userId == ME) yourReading(TheirReading(books, mine, summary = ReaderSummary(thisYear = 3, allTime = 31, streak = 4, daysThisWeek = 1), year = year)) else TheirReading()
+        return readings[userId] ?: if (userId == ME) yourReading(TheirReading(books, mine, bookcase = TheirBookcase().arranged(pageBookcase), summary = ReaderSummary(thisYear = 3, allTime = 31, streak = 4, daysThisWeek = 1), year = year)) else TheirReading()
     }
 
     override suspend fun addFriend(userId: String): Boolean {

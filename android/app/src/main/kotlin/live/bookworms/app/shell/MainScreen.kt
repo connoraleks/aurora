@@ -52,6 +52,9 @@ import java.io.Serializable
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import live.bookworms.app.author.AuthorModel
@@ -90,8 +93,12 @@ import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.AuthorPhotos
+import live.bookworms.app.friends.CustomizePage
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.OwnPage
+import live.bookworms.app.friends.PageParts
+import live.bookworms.app.friends.PageStep
+import live.bookworms.app.friends.PageSteps
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.PeopleModel
 import live.bookworms.app.friends.PeoplePage
@@ -102,6 +109,7 @@ import live.bookworms.app.friends.QuotesOnPage
 import live.bookworms.app.friends.ReviewModel
 import live.bookworms.app.friends.ReviewPage
 import live.bookworms.app.friends.TheirStackPage
+import live.bookworms.app.friends.YourPage
 import live.bookworms.app.friends.rememberYours
 import live.bookworms.app.goals.Goals
 import live.bookworms.app.goals.GoalsPage
@@ -267,17 +275,22 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val looks = viewModel(account) { ShelfLooks(backend, copies, account.userId, actions.notes) }
     val look by looks.look.collectAsStateWithLifecycle()
     LaunchedEffect(shelf, looks) { shelf.loads.collect { if (it > 0) looks.load() } }
+    val your = viewModel(account) { YourPage(backend, actions.notes) }
+    val favorites = viewModel(account, "favorites") { SearchModel(backend, copies, account.userId) }
+    val parts = remember(account) { PageParts(your, dress, looks, shelf, mine, favorites, backend::addToCatalog, actions.notes, instant) }
+    // The app can glow with the first of your Top 8.
+    LaunchedEffect(your) { your.page.mapNotNull { it?.top }.distinctUntilChanged().drop(1).collect { themes.refresh(account.userId) } }
     val home = viewModel(account) { HomeCards(backend, copies, account.userId, actions.notes) }
     LaunchedEffect(shelf, home) { shelf.loads.collect { if (it > 0) home.load() } }
     val palettes by spines.palettes.collectAsStateWithLifecycle()
     val adding = viewModel(account) { Adding(backend, shelf, actions, counts) }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val tastes = viewModel(account) { Tastes(backend, actions.notes) }
-    val parts = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes) }
-    val discover = viewModel(account) { DiscoverModel(backend, parts) }
+    val suggestions = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes) }
+    val discover = viewModel(account) { DiscoverModel(backend, suggestions) }
     val vote = viewModel(account) { PickVoteModel(backend, actions.notes) }
     val numbers = viewModel(account) { NumbersModel(backend) }
-    val nextRead = viewModel(account) { NextReadModel(backend, parts) }
+    val nextRead = viewModel(account) { NextReadModel(backend, suggestions) }
     val gettingStarted = viewModel(account) { GettingStarted(backend, friends, copies, account.userId, actions.notes) }
     val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }
     val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
@@ -302,7 +315,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     }
     val timed by timer.now.collectAsStateWithLifecycle()
     var stopped by rememberSaveable { mutableStateOf<Stopped?>(null) }
-    var dressing by rememberSaveable { mutableStateOf(false) }
+    // Your theme's sheet is open: at its top, or at its book.
+    var dressing by rememberSaveable { mutableStateOf<Dressing?>(null) }
+    var stepping by rememberSaveable { mutableStateOf<PageStep?>(null) }
     /** An issue that was found by its number. */
     var comic by rememberSaveable(stateSaver = IssueSaver) { mutableStateOf(null) }
 
@@ -349,7 +364,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(BookSeriesKey(it.name, it.author)) }, comic = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
                             when (it) {
                                 SearchPlace.Settings -> places.open(SettingsKey)
-                                SearchPlace.Theme -> dressing = true
+                                SearchPlace.Theme -> dressing = Dressing.Top
                                 SearchPlace.Discover -> places.discover()
                                 SearchPlace.Awards -> places.open(AwardsKey)
                                 SearchPlace.Import -> places.open(ImportKey)
@@ -364,7 +379,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     Tab.You -> YouPage(you, account.email) { own ->
                         val model = viewModel(key = "person $own") { PersonModel(backend, friends, copies, account.userId, own) }
                         // What's read off your books is asked for once the database has a change to them.
-                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges).conflate().collect { model.load() } }
+                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges, your.saved.drop(1), dress.saved.drop(1), looks.wholes.drop(1)).conflate().collect { model.load() } }
                         PersonPage(
                             model, friends, photos, viewModel(key = "quotes $own") { QuotesOnPage(backend, shelf, actions.notes) }, studio,
                             personDoors { stack, among, layout -> places.open(if (stack == null) TheirStackKey(own, null, among, layout) else stackOf(stack, among)) },
@@ -372,6 +387,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             OwnPage(
                                 worn = themes.shown.collectAsStateWithLifecycle().value.theme != null, places.toTop, again = { you.load().join() },
                                 privacy = { places.open(PrivacyKey) }, goals = { places.open(GoalsKey) }, stats = { places.open(StatsKey) },
+                                themeBook = { dressing = Dressing.Book }, change = { if (it == null) places.open(CustomizeKey) else stepping = it },
                             ),
                             back = null,
                         )
@@ -383,13 +399,14 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         library.openTag(it)
                         places.tagged()
                     }, back = { places.back() }, leave = { places.leave(opened.bookId) }) { like ->
-                        MoreLikeThis(viewModel(key = "alike") { MoreLikeModel(backend, parts, like) }, suggested)
+                        MoreLikeThis(viewModel(key = "alike") { MoreLikeModel(backend, suggestions, like) }, suggested)
                     }
                     is ChaptersKey -> ChaptersPage(viewModel { ChaptersModel(backend, shelf, opened.bookId) }, actions) { places.back() }
-                    is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
+                    is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, suggestions, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey()) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
-                    SettingsKey, PrivacyKey -> SettingsPage(settings, profile, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get) { dressing = true }, update, atPrivacy = opened == PrivacyKey) { places.back() }
+                    SettingsKey, PrivacyKey -> SettingsPage(settings, profile, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get) { dressing = Dressing.Top }, update, atPrivacy = opened == PrivacyKey) { places.back() }
+                    CustomizeKey -> CustomizePage(parts, { stepping = it }) { places.back() }
                     NewsKey -> WhatsNewPage(news, places::newsDoor) { places.back() }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     CreditsKey -> CreditsPage(actions.notes::show) { places.back() }
@@ -401,7 +418,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is NumbersBooksKey -> NumbersBooksPage(opened, remember { numbers.of(opened.reader) }, shelf, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
                     is HistoryKey -> HistoryPage(viewModel { HistoryModel(backend, shelf, actions, opened.day) }, shelf, { places.open(BookKey(it)) }) { places.back() }
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
-                    is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
+                    is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, suggestions, opened.like) }, suggested) { places.back() }
                     is BookSeriesKey -> BookSeriesPage(viewModel { BookSeriesModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
                     is StackKey -> StackPage(opened.stackId, shelf, stacks, books?.layout, books?.bindery, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) }) { places.back() }
                     is SeriesStackKey -> SeriesStackPage(
@@ -409,7 +426,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     ) { places.back() }
                     is SeriesKey -> SeriesPage(viewModel { SeriesModel(backend, opened.series) }, adding, actions.notes) { places.back() }
                     AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
-                    is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
+                    is AwardKey -> AwardPage(viewModel { AwardModel(backend, suggestions, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
                     is PeopleKey -> PeoplePage(friends, viewModel { PeopleModel(backend) }, you.me.collectAsStateWithLifecycle().value?.username, people, opened.find, instant) { places.back() }
                     is PersonKey -> PersonPage(viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, friends, photos, viewModel { QuotesOnPage(backend, shelf, actions.notes) }, studio, personDoors { stack, among, layout -> places.open(TheirStackKey(opened.username, stack, among, layout)) }, covers, rememberYours(shelf), leave = {
                         places.leave(it)
@@ -438,7 +455,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         FinishOverlay(actions.notes, finish.buzzes.collectAsStateWithLifecycle().value)
     }
     comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
-    if (dressing) CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ThemeSheet(dress, shelf, looks, actions.notes) { dressing = false } }
+    stepping?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { PageSteps(it, parts) { stepping = null } } }
+    dressing?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ThemeSheet(dress, shelf, looks, actions.notes, atBook = it == Dressing.Book) { dressing = null } } }
     stopped?.let { (id, minutes) ->
         CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }
@@ -450,6 +468,9 @@ private fun stackOf(stack: StackRef, among: BookKind?): OpenedPage = when (stack
     is StackRef.Own -> StackKey(stack.id)
     is StackRef.OfSeries -> SeriesStackKey(stack.key, among)
 }
+
+/** Where Theme and colors opens. */
+private enum class Dressing { Top, Book }
 
 /** The timer was stopped, and its [minutes] wait to be logged. */
 private data class Stopped(val shelfId: String, val minutes: Int?) : Serializable

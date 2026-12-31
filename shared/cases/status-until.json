@@ -1,0 +1,6 @@
+{"from": "src/domain/profile-space.ts", "cases": [
+  {"in":null,"out":"Shows until Jan 7"},
+  {"in":"2026-12-28T12:00:00Z","out":"Shows until Jan 4"},
+  {"in":"2026-12-20T12:00:00.5+00:00","out":"Shows until Dec 27"},
+  {"in":"nonsense","out":"Shows until Jan 7"}
+]}

@@ -1,0 +1,5 @@
+{"from": "src/domain/profile-bookcase.ts", "cases": [
+  {"in":[],"out":[{"key":"author-a","title":"AUTHOR-A","pinned":false},{"key":"author-b","title":"AUTHOR-B","pinned":false},{"key":"author-c","title":"AUTHOR-C","pinned":false}]},
+  {"in":["author-b"],"out":[{"key":"author-b","title":"AUTHOR-B","pinned":true},{"key":"author-a","title":"AUTHOR-A","pinned":false},{"key":"author-c","title":"AUTHOR-C","pinned":false}]},
+  {"in":["author-gone","author-c","author-b"],"out":[{"key":"author-c","title":"AUTHOR-C","pinned":true},{"key":"author-b","title":"AUTHOR-B","pinned":true},{"key":"author-a","title":"AUTHOR-A","pinned":false}]}
+]}

@@ -1,0 +1,9 @@
+{"from": "src/domain/profile-bookcase.ts", "cases": [
+  {"in":{"from":{},"change":{"arrange":"year"}},"out":{"arrange":"year","stackSeries":false,"showDates":true,"pinned":[]}},
+  {"in":{"from":{"arrange":"year"},"change":{"showDates":false}},"out":{"arrange":"status","stackSeries":false,"showDates":false,"pinned":[]}},
+  {"in":{"from":{"arrange":"author"},"change":{"showDates":false}},"out":{"arrange":"author","stackSeries":false,"showDates":false,"pinned":[]}},
+  {"in":{"from":{"arrange":"author","showDates":false},"change":{"arrange":"year"}},"out":{"arrange":"author","stackSeries":false,"showDates":false,"pinned":[]}},
+  {"in":{"from":{"arrange":"author","showDates":false},"change":{"arrange":"genre"}},"out":{"arrange":"genre","stackSeries":false,"showDates":false,"pinned":[]}},
+  {"in":{"from":{"arrange":"status","showDates":false},"change":{"showDates":true}},"out":{"arrange":"status","stackSeries":false,"showDates":true,"pinned":[]}},
+  {"in":{"from":{"pinned":["series-a"]},"change":{"stackSeries":true}},"out":{"arrange":"status","stackSeries":true,"showDates":true,"pinned":["series-a"]}}
+]}

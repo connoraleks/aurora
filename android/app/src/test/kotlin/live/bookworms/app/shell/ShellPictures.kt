@@ -1,5 +1,6 @@
 package live.bookworms.app.shell
 
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
@@ -51,7 +52,7 @@ class ShellPictures {
         service.theme = SavedTheme(backdrop = "rain", accent = "sky", font = "rounded")
         val themes = AppThemeStore(service, copies)
         runBlocking { themes.refresh(ME) }
-        picture(name, theme = sky, until = hasText("All stats"), then = { onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(words)) }) {
+        picture(name, theme = sky, until = hasContentDescription("Status: One more chapter", substring = true), then = { onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(words)) }) {
             MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.You) }, { LocalDateTime.of(2026, 12, 31, 19, 0) }, themes) {}
         }
     }

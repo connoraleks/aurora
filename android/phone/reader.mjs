@@ -1,8 +1,9 @@
-// Makes twelve readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes fourteen readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
 // stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, one has no books yet,
-// one asks another to be friends, and one is that one's friend and a stranger to the first. Prints what the tests are told, as Gradle properties.
+// one asks another to be friends, one is that one's friend and a stranger to the first, and one makes a page of
+// their own that a friend looks at. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -159,6 +160,18 @@ await dress(stranger, { backdrop: "rain", accent: "sky" }, strange, strange[1]);
 // Somebody of the asked reader's, whom the asking one shouldn't see after them on the same phone.
 await add("friendships", { requester_id: stranger.id, addressee_id: asked.id, status: "accepted", responded_at: new Date().toISOString() });
 
+// The names FriendsPathTest looks for aren't among these either.
+const dressing = await signUp("Dressing Reader");
+await addCopies(dressing.id, await addBooks(dressing.id, [
+  { title: "Harbor Lights", authors: ["Ida Moss"], page_count: 300 },
+  { title: "Winter Post", authors: ["Tomas Reyes"], page_count: 210 },
+]), {
+  "Harbor Lights": { status: "want_to_read" },
+  "Winter Post": { status: "finished", progress_percent: 100, rating: 8, started_on: "2026-11-01", finished_on: "2026-11-09" },
+});
+const watching = await signUp("Watching Reader");
+await add("friendships", { requester_id: watching.id, addressee_id: dressing.id, status: "accepted", responded_at: new Date().toISOString() });
+
 const args = {
   key: publishable, email: back.email, password: back.password, userId: back.id,
   bookedEmail: booked.email, bookedPassword: booked.password, bookedUserId: booked.id,
@@ -172,5 +185,7 @@ const args = {
   askingEmail: asking.email, askingPassword: asking.password, askingUserId: asking.id,
   askedEmail: asked.email, askedPassword: asked.password, askedUserId: asked.id,
   strangerEmail: stranger.email, strangerPassword: stranger.password, strangerUserId: stranger.id,
+  dressingEmail: dressing.email, dressingPassword: dressing.password, dressingUserId: dressing.id,
+  watchingEmail: watching.email, watchingPassword: watching.password, watchingUserId: watching.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));
