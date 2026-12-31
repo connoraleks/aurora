@@ -67,7 +67,7 @@ class FriendsPathTest : PhoneTest() {
         phone.reaches(By.text(ASKER))
         phone.doesNotSee(phone.button("Add friend"))
         // It's in their colors, with what they put on it.
-        phone.sees(STATUS)
+        phone.sees(By.descStartsWith("Status: $STATUS"))
         assertTrue("Not Rainy window's blue: #%08x".format(phone.pageColor()), isBluish(phone.pageColor()))
         phone.reaches(By.text("Odile's Top 8"))
         phone.reaches(By.descContains(ON_THEIR_PAGE))
