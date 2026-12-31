@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -97,7 +98,14 @@ class YourPagePictures {
 
     private fun says(words: String) = hasText(words, substring = true) or hasContentDescription(words, substring = true)
 
-    private fun you(name: String, until: String, to: String? = null) = picture(name, until = says(until), then = { if (to != null) onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(says(to)) }) {
+    /** The top of the page is there before what's further down is asked, so the bookcase has to have come too. */
+    @OptIn(ExperimentalTestApi::class)
+    private fun you(name: String, until: String, to: String? = null) = picture(name, until = says(until), then = {
+        val page = onAllNodes(hasScrollToNodeAction()).onFirst()
+        waitUntil(timeoutMillis = 5_000) { waitForIdle(); runCatching { page.performScrollToNode(says("How others see it")) }.isSuccess }
+        page.performScrollToIndex(0)
+        if (to != null) page.performScrollToNode(says(to))
+    }) {
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.You) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
     }
 

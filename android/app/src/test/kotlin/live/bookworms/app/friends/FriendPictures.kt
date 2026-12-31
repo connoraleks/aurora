@@ -3,6 +3,7 @@ package live.bookworms.app.friends
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -90,7 +91,12 @@ class FriendPictures {
 
     private val quotes by lazy { QuotesOnPage(service, ShelfModel(service, copies, ME), Notes()) }
 
-    private fun somebody(id: String) = PersonModel(service, store, copies, ME, "${id}_reads") { NOON }
+    private fun somebody(id: String) = PersonModel(service, store, copies, ME, "${id}_reads") { NOON }.also { opened = it }
+    private lateinit var opened: PersonModel
+
+    /** The top of a page is there before what's further down is asked. */
+    @OptIn(ExperimentalTestApi::class)
+    private fun ComposeUiTest.wholePage() = waitUntil(timeoutMillis = 5_000) { waitForIdle(); opened.settled.value }
 
     @Test fun `the Friends page, in the app`() = picture("social-friends", until = hasText("Ines Duarte")) {
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Social) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
@@ -171,7 +177,7 @@ class FriendPictures {
                 status = PageStatus("Ch. 32, do not talk to me", before(60 * 30), pinned = false), theme = PageTheme(backdrop = "library", accent = "rose", font = "mono"), showsBooks = true, topBooks = books,
             )) else it
         }
-        picture("person-dressed", until = hasContentDescription("Ch. 32, do not talk to me", substring = true)) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
+        picture("person-dressed", until = hasContentDescription("Ch. 32, do not talk to me", substring = true), then = { wholePage() }) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
     }
 
     /** Everything Ana put on her page. */
@@ -194,6 +200,7 @@ class FriendPictures {
     }
 
     private fun panel(name: String, words: String) = picture("person-$name", until = hasText("Theme book", ignoreCase = true, substring = true) or hasContentDescription("Theme book", substring = true), then = {
+        wholePage()
         onNode(hasScrollToNodeAction()).performScrollToNode(hasText(words, substring = true) or hasContentDescription(words, substring = true))
     }) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
 
