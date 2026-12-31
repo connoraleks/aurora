@@ -52,7 +52,7 @@ class OthersSeeTest : OnPeople() {
 
     private fun show(yours: Boolean = true) {
         shows {
-            PersonPage(model, store, photos, quotes, studio, ways, true, { null }, {}, OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}) { opened += "change $it" }.takeIf { yours }) {}
+            PersonPage(model, store, photos, quotes, studio, ways, true, { null }, {}, OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}, moves) { opened += "change $it" }.takeIf { yours }) {}
         }
         appears("@sam")
     }

@@ -112,6 +112,8 @@ import live.bookworms.app.friends.QuotesOnPage
 import live.bookworms.app.friends.ReviewModel
 import live.bookworms.app.friends.ReviewPage
 import live.bookworms.app.friends.TheirStackPage
+import live.bookworms.app.friends.Trophies
+import live.bookworms.app.friends.TrophyMoves
 import live.bookworms.app.friends.YourPage
 import live.bookworms.app.friends.rememberYours
 import live.bookworms.app.goals.Goals
@@ -293,6 +295,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val picture = pictured.mine
     val your = viewModel(account) { YourPage(backend, actions.notes, picture) }
     val favorites = viewModel(account, "favorites") { SearchModel(backend, copies, account.userId) }
+    val trophies = viewModel(account) { Trophies(backend, actions.notes) }
+    val trophyMoves = remember(account) { TrophyMoves(trophies, looks, actions.notes::show) }
     val parts = remember(account) { PageParts(your, dress, looks, shelf, mine, favorites, backend::addToCatalog, actions.notes, instant) }
     // The app can glow with the first of your Top 8.
     LaunchedEffect(your) { your.page.mapNotNull { it?.top }.distinctUntilChanged().drop(1).collect { themes.refresh(account.userId) } }
@@ -395,7 +399,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     Tab.You -> YouPage(you, account.email) { own ->
                         val model = viewModel(key = "person $own") { PersonModel(backend, friends, copies, account.userId, own, clock = instant) }
                         // What's read off your books is asked for once the database has a change to them.
-                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges, your.saved.drop(1), picture.saved.drop(1), dress.saved.drop(1), looks.wholes.drop(1)).conflate().collect { model.load() } }
+                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges, your.saved.drop(1), picture.saved.drop(1), dress.saved.drop(1), looks.wholes.drop(1), trophies.changed.drop(1)).conflate().collect { model.load() } }
                         PersonPage(
                             model, friends, photos, viewModel(key = "quotes $own") { QuotesOnPage(backend, shelf, actions.notes) }, studio,
                             personDoors { stack, among, layout -> places.open(if (stack == null) TheirStackKey(own, null, among, layout) else stackOf(stack, among)) },
@@ -403,7 +407,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             OwnPage(
                                 worn = themes.shown.collectAsStateWithLifecycle().value.theme != null, places.toTop, again = { you.load().join() },
                                 privacy = { places.open(PrivacyKey) }, goals = { places.open(GoalsKey) }, stats = { places.open(StatsKey) },
-                                themeBook = { dressing = Dressing.Book }, change = { if (it == null) places.open(CustomizeKey) else stepping = it },
+                                themeBook = { dressing = Dressing.Book }, trophyMoves, change = { if (it == null) places.open(CustomizeKey) else stepping = it },
                             ),
                             back = null,
                         )

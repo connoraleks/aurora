@@ -23,6 +23,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.library.Notes
+import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,6 +45,9 @@ abstract class OnPeople {
     protected val store by lazy { FriendStore(service, copies, ME, notes) { time } }
     protected val activity by lazy { ActivityStore(service, store, copies, ME, notes) { time } }
     protected val quotes by lazy { QuotesOnPage(service, ShelfModel(service, copies, ME), notes) }
+    protected val looks by lazy { ShelfLooks(service, copies, ME, notes) }
+    protected val trophies by lazy { Trophies(service, notes) }
+    protected val moves by lazy { TrophyMoves(trophies, looks, notes::show) }
     protected val opened = mutableListOf<String>()
     protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" }, review = { id, shown -> opened += "review $id${if (shown) " shown" else ""}" }, guestbook = { opened += "guestbook $it" })
     protected val turn = StateRestorationTester(page)

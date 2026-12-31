@@ -83,7 +83,7 @@ class GuestbookTest : OnPeople() {
 
     private fun showsYours() {
         name = service.you.username
-        val own = OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}, change = {})
+        val own = OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}, themeBook = {}, moves, change = {})
         shows { PersonPage(model, store, photos, quotes, studio, ways, true, { null }, {}, own, back = null) }
     }
 

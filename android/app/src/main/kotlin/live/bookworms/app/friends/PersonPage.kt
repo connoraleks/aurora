@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,9 +86,9 @@ class PersonDoors(
 
 /**
  * What your own page has besides: where it leads, and [again], which asks who you are. [worn]: the app wears its theme already.
- * It goes to its top when [toTop] goes up. [change] opens a step of Customize your page over it, or with none the list of them, and [themeBook] your theme at its book.
+ * It goes to its top when [toTop] goes up. [change] opens a step of Customize your page over it, or with none the list of them, and [themeBook] your theme at its book. What you can do with your [trophies] is done over it too.
  */
-class OwnPage(val worn: Boolean, val toTop: Int, val again: suspend () -> Unit, val privacy: () -> Unit, val goals: () -> Unit, val stats: () -> Unit, val themeBook: () -> Unit, val change: (PageStep?) -> Unit)
+class OwnPage(val worn: Boolean, val toTop: Int, val again: suspend () -> Unit, val privacy: () -> Unit, val goals: () -> Unit, val stats: () -> Unit, val themeBook: () -> Unit, val trophies: TrophyMoves, val change: (PageStep?) -> Unit)
 
 /** What lies over the page. */
 private enum class Asking { Unfriend, Block, Report, Match, Portrait, OthersSee }
@@ -121,6 +122,8 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
     val sure = rememberSaving("person sure")
     val changing = rememberSaving("person quotes")
     var quoting by rememberSaveable(stateSaver = keptAsText<PageQuoting?>()) { mutableStateOf(null) }
+    // The achievement that's shown up close.
+    var stamp by rememberSaveable { mutableStateOf<String?>(null) }
     val busy = saving.busy || sure.busy
     val who = known.who
     val stands = known.met?.takeIf { mine == null }?.let { lists?.standing(it.id) }
@@ -139,8 +142,8 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
         val room = shelfRoom(palettes)
         val books = remember(who?.space, reading?.books) { who?.space?.behind(reading?.books.orEmpty()) }
         val panels = if (who == null || books == null) null else PersonPanels(
-            who, reading, books, known.numbers, covers, photos, doors, view?.layout ?: Layout.Covers,
-            PageQuoteMoves({ one -> changing.run { quotes.of(one.book.id).pin(one.quote.id, !one.quote.pinned).also { model.again() } } }, quotes.notes::show, { own(it)?.totalPages }) { quoting = it }, mine, report = { asking = Asking.Report }, share = { asking = Asking.Portrait },
+            who, reading, books, known.numbers, known.trophies, covers, photos, doors, view?.layout ?: Layout.Covers,
+            PageQuoteMoves({ one -> changing.run { quotes.of(one.book.id).pin(one.quote.id, !one.quote.pinned).also { model.again() } } }, quotes.notes::show, { own(it)?.totalPages }) { quoting = it }, mine, report = { asking = Asking.Report }, share = { asking = Asking.Portrait }, stamp = { stamp = it.key },
             guestbook = if (mine != null || friend || who.seesShelf && !known.notes.isNullOrEmpty()) ({ GuestbookPart(known.notes, known.old != null, Words.firstName(who.person.displayName), model::isYours, mine != null, friend, covers, model.clock(), signing) }) else null,
         ) {
             model.openShelf(it)
@@ -185,7 +188,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                     val reader = NumbersReader(who.person.id, Words.firstName(who.person.displayName)).takeIf { mine == null }
                     part("who") {
                         val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match })
-                        PageHeader(who, books?.banner.orEmpty(), reading.numbers(mine != null), covers, model.clock(), {
+                        PageHeader(who, books?.banner.orEmpty(), reading.numbers(mine != null, known.trophies.orEmpty().count { it.earned }), covers, model.clock(), {
                             when (it) {
                                 BigNumber.Opens.Books -> doors.finished(reader, "all")
                                 BigNumber.Opens.Year -> doors.finished(reader, "${reading?.year}")
@@ -220,6 +223,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
         Asking.OthersSee -> OthersSee(model, { mine?.change?.invoke(PageStep.Look) }) { asking = null }
         null -> {}
     }
+    known.trophies?.let { all -> all.find { it.key == stamp }?.let { TrophySheet(it, all, mine?.trophies) { stamp = null } } }
     quoting?.let { (book, what) ->
         QuotingSheet(what, book, { quotes.of(book.id) }, { quotes.chapters(book.id) }, studio, quotes.notes, { work -> changing.run { work().also { model.again() } } }, saved = model::again) { quoting = null }
     }
@@ -234,8 +238,8 @@ private fun ProfileSpace.behind(shelf: List<ShelfRow>): FavoriteBooks {
     return FavoriteBooks.of(if (Panel.TopBooks in shown) topBooks else emptyList(), if (Panel.Favorites in shown) favorites else Favorites(), shelf.map { Shelved(it.shelfBook(), it.bookId, it.coverUrl) })
 }
 
-/** How much they've read, by their summary, and how many they have open. This year's books are always [yours] to open. */
-private fun TheirReading?.numbers(yours: Boolean): List<BigNumber> = this?.summary?.let { BigNumber.header(it.allTime, it.thisYear, books.count { row -> row.status == "reading" }, 0, yours || bookcase.arranged.showDates) }.orEmpty()
+/** How much they've read, by their summary, how many they have open, and their [trophies]. This year's books are always [yours] to open. */
+private fun TheirReading?.numbers(yours: Boolean, trophies: Int): List<BigNumber> = this?.summary?.let { BigNumber.header(it.allTime, it.thisYear, books.count { row -> row.status == "reading" }, trophies, yours || bookcase.arranged.showDates) }.orEmpty()
 
 @Composable
 private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {

@@ -19,7 +19,6 @@ import kotlinx.coroutines.launch
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.AppThemeStore
 import live.bookworms.app.library.MyShelves
-import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.search.SearchModel
 import live.bookworms.app.settings.MyPicture
@@ -31,7 +30,7 @@ abstract class OnYourPage : OnPeople() {
     private val mine by lazy { MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes) }
     protected val picture by lazy { MyPicture(service, { byteArrayOf(1) }, { byteArrayOf(2) }) { _, _ -> } }
     protected val your by lazy { YourPage(service, notes, picture) { time } }
-    protected val parts by lazy { PageParts(your, ThemeModel(service, AppThemeStore(service, copies), ME, notes), ShelfLooks(service, copies, ME, notes), shelf, mine, SearchModel(service, copies, ME), service::addToCatalog, notes) { time } }
+    protected val parts by lazy { PageParts(your, ThemeModel(service, AppThemeStore(service, copies), ME, notes), looks, shelf, mine, SearchModel(service, copies, ME), service::addToCatalog, notes) { time } }
 
     /** The step that's open. */
     protected var step by mutableStateOf<PageStep?>(null)

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -55,6 +56,7 @@ import live.bookworms.rules.PortraitNumber
 import live.bookworms.rules.ReaderPortrait
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.ThemeBook
+import live.bookworms.rules.Trophy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -94,7 +96,35 @@ class YouPageTest : OnPeople() {
         show()
         to("Your bookcase")
         to("Your quotes")
-        for (words in listOf("Theme book", "Featured review", "Library card", "Guestbook", "Achievements", "Change")) nowhere(hasText(words))
+        for (words in listOf("Theme book", "Featured review", "Library card", "Guestbook", "Change")) nowhere(hasText(words))
+    }
+
+    private fun trophy(key: String, category: String, earned: String?, pinned: Boolean = false) =
+        Trophy(key, category, listOf(1, 5), value = if (earned == null) 0.0 else 1.0, levels = if (earned == null) emptyList() else listOf(1), earnedAt = earned, pinned = pinned)
+
+    @Test fun `your achievements stand on it, and one you pin comes to the front`() {
+        service.boards = mapOf(ME to listOf(
+            trophy("bookworm", "milestones", "2026-12-20T10:00:00Z"), trophy("critic", "social", "2026-12-19T10:00:00Z"), trophy("explorer", "range", "2026-12-18T10:00:00Z"),
+            trophy("cheerleader", "social", "2026-01-02T10:00:00Z"), trophy("duelist", "competition", null),
+        ))
+        show()
+        page.onNode(says("4 trophies")).assertExists()
+        to("4 earned")
+        assertFalse(has(says("Cheerleader")))
+        to("See all achievements").performSemanticsAction(SemanticsActions.OnClick)
+        to("Win a duel")
+        to("Cheerleader").performSemanticsAction(SemanticsActions.OnClick)
+        until { has(hasText("Pin to front")) }
+        button("Pin to front").performClick()
+        until { !has(hasText("Pin to front")) }
+        until { runCatching { page.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Cheerleader, ", substring = true)) }.isSuccess }
+    }
+
+    @Test fun `without an answer there's no panel of them`() {
+        service.before = { if (it.startsWith("trophies")) throw lost }
+        show()
+        to("Your quotes")
+        nowhere(hasText("Achievements"))
     }
 
     // What leads to Customize your page

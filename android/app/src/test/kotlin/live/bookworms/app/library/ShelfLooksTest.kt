@@ -285,6 +285,40 @@ class ShelfLooksTest {
         assertEquals(listOf(cat, Keepsake.Tome), looks.look.value.keepsakes)
     }
 
+    // Set out from its stamp
+
+    @Test fun `sets one out and leaves the others`() = runBlocking {
+        val looks = set()
+        val had = looks.look.value
+        val before = looks.wholes.value
+        assertEquals(Outcome.Saved, looks.setOut(Keepsake.Tome))
+        assertEquals(had.copy(keepsakes = had.keepsakes + Keepsake.Tome), looks.look.value)
+        assertEquals(looks.look.value.keepsakes, service.built.keepsakes)
+        assertEquals("your page has it too", before + 1, looks.wholes.value)
+        looks.putAway(Keepsake.Tome)
+        assertEquals("and again once it's away", before + 2, looks.wholes.value)
+        service.asked.clear()
+        assertEquals("it's out already", Outcome.Saved, looks.setOut(had.keepsakes.first()))
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun `an eighth waits until one is put away`() = runBlocking {
+        service.built = walnut.copy(keepsakes = Keepsake.entries.take(7))
+        val looks = opened().apply { load() }
+        assertEquals(Outcome.Failed("You can set out 7 keepsakes. Put one away first."), looks.setOut(Keepsake.Tome))
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun `one that can't be set out isn't there, and says so`() = runBlocking {
+        val looks = set()
+        val had = looks.look.value
+        service.before = { if (it.startsWith("save")) throw BackendError(500, "x", "No") }
+        assertEquals(Outcome.Failed("Couldn't change your keepsakes. Try again."), looks.setOut(Keepsake.Tome))
+        assertEquals(had, looks.look.value)
+        service.before = { throw BackendError(null, "offline", "") }
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), looks.setOut(Keepsake.Tome))
+    }
+
     @Test fun `leaving while one moves doesn't stop it, and a failure is told`() = runBlocking {
         val looks = set()
         val answered = CompletableDeferred<Unit>()
