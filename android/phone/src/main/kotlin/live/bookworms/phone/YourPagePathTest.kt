@@ -15,8 +15,7 @@ class YourPagePathTest : PhoneTest() {
 
     @Test fun aReaderCustomizesTheirPageAndAFriendSeesIt() {
         signIn(reader)
-        phone.tap("You")
-        phone.tap(By.desc("Customize your page"))
+        openCustomize()
 
         phone.tap("Status line")
         phone.fill("Your status", STATUS)
@@ -49,8 +48,7 @@ class YourPagePathTest : PhoneTest() {
 
     @Test fun aReaderMakesABookplateAndItIsTheirPicture() {
         signIn(reader)
-        phone.tap("You")
-        phone.tap(By.desc("Customize your page"))
+        openCustomize()
         phone.tap("Bookplate")
         phone.tap("Make a bookplate")
         phone.tap(By.desc("Navy"))
@@ -72,6 +70,13 @@ class YourPagePathTest : PhoneTest() {
         // The one before is gone from the shelf where pictures are kept.
         phone.until("the first picture is still there") { runCatching { picture(plate) }.isFailure }
         check("PNG" in picture(fox)) { "$fox is no picture" }
+    }
+
+    /** The page has to be there first: a tap on what isn't there yet goes looking for it down the page. */
+    private fun openCustomize() {
+        phone.tap("You")
+        phone.sees(By.desc("Customize your page"))
+        phone.tap(By.desc("Customize your page"))
     }
 
     /** The address of their picture as their friend gets it, once it's this kind. There's a file at it. */
