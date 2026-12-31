@@ -206,16 +206,16 @@ internal fun RankedCard(
     }
 }
 
-/** "3 books have no genre yet. Sort them." */
+/** "3 books have no genre yet. Sort them." [action] is what there is to do about it. */
 @Composable
-internal fun NoGenre(group: NumbersGroup, open: () -> Unit) {
+internal fun NoGenre(group: NumbersGroup, action: String, open: () -> Unit) {
     val words = "${Words.counted(group.books, "book has", "books have")} no genre yet. "
     RowDivider()
-    Box(Modifier.fillMaxWidth().number(words + "Sort them", open).heightIn(min = 48.dp).padding(vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().number(words + action, open).heightIn(min = 48.dp).padding(vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
         Text(
             buildAnnotatedString {
                 append(words)
-                withStyle(SpanStyle(color = Theme.colors.accent, fontWeight = FontWeight.SemiBold)) { append("Sort them") }
+                withStyle(SpanStyle(color = Theme.colors.accent, fontWeight = FontWeight.SemiBold)) { append(action) }
             },
             color = Theme.colors.inkMuted, style = Theme.callout,
         )
@@ -226,6 +226,16 @@ internal fun NoGenre(group: NumbersGroup, open: () -> Unit) {
 internal class NumbersWords(private val name: String? = null) {
     val title: String get() = "${name?.let(Words::possessive) ?: "Your"} books in numbers"
     val readsMost: String get() = if (name == null) "You read most" else "Reads most"
+    val givesMost: String get() = if (name == null) "You give most often" else "Gives most often"
+    val ratedHighest: String get() = if (name == null) "You rated highest" else "Rated highest"
+    val howRead: String get() = if (name == null) "How you read them" else "How they were read"
+    val authorsRead: String get() = if (name == null) "Authors you read" else "Authors read"
+    val newAuthors: String get() = if (name == null) "New to you this year" else "New this year"
+    val nothingRated: String get() = if (name == null) "Rate a book you finished and your ratings line up here." else "Nothing rated yet."
+    val nothingFinished: String get() = if (name == null) "Finish a book and it is counted here: by rating, genre, author, decade and length." else "$name hasn't finished a book here yet."
+    val couldntLoad: String get() = "Couldn't load ${if (name == null) "your" else "these"} books in numbers"
+    val rate: String? get() = if (name == null) "Rate them" else null
+    val sort: String get() = if (name == null) "Sort them" else "See them"
 }
 
 /** The card on Stats: a few lines, and the way to the rest. */

@@ -11,7 +11,6 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.SpineAnswer
-import live.bookworms.app.data.TheirReading
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.Notes

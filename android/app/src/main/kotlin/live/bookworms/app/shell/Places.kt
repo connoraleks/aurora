@@ -14,12 +14,15 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.MoreLike
+import live.bookworms.app.friends.NumbersReader
+import live.bookworms.app.library.Layout
 import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.Screen
+import live.bookworms.rules.StackRef
 
 enum class Tab { Home, Library, Social, You, Search }
 
@@ -115,15 +118,15 @@ data class HistoryKey(val day: String? = null) : OpenedPage
 @SerialName("goals")
 data object GoalsKey : OpenedPage
 
-/** Your books in numbers. */
+/** Your books in numbers, or a [reader]'s. */
 @Serializable
 @SerialName("numbers")
-data object NumbersKey : OpenedPage
+data class NumbersKey(val reader: NumbersReader? = null) : OpenedPage
 
 /** The books behind one of those: the one with this [key] in its [chart], of a year or "all". */
 @Serializable
 @SerialName("numbers books")
-data class NumbersBooksKey(val scope: String, val chart: NumbersChart, val key: String = "") : OpenedPage
+data class NumbersBooksKey(val scope: String, val chart: NumbersChart, val key: String = "", val reader: NumbersReader? = null) : OpenedPage
 
 /** Your settings and your account. */
 @Serializable
@@ -170,6 +173,13 @@ data class PeopleKey(val find: Boolean = false) : OpenedPage
 @SerialName("person")
 data class PersonKey(val username: String) : OpenedPage
 
+/** A stack in somebody's bookcase, or what they're reading now when it names none. [layout]: how the books stood that led there. */
+@Serializable
+@SerialName("their stack")
+data class TheirStackKey(val username: String, val stackId: String? = null, val series: String? = null, val kind: BookKind? = null, val layout: Layout = Layout.Covers) : OpenedPage {
+    constructor(username: String, stack: StackRef?, kind: BookKind?, layout: Layout) : this(username, (stack as? StackRef.Own)?.id, (stack as? StackRef.OfSeries)?.key, kind, layout)
+}
+
 /** What a page is called in the usage stats, or null for one the iPhone doesn't count either. [discovering]: the Library is open at Discover. [social]: where Social is open. */
 internal fun screenOf(page: NavKey, discovering: Boolean = false, social: SocialPart = SocialPart.Friends): Screen? = when (page) {
     is FirstPage -> when (page.tab) {
@@ -189,14 +199,14 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         StatsKey -> Screen.Stats
         is HistoryKey -> Screen.ReadingHistory
         GoalsKey -> Screen.Goals
-        NumbersKey, is NumbersBooksKey -> Screen.BooksInNumbers
+        is NumbersKey, is NumbersBooksKey -> Screen.BooksInNumbers
         SettingsKey -> Screen.Settings
         NewsKey -> Screen.WhatsNew
         AcknowledgementsKey -> Screen.Acknowledgements
         PickVoteKey -> Screen.HelpMePick
         is PeopleKey -> Screen.People
         is PersonKey -> Screen.Profile
-        is ChaptersKey, is StackKey, is SeriesStackKey, GenresKey, CreditsKey, is NoticeKey -> null
+        is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey -> null
     }
     else -> null
 }

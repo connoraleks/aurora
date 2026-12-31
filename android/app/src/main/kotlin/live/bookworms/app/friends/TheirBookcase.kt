@@ -81,7 +81,7 @@ internal fun LazyGridScope.theirBookcase(known: KnownPerson, who: Someone, view:
 }
 
 @Composable
-private fun Said(words: String) = GlassPanel(Modifier.fillMaxWidth()) { Hint(words) }
+internal fun Said(words: String) = GlassPanel(Modifier.fillMaxWidth()) { Hint(words) }
 
 private fun optionsName(view: LibraryView) = if (view.offersKind) "Filter and view" else "View"
 

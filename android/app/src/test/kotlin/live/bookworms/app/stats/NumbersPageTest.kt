@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -41,6 +42,7 @@ import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.NumbersBooksKey
@@ -71,11 +73,11 @@ class NumbersPageTest {
     private lateinit var shelf: ShelfModel
     private val turning = StateRestorationTester(page)
 
-    private fun show() {
+    private fun show(reader: NumbersReader? = null) {
         shelf = ShelfModel(service, copiesHere(), ME)
         val model = NumbersModel(service)
         turning.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { NumbersPage(model, shelf, NumbersDoors(lists::add, books::add) { library++ }) {} } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { NumbersPage(model.of(reader), shelf, NumbersDoors(lists::add, books::add) { library++ }, reader) {} } }
         }
     }
 
@@ -294,6 +296,53 @@ class NumbersPageTest {
         page.onNodeWithText("Finish a book and it is counted here: by rating, genre, author, decade and length.").assertExists()
         button("Go to your library").performClick()
         assertEquals(1, library)
+    }
+
+    // Somebody else's
+
+    private val ana = NumbersReader("ana", "Ana")
+
+    @Test fun `somebody else's are said of them, and nothing asks them to do your part`() {
+        show(ana)
+        appears("27")
+        heading("Ana's books in numbers").assertExists()
+        for (says in listOf("Gives most often: 4 stars", "Not rated yet: 2 books", "1 book has no genre yet. See them", "New this year: 8", "Rated highest: 2010s, average 4.0 stars")) books(says).assertExists()
+        page.onNode(hasContentDescription("Authors read: ", substring = true)).assertExists()
+        page.onNodeWithText("How they were read").assertExists()
+        for (yours in listOf("You", "Rate them", "Sort them")) page.onAllNodes(hasText(yours, substring = true) or hasContentDescription(yours, substring = true)).assertCountEquals(0)
+        button("BOOKS FINISHED").performClick()
+        assertEquals(listOf(NumbersBooksKey("2026", NumbersChart.ALL, reader = ana)), lists)
+        assertEquals(listOf("numbers latest of ana"), service.asked.filter { it.startsWith("numbers") }.distinct())
+    }
+
+    @Test fun `days they hide are said to be hidden`() {
+        service.numbers = mapOf(null to ALL_TIME.with { copy(years = emptyList()) }.copy(datesShown = false))
+        show(ana)
+        appears("All time. Ana keeps when they read each book to themselves.")
+        isGone("All time")
+    }
+
+    @Test fun `books of theirs without a day don't say that they hide it`() {
+        service.numbers = mapOf(null to ALL_TIME.with { copy(years = emptyList()) })
+        show(ana)
+        appears("9,786")
+        page.onNodeWithText("keeps when", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun `nothing finished, nothing rated, and nothing that came, of theirs`() {
+        service.before = { throw BackendError(null, "offline", "") }
+        show(ana)
+        appears("Couldn't load these books in numbers")
+        service.before = {}
+        val none = ALL_TIME.numbers.all.copy(books = 0, rated = 0, average = null, ids = emptyList())
+        service.numbers = mapOf(null to ALL_TIME.with { copy(years = emptyList(), all = none) })
+        button("Try again").performClick()
+        appears("Nothing finished yet")
+        page.onNodeWithText("Ana hasn't finished a book here yet.").assertExists()
+        isGone("Go to your library")
+        service.numbers = mapOf(null to THIS_YEAR.with { copy(ratings = ratings.copy(rated = 0, most = null, five = ratings.five.copy(books = 0))) })
+        loads()
+        appears("Nothing rated yet.")
     }
 
     @Test fun `without a rating it says what to do, and shows no empty chart`() {

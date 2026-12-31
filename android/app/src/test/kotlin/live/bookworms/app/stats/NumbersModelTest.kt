@@ -9,10 +9,13 @@ import live.bookworms.app.data.ALL_TIME
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.THIS_YEAR
+import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.library.Old
 import live.bookworms.rules.ReaderNumbers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +62,32 @@ class NumbersModelTest {
         load("2019")
         assertEquals(THIS_YEAR, page("2019"))
         assertEquals(THIS_YEAR, page("2026"))
+    }
+
+    @Test fun `somebody else's are asked for them and kept apart from yours`() {
+        load(null)
+        val ana = model.of(NumbersReader("ana", "Ana"))
+        assertNull(ana.now.value.page(null))
+        CoroutineScope(Dispatchers.Main).launch { ana.load("all") }
+        assertEquals(listOf("numbers latest", "numbers all of ana"), service.asked)
+        assertNull(page("all"))
+        assertSame("the books behind a number open at once", ana, model.of(NumbersReader("ana", "Ana")))
+        assertNotSame(ana, model.of(NumbersReader("leo", "Leo")))
+        assertSame(model, model.of(null))
+    }
+
+    @Test fun `what somebody stopped sharing goes, and what only didn't come stays`() {
+        val ana = model.of(NumbersReader("ana", "Ana"))
+        val ask = { CoroutineScope(Dispatchers.Main).launch { ana.load(null) } }
+        ask()
+        service.before = { throw BackendError(503, "", "") }
+        ask()
+        assertEquals(THIS_YEAR, ana.now.value.page(null))
+        service.before = { throw BackendError(404, "not_found", "") }
+        ask()
+        assertNull(ana.now.value.page(null))
+        assertNull(ana.now.value.page("2026"))
+        assertEquals(Old.Failed, ana.now.value.lost(null))
     }
 
     @Test fun `one that didn't come says why, and leaves what was there`() {

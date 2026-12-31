@@ -72,7 +72,7 @@ fun NumbersBooksPage(key: NumbersBooksKey, model: NumbersModel, shelf: ShelfMode
             if (lost == null) Waiting("Loading these books") else EmptyNote("Couldn't load these books", "Check your connection and try again.") { PillButton("Try again", { scope.launch { model.load(key.scope) } }) }
             return@SubPage
         }
-        if (lost != null) OutOfDate(lost, what = "books in numbers")
+        if (lost != null) OutOfDate(lost, what = "books in numbers", whose = if (key.reader == null) "your" else "their")
         if (group == null) {
             EmptyNote("Nothing here now", "These books are counted somewhere else now. Go back to see where.")
             return@SubPage

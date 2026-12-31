@@ -1,12 +1,15 @@
 package live.bookworms.app.shell
 
 import androidx.navigation3.runtime.NavKey
+import live.bookworms.app.friends.NumbersReader
+import live.bookworms.app.library.Layout
 import live.bookworms.app.shell.Tab.Home
 import live.bookworms.app.shell.Tab.Library
 import live.bookworms.app.shell.Tab.Search
 import live.bookworms.app.shell.Tab.Social
 import live.bookworms.app.shell.Tab.You
 import live.bookworms.app.social.SocialPart
+import live.bookworms.rules.BookKind
 import live.bookworms.rules.NumbersChart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -224,9 +227,24 @@ class PlacesTest {
     }
 
     @Test fun `your numbers and the books behind one come back`() {
-        val opened = listOf(StatsKey, HistoryKey("2026-12-24"), NumbersKey, NumbersBooksKey("2026", NumbersChart.AUTHOR, "mara ellison"))
+        val opened = listOf(StatsKey, HistoryKey("2026-12-24"), NumbersKey(), NumbersBooksKey("2026", NumbersChart.AUTHOR, "mara ellison"))
         opened.forEach(places::open)
         assertEquals(first(Home) + opened, Places.of(places.save()).apply { restore("ana") }.stack(Home).toList())
+    }
+
+    @Test fun `somebody's stacks and numbers come back, each on a page of its own`() {
+        val ana = NumbersReader("ana", "Ana")
+        val opened = listOf(
+            PersonKey("ana_reads"), TheirStackKey("ana_reads", layout = Layout.List), TheirStackKey("ana_reads", stackId = "s"), TheirStackKey("ana_reads", series = "dune", kind = BookKind.Books, layout = Layout.Spines),
+            NumbersKey(ana), NumbersKey(NumbersReader("leo", "Leo")), NumbersKey(), NumbersBooksKey("all", NumbersChart.ALL, reader = ana), NumbersBooksKey("all", NumbersChart.ALL),
+        )
+        opened.forEach(places::open)
+        assertEquals(first(Home) + opened, Places.of(places.save()).apply { restore("ana") }.stack(Home).toList())
+    }
+
+    @Test fun `numbers kept before anybody else had any are yours`() {
+        val saved = places.save().apply { putStringArrayList("pages Home", arrayListOf("""{"type":"numbers"}""", """{"type":"numbers books","scope":"2026","chart":"ALL"}""")) }
+        assertEquals(first(Home) + NumbersKey() + NumbersBooksKey("2026", NumbersChart.ALL), Places.of(saved).apply { restore("ana") }.stack(Home).toList())
     }
 
     @Test fun `nothing saved, or a tab that is gone, is Home`() {

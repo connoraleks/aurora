@@ -53,9 +53,9 @@ import live.bookworms.rules.Words
 
 /**
  * A stack's books as one shelf, in the order they come. Under each stands its number in the series
- * they share, and the year it was read when they were read over several. Null when there are none.
+ * they share, and the year it was read when they were read over several. Null when there are none. [undated] is said of read ones without a day.
  */
-internal fun stackShelf(rows: List<ShelfRow>): SectionView? {
+internal fun stackShelf(rows: List<ShelfRow>, undated: String = "Read, date unknown"): SectionView? {
     val first = rows.firstOrNull() ?: return null
     val books = rows.shelfBooks()
     val years = Stacks.years(books)
@@ -63,7 +63,7 @@ internal fun stackShelf(rows: List<ShelfRow>): SectionView? {
     val title = when {
         first.status != "finished" -> Bookcase.title(first.status)
         years != null -> "Read $years"
-        else -> first.finishedOn?.let { "Read in ${it.take(4)}" } ?: "Read, date unknown"
+        else -> first.finishedOn?.let { "Read in ${it.take(4)}" } ?: undated
     }
     return SectionView("stack", title, Words.counted(rows.size, "book"), rows.zip(books) { row, book ->
         Standing(row, if (numbered) Series.of(book.about)?.position?.let { "#${Series.number(it)}" } else null, if (years != null) row.finishedOn?.take(4) else null)

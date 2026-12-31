@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import kotlinx.serialization.Serializable
 import live.bookworms.app.data.TheirGoal
 import live.bookworms.app.data.TheirReading
 import live.bookworms.app.design.CardAction
@@ -36,6 +37,7 @@ import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.Words
 
 /** Whose books in numbers a page is about. */
+@Serializable
 data class NumbersReader(val id: String, val firstName: String)
 
 private val Edge = 6.dp
