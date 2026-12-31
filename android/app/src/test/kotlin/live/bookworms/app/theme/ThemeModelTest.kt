@@ -2,6 +2,7 @@ package live.bookworms.app.theme
 
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -125,6 +126,33 @@ class ThemeModelTest {
         service.before = {}
         assertEquals(Outcome.Saved, model.save(mine, mine.worn))
         assertEquals("rain", service.theme?.backdrop)
+    }
+
+    @Test fun `opened again while it still saves, it shows what's saved`() = runBlocking {
+        val mine = opened()
+        val gate = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("saveTheme")) gate.await() }
+        val saving = async { model.save(mine, mine.sunset().copy(look = Look("paper", "calm", 60))) }
+        yield()
+        val again = async { model.load() }
+        yield()
+        gate.complete(Unit)
+        assertEquals(Outcome.Saved, saving.await())
+        assertEquals("sunset" to "paper", again.await()?.worn?.run { theme.backdrop to look?.theme })
+        assertEquals("sunset" to "paper", themes.shown.value.run { theme?.backdrop to look.theme })
+    }
+
+    @Test fun `Night or Paper isn't saved while nobody knows what it was`() = runBlocking {
+        val mine = opened()
+        val to = mine.worn.copy(look = Look("paper", "calm", 60))
+        service.before = { if (it.startsWith("save") || it == "myTheme") throw offline }
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), model.save(mine, to))
+        service.before = { if (it == "look") throw offline }
+        assertEquals(Outcome.Failed(BookActions.DIDNT_SAVE), model.save(mine, to))
+        service.before = {}
+        assertEquals(Outcome.Saved, model.save(mine, to))
+        assertEquals("paper", service.look.theme)
+        assertEquals("paper", themes.shown.value.look.theme)
     }
 
     @Test fun `Night or Paper that couldn't be loaded isn't sent, and stays on the app`() = runBlocking {
