@@ -15,12 +15,17 @@ import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.Keepsake
+import live.bookworms.rules.PageStatus
+import live.bookworms.rules.PageTheme
 import live.bookworms.rules.Person
 import live.bookworms.rules.ProfileBookcase
+import live.bookworms.rules.ProfileSpace
+import live.bookworms.rules.PublicPage
 import live.bookworms.rules.ShelfBack
 import live.bookworms.rules.ShelfEdge
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
+import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.SuggestionReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -166,9 +171,44 @@ class SupabasePeopleTest {
             "/rest/v1/club_memberships",
             """[{"user_id":"$ME","club":{"id":"c1","name":"Tidewater"}},{"user_id":"ana","club":{"id":"c1","name":"Tidewater"}},{"user_id":"ana","club":{"id":"c2","name":"Night Owls"}},{"user_id":"$ME","club":{"id":"c3","name":"Mine"}}]""",
         )
-        assertEquals(Someone(person("ana"), "Mostly sea stories.", seesShelf = false, takesRequests = true, clubs = listOf("Tidewater")), backend.someone("Ana_Reads"))
+        service.answer("rpc/profile_space", """{"status":{"text":"Ch. 32","set_at":"2026-12-30T10:00:00+00:00","pinned":false},"theme":{"backdrop":"night","accent":"rose"},"shows_books":false,"top_books":[]}""")
+        service.answer("rpc/public_page", """{"username":"ana_reads","name":"Ana","top_books":[{"id":"b1","title":"Emma"}],"reading":[],"finished":[]}""")
+        val ana = Someone(
+            person("ana"), "Mostly sea stories.", seesShelf = false, takesRequests = true, clubs = listOf("Tidewater"), genres = listOf("fantasy"),
+            space = ProfileSpace(PageStatus("Ch. 32", "2026-12-30T10:00:00+00:00", false), PageTheme(backdrop = "night", accent = "rose")), open = PublicPage("Ana", listOf(SpaceBook("b1", "Emma"))),
+        )
+        assertEquals(ana, backend.someone("Ana_Reads"))
         assertEquals("eq.ana_reads", one("/rest/v1/profiles").param("username"))
         assertEquals(json("""{"p_user":"ana"}"""), json(one("rpc/profile_access").body))
+        assertEquals(json("""{"p_user":"ana"}"""), json(one("rpc/profile_space").body))
+        assertEquals(json("""{"p_username":"ana_reads"}"""), json(one("rpc/public_page").body))
+        assertEquals("it can be kept on the phone as it is", ana, Json.decodeFromString<Someone>(Json.encodeToString(ana)))
+    }
+
+    @Test fun `what anybody may open is only asked when their library isn't shared with you`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/rest/v1/profiles", """[{"id":"ana","username":"ana_reads","display_name":"Ana","avatar_url":null}]""")
+        service.answer("/rest/v1/club_memberships", "[]")
+        service.answer("rpc/profile_access", """[{"can_see_shelf":true,"accepts_friend_requests":true}]""")
+        service.answer("rpc/profile_space", "null")
+        assertEquals(Someone(person("ana"), seesShelf = true, takesRequests = true), backend.someone("ana_reads"))
+        assertTrue(service.asked("rpc/public_page").isEmpty())
+        service.answer("rpc/profile_access", """[{"can_see_shelf":false,"accepts_friend_requests":true}]""")
+        service.answer("rpc/public_page", "null")
+        assertNull("they keep it closed", backend.someone("ana_reads")?.open)
+    }
+
+    @Test fun `a page that can't be asked in full isn't said to be all there is`() = runBlocking {
+        val backend = signedIn()
+        for (part in listOf("rpc/profile_access", "rpc/profile_space", "rpc/public_page", "/rest/v1/club_memberships")) {
+            service.answer("/rest/v1/profiles", """[{"id":"ana","username":"ana_reads","display_name":"Ana","avatar_url":null}]""")
+            service.answer("/rest/v1/club_memberships", "[]")
+            service.answer("rpc/profile_access", """[{"can_see_shelf":false,"accepts_friend_requests":true}]""")
+            service.answer("rpc/profile_space", "null")
+            service.answer("rpc/public_page", "null")
+            service.answer(part, """{"message":"no"}""", 500)
+            assertEquals(part, 500, failure { backend.someone("ana_reads") }.status)
+        }
     }
 
     private val profile = mapOf(
@@ -181,6 +221,10 @@ class SupabasePeopleTest {
         "/rest/v1/book_stacks" to """[{"id":"k1","name":"Austen"}]""",
         "rpc/reader_summary" to """[{"books_this_year":12,"books_all_time":57,"streak":4,"days_this_week":3}]""",
         "rpc/reader_goal" to """[{"unit":"books","target":30,"done":12}]""",
+        "rpc/reader_portrait" to """{"books":57,"genres":[{"slug":"fantasy","books":20}],"genre_books":40}""",
+        "rpc/reader_quotes" to """{"total":31,"locked_count":2,"quotes":[
+            {"id":"q1","user_id":"ana","book_id":"b1","book_title":"Emma","book_authors":["Jane Austen"],"book_cover_url":"https://covers.example/e.jpg","body":"Badly done, Emma!","note":null,"percent":80,"place_label":null,"visibility":"shelf","pinned":true,"source":"manual","created_at":"2026-12-01T10:00:00+00:00","mine":false,"covered":true},
+            {"id":"q2","user_id":"ana","body":"Of no book"}]}""",
     )
 
     @Test fun `what somebody lets you see of their reading`() = runBlocking {
@@ -198,6 +242,9 @@ class SupabasePeopleTest {
         assertEquals(listOf(Keepsake.Cat), theirs.bookcase.look.keepsakes)
         assertEquals(ReaderSummary(12, 57, 4, 3), theirs.summary)
         assertEquals(TheirGoal("books", 30, 12), theirs.goal)
+        assertEquals("Fantasy reader", theirs.portrait?.headline)
+        val badly = SavedQuote("q1", "ana", "Badly done, Emma!", percent = 80.0, pinned = true, covered = true)
+        assertEquals(TheirQuotes(listOf(PageQuote(badly, SpaceBook("b1", "Emma", listOf("Jane Austen"), "https://covers.example/e.jpg"))), total = 31, locked = 2), theirs.quotes)
 
         val shelf = one("rpc/profile_shelf")
         assertEquals("ana", (json(shelf.body) as JsonObject)["p_user"]?.jsonPrimitive?.content)
@@ -210,13 +257,15 @@ class SupabasePeopleTest {
         assertEquals(json("""{"p_user":"ana","p_tz":"America/New_York"}"""), json(one("rpc/reader_summary").body))
         assertEquals(json("""{"p_user":"ana","p_year":2026,"p_tz":"America/New_York"}"""), json(one("rpc/reader_goal").body))
         assertEquals(json("""{"p_user":"ana"}"""), json(one("rpc/profile_bookcase").body))
+        assertEquals(json("""{"p_user":"ana","p_tz":"America/New_York"}"""), json(one("rpc/reader_portrait").body))
+        assertEquals(json("""{"p_user":"ana","p_limit":30}"""), json(one("rpc/reader_quotes").body))
         // It can be kept on the phone as it is.
         assertEquals(theirs, Json.decodeFromString<TheirReading>(Json.encodeToString(theirs)))
     }
 
     @Test fun `somebody with nothing set, and nothing read`() = runBlocking {
         val backend = signedIn()
-        profile.keys.forEach { service.answer(it, "[]") }
+        profile.keys.forEach { service.answer(it, when { "portrait" in it -> "null"; "quotes" in it -> """{"quotes":[],"total":0,"locked_count":0}"""; else -> "[]" }) }
         assertEquals(TheirReading(year = 2026), backend.reading("ana", 2026, ZoneId.of("UTC")))
         assertEquals(ProfileBookcase(), TheirReading().bookcase.arranged)
         assertEquals(ShelfLook(), TheirReading().bookcase.look)

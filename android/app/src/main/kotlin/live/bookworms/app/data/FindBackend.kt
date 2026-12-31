@@ -22,6 +22,9 @@ interface FindBackend {
     /** [quick] asks only for what's known at once, to show until the whole answer is there. */
     suspend fun searchBooks(query: String, quick: Boolean = false): List<FoundBook>
     suspend fun searchAuthors(query: String): List<Author>
+
+    /** The address of a photo of each, null when there's none. One it can't tell now is left out. */
+    suspend fun authorPhotos(names: List<String>): Map<String, String?>
     suspend fun searchComics(query: String): FoundComics
 
     /** Series of books that fit. A catalog that isn't answering makes it shorter. */

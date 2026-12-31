@@ -1361,6 +1361,14 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** Whose goal was asked for last. */
     var readingYear: Int? = null
 
+    /** The website's photos of authors. One that isn't here it can't answer about. */
+    var photos = mapOf<String, String?>()
+
+    override suspend fun authorPhotos(names: List<String>): Map<String, String?> {
+        ask("authorPhotos ${names.joinToString()}")
+        return photos.filterKeys { it in names }
+    }
+
     override suspend fun reading(userId: String, year: Int, zone: ZoneId): TheirReading {
         readingYear = year
         ask("reading $userId")

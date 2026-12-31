@@ -53,6 +53,10 @@ internal class SupabaseFinding(private val door: SupabaseDoor, private val websi
 
     override suspend fun searchAuthors(query: String): List<Author> = door.asked { website.get("authors/search", "q" to query.trim()).list("results") }
 
+    override suspend fun authorPhotos(names: List<String>): Map<String, String?> = door.asked {
+        json.decodeFromJsonElement(website.get("authors/portraits", *names.map { "name" to it }.toTypedArray()).jsonObject.getValue("portraits"))
+    }
+
     override suspend fun searchComics(query: String): FoundComics = door.asked {
         website.get("comics/search", "q" to query.trim()).let { FoundComics(it.list("series"), it.list("issues")) }
     }
