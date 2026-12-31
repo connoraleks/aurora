@@ -23,6 +23,7 @@ import live.bookworms.app.data.Club
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.BookCover
+import live.bookworms.app.design.Chevron
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.SmallPill
@@ -93,7 +94,10 @@ private fun Cover(book: SpaceBook, mine: ShelfRow?, width: Dp, open: (String) ->
 @Composable
 private fun Title(book: SpaceBook, open: (String) -> Unit, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Box(Modifier.reaching().clickable(onClickLabel = "Open the book") { open(book.id) }.heightIn(min = 48.dp).semantics { heading() }, contentAlignment = Alignment.CenterStart) {
-        Text(book.title, Modifier.seen(), style = Theme.display(24))
+        Row(Modifier.seen(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(book.title, Modifier.weight(1f, fill = false), style = Theme.display(24))
+            Chevron()
+        }
     }
     if (book.authors.isNotEmpty()) Hint(book.authors.joinToString())
 }

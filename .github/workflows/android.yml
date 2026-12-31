@@ -169,9 +169,9 @@ jobs:
           SKIP_BUILD: 1
           PHONE: ${{ matrix.phone }}
           FIRST: live.bookworms.phone.BookPathTest,live.bookworms.phone.FindPathTest
-          SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest
+          SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest,live.bookworms.phone.TrophiesPathTest
           THIRD: live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest,live.bookworms.phone.QuotesPathTest,live.bookworms.phone.SharePathTest,live.bookworms.phone.StacksPathTest
-          FOURTH: live.bookworms.phone.FriendsPathTest
+          FOURTH: live.bookworms.phone.ClubsPathTest,live.bookworms.phone.FriendsPathTest
         run: |
           case "$PHONE" in
             first) these="class=$FIRST" ;;
