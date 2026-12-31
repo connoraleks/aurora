@@ -1,0 +1,13 @@
+{"from": "src/domain/usage-stats.ts", "cases": [
+  {"in":null,"out":"older"},
+  {"in":"yesterday","out":"older"},
+  {"in":"2026-12-31T17:00:00.000Z","out":"first day"},
+  {"in":"2026-12-31T12:00:00.000Z","out":"first day"},
+  {"in":"2026-12-30T13:00:00.000Z","out":"first day"},
+  {"in":"2026-12-30T12:00:00.000Z","out":"first week"},
+  {"in":"2026-12-24T13:00:00.000Z","out":"first week"},
+  {"in":"2026-12-24T12:00:00.000Z","out":"first month"},
+  {"in":"2026-12-01T13:00:00.000Z","out":"first month"},
+  {"in":"2026-12-01T12:00:00.000Z","out":"older"},
+  {"in":"2025-12-21T12:00:00.000Z","out":"older"}
+]}

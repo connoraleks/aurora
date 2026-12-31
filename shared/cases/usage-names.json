@@ -1,0 +1,5 @@
+{"from": "src/domain/usage-stats.ts", "cases": [
+  {"in":"events","out":["Screen.viewed","Onboarding.finished","Book.added","Progress.logged","Reader.opened","Club.joined","Discussion.posted","Friend.requested","Store.opened","Search.noResults","Error.shown","Feedback.sent"]},
+  {"in":"screens","out":["Landing","Sign in","Welcome","Join a club","Home","Library","Find a book","Search","Author","Series","Book","Give a book","Discover","Awards","Help me pick","Import","Stats","Reading history","Books in numbers","Goals","Clubs","Club","Club discussion","Club meetings","Club vote","Club polls","Club settings","Club wishlists","Club library","Club goal","Club books","Club members","Friends","League","Lending shelf","Buddy read","Review","Shelf","Messages","Chat","People","Profile","Trophies","Customize page","Make it yours","Widgets","Notifications","Settings","Send feedback","Acknowledgements","What's new","Reports inbox","Reader","Story so far","Book places","Other"]},
+  {"in":"excluded","out":["c91e9fe6633e970cd50fceed29ef0fd8e5f0f795611d23a6283a7ccd26af65a4"]}
+]}

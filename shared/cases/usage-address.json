@@ -1,0 +1,5 @@
+{"from": "src/domain/usage-stats.ts", "cases": [
+  {"in":"app","out":"7E263679-739B-4B85-B3D4-3ADC5F8C6D26"},
+  {"in":"url","out":"https://nom.telemetrydeck.com/v2/namespace/com.bookworms/"},
+  {"in":"salt","out":"bookworms-usage-v1"}
+]}
