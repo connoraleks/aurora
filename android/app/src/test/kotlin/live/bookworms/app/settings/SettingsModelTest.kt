@@ -202,6 +202,15 @@ class SettingsModelTest {
         assertEquals("Sam R", opened().now.value?.profile?.displayName)
     }
 
+    @Test fun `and so does your picture, also when it's taken off`() {
+        val model = opened().apply { load() }
+        model.pictured("https://pictures.example/new.png")
+        assertEquals("https://pictures.example/new.png", model.now.value?.profile?.avatarUrl)
+        assertEquals("https://pictures.example/new.png", opened().now.value?.profile?.avatarUrl)
+        model.pictured(null)
+        assertNull(model.now.value?.profile?.avatarUrl)
+    }
+
     // Usage stats and crash reports
 
     @Test fun `what the account says about stats is obeyed, and not what the phone remembers`() = runBlocking {

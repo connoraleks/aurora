@@ -7,7 +7,7 @@ import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A page of their own: a line under their name, two favorites and one panel less. It's what a friend gets to see. */
+/** A page of their own: a line under their name, two favorites, one panel less, a bookplate and a picture. It's what a friend gets to see. */
 @RunWith(AndroidJUnit4::class)
 class YourPagePathTest : PhoneTest() {
     private val reader = reader("dressing")
@@ -15,8 +15,7 @@ class YourPagePathTest : PhoneTest() {
 
     @Test fun aReaderCustomizesTheirPageAndAFriendSeesIt() {
         signIn(reader)
-        phone.tap("You")
-        phone.tap(By.desc("Customize your page"))
+        openCustomize()
 
         phone.tap("Status line")
         phone.fill("Your status", STATUS)
@@ -46,6 +45,50 @@ class YourPagePathTest : PhoneTest() {
         phone.reaches(By.descStartsWith("Status: $STATUS"))
         for ((i, title) in FAVORITES.withIndex()) phone.reaches(By.desc("Number ${i + 1}: $title"))
     }
+
+    @Test fun aReaderMakesABookplateAndItIsTheirPicture() {
+        signIn(reader)
+        openCustomize()
+        phone.tap("Bookplate")
+        phone.tap("Make a bookplate")
+        phone.tap(By.desc("Navy"))
+        phone.tap(By.desc("Cat"))
+        phone.tap("Save")
+        phone.until("the friend doesn't get the bookplate") { shown().optJSONObject("bookplate")?.run { getString("ink") == "navy" && getString("motif") == "cat" } == true }
+        phone.tap(By.desc("Back"))
+        phone.sees(By.descContains("bookplate: cat"))
+
+        phone.tap(By.desc("Settings"))
+        phone.tap("Add a picture")
+        phone.tap("Use my bookplate")
+        phone.tap("Save")
+        val plate = pictured("bookplate-")
+        phone.tap("Change picture")
+        phone.tap(By.desc("Fox"))
+        phone.tap("Save")
+        val fox = pictured("ready-fox-")
+        // The one before is gone from the shelf where pictures are kept.
+        phone.until("the first picture is still there") { runCatching { picture(plate) }.isFailure }
+        check("PNG" in picture(fox)) { "$fox is no picture" }
+    }
+
+    /** The page has to be there first: a tap on what isn't there yet goes looking for it down the page. */
+    private fun openCustomize() {
+        phone.tap("You")
+        phone.sees(By.desc("Customize your page"))
+        phone.tap(By.desc("Customize your page"))
+    }
+
+    /** The address of their picture as their friend gets it, once it's this kind. There's a file at it. */
+    private fun pictured(kind: String): String {
+        phone.until("the friend doesn't get the $kind picture") { "/$kind" in shown().optString("avatar_url") }
+        return shown().getString("avatar_url").also { check("PNG" in picture(it)) { "$it is no picture" } }
+    }
+
+    private fun picture(address: String) = asks("GET", address.substringAfter(":${Phone.SUPABASE}/"), reader = friend)
+
+    /** Their name and picture as their friend may read them. */
+    private fun shown() = JSONArray(asks("GET", "rest/v1/profiles?select=avatar_url,bookplate&id=eq.${reader.id}", reader = friend)).getJSONObject(0)
 
     /** Their page as the service hands it to their friend. */
     private fun seen() = JSONObject(asks("POST", "rest/v1/rpc/profile_space", JSONObject(mapOf("p_user" to reader.id)), friend))

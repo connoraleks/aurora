@@ -168,6 +168,13 @@ class SettingsModel(
         viewModelScope.launch { known(had.copy(profile = change.on(had.profile))) }
     }
 
+    /** Your picture is another one, or none. */
+    fun pictured(url: String?) {
+        val had = saved ?: return
+        changes++
+        viewModelScope.launch { known(had.copy(profile = had.profile.copy(avatarUrl = url))) }
+    }
+
     private suspend fun ask() = Mine(backend.profile(), backend.settings() ?: AccountSettings())
 
     /** Null when it can't be asked. */

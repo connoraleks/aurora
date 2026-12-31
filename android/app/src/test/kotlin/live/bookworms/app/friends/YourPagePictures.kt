@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -35,12 +36,14 @@ import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
 import live.bookworms.app.search.SearchModel
+import live.bookworms.app.settings.MyPicture
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.app.theme.ThemeModel
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.FeaturedReview
 import live.bookworms.rules.FeaturedShelf
@@ -48,6 +51,9 @@ import live.bookworms.rules.GroupBy
 import live.bookworms.rules.PagePanels
 import live.bookworms.rules.PageStatus
 import live.bookworms.rules.Panel
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.Prompt
 import live.bookworms.rules.PromptAnswer
@@ -70,7 +76,7 @@ class YourPagePictures {
     private val notes = Notes()
     private val shelf by lazy { ShelfModel(service, copies, ME) }
     private val mine by lazy { MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes) }
-    private val parts by lazy { PageParts(YourPage(service, notes) { NOON }, ThemeModel(service, AppThemeStore(service, copies), ME, notes), ShelfLooks(service, copies, ME, notes), shelf, mine, SearchModel(service, copies, ME), service::addToCatalog, notes) { NOON } }
+    private val parts by lazy { PageParts(YourPage(service, notes, MyPicture(service, { byteArrayOf(1) }, { byteArrayOf(2) }) { _, _ -> }) { NOON }, ThemeModel(service, AppThemeStore(service, copies), ME, notes), ShelfLooks(service, copies, ME, notes), shelf, mine, SearchModel(service, copies, ME), service::addToCatalog, notes) { NOON } }
 
     /** What was picked for each part of the page. */
     private fun picked() {
@@ -99,6 +105,14 @@ class YourPagePictures {
     @Test fun `your page with everything on it`() {
         picked()
         you("you-customize", "Change your theme book")
+    }
+
+    @Test fun `your page with a bookplate, on covers and without`() {
+        service.bookplate = Bookplate(PlateFrame.Plate, PlateInk.Teal, PlateMotif.Moon, "SR")
+        you("you-bookplate", "right at the top of your page.")
+        picked()
+        service.yourSpace = service.yourSpace.copy(topBooks = service.yourSpace.topBooks.map { it.copy(coverUrl = "https://covers.example/${it.id}.jpg") })
+        you("you-bookplate-covers", "Change your theme book")
     }
 
     @Test fun `the review and the shelf you picked`() {
@@ -132,6 +146,18 @@ class YourPagePictures {
     @Test fun `the status line`() {
         picked()
         step("status", PageStep.Status, hasText("/80", substring = true))
+    }
+
+    @Test fun `a first bookplate`() = step("bookplate-new", PageStep.Bookplate, hasText("Make a bookplate"))
+
+    @Test fun `your bookplate`() {
+        service.bookplate = Bookplate(PlateFrame.Seal, PlateInk.Navy, PlateMotif.Cat, "SR")
+        step("bookplate", PageStep.Bookplate, hasText("Shape"))
+    }
+
+    @Test fun `your bookplate, further down`() {
+        service.bookplate = Bookplate(PlateFrame.Plate, PlateInk.Oxblood, null, "SR")
+        step("bookplate-initials", PageStep.Bookplate, hasText("Initials")) { onNode(hasText("Remove bookplate")).performScrollTo() }
     }
 
     @Test fun `the Top 8`() {

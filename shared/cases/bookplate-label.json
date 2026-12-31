@@ -1,0 +1,18 @@
+{"from": "src/domain/bookplate.ts", "cases": [
+  {"in":{"plate":{"frame":"round","ink":"oxblood","motif":"book","initials":""},"owner":null},"out":"Bookplate: open book"},
+  {"in":{"plate":{"frame":"round","ink":"oxblood","motif":"book","initials":""},"owner":"James"},"out":"James's bookplate: open book"},
+  {"in":{"plate":{"frame":"round","ink":"forest","motif":"cat","initials":"SR"},"owner":null},"out":"Bookplate: cat, initials S R"},
+  {"in":{"plate":{"frame":"round","ink":"forest","motif":"cat","initials":"SR"},"owner":"James"},"out":"James's bookplate: cat, initials S R"},
+  {"in":{"plate":{"frame":"seal","ink":"navy","motif":"tree","initials":"A1B"},"owner":null},"out":"Bookplate: pine tree, initials A 1 B"},
+  {"in":{"plate":{"frame":"seal","ink":"navy","motif":"tree","initials":"A1B"},"owner":"James"},"out":"James's bookplate: pine tree, initials A 1 B"},
+  {"in":{"plate":{"frame":"plate","ink":"rust","motif":"worm","initials":"K"},"owner":null},"out":"Bookplate: bookworm, initials K"},
+  {"in":{"plate":{"frame":"plate","ink":"rust","motif":"worm","initials":"K"},"owner":"James"},"out":"James's bookplate: bookworm, initials K"},
+  {"in":{"plate":{"frame":"plate","ink":"teal","motif":"moon","initials":""},"owner":null},"out":"Bookplate: moon"},
+  {"in":{"plate":{"frame":"plate","ink":"teal","motif":"moon","initials":""},"owner":"James"},"out":"James's bookplate: moon"},
+  {"in":{"plate":{"frame":"round","ink":"plum","motif":null,"initials":"S"},"owner":null},"out":"Bookplate: initials S"},
+  {"in":{"plate":{"frame":"round","ink":"plum","motif":null,"initials":"S"},"owner":"James"},"out":"James's bookplate: initials S"},
+  {"in":{"plate":{"frame":"seal","ink":"sepia","motif":null,"initials":"SR"},"owner":null},"out":"Bookplate: initials S R"},
+  {"in":{"plate":{"frame":"seal","ink":"sepia","motif":null,"initials":"SR"},"owner":"James"},"out":"James's bookplate: initials S R"},
+  {"in":{"plate":{"frame":"plate","ink":"charcoal","motif":null,"initials":"SRX"},"owner":null},"out":"Bookplate: initials S R X"},
+  {"in":{"plate":{"frame":"plate","ink":"charcoal","motif":null,"initials":"SRX"},"owner":"James"},"out":"James's bookplate: initials S R X"}
+]}

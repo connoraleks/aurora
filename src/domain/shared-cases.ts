@@ -12,6 +12,7 @@ import { ACTIVITY_CASES } from "./shared-cases-activity";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { BOOK_CASES } from "./shared-cases-book";
 import { BOOK_PEOPLE_CASES } from "./shared-cases-book-people";
+import { BOOKPLATE_CASES } from "./shared-cases-bookplate";
 import { CUSTOMIZE_CASES } from "./shared-cases-customize";
 import { FIND_CASES } from "./shared-cases-find";
 import { FRIENDS_CASES } from "./shared-cases-friends";
@@ -316,6 +317,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...NUMBERS_CASES,
   ...PICTURE_CASES,
   ...PAGE_CASES,
+  ...BOOKPLATE_CASES,
   ...CUSTOMIZE_CASES,
   ...PORTRAIT_CASES,
   ...PROFILE_CASES,

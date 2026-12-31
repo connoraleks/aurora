@@ -19,6 +19,7 @@ import live.bookworms.rules.Author
 import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
@@ -177,9 +178,17 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun saveHeardFrom(answer: HeardFrom) = ask("saveHeardFrom ${answer.key}")
 
-    override suspend fun setAvatar(name: String, png: ByteArray) {
-        ask("setAvatar $name")
-        me = me?.copy(avatarUrl = "https://pictures.example/$name")
+    /** The last file that was kept as your picture. */
+    var picture: OwnPicture? = null
+
+    override suspend fun setAvatar(file: OwnPicture?): String? {
+        changing("setAvatar ${file?.name ?: "none"}") {
+            picture = file
+            val address = file?.let { "https://pictures.example/$ME/${it.name}" }
+            me = me?.copy(avatarUrl = address)
+            profile = profile.copy(avatarUrl = address)
+        }
+        return profile.avatarUrl
     }
 
     override suspend fun library(): List<ShelfRow> {
@@ -238,10 +247,11 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** Your page as you wrote it, besides its theme, and how others see your bookcase. */
     var myPage = MyPage()
     var pageBookcase = ProfileBookcase()
+    var bookplate: Bookplate? = null
 
     override suspend fun myPage(): MyPage {
         ask("myPage")
-        return myPage.copy(genres = profile.genres)
+        return myPage.copy(genres = profile.genres, bookplate = bookplate, name = profile.displayName)
     }
 
     override suspend fun savePage(from: MyPage, to: MyPage) {
@@ -261,6 +271,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
             )
         }
     }
+
+    override suspend fun saveBookplate(plate: Bookplate?) = changing("saveBookplate ${plate?.stored}") { bookplate = plate }
 
     /** Of books that are on it, on your shelves or in the [catalog]. */
     override suspend fun saveTop(bookIds: List<String>) = changing("saveTop ${bookIds.joinToString()}") {
@@ -1409,7 +1421,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun someone(username: String): Someone? {
         ask("someone $username")
         return people.find { it.person.username == username && it.person.id !in blockedIds }
-            ?: me?.takeIf { it.username == username }?.let { Someone(Person(ME, it.username, it.displayName, it.avatarUrl), seesShelf = true, space = yourSpace) }
+            ?: me?.takeIf { it.username == username }?.let { Someone(Person(ME, it.username, it.displayName, it.avatarUrl), seesShelf = true, space = yourSpace, bookplate = bookplate) }
     }
 
     /** What you put on your own page, and what stands there of your books besides themselves. */

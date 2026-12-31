@@ -1,0 +1,16 @@
+{"from": "src/domain/bookplate.ts", "cases": [
+  {"in":null,"out":null},
+  {"in":"round","out":null},
+  {"in":[],"out":null},
+  {"in":{},"out":null},
+  {"in":{"frame":"round","ink":"plum","motif":"cat","initials":"SR"},"out":{"frame":"round","ink":"plum","motif":"cat","initials":"SR"}},
+  {"in":{"frame":"round","ink":"plum","motif":"cat"},"out":{"frame":"round","ink":"plum","motif":"cat","initials":""}},
+  {"in":{"frame":"seal","ink":"plum","initials":"é2"},"out":{"frame":"seal","ink":"plum","motif":null,"initials":"E2"}},
+  {"in":{"frame":"seal","ink":"plum","motif":"submarine","initials":"SR"},"out":{"frame":"seal","ink":"plum","motif":null,"initials":"SR"}},
+  {"in":{"frame":"seal","ink":"plum","motif":"submarine"},"out":null},
+  {"in":{"frame":"hexagon","ink":"plum","motif":"cat"},"out":null},
+  {"in":{"frame":"round","ink":"gold","motif":"cat"},"out":null},
+  {"in":{"frame":"round","ink":"plum","motif":"cat","initials":"KKK"},"out":{"frame":"round","ink":"plum","motif":"cat","initials":""}},
+  {"in":{"frame":"round","ink":"plum","motif":"cat","initials":7},"out":{"frame":"round","ink":"plum","motif":"cat","initials":""}},
+  {"in":{"frame":"round","ink":"plum","motif":7,"initials":""},"out":null}
+]}

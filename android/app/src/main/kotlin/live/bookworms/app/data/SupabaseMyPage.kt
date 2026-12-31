@@ -9,8 +9,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.PagePanels
 import live.bookworms.rules.ProfileBookcase
@@ -37,7 +39,7 @@ internal class SupabaseMyPage(private val door: SupabaseDoor) : MyPageBackend {
     )
 
     @Serializable
-    private data class Genres(@SerialName("favorite_genres") val all: List<String> = emptyList())
+    private data class Of(@SerialName("favorite_genres") val genres: List<String> = emptyList(), @SerialName("display_name") val name: String = "", val bookplate: JsonElement? = null)
 
     override suspend fun myPage(): MyPage = door.signedIn { me ->
         coroutineScope {
@@ -48,20 +50,26 @@ internal class SupabaseMyPage(private val door: SupabaseDoor) : MyPageBackend {
                     order("position", Order.ASCENDING)
                 }.data
             }
-            val genres = async { client.from("profiles").select(Columns.raw("favorite_genres")) { filter { eq("id", me) } }.data }
+            val profile = async { client.from("profiles").select(Columns.raw("favorite_genres, display_name, bookplate")) { filter { eq("id", me) } }.data }
             // Nobody who never touched their page has a row.
             val row = door.readable<Row>(door.rows(page.await())).firstOrNull() ?: Row()
+            val of = door.readable<Of>(door.rows(profile.await())).firstOrNull() ?: Of()
             MyPage(
                 status = row.status.orEmpty(), statusAt = row.statusAt, pinned = row.pinned,
                 top = door.rows(top.await()).mapNotNull { SpaceBook.of((it as? JsonObject)?.get("book")) },
                 favorites = Favorites(ProfileShowcase.cleanNames(row.authors), ProfileShowcase.cleanNames(row.series)),
-                genres = door.readable<Genres>(door.rows(genres.await())).firstOrNull()?.all.orEmpty(),
+                genres = of.genres,
                 answers = ProfileShowcase.answers(row.prompts), reviewId = row.reviewId, shelfId = row.shelfId, panels = PagePanels.of(row.order, row.hidden),
+                bookplate = Bookplate.of(of.bookplate), name = of.name,
             )
         }
     }
 
     override suspend fun savePage(from: MyPage, to: MyPage) = save("profile_pages", from.changes(to))
+
+    override suspend fun saveBookplate(plate: Bookplate?) {
+        door.signedIn { me -> client.from("profiles").update(JsonObject(mapOf("bookplate" to (plate?.stored ?: JsonNull)))) { filter { eq("id", me) } } }
+    }
 
     override suspend fun saveTop(bookIds: List<String>) {
         door.signedIn { door.call("set_top_books", "p_books" to JsonArray(bookIds.map(::JsonPrimitive))) }

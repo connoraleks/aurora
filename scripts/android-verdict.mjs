@@ -7,6 +7,7 @@ export const GENERATED = [
   "android/rules/src/main/kotlin/live/bookworms/rules/Tokens.kt",
   "android/rules/src/main/kotlin/live/bookworms/rules/Reads.kt",
   "android/app/src/main/res/raw/profile_pictures.json",
+  "android/app/src/main/res/raw/bookplate_motifs.json",
 ];
 
 /** Whether anyone can get the Android app, from the text of src/domain/app-features.ts. */

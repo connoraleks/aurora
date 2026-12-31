@@ -53,6 +53,7 @@ class PretendService {
         val path: String = request.url.encodedPath
         fun param(name: String): String? = request.url.parameters[name]
         val bearer: String? = request.headers[HttpHeaders.Authorization]
+        val type: String? = request.body.contentType?.toString()
     }
 
     val asked = mutableListOf<Asked>()
@@ -407,17 +408,48 @@ class SupabaseBackendTest {
         service.answer("PATCH /rest/v1/profiles", "")
         service.answer("POST /storage/v1/object/list/avatars", "[${listed("old.png")},${listed("new.png")}]")
         service.answer("DELETE /storage/v1/object/avatars", "[]")
-        backend.setAvatar("new.png", byteArrayOf(1, 2, 3))
+        assertEquals("https://made-up.supabase.co/storage/v1/object/public/avatars/$ME/new.png", backend.setAvatar(OwnPicture("new.png", byteArrayOf(1, 2, 3))))
+        assertEquals("image/png", service.asked("POST /storage/v1/object/avatars/$ME/new.png").single().type)
         assertTrue("""https://made-up.supabase.co/storage/v1/object/public/avatars/$ME/new.png""" in service.asked("PATCH /rest/v1/profiles").single().body)
         val removed = service.asked("DELETE /storage/v1/object/avatars").single().body
         assertTrue(removed, "old.png" in removed && "new.png" !in removed)
     }
 
-    @Test fun `an older picture that can't be removed holds nothing up`() = runBlocking {
+    @Test fun `an older picture that can't be removed holds nothing up`() = runBlocking<Unit> {
         val backend = signedIn()
         service.answer("POST /storage/v1/object/avatars/$ME/new.png", """{"Key":"avatars/$ME/new.png","Id":"1"}""")
         service.answer("PATCH /rest/v1/profiles", "")
-        backend.setAvatar("new.png", byteArrayOf(1))
+        backend.setAvatar(OwnPicture("new.png", byteArrayOf(1)))
+    }
+
+    @Test fun `a photo says that it's one`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /storage/v1/object/avatars/$ME/1.jpg", """{"Key":"avatars/$ME/1.jpg","Id":"1"}""")
+        service.answer("PATCH /rest/v1/profiles", "")
+        backend.setAvatar(OwnPicture("1.jpg", byteArrayOf(1), "image/jpeg"))
+        assertEquals("image/jpeg", service.asked("POST /storage/v1/object/avatars/$ME/1.jpg").single().type)
+    }
+
+    @Test fun `a picture that's taken off leaves no file behind`() = runBlocking {
+        val backend = signedIn()
+        service.answer("PATCH /rest/v1/profiles", "")
+        service.answer("POST /storage/v1/object/list/avatars", "[${listed("old.png")}]")
+        service.answer("DELETE /storage/v1/object/avatars", "[]")
+        assertEquals(null, backend.setAvatar(null))
+        assertEquals("""{"avatar_url":null}""", service.asked("PATCH /rest/v1/profiles").single().body)
+        assertTrue("old.png" in service.asked("DELETE /storage/v1/object/avatars").single().body)
+    }
+
+    @Test fun `the older picture stays when the new one couldn't be shown`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /storage/v1/object/avatars/$ME/new.png", """{"Key":"avatars/$ME/new.png","Id":"1"}""")
+        service.answer("PATCH /rest/v1/profiles", """{"code":"XX000","message":"no"}""", 500)
+        try {
+            backend.setAvatar(OwnPicture("new.png", byteArrayOf(1)))
+            fail("It should have failed")
+        } catch (_: BackendError) {
+        }
+        assertEquals(0, service.asked("/storage/v1/object/list").size)
     }
 
     // Your books

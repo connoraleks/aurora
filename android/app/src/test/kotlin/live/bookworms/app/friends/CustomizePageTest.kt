@@ -12,10 +12,14 @@ import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.SavedTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.Keepsake
 import live.bookworms.rules.PagePanels
 import live.bookworms.rules.Panel
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.Prompt
 import live.bookworms.rules.PromptAnswer
 import live.bookworms.rules.ShelfLook
@@ -38,6 +42,7 @@ class CustomizePageTest : OnYourPage() {
         service.themeBook = GlowBook("dune", "Dune", null)
         service.built = ShelfLook(ShelfStyle.Oak, keepsakes = listOf(Keepsake.Plant, Keepsake.Mug))
         service.profile = service.profile.copy(genres = listOf("Fantasy"))
+        service.bookplate = Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat)
         service.myPage = MyPage(
             "Rereading Emma", "${before(60)}", top = listOf("Emma", "Circe", "Dune").map { SpaceBook(it, it) }, favorites = Favorites(listOf("Jane Austen", "Madeline Miller"), listOf("Dune")),
             answers = listOf(PromptAnswer(Prompt.Snack, "Toast"), PromptAnswer(Prompt.Where, "The bath")), reviewId = "Emma", shelfId = "f", panels = PagePanels(hidden = listOf(Panel.Guestbook, Panel.Quotes)),
@@ -45,7 +50,7 @@ class CustomizePageTest : OnYourPage() {
         customize()
         appears("Rereading Emma")
         until { has(hasText("Emma, Favorites")) && has(hasText("Night, Old library, Dune")) && has(hasText("Oak, 2 keepsakes")) }
-        assertEquals(listOf("Rereading Emma", "Night, Old library, Dune", "Oak, 2 keepsakes", "3 of 8", "4 picked", "2 answered", "Emma, Favorites", "10 of 12 showing"), rows())
+        assertEquals(listOf("Rereading Emma", "On", "Night, Old library, Dune", "Oak, 2 keepsakes", "3 of 8", "4 picked", "2 answered", "Emma, Favorites", "10 of 12 showing"), rows())
         assertTrue(has(isHeading() and hasText("Customize your page")))
         page.everyTargetIsBigEnough()
     }
@@ -55,7 +60,7 @@ class CustomizePageTest : OnYourPage() {
         customize()
         appears("12 of 12 showing")
         until { has(hasText("Paper, Book Worms")) }
-        assertEquals(listOf("None", "Paper, Book Worms", "None", "None", "None", "None", "None", "12 of 12 showing"), rows())
+        assertEquals(listOf("None", "None", "Paper, Book Worms", "None", "None", "None", "None", "None", "12 of 12 showing"), rows())
     }
 
     @Test fun `a status nobody sees anymore says so`() {
@@ -76,7 +81,7 @@ class CustomizePageTest : OnYourPage() {
         service.myPage = MyPage(reviewId = "Emma", shelfId = "gone")
         customize()
         appears("12 of 12 showing")
-        until { rows()[6] == "None" }
+        until { rows()[7] == "None" }
     }
 
     @Test fun `a step opens over the page, which has it as soon as it's saved`() {

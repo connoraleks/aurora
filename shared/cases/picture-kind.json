@@ -1,0 +1,17 @@
+{"from": "src/domain/profile-picture.ts", "cases": [
+  {"in":null,"out":{"picture":null,"color":null,"kind":"none","plateIsPicture":true}},
+  {"in":"","out":{"picture":null,"color":null,"kind":"none","plateIsPicture":true}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/1767182400000.jpg","out":{"picture":null,"color":null,"kind":"photo","plateIsPicture":false}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/ready-cat-plum-1767182400000.png","out":{"picture":"cat","color":"plum","kind":"ready","plateIsPicture":false}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/ready-cat-plum-1767182400000.png?v=2#x","out":{"picture":"cat","color":"plum","kind":"ready","plateIsPicture":false}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/ready-cat-plum-x.png","out":{"picture":null,"color":null,"kind":"photo","plateIsPicture":false}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/ready-cat-plum-.png","out":{"picture":null,"color":null,"kind":"photo","plateIsPicture":false}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/ready-newt-plum-1767182400000.png","out":{"picture":null,"color":null,"kind":"photo","plateIsPicture":false}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/ready-cat-gold-1767182400000.png","out":{"picture":null,"color":null,"kind":"photo","plateIsPicture":false}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/ready-cat-plum-1767182400000.jpg","out":{"picture":null,"color":null,"kind":"photo","plateIsPicture":false}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/bookplate-1767182400000.png","out":{"picture":null,"color":null,"kind":"bookplate","plateIsPicture":true}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/bookplate-1767182400000.png?x=/a.jpg","out":{"picture":null,"color":null,"kind":"bookplate","plateIsPicture":true}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/bookplate-.png","out":{"picture":null,"color":null,"kind":"photo","plateIsPicture":false}},
+  {"in":"https://example.supabase.co/storage/v1/object/public/avatars/00000000-0000-0000-0000-000000000001/my-bookplate-1.png","out":{"picture":null,"color":null,"kind":"photo","plateIsPicture":false}},
+  {"in":"https://lh3.googleusercontent.com/a/photo=s96-c","out":{"picture":null,"color":null,"kind":"photo","plateIsPicture":false}}
+]}

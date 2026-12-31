@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { BOOKPLATE_MOTIF_PATHS } from "../domain/bookplate-motifs";
 import { PICTURE_COLOR_LABELS, PICTURE_LABELS, PICTURE_PAINTS } from "../domain/profile-picture";
 import { PROFILE_PICTURE_ART } from "../domain/profile-picture-art";
 import { tokens } from "./tokens";
 
 /**
- * The Android app's colors and ready-made pictures are made from the website's here.
+ * The Android app's colors, ready-made pictures and bookplates are made from the website's here.
  *
  * When this fails after you changed one: run `npm run tokens` and commit the files with your
  * change. Never edit them by hand.
@@ -87,5 +88,11 @@ describe("the Android app's ready-made pictures", () => {
   it("are the website's drawings in the website's colors, by the same names", async () => {
     const pictures = { labels: PICTURE_LABELS, colors: PICTURE_COLOR_LABELS, art: PROFILE_PICTURE_ART, paints: PICTURE_PAINTS };
     await expect(`${JSON.stringify(pictures, null, 1)}\n`).toMatchFileSnapshot("../../android/app/src/main/res/raw/profile_pictures.json");
+  });
+});
+
+describe("the Android app's bookplates", () => {
+  it("carry the website's line drawings", async () => {
+    await expect(`${JSON.stringify(BOOKPLATE_MOTIF_PATHS, null, 1)}\n`).toMatchFileSnapshot("../../android/app/src/main/res/raw/bookplate_motifs.json");
   });
 });

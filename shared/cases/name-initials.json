@@ -1,0 +1,11 @@
+{"from": "src/domain/bookplate.ts", "cases": [
+  {"in":"","out":""},
+  {"in":"  ","out":""},
+  {"in":"Sam","out":"S"},
+  {"in":"sam reed","out":"SR"},
+  {"in":"Ana María de la Cruz","out":"AC"},
+  {"in":" Élodie\tÅse ","out":"EA"},
+  {"in":"日本 太郎","out":""},
+  {"in":"📚 Sam","out":"S"},
+  {"in":"O'Neil 3rd","out":"O3"}
+]}

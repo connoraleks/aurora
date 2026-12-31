@@ -2,6 +2,7 @@ package live.bookworms.app.design
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -37,8 +38,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -50,21 +53,22 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import live.bookworms.app.R
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ReadyPicture
 
 /**
  * A ready-made profile picture, drawn live. Everywhere else it is the person's saved image in an
- * [Avatar], like any photo.
+ * [Avatar], like any photo. [decorative]: what it's in says its name.
  */
 @Composable
-fun PictureView(picture: ReadyPicture, modifier: Modifier = Modifier) {
+fun PictureView(picture: ReadyPicture, modifier: Modifier = Modifier, decorative: Boolean = false) {
     val drawings = Drawings.of(LocalContext.current)
+    val words = if (decorative) Modifier.clearAndSetSemantics {} else Modifier.semantics {
+        contentDescription = drawings.label(picture)
+        role = Role.Image
+    }
     Box(
-        modifier.aspectRatio(1f)
-            .semantics {
-                contentDescription = drawings.label(picture)
-                role = Role.Image
-            }
+        modifier.aspectRatio(1f).then(words)
             .pictureCircle()
             .drawBehind { with(drawings) { draw(picture) } },
     )
@@ -92,23 +96,40 @@ internal fun initial(name: String): String {
 @Composable
 internal fun Modifier.pictureCircle() = clip(CircleShape).border(1.dp, Theme.colors.line, CircleShape)
 
-/** An image to keep as your picture ([live.bookworms.app.data.Backend.setAvatar]). */
+/** Shows [file], the image just sent there, for [url] until it's asked for again. */
+internal suspend fun keepPicture(context: Context, url: String, file: ByteArray) = withContext(Dispatchers.Default) {
+    BitmapFactory.decodeByteArray(file, 0, file.size)?.let { keepImage(context, url, it) }
+}
+
+/** An image to keep as your picture ([live.bookworms.app.settings.MyPicture]). */
 object PictureFile {
-    private const val SIDE = 512
+    internal const val SIDE = 512
 
     /** The same file the website and the iPhone make: the whole square, not the circle. */
-    suspend fun png(context: Context, picture: ReadyPicture): ByteArray = withContext(Dispatchers.Default) {
+    suspend fun png(context: Context, picture: ReadyPicture): ByteArray {
         val drawings = Drawings.of(context)
-        val image = ImageBitmap(SIDE, SIDE)
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(SIDE.toFloat(), SIDE.toFloat())) {
-            with(drawings) { draw(picture) }
+        return png { with(drawings) { draw(picture) } }
+    }
+
+    /** On its paper to the corners. It's mostly seen small, so it's drawn as a small one is. */
+    suspend fun png(context: Context, plate: Bookplate): ByteArray {
+        val drawings = PlateDrawings.of(context)
+        val measurer = TextMeasurer(createFontFamilyResolver(context), Density(1f), LayoutDirection.Ltr)
+        return png {
+            drawRect(color(Bookplate.PAPER))
+            scale(plate.frame.scale.toFloat()) { with(drawings) { draw(plate, measurer, small = true) } }
         }
+    }
+
+    private suspend fun png(draw: DrawScope.() -> Unit): ByteArray = withContext(Dispatchers.Default) {
+        val image = ImageBitmap(SIDE, SIDE)
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(SIDE.toFloat(), SIDE.toFloat()), draw)
         ByteArrayOutputStream().also { image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 }
 
 /** The twelve drawings and their colors, made from the website's (`npm run tokens`). */
-private class Drawings(source: Source) {
+internal class Drawings private constructor(source: Source) {
     @Serializable
     class Source(val labels: Map<String, String>, val colors: Map<String, String>, val art: Map<String, List<Layer>>, val paints: Map<String, Map<String, String>>)
 
@@ -120,6 +141,12 @@ private class Drawings(source: Source) {
     private val colors = source.colors
     private val paints = source.paints
     private val art: Map<String, List<Pair<Layer, Path>>> = source.art.mapValues { (_, layers) -> layers.map { it to PathParser().parsePathString(it.d).toPath() } }
+
+    fun name(picture: String) = labels.getValue(picture)
+    fun colorName(color: String) = colors.getValue(color)
+
+    /** What a drawing in this color stands on. */
+    fun back(color: String): Color = color(paints.getValue(color).getValue("back"))
 
     /** "Cat on brick". */
     fun label(picture: ReadyPicture) = "${labels[picture.picture]} on ${colors[picture.color]?.lowercase(Locale.ROOT)}"

@@ -62,8 +62,12 @@ class YouModel(private val backend: Backend, private val copies: SavedCopies, pr
     }.also { asking = it }
 
     /** You changed them here. */
-    fun saw(profile: Profile) {
-        val fresh = now.value?.copy(displayName = profile.displayName, username = profile.username) ?: return
+    fun saw(profile: Profile) = has { copy(displayName = profile.displayName, username = profile.username) }
+
+    fun pictured(url: String?) = has { copy(avatarUrl = url) }
+
+    private fun has(change: Me.() -> Me) {
+        val fresh = now.value?.change() ?: return
         now.value = fresh
         viewModelScope.launch { copies.write(userId, COPY, Me.serializer(), fresh) }
     }

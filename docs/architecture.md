@@ -145,6 +145,10 @@ lists that and says how far it is. The design is
   (`PageSteps`), from there or from the panel it's about. A step saves only its own columns, so two of them never
   undo each other, and your page asks again after every save. How others see your bookcase (`OthersSee`) is a save
   of its own too: how your Library stands for you stays as it is.
+- **Your picture** is kept by one `MyPicture`: a drawing or your bookplate becomes a 512-pixel file first, with the
+  same name the website and the iPhone give it, so every app knows what it is. `PictureChooser` is what the sheet in
+  Settings chooses from. When your bookplate is your picture, saving it anew in Customize your page draws that file
+  again. A page draws the bookplate itself where there's no other picture (`ProfilePicture.plateStandsFor`).
 - **What friends do** is `ActivityStore`: Social's Activity, Home's Reading now and cheers, and every cheer and
   answer you give. It draws from `FriendStore`'s lists, so whoever you end it with goes from every page at once,
   and a new friend is asked for at once. A cheer you just gave lies over whatever a page loaded (`Cheering`) until an

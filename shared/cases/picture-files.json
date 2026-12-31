@@ -1,0 +1,4 @@
+{"from": "src/domain/profile-picture.ts", "cases": [
+  {"in":{"picture":"cat","color":"plum","now":1767182400000},"out":"ready-cat-plum-1767182400000.png"},
+  {"in":{"picture":null,"color":null,"now":1767182400001},"out":"bookplate-1767182400001.png"}
+]}

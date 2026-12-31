@@ -6,10 +6,14 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import live.bookworms.app.auth.TestKeys
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.PagePanels
 import live.bookworms.rules.Panel
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.Prompt
 import live.bookworms.rules.PromptAnswer
@@ -62,12 +66,12 @@ class SupabaseMyPageTest {
             """[{"status_text":"Rereading Emma","status_set_at":"2026-12-01T10:00:00Z","status_pinned":false,"panel_order":["quotes","nonsense"],"panels_hidden":["guestbook"],"favorite_authors":["Jane Austen"],"favorite_series":["Dune"],
                "prompts":[{"key":"${Prompt.entries[1].key}","answer":"Emma"},{"key":"from the future","answer":"?"}],"featured_review_id":"r1","featured_collection_id":"c1"}]""",
             """[{"position":1,"book":{"id":"b1","title":"One","authors":["A"],"cover_url":"https://c/1.jpg"}},{"position":2,"book":null},{"position":3,"book":{"id":"b2","title":"Two","authors":[],"cover_url":null}}]""",
-            """[{"favorite_genres":["Fantasy"]}]""",
+            """[{"favorite_genres":["Fantasy"],"display_name":"Sam Reed","bookplate":{"frame":"seal","ink":"plum","motif":"owl","initials":"SR"}}]""",
         )
         assertEquals(
             MyPage(
                 "Rereading Emma", "2026-12-01T10:00:00Z", pinned = false, listOf(SpaceBook("b1", "One", listOf("A"), "https://c/1.jpg"), SpaceBook("b2", "Two")), Favorites(listOf("Jane Austen"), listOf("Dune")), listOf("Fantasy"),
-                listOf(PromptAnswer(Prompt.entries[1], "Emma")), "r1", "c1", PagePanels.of(listOf("quotes"), listOf("guestbook")),
+                listOf(PromptAnswer(Prompt.entries[1], "Emma")), "r1", "c1", PagePanels.of(listOf("quotes"), listOf("guestbook")), Bookplate(PlateFrame.Seal, PlateInk.Plum, null, "SR"), "Sam Reed",
             ),
             backend.myPage(),
         )
@@ -113,6 +117,17 @@ class SupabaseMyPageTest {
         val request = service.asked("POST /rest/v1/profile_pages").last()
         assertEquals("user_id", request.param("on_conflict"))
         assertTrue("merge-duplicates" in request.request.headers["Prefer"].orEmpty())
+    }
+
+    @Test fun `a bookplate goes on your profile, and comes off it`() = runBlocking {
+        val backend = signedIn()
+        service.answer("PATCH /rest/v1/profiles", "", 204)
+        backend.saveBookplate(Bookplate(PlateFrame.Seal, PlateInk.Plum, PlateMotif.Cat))
+        backend.saveBookplate(null)
+        val (made, off) = service.asked("PATCH /rest/v1/profiles")
+        assertEquals(json("""{"bookplate":{"frame":"seal","ink":"plum","motif":"cat"}}"""), json(made.body))
+        assertEquals("eq.$ME", made.param("id"))
+        assertEquals("""{"bookplate":null}""", off.body)
     }
 
     @Test fun `the Top 8 is sent whole`() = runBlocking {
