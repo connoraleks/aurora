@@ -91,14 +91,15 @@ internal fun WhatsNewSheet(update: NewsUpdate, door: (to: String) -> (() -> Unit
 internal fun NewsItems(items: List<NewsItem>, door: (to: String) -> (() -> Unit)?, modifier: Modifier = Modifier) = Column(modifier) {
     items.forEachIndexed { i, item ->
         if (i > 0) RowDivider()
-        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        val action = item.action
+        val go = action?.let { door(it.to) }
+        // The button's own room is enough under it.
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = if (go == null) 14.dp else 2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (!Theme.largeText) Picture(item)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (Theme.largeText) Picture(item)
+                if (Theme.largeText) Picture(item, Modifier.padding(bottom = 8.dp))
                 Text(item.title, color = Theme.colors.ink, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
                 Hint(item.how)
-                val action = item.action
-                val go = action?.let { door(it.to) }
                 if (action != null && go != null) TextButton("${action.label} ›", go, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
             }
         }
@@ -106,8 +107,8 @@ internal fun NewsItems(items: List<NewsItem>, door: (to: String) -> (() -> Unit)
 }
 
 @Composable
-private fun Picture(item: NewsItem) = Box(
-    Modifier.size(40.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)).clip(RoundedCornerShape(12.dp)).background(Theme.colors.accentSoft), contentAlignment = Alignment.Center,
+private fun Picture(item: NewsItem, modifier: Modifier = Modifier) = Box(
+    modifier.size(40.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)).clip(RoundedCornerShape(12.dp)).background(Theme.colors.accentSoft), contentAlignment = Alignment.Center,
 ) { TextIcon(item.picture, 22.dp, Theme.colors.accent) }
 
 /** The website's names for them (WHATS_NEW_ICONS). One this version doesn't know is a star. */

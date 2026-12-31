@@ -54,6 +54,11 @@ class SettingsPathTest : PhoneTest() {
         phone.tap("Send")
         phone.sees("Thanks! We read every note.")
 
+        // What the website says is new, which this account is too young to be told by itself.
+        phone.tap("What's new")
+        phone.reaches(By.text("One search for everything"))
+        phone.tap(By.desc("Back"))
+
         phone.tap("Delete account…")
         phone.fill("Type $username to confirm", username)
         phone.closeKeyboard()

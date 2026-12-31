@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -82,7 +83,7 @@ internal fun TooOldPage(update: () -> Unit, notNow: () -> Unit) = Dialog(notNow,
             Column(Modifier.widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 TextIcon(R.drawable.update, 56.dp, Theme.colors.accent)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Time to update Book Worms", Modifier.semantics { heading() }, color = Theme.colors.ink, textAlign = TextAlign.Center, style = Theme.display(28))
+                    Text("Time to update Book Worms", Modifier.semantics { heading() }, color = Theme.colors.ink, textAlign = TextAlign.Center, style = Theme.display(28).copy(lineBreak = LineBreak.Heading))
                     Text("This version is too old, so some things in it no longer work. Your books and your progress are safe.", color = Theme.colors.inkMuted, textAlign = TextAlign.Center, style = Theme.body)
                 }
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
