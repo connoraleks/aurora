@@ -34,12 +34,12 @@ import live.bookworms.rules.WEEKLY_PICKS_HINT
 import live.bookworms.rules.WhoSees
 
 /** Where Settings leads. */
-class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit)
+class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit, val theme: () -> Unit)
 
-/** Settings (SettingsView on the iPhone), a card for each of its sections. */
+/** Settings (SettingsView on the iPhone), a card for each of its sections. The app wears [theme]. */
 @Composable
 fun SettingsPage(
-    model: SettingsModel, profile: ProfileModel, finish: FinishStyle, account: AccountModel, today: () -> LocalDate, doors: SettingsDoors, back: () -> Unit,
+    model: SettingsModel, profile: ProfileModel, finish: FinishStyle, account: AccountModel, theme: String, today: () -> LocalDate, doors: SettingsDoors, back: () -> Unit,
 ) = SubPage(leaving(profile, back), "Settings", end = { SaveProfile(profile.waits) { profile.save() } }) {
     val mine by model.now.collectAsStateWithLifecycle()
     val trouble by model.trouble.collectAsStateWithLifecycle()
@@ -62,9 +62,9 @@ fun SettingsPage(
             trouble?.let { OutOfDate(it, what = "settings") }
             val settings = known.settings
             ProfileCard(profile) { doors.open(GenresKey) }
-            SettingsCard("Appearance", {
+            SettingsCard("Appearance", { ActionRow(null, "Theme and colors", theme, onClick = doors.theme) }, {
                 PickRow("Icon size", IconSize.of(settings.iconSize), IconSize.entries, "Large makes the round buttons and the tabs bigger, and the website's buttons too.", wrong(Setting.Icons)) { model.set(Setting.Icons, it) }
-            })
+            }, note = "Night or Paper, your colors, the glow and your bookcase's look are all in Theme and colors, and the website matches.")
             if (moment) FinishCard(finish, today)
             SettingsCard(
                 "Reading",

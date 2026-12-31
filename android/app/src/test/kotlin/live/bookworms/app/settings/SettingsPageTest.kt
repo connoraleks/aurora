@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
@@ -54,6 +55,19 @@ class SettingsPageTest : OnSettings() {
         button("Filter strong language").performScrollTo().assertIsOn()
         button("Spoiler shield on new books").performScrollTo().assertIsOn()
         page.onAllNodes(hasText("Couldn't", substring = true)).assertCountEquals(0)
+    }
+
+    @Test fun `Theme and colors opens over Settings, and its row says what's on`() {
+        open()
+        button("Theme and colors").performScrollTo().assertTextContains("Night")
+        tap("Theme and colors")
+        appears("Ready-made themes")
+        page.onNode(hasText("Paper") and hasClickAction()).performScrollTo().performClick()
+        page.onNode(hasText("Old library") and hasClickAction()).performScrollTo().performClick()
+        button("Save").performClick()
+        goes("Ready-made themes")
+        button("Theme and colors").assertTextContains("Paper, Old library")
+        assertEquals(2, sent.size)
     }
 
     @Test fun `a pick from the list is saved, and the line under it follows`() {

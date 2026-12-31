@@ -9,8 +9,11 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.GlowBook
 import live.bookworms.app.data.Look
+import live.bookworms.app.data.MyTheme
 import live.bookworms.app.data.SavedTheme
+import live.bookworms.app.data.Worn
 import live.bookworms.app.data.copiesIn
+import live.bookworms.rules.PageTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -66,6 +69,17 @@ class AppThemeStoreTest {
         assertEquals("sage", store.shown.value.theme?.accent)
         assertEquals(emptyList<GlowBook>(), store.shown.value.glow)
         assertFalse(service.asked.any { it.startsWith("glowBooks") })
+    }
+
+    @Test fun `what you just saved is worn, and is there the next time`() = runBlocking {
+        val store = store().apply { restore("me"); refresh("me") }
+        val worn = Worn(PageTheme("sunset", "rose"), book = GlowBook("7", "Book 7"), look = Look("night", "plain", 60))
+        store.wear("me", MyTheme(worn, top = books.take(3)))
+        assertEquals(Shown(Look("night", "plain", 60), PageTheme("sunset", "rose"), listOf(GlowBook("7", "Book 7")) + books.take(3)), store.shown.value)
+        assertEquals(store.shown.value, store().apply { restore("me") }.shown.value)
+        // Night or Paper that couldn't be asked stays.
+        store.wear("me", MyTheme(worn.copy(appWide = false, look = null)))
+        assertEquals(Shown(Look("night", "plain", 60)), store.shown.value)
     }
 
     @Test fun `without a connection it stays as it was`() = runBlocking {

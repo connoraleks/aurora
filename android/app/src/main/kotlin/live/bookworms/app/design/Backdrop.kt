@@ -99,15 +99,15 @@ private fun DrawScope.shelf(books: List<ImageBitmap>) {
     }
 }
 
-/** The books' covers, blurred for [page]. Null when there are none, and nothing in it until they come. */
+/** The books' covers, blurred for [page], [led] by the first. Null when there are none, and nothing in it until they come. */
 @Composable
-fun rememberGlow(books: List<GlowBook>): GlowArt? {
+fun rememberGlow(books: List<GlowBook>, led: Boolean = true): GlowArt? {
     if (books.isEmpty()) return null
     val context = LocalContext.current
     val screen = LocalWindowInfo.current.containerDpSize
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var art by remember { mutableStateOf(GlowArt.Waiting) }
-    LaunchedEffect(books, screen) {
+    LaunchedEffect(books, led, screen) {
         // One that didn't come (no connection, say) is asked for again when you come back to the app.
         var missed = true
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -115,7 +115,7 @@ fun rememberGlow(books: List<GlowBook>): GlowArt? {
             val covers = books.map { book -> book.coverUrl?.let { small(context, it) } }
             missed = books.indices.any { books[it].coverUrl != null && covers[it] == null }
             art = withContext(Dispatchers.Default) {
-                GlowArt.of(books.mapIndexed { i, book -> covers[i] ?: tone(book.title) }, screen.width.value.toInt(), screen.height.value.toInt())
+                GlowArt.of(books.mapIndexed { i, book -> covers[i] ?: tone(book.title) }, screen.width.value.toInt(), screen.height.value.toInt(), led)
             }
         }
     }

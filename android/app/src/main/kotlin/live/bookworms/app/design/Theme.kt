@@ -135,27 +135,38 @@ object Theme {
  * [glow] is what [rememberGlow] made of your theme's books.
  */
 @Composable
-fun BookWormsTheme(look: Look = Look(), theme: PageTheme? = null, glow: GlowArt? = null, content: @Composable () -> Unit) {
-    val mode = when (look.theme) {
-        "paper" -> Mode.Paper
-        "system" -> if (isSystemInDarkTheme()) Mode.Night else Mode.Paper
-        else -> Mode.Night
-    }
-    val firm = wantsContrast()
-    val dress = remember(theme, mode, firm) { dress(theme, mode, firm) }
+fun BookWormsTheme(look: Look = Look(), theme: PageTheme? = null, glow: GlowArt? = null, content: @Composable () -> Unit) = Dressed(look, theme, glow) {
+    val light = Theme.dress.page.mode == Mode.Paper
     LocalActivity.current?.window?.let { window ->
         SideEffect {
             WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = dress.page.mode == Mode.Paper
-                isAppearanceLightNavigationBars = dress.page.mode == Mode.Paper
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
             }
         }
     }
+    content()
+}
+
+/** Only what's in it, such as a sample of a look you're trying on. The window's own bars stay as they are. */
+@Composable
+fun Dressed(look: Look, theme: PageTheme?, glow: GlowArt? = null, content: @Composable () -> Unit) {
+    val mode = modeOf(look)
+    val firm = wantsContrast()
+    val dress = remember(theme, mode, firm) { dress(theme, mode, firm) }
     MaterialTheme(colorScheme = remember(dress) { dress.card.material() }) {
         CompositionLocalProvider(LocalDress provides dress, LocalLook provides look, LocalGlow provides glow, LocalTextStyle provides Theme.body) {
             On(dress.page, content)
         }
     }
+}
+
+/** Night or Paper, as the phone has it when you leave it to that. */
+@Composable
+fun modeOf(look: Look): Mode = when (look.theme) {
+    "paper" -> Mode.Paper
+    "system" -> if (isSystemInDarkTheme()) Mode.Night else Mode.Paper
+    else -> Mode.Night
 }
 
 /** What's in it stands on a card, a sheet or a bar: Night or Paper, whatever color the page is. */

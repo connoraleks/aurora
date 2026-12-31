@@ -1,0 +1,14 @@
+{"from": "src/domain/app-theme.ts", "cases": [
+  {"in":{"mode":"system","theme":null},"out":{"name":"Match device","ready":null}},
+  {"in":{"mode":"night","theme":{"backdrop":"glow","accent":"cream","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},"out":{"name":"Night, Book Worms","ready":"default"}},
+  {"in":{"mode":"paper","theme":{"backdrop":"cover","accent":"cream","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},"out":{"name":"Paper, Book cover","ready":"cover"}},
+  {"in":{"mode":"system","theme":{"backdrop":"library","accent":"amber","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},"out":{"name":"Match device, Old library","ready":"library"}},
+  {"in":{"mode":"night","theme":{"backdrop":"rain","accent":"sky","font":"sans","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},"out":{"name":"Night, Rainy window","ready":"rain"}},
+  {"in":{"mode":"paper","theme":{"backdrop":"night","accent":"lilac","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},"out":{"name":"Paper, Night sky","ready":"night"}},
+  {"in":{"mode":"system","theme":{"backdrop":"meadow","accent":"sage","font":"rounded","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},"out":{"name":"Match device, Meadow","ready":"meadow"}},
+  {"in":{"mode":"night","theme":{"backdrop":"sunset","accent":"rose","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},"out":{"name":"Night, Sunset","ready":"sunset"}},
+  {"in":{"mode":"paper","theme":{"backdrop":"library","accent":"amber","font":"serif","accentColor":null,"backdropColor":null,"cards":"plain","cardColor":null}},"out":{"name":"Paper, Old library","ready":"library"}},
+  {"in":{"mode":"system","theme":{"backdrop":"library","accent":"rose","font":"serif","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},"out":{"name":"Match device, Your own","ready":null}},
+  {"in":{"mode":"night","theme":{"backdrop":"rain","accent":"sky","font":"mono","accentColor":null,"backdropColor":null,"cards":"match","cardColor":null}},"out":{"name":"Night, Your own","ready":null}},
+  {"in":{"mode":"paper","theme":{"backdrop":"custom","accent":"custom","font":"serif","accentColor":"#5b8def","backdropColor":"#2f6f73","cards":"match","cardColor":null}},"out":{"name":"Paper, Your own","ready":null}}
+]}

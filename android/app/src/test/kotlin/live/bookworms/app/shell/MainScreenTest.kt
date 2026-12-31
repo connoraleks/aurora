@@ -131,6 +131,23 @@ class MainScreenTest {
         assertEquals(listOf(true, false, false, false), tabs.map { it.config[SemanticsProperties.Selected] })
     }
 
+    @Test fun `Search finds Settings and your theme`() {
+        show()
+        tab("Search").performClick()
+        page.onNode(hasSetTextAction()).performTextReplacement("password")
+        appears("Settings")
+        page.onNode(hasClickAction() and hasText("Settings")).performClick()
+        appears("Who can see my reading")
+        assertEquals(SettingsKey, places.stack(Tab.Search).last())
+        page.runOnIdle { places.back() }
+        appears("In Book Worms")
+        page.onNode(hasSetTextAction()).performTextReplacement("dark mode")
+        appears("Theme and colors")
+        page.onNode(hasClickAction() and hasText("Theme and colors")).performClick()
+        appears("Ready-made themes")
+        assertEquals(1, places.stack(Tab.Search).size)
+    }
+
     @Test fun `a phone has them along the foot, Search round at the end`() {
         show()
         val height = page.onRoot().getUnclippedBoundsInRoot().bottom

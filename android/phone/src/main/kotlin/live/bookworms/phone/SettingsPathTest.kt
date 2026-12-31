@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Settings kept through a restart, a note to the people who make the app, and an account that goes for good. */
+/** Settings and a theme kept through a restart, a note to the people who make the app, and an account that goes for good. */
 @RunWith(AndroidJUnit4::class)
 class SettingsPathTest : PhoneTest() {
     private val reader = reader("settling")
@@ -33,11 +33,19 @@ class SettingsPathTest : PhoneTest() {
         pick("Who can see my reading", "Friends only")
         phone.until("who sees it isn't kept") { kept("shelf_visibility") == "friends" }
 
+        // A theme is worn by the whole app, here and on your page.
+        phone.tap("Theme and colors")
+        phone.tap("Paper")
+        phone.tap("Old library")
+        phone.tap("Save")
+        phone.until("the theme isn't kept") { kept("theme") == "paper" && kept("backdrop", "profile_pages") == "library" }
+
         // The page is where it was, with all of it.
         phone.closeInBackground()
         phone.open()
         phone.reaches(By.text("Friends only"))
         phone.reaches(By.text("Nothing"), Direction.UP)
+        phone.reaches(By.text("Paper, Old library"), Direction.UP)
         phone.reaches(By.text("Rowan Vale"), Direction.UP)
 
         phone.tap("Send feedback")
@@ -60,5 +68,5 @@ class SettingsPathTest : PhoneTest() {
     }
 
     private fun profile(): JSONObject = JSONArray(asks("GET", "rest/v1/profiles?select=display_name,username&id=eq.${reader.id}", reader = reader)).getJSONObject(0)
-    private fun kept(column: String): String? = JSONArray(asks("GET", "rest/v1/user_settings?select=$column&user_id=eq.${reader.id}", reader = reader)).optJSONObject(0)?.getString(column)
+    private fun kept(column: String, table: String = "user_settings"): String? = JSONArray(asks("GET", "rest/v1/$table?select=$column&user_id=eq.${reader.id}", reader = reader)).optJSONObject(0)?.getString(column)
 }

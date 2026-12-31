@@ -1,8 +1,10 @@
 package live.bookworms.rules
 
 import java.util.Locale
+import kotlinx.serialization.Serializable
 
 /** The theme somebody picked (PageTheme in src/domain/profile-space.ts). Colors are "#rrggbb". */
+@Serializable
 data class PageTheme(
     val backdrop: String = "glow",
     val accent: String = "cream",

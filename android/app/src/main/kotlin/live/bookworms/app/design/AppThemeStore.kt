@@ -8,8 +8,11 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.GlowBook
 import live.bookworms.app.data.Look
+import live.bookworms.app.data.MyTheme
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.SavedTheme
+import live.bookworms.app.data.page
+import live.bookworms.app.data.saved
 import live.bookworms.rules.AppTheme
 import live.bookworms.rules.PageTheme
 
@@ -54,6 +57,15 @@ class AppThemeStore(private val backend: Backend, private val copies: SavedCopie
         copies.write(userId, COPY, Kept.serializer(), next)
     }
 
+    /** What you just picked or your account just said, over any answer that's still on its way. */
+    suspend fun wear(userId: String, mine: MyTheme) {
+        turn++
+        val worn = mine.worn
+        val next = Kept(worn.look ?: kept.look, worn.theme.saved(worn.appWide), (listOfNotNull(worn.book) + mine.top).distinctBy { it.id })
+        show(next)
+        copies.write(userId, COPY, Kept.serializer(), next)
+    }
+
     /** Signed out. The copies on the phone go with everybody else's (SavedCopies.clear). */
     fun clear() {
         start(Kept())
@@ -85,8 +97,7 @@ class AppThemeStore(private val backend: Backend, private val copies: SavedCopie
 }
 
 /** The theme as the app wears it, or null when it keeps its own look. */
-private fun SavedTheme.worn(): PageTheme? =
-    PageTheme.parse(backdrop, accent, font, accentColor, backdropColor, cards, cardColor).takeIf { appWide && AppTheme.isCustomized(it) }
+private fun SavedTheme.worn(): PageTheme? = page.takeIf { appWide && AppTheme.isCustomized(it) }
 
 /** Every backdrop but the app's own is lit by your books. */
 private val PageTheme.glows: Boolean get() = backdrop != "glow"

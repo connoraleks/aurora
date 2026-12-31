@@ -47,6 +47,10 @@ class SoftenTest {
         assertTrue(Color.red(art.top!!.getPixel(20, 20)) > 200)
         assertTrue(Color.blue(art.shelf[0].getPixel(art.shelf[0].width / 2, art.shelf[0].height / 2)) > 200)
         assertEquals(null, GlowArt.of(emptyList(), 400, 900).top)
+        // Nothing leads: all of them are along the foot.
+        val next = GlowArt.of(listOf(plain(20, 30, Color.RED), plain(20, 30, Color.BLUE)), 400, 900, led = false)
+        assertEquals(null, next.top)
+        assertEquals(2, next.shelf.size)
     }
 
     private fun assertEquals(expected: Int, actual: Int, give: Int) = assertEquals(expected.toFloat(), actual.toFloat(), give.toFloat())

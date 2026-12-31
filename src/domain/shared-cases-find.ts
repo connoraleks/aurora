@@ -54,7 +54,7 @@ const CATALOG: Author[] = [
 ];
 
 /** Android has these pages by now; the rest join as they're built. */
-const PLACES_HERE = ["import", "discover", "awards", "stats", "numbers", "goal"];
+const PLACES_HERE = ["import", "settings", "theme", "discover", "awards", "stats", "numbers", "goal"];
 
 type Status = "reading" | "want_to_read" | "finished" | "did_not_finish";
 

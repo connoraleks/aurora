@@ -52,7 +52,7 @@ private fun Inside(app: BookWorms, model: AppModel, auth: AuthModel, account: Ac
         LaunchedEffect(state.done) { if (state.done) model.setUp() }
         WelcomeScreen(welcome, model::signOut)
     } else {
-        MainScreen(app.backend, app.copies, account, model.places, signOut = model::signOut)
+        MainScreen(app.backend, app.copies, account, model.places, themes = app.themes, signOut = model::signOut)
     }
     if (signIn.offersPassword) SetPasswordSheet(auth, account.email)
 }

@@ -12,6 +12,9 @@ data class Rgb(val r: Double, val g: Double, val b: Double)
 /** Hue in degrees, saturation and lightness 0 to 1. */
 data class Hsl(val h: Double, val s: Double, val l: Double)
 
+/** Hue in degrees, saturation and brightness 0 to 1, as a color picker has them. */
+data class Hsv(val h: Double, val s: Double, val v: Double)
+
 /** Color arithmetic, with the same numbers as src/domain/color.ts and ios/Shared/ColorMath.swift. */
 object ColorMath {
     private val written = Regex("#([0-9a-fA-F]{6})")
@@ -82,5 +85,15 @@ object ColorMath {
             else -> Rgb(c, 0.0, x)
         }
         return Rgb(round((r + m) * 255), round((g + m) * 255), round((b + m) * 255))
+    }
+
+    fun toHsv(c: Rgb): Hsv {
+        val most = maxOf(c.r, c.g, c.b)
+        return Hsv(toHsl(c).h, if (most == 0.0) 0.0 else (most - minOf(c.r, c.g, c.b)) / most, most / 255)
+    }
+
+    fun fromHsv(c: Hsv): Rgb {
+        val l = c.v * (1 - c.s / 2)
+        return fromHsl(c.h % 360, if (l == 0.0 || l == 1.0) 0.0 else (c.v - l) / min(l, 1 - l), l)
     }
 }
