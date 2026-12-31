@@ -2,11 +2,12 @@ package live.bookworms.rules
 
 import java.time.Duration
 import java.time.Instant
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Somebody on Book Worms, as everyone who may find them sees them. */
 @Serializable
-data class Person(val id: String, val username: String, val displayName: String, val avatarUrl: String? = null)
+data class Person(val id: String, val username: String, @SerialName("display_name") val displayName: String, @SerialName("avatar_url") val avatarUrl: String? = null)
 
 /** A book as it stands beside a friend. */
 @Serializable

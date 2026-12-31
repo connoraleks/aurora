@@ -1,7 +1,6 @@
 package live.bookworms.app.data
 
 import kotlinx.serialization.json.JsonElement
-import live.bookworms.rules.ReportReason
 
 /**
  * Everything the app asks and saves about a book. A copy is one book in your library
@@ -24,9 +23,6 @@ interface BookBackend {
 
     /** What others you can see made of a book, the latest first. */
     suspend fun readerReviews(bookId: String): List<ReaderReview>
-
-    /** Tells the people who run Book Worms about a person, for a [reason] of [ReportReason]. Twice is the same as once. */
-    suspend fun report(userId: String, reason: ReportReason, details: String?)
 
     /** Your copies only you can see. */
     suspend fun privateIds(): Set<String>

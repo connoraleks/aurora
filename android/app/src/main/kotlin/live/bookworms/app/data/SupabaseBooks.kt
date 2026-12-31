@@ -22,7 +22,6 @@ import live.bookworms.rules.AudioChapter
 import live.bookworms.rules.Percent
 import live.bookworms.rules.ReadingTimer
 import live.bookworms.rules.Reads
-import live.bookworms.rules.ReportReason
 import live.bookworms.rules.TextChapter
 import live.bookworms.rules.UploadedCovers
 
@@ -99,8 +98,6 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
     override suspend fun readerReviews(bookId: String): List<ReaderReview> = door.signedIn { me ->
         door.rows(door.call("book_reviews", "p_book" to JsonPrimitive(bookId))).mapNotNull { door.orNothing<ReaderReview>(it) }.filter { it.user.id != me && it.saysSomething }
     }
-
-    override suspend fun report(userId: String, reason: ReportReason, details: String?) = door.report("user", userId, reason, details)
 
     // Your reading log
 

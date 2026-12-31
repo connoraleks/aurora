@@ -38,6 +38,7 @@ import live.bookworms.rules.Moment
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.PaceGoal
 import live.bookworms.rules.PageTheme
+import live.bookworms.rules.Person
 import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.PictureLook
 import live.bookworms.rules.PictureShape
@@ -1187,6 +1188,101 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         books = books.map { if (it.stackId == id && it.id in shelfIds) it.copy(stackPlace = shelfIds.indexOf(it.id) + 1) else it }
         after("orderStack")
     }
+
+    // Other readers
+
+    /** Everybody else on Book Worms. */
+    var people = listOf<Someone>()
+
+    /** Whom you're friends with, who asked you and whom you asked, by their ids. The id at the database is "f-" and theirs. */
+    var friendIds = listOf<String>()
+    var askedYou = listOf<String>()
+    var youAsked = listOf<String>()
+    var blockedIds = listOf<String>()
+    var suggestedPeople = listOf<SuggestedFriend>()
+    var readers = listOf<ReadingNow>()
+    var friendsLogs = listOf<FriendLog>()
+    var around = mapOf<String, String>()
+
+    private fun somebody(id: String) = people.first { it.person.id == id }.person
+    private fun pairs(ids: List<String>) = ids.filter { it !in blockedIds }.map { Friendship("f-$it", somebody(it)) }
+
+    override suspend fun friendships(): Friendships {
+        ask("friendships")
+        return Friendships(pairs(friendIds), pairs(askedYou), pairs(youAsked)).also { after("friendships") }
+    }
+
+    override suspend fun blockedPeople(): List<Person> {
+        ask("blockedPeople")
+        return blockedIds.map(::somebody)
+    }
+
+    override suspend fun suggestedFriends(): List<SuggestedFriend> {
+        ask("suggestedFriends")
+        return suggestedPeople.filter { it.person.id !in friendIds + askedYou + youAsked + blockedIds }
+    }
+
+    override suspend fun findPeople(words: String): List<Person> {
+        ask("findPeople $words")
+        return people.map { it.person }.filter { it.id !in blockedIds && (words.lowercase() in it.displayName.lowercase() || it.username.startsWith(words.lowercase())) }
+    }
+
+    override suspend fun readingNow(userIds: List<String>): List<ReadingNow> {
+        ask("readingNow")
+        return readers.filter { it.userId in userIds }
+    }
+
+    override suspend fun friendLogs(userIds: List<String>): List<FriendLog> {
+        ask("friendLogs")
+        return friendsLogs.filter { it.userId in userIds }
+    }
+
+    override suspend fun lastActive(userIds: List<String>): Map<String, String> {
+        ask("lastActive")
+        return around.filterKeys { it in userIds }
+    }
+
+    override suspend fun someone(username: String): Someone? {
+        ask("someone $username")
+        return people.find { it.person.username == username && it.person.id !in blockedIds }
+    }
+
+    override suspend fun addFriend(userId: String): Boolean {
+        ask("addFriend $userId")
+        if (people.first { it.person.id == userId }.takesRequests.not()) throw BackendError(403, "42501", "row-level security")
+        val asks = userId !in askedYou && userId !in youAsked && userId !in friendIds
+        if (userId in askedYou) friendIds += userId else if (asks) youAsked += userId
+        askedYou -= userId
+        after("addFriend")
+        return asks
+    }
+
+    override suspend fun acceptFriend(friendshipId: String) {
+        ask("acceptFriend $friendshipId")
+        val id = friendshipId.removePrefix("f-")
+        if (id !in askedYou && id !in friendIds) throw BackendError(404, BackendError.GONE, "No such request")
+        askedYou -= id
+        if (id !in friendIds) friendIds += id
+        after("acceptFriend")
+    }
+
+    override suspend fun endFriendship(friendshipId: String) = changing("endFriendship $friendshipId") {
+        val id = friendshipId.removePrefix("f-")
+        friendIds -= id
+        askedYou -= id
+        youAsked -= id
+    }
+
+    override suspend fun block(userId: String) = changing("block $userId") {
+        blockedIds = listOf(userId) + (blockedIds - userId)
+        friendIds -= userId
+        askedYou -= userId
+        youAsked -= userId
+    }
+
+    override suspend fun unblock(userId: String) = changing("unblock $userId") { blockedIds -= userId }
+
+    override suspend fun active() = ask("active")
 
     override suspend fun goodreadsFile(): ByteArray {
         ask("goodreadsFile")
