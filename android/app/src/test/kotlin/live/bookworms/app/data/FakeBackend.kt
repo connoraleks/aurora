@@ -14,6 +14,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import live.bookworms.rules.AppVersions
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
@@ -78,6 +79,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     var glow = listOf<GlowBook>()
     var themeBook: GlowBook? = null
     var themeNote = ""
+    var news = WhatsNew()
+    var newest: AppVersions.Latest? = null
     var status = ""
 
     /** What your account has of your theme. */
@@ -169,6 +172,16 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun library(): List<ShelfRow> {
         ask("library")
         return instead() ?: books
+    }
+
+    override suspend fun news(): WhatsNew {
+        ask("news")
+        return news
+    }
+
+    override suspend fun newestApp(): AppVersions.Latest? {
+        ask("newestApp")
+        return newest
     }
 
     override suspend fun look(): Look {
