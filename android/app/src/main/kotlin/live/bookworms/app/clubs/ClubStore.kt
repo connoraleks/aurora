@@ -165,7 +165,13 @@ class ClubStore(
         val called = name.trim()
         // What was to be made may be there. Without knowing what was there before, nobody could tell.
         if ((unsure != null || known.value == null) && !refreshed()) return@once Made.Failed(NOT_MADE.unlessOffline())
-        val made = unsure?.takeIf { it.name == called }?.of(known.value!!.clubs) ?: run {
+        val found = unsure?.of(known.value!!.clubs)
+        val first = unsure?.name
+        if (found != null && first != called) {
+            unsure = null
+            return@once Made.Failed("$first was created after all. Tap Create club again to start this one too.")
+        }
+        val made = found ?: run {
             val doubt = Unsure(called, known.value!!.clubs.mapTo(HashSet()) { it.id })
             unsure = doubt
             try {
@@ -187,10 +193,23 @@ class ClubStore(
         val into = try {
             backend.redeemInvite(code)
         } catch (e: BackendError) {
-            if (!e.isUnsure || !refreshed() || !isIn(clubId)) return@once Made.Failed(NOT_JOINED.unlessOffline(e))
-            clubId
+            when (e.wentIn(clubId)) {
+                true -> clubId
+                false -> return@once Made.Failed(NOT_JOINED.unlessOffline(e))
+                null -> return@once Made.Failed(NOT_JOINED.unlessOffline())
+            }
         }
         cameIn(into, ClubVia.InviteLink)
+    }
+
+    /**
+     * Whether you're in after all. An invite that doesn't work anymore may be one that your own yes
+     * used up, when the answer to it was lost. Null when that can't be asked.
+     */
+    private suspend fun BackendError.wentIn(clubId: String): Boolean? = when {
+        !isUnsure && code != ClubsBackend.NO_SUCH_INVITE -> false
+        refreshed() -> isIn(clubId)
+        else -> null
     }
 
     private suspend fun cameIn(clubId: String, via: ClubVia): Made {
@@ -227,9 +246,13 @@ class ClubStore(
                 try {
                     backend.answerInvitation(invitation.id, accept)
                 } catch (e: BackendError) {
-                    if (e.code == ClubsBackend.NO_SUCH_INVITE) return@outlasting gone(invitation)
-                    if (!e.isUnsure || waits(invitation) != false) return@outlasting Outcome.Failed(BookActions.DIDNT_SAVE.unlessOffline(e))
-                    if (accept && (!refreshed() || !isIn(invitation.clubId))) return@outlasting gone(invitation)
+                    val closed = e.code == ClubsBackend.NO_SUCH_INVITE
+                    if (!closed && (!e.isUnsure || waits(invitation) != false)) return@outlasting Outcome.Failed(BookActions.DIDNT_SAVE.unlessOffline(e))
+                    if (accept) when (e.wentIn(invitation.clubId)) {
+                        true -> {}
+                        false -> return@outlasting gone(invitation)
+                        null -> return@outlasting Outcome.Failed(BookActions.DIDNT_SAVE.unlessOffline())
+                    } else if (closed) return@outlasting gone(invitation)
                 }
                 without(invitation)
                 if (accept) {

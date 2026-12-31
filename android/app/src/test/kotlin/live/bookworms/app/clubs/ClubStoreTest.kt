@@ -214,6 +214,25 @@ class ClubStoreTest {
         assertEquals(1, service.asked.count { it.startsWith("createClub") })
     }
 
+    @Test fun `trying again under another name says that the first one was made, and only then makes another`() = opened { store ->
+        service.after = { if (it.startsWith("createClub")) { fails("", lost); throw lost } }
+        assertEquals(Made.Failed(BookActions.OFFLINE), store.create("Nigth Owls", ""))
+        service.before = {}
+        service.after = {}
+        store.load(force = true)
+        assertEquals(Made.Failed("Nigth Owls was created after all. Tap Create club again to start this one too."), store.create("Night Owls", ""))
+        assertEquals(1, service.asked.count { it.startsWith("createClub") })
+        assertEquals(Made.Club("club-Night Owls"), store.create("Night Owls", ""))
+    }
+
+    @Test fun `one that was never made doesn't stand in the way of another`() = opened { store ->
+        service.before = { throw lost }
+        assertEquals(Made.Failed(BookActions.OFFLINE), store.create("Nigth Owls", ""))
+        service.before = {}
+        assertEquals(Made.Club("club-Night Owls"), store.create("Night Owls", ""))
+        assertEquals(listOf("tide", "quiet", "club-Night Owls"), store.ids)
+    }
+
     @Test fun `a club of that name you had before isn't the new one`() = opened { store ->
         fails("createClub", lost)
         assertEquals(Made.Failed(BookActions.OFFLINE), store.create("Quiet Pages", ""))
@@ -243,6 +262,19 @@ class ClubStoreTest {
         loses("redeemInvite")
         assertEquals(Made.Club("moss"), store.join("ABCDE23456", "moss"))
         assertEquals(1, service.asked.count { it.startsWith("redeemInvite") })
+    }
+
+    @Test fun `a code your own lost answer used up still lands you in its club`() = opened { store ->
+        invited()
+        service.after = { if (it.startsWith("redeemInvite")) { fails("", lost); throw lost } }
+        assertEquals(Made.Failed(BookActions.OFFLINE), store.join("ABCDE23456", "moss"))
+        service.after = {}
+        service.invites = emptyMap()
+        fails("myClubs", lost)
+        assertEquals("nobody knows yet", Made.Failed(BookActions.OFFLINE), store.join("ABCDE23456", "moss"))
+        service.before = {}
+        assertEquals(Made.Club("moss"), store.join("ABCDE23456", "moss"))
+        assertEquals(listOf("Club.joined · invite link"), counts.signals)
     }
 
     @Test fun `a code that ran out meanwhile says so, and one that isn't heard says you're offline`() = opened { store ->
@@ -314,6 +346,21 @@ class ClubStoreTest {
         assertEquals(Outcome.Saved, store.answer(store.waiting.single(), accept = true))
         assertTrue("moss" in store.ids)
         assertEquals(1, service.asked.count { it.startsWith("answerInvitation") })
+    }
+
+    @Test fun `yes that was lost lands you in the club when you say it again`() = opened { store ->
+        val invitation = store.waiting.single()
+        service.after = { if (it.startsWith("answerInvitation")) { fails("", lost); throw lost } }
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), store.answer(invitation, accept = true))
+        service.after = {}
+        fails("myClubs", lost)
+        assertEquals("nobody knows yet", Outcome.Failed(BookActions.OFFLINE), store.answer(invitation, accept = true))
+        assertEquals(listOf(invitation), store.waiting)
+        service.before = {}
+        assertEquals(Outcome.Saved, store.answer(invitation, accept = true))
+        assertTrue("moss" in store.ids)
+        assertTrue(store.waiting.isEmpty())
+        assertEquals(listOf("Club.joined · in-app invite"), counts.signals)
     }
 
     @Test fun `no is looked up too`() = opened { store ->
