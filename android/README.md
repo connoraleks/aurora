@@ -72,7 +72,7 @@ android/phone-test.sh
 npx supabase stop                                   # when done
 ```
 
-GitHub runs it as the job "phone" of the Android workflow, shared by three phones: a new test goes to the third unless `FIRST` or `SECOND` names it. A failed run keeps a picture of the screen, what was on it,
+GitHub runs it as the job "phone" of the Android workflow, shared by four phones: a new test goes to the fourth unless `FIRST`, `SECOND` or `THIRD` names it. Each has 20 minutes. A failed run keeps a picture of the screen, what was on it,
 and the phone's log ("android-phone-…").
 
 Not tested by anything here: Google's and Apple's own sign-in pages. Somebody signs in with each on a real phone before

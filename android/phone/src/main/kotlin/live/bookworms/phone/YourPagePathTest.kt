@@ -16,8 +16,7 @@ class YourPagePathTest : PhoneTest() {
 
     @Test fun aReaderCustomizesTheirPageAndAFriendSeesIt() {
         signIn(reader)
-        phone.tap("You")
-        phone.tap(By.desc("Customize your page"))
+        openCustomize()
 
         phone.tap("Status line")
         phone.fill("Your status", STATUS)
@@ -50,8 +49,7 @@ class YourPagePathTest : PhoneTest() {
 
     @Test fun aReaderMakesABookplateAndItIsTheirPicture() {
         signIn(reader)
-        phone.tap("You")
-        phone.tap(By.desc("Customize your page"))
+        openCustomize()
         phone.tap("Bookplate")
         phone.tap("Make a bookplate")
         phone.tap(By.desc("Navy"))
@@ -103,6 +101,13 @@ class YourPagePathTest : PhoneTest() {
 
     /** What's in the guestbook, as the service hands it to [to]. */
     private fun notes(to: Reader) = JSONArray(asks("GET", "rest/v1/guestbook_entries?select=body&profile_id=eq.${reader.id}", reader = to)).let { rows -> List(rows.length()) { rows.getJSONObject(it).getString("body") } }
+
+    /** The page has to be there first: a tap on what isn't there yet goes looking for it down the page. */
+    private fun openCustomize() {
+        phone.tap("You")
+        phone.sees(By.desc("Customize your page"))
+        phone.tap(By.desc("Customize your page"))
+    }
 
     /** The address of their picture as their friend gets it, once it's this kind. There's a file at it. */
     private fun pictured(kind: String): String {
