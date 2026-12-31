@@ -31,7 +31,7 @@ class ReviewModel(private val backend: Backend, private val activity: ActivitySt
     private fun Page.without(blocked: Set<String>): Page = when {
         thread == null || blocked.isEmpty() -> this
         thread.card.user.id in blocked -> Page(gone = true)
-        else -> copy(thread = Thread(thread.card, thread.replies.filter { it.author.id !in blocked }, thread.at))
+        else -> copy(thread = Thread(thread.card.without(blocked), thread.replies.filter { it.author.id !in blocked }, thread.at))
     }
 
     suspend fun load() = turn.withLock {

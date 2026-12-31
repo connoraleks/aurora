@@ -155,6 +155,18 @@ class ActivityStoreTest {
         until { File(folder.root, "copies").walk().filter { "activity" in it.name && it.extension == "json" }.none { "Leo Park" in it.readText() } }
     }
 
+    @Test fun `what they said and gave under another friend's review goes too`() {
+        service.replies = mapOf("r-ana" to listOf(Reply("a1", service.somebody("leo"), "First!", before(20))))
+        opened { store ->
+            fun card() = store.feed.value!!.entries.filterIsInstance<FeedEntry.Review>().single { it.card.id == "r-ana" }.card
+            assertEquals("First!", card().last?.body)
+            assertEquals(Outcome.Saved, friends.block(person("leo")))
+            assertEquals(null, card().last)
+            assertEquals(emptyList<GivenCheer>(), card().cheers)
+            until { File(folder.root, "copies").walk().filter { "activity" in it.name && it.extension == "json" }.none { "First!" in it.readText() } }
+        }
+    }
+
     @Test fun `whoever isn't your friend anymore goes, and comes back when that didn't save`() = opened { store ->
         val hold = CompletableDeferred<Unit>()
         service.before = {
@@ -330,7 +342,7 @@ class ActivityStoreTest {
         assertEquals(Outcome.Failed(BookActions.OFFLINE), store.answer("r-ana", "Me too.", emptySet()))
         service.before = {}
         service.after = {}
-        assertEquals(Outcome.Saved, store.answer("r-ana", "Me too.", emptySet()))
+        assertEquals("the page has it by now, among those that were there", Outcome.Saved, store.answer("r-ana", "Me too.", setOf("mine-0")))
         assertEquals(1, service.replies["r-ana"]!!.size)
     }
 

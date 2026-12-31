@@ -36,6 +36,7 @@ import live.bookworms.rules.Cheer
 import live.bookworms.rules.Cheers
 import live.bookworms.rules.Days
 import live.bookworms.rules.FriendBook
+import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.Person
 import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.Reviews
@@ -77,6 +78,10 @@ data class Feed(val entries: List<FeedEntry>, val trouble: Old? = null, val whol
 
 /** What Home says of others: who has a book open, and who cheered you on since you last put that away. The newest first. */
 data class HomeNews(val reading: List<ReadingNow> = emptyList(), val cheers: List<ReceivedCheer> = emptyList())
+
+/** Without anything of whoever is [blocked]. */
+internal fun ReviewCard.without(blocked: Set<String>) = copy(cheers = cheers.without(blocked), last = last?.takeIf { it.authorId !in blocked })
+private fun List<GivenCheer>.without(blocked: Set<String>) = filter { it.from !in blocked }
 
 /** A review with what's under it, asked for [at] that time (Ticks). */
 class Thread(val card: ReviewCard, val replies: List<Reply>, val at: Long)
@@ -247,7 +252,12 @@ class ActivityStore(
 
     private fun Known.without(lists: FriendLists): Known {
         val (yours, blocked) = lists.friends.mapTo(HashSet()) { it.id } to lists.blocked.mapTo(HashSet()) { it.id }
-        return Known(days?.filter { it.log.userId in yours }, reviews?.filter { it.user.id in yours }, quotes?.filter { it.last.user.id in yours }, cheers?.filter { it.from.id !in blocked })
+        return Known(
+            days?.filter { it.log.userId in yours }?.map { it.copy(log = it.log.copy(cheers = it.log.cheers.without(blocked))) },
+            reviews?.filter { it.user.id in yours }?.map { it.without(blocked) },
+            quotes?.filter { it.last.user.id in yours },
+            cheers?.filter { it.from.id !in blocked },
+        )
     }
 
     /** [answered]: a question was asked, so even nothing is something to say. */
@@ -365,8 +375,10 @@ class ActivityStore(
         return fresh?.let { Thread(it.card, it.replies, at) }
     }
 
-    /** What went up perhaps: nobody could say. */
-    private var unsure: Pair<String, String>? = null
+    /** What went up perhaps: nobody could say. [known] were there before the first try, so a page that has it by now doesn't hide it. */
+    private data class Unsure(val copyId: String, val said: String, val known: Set<String>)
+
+    private var unsure: Unsure? = null
 
     /**
      * Puts [words] under a review. When the answer gets lost they're looked for among the replies,
@@ -375,7 +387,9 @@ class ActivityStore(
     suspend fun answer(copyId: String, words: String, known: Set<String>): Outcome {
         val said = words.trim()
         return viewModelScope.outlasting(notes) {
-            if (unsure == copyId to said) when (isThere(copyId, said, known)) {
+            val doubt = unsure?.takeIf { it.copyId == copyId && it.said == said }
+            val before = doubt?.known ?: known
+            if (doubt != null) when (isThere(copyId, said, before)) {
                 true -> return@outlasting Outcome.Saved.also { unsure = null }
                 null -> return@outlasting Outcome.Failed(BookActions.OFFLINE)
                 false -> unsure = null
@@ -384,8 +398,8 @@ class ActivityStore(
                 backend.answer(copyId, said)
                 Outcome.Saved
             } catch (e: BackendError) {
-                val there = if (e.isUnsure) isThere(copyId, said, known) else false
-                if (there == null) unsure = copyId to said
+                val there = if (e.isUnsure) isThere(copyId, said, before) else false
+                if (there == null) unsure = Unsure(copyId, said, before)
                 if (there == true) Outcome.Saved else Outcome.Failed(e.forReader ?: Reviews.replyError("").unlessOffline(e))
             }
         }

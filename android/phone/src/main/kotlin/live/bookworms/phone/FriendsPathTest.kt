@@ -29,7 +29,8 @@ class FriendsPathTest : PhoneTest() {
         phone.until("they aren't friends") { friendships().let { it.length() == 1 && it.getJSONObject(0).getString("status") == "accepted" } }
 
         // What they finished is in Activity at once, with what they thought of it. The private one isn't.
-        val finish = By.textStartsWith("finished $FOR_FRIENDS")
+        // They finished it weeks ago, and it's their review that's new.
+        val finish = By.textStartsWith("reviewed $FOR_FRIENDS")
         phone.reaches(finish)
         phone.reaches(By.text(THEIR_WORDS))
         phone.doesNotSee(By.textContains(PRIVATE))
