@@ -31,6 +31,8 @@ android {
         versionName = "0.1"
         buildConfigField("String", "SUPABASE_URL", "\"${setting("AURORA_SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_KEY", "\"${setting("AURORA_SUPABASE_KEY")}\"")
+        // When its code was taken from main, in seconds, for a build that goes to a store. No other build has it.
+        buildConfigField("String", "SOURCE_DATE", "\"${setting("AURORA_SOURCE_DATE")}\"")
         // Only the phone tests ask another one: a copy on the computer (android/phone-test.sh).
         buildConfigField("String", "WEBSITE", "\"${setting("AURORA_WEBSITE", "https://bookworms.live")}\"")
     }

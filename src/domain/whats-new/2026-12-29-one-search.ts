@@ -10,7 +10,7 @@ export default {
       icon: "search",
       action: { label: "Try search", to: "search" },
       headline: true,
-      feature: "search",
+      feature: ["search", "search-people"],
     },
     {
       title: "Do more from a search result",

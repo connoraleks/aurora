@@ -25,10 +25,11 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Outcome
+import live.bookworms.app.shell.NewsKey
 
 /** Who you are here, how you get in, your files, and the ways out. [username] is null until it's known. */
 @Composable
-internal fun AccountCard(model: AccountModel, username: String?, today: () -> LocalDate, signOut: () -> Unit) {
+internal fun AccountCard(model: AccountModel, username: String?, today: () -> LocalDate, doors: SettingsDoors) {
     val session by model.session.collectAsStateWithLifecycle()
     val signedIn = session as? Session.SignedIn
     val change = if (signedIn?.hasPassword == true) "Change password" else "Set a password"
@@ -51,13 +52,14 @@ internal fun AccountCard(model: AccountModel, username: String?, today: () -> Lo
         },
         { SavedFileRow(model.data, today) },
         { SavedFileRow(model.library, today) },
+        { ActionRow(null, "What's new") { doors.open(NewsKey) } },
         { ActionRow(null, "Sign out", lead = false) { leaves = true } },
         { ActionRow(null, "Delete account…", color = Theme.colors.danger) { deletes = true } },
     )
     if (newPassword) PasswordSheet(change, signedIn?.email, model) { newPassword = false }
-    if (leaves) Question("Sign out of Book Worms?", "Sign out", signOut) { leaves = false }
+    if (leaves) Question("Sign out of Book Worms?", "Sign out", doors.signOut) { leaves = false }
     if (deletes) {
-        if (username == null) Problem(BookActions.OFFLINE) { deletes = false } else DeleteAccountSheet(username, model, signOut) { deletes = false }
+        if (username == null) Problem(BookActions.OFFLINE) { deletes = false } else DeleteAccountSheet(username, model, doors.signOut) { deletes = false }
     }
 }
 

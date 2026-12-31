@@ -44,6 +44,13 @@ They run on the computer (Robolectric), with no phone and no network.
 - **Waiting:** what the phone keeps is read at once in tests (`copiesHere()`), and the Library is laid out on another
   thread, so a test waits for what it looks for. GitHub's machines are slower than yours: one that only looks fails there.
 
+## A release
+
+- Set `AURORA_SOURCE_DATE` to when its commit was made (`git log -1 --format=%ct`). The app then tells what's new up to
+  that moment and nothing after it. Without it a build counts as one from a computer, which never hears of a newer version.
+- Once Google Play has the version for everyone, raise `NEWEST_ANDROID_VERSION` in `src/domain/app-update.ts`, and phones
+  with an older one say so. Raise `OLDEST_ANDROID_VERSION` only when an old version can't be kept working any longer.
+
 ## On a simulated phone
 
 `phone-test.sh` starts a local Supabase (needs Docker) and a copy of the website with a made-up catalog, makes eight

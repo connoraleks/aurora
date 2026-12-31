@@ -53,8 +53,21 @@ class AcknowledgementsTest : OnSettings() {
         tap("Project page")
         assertEquals("https://github.com/ktorio/ktor", shadowOf(page.activity).nextStartedActivity.dataString)
         page.runOnIdle { places.back() }
+        appears("Libraries the website uses")
         tap("Libraries the website uses")
         assertEquals("https://bookworms.live/acknowledgements", shadowOf(page.activity).nextStartedActivity.dataString)
+    }
+
+    @Test fun `back from a license you're where you were in the list`() {
+        open()
+        tap("Acknowledgements")
+        appears("Libraries the website uses")
+        val last = notices.fonts.last().name
+        tap(last)
+        appears("Project page")
+        page.runOnIdle { places.back() }
+        until { page.onAllNodes(hasText("Libraries the website uses")).fetchSemanticsNodes().isNotEmpty() && page.onAllNodes(hasText("Project page")).fetchSemanticsNodes().isEmpty() }
+        button(last).assertIsDisplayed()
     }
 
     @Test fun `every row is big enough, also with the largest text`() {

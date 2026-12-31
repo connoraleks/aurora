@@ -50,6 +50,7 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import java.io.Serializable
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 import live.bookworms.app.author.AuthorModel
 import live.bookworms.app.author.AuthorScreen
@@ -67,6 +68,8 @@ import live.bookworms.app.design.AppThemeStore
 import live.bookworms.app.design.IconMetrics
 import live.bookworms.app.design.LocalIconMetrics
 import live.bookworms.app.design.LocalShelfLook
+import live.bookworms.app.design.NO_BROWSER
+import live.bookworms.app.design.openLink
 import live.bookworms.app.design.page
 import live.bookworms.app.discover.DiscoverModel
 import live.bookworms.app.discover.DiscoverPage
@@ -110,6 +113,14 @@ import live.bookworms.app.library.StackStore
 import live.bookworms.app.library.TagStore
 import live.bookworms.app.library.rememberSeveral
 import live.bookworms.app.log.LocalProgressUnit
+import live.bookworms.app.news.NewsModel
+import live.bookworms.app.news.NewsTeller
+import live.bookworms.app.news.ThisPhone
+import live.bookworms.app.news.TooOldPage
+import live.bookworms.app.news.UpdateCard
+import live.bookworms.app.news.UpdateModel
+import live.bookworms.app.news.WhatsNewPage
+import live.bookworms.app.news.newsDoor
 import live.bookworms.app.pick.PickVoteModel
 import live.bookworms.app.pick.PickVotePage
 import live.bookworms.app.search.ComicSheet
@@ -161,19 +172,19 @@ private val Wide = 600.dp
 
 /** The app once you're in: the open tab's pages, and the tabs floating over them. */
 @Composable
-fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: Places, now: () -> LocalDateTime = LocalDateTime::now, themes: AppThemeStore = remember(account) { AppThemeStore(backend, copies) }, signOut: () -> Unit) {
+fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: Places, now: () -> LocalDateTime = LocalDateTime::now, themes: AppThemeStore = remember(account) { AppThemeStore(backend, copies) }, phone: ThisPhone = remember(account) { ThisPhone(copies, null, null) }, signOut: () -> Unit) {
     val timer = viewModel(account) { TimerModel(backend, Notes()) }
     val settings = viewModel(account) { SettingsModel(backend, copies, account.userId, timer.notes) }
     val mine = settings.now.collectAsStateWithLifecycle().value?.settings
     CompositionLocalProvider(
         LocalIconMetrics provides if (IconSize.of(mine?.iconSize) == IconSize.Large) IconMetrics.Large else IconMetrics.Standard,
         LocalProgressUnit provides ProgressUnit.of(mine?.progressUnit),
-    ) { Everything(backend, copies, account, places, timer, settings, themes, now, signOut) }
+    ) { Everything(backend, copies, account, places, timer, settings, themes, phone, now, signOut) }
 }
 
 /** With what you chose for the whole of it. */
 @Composable
-private fun Everything(backend: Backend, copies: SavedCopies, account: Account, places: Places, timer: TimerModel, settings: SettingsModel, themes: AppThemeStore, now: () -> LocalDateTime, signOut: () -> Unit) {
+private fun Everything(backend: Backend, copies: SavedCopies, account: Account, places: Places, timer: TimerModel, settings: SettingsModel, themes: AppThemeStore, phone: ThisPhone, now: () -> LocalDateTime, signOut: () -> Unit) {
     val wide = LocalWindowInfo.current.containerDpSize.width >= Wide
     val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     val direction = LocalLayoutDirection.current
@@ -196,6 +207,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val stacks = viewModel(account) { StackStore(backend, shelf, actions, copies, account.userId, actions.notes) }
     val dress = viewModel(account) { ThemeModel(backend, themes, account.userId, actions.notes) }
     val yours = viewModel(account) { AccountModel(backend, actions.notes) }
+    val news = viewModel(account) { NewsModel(backend, phone) { now().atZone(ZoneId.systemDefault()).toInstant() } }
+    val newer = viewModel(account) { UpdateModel(backend, phone) }
+    val update by newer.ready.collectAsStateWithLifecycle()
+    val get = { update?.let { if (!context.openLink(it.url)) actions.notes.show(NO_BROWSER) } ?: Unit }
     val library = viewModel(account) { LibraryModel(backend, shelf, tags, mine.all, stacks.names, copies, account.userId) }
     // What was searched for and picked there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
@@ -232,6 +247,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             launch { timer.refresh() }
             launch { finish.load() }
+            launch { news.look() }
+            launch { newer.look() }
             if (back) launch { themes.refresh(account.userId) }
             back = true
             settings.load()
@@ -268,6 +285,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                 when (tab) {
                     Tab.Home -> HomeScreen(
                         shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, places.toTop, now,
+                        notice = newer.onHome.collectAsStateWithLifecycle().value?.let { { modifier -> UpdateCard(it, get, newer::notNow, modifier) } },
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }
                     Tab.Library -> {
@@ -290,6 +308,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                                 SearchPlace.Discover -> places.discover()
                                 SearchPlace.Awards -> places.open(AwardsKey)
                                 SearchPlace.Import -> places.open(ImportKey)
+                                SearchPlace.News -> places.open(NewsKey)
                                 SearchPlace.Stats -> places.open(StatsKey)
                                 SearchPlace.Goals -> places.open(GoalsKey)
                                 SearchPlace.Numbers -> places.open(NumbersKey)
@@ -311,7 +330,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, parts, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
-                    SettingsKey -> SettingsPage(settings, profile, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut) { dressing = true }) { places.back() }
+                    SettingsKey -> SettingsPage(settings, profile, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get) { dressing = true }, update) { places.back() }
+                    NewsKey -> WhatsNewPage(news, places::newsDoor) { places.back() }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     CreditsKey -> CreditsPage(actions.notes::show) { places.back() }
                     AcknowledgementsKey -> AcknowledgementsPage(actions.notes::show, places::open) { places.back() }
@@ -355,6 +375,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     stopped?.let { (id, minutes) ->
         CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }
+    if (newer.tooOld.collectAsStateWithLifecycle().value) TooOldPage(get, newer::later) else NewsTeller(news, places::newsDoor)
 }
 
 /** The timer was stopped, and its [minutes] wait to be logged. */

@@ -120,6 +120,10 @@ lists that and says how far it is. The design is
   `ThemeSheet` is where you pick it: nothing changes before you save, and only what you changed is sent.
   In the app's own look Home and the Library glow with the book you're reading (`rememberCurrentReads`);
   a theme with colors or books of its own lights every page alike.
+- **What's new and newer versions** are the website's answers (`/api/v1/whats-new?platform=android`,
+  `/api/v1/app-version`). An entry reaches Android once every feature it names is there
+  (`src/domain/whats-new-android.ts`). What this phone was told is kept in `ThisPhone`, apart from what
+  is yours, so signing out doesn't bring it back. What's new waits for a quiet second (`NewsTeller`).
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 
 ## Data model (phase 1 social core)

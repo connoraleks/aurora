@@ -24,7 +24,7 @@ export default {
       how: "A friend's page shows the genres they read most and their average rating. Open their numbers from there. Private books are never counted.",
       icon: "people",
       action: { label: "Open Friends", to: "friends" },
-      feature: "books-in-numbers",
+      feature: ["books-in-numbers", "view-profile"],
     },
   ],
 } satisfies WhatsNewEntry;

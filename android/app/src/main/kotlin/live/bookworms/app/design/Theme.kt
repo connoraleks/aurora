@@ -1,5 +1,6 @@
 package live.bookworms.app.design
 
+import android.view.Window
 import android.app.UiModeManager
 import android.os.Build
 import androidx.activity.compose.LocalActivity
@@ -137,15 +138,14 @@ object Theme {
 @Composable
 fun BookWormsTheme(look: Look = Look(), theme: PageTheme? = null, glow: GlowArt? = null, content: @Composable () -> Unit) = Dressed(look, theme, glow) {
     val light = Theme.dress.page.mode == Mode.Paper
-    LocalActivity.current?.window?.let { window ->
-        SideEffect {
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = light
-                isAppearanceLightNavigationBars = light
-            }
-        }
-    }
+    LocalActivity.current?.window?.let { SideEffect { it.barsOn(light) } }
     content()
+}
+
+/** The phone's own bars in a color that shows on the page, which is [light] or not. */
+internal fun Window.barsOn(light: Boolean) = WindowCompat.getInsetsController(this, decorView).run {
+    isAppearanceLightStatusBars = light
+    isAppearanceLightNavigationBars = light
 }
 
 /** Only what's in it, such as a sample of a look you're trying on. The window's own bars stay as they are. */

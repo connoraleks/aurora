@@ -54,7 +54,7 @@ const CATALOG: Author[] = [
 ];
 
 /** Android has these pages by now; the rest join as they're built. */
-const PLACES_HERE = ["import", "settings", "theme", "discover", "awards", "stats", "numbers", "goal"];
+const PLACES_HERE = ["import", "settings", "theme", "discover", "awards", "stats", "numbers", "goal", "whats-new"];
 
 type Status = "reading" | "want_to_read" | "finished" | "did_not_finish";
 
@@ -261,7 +261,7 @@ export const FIND_CASES: Record<string, SharedCases> = {
     ["king", "stephen", "shining", "k", "zzz", "", "bronte", "the"].map((query) => ({ query, shelf: SHELF })),
     ({ query, shelf }) => matchLibrary(query, shelf, 3).map((e) => e.id),
   ),
-  "search-places": ask("src/domain/search.ts", ["import", "goodreads", "storygraph csv", "pulitzer", "disc", "recomm", "re", "book", "stats", "streak", "genre", "goal", "reading st", "settings", ""], (query) =>
+  "search-places": ask("src/domain/search.ts", ["import", "goodreads", "storygraph csv", "pulitzer", "disc", "recomm", "re", "book", "stats", "streak", "genre", "goal", "reading st", "settings", "whats new", "updates", ""], (query) =>
     matchPlaces(query, SEARCH_PLACES.filter((p) => PLACES_HERE.includes(p.id))).map(({ id, title }) => ({ id, title })),
   ),
   "search-without-shown": ask(

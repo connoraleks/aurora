@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import coil3.SingletonImageLoader
 import java.lang.ref.WeakReference
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import live.bookworms.app.auth.PhoneKeys
@@ -16,6 +17,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.SupabaseBackend
 import live.bookworms.app.design.AppThemeStore
+import live.bookworms.app.news.ThisPhone
 import live.bookworms.app.share.PictureFiles
 
 /** The app while it runs: one connection to the service for every screen. */
@@ -27,6 +29,12 @@ open class BookWorms : Application() {
     /** What was last loaded, and the look the app wears. Both are the signed-in account's. */
     val copies by lazy { SavedCopies(noBackupFilesDir.resolve("copies")) }
     val themes by lazy { AppThemeStore(backend, copies) }
+
+    /** This copy of the app, and what the phone was told about newer ones. */
+    val phone by lazy {
+        val source = BuildConfig.SOURCE_DATE.toLongOrNull()
+        ThisPhone(SavedCopies(noBackupFilesDir.resolve("phone")), BuildConfig.VERSION_NAME.takeIf { source != null }, source?.let(Instant::ofEpochSecond))
+    }
 
     /** Covers and faces the app has shown, in memory and on the phone, and the pictures made to be shared. */
     suspend fun forgetPictures() {

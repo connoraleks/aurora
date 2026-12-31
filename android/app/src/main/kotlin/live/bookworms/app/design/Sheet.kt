@@ -63,14 +63,14 @@ class SheetAction(val label: String, val working: Boolean = false, val enabled: 
  * it's [done] it goes by itself. [close] is called when it's off the screen. [way] is what TalkBack calls
  * the ✕, for a sheet with nothing to cancel. What's unsaved is something you wrote, or choices when
  * there's a [save] to offer. A [full] one is as high as it can be from the start,
- * so what you type in stays in place while the rest comes and goes.
+ * so what you type in stays in place while the rest comes and goes. The [foot] stays under what scrolls.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSheet(
     title: String, close: () -> Unit, unsaved: Boolean = false, done: Boolean = false, action: SheetAction? = null,
     scroll: ScrollState = rememberScrollState(), way: String = "Cancel", full: Boolean = false,
-    save: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+    save: (() -> Unit)? = null, foot: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) = OnCard {
     var asking by remember { mutableStateOf(false) }
     var going by remember { mutableStateOf(false) }
@@ -107,9 +107,10 @@ fun AppSheet(
                 if (action == null) Box(Modifier.size(48.dp)) else Action(action)
             }
             Column(
-                Modifier.weight(1f, fill = full).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+                Modifier.weight(1f, fill = full).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (foot == null) 28.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp), content = content,
             )
+            if (foot != null) Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) { foot() }
         }
     }
     if (asking) {
