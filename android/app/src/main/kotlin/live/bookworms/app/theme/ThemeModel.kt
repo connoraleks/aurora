@@ -39,9 +39,9 @@ class ThemeModel(private val backend: ThemeBackend, private val themes: AppTheme
     /** An answer got lost, and what your account has couldn't be asked since. */
     private var inDoubt = false
 
-    /** Null when it can't be had. */
+    /** Null when it can't be had. While something is still being saved, it's asked after that. */
     suspend fun load(): MyTheme? = try {
-        ask()
+        turn.withLock { ask() }
     } catch (_: BackendError) {
         null
     }
@@ -59,6 +59,11 @@ class ThemeModel(private val backend: ThemeBackend, private val themes: AppTheme
                     ask()
                 } catch (e: BackendError) {
                     return@withLock Outcome.Failed(words(e))
+                }
+                // The rest came, but not whether it's Night or Paper.
+                if (to.look != null && known.value?.look == null) {
+                    inDoubt = true
+                    return@withLock Outcome.Failed(BookActions.DIDNT_SAVE)
                 }
             }
             val had = known.value ?: mine.worn
