@@ -213,7 +213,7 @@ class SupabasePeopleTest {
     @Test fun `somebody with nothing set, and nothing read`() = runBlocking {
         val backend = signedIn()
         profile.keys.forEach { service.answer(it, "[]") }
-        assertEquals(TheirReading(), backend.reading("ana", 2026, ZoneId.of("UTC")))
+        assertEquals(TheirReading(year = 2026), backend.reading("ana", 2026, ZoneId.of("UTC")))
         assertEquals(ProfileBookcase(), TheirReading().bookcase.arranged)
         assertEquals(ShelfLook(), TheirReading().bookcase.look)
     }
