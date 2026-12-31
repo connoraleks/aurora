@@ -114,21 +114,15 @@ enum AudibleShare {
 }
 
 extension AudibleLog.Book {
-    /// A book from the widget snapshot, with its chapter list rebuilt from the snapshot's marks.
+    /// A book from the widget snapshot. Its marks are the merged chapters, audio ends included, so
+    /// they are taken as they are. Merging them again would stretch the last chapter that has an
+    /// audio time to the end of the book (Stoner's Dedication, which put every screenshot at 2%).
     init(snapshot book: WidgetSnapshot.Book) {
         self.init(id: book.id, percent: book.percent, totalSeconds: book.totalSeconds, isAudiobook: book.isAudio,
-                  lists: Chapters.Lists(marks: book.chapters ?? [], audioSeconds: book.audioSeconds))
-    }
-}
-
-extension Chapters.Lists {
-    /// The lists a snapshot's chapter marks were merged from: every mark as a text chapter, and
-    /// the ones with audio times as audio chapters. `Chapters.merge` gives the marks back.
-    init(marks: [WidgetSnapshot.ChapterMark], audioSeconds: Int?) {
-        self.init(
-            text: marks.map { .init(title: $0.title, startPercent: $0.start) },
-            audio: audioSeconds == nil ? [] : marks.compactMap { m in m.audioStart.map { .init(title: m.title, startSeconds: $0) } },
-            audioSeconds: audioSeconds
-        )
+                  chapters: (book.chapters ?? []).enumerated().map { i, mark in
+                      Chapters.Chapter(index: i, title: mark.title, startPercent: mark.start, endPercent: mark.end,
+                                       audioStart: mark.audioStart, audioEnd: mark.audioEnd)
+                  },
+                  audioSeconds: book.audioSeconds)
     }
 }
