@@ -134,12 +134,15 @@ class Phone {
         }
     }
 
-    /** A finger takes the page further down. False when nothing there scrolls. */
+    /**
+     * A finger takes the page further down, less than a screen at a time. The usual quick swipe sends
+     * it gliding past what's in between. False when nothing there scrolls.
+     */
     private fun down(): Boolean {
         val page = afresh().findObject(By.pkg(APP).scrollable(true)) ?: return false
         // Away from the edges: a finger that starts at the bottom one leaves the app.
         page.setGestureMarginPercentage(0.2f)
-        page.swipe(Direction.UP, 0.9f)
+        page.swipe(Direction.UP, 0.9f, SLOWLY)
         return true
     }
 
@@ -365,6 +368,9 @@ class Phone {
 
         /** So many swipes come to both ends of a long page. */
         private const val BOTH_WAYS = 15
+
+        /** A finger's pixels a second. */
+        private const val SLOWLY = 2_000
 
         /** So many times it's looked at before it never stood still. */
         private const val STILL = 5

@@ -84,16 +84,16 @@ jobs:
         run: node scripts/android-verdict.mjs
 
   # The app on a simulated phone against a local Supabase and website, doing what everybody does with it
-  # (android/phone-test.sh). Two phones share the tests, so nobody waits for one to do them all: what
-  # the first isn't told to do, the second does.
+  # (android/phone-test.sh). Three phones share the tests, so nobody waits for one to do them all: what
+  # the first two aren't told to do, the third does.
   phone:
     needs: touched
     if: needs.touched.outputs.android == 'true'
     strategy:
       fail-fast: false
       matrix:
-        half: [class, notClass]
-    name: phone (${{ matrix.half == 'class' && 'first half' || 'second half' }})
+        phone: [first, second, third]
+    name: phone (${{ matrix.phone }})
     runs-on: ubuntu-latest
     timeout-minutes: 42
     env:
@@ -164,8 +164,16 @@ jobs:
         timeout-minutes: 20
         env:
           SKIP_BUILD: 1
-          FIRST_HALF: live.bookworms.phone.BookPathTest,live.bookworms.phone.FindPathTest,live.bookworms.phone.StacksPathTest
-        run: android/phone-test.sh "-Pandroid.testInstrumentationRunnerArguments.${{ matrix.half }}=$FIRST_HALF"
+          PHONE: ${{ matrix.phone }}
+          FIRST: live.bookworms.phone.BookPathTest,live.bookworms.phone.FindPathTest,live.bookworms.phone.StacksPathTest
+          SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.GoalsPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest
+        run: |
+          case "$PHONE" in
+            first) these="class=$FIRST" ;;
+            second) these="class=$SECOND" ;;
+            *) these="notClass=$FIRST,$SECOND" ;;
+          esac
+          android/phone-test.sh "-Pandroid.testInstrumentationRunnerArguments.$these"
       - name: Say what it did
         if: steps.tests.outcome == 'success' || steps.tests.outcome == 'failure'
         continue-on-error: true
@@ -196,7 +204,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: android-phone-${{ matrix.half }}
+          name: android-phone-${{ matrix.phone }}
           path: |
             phone-logs
             android/phone/build/outputs/connected_android_test_additional_output
