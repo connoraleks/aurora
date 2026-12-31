@@ -2,12 +2,11 @@ package live.bookworms.phone
 
 import java.io.Closeable
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * Leads from 127.0.0.1 on the phone to the computer it is simulated on. The database only takes
@@ -26,29 +25,37 @@ class Tunnel(port: Int) : Closeable {
                 } catch (_: IOException) {
                     break
                 }
-                threads.execute { lead(inside, port) }
+                start(inside) { lead(inside, port) }
             }
         }
     }
 
     private fun lead(inside: Socket, port: Int) {
-        try {
-            val outside = Socket(COMPUTER, port)
-            threads.execute { pass(inside.getInputStream(), outside.getOutputStream(), inside, outside) }
-            pass(outside.getInputStream(), inside.getOutputStream(), inside, outside)
+        val outside = try {
+            Socket(COMPUTER, port)
         } catch (_: IOException) {
-            inside.close()
+            return inside.close()
         }
+        start(inside, outside) { pass(inside, outside) }
+        pass(outside, inside)
     }
 
-    private fun pass(from: InputStream, to: OutputStream, vararg ends: Socket) {
+    private fun pass(from: Socket, to: Socket) {
         try {
-            from.copyTo(to)
+            from.getInputStream().copyTo(to.getOutputStream())
         } catch (_: IOException) {
             // One side hung up.
         } finally {
-            ends.forEach(Socket::close)
+            from.close()
+            to.close()
         }
+    }
+
+    /** Does [work] on a thread of its own. The app can still call while a test ends: then it hangs up on it. */
+    private fun start(vararg ends: Socket, work: () -> Unit) = try {
+        threads.execute(work)
+    } catch (_: RejectedExecutionException) {
+        ends.forEach(Socket::close)
     }
 
     override fun close() {
