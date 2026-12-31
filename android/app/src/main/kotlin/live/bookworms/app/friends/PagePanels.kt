@@ -61,9 +61,10 @@ internal fun PageCover(book: SpaceBook, open: (bookId: String) -> Unit, modifier
 @Composable
 internal fun Lit(book: SpaceBook, modifier: Modifier = Modifier, shadow: Float = 1f) = BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, modifier, lit = true, shadow = shadow)
 
-/** On your own page: goes where [what] is changed. */
+/** On your own page: goes where [what] is changed. It mostly stands at the end of a line, and lines up with it. */
 @Composable
-internal fun Change(what: String, change: () -> Unit, word: String = "Change") = CardAction(word, Modifier.semantics { contentDescription = "$word $what" }, change)
+internal fun Change(what: String, change: () -> Unit, word: String = "Change") =
+    TextButton(word, change, Modifier.semantics { contentDescription = "$word $what" }, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold), at = Alignment.CenterEnd)
 
 /** The one book that sums them up, and why (ThemeBookView on the iPhone). You can [change] your own. */
 @Composable

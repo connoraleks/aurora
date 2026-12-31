@@ -141,6 +141,10 @@ lists that and says how far it is. The design is
   yours to do differs. What shows on it is what the database answered for whoever asks (`Someone`), so nothing is
   hidden here that shouldn't have come; its last copy is `PageCopy`. Whoever dressed it, the theme colors that page
   alone (`Worn`): the tabs, the sheets and every other page keep yours.
+- **What you put on your page** is `YourPage`: `CustomizePage` lists its steps, and each opens as a sheet of its own
+  (`PageSteps`), from there or from the panel it's about. A step saves only its own columns, so two of them never
+  undo each other, and your page asks again after every save. How others see your bookcase (`OthersSee`) is a save
+  of its own too: how your Library stands for you stays as it is.
 - **What friends do** is `ActivityStore`: Social's Activity, Home's Reading now and cheers, and every cheer and
   answer you give. It draws from `FriendStore`'s lists, so whoever you end it with goes from every page at once,
   and a new friend is asked for at once. A cheer you just gave lies over whatever a page loaded (`Cheering`) until an

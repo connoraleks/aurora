@@ -131,10 +131,10 @@ fun PillButton(
 
 /** Words that can be tapped, with room around them for a finger. */
 @Composable
-fun TextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Theme.colors.inkMuted, style: TextStyle = Theme.callout) {
+fun TextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Theme.colors.inkMuted, style: TextStyle = Theme.callout, at: Alignment = Alignment.CenterStart) {
     Box(
         modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).defaultMinSize(48.dp, 48.dp),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = at,
     ) { Text(label, Modifier.seen(), color = color, style = style) }
 }
 
