@@ -98,6 +98,7 @@ jobs:
     timeout-minutes: 42
     env:
       ANDROID_AVD_HOME: /home/runner/avd
+      IMAGE: system-images;android-36;google_apis;x86_64
     steps:
       # The local Supabase's ports and the website's. First, before the downloads below open hundreds of
       # connections: a port one of them has stays taken (as in click-through.yml).
