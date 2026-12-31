@@ -322,6 +322,16 @@ class NumbersPageTest {
         isGone("All time")
     }
 
+    @Test fun `what they stopped sharing says so, and doesn't blame the connection`() {
+        show(ana)
+        appears("27")
+        service.before = { if (it.startsWith("numbers")) throw BackendError(404, "not_found", "") }
+        loads()
+        appears("Ana's library isn't shared with you.")
+        isGone("Try again")
+        isGone("27")
+    }
+
     @Test fun `books of theirs without a day don't say that they hide it`() {
         service.numbers = mapOf(null to ALL_TIME.with { copy(years = emptyList()) })
         show(ana)

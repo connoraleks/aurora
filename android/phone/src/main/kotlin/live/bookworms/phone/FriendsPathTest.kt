@@ -75,8 +75,8 @@ class FriendsPathTest : PhoneTest() {
         JSONArray(asks("GET", "rest/v1/user_books?select=book:books(title)&user_id=eq.${of.id}", reader = seenBy))
             .let { rows -> List(rows.length()) { rows.getJSONObject(it).getJSONObject("book").getString("title") } }
 
-    /** In the row of faces, whatever it says of them after their name. */
-    private fun face(name: String): BySelector = By.descStartsWith(name).clickable(true)
+    /** In the row of faces, whatever it says of them after their name. The words are a part of their own in what's pressed. */
+    private fun face(name: String): BySelector = By.clickable(true).hasDescendant(By.descStartsWith(name), 1)
 
     private companion object {
         /** As reader.mjs named them. */

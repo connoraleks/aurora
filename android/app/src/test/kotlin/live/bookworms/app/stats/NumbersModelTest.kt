@@ -13,9 +13,11 @@ import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.library.Old
 import live.bookworms.rules.ReaderNumbers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,7 +89,20 @@ class NumbersModelTest {
         ask()
         assertNull(ana.now.value.page(null))
         assertNull(ana.now.value.page("2026"))
-        assertEquals(Old.Failed, ana.now.value.lost(null))
+        assertTrue(ana.now.value.hidden)
+        service.before = {}
+        ask()
+        assertFalse("they share it again", ana.now.value.hidden)
+        assertEquals(THIS_YEAR, ana.now.value.page(null))
+    }
+
+    @Test fun `somebody you blocked isn't remembered`() {
+        val ana = model.of(NumbersReader("ana", "Ana"))
+        CoroutineScope(Dispatchers.Main).launch { ana.load(null) }
+        model.forget("leo")
+        assertSame(ana, model.of(NumbersReader("ana", "Ana")))
+        model.forget("ana")
+        assertNull(model.of(NumbersReader("ana", "Ana")).now.value.page(null))
     }
 
     @Test fun `one that didn't come says why, and leaves what was there`() {

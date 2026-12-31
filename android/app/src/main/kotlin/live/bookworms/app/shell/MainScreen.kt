@@ -383,7 +383,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is PersonKey -> PersonPage(viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, friends, studio, PersonDoors(
                         book = { places.open(BookKey(it)) }, stack = { stack, among, layout -> places.open(TheirStackKey(opened.username, stack, among, layout)) },
                         numbers = { places.open(NumbersKey(it)) }, finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) },
-                    ), rememberYours(shelf), leave = { places.close(opened) }) { places.back() }
+                    ), rememberYours(shelf), leave = {
+                        places.leave(it)
+                        numbers.forget(it.id)
+                    }) { places.back() }
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }

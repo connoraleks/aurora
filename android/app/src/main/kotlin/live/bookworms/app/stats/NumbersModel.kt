@@ -23,12 +23,19 @@ class NumbersModel(private val backend: StatsBackend, private val reader: String
     fun of(reader: NumbersReader?): NumbersModel =
         if (reader == null) this else theirs?.takeIf { it.reader == reader.id } ?: NumbersModel(backend, reader.id, zone).also { theirs = it }
 
+    /** Nothing of [readerId]'s stays. */
+    fun forget(readerId: String) {
+        if (theirs?.reader == readerId) theirs = null
+    }
+
     /** A scope is "all" or a year, and null is the website's own pick. */
     data class State(
         private val pages: Map<String, ReaderNumbers> = emptyMap(),
         /** What each scope that was asked for was answered with: a year may have no book left. */
         private val answered: Map<String?, String> = emptyMap(),
         private val lost: Map<String?, Old> = emptyMap(),
+        /** They don't share their library with you. */
+        val hidden: Boolean = false,
     ) {
         fun page(scope: String?): ReaderNumbers? = pages[answered[scope] ?: scope]
 
@@ -49,7 +56,7 @@ class NumbersModel(private val backend: StatsBackend, private val reader: String
         state.update { it.with(scope, fresh) }
         true
     } catch (e: BackendError) {
-        state.update { (if (e.status == NOT_SHARED) State() else it).without(scope, if (e.status == null) Old.Offline else Old.Failed) }
+        state.update { if (e.status == NOT_SHARED) State(hidden = true) else it.without(scope, if (e.status == null) Old.Offline else Old.Failed) }
         false
     }
 }

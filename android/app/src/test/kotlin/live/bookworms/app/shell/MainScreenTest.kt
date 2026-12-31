@@ -130,7 +130,8 @@ class MainScreenTest {
         button("Ana Reyes").performClick()
         appears("Mostly sea stories.")
         assertEquals(PersonKey("ana_reads"), places.stack(Tab.Social).last())
-        places.stack(Tab.Home) += PersonKey("ana_reads")
+        val ana = NumbersReader("ana", "Ana")
+        places.stack(Tab.Home) += listOf(PersonKey("ana_reads"), NumbersKey(ana), NumbersBooksKey("all", NumbersChart.ALL, reader = ana), TheirStackKey("ana_reads"))
         page.onNodeWithContentDescription("More").performClick()
         button("Block").performClick()
         page.onNode(hasText("Block") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
@@ -163,6 +164,15 @@ class MainScreenTest {
         page.waitUntil(5_000) { page.waitForIdle(); !places.cheering }
         back()
         tab("Home").assertIsSelected()
+    }
+
+    @Test fun `somebody's page asks for your own books when it's the first page after Android closed the app`() {
+        service.withPeople()
+        places.select(Tab.Social)
+        places.open(PersonKey("ana_reads"))
+        show()
+        appears("Mostly sea stories.")
+        page.waitUntil(5_000) { page.waitForIdle(); "library" in service.asked }
     }
 
     @Test fun `on a first day Home leads to Search, to your old library, and to books to read next`() {

@@ -1,9 +1,13 @@
 package live.bookworms.app.friends
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.TheirReading
 import live.bookworms.app.library.Asked
@@ -47,9 +51,11 @@ internal class TheirBooks {
     }
 }
 
-/** Your own copy of a book on somebody's page, if you have one. */
+/** Your own copy of a book on somebody's page, if you have one. That may be the first page after Android closed the app, so it asks for them. */
 @Composable
 internal fun rememberYours(shelf: ShelfModel): (ShelfRow) -> ShelfRow? {
     val books by shelf.books.collectAsStateWithLifecycle()
+    val life = LocalLifecycleOwner.current
+    LaunchedEffect(shelf, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.load() } }
     return remember(books) { books.orEmpty().associateBy { it.bookId }.let { yours -> { row -> yours[row.bookId] } } }
 }
