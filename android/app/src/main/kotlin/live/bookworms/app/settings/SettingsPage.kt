@@ -55,7 +55,7 @@ class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit, val
 /** Settings (SettingsView on the iPhone), a card for each of its sections. The app wears [theme]. A [newer] version is out, or null. With [atPrivacy] it opens at who may see what of yours. */
 @Composable
 fun SettingsPage(
-    model: SettingsModel, profile: ProfileModel, finish: FinishStyle, account: AccountModel, theme: String, today: () -> LocalDate, doors: SettingsDoors, newer: NewVersion?, atPrivacy: Boolean = false, back: () -> Unit,
+    model: SettingsModel, profile: ProfileModel, picture: PictureChooser, finish: FinishStyle, account: AccountModel, theme: String, today: () -> LocalDate, doors: SettingsDoors, newer: NewVersion?, atPrivacy: Boolean = false, back: () -> Unit,
 ) {
     val scroll = rememberScrollState()
     // Where it stands on the page, however far that's scrolled.
@@ -73,6 +73,7 @@ fun SettingsPage(
         onDispose {
             model.left()
             profile.left()
+            picture.away()
             finish.left()
         }
     }
@@ -82,7 +83,7 @@ fun SettingsPage(
         else -> {
             trouble?.let { OutOfDate(it, what = "settings") }
             val settings = known.settings
-            ProfileCard(profile) { doors.open(GenresKey) }
+            ProfileCard(known.profile, profile, picture) { doors.open(GenresKey) }
             SettingsCard("Appearance", { ActionRow(null, "Theme and colors", theme, onClick = doors.theme) }, {
                 PickRow("Icon size", IconSize.of(settings.iconSize), IconSize.entries, "Large makes the round buttons and the tabs bigger, and the website's buttons too.", wrong(Setting.Icons)) { model.set(Setting.Icons, it) }
             }, note = "Night or Paper, your colors, the glow and your bookcase's look are all in Theme and colors, and the website matches.")

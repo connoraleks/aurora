@@ -19,7 +19,8 @@ import org.junit.Test
 class MyPictureTest {
     private val service = FakeBackend().apply { me = Me("Sam", "sam") }
     private val told = mutableListOf<String?>()
-    private val picture = MyPicture(service, { "${it.picture} on ${it.color}".toByteArray() }, { "plate".toByteArray() }, { 7 }) { told += it }
+    private val files = mutableListOf<String?>()
+    private val picture = MyPicture(service, { "${it.picture} on ${it.color}".toByteArray() }, { "plate".toByteArray() }, { 7 }) { url, file -> told += url; files += file?.name }
     private val cat = ReadyPicture("cat", "teal")
 
     @Test fun `each kind is known again by its name`() = runBlocking {
@@ -33,6 +34,7 @@ class MyPictureTest {
         assertNull(service.picture)
         assertEquals(ProfilePicture.None, picture.kind())
         assertEquals(3, told.size)
+        assertEquals("with the file, to show it at once", listOf("ready-cat-teal-7.png", "bookplate-7.png", null), files)
         assertNull(told.last())
         assertEquals(3, picture.saved.value)
     }

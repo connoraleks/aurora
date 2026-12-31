@@ -1,13 +1,7 @@
 package live.bookworms.app.book
 
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivityResultRegistryOwner
-import androidx.activity.result.ActivityResultRegistry
-import androidx.activity.result.ActivityResultRegistryOwner
-import androidx.activity.result.contract.ActivityResultContract
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,7 +14,6 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.core.app.ActivityOptionsCompat
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CoverOption
@@ -28,9 +21,8 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
-import live.bookworms.app.design.LocalPhotos
-import live.bookworms.app.design.Photos
 import live.bookworms.app.design.PickedPhoto
+import live.bookworms.app.design.PretendGallery
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -68,24 +60,11 @@ class CoverSheetTest {
     private var open by mutableStateOf(true)
     private val picks = mutableListOf<String?>()
 
-    /** The phone's own photo picker: [picked] is what's tapped there, or null to leave it. */
-    private var picked: Uri? = Uri.parse("content://photos/1")
-    private val gallery = object : ActivityResultRegistryOwner {
-        override val activityResultRegistry = object : ActivityResultRegistry() {
-            override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
-                dispatchResult(requestCode, picked)
-            }
-        }
-    }
-    /** One in a cloud album takes a while. */
-    private var opening = CompletableDeferred(Unit)
-    private var photo: PickedPhoto? = PickedPhoto(byteArrayOf(1, 2, 3), Bitmap.createBitmap(20, 30, Bitmap.Config.ARGB_8888))
+    private val gallery = PretendGallery()
 
     private fun show() {
         turns.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides gallery, LocalPhotos provides Photos { opening.await(); photo }) {
-                BookWormsTheme { if (open) CoverSheet(service.books[0], actions, { picks += it }) { open = false } }
-            }
+            gallery.Here { BookWormsTheme { if (open) CoverSheet(service.books[0], actions, { picks += it }) { open = false } } }
         }
         appears("Choose cover art")
     }
@@ -185,7 +164,7 @@ class CoverSheetTest {
     }
 
     @Test fun `leaving the photos picks nothing`() {
-        picked = null
+        gallery.picked = null
         show()
         covers()
         button("Upload your own").performClick()
@@ -195,13 +174,13 @@ class CoverSheetTest {
     }
 
     @Test fun `a picture that can't be opened, or doesn't get there, is said in the sheet`() {
-        photo = null
+        gallery.photo = null
         show()
         covers()
         button("Upload your own").performClick()
         appears("Couldn't read that picture. Try another one.")
         assertEquals(emptyList<String>(), asked("uploadCover"))
-        photo = PickedPhoto(byteArrayOf(1), Bitmap.createBitmap(2, 3, Bitmap.Config.ARGB_8888))
+        gallery.photo = PickedPhoto(byteArrayOf(1), Bitmap.createBitmap(2, 3, Bitmap.Config.ARGB_8888))
         service.before = { if (it.startsWith("uploadCover")) throw BackendError(500, "", "") }
         button("Upload your own").performClick()
         appears("Couldn't upload that picture. Try again.")
@@ -212,7 +191,7 @@ class CoverSheetTest {
     }
 
     @Test fun `it's sent though it was still being fetched from an album when you left the page`() {
-        opening = CompletableDeferred()
+        gallery.opening = CompletableDeferred()
         show()
         covers()
         button("Upload your own").performClick()
@@ -220,15 +199,15 @@ class CoverSheetTest {
         named("Cancel").performClick()
         closes()
         page.runOnUiThread { page.activity.viewModelStore.clear() }
-        opening.complete(Unit)
+        gallery.opening.complete(Unit)
         page.waitUntil(5_000) { page.waitForIdle(); service.books[0].ownCoverUrl != null }
         assertEquals(service.pictures.single(), service.books[0].coverUrl)
         assertNull(notes.now.value)
     }
 
     @Test fun `it's said that it couldn't be opened though you left the page`() {
-        opening = CompletableDeferred()
-        photo = null
+        gallery.opening = CompletableDeferred()
+        gallery.photo = null
         show()
         covers()
         button("Upload your own").performClick()
@@ -236,7 +215,7 @@ class CoverSheetTest {
         named("Cancel").performClick()
         closes()
         page.runOnUiThread { page.activity.viewModelStore.clear() }
-        opening.complete(Unit)
+        gallery.opening.complete(Unit)
         page.waitUntil(5_000) { page.waitForIdle(); notes.now.value != null }
         assertEquals("Couldn't read that picture. Try another one.", notes.now.value?.text)
     }

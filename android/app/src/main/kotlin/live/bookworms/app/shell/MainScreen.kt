@@ -77,6 +77,7 @@ import live.bookworms.app.design.LocalIconMetrics
 import live.bookworms.app.design.LocalShelfLook
 import live.bookworms.app.design.NO_BROWSER
 import live.bookworms.app.design.PictureFile
+import live.bookworms.app.design.keepPicture
 import live.bookworms.app.design.openLink
 import live.bookworms.app.design.page
 import live.bookworms.app.discover.DiscoverModel
@@ -169,6 +170,7 @@ import live.bookworms.app.settings.GenresPage
 import live.bookworms.app.settings.LocalSettingsDoor
 import live.bookworms.app.settings.MyPicture
 import live.bookworms.app.settings.NoticePage
+import live.bookworms.app.settings.PictureChooser
 import live.bookworms.app.settings.ProfileModel
 import live.bookworms.app.settings.SettingsDoors
 import live.bookworms.app.settings.SettingsModel
@@ -278,12 +280,16 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val looks = viewModel(account) { ShelfLooks(backend, copies, account.userId, actions.notes) }
     val look by looks.look.collectAsStateWithLifecycle()
     LaunchedEffect(shelf, looks) { shelf.loads.collect { if (it > 0) looks.load() } }
-    val picture = remember(account) {
-        MyPicture(backend, { PictureFile.png(context.applicationContext, it) }, { PictureFile.png(context.applicationContext, it) }) { url ->
+    val pictured = viewModel(account) {
+        val app = context.applicationContext
+        PictureChooser(account.userId, actions.notes, { backend.myPage().bookplate }, MyPicture(backend, { PictureFile.png(app, it) }, { PictureFile.png(app, it) }) { url, file ->
+            // It's here already, so it needn't be loaded to be shown.
+            if (url != null && file != null) keepPicture(app, url, file.bytes)
             settings.pictured(url)
             you.pictured(url)
-        }
+        })
     }
+    val picture = pictured.mine
     val your = viewModel(account) { YourPage(backend, actions.notes, picture) }
     val favorites = viewModel(account, "favorites") { SearchModel(backend, copies, account.userId) }
     val parts = remember(account) { PageParts(your, dress, looks, shelf, mine, favorites, backend::addToCatalog, actions.notes, instant) }
@@ -414,7 +420,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, suggestions, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey()) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
-                    SettingsKey, PrivacyKey -> SettingsPage(settings, profile, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get) { dressing = Dressing.Top }, update, atPrivacy = opened == PrivacyKey) { places.back() }
+                    SettingsKey, PrivacyKey -> SettingsPage(settings, profile, pictured, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get) { dressing = Dressing.Top }, update, atPrivacy = opened == PrivacyKey) { places.back() }
                     CustomizeKey -> CustomizePage(parts, { stepping = it }) { places.back() }
                     NewsKey -> WhatsNewPage(news, places::newsDoor) { places.back() }
                     GenresKey -> GenresPage(settings, profile) { places.back() }

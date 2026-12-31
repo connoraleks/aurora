@@ -35,6 +35,10 @@ import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.SettingsKey
 import live.bookworms.app.shell.Tab
+import live.bookworms.rules.Bookplate
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -66,6 +70,15 @@ class SettingsPictures {
     private fun ComposeUiTest.tap(name: String) = onNodeWithText(name).performSemanticsAction(SemanticsActions.OnClick)
 
     @Test fun `settings from the top`() = draw("settings")
+
+    @Test fun `your picture`() {
+        service.bookplate = Bookplate(PlateFrame.Round, PlateInk.Oxblood, PlateMotif.Lighthouse, "SR")
+        draw("settings-picture") {
+            tap("Add a picture")
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Use my bookplate")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithContentDescription("Fox").performSemanticsAction(SemanticsActions.OnClick)
+        }
+    }
 
     @Test fun `how you read`() = draw("settings-reading") { at("Appearance") }
 

@@ -2,6 +2,7 @@ package live.bookworms.app.design
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -57,17 +58,17 @@ import live.bookworms.rules.ReadyPicture
 
 /**
  * A ready-made profile picture, drawn live. Everywhere else it is the person's saved image in an
- * [Avatar], like any photo.
+ * [Avatar], like any photo. [decorative]: what it's in says its name.
  */
 @Composable
-fun PictureView(picture: ReadyPicture, modifier: Modifier = Modifier) {
+fun PictureView(picture: ReadyPicture, modifier: Modifier = Modifier, decorative: Boolean = false) {
     val drawings = Drawings.of(LocalContext.current)
+    val words = if (decorative) Modifier.clearAndSetSemantics {} else Modifier.semantics {
+        contentDescription = drawings.label(picture)
+        role = Role.Image
+    }
     Box(
-        modifier.aspectRatio(1f)
-            .semantics {
-                contentDescription = drawings.label(picture)
-                role = Role.Image
-            }
+        modifier.aspectRatio(1f).then(words)
             .pictureCircle()
             .drawBehind { with(drawings) { draw(picture) } },
     )
@@ -94,6 +95,11 @@ internal fun initial(name: String): String {
 /** How every profile picture is cropped: round, with a hairline, so a pale one still has an edge on a pale page. */
 @Composable
 internal fun Modifier.pictureCircle() = clip(CircleShape).border(1.dp, Theme.colors.line, CircleShape)
+
+/** Shows [file], the image just sent there, for [url] until it's asked for again. */
+internal suspend fun keepPicture(context: Context, url: String, file: ByteArray) = withContext(Dispatchers.Default) {
+    BitmapFactory.decodeByteArray(file, 0, file.size)?.let { keepImage(context, url, it) }
+}
 
 /** An image to keep as your picture ([live.bookworms.app.settings.MyPicture]). */
 object PictureFile {
@@ -123,7 +129,7 @@ object PictureFile {
 }
 
 /** The twelve drawings and their colors, made from the website's (`npm run tokens`). */
-private class Drawings(source: Source) {
+internal class Drawings private constructor(source: Source) {
     @Serializable
     class Source(val labels: Map<String, String>, val colors: Map<String, String>, val art: Map<String, List<Layer>>, val paints: Map<String, Map<String, String>>)
 
@@ -135,6 +141,12 @@ private class Drawings(source: Source) {
     private val colors = source.colors
     private val paints = source.paints
     private val art: Map<String, List<Pair<Layer, Path>>> = source.art.mapValues { (_, layers) -> layers.map { it to PathParser().parsePathString(it.d).toPath() } }
+
+    fun name(picture: String) = labels.getValue(picture)
+    fun colorName(color: String) = colors.getValue(color)
+
+    /** What a drawing in this color stands on. */
+    fun back(color: String): Color = color(paints.getValue(color).getValue("back"))
 
     /** "Cat on brick". */
     fun label(picture: ReadyPicture) = "${labels[picture.picture]} on ${colors[picture.color]?.lowercase(Locale.ROOT)}"

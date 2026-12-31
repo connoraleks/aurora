@@ -35,11 +35,15 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Layout
 import live.bookworms.app.share.PictureFiles
 import live.bookworms.app.share.PictureStudio
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Mode
 import live.bookworms.rules.PagePanels
 import live.bookworms.rules.PageStatus
 import live.bookworms.rules.PageTheme
 import live.bookworms.rules.Panel
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
@@ -110,6 +114,28 @@ class PersonPageTest : OnPeople() {
     }
 
     private fun left(what: SemanticsMatcher) = page.onNode(what).getUnclippedBoundsInRoot().left
+
+    @Test fun `a bookplate stands where their picture would, and never beside a photo`() {
+        val plate = hasContentDescription("Ana Reyes's bookplate: cat, initials A R")
+        space { it.copy(bookplate = Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat, "AR")) }
+        show("ana")
+        appears("@ana_reads")
+        page.onNode(plate).assertIsDisplayed()
+        fun pictured(file: String) {
+            space { it.copy(person = it.person.copy(avatarUrl = "https://pictures.example/ana/$file")) }
+            page.runOnIdle { models.getValue("ana_reads").again() }
+        }
+        pictured("7.jpg")
+        until { !has(plate) }
+        // The same one as a file is for lists. Here it's drawn, large.
+        pictured("bookplate-7.png")
+        until { has(plate) }
+        // On covers too.
+        space { it.copy(space = ProfileSpace(topBooks = (1..5).map { n -> SpaceBook("b$n", "Book $n", coverUrl = "https://covers.example/$n.jpg") })) }
+        page.runOnIdle { models.getValue("ana_reads").again() }
+        until { left(isHeading() and hasText("Ana Reyes")) == left(hasText("Mostly sea stories.")) }
+        assertTrue(has(plate))
+    }
 
     /** With covers enough they run behind the top of the card, and the picture stands on them, over the name. */
     @Test fun `five covers make a banner, and four don't`() {

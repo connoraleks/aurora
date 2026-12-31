@@ -43,7 +43,7 @@ class YourPageTest {
     private val notes = Notes()
     private val told = mutableListOf<String?>()
     private val drawn = mutableListOf<Bookplate>()
-    private val picture = MyPicture(service, { byteArrayOf(1) }, { byteArrayOf(2).also { _ -> drawn += it } }, { 5 }) { told += it }
+    private val picture = MyPicture(service, { byteArrayOf(1) }, { byteArrayOf(2).also { _ -> drawn += it } }, { 5 }) { url, _ -> told += url }
     private val your by lazy { main.kept(YourPage(service, notes, picture) { Instant.parse("2026-12-31T12:00:00Z") }) }
     private val sent get() = service.asked.filter { it.startsWith("save") || it.startsWith("setAvatar") }
     private val cat = Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat)

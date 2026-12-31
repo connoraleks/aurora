@@ -14,12 +14,12 @@ import live.bookworms.rules.ReadyPicture
 
 /**
  * Keeps your picture. A drawing or your bookplate becomes an image first, as every app shows any
- * photo. [told] gets its address, or null for none, so that it's the new one everywhere at once.
+ * photo. [told] gets its address and the file, or null for none, so that it's the new one everywhere at once.
  * Whatever goes wrong comes out as a [BackendError].
  */
 class MyPicture(
     private val backend: Backend, private val ready: suspend (ReadyPicture) -> ByteArray, private val plate: suspend (Bookplate) -> ByteArray,
-    private val now: () -> Long = System::currentTimeMillis, private val told: (url: String?) -> Unit,
+    private val now: () -> Long = System::currentTimeMillis, private val told: suspend (url: String?, file: OwnPicture?) -> Unit,
 ) {
     private val saves = MutableStateFlow(0)
 
@@ -52,7 +52,7 @@ class MyPicture(
             if (there?.substringAfterLast('/') != file?.name) throw e
             there
         }
-        told(address)
+        told(address, file)
         saves.update { it + 1 }
     }
 }

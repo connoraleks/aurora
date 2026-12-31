@@ -76,7 +76,7 @@ class YourPagePictures {
     private val notes = Notes()
     private val shelf by lazy { ShelfModel(service, copies, ME) }
     private val mine by lazy { MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes) }
-    private val parts by lazy { PageParts(YourPage(service, notes, MyPicture(service, { byteArrayOf(1) }, { byteArrayOf(2) }) {}) { NOON }, ThemeModel(service, AppThemeStore(service, copies), ME, notes), ShelfLooks(service, copies, ME, notes), shelf, mine, SearchModel(service, copies, ME), service::addToCatalog, notes) { NOON } }
+    private val parts by lazy { PageParts(YourPage(service, notes, MyPicture(service, { byteArrayOf(1) }, { byteArrayOf(2) }) { _, _ -> }) { NOON }, ThemeModel(service, AppThemeStore(service, copies), ME, notes), ShelfLooks(service, copies, ME, notes), shelf, mine, SearchModel(service, copies, ME), service::addToCatalog, notes) { NOON } }
 
     /** What was picked for each part of the page. */
     private fun picked() {
@@ -105,6 +105,14 @@ class YourPagePictures {
     @Test fun `your page with everything on it`() {
         picked()
         you("you-customize", "Change your theme book")
+    }
+
+    @Test fun `your page with a bookplate, on covers and without`() {
+        service.bookplate = Bookplate(PlateFrame.Plate, PlateInk.Teal, PlateMotif.Moon, "SR")
+        you("you-bookplate", "right at the top of your page.")
+        picked()
+        service.yourSpace = service.yourSpace.copy(topBooks = service.yourSpace.topBooks.map { it.copy(coverUrl = "https://covers.example/${it.id}.jpg") })
+        you("you-bookplate-covers", "Change your theme book")
     }
 
     @Test fun `the review and the shelf you picked`() {

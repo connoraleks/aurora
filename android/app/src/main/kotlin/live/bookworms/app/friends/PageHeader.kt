@@ -47,11 +47,13 @@ import java.time.Instant
 import kotlin.math.ceil
 import live.bookworms.app.data.Someone
 import live.bookworms.app.design.Avatar
+import live.bookworms.app.design.BookplateView
 import live.bookworms.app.design.CoverArt
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.Theme
 import live.bookworms.rules.BigNumber
 import live.bookworms.rules.PageStatus
+import live.bookworms.rules.ProfilePicture
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.WordFilter
 import live.bookworms.rules.Words
@@ -92,9 +94,11 @@ internal fun PageHeader(who: Someone, banner: List<SpaceBook>, numbers: List<Big
     }
 }
 
-/** Over the covers it's larger, and ringed in the page's accent. */
+/** Over the covers it's larger, and ringed in the page's accent. A bookplate stands there by itself, whatever its shape. */
 @Composable
 private fun Picture(who: Someone, over: Boolean) {
+    val plate = who.bookplate
+    if (plate != null && ProfilePicture.plateStandsFor(who.person.avatarUrl)) return BookplateView(plate, Modifier.size(if (over) OnBanner else 76.dp), owner = who.person.displayName)
     val ring = Theme.colors.accent.copy(alpha = 0.55f)
     val stands = if (!over) Modifier.size(76.dp) else Modifier.size(OnBanner)
         .dropShadow(CircleShape, Shadow(radius = 16.dp, color = Color.Black, offset = DpOffset(0.dp, 6.dp), alpha = 0.4f))

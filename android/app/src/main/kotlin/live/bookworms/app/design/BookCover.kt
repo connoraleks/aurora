@@ -97,8 +97,10 @@ internal fun CoverArt(title: String, author: String?, url: String?, small: Boole
 }
 
 /** Shows [image] for a cover until its own file is here. */
-internal fun keepCover(context: Context, url: String, image: Bitmap) {
-    SingletonImageLoader.get(context).memoryCache?.set(MemoryCache.Key(coverAddress(url)), MemoryCache.Value(image.asImage()))
+internal fun keepCover(context: Context, url: String, image: Bitmap) = keepImage(context, coverAddress(url), image)
+
+internal fun keepImage(context: Context, address: String, image: Bitmap) {
+    SingletonImageLoader.get(context).memoryCache?.set(MemoryCache.Key(address), MemoryCache.Value(image.asImage()))
 }
 
 /** This cover as it was last drawn, in either of its files. */

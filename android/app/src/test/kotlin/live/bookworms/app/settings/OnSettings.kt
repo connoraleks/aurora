@@ -23,6 +23,7 @@ import live.bookworms.app.data.Me
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.design.PretendGallery
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
@@ -47,6 +48,7 @@ abstract class OnSettings {
     protected val copies = copiesHere()
     protected val places = Places()
     protected val turn = StateRestorationTester(page)
+    protected val gallery = PretendGallery()
     protected var signedOut = 0
     private val account = Account(ME, "sam@example.com")
 
@@ -55,7 +57,7 @@ abstract class OnSettings {
     protected val obeyed = mutableListOf<Boolean>()
 
     protected fun show() = turn.setContent {
-        CompositionLocalProvider(LocalCounts provides counted) { BookWormsTheme { MainScreen(service, copies, account, places, { LocalDateTime.of(2026, 12, 30, 19, 0) }, obey = obeyed::add) { signedOut++ } } }
+        CompositionLocalProvider(LocalCounts provides counted) { gallery.Here { BookWormsTheme { MainScreen(service, copies, account, places, { LocalDateTime.of(2026, 12, 30, 19, 0) }, obey = obeyed::add) { signedOut++ } } } }
     }
 
     protected fun open() {
