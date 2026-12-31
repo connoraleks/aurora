@@ -62,7 +62,7 @@ class PersonPageTest : OnPeople() {
     private fun model(username: String) = models.getOrPut(username) { PersonModel(service, store, copies, ME, username, { ZoneOffset.UTC }) { time } }
     private val ways = PersonDoors(
         book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = { opened += "numbers $it" }, finished = { reader, scope -> opened += "finished ${reader?.id} $scope" },
-        author = { opened += "author $it" },
+        author = { opened += "author $it" }, person = { opened += "person $it" },
     )
     private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, photos, quotes, studio, ways, true, { null }, { left++ }) { opened += "back" } }
     private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer()) }

@@ -77,6 +77,7 @@ import live.bookworms.rules.Words
 class PersonDoors(
     val book: (bookId: String) -> Unit, val stack: (StackRef?, among: BookKind?, Layout) -> Unit, val numbers: (NumbersReader?) -> Unit,
     /** What they finished, "all" or in a year. */ val finished: (NumbersReader?, scope: String) -> Unit, val author: (name: String) -> Unit,
+    val person: (username: String) -> Unit,
 )
 
 /**
@@ -122,6 +123,10 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
     LaunchedEffect(blocked) { if (blocked) known.met?.let(leave) }
     val reading = known.reading
     val shelf = view?.shelf != null
+    val friend = stands is Standing.Friend
+    val signing = guestbookMoves(model, doors.person)
+    // Only a friend can sign, and what can't be sent needn't be kept.
+    val leaves = back?.let { leaving(signing.draft, it, friend) }
     BackHandler(shelf) { model.openShelf(null) }
     val spines = view?.layout == Layout.Spines
     LaunchedEffect(spines, reading) { if (spines) model.findColors() }
@@ -131,6 +136,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
         val panels = if (who == null || books == null) null else PersonPanels(
             who, reading, books, known.numbers, covers, photos, doors, view?.layout ?: Layout.Covers,
             PageQuoteMoves({ one -> changing.run { quotes.of(one.book.id).pin(one.quote.id, !one.quote.pinned).also { model.again() } } }, quotes.notes::show, { own(it)?.totalPages }) { quoting = it }, mine, report = { asking = Asking.Report }, share = { asking = Asking.Portrait },
+            guestbook = if (mine != null || friend || who.seesShelf && !known.notes.isNullOrEmpty()) ({ GuestbookPart(known.notes, known.old != null, Words.firstName(who.person.displayName), model::isYours, mine != null, friend, covers, model.clock(), signing) }) else null,
         ) {
             model.openShelf(it)
             toBookcase++
@@ -138,7 +144,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
         val before = panels?.before.orEmpty()
         val worn = mine?.worn == true
         Worn(who?.space, worn) { GridPage(
-            back, null, bare = worn, end = if (mine != null) ({ SettingsGear() }) else if (who == null) null else ({ More(stands is Standing.Friend) { asking = it } }),
+            leaves, null, bare = worn, end = if (mine != null) ({ SettingsGear() }) else if (who == null) null else ({ More(friend) { asking = it } }),
             again = {
                 mine?.again?.invoke()
                 model.load()
