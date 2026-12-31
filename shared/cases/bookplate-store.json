@@ -1,0 +1,14 @@
+{"from": "src/domain/bookplate.ts", "cases": [
+  {"in":{"frame":"round","ink":"oxblood","motif":"book","initials":""},"out":{"frame":"round","ink":"oxblood","motif":"book"}},
+  {"in":{"frame":"round","ink":"forest","motif":"cat","initials":"SR"},"out":{"frame":"round","ink":"forest","motif":"cat","initials":"SR"}},
+  {"in":{"frame":"seal","ink":"navy","motif":"tree","initials":"A1B"},"out":{"frame":"seal","ink":"navy","motif":"tree","initials":"A1B"}},
+  {"in":{"frame":"plate","ink":"rust","motif":"worm","initials":"K"},"out":{"frame":"plate","ink":"rust","motif":"worm","initials":"K"}},
+  {"in":{"frame":"plate","ink":"teal","motif":"moon","initials":""},"out":{"frame":"plate","ink":"teal","motif":"moon"}},
+  {"in":{"frame":"round","ink":"plum","motif":null,"initials":"S"},"out":{"frame":"round","ink":"plum","initials":"S"}},
+  {"in":{"frame":"seal","ink":"sepia","motif":null,"initials":"SR"},"out":{"frame":"seal","ink":"sepia","initials":"SR"}},
+  {"in":{"frame":"plate","ink":"charcoal","motif":null,"initials":"SRX"},"out":{"frame":"plate","ink":"charcoal","initials":"SRX"}},
+  {"in":{"frame":"round","ink":"plum","motif":null,"initials":""},"out":null},
+  {"in":{"frame":"round","ink":"plum","motif":null,"initials":" é! "},"out":{"frame":"round","ink":"plum","initials":"E"}},
+  {"in":{"frame":"round","ink":"plum","motif":null,"initials":"...!"},"out":null},
+  {"in":{"frame":"seal","ink":"plum","motif":"key","initials":"sex"},"out":{"frame":"seal","ink":"plum","motif":"key","initials":"SEX"}}
+]}

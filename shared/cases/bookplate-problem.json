@@ -1,0 +1,14 @@
+{"from": "src/domain/bookplate.ts", "cases": [
+  {"in":{"frame":"round","ink":"oxblood","motif":"book","initials":""},"out":null},
+  {"in":{"frame":"round","ink":"forest","motif":"cat","initials":"SR"},"out":null},
+  {"in":{"frame":"seal","ink":"navy","motif":"tree","initials":"A1B"},"out":null},
+  {"in":{"frame":"plate","ink":"rust","motif":"worm","initials":"K"},"out":null},
+  {"in":{"frame":"plate","ink":"teal","motif":"moon","initials":""},"out":null},
+  {"in":{"frame":"round","ink":"plum","motif":null,"initials":"S"},"out":null},
+  {"in":{"frame":"seal","ink":"sepia","motif":null,"initials":"SR"},"out":null},
+  {"in":{"frame":"plate","ink":"charcoal","motif":null,"initials":"SRX"},"out":null},
+  {"in":{"frame":"round","ink":"plum","motif":null,"initials":""},"out":"Pick a drawing or type your initials."},
+  {"in":{"frame":"round","ink":"plum","motif":null,"initials":" é! "},"out":null},
+  {"in":{"frame":"round","ink":"plum","motif":null,"initials":"...!"},"out":"Pick a drawing or type your initials."},
+  {"in":{"frame":"seal","ink":"plum","motif":"key","initials":"sex"},"out":"Pick different initials."}
+]}

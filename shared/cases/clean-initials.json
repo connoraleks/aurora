@@ -1,0 +1,14 @@
+{"from": "src/domain/bookplate.ts", "cases": [
+  {"in":"","out":""},
+  {"in":" ","out":""},
+  {"in":"sr","out":"SR"},
+  {"in":"Élodie","out":"ELO"},
+  {"in":"a-b.c d","out":"ABC"},
+  {"in":"1984","out":"198"},
+  {"in":"ß","out":"SS"},
+  {"in":"Ørsted","out":"RST"},
+  {"in":"日本","out":""},
+  {"in":"📚s","out":"S"},
+  {"in":"ﬁn","out":"FIN"},
+  {"in":"İi","out":"II"}
+]}
