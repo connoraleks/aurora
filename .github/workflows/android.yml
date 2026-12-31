@@ -98,8 +98,11 @@ jobs:
     timeout-minutes: 42
     env:
       ANDROID_AVD_HOME: /home/runner/avd
-      IMAGE: system-images;android-36;google_apis;x86_64
     steps:
+      # The local Supabase's ports and the website's. First, before the downloads below open hundreds of
+      # connections: a port one of them has stays taken (as in click-through.yml).
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329,3000
+        continue-on-error: true
       - uses: actions/checkout@v4
         with:
           # The commit before too, to see what this one changes.
@@ -118,13 +121,12 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
         continue-on-error: true
-      - name: Let the simulated phone use the machine's own speed, and Supabase its ports
+      - name: Let the simulated phone use the machine's own speed
         continue-on-error: true
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329,3000
       - name: Build the app and the website, start Supabase and get the phone
         id: ready
         continue-on-error: true
