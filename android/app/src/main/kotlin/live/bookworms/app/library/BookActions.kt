@@ -61,6 +61,9 @@ internal suspend fun CoroutineScope.outlasting(notes: Notes?, work: suspend () -
     }
 }
 
+/** What to say when something failed: these words, or that you're offline. */
+internal fun String.unlessOffline(error: BackendError) = if (error.isOffline) BookActions.OFFLINE else this
+
 /**
  * The only thing that changes the books you have; [Adding] brings in new ones. What you pick shows at once and goes back when it didn't
  * save. Changes to one book are saved one after the other, in the order you made them. When an
@@ -624,7 +627,5 @@ class BookActions(
 
         /** Why something failed, after a sentence that says what did. */
         fun reason(error: BackendError): String = if (error.isOffline) OFFLINE else OUR_END
-
-        private fun String.unlessOffline(error: BackendError) = if (error.isOffline) OFFLINE else this
     }
 }

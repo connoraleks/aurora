@@ -1,0 +1,329 @@
+package live.bookworms.app.friends
+
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import live.bookworms.app.MainNow
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.Cheered
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.Reply
+import live.bookworms.app.data.copiesIn
+import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.Notes
+import live.bookworms.app.library.Old
+import live.bookworms.app.library.Outcome
+import live.bookworms.rules.Cheer
+import live.bookworms.rules.CheeredLog
+import live.bookworms.rules.GivenCheer
+import live.bookworms.rules.ReceivedCheer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** What friends do, what cheered you on, and what you say to it. */
+class ActivityStoreTest {
+    @get:Rule val main = MainNow()
+    @get:Rule val folder = TemporaryFolder()
+
+    private val service = FakeBackend().withActivity()
+    private val copies by lazy { copiesIn(File(folder.root, "copies")) }
+    private val notes = Notes()
+    private var clock = NOON
+    private lateinit var friends: FriendStore
+    private fun store(): ActivityStore {
+        friends = main.kept(FriendStore(service, copies, ME, notes) { clock })
+        return main.kept(ActivityStore(service, friends, copies, ME, notes) { clock })
+    }
+
+    private val lost = BackendError(null, "offline", "")
+    private val broken = BackendError(500, "", "")
+
+    private fun opened(work: suspend CoroutineScope.(ActivityStore) -> Unit) = runBlocking {
+        val store = store().apply { load(); loadHome() }
+        service.asked.clear()
+        work(store)
+    }
+
+    private suspend fun until(what: () -> Boolean) = withTimeout(2_000) { while (!what()) delay(5) }
+    private fun person(id: String) = service.somebody(id)
+    private fun fails(part: String, error: BackendError) {
+        service.before = { if (it.startsWith(part)) throw error }
+    }
+    private fun asked(part: String) = service.asked.filter { it.startsWith(part) }
+
+    private val ActivityStore.ids get() = feed.value!!.entries.map { it.id }
+    private fun ActivityStore.review(id: String) = feed.value!!.entries.filterIsInstance<FeedEntry.Review>().single { it.card.id == id }.card
+    private fun ActivityStore.log(id: Long) = feed.value!!.entries.filterIsInstance<FeedEntry.Progress>().single { it.log.id == id }.log
+    private val mine = GivenCheer("fire", ME)
+    private val whole = listOf("cheers-e:77", "review-r-ana", "quotes-q2", "log-8", "log-6", "review-r-leo", "cheers-r:mine")
+
+    // The feed
+
+    @Test fun `the newest first, a day's logs and quotes in one line, and a finish once`() = opened { store ->
+        assertEquals(whole, store.ids)
+        assertEquals(12.5, store.feed.value!!.entries.filterIsInstance<FeedEntry.Progress>().first().gain)
+        assertEquals(2, store.feed.value!!.entries.filterIsInstance<FeedEntry.Quotes>().single().count)
+        assertNull(store.feed.value!!.trouble)
+        assertTrue(store.feed.value!!.whole)
+    }
+
+    @Test fun `nothing is known before the first answer`() {
+        assertNull(store().feed.value)
+    }
+
+    @Test fun `last time's feed shows first`() = runBlocking {
+        store().apply { load() }
+        until { File(folder.root, "copies").walk().any { "activity" in it.name && it.extension == "json" } }
+        val again = store()
+        until { again.feed.value != null }
+        assertEquals(whole, again.ids)
+    }
+
+    @Test fun `without a connection the last feed says it may be old`() = opened { store ->
+        service.before = { throw lost }
+        store.load(force = true)
+        assertEquals(whole, store.ids)
+        assertEquals(Old.Offline, store.feed.value!!.trouble)
+    }
+
+    @Test fun `without a connection and without a copy nothing says that it's quiet`() = runBlocking {
+        service.before = { throw lost }
+        val store = store().apply { load() }
+        assertEquals(emptyList<String>(), store.ids)
+        assertFalse(store.feed.value!!.whole)
+        assertEquals(Old.Offline, store.feed.value!!.trouble)
+    }
+
+    @Test fun `a part that doesn't come keeps what it had, and the others are fresh`() = opened { store ->
+        for ((part, kept) in listOf("friendLogs" to "log-8", "reviewFeed" to "review-r-leo", "quoteSaves" to "quotes-q2", "cheersReceived" to "cheers-e:77")) {
+            fails(part, broken)
+            store.load(force = true)
+            assertTrue(part, kept in store.ids)
+            assertEquals(part, Old.Failed, store.feed.value!!.trouble)
+        }
+        service.before = {}
+        store.load(force = true)
+        assertNull(store.feed.value!!.trouble)
+    }
+
+    @Test fun `it asks again after ten seconds, or when you ask for it`() = opened { store ->
+        store.load()
+        assertEquals(emptyList<String>(), asked("reviewFeed"))
+        clock = clock.plusSeconds(10)
+        store.load()
+        store.load(force = true)
+        assertEquals(2, asked("reviewFeed").size)
+    }
+
+    @Test fun `whoever you block goes at once, with their cheers, and out of the copy`() = opened { store ->
+        assertEquals(Outcome.Saved, friends.block(person("leo")))
+        assertEquals(listOf("review-r-ana", "quotes-q2", "log-8", "log-6", "cheers-r:mine"), store.ids)
+        assertTrue(store.home.value.reading.isEmpty())
+        until { File(folder.root, "copies").walk().filter { "activity" in it.name && it.extension == "json" }.none { "Leo Park" in it.readText() } }
+    }
+
+    @Test fun `whoever isn't your friend anymore goes, and comes back when that didn't save`() = opened { store ->
+        val hold = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("endFriendship")) {
+                hold.await()
+                throw broken
+            }
+        }
+        val ending = async { friends.end(person("ana")) }
+        until { asked("endFriendship").isNotEmpty() }
+        assertEquals(listOf("cheers-e:77", "review-r-leo", "cheers-r:mine"), store.ids)
+        hold.complete(Unit)
+        assertTrue(ending.await() is Outcome.Failed)
+        assertEquals(whole, store.ids)
+    }
+
+    // Cheers
+
+    @Test fun `a cheer shows at once and stays`() = opened { store ->
+        store.cheer(Cheered.Log(8), Cheer.Fire, give = true)
+        store.cheer(Cheered.Review("r-ana"), Cheer.Fire, give = true)
+        assertEquals(listOf(mine), store.log(8).cheers)
+        assertEquals(listOf(GivenCheer("clap", "leo"), mine), store.review("r-ana").cheers)
+        assertEquals(listOf("cheer log 8 fire true", "cheer review r-ana fire true"), asked("cheer "))
+        store.load(force = true)
+        assertEquals(listOf(mine), store.log(8).cheers)
+        store.cheer(Cheered.Log(8), Cheer.Fire, give = false)
+        assertEquals(emptyList<GivenCheer>(), store.log(8).cheers)
+    }
+
+    @Test fun `an answer from before a cheer was saved doesn't undo it, and one from after it decides`() = opened { store ->
+        val hold = CompletableDeferred<Unit>()
+        service.after = { if (it == "reviewFeed") hold.await() }
+        val loading = launch { store.load(force = true) }
+        until { asked("reviewFeed").isNotEmpty() }
+        store.cheer(Cheered.Review("r-leo"), Cheer.Fire, give = true)
+        hold.complete(Unit)
+        loading.join()
+        assertEquals(listOf(mine), store.review("r-leo").cheers)
+        // Taken back on the website meanwhile.
+        service.after = {}
+        service.reviewed = service.reviewed.map { it.copy(cheers = emptyList()) }
+        store.load(force = true)
+        assertEquals(emptyList<GivenCheer>(), store.review("r-leo").cheers)
+    }
+
+    @Test fun `the last tap wins, one after the other`() = opened { store ->
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("cheer ")) hold.await() }
+        fun tap(give: Boolean) = store.cheer(Cheered.Log(8), Cheer.Fire, give)
+        tap(true)
+        tap(false)
+        assertEquals(emptyList<GivenCheer>(), store.log(8).cheers)
+        hold.complete(Unit)
+        assertEquals(listOf("cheer log 8 fire true", "cheer log 8 fire false"), asked("cheer "))
+        assertEquals(emptyList<GivenCheer>(), store.log(8).cheers)
+    }
+
+    @Test fun `give, take and give again before it was saved is one cheer`() = opened { store ->
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("cheer ")) hold.await() }
+        for (give in listOf(true, false, true)) store.cheer(Cheered.Log(8), Cheer.Fire, give)
+        hold.complete(Unit)
+        assertEquals(listOf("cheer log 8 fire true"), asked("cheer "))
+        assertEquals(listOf(mine), store.log(8).cheers)
+        assertEquals(listOf(mine), service.friendsLogs.first { it.id == 8L }.cheers)
+    }
+
+    @Test fun `two kinds at once are two cheers`() = opened { store ->
+        for (kind in listOf(Cheer.Fire, Cheer.Party)) store.cheer(Cheered.Log(8), kind, give = true)
+        assertEquals(setOf("fire", "party"), store.log(8).cheers.map { it.emoji }.toSet())
+    }
+
+    @Test fun `a cheer that isn't taken goes back and says so`() = opened { store ->
+        fails("cheer ", BackendError(403, "42501", ""))
+        store.cheer(Cheered.Log(8), Cheer.Fire, give = true)
+        assertEquals(emptyList<GivenCheer>(), store.log(8).cheers)
+        assertEquals("Couldn't send that cheer.", notes.now.value?.text)
+        assertEquals("A refusal isn't asked twice", 1, asked("cheer ").size)
+    }
+
+    @Test fun `taking back one that you gave before stays given when it fails, and says when you're offline`() = opened { store ->
+        store.cheer(Cheered.Log(8), Cheer.Fire, give = true)
+        fails("cheer ", lost)
+        store.cheer(Cheered.Log(8), Cheer.Fire, give = false)
+        assertEquals(listOf(mine), store.log(8).cheers)
+        assertEquals(BookActions.OFFLINE, notes.now.value?.text)
+    }
+
+    @Test fun `a cheer whose answer got lost is tried once more`() = opened { store ->
+        var times = 0
+        service.after = { if (it.startsWith("cheer ") && times++ == 0) throw lost }
+        store.cheer(Cheered.Log(8), Cheer.Fire, give = true)
+        assertEquals(2, asked("cheer ").size)
+        assertEquals(listOf(mine), store.log(8).cheers)
+        assertNull(notes.now.value)
+    }
+
+    // Home
+
+    @Test fun `who reads now and who cheered you on`() = opened { store ->
+        assertEquals(listOf("leo"), store.home.value.reading.map { it.person.id })
+        assertEquals(listOf(Cheer.Fire, Cheer.Party), store.home.value.cheers.map { it.cheer })
+    }
+
+    @Test fun `cheers you put away on another device stay away, and newer ones show`() = opened { store ->
+        service.clearedAt = before(30)
+        store.loadHome()
+        assertTrue(store.home.value.cheers.isEmpty())
+        service.cheersGot = listOf(ReceivedCheer(person("ana"), Cheer.Clap, before(1), log = CheeredLog(77, 40.0, EMMA))) + service.cheersGot
+        store.loadHome()
+        assertEquals(listOf(Cheer.Clap), store.home.value.cheers.map { it.cheer })
+        assertTrue("the feed has them all", "cheers-r:mine" in store.ids)
+    }
+
+    @Test fun `what can't be asked stays on Home as it was`() = opened { store ->
+        for (part in listOf("readingNow", "cheersReceived", "cheersCleared")) {
+            fails(part, broken)
+            store.loadHome()
+            assertEquals(part, 1 to 2, store.home.value.run { reading.size to cheers.size })
+        }
+    }
+
+    @Test fun `putting your cheers away shows at once, and they come back when it didn't save`() = opened { store ->
+        val hold = CompletableDeferred<Unit>()
+        service.before = {
+            if (it == "clearCheers") {
+                hold.await()
+                throw broken
+            }
+        }
+        val clearing = async { store.clearCheers() }
+        until { "clearCheers" in service.asked }
+        assertTrue(store.home.value.cheers.isEmpty())
+        hold.complete(Unit)
+        assertEquals(Outcome.Failed(BookActions.DIDNT_SAVE), clearing.await())
+        assertEquals(2, store.home.value.cheers.size)
+        service.before = {}
+        assertEquals(Outcome.Saved, store.clearCheers())
+        service.before = { if (it == "cheersCleared") throw broken }
+        store.loadHome()
+        assertTrue("also by an answer that doesn't know yet", store.home.value.cheers.isEmpty())
+    }
+
+    // Answers
+
+    @Test fun `a review with its replies brings the feed up to date`() = opened { store ->
+        service.replies = mapOf("r-ana" to listOf(Reply("a1", person("leo"), "Twice!", before(5))))
+        val thread = store.thread("r-ana")!!
+        assertEquals(listOf("a1"), thread.replies.map { it.id })
+        assertEquals(1, store.review("r-ana").replies)
+        service.reviewed = service.reviewed.filter { it.id != "r-ana" }
+        assertNull(store.thread("r-ana"))
+        assertFalse("review-r-ana" in store.ids)
+    }
+
+    @Test fun `an answer goes up once`() = opened { store ->
+        assertEquals(Outcome.Saved, store.answer("r-ana", "Me too.", emptySet()))
+        assertEquals(listOf("Me too."), service.replies["r-ana"]!!.map { it.body })
+    }
+
+    @Test fun `an answer whose reply got lost is looked for before anything is said`() = opened { store ->
+        service.after = { if (it.startsWith("answer") || it == "answer") throw lost }
+        assertEquals(Outcome.Saved, store.answer("r-ana", "Me too. ", emptySet()))
+        assertEquals(1, asked("answer ").size)
+        fails("answer ", lost)
+        assertEquals("the same words from before aren't it", Outcome.Failed(BookActions.OFFLINE), store.answer("r-ana", "Me too.", setOf("mine-0")))
+    }
+
+    @Test fun `when it can't be looked for either, the next try looks first`() = opened { store ->
+        service.after = { if (it == "answer") throw lost }
+        fails("review ", lost)
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), store.answer("r-ana", "Me too.", emptySet()))
+        service.before = {}
+        service.after = {}
+        assertEquals(Outcome.Saved, store.answer("r-ana", "Me too.", emptySet()))
+        assertEquals(1, service.replies["r-ana"]!!.size)
+    }
+
+    @Test fun `what the database says against an answer is said`() = opened { store ->
+        service.refusesReplies = "review_reply_rate_limit"
+        assertEquals(Outcome.Failed("You've written a lot of replies today. Try again tomorrow."), store.answer("r-ana", "Me too.", emptySet()))
+    }
+
+    @Test fun `taking a reply down, once`() = opened { store ->
+        service.replies = mapOf("r-ana" to listOf(Reply("a1", service.you, "Oops", before(5)), Reply("a2", person("leo"), "Hm", before(4))))
+        assertEquals(Outcome.Saved, store.removeReply("r-ana", "a1"))
+        assertEquals("gone already is gone", Outcome.Saved, store.removeReply("r-ana", "a1"))
+        fails("removeReply", BackendError(404, BackendError.GONE, ""))
+        assertEquals(Outcome.Failed("Couldn't remove that reply. Try again."), store.removeReply("r-ana", "a2"))
+        fails("removeReply", lost)
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), store.removeReply("r-ana", "a2"))
+    }
+}

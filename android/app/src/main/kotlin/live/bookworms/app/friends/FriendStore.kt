@@ -172,11 +172,33 @@ class FriendStore(
         return true
     }
 
+    /** What friends logged last, asked for [at] that time (Ticks). [rows] is null when that failed, and [lost] says how. */
+    internal class Logs(val rows: List<FriendLog>?, val at: Long, val lost: Old?)
+
+    private var logged: Logs? = null
+
+    /** By the last question, once its answer is in. Null when there never was one. */
+    internal suspend fun logs(): Logs? {
+        do {
+            val job = asking
+            job?.join()
+        } while (job !== asking)
+        return logged
+    }
+
     private fun askWhatTheyreUpTo(ids: List<String>) {
         asking?.cancel()
         asking = viewModelScope.launch {
             val open = orNull { backend.readingNow(ids) }
-            val logs = orNull { backend.friendLogs(ids) }
+            val at = Ticks.next()
+            val logs = async {
+                try {
+                    backend.friendLogs(ids).also { logged = Logs(it, at, null) }
+                } catch (e: BackendError) {
+                    logged = Logs(null, at, if (e.isOffline) Old.Offline else Old.Failed)
+                    null
+                }
+            }
             val around = orNull { backend.lastActive(ids) }
             reading = open.await().orEmpty()
             val now = known ?: return@launch
@@ -332,7 +354,7 @@ class FriendStore(
         private const val COPY = "friends"
 
         /** As on the iPhone and the website (src/domain/freshness.ts). */
-        private val GAP: Duration = Duration.ofSeconds(10)
+        internal val GAP: Duration = Duration.ofSeconds(10)
 
         private val HERE: Duration = Duration.ofMinutes(5)
 
