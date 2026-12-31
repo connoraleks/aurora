@@ -165,6 +165,30 @@ final class PaceTrackerTests: XCTestCase {
         XCTAssertEqual(pace.secondsPerPosition, 60)
     }
 
+    /// Connor's Duo, 2026-12-30: 3h 43m left in portrait and 13h 24m in landscape, on one page.
+    func testTurningThePhoneKeepsTheTimeLeft() {
+        var pace = PaceTracker()
+        pace.record(position: 0, perPage: 1200, at: t0)
+        XCTAssertTrue(pace.record(position: 1200, perPage: 1200, at: t0.addingTimeInterval(60)))
+        XCTAssertEqual(pace.timeLeft(positions: 12000)!, 600, accuracy: 0.001)
+        // Laid out again with half the text on a page: the same place, so the same time.
+        XCTAssertFalse(pace.record(position: 1200, perPage: 600, at: t0.addingTimeInterval(80)))
+        XCTAssertEqual(pace.timeLeft(positions: 12000)!, 600, accuracy: 0.001)
+        // Read on at the same speed, a smaller page at a time, then two at once.
+        XCTAssertTrue(pace.record(position: 1800, perPage: 600, at: t0.addingTimeInterval(90)))
+        XCTAssertTrue(pace.record(position: 3000, perPage: 600, at: t0.addingTimeInterval(150)))
+        XCTAssertEqual(pace.timeLeft(positions: 12000)!, 600, accuracy: 0.001)
+    }
+
+    func testTextIsJudgedByThePage() {
+        var pace = PaceTracker(secondsPerPosition: 0.05)
+        pace.record(position: 0, perPage: 1000, at: t0)
+        XCTAssertFalse(pace.record(position: 1000, perPage: 1000, at: t0.addingTimeInterval(4)), "flicked past")
+        XCTAssertFalse(pace.record(position: 6000, perPage: 1000, at: t0.addingTimeInterval(64)), "jumped")
+        XCTAssertTrue(pace.record(position: 6100, perPage: 1000, at: t0.addingTimeInterval(94)), "a chapter's last lines")
+        XCTAssertEqual(pace.secondsPerPosition, 0.05, "too little text to tell the pace by")
+    }
+
     func testTimeLeftWithoutPace() {
         let pace = PaceTracker()
         XCTAssertNil(pace.timeLeft(positions: 5))

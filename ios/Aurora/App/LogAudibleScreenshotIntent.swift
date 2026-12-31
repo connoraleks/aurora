@@ -108,7 +108,8 @@ enum AudibleScreenshotLogger {
             let lists = (try? await api.chapterLists(bookId: entry.bookId))?.lists ?? Chapters.Lists()
             books.append(AudibleLog.Book(
                 id: entry.id, percent: entry.progressPercent, totalSeconds: entry.totalSeconds,
-                isAudiobook: entry.format == "audiobook", lists: lists
+                isAudiobook: entry.format == "audiobook",
+                chapters: Chapters.merge(lists), audioSeconds: lists.audioSeconds
             ))
         }
 
