@@ -56,6 +56,9 @@ sealed interface Moment {
     val alt: String
     val fileName: String
 
+    /** The same without what a switch adds: until it's drawn again, the one before stays to look at. */
+    val plain: Moment get() = this
+
     /** One shape without a background, to go over a photo of your own. */
     val cutOut: Boolean get() = false
 
@@ -155,6 +158,7 @@ sealed interface Moment {
         }
         override val alt get() = "How well your ratings match your friend's, on a picture to share"
         override val fileName get() = "reading-match.png"
+        override val plain get() = copy(named = false)
 
         companion object {
             /** The switch. */

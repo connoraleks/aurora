@@ -197,7 +197,7 @@ private fun Whose(quote: SavedQuote) {
 internal fun QuotingSheet(quoting: Quoting, model: BookModel, book: BookState, studio: PictureStudio, notes: Notes, run: (suspend () -> Outcome) -> Unit, close: () -> Unit) = when (quoting) {
     is Quoting.New -> QuoteSheet(null, book.title, quoting.pages, quoting.start, model::chapters, { model.quotes.save(null, it) }, notes::show, close)
     is Quoting.Edit -> QuoteSheet(quoting.quote, book.title, quoting.pages, null, model::chapters, { model.quotes.save(quoting.quote.id, it) }, notes::show, close)
-    is Quoting.Picture -> SharePictureSheet(Moment.Quote(quoting.quote.body, book.title, book.authors.firstOrNull(), book.coverUrl, model.bookId), studio, close)
+    is Quoting.Picture -> SharePictureSheet(Moment.Quote(quoting.quote.body, book.title, book.authors.firstOrNull(), book.coverUrl, model.bookId), studio, close = close)
     is Quoting.Report -> ReportSheet("Report quote", { reason, details -> model.quotes.report(quoting.id, reason, details) }, close)
     is Quoting.Delete -> Question("Delete this quote?", "Delete", { run { model.quotes.delete(quoting.id) } }, close = close)
     is Quoting.Post -> {

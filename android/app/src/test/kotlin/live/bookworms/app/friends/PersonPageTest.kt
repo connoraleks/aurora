@@ -21,6 +21,8 @@ import live.bookworms.app.data.TheirReading
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Layout
+import live.bookworms.app.share.PictureFiles
+import live.bookworms.app.share.PictureStudio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,6 +31,7 @@ import org.junit.Test
 
 class PersonPageTest : OnPeople() {
     private var left = 0
+    private val studio by lazy { PictureStudio(service, PictureFiles(page.activity), copies, ME) }
     private val models = mutableMapOf<String, PersonModel>()
 
     /** It stays when the phone turns, as in the app. */
@@ -36,7 +39,7 @@ class PersonPageTest : OnPeople() {
     private val ways = PersonDoors(
         book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = { opened += "numbers $it" }, finished = { reader, scope -> opened += "finished ${reader.id} $scope" },
     )
-    private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, ways, { null }, { left++ }) { opened += "back" } }
+    private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, studio, ways, { null }, { left++ }) { opened += "back" } }
     private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer()) }
     private fun keeps(id: String, copy: PageCopy) = runBlocking { copies.write(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer(), copy) }
     private fun more(name: String) {
@@ -224,6 +227,34 @@ class PersonPageTest : OnPeople() {
         turn.emulateSavedInstanceStateRestore()
         appears("Block Ana Reyes?")
         assertNull(service.asked.find { it.startsWith("block ") })
+    }
+
+    @Test fun `your reading match is for a friend whose library you see`() {
+        service.anaShows()
+        show("ana")
+        appears("Ana's bookcase")
+        button("Reading match").performClick()
+        until { service.asked.any { it.startsWith("picture Match(friendId=ana, named=false)") } }
+        appears("Show our first names")
+        turn.emulateSavedInstanceStateRestore()
+        appears("Show our first names")
+        called("Close").performClick()
+        goes("Show our first names")
+    }
+
+    @Test fun `a friend who keeps their library has no reading match, and neither has anybody else`() {
+        show("ana")
+        appears("isn't shared with you.")
+        assertFalse(has(hasText("Reading match")))
+    }
+
+    @Test fun `somebody who isn't a friend has no reading match, also when you see their library`() {
+        service.anaShows()
+        service.friendIds = listOf("leo")
+        show("ana")
+        appears("Add friend")
+        appears("Ana's bookcase")
+        assertFalse(has(hasText("Reading match")))
     }
 
     // What they read

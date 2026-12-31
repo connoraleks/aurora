@@ -27,6 +27,10 @@ import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.share.PictureFiles
+import live.bookworms.app.share.PictureStudio
+import live.bookworms.app.share.ReadingMatchSheet
+import live.bookworms.app.share.png
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.MainScreen
@@ -39,6 +43,7 @@ import live.bookworms.app.stats.NumbersPage
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class FriendPictures {
@@ -48,6 +53,8 @@ class FriendPictures {
     private val doors = PeopleDoors(person = {}, book = {}, people = {})
 
     private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> })
+
+    private val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
 
     private fun somebody(id: String) = PersonModel(service, store, copies, ME, "${id}_reads")
 
@@ -74,24 +81,29 @@ class FriendPictures {
 
     @Test fun `somebody who asked you`() {
         service.people = service.people.map { if (it.person.id == "ines") it.copy(bio = "Slow reader of long books. Mostly sea stories and anything with a map in the front.", clubs = listOf("Tidewater", "Night Owls")) else it }
-        picture("person-asks", until = hasText("Accept request")) { Roomy { PersonPage(somebody("ines"), store, nowhere, { null }, {}) {} } }
+        picture("person-asks", until = hasText("Accept request")) { Roomy { PersonPage(somebody("ines"), store, studio, nowhere, { null }, {}) {} } }
     }
 
-    @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { Roomy { PersonPage(somebody("gone"), store, nowhere, { null }, {}) {} } }
+    @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { Roomy { PersonPage(somebody("gone"), store, studio, nowhere, { null }, {}) {} } }
 
     /** Ana, who keeps her books by year on walnut, with a cat among them. */
     private fun ana() = service.anaShows { it.copy(bookcase = TheirBookcase(arrange = "year", shelf = "walnut", back = "wood", keepsakes = JsonArray(listOf(JsonPrimitive("cat"))))) }
 
     @Test fun `a friend who shows their library`() {
         ana()
-        picture("person", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, nowhere, { null }, {}) {} } }
+        picture("person", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, { null }, {}) {} } }
     }
 
     @Test fun `their bookcase`() {
         ana()
         picture("person-bookcase", until = hasText("Reads most in 2026"), then = {
             onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Want to read"))
-        }) { Roomy { PersonPage(somebody("ana"), store, nowhere, { null }, {}) {} } }
+        }) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, { null }, {}) {} } }
+    }
+
+    @Test fun `your reading match with them`() {
+        service.drawn = png(0xFF1C1A22.toInt())
+        picture("person-match", until = hasText("Save to your photos")) { ReadingMatchSheet("ana", studio) {} }
     }
 
     @Test fun `a stack of theirs`() {
@@ -105,5 +117,5 @@ class FriendPictures {
         picture("person-numbers", until = hasText("Ratings")) { Roomy { NumbersPage(NumbersModel(service).of(ana), ShelfModel(service, copies, ME), NumbersDoors({}, {}, {}), ana) {} } }
     }
 
-    @Test fun `a library that isn't shared`() = picture("person-hidden", until = hasText("Ana Reyes' library isn't shared with you.")) { Roomy { PersonPage(somebody("ana"), store, nowhere, { null }, {}) {} } }
+    @Test fun `a library that isn't shared`() = picture("person-hidden", until = hasText("Ana Reyes' library isn't shared with you.")) { Roomy { PersonPage(somebody("ana"), store, studio, nowhere, { null }, {}) {} } }
 }

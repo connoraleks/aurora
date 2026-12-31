@@ -60,6 +60,9 @@ import live.bookworms.app.library.Theirs
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.library.line
 import live.bookworms.app.library.shelfRoom
+import live.bookworms.app.share.ButtonIcon
+import live.bookworms.app.share.PictureStudio
+import live.bookworms.app.share.ReadingMatchSheet
 import live.bookworms.app.shell.GridPage
 import live.bookworms.rules.BigNumber
 import live.bookworms.rules.BookKind
@@ -75,7 +78,7 @@ class PersonDoors(
 )
 
 /** What lies over the page. */
-private enum class Asking { Unfriend, Block, Report }
+private enum class Asking { Unfriend, Block, Report, Match }
 
 /**
  * Somebody else's page (PersonView on the iPhone): who they are, where you stand, what they read
@@ -83,7 +86,7 @@ private enum class Asking { Unfriend, Block, Report }
  * your [own] can be held for the menu of your copy. Once they're blocked there's no page, and [leave] closes it wherever it's open.
  */
 @Composable
-fun PersonPage(model: PersonModel, store: FriendStore, doors: PersonDoors, own: (ShelfRow) -> ShelfRow?, leave: () -> Unit, back: () -> Unit) {
+fun PersonPage(model: PersonModel, store: FriendStore, studio: PictureStudio, doors: PersonDoors, own: (ShelfRow) -> ShelfRow?, leave: () -> Unit, back: () -> Unit) {
     val known by model.page.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
     val palettes by model.palettes.collectAsStateWithLifecycle()
@@ -123,7 +126,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, doors: PersonDoors, own: 
                     known.old?.let { part("old") { OutOfDate(it, what = "page", whose = "their") } }
                     val reader = NumbersReader(who.person.id, Words.firstName(who.person.displayName))
                     part("who") {
-                        val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } })
+                        val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match })
                         Header(who, stands, busy, steps, reading.numbers()) {
                             when (it) {
                                 BigNumber.Opens.Books -> doors.finished(reader, "all")
@@ -146,6 +149,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, doors: PersonDoors, own: 
         Asking.Unfriend -> Question("Unfriend ${who.person.displayName}?", "Unfriend", { sure.run { model.end(who.person) } }, "They aren't told, and you can add them again later.") { asking = null }
         Asking.Block -> Question("Block ${who.person.displayName}?", "Block", { sure.run { store.block(who.person) } }, "You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.") { asking = null }
         Asking.Report -> ReportSheet("Report ${who.person.displayName}", { reason, details -> model.report(who.person, reason, details) }) { asking = null }
+        Asking.Match -> ReadingMatchSheet(who.person.id, studio) { asking = null }
         null -> {}
     }
     listOf(saving, sure).firstNotNullOfOrNull { made -> (made.answer as? Outcome.Failed)?.let { made to it } }?.let { (made, failed) -> Problem(failed.words) { made.told() } }
@@ -165,7 +169,7 @@ private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {
     ))
 }
 
-private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit)
+private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit)
 
 /** Their picture and name, what they say of themselves, and your next step with them. */
 @Composable
@@ -189,7 +193,7 @@ private fun Names(person: Person) = Column(verticalArrangement = Arrangement.spa
     Text("@${person.username}", color = Theme.colors.inkMuted, style = Theme.callout)
 }
 
-/** Nothing when you're friends, or aren't and they take no requests. */
+/** Nothing for a friend who keeps their library to themselves, and for somebody who takes no requests. */
 @Composable
 private fun NextSteps(who: Someone, stands: Standing?, busy: Boolean, steps: Steps) {
     val across = Modifier.fillMaxWidth()
@@ -201,6 +205,7 @@ private fun NextSteps(who: Someone, stands: Standing?, busy: Boolean, steps: Ste
         // One that's still on its way can't be taken back yet.
         is Standing.Asked -> PillButton("Cancel request", steps.end, across, PillKind.Secondary, enabled = !busy && stands.id != null)
         Standing.None -> if (who.takesRequests) PillButton("Add friend", steps.add, across, enabled = !busy)
-        is Standing.Friend, Standing.Blocked, Standing.Unknown, null -> {}
+        is Standing.Friend -> if (who.seesShelf) PillButton("Reading match", steps.match, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.star_half, PillKind.Secondary) })
+        Standing.Blocked, Standing.Unknown, null -> {}
     }
 }
