@@ -138,7 +138,7 @@ internal fun Answers(prompts: List<PromptAnswer>, covers: Boolean, wide: Boolean
 
 /** One review they're proud of. Nothing of one with a spoiler shows before you ask for it (FeaturedReviewView). */
 @Composable
-internal fun FeaturedReviewCard(review: FeaturedReview, covers: Boolean, open: (bookId: String) -> Unit, report: () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
+internal fun FeaturedReviewCard(review: FeaturedReview, covers: Boolean, open: (bookId: String) -> Unit, report: (() -> Unit)?) = GlassPanel(Modifier.fillMaxWidth()) {
     val book = review.book
     // Another one waits again.
     var shown by rememberSaveable(book.id, review.review) { mutableStateOf(!review.spoilers) }
@@ -153,7 +153,7 @@ internal fun FeaturedReviewCard(review: FeaturedReview, covers: Boolean, open: (
         if (shown) Text(WordFilter.shown(excerpt.text, covers))
         Column {
             if (!shown) CardAction("Contains spoilers. Show review") { shown = true } else if (excerpt.cut) CardAction("Read the full review") { open(book.id) }
-            TextButton("Report review", report, style = Theme.footnote)
+            if (report != null) TextButton("Report review", report, style = Theme.footnote)
         }
     }
 }

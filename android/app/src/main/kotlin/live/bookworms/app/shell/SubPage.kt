@@ -60,14 +60,14 @@ import live.bookworms.app.library.line
 /** How a page of its own is held up: its [page], pulled down to ask [again], and the buttons that stay while it moves. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Frame(back: (() -> Unit)?, again: (suspend () -> Unit)?, end: (@Composable () -> Unit)?, glow: GlowArt? = null, page: @Composable () -> Unit) {
+private fun Frame(back: (() -> Unit)?, again: (suspend () -> Unit)?, end: (@Composable () -> Unit)?, glow: GlowArt? = null, bare: Boolean = back == null, page: @Composable () -> Unit) {
     val room = LocalPageRoom.current
     val direction = LocalLayoutDirection.current
     val top = room.calculateTopPadding()
     val scope = rememberCoroutineScope()
     var asked by remember { mutableStateOf(false) }
     // A tab's own first page lies on what's drawn there already.
-    Box(if (back == null) Modifier.fillMaxSize() else Modifier.page(glow)) {
+    Box(if (bare) Modifier.fillMaxSize() else Modifier.page(glow)) {
         if (again == null) {
             page()
         } else {
@@ -141,12 +141,12 @@ internal fun LongPage(
     }
 }
 
-/** And for a long page of covers, with a [frame] around them. They're told how wide it is too. */
+/** And for a long page of covers, with a [frame] around them. They're told how wide it is too. A [bare] one lies on what's drawn behind it already. */
 @Composable
 internal fun GridPage(
-    back: () -> Unit, title: String?, width: Dp = 900.dp, again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null,
+    back: (() -> Unit)?, title: String?, width: Dp = 900.dp, again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, bare: Boolean = false,
     frame: @Composable (LazyGridState, width: Dp, @Composable () -> Unit) -> Unit = { _, _, page -> page() }, content: LazyGridScope.(width: Dp) -> Unit,
-) = Frame(back, again, end) {
+) = Frame(back, again, end, bare = bare) {
     val grid = rememberLazyGridState()
     Middle(width, 4.dp) { across, around ->
         frame(grid, across) {

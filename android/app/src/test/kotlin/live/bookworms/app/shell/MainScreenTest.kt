@@ -99,19 +99,22 @@ class MainScreenTest {
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name) and !isTab)
     private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words) or hasContentDescription(words)).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun `every tab has its heading, and says what will be there`() {
+    @Test fun `every tab has its heading, and what belongs there`() {
         show()
         appears("Good evening, Sam.")
         appears("Getting started")
         for ((name, line) in listOf(
             "Social" to "Friends",
             "Search" to "Add another way",
-            "You" to "Your page will be here.",
         )) {
             tab(name).performClick().assertIsSelected()
             heading(name).assertIsDisplayed()
             page.onAllNodesWithText(line).onFirst().assertIsDisplayed()
         }
+        // Your page is headed by you.
+        tab("You").performClick().assertIsSelected()
+        appears("@sam")
+        heading("Sam Reed").assertIsDisplayed()
         tab("Library").performClick().assertIsSelected()
         heading("Library").assertIsDisplayed()
         tab("Home").assertIsNotSelected()
@@ -604,14 +607,6 @@ class MainScreenTest {
         tab("You").performClick()
         appears("Sam Reed")
         page.onNodeWithText("@sam").assertIsDisplayed()
-    }
-
-    @Test fun `without a connection it still knows your name from last time`() {
-        kotlinx.coroutines.runBlocking { copies.write(ME, "me", Me.serializer(), Me("Sam Reed", "sam")) }
-        service.before = { throw BackendError(null, "", "") }
-        show()
-        tab("You").performClick()
-        appears("Sam Reed")
     }
 
     @Test fun `never having known it, it shows your email address`() {

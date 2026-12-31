@@ -67,7 +67,7 @@ class PersonModel(
     /** Their books on their shelves. Null until they're known, and when they aren't for you to see. */
     val view: StateFlow<LibraryView?> = laid.asStateFlow()
 
-    private val colors = ColorSearch(viewModelScope, { backend.spineColors(now.value.who?.person?.id) }, { now.value.reading?.books.orEmpty() })
+    private val colors = ColorSearch(viewModelScope, { backend.spineColors(now.value.who?.person?.id.others()) }, { now.value.reading?.books.orEmpty() })
     val palettes: StateFlow<Map<String, SpinePalette>> = colors.palettes
 
     private val copy = FriendStore.pageOf(username)
@@ -85,6 +85,9 @@ class PersonModel(
 
     /** Whether it's your own page. */
     fun isYours(person: Person): Boolean = person.id == userId
+
+    /** Your own books are asked for as nobody else's. */
+    private fun String?.others() = takeIf { it != userId }
 
     /** Each time the page comes up: what they let you see may have changed. */
     suspend fun load() = viewModelScope.launch {
@@ -118,7 +121,7 @@ class PersonModel(
         val numbers = async {
             // The page is whole without them.
             try {
-                val fresh = backend.numbersTeaser(here, id)
+                val fresh = backend.numbersTeaser(here, id.others())
                 now.update { it.copy(numbers = fresh) }
             } catch (_: BackendError) {
             }

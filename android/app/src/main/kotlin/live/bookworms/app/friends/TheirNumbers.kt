@@ -83,10 +83,17 @@ internal fun NumberCells(modifier: Modifier = Modifier, cells: @Composable () ->
     }
 }
 
-/** Their goal, how often they read, and what they read most, with the way to the rest. Nothing when none of it is known. */
+/** A goal, how often somebody reads, and what they read most, with the way to the rest. Nobody's [firstName] is yours, and [mine] leads to all of your own. */
 @Composable
-internal fun TheirReadingCard(firstName: String, reading: TheirReading?, numbers: NumbersTeaser?, open: () -> Unit) = TitledCard("Reading") {
-    reading?.goal?.let { TheirGoalLine(it, reading.year) }
+internal fun ReadingCard(firstName: String?, reading: TheirReading?, numbers: NumbersTeaser?, mine: OwnPage?, open: () -> Unit) = TitledCard("Reading", end = mine?.let {
+    {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            CardAction("Goals", onClick = it.goals)
+            CardAction("All stats", onClick = it.stats)
+        }
+    }
+}) {
+    reading?.goal?.let { GoalLine(it, "${it.count} toward ${if (firstName == null) "your" else "their"} ${reading.year} goal") }
     reading?.summary?.let {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Fact(it.streak, "day streak", Modifier.weight(1f))
@@ -104,8 +111,7 @@ internal fun TheirReadingCard(firstName: String, reading: TheirReading?, numbers
 }
 
 @Composable
-private fun TheirGoalLine(goal: TheirGoal, year: Int) {
-    val words = "${goal.count} toward their $year goal"
+private fun GoalLine(goal: TheirGoal, words: String) {
     val ring = @Composable { Box(Modifier.clearAndSetSemantics {}) { GoalRing(goal.percent / 100f, goal.ring, 52.dp) } }
     if (Theme.largeText) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

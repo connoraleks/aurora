@@ -70,7 +70,7 @@ internal fun TheirStackPage(key: TheirStackKey, model: PersonModel, own: (bookId
                 reading == null && known.old != null -> line("failed") { EmptyNote("Couldn't load these books", if (known.old == Old.Offline) "You're not connected." else null) { SmallPill("Try again", model::again) } }
                 reading == null -> line("waiting") { WhenSlow { Waiting("Loading these books") } }
                 else -> {
-                    known.old?.let { line("old") { OutOfDate(it, Modifier.padding(bottom = 8.dp), whose = "their") } }
+                    known.old?.let { line("old") { OutOfDate(it, Modifier.padding(bottom = 8.dp), whose = if (who?.person?.let(model::isYours) == true) "your" else "their") } }
                     if (on == null) {
                         line("empty") { if (key.isReading) EmptyNote("Nothing open right now.") else EmptyNote("This stack is empty.", "Its books may have moved.") }
                     } else {

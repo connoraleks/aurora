@@ -51,8 +51,8 @@ class PageQuotesTest : OnPeople() {
     private val tide = SavedQuote("q1", "ana", "Oh shit, the tide.", "Shit!", 10.0, "The harbor", username = "ana_reads", displayName = "Ana Reyes", pinned = true)
     private val badly = SavedQuote("q2", "ana", "Badly done!", percent = 72.0)
 
-    private fun open(username: String) = shows {
-        PersonPage(models.getOrPut(username) { PersonModel(service, store, copies, ME, username, { ZoneOffset.UTC }) { time } }, store, photos, quotes, studio, ways, true, { null }, {}) {}
+    private fun open(username: String, yours: OwnPage? = null) = shows {
+        PersonPage(models.getOrPut(username) { PersonModel(service, store, copies, ME, username, { ZoneOffset.UTC }) { time } }, store, photos, quotes, studio, ways, true, { null }, {}, yours) {}
     }
 
     private fun anas(quotes: TheirQuotes, hidden: List<Panel> = emptyList()) {
@@ -70,7 +70,7 @@ class PageQuotesTest : OnPeople() {
         service.people += Someone(Person(ME, "sam", "Sam"), seesShelf = true).let { it.copy(space = it.space.copy(showsBooks = true)) }
         service.readings += ME to TheirReading(listOf(row("Emma", "reading", 40.0)), quotes = TheirQuotes(all.map { PageQuote(it, emma) }, all.size))
         service.quotes = BookQuotes(all.toList())
-        open("sam")
+        open("sam", OwnPage(worn = false, toTop = 0, again = {}, privacy = {}, goals = {}, stats = {}))
         to("Your quotes")
     }
 

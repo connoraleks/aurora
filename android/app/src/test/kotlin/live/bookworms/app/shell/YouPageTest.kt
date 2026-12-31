@@ -1,0 +1,297 @@
+package live.bookworms.app.shell
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import java.time.LocalDateTime
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.Me
+import live.bookworms.app.data.PageQuote
+import live.bookworms.app.data.SavedQuote
+import live.bookworms.app.data.SavedTheme
+import live.bookworms.app.data.TheirBookcase
+import live.bookworms.app.data.TheirGoal
+import live.bookworms.app.data.TheirQuotes
+import live.bookworms.app.design.AppThemeStore
+import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.friends.OnPeople
+import live.bookworms.app.friends.anaShows
+import live.bookworms.app.library.Layout
+import live.bookworms.app.library.row
+import live.bookworms.rules.FeaturedReview
+import live.bookworms.rules.NumbersChart
+import live.bookworms.rules.NumbersScope
+import live.bookworms.rules.NumbersTeaser
+import live.bookworms.rules.PageTheme
+import live.bookworms.rules.PortraitNumber
+import live.bookworms.rules.ReaderPortrait
+import live.bookworms.rules.SpaceBook
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.robolectric.annotation.GraphicsMode
+
+/** The You tab: your own page, as others see it. */
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class YouPageTest : OnPeople() {
+    private val places = Places().apply { select(Tab.You) }
+    private val themes by lazy { AppThemeStore(service, copies) }
+
+    init {
+        service.me = Me("Sam Reed", "sam")
+        service.books = listOf(row("Emma", "reading", 40.0, "Jane Austen"), row("Dune", "finished", author = "Frank Herbert", rating = 9, finished = "2026-03-02"), row("Saga", "want_to_read"))
+    }
+
+    private fun show(first: String = "@sam") {
+        shows { MainScreen(service, copies, Account(ME, "sam@example.com"), places, { LocalDateTime.of(2026, 12, 31, 19, 0) }, themes) {} }
+        appears(first)
+    }
+
+    private fun heading(words: String) = isHeading() and hasText(words)
+    private fun opened() = places.stack(Tab.You).drop(1)
+
+    @Test fun `it's your page as others see it, with your settings and nothing for a friend`() {
+        show()
+        page.onNode(heading("Sam Reed")).assertIsDisplayed()
+        page.onNode(hasContentDescription("Settings")).assertIsDisplayed()
+        for (words in listOf("More", "Add friend", "Reading match", "Back")) assertFalse(words, has(hasText(words) or hasContentDescription(words)))
+        page.everyTargetIsBigEnough()
+        called("Settings").performClick()
+        assertEquals(listOf(SettingsKey), opened())
+    }
+
+    @Test fun `what isn't on it yet stays away until it can be put there`() {
+        show()
+        to("Your bookcase")
+        to("Your quotes")
+        for (words in listOf("Top 8", "Theme book", "Favorites", "Customize", "Library card", "How others see it", "Pick", "Change")) assertFalse(words, has(hasText(words)))
+        assertFalse(has(says("Top 8")))
+    }
+
+    @Test fun `your Top 8 is called yours`() {
+        service.yourSpace = service.yourSpace.copy(topBooks = listOf(SpaceBook("dune", "Dune")))
+        show()
+        to("Your Top 8")
+    }
+
+    @Test fun `a review you picked isn't yours to report`() {
+        service.yourSpace = service.yourSpace.copy(review = FeaturedReview(SpaceBook("emma", "Emma"), 9, "Badly done, and so well.", spoilers = false))
+        show()
+        to("Badly done, and so well.")
+        assertFalse(has(says("Report review")))
+    }
+
+    @Test fun `how your books stand there is said to be yours`() {
+        service.yourReading = { it.copy(bookcase = TheirBookcase(arrange = "shelves")) }
+        show()
+        to("Change who can see it")
+        called("View").performClick()
+        appears("Grouped by your shelves")
+    }
+
+    @Test fun `your bookcase says who it's for, and leads to who that is`() {
+        show()
+        to("This is what people who can see your library see.")
+        assertFalse(has(says("without when you read each book")))
+        to("Change who can see it").performClick()
+        assertEquals(listOf(PrivacyKey), opened())
+        until { page.onAllNodes(heading("Privacy")).fetchSemanticsNodes().isNotEmpty() }
+        until { runCatching { page.onNode(heading("Privacy")).assertIsDisplayed() }.isSuccess }
+        page.onNode(hasText("Who can see my reading", substring = true)).assertIsDisplayed()
+    }
+
+    @Test fun `and that they don't see your dates when you hide them`() {
+        service.yourReading = { it.copy(bookcase = TheirBookcase(showDates = false)) }
+        show()
+        to("This is what people who can see your library see, without when you read each book.")
+    }
+
+    @Test fun `your goal and your numbers, with the way to all of them`() {
+        service.yourReading = { it.copy(goal = TheirGoal("books", 30, 12), year = 2026) }
+        service.teaser = NumbersTeaser(NumbersScope("year", 2026), 31, listOf(NumbersTeaser.Genre("fantasy", "Fantasy", 9)), null, 4.1)
+        show()
+        to("12 of 30 books toward your 2026 goal")
+        page.everyTargetIsBigEnough()
+        to("Goals").performClick()
+        assertEquals(listOf(GoalsKey), opened())
+        page.runOnIdle { places.back() }
+        to("All stats").performClick()
+        assertEquals(listOf(StatsKey), opened())
+        page.runOnIdle { places.back() }
+        to("Your books in numbers").performClick()
+        assertEquals(listOf(NumbersKey()), opened())
+        assertTrue(service.asked.none { it == "numbersTeaser of $ME" })
+    }
+
+    @Test fun `your numbers open your own books`() {
+        show()
+        to("31 books read").performClick()
+        assertEquals(listOf(NumbersBooksKey("all", NumbersChart.ALL)), opened())
+        page.runOnIdle { places.back() }
+        to("1 reading now").performClick()
+        assertEquals(listOf(TheirStackKey("sam", layout = Layout.List)), opened())
+    }
+
+    private val portrait = ReaderPortrait(true, "Night-owl fantasy reader", numbers = listOf(PortraitNumber("27", "in the last year")), datesHidden = true)
+
+    @Test fun `your portrait can be shared, and says what only you see`() {
+        service.yourReading = { it.copy(portrait = portrait) }
+        show()
+        to("Night-owl fantasy reader")
+        to("${ReaderPortrait.CAPTION} ${ReaderPortrait.DATES_HIDDEN}")
+        page.everyTargetIsBigEnough()
+        to("Share as picture").performClick()
+        until { service.asked.any { it.startsWith("picture") } }
+        assertTrue(service.asked.single { it.startsWith("picture") }, "Portrait" in service.asked.single { it.startsWith("picture") })
+    }
+
+    @Test fun `before there's enough for one it says what it takes`() {
+        service.yourReading = { it.copy(portrait = ReaderPortrait(headline = "")) }
+        show()
+        to(ReaderPortrait.EMPTY)
+        assertFalse(has(hasContentDescription("Share as picture")))
+    }
+
+    @Test fun `somebody else's has neither`() {
+        service.anaShows { it.copy(portrait = portrait) }
+        places.open(PersonKey("ana_reads"))
+        show("@ana_reads")
+        to("Night-owl fantasy reader")
+        to(ReaderPortrait.CAPTION)
+        assertFalse(has(says(ReaderPortrait.DATES_HIDDEN)))
+        assertFalse(has(hasContentDescription("Share as picture")))
+    }
+
+    @Test fun `a book you change there stands where it belongs`() {
+        show()
+        to("Saga").performSemanticsAction(SemanticsActions.OnLongClick)
+        pick("Reading now")
+        until { service.asked.any { it.startsWith("setStatus") } }
+        to("2 reading now")
+    }
+
+    @Test fun `a name, a book and a quote changed elsewhere are there when you come back`() {
+        show()
+        page.runOnIdle { places.select(Tab.Home) }
+        service.me = Me("Sam R", "sam")
+        service.books += row("Persuasion", "want_to_read", author = "Jane Austen")
+        service.yourReading = { it.copy(quotes = TheirQuotes(listOf(PageQuote(SavedQuote("q", ME, "Onward.", mine = true), SpaceBook("emma", "Emma"))), 1)) }
+        page.waitForIdle()
+        page.runOnIdle { places.select(Tab.You) }
+        until { has(heading("Sam R")) }
+        to("Persuasion")
+        to("“Onward.”")
+    }
+
+    @Test fun `a new username leads to the same page`() {
+        show()
+        service.me = Me("Sam Reed", "sam_reads")
+        page.runOnIdle { places.select(Tab.Home) }
+        page.waitForIdle()
+        val late = CompletableDeferred<Unit>()
+        service.before = { if (it == "me") late.await() }
+        val before = service.asked.size
+        page.runOnIdle { places.select(Tab.You) }
+        until { "someone sam" in service.asked.drop(before) }
+        page.waitForIdle()
+        assertFalse(has(says("Profile not found")))
+        late.complete(Unit)
+        appears("@sam_reads")
+    }
+
+    @Test fun `until your name is known it shows your email, and the way to your settings`() {
+        val late = CompletableDeferred<Unit>()
+        service.before = { if (it == "me") late.await() }
+        show("sam@example.com")
+        page.onNode(hasContentDescription("Settings")).assertIsDisplayed()
+        late.complete(Unit)
+        appears("@sam")
+        goes("sam@example.com")
+    }
+
+    @Test fun `without a connection it's what this phone last saw`() {
+        var account by mutableStateOf(Account(ME, "sam@example.com"))
+        shows { key(account) { MainScreen(service, copies, account, places, { LocalDateTime.of(2026, 12, 31, 19, 0) }, themes) {} } }
+        to("Emma")
+        service.before = { throw lost }
+        page.runOnIdle { account = Account(ME, "sam@example.com") }
+        appears("These may be out of date. You're not connected.")
+        page.onNode(heading("Sam Reed")).assertIsDisplayed()
+        page.onNode(hasContentDescription("Settings")).assertIsDisplayed()
+        to("Emma")
+    }
+
+    @Test fun `and with nothing seen yet it says so, and asks again`() {
+        service.before = { throw lost }
+        show("You're not connected. Connect to see your page.")
+        page.onNode(hasText("sam@example.com")).assertIsDisplayed()
+        service.before = {}
+        button("Try again").performClick()
+        appears("@sam")
+    }
+
+    // Its colors
+
+    /** Beside the page's top edge, where no words are. */
+    private fun top(): Int {
+        page.waitForIdle()
+        return page.onRoot().captureToImage().asAndroidBitmap().let { it.getPixel(it.width / 2, 3) }
+    }
+
+    private fun wearing(appWide: Boolean) {
+        val theme = PageTheme(backdrop = "custom", backdropColor = "#2F6F4F")
+        service.yourSpace = service.yourSpace.copy(theme = theme)
+        service.theme = SavedTheme(backdrop = "custom", backdropColor = "#2F6F4F", appWide = appWide)
+        runBlocking { themes.refresh(ME) }
+    }
+
+    @Test fun `a theme only on your page colors it, and nothing else`() {
+        wearing(appWide = false)
+        show()
+        val yours = top()
+        page.runOnIdle { places.select(Tab.Social) }
+        page.waitForIdle()
+        val social = top()
+        assertTrue("$yours $social", yours != social)
+        page.runOnIdle { places.select(Tab.You); places.open(StatsKey) }
+        page.waitForIdle()
+        assertEquals(social, top())
+    }
+
+    @Test fun `one the app wears already isn't put on twice`() {
+        wearing(appWide = true)
+        show()
+        // Nothing dresses the app itself in this test.
+        val yours = top()
+        page.runOnIdle { places.select(Tab.Social) }
+        page.waitForIdle()
+        assertEquals(top(), yours)
+    }
+
+    @Test fun `a second tap goes to its top`() {
+        service.books = (1..40).map { row("Book $it", "want_to_read") }
+        show()
+        to("Your quotes")
+        page.waitForIdle()
+        page.runOnIdle { places.select(Tab.You) }
+        until { page.onAllNodes(hasScrollToNodeAction()).onFirst().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() == 0f }
+        page.onNode(hasText("@sam")).assertIsDisplayed()
+    }
+}

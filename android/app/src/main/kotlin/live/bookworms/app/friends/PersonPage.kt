@@ -52,14 +52,17 @@ import live.bookworms.app.library.Theirs
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.library.line
 import live.bookworms.app.library.shelfRoom
+import live.bookworms.app.settings.SettingsGear
 import live.bookworms.app.share.ButtonIcon
 import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.share.ReadingMatchSheet
+import live.bookworms.app.share.SharePictureSheet
 import live.bookworms.app.shell.GridPage
 import live.bookworms.rules.BigNumber
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.FavoriteBooks
 import live.bookworms.rules.Favorites
+import live.bookworms.rules.Moment
 import live.bookworms.rules.Panel
 import live.bookworms.rules.Person
 import live.bookworms.rules.ProfileSpace
@@ -68,23 +71,27 @@ import live.bookworms.rules.Shelved
 import live.bookworms.rules.StackRef
 import live.bookworms.rules.Words
 
-/** Where somebody's page leads. A stack without a name is what they're reading now. */
+/** Where somebody's page leads. A stack without a name is what they're reading now, and numbers of nobody are your own. */
 class PersonDoors(
-    val book: (bookId: String) -> Unit, val stack: (StackRef?, among: BookKind?, Layout) -> Unit, val numbers: (NumbersReader) -> Unit,
-    /** What they finished, "all" or in a year. */ val finished: (NumbersReader, scope: String) -> Unit, val author: (name: String) -> Unit,
+    val book: (bookId: String) -> Unit, val stack: (StackRef?, among: BookKind?, Layout) -> Unit, val numbers: (NumbersReader?) -> Unit,
+    /** What they finished, "all" or in a year. */ val finished: (NumbersReader?, scope: String) -> Unit, val author: (name: String) -> Unit,
 )
 
+/** What your own page has besides: where it leads, and [again], which asks who you are. [worn]: the app wears its theme already. It goes to its top when [toTop] goes up. */
+class OwnPage(val worn: Boolean, val toTop: Int, val again: suspend () -> Unit, val privacy: () -> Unit, val goals: () -> Unit, val stats: () -> Unit)
+
 /** What lies over the page. */
-private enum class Asking { Unfriend, Block, Report, Match }
+private enum class Asking { Unfriend, Block, Report, Match, Portrait }
 
 /**
- * Somebody else's page (PersonView on the iPhone): who they are, where you stand, and what they put on it in
+ * Somebody's page (PersonView on the iPhone): who they are, where you stand, and what they put on it in
  * the order they chose, their bookcase among it; and in the menu what's seldom done. A book there that's also
  * your [own] can be held for the menu of your copy. The page is in their colors, and what opens over it in yours.
- * [covers]: swear words are covered. Once they're blocked there's no page, and [leave] closes all that's open of theirs.
+ * [mine] is there on the You tab, where it's your own page: others see it so too, but nothing on it is
+ * for a friend, and there's no way back from it. [covers]: swear words are covered. Once they're blocked there's no page, and [leave] closes all that's open of theirs.
  */
 @Composable
-fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quotes: QuotesOnPage, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (bookId: String) -> ShelfRow?, leave: (Person) -> Unit, back: () -> Unit) {
+fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quotes: QuotesOnPage, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (bookId: String) -> ShelfRow?, leave: (Person) -> Unit, mine: OwnPage? = null, back: (() -> Unit)?) {
     val known by model.page.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
     val palettes by model.palettes.collectAsStateWithLifecycle()
@@ -94,7 +101,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
     val lists by store.lists.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.load() } }
-    Shown(store)
+    if (mine == null) Shown(store)
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
     // Goes up each time a shelf is to be shown in their bookcase.
     var toBookcase by remember { mutableIntStateOf(0) }
@@ -105,7 +112,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
     var quoting by rememberSaveable(stateSaver = keptAsText<PageQuoting?>()) { mutableStateOf(null) }
     val busy = saving.busy || sure.busy
     val who = known.who
-    val stands = known.met?.let { lists?.standing(it.id) }
+    val stands = known.met?.takeIf { mine == null }?.let { lists?.standing(it.id) }
     val blocked = stands == Standing.Blocked && !busy
     LaunchedEffect(blocked) { if (blocked) known.met?.let(leave) }
     val reading = known.reading
@@ -117,16 +124,24 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
         val room = shelfRoom(palettes)
         val books = remember(who?.space, reading?.books) { who?.space?.behind(reading?.books.orEmpty()) }
         val panels = if (who == null || books == null) null else PersonPanels(
-            who, reading, books, known.numbers, covers, photos, model.isYours(who.person), doors, view?.layout ?: Layout.Covers,
-            PageQuoteMoves({ one -> changing.run { quotes.of(one.book.id).pin(one.quote.id, !one.quote.pinned).also { model.again() } } }, quotes.notes::show, { own(it)?.totalPages }) { quoting = it }, report = { asking = Asking.Report },
+            who, reading, books, known.numbers, covers, photos, doors, view?.layout ?: Layout.Covers,
+            PageQuoteMoves({ one -> changing.run { quotes.of(one.book.id).pin(one.quote.id, !one.quote.pinned).also { model.again() } } }, quotes.notes::show, { own(it)?.totalPages }) { quoting = it }, mine, report = { asking = Asking.Report }, share = { asking = Asking.Portrait },
         ) {
             model.openShelf(it)
             toBookcase++
         }
         val before = panels?.before.orEmpty()
-        Worn(who?.space) { GridPage(
-            back, null, again = { model.load(); store.load(force = true) }, end = if (who == null) null else ({ More(stands is Standing.Friend) { asking = it } }),
+        val worn = mine?.worn == true
+        Worn(who?.space, worn) { GridPage(
+            back, null, bare = worn, end = if (mine != null) ({ SettingsGear() }) else if (who == null) null else ({ More(stands is Standing.Friend) { asking = it } }),
+            again = {
+                mine?.again?.invoke()
+                model.load()
+                if (mine == null) store.load(force = true)
+            },
             frame = { grid, width, page ->
+                val seen = remember { mine?.toTop }
+                LaunchedEffect(mine?.toTop) { if (mine?.toTop != seen) grid.animateScrollToItem(0) }
                 KeepsTheTop(grid, view, remember(room, width) { room(width) })
                 // Under the page's title, what's said of the copy, who it is, and what stands before it.
                 LaunchedEffect(toBookcase) { if (toBookcase > 0) grid.animateScrollToItem((if (known.old != null) 3 else 2) + before.size) }
@@ -137,8 +152,8 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
             fun all(parts: List<PagePart>) = parts.forEach { part(it.key) { it.content(width) } }
             when {
                 who != null && panels != null -> {
-                    known.old?.let { part("old") { OutOfDate(it, what = "page", whose = "their") } }
-                    val reader = NumbersReader(who.person.id, Words.firstName(who.person.displayName))
+                    known.old?.let { part("old") { OutOfDate(it, what = "page", whose = if (mine != null) "your" else "their") } }
+                    val reader = NumbersReader(who.person.id, Words.firstName(who.person.displayName)).takeIf { mine == null }
                     part("who") {
                         val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match })
                         PageHeader(who, books?.banner.orEmpty(), reading.numbers(), covers, model.clock(), {
@@ -152,22 +167,24 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                     all(before)
                     if (panels.bookcase) {
                         val anybodys = who.open.takeIf { !who.seesShelf }
-                        if (anybodys == null) theirBookcase(known, who, view, model, room(width), doors) { options = true } else part("bookcase") { PublicBooks(anybodys, reader.firstName, doors.book) }
+                        if (anybodys == null) theirBookcase(known, who, view, model, room(width), doors, mine?.privacy) { options = true } else part("bookcase") { PublicBooks(anybodys, Words.firstName(who.person.displayName), doors.book) }
                     }
                     all(panels.after)
                 }
-                known.gone -> part("gone") { EmptyNote("Profile not found", "They may have changed their username.") }
-                known.old != null -> part("failed") { EmptyNote(if (known.old == Old.Offline) "You're not connected. Connect to see this page." else "Couldn't load this page.") { SmallPill("Try again", model::again) } }
-                else -> part("waiting") { WhenSlow { Waiting("Loading their page") } }
+                // You had another username until just now, and the page that goes by it is on its way.
+                known.gone && mine == null -> part("gone") { EmptyNote("Profile not found", "They may have changed their username.") }
+                known.old != null -> part("failed") { EmptyNote(if (known.old == Old.Offline) "You're not connected. Connect to see ${if (mine != null) "your" else "this"} page." else "Couldn't load ${if (mine != null) "your" else "this"} page.") { SmallPill("Try again", model::again) } }
+                else -> part("waiting") { WhenSlow { Waiting(if (mine != null) "Loading your page" else "Loading their page") } }
             }
         } }
     }
-    view?.let { if (options) TheirOptions(it, model) { options = false } }
+    view?.let { if (options) TheirOptions(it, model, yours = mine != null) { options = false } }
     if (who != null) when (asking) {
         Asking.Unfriend -> Question("Unfriend ${who.person.displayName}?", "Unfriend", { sure.run { model.end(who.person) } }, "They aren't told, and you can add them again later.") { asking = null }
         Asking.Block -> Question("Block ${who.person.displayName}?", "Block", { sure.run { store.block(who.person) } }, "You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.") { asking = null }
         Asking.Report -> ReportSheet("Report ${who.person.displayName}", { reason, details -> model.report(who.person, reason, details) }) { asking = null }
         Asking.Match -> ReadingMatchSheet(who.person.id, studio) { asking = null }
+        Asking.Portrait -> SharePictureSheet(Moment.Portrait, studio) { asking = null }
         null -> {}
     }
     quoting?.let { (book, what) ->

@@ -23,29 +23,39 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import live.bookworms.app.R
 import live.bookworms.app.design.EvenGrid
 import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Overline
+import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.Theme
 import live.bookworms.rules.FormatShare
 import live.bookworms.rules.PortraitLine
 import live.bookworms.rules.ReaderPortrait
 
-/** What the app writes about a reader from what they logged: how they read as a ring, a few numbers, and the lines those don't say (ReaderPortraitView on the iPhone). */
+/**
+ * What the app writes about a reader from what they logged: how they read as a ring, a few numbers, and the lines those don't say (ReaderPortraitView on the iPhone).
+ * With [share] it's your own, which says what it takes until there's enough for one.
+ */
 @Composable
-internal fun PortraitCard(portrait: ReaderPortrait) = GlassPanel(Modifier.fillMaxWidth()) {
+internal fun PortraitCard(portrait: ReaderPortrait, share: (() -> Unit)?) = GlassPanel(Modifier.fillMaxWidth()) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.clearAndSetSemantics { contentDescription = "Reader portrait"; heading() }) { Overline("Reader portrait", Theme.colors.accent) }
-            Text(portrait.headline, style = Theme.display(26).copy(fontWeight = FontWeight.SemiBold))
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Reader portrait"; heading() }) { Overline("Reader portrait", Theme.colors.accent) }
+                if (share != null && portrait.ready) RoundButton(R.drawable.share, "Share as picture", share)
+            }
+            if (portrait.ready) Text(portrait.headline, style = Theme.display(26).copy(fontWeight = FontWeight.SemiBold)) else Hint(ReaderPortrait.EMPTY)
         }
+        if (!portrait.ready) return@Column
         // The numbers stand beside the ring where they fit, else under it.
         if (portrait.formats.isNotEmpty() || portrait.numbers.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             if (portrait.formats.isNotEmpty()) Formats(portrait.formats)
             if (portrait.numbers.isNotEmpty()) NumberCells { for (number in portrait.numbers) NumberCell(number.value, number.label) }
         }
         if (portrait.lines.isNotEmpty()) EvenGrid(portrait.lines, { if (it >= 520.dp) 2 else 1 }, { it.label }, gap = 24.dp, under = 12.dp) { Line(it) }
-        Text(ReaderPortrait.CAPTION, color = Theme.colors.inkMuted, style = Theme.footnote)
+        Text(if (share != null && portrait.datesHidden) "${ReaderPortrait.CAPTION} ${ReaderPortrait.DATES_HIDDEN}" else ReaderPortrait.CAPTION, color = Theme.colors.inkMuted, style = Theme.footnote)
     }
 }
 
