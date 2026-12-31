@@ -35,6 +35,7 @@ import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
 import live.bookworms.app.search.SearchModel
+import live.bookworms.app.settings.MyPicture
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.MainScreen
@@ -70,7 +71,7 @@ class YourPagePictures {
     private val notes = Notes()
     private val shelf by lazy { ShelfModel(service, copies, ME) }
     private val mine by lazy { MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes) }
-    private val parts by lazy { PageParts(YourPage(service, notes) { NOON }, ThemeModel(service, AppThemeStore(service, copies), ME, notes), ShelfLooks(service, copies, ME, notes), shelf, mine, SearchModel(service, copies, ME), service::addToCatalog, notes) { NOON } }
+    private val parts by lazy { PageParts(YourPage(service, notes, MyPicture(service, { byteArrayOf(1) }, { byteArrayOf(2) }) {}) { NOON }, ThemeModel(service, AppThemeStore(service, copies), ME, notes), ShelfLooks(service, copies, ME, notes), shelf, mine, SearchModel(service, copies, ME), service::addToCatalog, notes) { NOON } }
 
     /** What was picked for each part of the page. */
     private fun picked() {

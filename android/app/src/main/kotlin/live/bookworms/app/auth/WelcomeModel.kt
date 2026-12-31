@@ -12,10 +12,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.OwnPicture
 import live.bookworms.app.data.UsernameTaken
 import live.bookworms.app.usage.Counts
 import live.bookworms.app.usage.NoCounts
 import live.bookworms.rules.HeardFrom
+import live.bookworms.rules.ProfilePicture
 import live.bookworms.rules.ReadyPicture
 import live.bookworms.rules.Signal
 import live.bookworms.rules.StarterPicture
@@ -109,7 +111,7 @@ class WelcomeModel(
     private suspend fun keepStarter() {
         if (!knowsPicture) load()
         val (starter, picture) = shown.value
-        if (picture == null) backend.setAvatar("ready-${starter.picture}-${starter.color}-${now()}.png", draw(starter))
+        if (picture == null) backend.setAvatar(OwnPicture(ProfilePicture.fileName(starter, now()), draw(starter)))
     }
 
     private suspend fun orNot(work: suspend () -> Unit) {

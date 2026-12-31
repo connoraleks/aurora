@@ -4,6 +4,7 @@ import java.time.ZoneId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.GoalChoice
@@ -57,6 +58,8 @@ data class Someone(
     val space: ProfileSpace = ProfileSpace(),
     /** What anybody may open of it. Null when you see more than that, and when they keep it closed. */
     val open: PublicPage? = null,
+    /** Null for none, and for one this app can't draw. */
+    val bookplate: Bookplate? = null,
 )
 
 /** A passage they saved, with its book. */

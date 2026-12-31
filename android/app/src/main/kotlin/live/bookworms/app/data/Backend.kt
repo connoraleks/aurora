@@ -54,8 +54,8 @@ interface Backend : BookBackend, FindBackend, LibraryBackend, ShelvesBackend, St
     suspend fun completeProfile(username: String, displayName: String)
     suspend fun saveHeardFrom(answer: HeardFrom)
 
-    /** Keeps the picture, points the profile at it and removes older ones. */
-    suspend fun setAvatar(name: String, png: ByteArray)
+    /** Keeps the picture, or none, points the profile at it and removes older ones. Gives back its address. */
+    suspend fun setAvatar(file: OwnPicture?): String?
 
     /** Your books, the latest change first. */
     suspend fun library(): List<ShelfRow>

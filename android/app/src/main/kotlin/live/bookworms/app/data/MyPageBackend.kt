@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.FavoriteGenres
 import live.bookworms.rules.PagePanels
@@ -31,12 +32,16 @@ data class MyPage(
     val reviewId: String? = null,
     val shelfId: String? = null,
     val panels: PagePanels = PagePanels(),
+    /** Null for none, and for one this app can't draw. */
+    val bookplate: Bookplate? = null,
+    /** Your name, which a new bookplate has the initials of. */
+    val name: String = "",
 ) {
     /** As it's kept. */
     fun tidied(): MyPage {
         val line = StatusLine.clean(status)
         return copy(
-            status = line, pinned = pinned && line.isNotEmpty(), genres = FavoriteGenres.of(genres), answers = ProfileShowcase.cleanAnswers(answers),
+            status = line, pinned = pinned && line.isNotEmpty(), genres = FavoriteGenres.of(genres), answers = ProfileShowcase.cleanAnswers(answers), bookplate = Bookplate.of(bookplate?.stored),
             favorites = Favorites(ProfileShowcase.cleanNames(favorites.authors), ProfileShowcase.cleanNames(favorites.series)),
         )
     }
@@ -46,8 +51,11 @@ data class MyPage(
 interface MyPageBackend {
     suspend fun myPage(): MyPage
 
-    /** Sends only what differs of the page itself. The Top 8 is [saveTop], and genres are of your profile. */
+    /** Sends only what differs of the page itself. The Top 8 is [saveTop], and genres and the bookplate are of your profile. */
     suspend fun savePage(from: MyPage, to: MyPage)
+
+    /** Null takes it away. */
+    suspend fun saveBookplate(plate: Bookplate?)
 
     /** All of them, in this order. */
     suspend fun saveTop(bookIds: List<String>)

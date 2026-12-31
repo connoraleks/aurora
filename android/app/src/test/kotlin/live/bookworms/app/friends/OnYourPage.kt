@@ -22,13 +22,15 @@ import live.bookworms.app.library.MyShelves
 import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.search.SearchModel
+import live.bookworms.app.settings.MyPicture
 import live.bookworms.app.theme.ThemeModel
 
 /** Customize your page, with its steps opening over it. */
 abstract class OnYourPage : OnPeople() {
     protected val shelf by lazy { ShelfModel(service, copies, ME) }
     private val mine by lazy { MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes) }
-    protected val your by lazy { YourPage(service, notes) { time } }
+    protected val picture by lazy { MyPicture(service, { byteArrayOf(1) }, { byteArrayOf(2) }) {} }
+    protected val your by lazy { YourPage(service, notes, picture) { time } }
     protected val parts by lazy { PageParts(your, ThemeModel(service, AppThemeStore(service, copies), ME, notes), ShelfLooks(service, copies, ME, notes), shelf, mine, SearchModel(service, copies, ME), service::addToCatalog, notes) { time } }
 
     /** The step that's open. */

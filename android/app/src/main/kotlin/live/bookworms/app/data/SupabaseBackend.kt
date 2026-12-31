@@ -247,19 +247,22 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
         Unit
     }
 
-    override suspend fun setAvatar(name: String, png: ByteArray) = door.signedIn { me ->
+    override suspend fun setAvatar(file: OwnPicture?): String? = door.signedIn { me ->
         val pictures = client.storage.from("avatars")
-        pictures.upload("$me/$name", png) { contentType = ContentType.Image.PNG }
-        val address = pictures.publicUrl("$me/$name")
+        val address = file?.let {
+            pictures.upload("$me/${it.name}", it.bytes) { contentType = ContentType.parse(it.type) }
+            pictures.publicUrl("$me/${it.name}")
+        }
         client.from("profiles").update(buildJsonObject { put("avatar_url", address) }) { filter { eq("id", me) } }
         // An older file left behind bothers nobody.
         try {
-            val older = pictures.list(me).map { it.name }.filter { it != name }
+            val older = pictures.list(me).map { it.name }.filter { it != file?.name }
             if (older.isNotEmpty()) pictures.delete(older.map { "$me/$it" })
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
         }
+        address
     }
 
     // Your books

@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.auth.TestKeys
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.GroupBy
@@ -18,6 +19,9 @@ import live.bookworms.rules.Keepsake
 import live.bookworms.rules.PageStatus
 import live.bookworms.rules.PageTheme
 import live.bookworms.rules.Person
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.PublicPage
@@ -165,7 +169,7 @@ class SupabasePeopleTest {
 
     @Test fun `somebody's page, with what they let you do and the clubs you share`() = runBlocking {
         val backend = signedIn()
-        service.answer("/rest/v1/profiles", """[{"id":"ana","username":"ana_reads","display_name":"Ana","avatar_url":null,"bio":"Mostly sea stories.","favorite_genres":["fantasy"]}]""")
+        service.answer("/rest/v1/profiles", """[{"id":"ana","username":"ana_reads","display_name":"Ana","avatar_url":null,"bio":"Mostly sea stories.","favorite_genres":["fantasy"],"bookplate":{"frame":"round","ink":"navy","motif":"cat"}}]""")
         service.answer("rpc/profile_access", """[{"can_see_shelf":false,"accepts_friend_requests":true}]""")
         service.answer(
             "/rest/v1/club_memberships",
@@ -176,6 +180,7 @@ class SupabasePeopleTest {
         val ana = Someone(
             person("ana"), "Mostly sea stories.", seesShelf = false, takesRequests = true, clubs = listOf("Tidewater"), genres = listOf("fantasy"),
             space = ProfileSpace(PageStatus("Ch. 32", "2026-12-30T10:00:00+00:00", false), PageTheme(backdrop = "night", accent = "rose")), open = PublicPage("Ana", listOf(SpaceBook("b1", "Emma"))),
+            bookplate = Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat),
         )
         assertEquals(ana, backend.someone("Ana_Reads"))
         assertEquals("eq.ana_reads", one("/rest/v1/profiles").param("username"))
@@ -187,7 +192,7 @@ class SupabasePeopleTest {
 
     @Test fun `what anybody may open is only asked when their library isn't shared with you`() = runBlocking {
         val backend = signedIn()
-        service.answer("/rest/v1/profiles", """[{"id":"ana","username":"ana_reads","display_name":"Ana","avatar_url":null}]""")
+        service.answer("/rest/v1/profiles", """[{"id":"ana","username":"ana_reads","display_name":"Ana","avatar_url":null,"bookplate":{"frame":"from the future","ink":"navy","motif":"cat"}}]""")
         service.answer("/rest/v1/club_memberships", "[]")
         service.answer("rpc/profile_access", """[{"can_see_shelf":true,"accepts_friend_requests":true}]""")
         service.answer("rpc/profile_space", "null")

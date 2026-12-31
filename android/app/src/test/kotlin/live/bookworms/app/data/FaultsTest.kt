@@ -55,7 +55,7 @@ class FaultsTest {
     @Test fun `a picture that couldn't be kept`() = runBlocking {
         val backend = signedIn()
         service.answer("POST /storage/v1/object/avatars", """{"statusCode":"413","error":"Payload too large","message":"Beloved.png is too large"}""", 413)
-        fails { backend.setAvatar("new.png", ByteArray(3)) }
+        fails { backend.setAvatar(OwnPicture("new.png", ByteArray(3))) }
         assertEquals(listOf("413"), faults.map { it.second })
     }
 

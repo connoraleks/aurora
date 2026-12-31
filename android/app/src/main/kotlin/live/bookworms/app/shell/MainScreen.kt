@@ -70,11 +70,13 @@ import live.bookworms.app.book.ChaptersModel
 import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.saved
 import live.bookworms.app.design.AppThemeStore
 import live.bookworms.app.design.IconMetrics
 import live.bookworms.app.design.LocalIconMetrics
 import live.bookworms.app.design.LocalShelfLook
 import live.bookworms.app.design.NO_BROWSER
+import live.bookworms.app.design.PictureFile
 import live.bookworms.app.design.openLink
 import live.bookworms.app.design.page
 import live.bookworms.app.discover.DiscoverModel
@@ -165,6 +167,7 @@ import live.bookworms.app.settings.AudiblePage
 import live.bookworms.app.settings.CreditsPage
 import live.bookworms.app.settings.GenresPage
 import live.bookworms.app.settings.LocalSettingsDoor
+import live.bookworms.app.settings.MyPicture
 import live.bookworms.app.settings.NoticePage
 import live.bookworms.app.settings.ProfileModel
 import live.bookworms.app.settings.SettingsDoors
@@ -275,7 +278,13 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val looks = viewModel(account) { ShelfLooks(backend, copies, account.userId, actions.notes) }
     val look by looks.look.collectAsStateWithLifecycle()
     LaunchedEffect(shelf, looks) { shelf.loads.collect { if (it > 0) looks.load() } }
-    val your = viewModel(account) { YourPage(backend, actions.notes) }
+    val picture = remember(account) {
+        MyPicture(backend, { PictureFile.png(context.applicationContext, it) }, { PictureFile.png(context.applicationContext, it) }) { url ->
+            settings.pictured(url)
+            you.pictured(url)
+        }
+    }
+    val your = viewModel(account) { YourPage(backend, actions.notes, picture) }
     val favorites = viewModel(account, "favorites") { SearchModel(backend, copies, account.userId) }
     val parts = remember(account) { PageParts(your, dress, looks, shelf, mine, favorites, backend::addToCatalog, actions.notes, instant) }
     // The app can glow with the first of your Top 8.
@@ -379,7 +388,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     Tab.You -> YouPage(you, account.email) { own ->
                         val model = viewModel(key = "person $own") { PersonModel(backend, friends, copies, account.userId, own) }
                         // What's read off your books is asked for once the database has a change to them.
-                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges, your.saved.drop(1), dress.saved.drop(1), looks.wholes.drop(1)).conflate().collect { model.load() } }
+                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges, your.saved.drop(1), picture.saved.drop(1), dress.saved.drop(1), looks.wholes.drop(1)).conflate().collect { model.load() } }
                         PersonPage(
                             model, friends, photos, viewModel(key = "quotes $own") { QuotesOnPage(backend, shelf, actions.notes) }, studio,
                             personDoors { stack, among, layout -> places.open(if (stack == null) TheirStackKey(own, null, among, layout) else stackOf(stack, among)) },

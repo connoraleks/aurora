@@ -8,12 +8,19 @@ import kotlinx.coroutines.yield
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.Me
 import live.bookworms.app.data.MyPage
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
+import live.bookworms.app.settings.MyPicture
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,8 +41,16 @@ class YourPageTest {
         catalog += listOf(emma, circe).associate { it.id to FoundBook(it.title) }
     }
     private val notes = Notes()
-    private val your by lazy { main.kept(YourPage(service, notes) { Instant.parse("2026-12-31T12:00:00Z") }) }
-    private val sent get() = service.asked.filter { it.startsWith("save") }
+    private val told = mutableListOf<String?>()
+    private val drawn = mutableListOf<Bookplate>()
+    private val picture = MyPicture(service, { byteArrayOf(1) }, { byteArrayOf(2).also { _ -> drawn += it } }, { 5 }) { told += it }
+    private val your by lazy { main.kept(YourPage(service, notes, picture) { Instant.parse("2026-12-31T12:00:00Z") }) }
+    private val sent get() = service.asked.filter { it.startsWith("save") || it.startsWith("setAvatar") }
+    private val cat = Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat)
+    private fun yours(url: String?) {
+        service.me = Me("Sam", "sam", url)
+        service.profile = service.profile.copy(avatarUrl = url)
+    }
     private val offline = BackendError(null, "offline", "")
     private val refused = BackendError(500, "XX000", "no")
 
@@ -46,7 +61,7 @@ class YourPageTest {
         assertNull(your.page.value)
         service.before = {}
         assertTrue(your.load())
-        assertEquals(service.myPage.copy(genres = listOf("Fantasy")), your.page.value)
+        assertEquals(service.myPage.copy(genres = listOf("Fantasy"), name = service.profile.displayName), your.page.value)
     }
 
     @Test fun `a new status starts now, and only that is sent`() = runBlocking {
@@ -169,5 +184,78 @@ class YourPageTest {
         assertEquals(Outcome.Saved, your.save(change))
         assertEquals("once", 1, sent.size)
         assertEquals(1, your.saved.value)
+    }
+
+    // Your bookplate, which may be your picture too
+
+    @Test fun `a bookplate alone leaves your picture as it is`() = runBlocking {
+        yours("https://pictures.example/ready-cat-teal-1.png")
+        your.load()
+        assertEquals(Outcome.Saved, your.saveBookplate { it.copy(bookplate = cat) })
+        assertEquals(listOf("""saveBookplate {"frame":"round","ink":"navy","motif":"cat"}"""), sent)
+        assertEquals(cat, your.page.value?.bookplate)
+        assertEquals(1, your.saved.value)
+    }
+
+    @Test fun `one that's your picture is drawn again, and taken off when it goes`() = runBlocking {
+        yours("https://pictures.example/bookplate-1.png")
+        service.bookplate = cat
+        your.load()
+        val owl = cat.copy(motif = PlateMotif.Dog)
+        assertEquals(Outcome.Saved, your.saveBookplate { it.copy(bookplate = owl) })
+        assertEquals(listOf(owl), drawn)
+        assertEquals("setAvatar bookplate-5.png", sent.last())
+        assertEquals(listOf<String?>("https://pictures.example/$ME/bookplate-5.png"), told)
+        assertEquals(1, picture.saved.value)
+        assertEquals(Outcome.Saved, your.saveBookplate { it.copy(bookplate = null) })
+        assertEquals(listOf("saveBookplate null", "setAvatar none"), sent.takeLast(2))
+        assertNull(told.last())
+    }
+
+    @Test fun `when only the picture failed, trying again sends that alone`() = runBlocking {
+        yours("https://pictures.example/bookplate-1.png")
+        your.load()
+        service.before = { if (it.startsWith("setAvatar")) throw refused }
+        assertEquals(Outcome.Failed("Your bookplate is saved, but your picture isn't. Try again."), your.saveBookplate { it.copy(bookplate = cat) })
+        assertEquals(cat, your.page.value?.bookplate)
+        assertTrue(your.pictureWaits.value)
+        service.before = {}
+        service.asked.clear()
+        assertEquals(Outcome.Saved, your.saveBookplate { it.copy(bookplate = cat) })
+        assertEquals(listOf("setAvatar bookplate-5.png"), sent)
+        assertFalse(your.pictureWaits.value)
+        assertEquals("drawn for each try", 2, drawn.size)
+    }
+
+    @Test fun `gone from your page and still your picture, it says that`() = runBlocking {
+        yours("https://pictures.example/bookplate-1.png")
+        service.bookplate = cat
+        your.load()
+        service.before = { if (it.startsWith("setAvatar")) throw offline }
+        assertEquals(Outcome.Failed("Your bookplate is removed, but it's still your picture. ${BookActions.OFFLINE}"), your.saveBookplate { it.copy(bookplate = null) })
+    }
+
+    @Test fun `without knowing your picture nothing is saved`() = runBlocking {
+        your.load()
+        service.before = { if (it == "me") throw offline }
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), your.saveBookplate { it.copy(bookplate = cat) })
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test fun `a picture whose answer got lost is asked for before it counts as failed`() = runBlocking {
+        yours("https://pictures.example/bookplate-1.png")
+        your.load()
+        service.after = { if (it.startsWith("setAvatar")) throw BackendError(504, "timeout", "") }
+        assertEquals(Outcome.Saved, your.saveBookplate { it.copy(bookplate = cat) })
+        assertEquals("profile", service.asked.last())
+        assertEquals("https://pictures.example/$ME/bookplate-5.png", told.last())
+    }
+
+    @Test fun `another step sends no bookplate`() = runBlocking {
+        service.bookplate = cat
+        your.load()
+        your.save { it.copy(status = "Hi", bookplate = null) }
+        assertEquals(listOf("""savePage {"status_text":"Hi","status_pinned":false}"""), sent)
+        assertEquals(cat, your.page.value?.bookplate)
     }
 }

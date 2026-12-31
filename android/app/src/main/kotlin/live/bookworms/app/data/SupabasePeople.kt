@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.Person
@@ -145,7 +146,7 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
     }
 
     @Serializable
-    private data class Profile(val bio: String? = null, @SerialName("favorite_genres") val genres: List<String> = emptyList())
+    private data class Profile(val bio: String? = null, @SerialName("favorite_genres") val genres: List<String> = emptyList(), val bookplate: JsonElement? = null)
 
     @Serializable
     private data class Access(@SerialName("can_see_shelf") val shelf: Boolean, @SerialName("accepts_friend_requests") val requests: Boolean)
@@ -157,7 +158,7 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
     }
 
     override suspend fun someone(username: String): Someone? = door.signedIn { me ->
-        val found = client.from("profiles").select(Columns.raw(Reads.PERSON_PAGE_COLUMNS)) { filter { eq("username", username.lowercase()) } }
+        val found = client.from("profiles").select(Columns.raw("${Reads.PERSON_PAGE_COLUMNS}, bookplate")) { filter { eq("username", username.lowercase()) } }
         val row = door.rows(found.data).firstOrNull() ?: return@signedIn null
         val person: Person = door.orNothing(row) ?: throw door.unreadable("profile", "The profile couldn't be read")
         coroutineScope {
@@ -171,7 +172,7 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
             val access = door.readable<Access>(door.rows(door.call("profile_access", "p_user" to JsonPrimitive(person.id)))).firstOrNull()
             val open = if (access?.shelf == true) null else PublicPage.of(json(door.call("public_page", "p_username" to JsonPrimitive(person.username))))
             val profile = door.orNothing<Profile>(row)
-            Someone(person, profile?.bio?.trim()?.ifEmpty { null }, access?.shelf == true, access?.requests == true, clubs.await(), profile?.genres.orEmpty(), space.await(), open)
+            Someone(person, profile?.bio?.trim()?.ifEmpty { null }, access?.shelf == true, access?.requests == true, clubs.await(), profile?.genres.orEmpty(), space.await(), open, Bookplate.of(profile?.bookplate))
         }
     }
 

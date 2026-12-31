@@ -18,12 +18,15 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.outlasting
+import live.bookworms.app.settings.MyPicture
+import live.bookworms.app.settings.again
+import live.bookworms.rules.ProfilePicture
 
 /**
  * Your page as you wrote it, for Customize your page. Each step there is saved by itself, and only what
  * it changed is sent, so what another phone or the website changed since stays.
  */
-class YourPage(private val backend: Backend, private val notes: Notes, private val clock: () -> Instant = Instant::now) : ViewModel() {
+class YourPage(private val backend: Backend, private val notes: Notes, private val picture: MyPicture, private val clock: () -> Instant = Instant::now) : ViewModel() {
     private val known = MutableStateFlow<MyPage?>(null)
 
     /** Null until it was asked. */
@@ -33,6 +36,11 @@ class YourPage(private val backend: Backend, private val notes: Notes, private v
 
     /** How often something of it was saved: whoever shows your page asks for it again. */
     val saved: StateFlow<Int> = saves.asStateFlow()
+
+    private val behind = MutableStateFlow(false)
+
+    /** Your picture is your bookplate, and still the one from before. */
+    val pictureWaits: StateFlow<Boolean> = behind.asStateFlow()
 
     private val turn = Mutex()
 
@@ -57,9 +65,8 @@ class YourPage(private val backend: Backend, private val notes: Notes, private v
     /** Your page with this [change], made to what it has by then. */
     suspend fun save(change: (MyPage) -> MyPage): Outcome = viewModelScope.outlasting(notes) {
         turn.withLock {
-            // Tidied too, or what another app wrote its own way would count as changed.
             val had = try {
-                (known.value?.takeUnless { inDoubt } ?: ask()).tidied()
+                had()
             } catch (e: BackendError) {
                 return@withLock Outcome.Failed(words(e))
             }
@@ -67,7 +74,7 @@ class YourPage(private val backend: Backend, private val notes: Notes, private v
             val row = had.changes(next).keys
             if (row.isNotEmpty()) {
                 val at = if (next.status == had.status) had.statusAt else "${clock()}".takeIf { next.status.isNotEmpty() }
-                sent({ now -> now.changes(next).keys.none(row::contains) }, { next.copy(status = if (next.status == had.status) it.status else next.status, statusAt = at, top = it.top, genres = it.genres) }) { backend.savePage(had, next) }
+                sent({ now -> now.changes(next).keys.none(row::contains) }, { next.copy(status = if (next.status == had.status) it.status else next.status, statusAt = at, top = it.top, genres = it.genres, bookplate = it.bookplate) }) { backend.savePage(had, next) }
                     ?.let { return@withLock Outcome.Failed(words(it)) }
             }
             val books = next.top.map { it.id }
@@ -82,6 +89,31 @@ class YourPage(private val backend: Backend, private val notes: Notes, private v
             Outcome.Saved
         }
     }
+
+    /** Your bookplate with this [change]. When it's your picture too, that's drawn again, or taken off with it. */
+    suspend fun saveBookplate(change: (MyPage) -> MyPage): Outcome = viewModelScope.outlasting(notes) {
+        turn.withLock {
+            val (had, pictured) = try {
+                had().bookplate to (picture.kind() == ProfilePicture.Plate)
+            } catch (e: BackendError) {
+                return@withLock Outcome.Failed(words(e))
+            }
+            val next = change(MyPage(bookplate = had)).tidied().bookplate
+            if (next != had) sent({ it.bookplate == next }, { it.copy(bookplate = next) }) { backend.saveBookplate(next) }?.let { return@withLock Outcome.Failed(words(it)) }
+            else if (!behind.value) return@withLock Outcome.Saved
+            behind.value = pictured
+            if (pictured) try {
+                if (next == null) picture.remove() else picture.keep(next)
+            } catch (e: BackendError) {
+                return@withLock Outcome.Failed("${if (next == null) "Your bookplate is removed, but it's still your picture." else "Your bookplate is saved, but your picture isn't."} ${e.again}")
+            }
+            behind.value = false
+            Outcome.Saved
+        }
+    }
+
+    /** What your page has. Tidied, or what another app wrote its own way would count as changed. */
+    private suspend fun had(): MyPage = (known.value?.takeUnless { inDoubt } ?: ask()).tidied()
 
     /** Null once it's saved, and your page is as [then] says. When the answer gets lost, what it has now decides whether it's [done]. */
     private suspend fun sent(done: (MyPage) -> Boolean, then: (MyPage) -> MyPage, save: suspend () -> Unit): BackendError? {

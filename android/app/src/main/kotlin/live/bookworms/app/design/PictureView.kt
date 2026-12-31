@@ -95,7 +95,7 @@ internal fun initial(name: String): String {
 @Composable
 internal fun Modifier.pictureCircle() = clip(CircleShape).border(1.dp, Theme.colors.line, CircleShape)
 
-/** An image to keep as your picture ([live.bookworms.app.data.Backend.setAvatar]). */
+/** An image to keep as your picture ([live.bookworms.app.settings.MyPicture]). */
 object PictureFile {
     internal const val SIDE = 512
 
