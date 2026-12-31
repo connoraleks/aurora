@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import live.bookworms.app.design.BookWormsTheme
@@ -121,6 +122,20 @@ class CountingTest {
         assertEquals(listOf("Search.noResults · comic"), counted.signals)
         turn(false, 100)
         turn(true, 5_000)
+        assertEquals(1, counted.signals.size)
+    }
+
+    @Test fun `turning the phone doesn't count an empty search again`() {
+        val turned = StateRestorationTester(page)
+        page.mainClock.autoAdvance = false
+        turned.setContent { CompositionLocalProvider(LocalCounts provides counted) { CountEmpty(SearchKind.Book, true) } }
+        page.waitForIdle()
+        page.mainClock.advanceTimeBy(2_500)
+        assertEquals(1, counted.signals.size)
+        page.mainClock.autoAdvance = true
+        turned.emulateSavedInstanceStateRestore()
+        page.waitForIdle()
+        page.mainClock.advanceTimeBy(2_500)
         assertEquals(1, counted.signals.size)
     }
 

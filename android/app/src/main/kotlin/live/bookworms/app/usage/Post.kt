@@ -1,6 +1,5 @@
 package live.bookworms.app.usage
 
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +35,8 @@ object WebPost : Post {
             } finally {
                 line.disconnect()
             }
-        } catch (_: IOException) {
+        } catch (_: Exception) {
+            // Whatever it is: what only says how the app does may not bring it down.
             false
         }
     }

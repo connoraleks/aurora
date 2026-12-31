@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.browser.over(this)
+        app.usage.reopened()
     }
 
     override fun onDestroy() {

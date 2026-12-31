@@ -15,7 +15,7 @@ import live.bookworms.rules.Usage
 
 /** Whoever does as the switch says too, and wants to know the page. */
 interface Follows {
-    /** Null: somebody new came in, and it isn't known yet. */
+    /** Null: it isn't known, or not anymore. */
     fun switched(on: Boolean?)
     fun on(screen: Screen, layout: String)
 }
@@ -57,11 +57,24 @@ class UsageStats(
         forget()
         val hashed = hash(userId)
         who = Usage.Who(hashed, visit, since)
-        if (store.getString(WHO, null) != hashed) {
-            store.edit { putString(WHO, hashed) }
+        // Enough to know them by, and too little to be found by.
+        val short = hashed.take(SHORT)
+        if (store.getString(WHO, null) != short) {
+            store.edit { putString(WHO, short) }
             follows.switched(null)
         }
         askAccount()
+    }
+
+    /**
+     * The app is in front again. The switch may have been flipped elsewhere meanwhile, so nothing goes
+     * until the account was heard. Settings is read then and says so ([switched]); this only asks when that didn't work.
+     */
+    fun reopened() {
+        if (who == null || on != true) return
+        on = null
+        askedAt = now()
+        follows.switched(null)
     }
 
     /** Nobody is, and the phone forgets who was. */
@@ -102,7 +115,7 @@ class UsageStats(
         this.screen = screen
         follows.on(screen, looks().layout)
         val who = counted() ?: return
-        val (isNew, seen) = Usage.countOnce(store.getString(SEEN, null), screen, now().atZone(zone()).toLocalDate().toString(), who.hash.take(12))
+        val (isNew, seen) = Usage.countOnce(store.getString(SEEN, null), screen, now().atZone(zone()).toLocalDate().toString(), who.hash.take(SHORT))
         if (!isNew) return
         store.edit { putString(SEEN, seen) }
         count(Signal.viewed(screen))
@@ -121,7 +134,7 @@ class UsageStats(
         if (on == null) return askAccount()
         if (sending?.isActive == true) return
         sending = scope.launch {
-            while (waiting.isNotEmpty()) {
+            while (on == true && waiting.isNotEmpty()) {
                 val these = waiting.toList()
                 if (!post.send(Usage.URL, "application/json", Usage.batch(these))) return@launch
                 waiting.removeAll { one -> these.any { it === one } }
@@ -129,10 +142,12 @@ class UsageStats(
         }
     }
 
-    private companion object {
-        const val WHO = "who"
-        const val SEEN = "screens"
-        const val MOST = 20
-        val AGAIN: Duration = Duration.ofSeconds(30)
+    companion object {
+        /** Who is in, also before the account answered. [CrashReports] looks whether anybody is. */
+        internal const val WHO = "who"
+        private const val SEEN = "screens"
+        private const val MOST = 20
+        private const val SHORT = 12
+        private val AGAIN: Duration = Duration.ofSeconds(30)
     }
 }

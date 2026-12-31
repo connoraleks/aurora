@@ -44,8 +44,7 @@ open class BookWorms : Application() {
         ThisPhone(SavedCopies(noBackupFilesDir.resolve("phone")), BuildConfig.VERSION_NAME.takeIf { source != null }, source?.let(Instant::ofEpochSecond))
     }
 
-    /** What this copy's reports are called, or null for one that sends none: any from a computer that wasn't made to try them. */
-    private val reports = if (BuildConfig.DEBUG) BuildConfig.REPORTS.takeIf { it == "test" } else "production"
+    private val reports = CrashReports.environment(BuildConfig.DEBUG, BuildConfig.REPORTS, BuildConfig.SOURCE_DATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val phoneFacts by lazy { PhoneFacts(this) }
     private val told by lazy { getSharedPreferences("usage", MODE_PRIVATE) }

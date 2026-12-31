@@ -59,8 +59,8 @@ Rules:
 - Nothing is sent while signed out, from the App Review demo account, or when the reader's
   switch is off. The switch is saved on the account (`user_settings.share_usage_stats`), so it
   covers the website and the apps; the website and the iPhone keep a copy (cookie / UserDefaults
-  `aurora-usage-stats`) so it is obeyed at once. Android asks the account each time it opens and
-  counts nothing before it has answered; what happened meanwhile waits in memory, twenty things at most.
+  `aurora-usage-stats`) so it is obeyed at once. Android asks the account each time it opens or
+  comes to the front, and sends nothing, crash reports included, before it has answered; what happened meanwhile waits in memory, twenty things at most.
 - The website saves nothing else in the browser for stats: no visit id, no list of screens, no
   details cookie. Signals sent from the server therefore carry no layout or theme.
 - What the database already records exactly (votes, RSVPs, reviews, imports, saved quotes,

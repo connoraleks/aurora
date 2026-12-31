@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
@@ -37,7 +37,7 @@ fun CountSheet(screen: Screen) {
 @Composable
 fun CountEmpty(kind: SearchKind, empty: Boolean) {
     val counts = LocalCounts.current
-    var told by remember { mutableStateOf(false) }
+    var told by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(empty) {
         if (!empty || told) return@LaunchedEffect
         delay(2_000)

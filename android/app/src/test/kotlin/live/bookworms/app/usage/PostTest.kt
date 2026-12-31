@@ -1,5 +1,6 @@
 package live.bookworms.app.usage
 
+import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
@@ -46,5 +47,15 @@ class PostTest {
         assertTrue(sends("429 Too Many Requests", "{}").first)
         server.close()
         assertFalse(runBlocking { WebPost.send(url, "application/json", "[]") })
+    }
+
+    @Test fun `whatever goes wrong on the way, the app goes on`() {
+        assertFalse(runBlocking { WebPost.send("http://127.0.0.1:99999/", "application/json", "[]") })
+    }
+
+    @Test fun `only this folder sends anything of this kind`() {
+        val sends = Regex("WebPost|Usage\\.URL|Usage\\.batch|CrashReport\\.envelope|telemetrydeck\\.com|sentry\\.io")
+        val where = File("src/main/kotlin").walk().filter { it.isFile && sends.containsMatchIn(it.readText()) }.map { it.toRelativeString(File("src/main/kotlin/live/bookworms/app")) }.toSet()
+        assertEquals("BookWorms.kt puts them together", setOf("BookWorms.kt", "usage/Post.kt", "usage/UsageStats.kt", "usage/CrashReports.kt"), where)
     }
 }

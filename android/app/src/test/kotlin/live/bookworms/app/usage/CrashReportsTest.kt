@@ -136,6 +136,30 @@ class CrashReportsTest {
         assertEquals(1, post.sent.size)
     }
 
+    @Test fun `with somebody in, what waited goes only once the account has said it still may`() {
+        store.edit().putString(UsageStats.WHO, "somebody").commit()
+        open()
+        crash()
+        open()
+        assertEquals("it may have been switched off on the website", emptyList<Any>(), post.sent)
+        open().switched(true)
+        assertEquals(1, post.sent.size)
+        crash()
+        open().switched(false)
+        open()
+        assertEquals(1, post.sent.size)
+        assertFalse(folder.exists())
+    }
+
+    @Test fun `only a copy from a store reports as one`() {
+        assertEquals("production", CrashReports.environment(debug = false, asked = "", source = "1798700000"))
+        assertEquals("a release somebody built at home", null, CrashReports.environment(debug = false, asked = "", source = ""))
+        assertEquals("test", CrashReports.environment(debug = false, asked = "test", source = ""))
+        assertEquals(null, CrashReports.environment(debug = true, asked = "", source = "1798700000"))
+        assertEquals("test", CrashReports.environment(debug = true, asked = "test", source = ""))
+        assertEquals(null, CrashReports.environment(debug = true, asked = "production", source = ""))
+    }
+
     @Test fun `off stays off when somebody new comes in, until theirs is known`() {
         val reports = open()
         reports.switched(false)

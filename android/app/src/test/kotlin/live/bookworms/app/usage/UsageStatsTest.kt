@@ -111,6 +111,60 @@ class UsageStatsTest {
         assertEquals(emptyList<Any>(), sent())
     }
 
+    @Test fun `back in the app, nothing goes out before the account was heard again`() {
+        stats.entered(ME, null)
+        stats.on(Screen.Home)
+        // It was switched off on the website meanwhile.
+        stats.reopened()
+        stats.on(Screen.Library)
+        stats.count(Signal.FeedbackSent)
+        assertEquals(1, sent().size)
+        assertEquals("Settings is read as the app comes back, so it isn't asked for twice", 1, asked)
+        stats.switched(false)
+        stats.switched(true)
+        assertEquals(1, sent().size)
+        assertEquals(listOf(null, true, null, false, true), switched)
+    }
+
+    @Test fun `back in the app with the switch still on, what waited goes`() {
+        stats.entered(ME, null)
+        stats.reopened()
+        stats.on(Screen.Home)
+        assertEquals(emptyList<Any>(), sent())
+        stats.switched(true)
+        assertEquals(listOf(listOf("Screen.viewed Home")), sent())
+    }
+
+    @Test fun `back in the app and nothing heard, it asks by itself after a while`() {
+        stats.entered(ME, null)
+        stats.reopened()
+        stats.on(Screen.Home)
+        now += java.time.Duration.ofMinutes(1)
+        stats.on(Screen.Library)
+        assertEquals(2, asked)
+        assertEquals(listOf(listOf("Screen.viewed Home", "Screen.viewed Library")), sent())
+    }
+
+    @Test fun `back in the app with it off, it stays off`() {
+        account = { false }
+        stats.entered(ME, null)
+        stats.reopened()
+        stats.on(Screen.Home)
+        stats.switched(true)
+        assertEquals(emptyList<Any>(), sent())
+    }
+
+    @Test fun `back in the app with nobody in, nothing changes`() {
+        stats.reopened()
+        assertEquals(emptyList<Any>(), switched)
+    }
+
+    @Test fun `the phone keeps no more of the hash than it needs`() {
+        stats.entered(ME, null)
+        stats.on(Screen.Home)
+        assertFalse(store.all.values.any { Usage.hash(ME) in it.toString() })
+    }
+
     @Test fun `when the account can't be asked it asks again, but not each time`() {
         account = { null }
         stats.entered(ME, null)

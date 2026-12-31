@@ -42,7 +42,9 @@ class CrashReports(
 ) : Follows {
     private enum class Switch { On, Off, Waiting }
 
-    @Volatile private var switch = Switch.entries.find { it.name == store.getString(SWITCH, null) } ?: Switch.On
+    // With somebody in, on is only on once their account has said so again: it can be switched off elsewhere.
+    @Volatile private var switch = (Switch.entries.find { it.name == store.getString(SWITCH, null) } ?: Switch.On)
+        .let { if (it == Switch.On && store.contains(UsageStats.WHO)) Switch.Waiting else it }
     @Volatile private var place = Screen.Other to LAYOUTS.first()
     private val told = mutableSetOf<String>()
     private var sending: Job? = null
@@ -83,7 +85,8 @@ class CrashReports(
         if (environment == null) return
         if (next != Switch.Off) return send()
         sending?.cancel()
-        scope.launch(turns) { if (switch == Switch.Off) folder.deleteRecursively() }
+        // In turn with what is being written, or that would stay.
+        scope.launch(turns) { synchronized(this@CrashReports) { if (switch == Switch.Off) folder.deleteRecursively() } }
     }
 
     /** Something the app went on from. Once for each page until the app is opened again. For any thread. */
@@ -150,6 +153,9 @@ class CrashReports(
     companion object {
         /** Where reports go. Not a secret: it can only add reports, never read them. */
         const val DSN = "https://6a52852eaf2157a8e2244a9adc2a76bf@o4512658282381312.ingest.us.sentry.io/4512694727933952"
+
+        /** What a copy's reports are called. Null for one that sends none: any that was built on a computer, unless it was [asked] to try them. */
+        fun environment(debug: Boolean, asked: String, source: String): String? = if (asked == "test") asked else "production".takeIf { !debug && source.toLongOrNull() != null }
 
         val LAYOUTS = listOf("phone", "unfolded", "tablet")
         private val VERSION = Regex("""[\w.-]{1,40}""")
