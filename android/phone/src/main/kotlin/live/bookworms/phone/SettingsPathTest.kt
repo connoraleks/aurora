@@ -39,6 +39,8 @@ class SettingsPathTest : PhoneTest() {
         phone.tap("Old library")
         phone.tap("Save")
         phone.until("the theme isn't kept") { kept("theme") == "paper" && kept("backdrop", "profile_pages") == "library" }
+        // It closes once the app has heard so too, and only then is this the page to come back to.
+        phone.doesNotSee(phone.button("Save"))
 
         // The page is where it was, with all of it.
         phone.closeInBackground()
