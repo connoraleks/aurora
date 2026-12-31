@@ -61,20 +61,33 @@ internal fun PageCover(book: SpaceBook, open: (bookId: String) -> Unit, modifier
 @Composable
 internal fun Lit(book: SpaceBook, modifier: Modifier = Modifier, shadow: Float = 1f) = BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, modifier, lit = true, shadow = shadow)
 
-/** The one book that sums them up, and why (ThemeBookView on the iPhone). */
+/** On your own page: goes where [what] is changed. */
 @Composable
-internal fun ThemeBookCard(theirs: ThemeBook, covers: Boolean, open: (bookId: String) -> Unit) {
+internal fun Change(what: String, change: () -> Unit, word: String = "Change") = CardAction(word, Modifier.semantics { contentDescription = "$word $what" }, change)
+
+/** The one book that sums them up, and why (ThemeBookView on the iPhone). You can [change] your own. */
+@Composable
+internal fun ThemeBookCard(theirs: ThemeBook, covers: Boolean, open: (bookId: String) -> Unit, change: (() -> Unit)?) {
     val book = theirs.book
     val note = theirs.note?.let { "“${WordFilter.shown(it, covers)}”" }
     val authors = book.authors.joinToString().ifEmpty { null }
-    PageCover(book, open, says = listOfNotNull("Theme book: ${listOfNotNull(book.title, authors).joinToString(" by ")}", note).joinToString(". ")) {
-        GlassPanel(Modifier.fillMaxWidth(), padding = 14.dp) {
+    val card = @Composable { modifier: Modifier ->
+        PageCover(book, open, modifier, says = listOfNotNull("Theme book: ${listOfNotNull(book.title, authors).joinToString(" by ")}", note).joinToString(". ")) {
             BesideCover(book, 48.dp) {
                 Overline("Theme book", Theme.colors.accent)
                 Text(book.title, maxLines = if (Theme.largeText) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis, style = Theme.display(18))
                 if (authors != null) Text(authors, color = Theme.colors.inkMuted, maxLines = if (Theme.largeText) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis, style = Theme.callout)
                 if (note != null) Text(note, style = Theme.callout)
             }
+        }
+    }
+    GlassPanel(Modifier.fillMaxWidth(), padding = 14.dp) {
+        if (change == null) card(Modifier.fillMaxWidth()) else if (Theme.largeText) Column {
+            card(Modifier.fillMaxWidth())
+            Change("your theme book", change)
+        } else Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            card(Modifier.weight(1f))
+            Change("your theme book", change)
         }
     }
 }
@@ -102,11 +115,12 @@ private fun BesideCover(cover: @Composable () -> Unit, words: @Composable () -> 
 @Composable
 internal fun <T> Eight(all: List<T>, name: (T) -> Any, item: @Composable (T) -> Unit) = EvenGrid(all, { if (it >= PageWide) 8 else 4 }, name, under = 14.dp, item = item)
 
-/** "Ana's Top 8", each with its place on a corner (TopEightView). */
+/** "Ana's Top 8", each with its place on a corner (TopEightView). You can [change] your own, and one with nothing in it says what it's for. */
 @Composable
-internal fun TopEight(books: List<SpaceBook>, whose: String, open: (bookId: String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-    PageTitle("$whose Top 8")
-    Eight(books.withIndex().toList(), { it.value.id }) { (i, book) ->
+internal fun TopEight(books: List<SpaceBook>, whose: String, open: (bookId: String) -> Unit, change: (() -> Unit)? = null) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    PageTitle("$whose Top 8", end = change?.let { { Change("your Top 8", it, if (books.isEmpty()) "Pick" else "Change") } })
+    if (books.isEmpty()) Said("Your eight all-time favorite books, in your order, right at the top of your page.")
+    else Eight(books.withIndex().toList(), { it.value.id }) { (i, book) ->
         PageCover(book, open, says = "Number ${i + 1}: ${book.title}") {
             Box {
                 Lit(book, Modifier.fillMaxWidth())
@@ -136,9 +150,9 @@ internal fun Answers(prompts: List<PromptAnswer>, covers: Boolean, wide: Boolean
     else Column(verticalArrangement = gap) { for (prompt in prompts) card(prompt, Modifier.fillMaxWidth()) }
 }
 
-/** One review they're proud of. Nothing of one with a spoiler shows before you ask for it (FeaturedReviewView). */
+/** One review they're proud of. Nothing of one with a spoiler shows before you ask for it (FeaturedReviewView). Theirs you can [report], and your own you can [change]. */
 @Composable
-internal fun FeaturedReviewCard(review: FeaturedReview, covers: Boolean, open: (bookId: String) -> Unit, report: (() -> Unit)?) = GlassPanel(Modifier.fillMaxWidth()) {
+internal fun FeaturedReviewCard(review: FeaturedReview, covers: Boolean, open: (bookId: String) -> Unit, report: (() -> Unit)?, change: (() -> Unit)?) = GlassPanel(Modifier.fillMaxWidth()) {
     val book = review.book
     // Another one waits again.
     var shown by rememberSaveable(book.id, review.review) { mutableStateOf(!review.spoilers) }
@@ -153,16 +167,21 @@ internal fun FeaturedReviewCard(review: FeaturedReview, covers: Boolean, open: (
         if (shown) Text(WordFilter.shown(excerpt.text, covers))
         Column {
             if (!shown) CardAction("Contains spoilers. Show review") { shown = true } else if (excerpt.cut) CardAction("Read the full review") { open(book.id) }
+            if (change != null) Change("featured review", change)
             if (report != null) TextButton("Report review", report, style = Theme.footnote)
         }
     }
 }
 
-/** One of their shelves, the covers of its first books out. [all] opens the whole of it (FeaturedShelfView). [yours]: it's on your own page. */
+/** One of their shelves, the covers of its first books out. [all] opens the whole of it (FeaturedShelfView). You can [change] which of your own it is. */
 @Composable
-internal fun FeaturedShelfPart(shelf: FeaturedShelf, yours: Boolean, covers: Boolean, open: (bookId: String) -> Unit, all: (() -> Unit)?) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-    PageTitle(WordFilter.shown(shelf.name, covers), end = all?.takeIf { shelf.count > 0 }?.let { { CardAction("See all ${Words.formatCount(shelf.count)}", onClick = it) } })
+internal fun FeaturedShelfPart(shelf: FeaturedShelf, covers: Boolean, open: (bookId: String) -> Unit, all: (() -> Unit)?, change: (() -> Unit)?) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val opens = all?.takeIf { shelf.count > 0 }
+    PageTitle(WordFilter.shown(shelf.name, covers), end = if (opens == null && change == null) null else ({
+        if (opens != null) CardAction("See all ${Words.formatCount(shelf.count)}", onClick = opens)
+        if (change != null) Change("featured shelf", change)
+    }))
     shelf.description?.let { Hint(WordFilter.shown(it, covers)) }
-    if (shelf.books.isEmpty()) Said(if (yours) "This shelf is empty. Add books to it in your Library." else "Nothing on this shelf yet.")
+    if (shelf.books.isEmpty()) Said(if (change != null) "This shelf is empty. Add books to it in your Library." else "Nothing on this shelf yet.")
     else EvenGrid(shelf.books, { if (it >= 520.dp) 6 else 4 }, { it.id }, under = 14.dp, most = 140.dp) { PageCover(it, open) }
 }

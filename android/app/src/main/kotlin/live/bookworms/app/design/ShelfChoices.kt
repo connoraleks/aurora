@@ -63,7 +63,7 @@ private val Inside = 6.dp
 
 /** What there is to choose of one thing, under its [name], and what there is to say [about] it. */
 @Composable
-fun Part(name: String, about: String? = null, choices: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+fun Part(name: String, about: String? = null, modifier: Modifier = Modifier, choices: @Composable () -> Unit) = Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(name, Modifier.semantics { heading() }, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.Medium))
     choices()
     if (about != null) Hint(about)

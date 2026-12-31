@@ -61,6 +61,7 @@ import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
+import live.bookworms.rules.ThemeBook
 import live.bookworms.rules.UpcomingGoal
 import live.bookworms.rules.WrapMonth
 
@@ -229,6 +230,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
             if ("theme_book_id" in row) {
                 themeBook = to.book
                 themeNote = row["theme_note"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                yourSpace = yourSpace.copy(themeBook = themeBook?.let { ThemeBook(SpaceBook(it.id, it.title, emptyList(), it.coverUrl), themeNote.ifEmpty { null }) })
             }
         }
     }

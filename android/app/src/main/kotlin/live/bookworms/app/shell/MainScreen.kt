@@ -315,7 +315,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     }
     val timed by timer.now.collectAsStateWithLifecycle()
     var stopped by rememberSaveable { mutableStateOf<Stopped?>(null) }
-    var dressing by rememberSaveable { mutableStateOf(false) }
+    // Your theme's sheet is open: at its top, or at its book.
+    var dressing by rememberSaveable { mutableStateOf<Dressing?>(null) }
     var stepping by rememberSaveable { mutableStateOf<PageStep?>(null) }
     /** An issue that was found by its number. */
     var comic by rememberSaveable(stateSaver = IssueSaver) { mutableStateOf(null) }
@@ -363,7 +364,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(BookSeriesKey(it.name, it.author)) }, comic = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
                             when (it) {
                                 SearchPlace.Settings -> places.open(SettingsKey)
-                                SearchPlace.Theme -> dressing = true
+                                SearchPlace.Theme -> dressing = Dressing.Top
                                 SearchPlace.Discover -> places.discover()
                                 SearchPlace.Awards -> places.open(AwardsKey)
                                 SearchPlace.Import -> places.open(ImportKey)
@@ -378,7 +379,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     Tab.You -> YouPage(you, account.email) { own ->
                         val model = viewModel(key = "person $own") { PersonModel(backend, friends, copies, account.userId, own) }
                         // What's read off your books is asked for once the database has a change to them.
-                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges, your.saved.drop(1)).conflate().collect { model.load() } }
+                        LaunchedEffect(model) { merge(shelf.savedChanges, mine.savedChanges, your.saved.drop(1), dress.saved.drop(1), looks.wholes.drop(1)).conflate().collect { model.load() } }
                         PersonPage(
                             model, friends, photos, viewModel(key = "quotes $own") { QuotesOnPage(backend, shelf, actions.notes) }, studio,
                             personDoors { stack, among, layout -> places.open(if (stack == null) TheirStackKey(own, null, among, layout) else stackOf(stack, among)) },
@@ -386,7 +387,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             OwnPage(
                                 worn = themes.shown.collectAsStateWithLifecycle().value.theme != null, places.toTop, again = { you.load().join() },
                                 privacy = { places.open(PrivacyKey) }, goals = { places.open(GoalsKey) }, stats = { places.open(StatsKey) },
-                                change = { if (it == null) places.open(CustomizeKey) else stepping = it },
+                                themeBook = { dressing = Dressing.Book }, change = { if (it == null) places.open(CustomizeKey) else stepping = it },
                             ),
                             back = null,
                         )
@@ -404,7 +405,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is DiscoverKey -> DiscoverPage(viewModel { DiscoverModel(backend, suggestions, opened.genre) }, suggested, { places.back() }, votes = vote) { places.open(PickVoteKey) }
                     ImportKey -> ImportPage(importing) { places.back() }
                     StatsKey -> StatsPage(shelf, fixes, viewModel { StatsExtras(backend) }, StatsDoors({ places.open(HistoryKey(it)) }, { places.open(BookKey(it)) }, { places.open(NumbersKey()) }, { places.open(GoalsKey) }), studio, viewModel { MonthWrapModel(backend) }) { places.back() }
-                    SettingsKey, PrivacyKey -> SettingsPage(settings, profile, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get) { dressing = true }, update, atPrivacy = opened == PrivacyKey) { places.back() }
+                    SettingsKey, PrivacyKey -> SettingsPage(settings, profile, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get) { dressing = Dressing.Top }, update, atPrivacy = opened == PrivacyKey) { places.back() }
                     CustomizeKey -> CustomizePage(parts, { stepping = it }) { places.back() }
                     NewsKey -> WhatsNewPage(news, places::newsDoor) { places.back() }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
@@ -455,7 +456,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     }
     comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
     stepping?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { PageSteps(it, parts) { stepping = null } } }
-    if (dressing) CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ThemeSheet(dress, shelf, looks, actions.notes) { dressing = false } }
+    dressing?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ThemeSheet(dress, shelf, looks, actions.notes, atBook = it == Dressing.Book) { dressing = null } } }
     stopped?.let { (id, minutes) ->
         CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StoppedLog(id, minutes, shelf, actions, backend::chapters) { stopped = null } }
     }
@@ -467,6 +468,9 @@ private fun stackOf(stack: StackRef, among: BookKind?): OpenedPage = when (stack
     is StackRef.Own -> StackKey(stack.id)
     is StackRef.OfSeries -> SeriesStackKey(stack.key, among)
 }
+
+/** Where Theme and colors opens. */
+private enum class Dressing { Top, Book }
 
 /** The timer was stopped, and its [minutes] wait to be logged. */
 private data class Stopped(val shelfId: String, val minutes: Int?) : Serializable

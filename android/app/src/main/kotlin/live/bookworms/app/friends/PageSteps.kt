@@ -31,7 +31,7 @@ import live.bookworms.rules.Screen
 @Composable
 internal fun PageSteps(step: PageStep, parts: PageParts, close: () -> Unit) = when (step) {
     PageStep.Status -> StatusStep(parts, close)
-    PageStep.Theme -> ThemeSheet(parts.dress, parts.shelf, parts.looks, parts.notes, close)
+    PageStep.Theme -> ThemeSheet(parts.dress, parts.shelf, parts.looks, parts.notes, close = close)
     PageStep.Look -> BookcaseLook(parts.looks, parts.notes, close)
     PageStep.Questions -> QuestionsStep(parts, close)
     PageStep.Arrange -> ArrangeStep(parts, close)

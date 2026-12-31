@@ -34,6 +34,11 @@ class ThemeModel(private val backend: ThemeBackend, private val themes: AppTheme
     /** What the app wears now. */
     val shown: StateFlow<Shown> = themes.shown
 
+    private val saves = MutableStateFlow(0)
+
+    /** How often your page's part of it was saved: whoever shows your page asks for it again. */
+    val saved: StateFlow<Int> = saves.asStateFlow()
+
     private val turn = Mutex()
 
     /** An answer got lost, and what your account has couldn't be asked since. */
@@ -71,6 +76,7 @@ class ThemeModel(private val backend: ThemeBackend, private val themes: AppTheme
             sent(had.changes(next).keys, { backend.saveTheme(had, next) }) { it.changes(next).keys }?.let { return@withLock Outcome.Failed(words(it)) }
             val page = next.copy(look = had.look)
             wear(mine, page)
+            if (had.changes(next).isNotEmpty()) saves.value++
             val look = next.look
             if (had.look != null && look != null) {
                 sent(had.look.changes(look).keys, { backend.saveLook(had.look, look) }) { it.look?.changes(look)?.keys }?.let {

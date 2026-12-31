@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
@@ -120,10 +122,10 @@ private enum class Over { Bookcase, Backdrop, Accent, Card, Book }
 /**
  * How Book Worms looks, all in one place: Night or Paper, the theme on your page and across the
  * app, the glow, and the book that leads it (the Theme step on the iPhone). The sheet shows Night
- * or Paper as you pick it. The app wears nothing of it before it's saved.
+ * or Paper as you pick it. The app wears nothing of it before it's saved. [atBook]: it opens where the theme book is picked.
  */
 @Composable
-internal fun ThemeSheet(model: ThemeModel, shelf: ShelfModel, looks: ShelfLooks, notes: Notes, close: () -> Unit) {
+internal fun ThemeSheet(model: ThemeModel, shelf: ShelfModel, looks: ShelfLooks, notes: Notes, atBook: Boolean = false, close: () -> Unit) {
     CountSheet(Screen.CustomizePage)
     val account by model.account.collectAsStateWithLifecycle()
     val shown by model.shown.collectAsStateWithLifecycle()
@@ -174,7 +176,14 @@ internal fun ThemeSheet(model: ThemeModel, shelf: ShelfModel, looks: ShelfLooks,
             } else {
                 val still = !saving.busy
                 Parts(now, now.now.look ?: shown.look, looks.look.collectAsStateWithLifecycle().value, (saving.answer as? Outcome.Failed)?.words, still, ::change) { over = it }
-                ThemeBook(now.now.book, note, still, { change(now.copy(now = now.now.copy(book = null))) }) { over = Over.Book }
+                val place = remember { BringIntoViewRequester() }
+                // Once: after that you may have scrolled away.
+                var there by rememberSaveable { mutableStateOf(!atBook) }
+                LaunchedEffect(Unit) {
+                    if (!there) place.bringIntoView()
+                    there = true
+                }
+                ThemeBook(now.now.book, note, still, { change(now.copy(now = now.now.copy(book = null))) }, Modifier.bringIntoViewRequester(place)) { over = Over.Book }
             }
         }
         if (now != null) {
@@ -284,7 +293,7 @@ private const val MOST = 150f
 private const val STEPS = 14
 
 @Composable
-private fun ThemeBook(book: GlowBook?, note: TextFieldState, still: Boolean, remove: () -> Unit, pick: () -> Unit) = Part("Theme book", ThemeChoices.BOOK_HINT) {
+private fun ThemeBook(book: GlowBook?, note: TextFieldState, still: Boolean, remove: () -> Unit, modifier: Modifier, pick: () -> Unit) = Part("Theme book", ThemeChoices.BOOK_HINT, modifier) {
     if (book == null) {
         SmallPill("Pick from your library", pick, enabled = still)
     } else {

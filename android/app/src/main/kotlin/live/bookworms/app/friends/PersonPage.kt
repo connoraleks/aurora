@@ -16,6 +16,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -79,9 +81,9 @@ class PersonDoors(
 
 /**
  * What your own page has besides: where it leads, and [again], which asks who you are. [worn]: the app wears its theme already.
- * It goes to its top when [toTop] goes up. [change] opens a step of Customize your page over it, or with none the list of them.
+ * It goes to its top when [toTop] goes up. [change] opens a step of Customize your page over it, or with none the list of them, and [themeBook] your theme at its book.
  */
-class OwnPage(val worn: Boolean, val toTop: Int, val again: suspend () -> Unit, val privacy: () -> Unit, val goals: () -> Unit, val stats: () -> Unit, val change: (PageStep?) -> Unit)
+class OwnPage(val worn: Boolean, val toTop: Int, val again: suspend () -> Unit, val privacy: () -> Unit, val goals: () -> Unit, val stats: () -> Unit, val themeBook: () -> Unit, val change: (PageStep?) -> Unit)
 
 /** What lies over the page. */
 private enum class Asking { Unfriend, Block, Report, Match, Portrait, OthersSee }
@@ -165,7 +167,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                                 BigNumber.Opens.Year -> doors.finished(reader, "${reading?.year}")
                                 BigNumber.Opens.Reading -> doors.stack(null, null, Layout.List)
                             }
-                        }) { NextSteps(who, stands, busy, steps) }
+                        }) { if (mine != null) Customize { mine.change(null) } else NextSteps(who, stands, busy, steps) }
                     }
                     all(before)
                     if (panels.bookcase) {
@@ -218,6 +220,9 @@ private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {
 }
 
 private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit)
+
+@Composable
+private fun Customize(open: () -> Unit) = PillButton("Customize", open, Modifier.fillMaxWidth().semantics { contentDescription = "Customize your page" }, PillKind.Secondary, icon = { ButtonIcon(R.drawable.palette, PillKind.Secondary) })
 
 /** Nothing for a friend who keeps their library to themselves, and for somebody who takes no requests. */
 @Composable
