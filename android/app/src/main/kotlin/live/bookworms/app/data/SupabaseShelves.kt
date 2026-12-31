@@ -18,28 +18,12 @@ internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend 
     private val client = door.client
 
     @Serializable
-    private data class Row(val id: String, val name: String, val description: String? = null, val books: List<On> = emptyList(), val visibility: String = "library") {
-        @Serializable
-        data class On(@SerialName("user_book_id") val shelfId: String, @SerialName("added_at") val addedAt: String, val position: Int = 0)
-
-        /** One you never placed stands before those you did, the last added first. */
-        fun shelf() = MyShelf(id, name, description, books.sortedWith(compareBy<On> { it.position }.thenByDescending { it.addedAt }).map { it.shelfId }, visibility)
-    }
-
-    @Serializable
     private data class Id(val id: String)
 
     @Serializable
     private data class Copy(@SerialName("user_book_id") val shelfId: String)
 
-    override suspend fun shelves(): List<MyShelf> = door.signedIn { me ->
-        val answer = client.from("collections").select(Columns.raw("${Reads.COLLECTION_COLUMNS}, visibility")) {
-            filter { eq("user_id", me) }
-            order("position", Order.ASCENDING)
-            order("created_at", Order.ASCENDING)
-        }
-        door.readable<Row>(door.rows(answer.data)).map { it.shelf() }
-    }
+    override suspend fun shelves(): List<MyShelf> = door.signedIn { me -> door.shelvesOf(me) }
 
     override suspend fun addShelf(name: String): String = door.signedIn {
         val answer = client.from("collections").insert(buildJsonObject { put("name", name) }) { select(Columns.raw("id")) }
@@ -114,4 +98,23 @@ internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend 
         /** Ids go in the question's address, which has room for so many. */
         const val IN_AN_ADDRESS = 200
     }
+}
+
+@Serializable
+private data class ShelfWithBooks(val id: String, val name: String, val description: String? = null, val books: List<On> = emptyList(), val visibility: String = "library") {
+    @Serializable
+    data class On(@SerialName("user_book_id") val shelfId: String, @SerialName("added_at") val addedAt: String, val position: Int = 0)
+
+    /** One you never placed stands before those you did, the last added first. */
+    fun shelf() = MyShelf(id, name, description, books.sortedWith(compareBy<On> { it.position }.thenByDescending { it.addedAt }).map { it.shelfId }, visibility)
+}
+
+/** The shelves you made, in your order, or those of somebody else that they let you see. */
+internal suspend fun SupabaseDoor.shelvesOf(userId: String): List<MyShelf> {
+    val answer = client.from("collections").select(Columns.raw("${Reads.COLLECTION_COLUMNS}, visibility")) {
+        filter { eq("user_id", userId) }
+        order("position", Order.ASCENDING)
+        order("created_at", Order.ASCENDING)
+    }
+    return readable<ShelfWithBooks>(rows(answer.data)).map { it.shelf() }
 }

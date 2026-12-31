@@ -59,6 +59,7 @@ class SupabasePicturesTest {
             Moment.Year(2026) to """{"kind":"year","year":2026,"shape":"square","theme":"night"}""",
             Moment.YearColor(2026) to """{"kind":"year_color","year":2026,"tz":"America/New_York","shape":"square","theme":"night"}""",
             Moment.Reading(ReadingPicture.TopShelf) to """{"kind":"top_shelf","tz":"America/New_York","shape":"square","theme":"night"}""",
+            Moment.Match("u2", named = true) to """{"kind":"reading_match","friendId":"u2","named":true,"shape":"square","theme":"night"}""",
             Moment.Month("2026-11", "November 2026", listOf("books", "best_day"), covers = false) to
                 """{"kind":"month","month":"2026-11","tz":"America/New_York","show":["books","best_day"],"covers":false,"shape":"square","theme":"night"}""",
         )

@@ -1,9 +1,14 @@
 package live.bookworms.app.data
 
+import java.time.ZoneId
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.Person
+import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.SuggestionReason
 
 /** Your friends, those who asked you, and those you asked, the newest first. Nobody a block hides. */
@@ -38,6 +43,48 @@ data class Someone(
     val clubs: List<String> = emptyList(),
 )
 
+/** What somebody lets you see of their reading: their books, the last changed first, their own shelves in their order, and their stacks' names by their ids. */
+@Serializable
+data class TheirReading(
+    val books: List<ShelfRow> = emptyList(),
+    val shelves: List<MyShelf> = emptyList(),
+    val stacks: Map<String, String> = emptyMap(),
+    val bookcase: TheirBookcase = TheirBookcase(),
+    val summary: ReaderSummary? = null,
+    /** This year's. */
+    val goal: TheirGoal? = null,
+)
+
+/** How somebody's bookcase stands and is built, as the database sends it. */
+@Serializable
+data class TheirBookcase(
+    val arrange: String? = null,
+    @SerialName("stack_series") val stackSeries: Boolean? = null,
+    @SerialName("show_dates") val showDates: Boolean? = null,
+    val pinned: List<String>? = null,
+    val shelf: String? = null,
+    val back: String? = null,
+    val edge: String? = null,
+    val keepsakes: JsonElement? = null,
+    @SerialName("keepsake_spots") val spots: JsonElement? = null,
+) {
+    val arranged: ProfileBookcase by lazy { ProfileBookcase.of(arrange, stackSeries, showDates, pinned) }
+    val look: ShelfLook by lazy { ShelfLook.of(shelf, back, edge, keepsakes, spots) }
+}
+
+@Serializable
+data class ReaderSummary(
+    @SerialName("books_this_year") val thisYear: Int,
+    @SerialName("books_all_time") val allTime: Int,
+    /** In days. */
+    val streak: Int,
+    @SerialName("days_this_week") val daysThisWeek: Int,
+)
+
+/** A year's goal of theirs, and how much of it is done. */
+@Serializable
+data class TheirGoal(val unit: String, val target: Int, val done: Int)
+
 /** Other readers. Whom you see, and what of them, the database decides each time. */
 interface PeopleBackend {
     suspend fun friendships(): Friendships
@@ -60,6 +107,9 @@ interface PeopleBackend {
 
     /** Null when there's nobody by that name, or nobody you may see. */
     suspend fun someone(username: String): Someone?
+
+    /** All of what somebody lets you see of their reading, or it fails: a part that's missing would say something false. Days are those of the [zone]. */
+    suspend fun reading(userId: String, year: Int, zone: ZoneId): TheirReading
 
     /** Asks, or accepts if they asked already. True when it was asked. */
     suspend fun addFriend(userId: String): Boolean

@@ -41,10 +41,14 @@ internal class SupabasePictures(private val door: SupabaseDoor, private val webs
                 putJsonArray("show") { moment.show.forEach { add(it) } }
                 put("covers", moment.covers)
             }
+            is Moment.Match -> {
+                put("friendId", moment.friendId)
+                put("named", moment.named)
+            }
             is Moment.Streak, is Moment.Reading, is Moment.Quote -> Unit
         }
         // The others go by dates that are already days.
-        if (moment !is Moment.Finished && moment !is Moment.Year) put("tz", zone.id)
+        if (moment !is Moment.Finished && moment !is Moment.Year && moment !is Moment.Match) put("tz", zone.id)
     }
 
     @Serializable

@@ -17,15 +17,9 @@ internal class SupabaseStacks(private val door: SupabaseDoor, private val websit
     private val client = door.client
 
     @Serializable
-    private data class Named(val id: String, val name: String)
-
-    @Serializable
     private data class Names(val names: Map<String, String>)
 
-    override suspend fun stackNames(): Map<String, String> = door.signedIn { me ->
-        val answer = client.from("book_stacks").select(Columns.raw("id, name")) { filter { eq("user_id", me) } }
-        door.readable<Named>(door.rows(answer.data)).associate { it.id to it.name }
-    }
+    override suspend fun stackNames(): Map<String, String> = door.signedIn { me -> door.stackNamesOf(me) }
 
     override suspend fun automaticStackNames(): Map<String, String> = door.asked { door.json.decodeFromJsonElement<Names>(website.get("stacks", within = 15.seconds)).names }
 
@@ -71,4 +65,13 @@ internal class SupabaseStacks(private val door: SupabaseDoor, private val websit
         /** Ids go in the question's address, which has room for so many. */
         const val IN_AN_ADDRESS = 200
     }
+}
+
+@Serializable
+private data class StackName(val id: String, val name: String)
+
+/** Your stacks' names by their ids, or somebody else's if they let you see them. */
+internal suspend fun SupabaseDoor.stackNamesOf(userId: String): Map<String, String> {
+    val answer = client.from("book_stacks").select(Columns.raw("id, name")) { filter { eq("user_id", userId) } }
+    return readable<StackName>(rows(answer.data)).associate { it.id to it.name }
 }

@@ -2,15 +2,18 @@ package live.bookworms.app.data
 
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -162,6 +165,29 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
         }
     }
 
+    override suspend fun reading(userId: String, year: Int, zone: ZoneId): TheirReading = door.signedIn {
+        val who = "p_user" to JsonPrimitive(userId)
+        val tz = "p_tz" to JsonPrimitive(zone.id)
+        coroutineScope {
+            val books = async {
+                client.postgrest.rpc("profile_shelf", JsonObject(mapOf(who))) {
+                    select(Columns.raw("$THEIR_COPY, book:shown_book!inner($THEIR_BOOK)"))
+                    order("updated_at", Order.DESCENDING)
+                    limit(MOST_BOOKS)
+                }.data
+            }
+            val shelves = async { door.shelvesOf(userId) }
+            val stacks = async { door.stackNamesOf(userId) }
+            val bookcase = async { door.call("profile_bookcase", who) }
+            val summary = async { door.call("reader_summary", who, tz) }
+            val goal = async { door.call("reader_goal", who, "p_year" to JsonPrimitive(year), tz) }
+            TheirReading(
+                door.readable(door.rows(books.await())), shelves.await(), stacks.await(),
+                door.readable<TheirBookcase>(door.rows(bookcase.await())).firstOrNull() ?: TheirBookcase(), door.readable<ReaderSummary>(door.rows(summary.await())).firstOrNull(), door.readable<TheirGoal>(door.rows(goal.await())).firstOrNull(),
+            )
+        }
+    }
+
     override suspend fun addFriend(userId: String): Boolean = door.signedIn { me ->
         if (acceptedFrom(userId, me)) return@signedIn false
         try {
@@ -223,6 +249,11 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
 
     private companion object {
         const val TAKEN = "23505"
+        const val THEIR_COPY = "id, status, progress_percent, rating, finished_on, updated_at, own_series_name, own_series_position, total_pages, own_genre, stack_id, stack_position"
+        const val THEIR_BOOK = "id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind, subjects, page_count"
+
+        /** The iPhone app's. */
+        const val MOST_BOOKS = 2_000L
 
         /** The iPhone app's: a reader logs often, and each friend's last place has to be among them. */
         const val LOGS = 300L

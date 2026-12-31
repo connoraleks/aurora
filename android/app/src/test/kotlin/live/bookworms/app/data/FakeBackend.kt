@@ -359,13 +359,13 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         fix(day, FixState.Missed)
     }
 
-    override suspend fun numbers(scope: String?, zone: ZoneId): ReaderNumbers {
-        ask("numbers ${scope ?: "latest"}")
+    override suspend fun numbers(scope: String?, zone: ZoneId, reader: String?): ReaderNumbers {
+        ask("numbers ${scope ?: "latest"}" + reader?.let { " of $it" }.orEmpty())
         return numbers[scope] ?: numbers.getValue(null)
     }
 
-    override suspend fun numbersTeaser(zone: ZoneId): NumbersTeaser? {
-        ask("numbersTeaser")
+    override suspend fun numbersTeaser(zone: ZoneId, reader: String?): NumbersTeaser? {
+        ask("numbersTeaser" + reader?.let { " of $it" }.orEmpty())
         return teaser
     }
 
@@ -1245,6 +1245,14 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun someone(username: String): Someone? {
         ask("someone $username")
         return people.find { it.person.username == username && it.person.id !in blockedIds }
+    }
+
+    /** What they let you see, by their id. Nobody asks for somebody's who lets you see nothing. */
+    var readings = mapOf<String, TheirReading>()
+
+    override suspend fun reading(userId: String, year: Int, zone: ZoneId): TheirReading {
+        ask("reading $userId")
+        return readings[userId] ?: TheirReading()
     }
 
     override suspend fun addFriend(userId: String): Boolean {

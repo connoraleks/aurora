@@ -1,14 +1,25 @@
 package live.bookworms.app.data
 
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.auth.TestKeys
 import live.bookworms.rules.FriendBook
+import live.bookworms.rules.GroupBy
+import live.bookworms.rules.Keepsake
 import live.bookworms.rules.Person
+import live.bookworms.rules.ProfileBookcase
+import live.bookworms.rules.ShelfBack
+import live.bookworms.rules.ShelfEdge
+import live.bookworms.rules.ShelfLook
+import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SuggestionReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -154,6 +165,66 @@ class SupabasePeopleTest {
         assertEquals(Someone(person("ana"), "Mostly sea stories.", seesShelf = false, takesRequests = true, clubs = listOf("Tidewater")), backend.someone("Ana_Reads"))
         assertEquals("eq.ana_reads", one("/rest/v1/profiles").param("username"))
         assertEquals(json("""{"p_user":"ana"}"""), json(one("rpc/profile_access").body))
+    }
+
+    private val profile = mapOf(
+        "rpc/profile_shelf" to """[
+            {"id":"s1","status":"reading","progress_percent":41.5,"rating":null,"finished_on":null,"updated_at":"2026-12-30T10:00:00+00:00","own_series_name":null,"own_series_position":null,"total_pages":310,"own_genre":"fantasy","stack_id":"k1","stack_position":2,"book":{"id":"b1","title":"Emma","authors":["Jane Austen"],"cover_url":"https://covers.example/e.jpg","subtitle":null,"series_name":null,"series_position":null,"series_count":null,"comic_kind":null,"subjects":["Classics"],"page_count":400}},
+            {"id":"s2","status":"someday","progress_percent":0,"updated_at":"2026-12-29T10:00:00+00:00","book":{"id":"b2","title":"Circe"}},
+            {"id":"s3","status":"finished","updated_at":"2026-12-28T10:00:00+00:00","book":null}]""",
+        "rpc/profile_bookcase" to """[{"arrange":"author","stack_series":true,"show_dates":false,"pinned":["author-jane austen"],"shelf":"walnut","keepsakes":["cat"],"keepsake_spots":{"cat":{"section":"reading"}},"back":"wood","edge":"thin"}]""",
+        "/rest/v1/collections" to """[{"id":"c1","name":"Beach","description":null,"visibility":"library","books":[{"user_book_id":"s1","added_at":"2026-12-01T10:00:00+00:00","position":0}]}]""",
+        "/rest/v1/book_stacks" to """[{"id":"k1","name":"Austen"}]""",
+        "rpc/reader_summary" to """[{"books_this_year":12,"books_all_time":57,"streak":4,"days_this_week":3}]""",
+        "rpc/reader_goal" to """[{"unit":"books","target":30,"done":12}]""",
+    )
+
+    @Test fun `what somebody lets you see of their reading`() = runBlocking {
+        val backend = signedIn()
+        profile.forEach { (path, answer) -> service.answer(path, answer) }
+        val theirs = backend.reading("ana", 2026, ZoneId.of("America/New_York"))
+        // A status from a later version is left to the shelves, which leave it out. A row without its book is one you may not see.
+        assertEquals(listOf("s1", "s2"), theirs.books.map { it.id })
+        assertEquals(ShelfRow.Book("b1", "Emma", listOf("Jane Austen"), "https://covers.example/e.jpg", pageCount = 400, subjects = listOf("Classics")), theirs.books.first().book)
+        assertEquals(listOf(41.5, "fantasy", "k1", 2), theirs.books.first().run { listOf(percent, ownGenre, stackId, stackPlace) })
+        assertEquals(listOf(MyShelf("c1", "Beach", books = listOf("s1"))), theirs.shelves)
+        assertEquals(mapOf("k1" to "Austen"), theirs.stacks)
+        assertEquals(ProfileBookcase(GroupBy.Author, stackSeries = true, showDates = false, pinned = listOf("author-jane austen")), theirs.bookcase.arranged)
+        assertEquals(listOf(ShelfStyle.Walnut, ShelfBack.Wood, ShelfEdge.Thin), theirs.bookcase.look.run { listOf(style, back, edge) })
+        assertEquals(listOf(Keepsake.Cat), theirs.bookcase.look.keepsakes)
+        assertEquals(ReaderSummary(12, 57, 4, 3), theirs.summary)
+        assertEquals(TheirGoal("books", 30, 12), theirs.goal)
+
+        val shelf = one("rpc/profile_shelf")
+        assertEquals("ana", (json(shelf.body) as JsonObject)["p_user"]?.jsonPrimitive?.content)
+        assertEquals(
+            "id,status,progress_percent,rating,finished_on,updated_at,own_series_name,own_series_position,total_pages,own_genre,stack_id,stack_position,book:shown_book!inner(id,title,authors,cover_url,subtitle,series_name,series_position,series_count,comic_kind,subjects,page_count)",
+            shelf.param("select")?.replace(" ", ""),
+        )
+        assertEquals(listOf("2000", "updated_at.desc"), listOf(shelf.param("limit"), shelf.param("order")?.substringBefore(".nulls")))
+        assertEquals(listOf("eq.ana", "eq.ana"), listOf("/rest/v1/collections", "/rest/v1/book_stacks").map { one(it).param("user_id") })
+        assertEquals(json("""{"p_user":"ana","p_tz":"America/New_York"}"""), json(one("rpc/reader_summary").body))
+        assertEquals(json("""{"p_user":"ana","p_year":2026,"p_tz":"America/New_York"}"""), json(one("rpc/reader_goal").body))
+        assertEquals(json("""{"p_user":"ana"}"""), json(one("rpc/profile_bookcase").body))
+        // It can be kept on the phone as it is.
+        assertEquals(theirs, Json.decodeFromString<TheirReading>(Json.encodeToString(theirs)))
+    }
+
+    @Test fun `somebody with nothing set, and nothing read`() = runBlocking {
+        val backend = signedIn()
+        profile.keys.forEach { service.answer(it, "[]") }
+        assertEquals(TheirReading(), backend.reading("ana", 2026, ZoneId.of("UTC")))
+        assertEquals(ProfileBookcase(), TheirReading().bookcase.arranged)
+        assertEquals(ShelfLook(), TheirReading().bookcase.look)
+    }
+
+    @Test fun `a part that can't be asked fails it all, so nobody's page says less than there is`() = runBlocking {
+        val backend = signedIn()
+        for (part in profile.keys) {
+            profile.forEach { (path, answer) -> service.answer(path, answer) }
+            service.answer(part, """{"message":"no"}""", 500)
+            assertEquals(part, 500, failure { backend.reading("ana", 2026, ZoneId.of("UTC")) }.status)
+        }
     }
 
     @Test fun `nobody by that name`() = runBlocking {

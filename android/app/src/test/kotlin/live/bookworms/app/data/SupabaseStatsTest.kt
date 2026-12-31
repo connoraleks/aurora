@@ -174,6 +174,16 @@ class SupabaseStatsTest {
         assertNull(backend.numbersTeaser(zone))
     }
 
+    @Test fun `somebody else's numbers, when they let you see them`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/api/v1/numbers", "${answers("numbers-answer")[1]}")
+        backend.numbers("all", zone, "ana")
+        assertEquals(listOf("ana", "all"), one("/api/v1/numbers").run { listOf(param("reader"), param("scope")) })
+        service.answer("/api/v1/numbers", """{"error":"not_found"}""", 404)
+        assertEquals(404, failure { backend.numbersTeaser(zone, "leo") }.status)
+        assertEquals("leo", service.asked("/api/v1/numbers").last().param("reader"))
+    }
+
     @Test fun `your pages an hour, for all your books and for one`() = runBlocking {
         val backend = signedIn()
         service.answer("rpc/my_reading_speeds", """[{"book_id":"b1","title":"Piranesi","cover_url":"https://c/1.jpg","listening":true,"pages":120.5,"seconds":7200,"speed":1.25,"estimated":false,"last_at":"2026-12-28T20:00:00+00:00"},

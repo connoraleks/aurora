@@ -35,6 +35,13 @@ class SharePicturesTest {
         assertEquals(Said("Share as picture", "The picture shows the book, your rating and how long it took. It doesn't name you.", "Emma, finished, on a picture"), Moment.Finished("e", "Emma").said())
     }
 
+    @Serializable
+    data class MatchWords(val label: String, val note: String, val alt: String, val names: String)
+
+    @Test fun `a reading match says whether it names you both`() = replay<Boolean, MatchWords>("match-words") { named ->
+        Moment.Match("ana", named).run { MatchWords(label, note, alt, Moment.Match.NAMES) }
+    }
+
     @Test fun `only the bookmark is cut out`() {
         assertTrue(Moment.Reading(ReadingPicture.Bookmark).cutOut)
         assertEquals(listOf(false, false, false), listOf(Moment.Reading(ReadingPicture.Stack), Moment.Streak(2), Moment.Finished("e", "Emma")).map { it.cutOut })
@@ -53,6 +60,7 @@ class SharePicturesTest {
             "year" -> Moment.Year(said.toInt())
             "year_color" -> Moment.YearColor(said.toInt())
             "month" -> Moment.Month("2026-11", said, emptyList(), false)
+            "reading_match" -> Moment.Match("ana", false)
             else -> Moment.Reading(ReadingPicture.entries.first { it.key == kind.jsonPrimitive.content })
         }.fileName
     }
