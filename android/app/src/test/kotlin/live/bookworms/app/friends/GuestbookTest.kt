@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -201,6 +202,19 @@ class GuestbookTest : OnPeople() {
         dialog("Remove").performClick()
         until { service.guestbooks.getValue(ME).map { it.id } == listOf("n1") }
         goes("Hi!")
+        signed(note("n1", "Hello!", "leo"), note("n3", "Hey!", "ana"), on = ME)
+        runBlocking { model.load() }
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("removeNote")) hold.await() }
+        tap("More for Leo Park's note")
+        pick("Remove")
+        dialog("Remove").performClick()
+        until { said("removeNote n1").isNotEmpty() }
+        tap("More for Ana Reyes' note")
+        page.onNode(hasClickAction() and hasText("Remove")).assertIsNotEnabled()
+        hold.complete(Unit)
+        goes("Hello!")
+        page.onNode(hasClickAction() and hasText("Remove")).assertIsEnabled()
         page.everyTargetIsBigEnough()
     }
 

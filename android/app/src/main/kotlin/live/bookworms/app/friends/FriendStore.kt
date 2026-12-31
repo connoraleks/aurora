@@ -283,6 +283,9 @@ class FriendStore(
         work()
     }
 
+    /** What was begun on somebody's page goes on when that page goes away, as what's done here does. */
+    internal suspend fun outlasting(work: suspend () -> Outcome): Outcome = viewModelScope.outlasting(notes, work)
+
     private fun busyOrDone(person: Person): Outcome = if (taps.any { it.person.id == person.id }) Outcome.Busy else Outcome.Saved
 
     /** [done]: whether it's so already, by what the database says after an answer got lost. */

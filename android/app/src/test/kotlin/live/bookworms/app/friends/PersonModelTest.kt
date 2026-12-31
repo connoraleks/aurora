@@ -1,5 +1,6 @@
 package live.bookworms.app.friends
 
+import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -7,6 +8,8 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.yield
@@ -54,7 +57,8 @@ class PersonModelTest {
 
     private val service = FakeBackend().withPeople().apply { anaShows() }
     private val copies by lazy { copiesIn(File(folder.root, "copies")) }
-    private val store by lazy { main.kept(FriendStore(service, copies, ME, Notes()) { NOON }) }
+    private val notes = Notes()
+    private val store by lazy { main.kept(FriendStore(service, copies, ME, notes) { NOON }) }
 
     private fun model(aside: CoroutineContext = EmptyCoroutineContext) = main.kept(PersonModel(service, store, copies, ME, "ana_reads", { ZoneOffset.UTC }, aside) { NOON })
     private fun kept() = runBlocking { copies.read(ME, FriendStore.pageOf("ana_reads"), PageCopy.serializer()) }
@@ -376,6 +380,40 @@ class PersonModelTest {
         service.before = {}
         service.after = { if (it == "removeNote") throw lost }
         assertEquals("the answer got lost", Outcome.Saved, model.removeNote("n2"))
+    }
+
+    @Test fun `a note on its way goes on when the page goes away, and what went wrong is told`() {
+        for (refused in listOf(false, true)) {
+            val model = model().asks()
+            val hold = CompletableDeferred<Unit>()
+            service.before = {
+                if (it.startsWith("signGuestbook")) {
+                    hold.await()
+                    if (refused) throw offline
+                }
+            }
+            model.viewModelScope.launch { model.sign("Read Emma.") }
+            model.viewModelScope.cancel()
+            hold.complete(Unit)
+            assertEquals(listOf("Read Emma."), said(service.guestbooks.getValue("ana")))
+            assertEquals(if (refused) BookActions.OFFLINE else null, notes.now.value?.text)
+        }
+    }
+
+    @Test fun `once the database said yes the page shows it, or says it's old`() = runBlocking {
+        signed(note("n1", "Oops", ME), note("n2", "Hm", "leo"))
+        val model = model().asks()
+        fails("guestbook", offline)
+        assertEquals(Outcome.Saved, model.removeNote("n1"))
+        assertEquals(listOf("Hm"), said(model.page.value.notes))
+        assertEquals(listOf("Hm"), said(kept()!!.notes))
+        assertEquals(Old.Offline, model.page.value.old)
+        service.before = {}
+        model.asks()
+        assertNull(model.page.value.old)
+        fails("guestbook", offline)
+        assertEquals(Outcome.Saved, model.sign("Read Emma."))
+        assertEquals("so nobody writes it again", Old.Offline, model.page.value.old)
     }
 
     @Test fun `a note can be reported`() = runBlocking {
