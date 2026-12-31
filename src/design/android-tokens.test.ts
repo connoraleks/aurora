@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOOKPLATE_MOTIF_PATHS } from "../domain/bookplate-motifs";
-import { PICTURE_COLOR_LABELS, PICTURE_LABELS, PICTURE_PAINTS } from "../domain/profile-picture";
+import { PICTURE_COLOR_LABELS, PICTURE_LABELS, PICTURE_PAINTS, PICTURE_SHOWN_IN } from "../domain/profile-picture";
 import { PROFILE_PICTURE_ART } from "../domain/profile-picture-art";
 import { tokens } from "./tokens";
 
@@ -89,7 +89,7 @@ describe("the Android app's colors", () => {
 
 describe("the Android app's ready-made pictures", () => {
   it("are the website's drawings in the website's colors, by the same names", async () => {
-    const pictures = { labels: PICTURE_LABELS, colors: PICTURE_COLOR_LABELS, art: PROFILE_PICTURE_ART, paints: PICTURE_PAINTS };
+    const pictures = { labels: PICTURE_LABELS, colors: PICTURE_COLOR_LABELS, art: PROFILE_PICTURE_ART, paints: PICTURE_PAINTS, shownIn: PICTURE_SHOWN_IN };
     await expect(`${JSON.stringify(pictures, null, 1)}\n`).toMatchFileSnapshot("../../android/app/src/main/res/raw/profile_pictures.json");
   });
 });

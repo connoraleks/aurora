@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -66,11 +67,17 @@ import live.bookworms.rules.FinishMoment
 /**
  * The stamp that lands when you finish a book, with or without confetti behind it (FinishMomentViews
  * on the iPhone). It [buzzes] as it lands, and takes no taps. TalkBack skips it, because the note says the book is finished.
+ * [above]: it's on a sheet, and the one on the page under that stays away.
  */
 @Composable
-fun FinishOverlay(notes: Notes, buzzes: Boolean, modifier: Modifier = Modifier) {
+fun FinishOverlay(notes: Notes, buzzes: Boolean, modifier: Modifier = Modifier, above: Boolean = false) {
+    if (above) DisposableEffect(notes) {
+        notes.shownAbove.value = true
+        onDispose { notes.shownAbove.value = false }
+    }
     val play by notes.moment.collectAsStateWithLifecycle()
-    play?.let { key(it) { Playing(it, buzzes, notes::played, modifier) } }
+    val elsewhere by notes.shownAbove.collectAsStateWithLifecycle()
+    if (above == elsewhere) play?.let { key(it) { Playing(it, buzzes, notes::played, modifier) } }
 }
 
 @Composable

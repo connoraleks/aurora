@@ -18,7 +18,6 @@ import live.bookworms.rules.PictureShape
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.robolectric.Shadows.shadowOf
 
 /** Your library card, front and back, with your name or without. */
 class LibraryCardTest : OnPicture() {

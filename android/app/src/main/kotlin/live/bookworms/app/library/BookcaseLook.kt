@@ -112,26 +112,34 @@ internal fun BookcaseLook(looks: ShelfLooks, notes: Notes, close: () -> Unit) {
         unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, run = ::save), save = ::save,
     ) {
         val still = !saving.busy
-        FormPart(wrong = (saving.answer as? Outcome.Failed)?.words) { ShelfSample(look, Modifier.fillMaxWidth().clearAndSetSemantics {}, if (look.edge == ShelfEdge.Labels) sample("Book title") else null, start = true) }
-        Part("Shelf style") { ShelfStyles(look.style, across = 5, still) { change(look.copy(style = it)) } }
-        if (look.style != ShelfStyle.None) {
-            Part("Shelf edge", "Labels put each book’s title and stars on the shelf. Thin shelves show one thing below every book: its rating, with progress for what you’re reading, or its name.") {
-                Choices("Shelf edge", ShelfEdge.entries, if (Theme.largeText) 1 else 3) { edge, room ->
-                    OutlinedChoice(edge.label, edge == look.edge, { change(look.copy(edge = edge)) }, room, still) { Edge(look.style, edge) }
-                }
-            }
-            Part("Shelf back", "What’s behind your books and keepsakes, so pale ones stand out. Blur follows your background color, and Color your cards.") {
-                Choices("Shelf back", ShelfBack.entries, 2) { back, room ->
-                    OutlinedChoice(back.label, back == look.back, { change(look.copy(back = back)) }, room, still) { ShelfSample(ShelfLook(look.style, back), Modifier.fillMaxWidth().padding(horizontal = 8.dp)) }
-                }
-            }
-        }
+        FormPart(wrong = (saving.answer as? Outcome.Failed)?.words) { ShelfSample(look, Modifier.fillMaxWidth().clearAndSetSemantics {}, look.sampleLabel, start = true) }
+        ShelfParts(look, still, ::change)
         val has = earned
         val again: @Composable (String) -> Unit = { Unasked(it, asked == tries) { tries++ } }
         if (has != null) SetOut(look.keepsakes, has, still, { if (!answered) again("Couldn't check for new keepsakes.") }, ::setOut)
         else if (asked > 0) Part("Keepsakes") { again("Couldn't load your keepsakes.") }
     }
 }
+
+/** What the shelves are made of: their boards, and unless there are none, the edge and what's behind the books. */
+@Composable
+internal fun ShelfParts(look: ShelfLook, still: Boolean = true, change: (ShelfLook) -> Unit) {
+    Part("Shelf style") { ShelfStyles(look.style, across = 5, still) { change(look.copy(style = it)) } }
+    if (look.style == ShelfStyle.None) return
+    Part("Shelf edge", "Labels put each book’s title and stars on the shelf. Thin shelves show one thing below every book: its rating, with progress for what you’re reading, or its name.") {
+        Choices("Shelf edge", ShelfEdge.entries, if (Theme.largeText) 1 else 3) { edge, room ->
+            OutlinedChoice(edge.label, edge == look.edge, { change(look.copy(edge = edge)) }, room, still) { Edge(look.style, edge) }
+        }
+    }
+    Part("Shelf back", "What’s behind your books and keepsakes, so pale ones stand out. Blur follows your background color, and Color your cards.") {
+        Choices("Shelf back", ShelfBack.entries, 2) { back, room ->
+            OutlinedChoice(back.label, back == look.back, { change(look.copy(back = back)) }, room, still) { ShelfSample(ShelfLook(look.style, back), Modifier.fillMaxWidth().padding(horizontal = 8.dp)) }
+        }
+    }
+}
+
+/** What stands on the edge of a sample, when its edge has labels. */
+internal val ShelfLook.sampleLabel: ShelfLabel? get() = if (edge == ShelfEdge.Labels) sample("Book title") else null
 
 /** Until your account says which stamps you have, there's nothing to choose from, or one you just got can be missing. */
 @Composable

@@ -131,7 +131,7 @@ object PictureFile {
 /** The twelve drawings and their colors, made from the website's (`npm run tokens`). */
 internal class Drawings private constructor(source: Source) {
     @Serializable
-    class Source(val labels: Map<String, String>, val colors: Map<String, String>, val art: Map<String, List<Layer>>, val paints: Map<String, Map<String, String>>)
+    class Source(val labels: Map<String, String>, val colors: Map<String, String>, val art: Map<String, List<Layer>>, val paints: Map<String, Map<String, String>>, val shownIn: Map<String, String>)
 
     /** [fill] and [stroke] name one of the picture's paints, or a color of their own. */
     @Serializable
@@ -141,6 +141,9 @@ internal class Drawings private constructor(source: Source) {
     private val colors = source.colors
     private val paints = source.paints
     private val art: Map<String, List<Pair<Layer, Path>>> = source.art.mapValues { (_, layers) -> layers.map { it to PathParser().parsePathString(it.d).toPath() } }
+
+    /** Every drawing, in the color it looks best in. */
+    val all: List<ReadyPicture> = source.shownIn.map { (picture, color) -> ReadyPicture(picture, color) }
 
     fun name(picture: String) = labels.getValue(picture)
     fun colorName(color: String) = colors.getValue(color)

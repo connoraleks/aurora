@@ -6,8 +6,11 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,6 +65,9 @@ class LibraryModel(
 
     /** Null until your books are known. */
     val view: StateFlow<LibraryView?> = now.asStateFlow()
+
+    /** Covers, spines or a list, known before your books are. */
+    val layout: StateFlow<Layout> = asked.map { it.layout }.stateIn(viewModelScope, SharingStarted.Eagerly, Layout.Covers)
 
     private var writing: Job? = null
 

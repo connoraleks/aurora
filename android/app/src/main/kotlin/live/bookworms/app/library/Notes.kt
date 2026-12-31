@@ -32,6 +32,9 @@ class Notes {
     private val play = MutableStateFlow<FinishPlay?>(null)
     val moment: StateFlow<FinishPlay?> = play.asStateFlow()
 
+    /** A sheet shows the moment itself, so what lies under it doesn't. */
+    val shownAbove = MutableStateFlow(false)
+
     private val done = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Something of yours was saved, which may have earned you something. */

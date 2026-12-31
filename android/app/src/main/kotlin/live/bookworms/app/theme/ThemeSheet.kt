@@ -202,8 +202,9 @@ internal fun ThemeSheet(model: ThemeModel, shelf: ShelfModel, looks: ShelfLooks,
     }
 }
 
+/** How your page looks in it. */
 @Composable
-private fun Sample(now: Trying, look: Look) = ThemeSample(now.theme, now.had.status, look, rememberGlow(remember(now.lead) { listOfNotNull(now.lead) }))
+internal fun Sample(now: Trying, look: Look) = ThemeSample(now.theme, now.had.status, look, rememberGlow(remember(now.lead) { listOfNotNull(now.lead) }))
 
 @Composable
 private fun Parts(now: Trying, look: Look, shelves: ShelfLook, wrong: String?, still: Boolean, change: (Trying) -> Unit, open: (Over) -> Unit) {
@@ -211,22 +212,8 @@ private fun Parts(now: Trying, look: Look, shelves: ShelfLook, wrong: String?, s
     val known = now.now.look
     ActionRow(null, "Bookcase look", shelves.words, enabled = still) { open(Over.Bookcase) }
     FormPart(wrong = wrong) { Sample(now, look) }
-    if (known != null) {
-        Part("Night or Paper", "For your whole app, here, on the iPhone and on the website. Friends see your page in the one they use.") {
-            Tiles("Night or Paper", ThemeChoices.modes) { mode, room ->
-                OutlinedChoice(mode.label, mode.key == known.theme, { change(now.looking(known.copy(theme = mode.key))) }, room, still) { ModeSwatch(mode.key) }
-            }
-        }
-    }
-    val ready = ThemeChoices.ready(theme)
-    Part("Ready-made themes") {
-        Tiles("Ready-made themes", ThemeChoices.ready + null) { one, room ->
-            // The font comes with a ready-made theme. Your own keeps the one you have.
-            val look = if (one == null) theme.copy(backdrop = ThemeChoices.OWN, backdropColor = now.backdrop, accent = ThemeChoices.OWN, accentColor = now.accent)
-            else theme.copy(backdrop = one.backdrop, backdropColor = null, accent = one.accent, accentColor = null, font = one.font)
-            OutlinedChoice(one?.label ?: "Your own", one == ready, { change(now.wearing(look)) }, room, still) { ReadySwatch(look) }
-        }
-    }
+    Modes(now, still, change)
+    ReadyThemes(now, still, change)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ColorRow("Backdrop", now.behind, still, heading = true) { open(Over.Backdrop) }
         Hint(ThemeChoices.backdropNote(theme))
@@ -255,6 +242,32 @@ private fun Parts(now: Trying, look: Look, shelves: ShelfLook, wrong: String?, s
         now.now.appWide, { change(now.copy(now = now.now.copy(appWide = it))) }, enabled = still,
     )
     Hint("How Book Worms looks, all in one place. Friends see the backdrop, cards, accent and font on your page. Night or Paper and the cover glow are only for you.")
+}
+
+/** Night, Paper or as the phone is. Nothing as long as your look isn't known. */
+@Composable
+internal fun Modes(now: Trying, still: Boolean = true, change: (Trying) -> Unit) {
+    val known = now.now.look ?: return
+    Part("Night or Paper", "For your whole app, here, on the iPhone and on the website. Friends see your page in the one they use.") {
+        Tiles("Night or Paper", ThemeChoices.modes) { mode, room ->
+            OutlinedChoice(mode.label, mode.key == known.theme, { change(now.looking(known.copy(theme = mode.key))) }, room, still) { ModeSwatch(mode.key) }
+        }
+    }
+}
+
+/** The ready-made themes, and last one of your own colors. */
+@Composable
+internal fun ReadyThemes(now: Trying, still: Boolean = true, change: (Trying) -> Unit) {
+    val theme = now.theme
+    val ready = ThemeChoices.ready(theme)
+    Part("Ready-made themes") {
+        Tiles("Ready-made themes", ThemeChoices.ready + null) { one, room ->
+            // The font comes with a ready-made theme. Your own keeps the one you have.
+            val look = if (one == null) theme.copy(backdrop = ThemeChoices.OWN, backdropColor = now.backdrop, accent = ThemeChoices.OWN, accentColor = now.accent)
+            else theme.copy(backdrop = one.backdrop, backdropColor = null, accent = one.accent, accentColor = null, font = one.font)
+            OutlinedChoice(one?.label ?: "Your own", one == ready, { change(now.wearing(look)) }, room, still) { ReadySwatch(look) }
+        }
+    }
 }
 
 /** How much of your books' covers glows behind your app, and how strongly. */
