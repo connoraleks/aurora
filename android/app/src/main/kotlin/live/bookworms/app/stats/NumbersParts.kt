@@ -65,7 +65,7 @@ private fun average(stars: Double) = "average ${BookWords.stars(stars)} stars"
 
 /** [says] takes the place of what's written in it. Without [open] it only stands there. */
 @Composable
-private fun Modifier.number(says: String, open: (() -> Unit)?, does: String = SEE_BOOKS) =
+internal fun Modifier.number(says: String, open: (() -> Unit)?, does: String = SEE_BOOKS) =
     (if (open == null) this else clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = does, role = Role.Button, onClick = open)).clearAndSetSemantics { contentDescription = says }
 
 /** "★ 4.1", beside a count or as the answer itself. Whatever it stands in says it. */
@@ -222,27 +222,37 @@ internal fun NoGenre(group: NumbersGroup, open: () -> Unit) {
     }
 }
 
+/** What's said of these numbers, which are yours without a [name] (NumbersWords on the iPhone). */
+internal class NumbersWords(private val name: String? = null) {
+    val title: String get() = "${name?.let(Words::possessive) ?: "Your"} books in numbers"
+    val readsMost: String get() = if (name == null) "You read most" else "Reads most"
+}
+
 /** The card on Stats: a few lines, and the way to the rest. */
 @Composable
-internal fun NumbersCard(teaser: NumbersTeaser, open: () -> Unit) = TitledCard("Your books in numbers", end = { CardAction("See all", Modifier.reaching(), open) }) {
+internal fun NumbersCard(teaser: NumbersTeaser, open: () -> Unit) = TitledCard(NumbersWords().title, end = { CardAction("See all", Modifier.reaching(), open) }) {
     Text("By rating, genre, author, decade and length", color = Theme.colors.inkMuted, style = Theme.footnote)
-    Column {
-        if (teaser.genres.isNotEmpty()) {
-            Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("You read most" + (teaser.scope.year?.let { " in $it" } ?: ""), color = Theme.colors.inkMuted, style = Theme.callout)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { teaser.genres.forEach { Genre(it) } }
-            }
+    NumbersTeaserRows(teaser, NumbersWords())
+}
+
+/** What was read most and liked most. Each place gives these lines a card and a way on of its own. */
+@Composable
+internal fun NumbersTeaserRows(teaser: NumbersTeaser, words: NumbersWords) = Column {
+    if (teaser.genres.isNotEmpty()) {
+        Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(words.readsMost + (teaser.scope.year?.let { " in $it" } ?: ""), color = Theme.colors.inkMuted, style = Theme.callout)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { teaser.genres.forEach { Genre(it) } }
         }
-        val author = teaser.author
-        if (author != null) {
-            if (teaser.genres.isNotEmpty()) RowDivider()
-            NumberFact("Most read author", author.name)
-        }
-        val average = teaser.average
-        if (average != null) {
-            if (author != null || teaser.genres.isNotEmpty()) RowDivider()
-            NumberFact("Average rating", "", average)
-        }
+    }
+    val author = teaser.author
+    if (author != null) {
+        if (teaser.genres.isNotEmpty()) RowDivider()
+        NumberFact("Most read author", author.name)
+    }
+    val average = teaser.average
+    if (average != null) {
+        if (author != null || teaser.genres.isNotEmpty()) RowDivider()
+        NumberFact("Average rating", "", average)
     }
 }
 

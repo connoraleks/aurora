@@ -51,37 +51,44 @@ internal enum class ShelfTask { New, Order, Audience, Rename, Delete }
  * shelves, and to making, ordering, showing, renaming and deleting them (ShelfNameMenu on the iPhone).
  */
 @Composable
-internal fun ShelfMenu(now: LibraryView, show: (shelfId: String?) -> Unit, start: (ShelfTask) -> Unit, modifier: Modifier = Modifier) = OnCard {
+internal fun ShelfMenu(now: LibraryView, show: (shelfId: String?) -> Unit, start: (ShelfTask) -> Unit, modifier: Modifier = Modifier) {
+    val ways = listOfNotNull(
+        Choice("New shelf", R.drawable.plus, apart = true) { start(ShelfTask.New) },
+        if (now.shelves.size > 1) Choice("Reorder shelves", R.drawable.sort) { start(ShelfTask.Order) } else null,
+        if (now.shelf != null) Choice("Who can see it…", R.drawable.lock, apart = true) { start(ShelfTask.Audience) } else null,
+        if (now.shelf != null) Choice("Rename this shelf", R.drawable.edit) { start(ShelfTask.Rename) } else null,
+        if (now.shelf != null) Choice("Delete this shelf", R.drawable.remove, danger = true) { start(ShelfTask.Delete) } else null,
+    )
+    ShelfPill(now.shelf?.name ?: "All books", now.total, now.shelfChoices("All books", show) + ways, modifier, enabled = now.picked == null)
+}
+
+/** [all] of the books, or one of the shelves. */
+internal fun LibraryView.shelfChoices(all: String, show: (shelfId: String?) -> Unit): List<Choice> =
+    listOf(Choice("$all (${Words.formatCount(books)})", picked = shelf == null) { show(null) }) + shelves.map { one -> Choice("${one.name} (${Words.formatCount(one.books)})", picked = one.id == shelf?.id) { show(one.id) } }
+
+/** Which shelf is open and how many [books] it holds, over a menu of [choices]. Without any it only says so. */
+@Composable
+internal fun ShelfPill(name: String, books: Int, choices: List<Choice>, modifier: Modifier = Modifier, enabled: Boolean = true) = OnCard {
     var open by remember { mutableStateOf(false) }
-    val name = now.shelf?.name ?: "All books"
-    val count = Words.counted(now.total, "book")
+    val count = Words.counted(books, "book")
     val shape = RoundedCornerShape(24.dp)
-    val picking = now.picked != null
     Box(modifier) {
         Row(
-            Modifier.floating(shape).clip(shape).clickable(enabled = !picking, role = Role.Button) { open = true }
-                .semantics {
+            Modifier.floating(shape).clip(shape).then(if (choices.isEmpty()) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button) { open = true })
+                .semantics(mergeDescendants = true) {
                     contentDescription = "Shelf"
                     stateDescription = "$name, $count"
                 }
-                .alpha(if (picking) 0.6f else 1f).heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+                .alpha(if (enabled) 1f else 0.6f).heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f, fill = false)) {
                 Text(name, color = Theme.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
                 Text(count, color = Theme.colors.inkMuted, maxLines = 1, style = Theme.footnote)
             }
-            TextIcon(R.drawable.unfold, 20.dp, Theme.colors.inkMuted)
+            if (choices.isNotEmpty()) TextIcon(R.drawable.unfold, 20.dp, Theme.colors.inkMuted)
         }
-        val shelves = now.shelves.map { shelf -> Choice("${shelf.name} (${Words.formatCount(shelf.books)})", picked = shelf.id == now.shelf?.id) { show(shelf.id) } }
-        val ways = listOfNotNull(
-            Choice("New shelf", R.drawable.plus, apart = true) { start(ShelfTask.New) },
-            if (shelves.size > 1) Choice("Reorder shelves", R.drawable.sort) { start(ShelfTask.Order) } else null,
-            if (now.shelf != null) Choice("Who can see it…", R.drawable.lock, apart = true) { start(ShelfTask.Audience) } else null,
-            if (now.shelf != null) Choice("Rename this shelf", R.drawable.edit) { start(ShelfTask.Rename) } else null,
-            if (now.shelf != null) Choice("Delete this shelf", R.drawable.remove, danger = true) { start(ShelfTask.Delete) } else null,
-        )
-        ChoiceMenu(open, { open = false }, listOf(Choice("All books (${Words.formatCount(now.books)})", picked = now.shelf == null) { show(null) }) + shelves + ways)
+        ChoiceMenu(open, { open = false }, choices)
     }
 }
 

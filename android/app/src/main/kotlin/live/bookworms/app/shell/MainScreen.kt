@@ -89,8 +89,10 @@ import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.PeopleModel
 import live.bookworms.app.friends.PeoplePage
+import live.bookworms.app.friends.PersonDoors
 import live.bookworms.app.friends.PersonModel
 import live.bookworms.app.friends.PersonPage
+import live.bookworms.app.friends.rememberYours
 import live.bookworms.app.goals.Goals
 import live.bookworms.app.goals.GoalsPage
 import live.bookworms.app.home.GettingStarted
@@ -366,7 +368,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
                     is AwardKey -> AwardPage(viewModel { AwardModel(backend, parts, opened.slug, opened.category, opened.decade) }, opened.name, suggested) { places.back() }
                     is PeopleKey -> PeoplePage(friends, viewModel { PeopleModel(backend) }, you.me.collectAsStateWithLifecycle().value?.username, people, opened.find, instant) { places.back() }
-                    is PersonKey -> PersonPage(viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, friends, leave = { places.close(opened) }) { places.back() }
+                    is PersonKey -> PersonPage(viewModel { PersonModel(backend, friends, copies, account.userId, opened.username) }, friends, PersonDoors({ places.open(BookKey(it)) }, { _, _, _ -> }, {}, { _, _ -> }), rememberYours(shelf), leave = { places.close(opened) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
                 }
             } }

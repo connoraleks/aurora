@@ -31,6 +31,8 @@ class FriendPictures {
     private val store = FriendStore(service, copies, ME, Notes()) { NOON }
     private val doors = PeopleDoors(person = {}, book = {}, people = {})
 
+    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> })
+
     private fun somebody(id: String) = PersonModel(service, store, copies, ME, "${id}_reads")
 
     @Test fun `the Friends page, in the app`() = picture("social-friends", until = hasText("Ines Duarte")) {
@@ -52,8 +54,8 @@ class FriendPictures {
 
     @Test fun `somebody who asked you`() {
         service.people = service.people.map { if (it.person.id == "ines") it.copy(bio = "Slow reader of long books. Mostly sea stories and anything with a map in the front.", clubs = listOf("Tidewater", "Night Owls")) else it }
-        picture("person-asks", until = hasText("Accept request")) { PersonPage(somebody("ines"), store, {}) {} }
+        picture("person-asks", until = hasText("Accept request")) { PersonPage(somebody("ines"), store, nowhere, { null }, {}) {} }
     }
 
-    @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { PersonPage(somebody("gone"), store, {}) {} }
+    @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { PersonPage(somebody("gone"), store, nowhere, { null }, {}) {} }
 }

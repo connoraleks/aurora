@@ -1,10 +1,16 @@
 package live.bookworms.app.friends
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.TheirReading
 import live.bookworms.app.library.Asked
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.Layouter
 import live.bookworms.app.library.LibraryView
+import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.shelfBooks
 import live.bookworms.app.library.withKeepsakes
 import live.bookworms.rules.BookKind
@@ -39,4 +45,11 @@ internal class TheirBooks {
         val on = reading.shelves.associate { shelf -> shelf.id to shelf.books.count(these::contains) }
         return view.copy(books = these.size, shelves = view.shelves.map { it.copy(books = on.getValue(it.id)) })
     }
+}
+
+/** Your own copy of a book on somebody's page, if you have one. */
+@Composable
+internal fun rememberYours(shelf: ShelfModel): (ShelfRow) -> ShelfRow? {
+    val books by shelf.books.collectAsStateWithLifecycle()
+    return remember(books) { books.orEmpty().associateBy { it.bookId }.let { yours -> { row -> yours[row.bookId] } } }
 }

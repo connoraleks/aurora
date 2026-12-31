@@ -3,15 +3,19 @@ package live.bookworms.app.friends
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import java.time.Instant
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
@@ -46,6 +50,13 @@ abstract class OnPeople {
     protected fun appears(words: String) = until { has(says(words)) }
     protected fun goes(words: String) = until { !has(says(words)) }
     protected fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
+
+    /** Of a page that lays out only what's on the screen: goes there first. */
+    protected fun to(words: String): SemanticsNodeInteraction {
+        until { runCatching { page.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(says(words)) }.isSuccess }
+        return page.onAllNodes(says(words) and hasClickAction()).run { if (fetchSemanticsNodes().isEmpty()) page.onAllNodes(says(words)).onFirst() else onFirst() }
+    }
+
     protected fun called(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))
 
     /** From the menu that is open. */

@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -106,7 +107,7 @@ internal fun StackPage(stackId: String, shelf: ShelfModel, stacks: StackStore, l
         names?.get(stackId) ?: "Stack", now, years?.let { "You read these over $it. The stack sits with the year of your latest finish, and every book still counts in the year you read it." },
         shelf, stacks.notes, StackStore.GONE, { _, _ -> shelf.endedHere(stackId) }, layout, palettes, adding, open, close, back,
         how = "Drag a cover onto another to rearrange the stack, or down to “Take out of the stack” to take it out.",
-        frame = { grid, page -> DragArea(grid, carrying, page) },
+        frame = { grid, _, page -> DragArea(grid, carrying, page) },
         place = { section, row -> Choice("Move in the stack…", R.drawable.sort) { placing = Placing(section.key, row.id) } },
         end = {
             var shown by remember { mutableStateOf(false) }
@@ -156,7 +157,7 @@ internal fun SeriesStackPage(key: String, kind: BookKind?, model: SeriesStackMod
 private fun OpenedStack(
     title: String, now: SectionView?, about: String?, shelf: ShelfModel, notes: Notes, gone: String, yours: (loaded: Boolean, told: Boolean) -> Boolean, layout: Layout, palettes: Map<String, SpinePalette>, adding: Adding,
     open: (bookId: String) -> Unit, close: () -> Unit, back: () -> Unit, end: (@Composable () -> Unit)? = null,
-    how: String? = null, frame: @Composable (LazyGridState, @Composable () -> Unit) -> Unit = { _, page -> page() }, place: (SectionView, ShelfRow) -> Choice? = { _, _ -> null },
+    how: String? = null, frame: @Composable (LazyGridState, Dp, @Composable () -> Unit) -> Unit = { _, _, page -> page() }, place: (SectionView, ShelfRow) -> Choice? = { _, _ -> null },
 ) {
     val state by shelf.state.collectAsStateWithLifecycle()
     val loads by shelf.loads.collectAsStateWithLifecycle()

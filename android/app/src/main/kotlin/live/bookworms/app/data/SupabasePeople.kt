@@ -183,7 +183,7 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
             val goal = async { door.call("reader_goal", who, "p_year" to JsonPrimitive(year), tz) }
             TheirReading(
                 door.readable(door.rows(books.await())), shelves.await(), stacks.await(),
-                door.readable<TheirBookcase>(door.rows(bookcase.await())).firstOrNull() ?: TheirBookcase(), door.readable<ReaderSummary>(door.rows(summary.await())).firstOrNull(), door.readable<TheirGoal>(door.rows(goal.await())).firstOrNull(),
+                door.readable<TheirBookcase>(door.rows(bookcase.await())).firstOrNull() ?: TheirBookcase(), door.readable<ReaderSummary>(door.rows(summary.await())).firstOrNull(), door.readable<TheirGoal>(door.rows(goal.await())).firstOrNull(), year,
             )
         }
     }

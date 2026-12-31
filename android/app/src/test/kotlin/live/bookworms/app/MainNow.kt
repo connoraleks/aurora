@@ -2,10 +2,12 @@ package live.bookworms.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -25,6 +27,11 @@ class MainNow : ExternalResource() {
     fun <T : ViewModel> kept(model: T): T = model.also { models += it }
 
     override fun before() = Dispatchers.setMain(UnconfinedTestDispatcher(clock))
+
+    /** Beside the test, until it waits for something. */
+    fun launch(work: suspend () -> Unit) {
+        CoroutineScope(Dispatchers.Main).launch { work() }
+    }
 
     /** Lets so many milliseconds go by for whoever waits on the main thread. */
     fun after(ms: Long) {

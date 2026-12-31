@@ -921,8 +921,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** What each ask for your covers' colors answers. */
     val spines = ArrayDeque<SpineAnswer>()
 
-    override suspend fun spineColors(): SpineAnswer {
-        ask("spineColors")
+    override suspend fun spineColors(reader: String?): SpineAnswer {
+        ask("spineColors" + reader?.let { " of $it" }.orEmpty())
         return spines.removeFirstOrNull() ?: SpineAnswer(emptyMap(), 0)
     }
 
@@ -1250,7 +1250,11 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** What they let you see, by their id. Nobody asks for somebody's who lets you see nothing. */
     var readings = mapOf<String, TheirReading>()
 
+    /** Whose goal was asked for last. */
+    var readingYear: Int? = null
+
     override suspend fun reading(userId: String, year: Int, zone: ZoneId): TheirReading {
+        readingYear = year
         ask("reading $userId")
         return readings[userId] ?: TheirReading()
     }

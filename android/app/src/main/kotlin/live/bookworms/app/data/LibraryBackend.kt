@@ -39,7 +39,7 @@ interface LibraryBackend {
     suspend fun findGenres(): GenreFill
 
     /** The colors of your books' covers. The website reads a couple of dozen new ones each time. */
-    suspend fun spineColors(): SpineAnswer
+    suspend fun spineColors(reader: String? = null): SpineAnswer
 
     /** How your bookcase is built. It's the one everybody starts with until you choose. */
     suspend fun bookcase(): Bookcase

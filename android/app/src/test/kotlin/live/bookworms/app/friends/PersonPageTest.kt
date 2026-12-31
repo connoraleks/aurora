@@ -1,20 +1,26 @@
 package live.bookworms.app.friends
 
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.Someone
+import live.bookworms.app.data.TheirBookcase
+import live.bookworms.app.data.TheirReading
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.Layout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,9 +32,13 @@ class PersonPageTest : OnPeople() {
     private val models = mutableMapOf<String, PersonModel>()
 
     /** It stays when the phone turns, as in the app. */
-    private fun model(username: String) = models.getOrPut(username) { PersonModel(service, store, copies, ME, username) }
-    private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, { left++ }) { opened += "back" } }
-    private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), Someone.serializer()) }
+    private fun model(username: String) = models.getOrPut(username) { PersonModel(service, store, copies, ME, username, { ZoneOffset.UTC }) { time } }
+    private val ways = PersonDoors(
+        book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = { opened += "numbers $it" }, finished = { reader, scope -> opened += "finished ${reader.id} $scope" },
+    )
+    private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, ways, { null }, { left++ }) { opened += "back" } }
+    private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer()) }
+    private fun keeps(id: String, copy: PageCopy) = runBlocking { copies.write(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer(), copy) }
     private fun more(name: String) {
         called("More").performClick()
         pick(name)
@@ -169,7 +179,7 @@ class PersonPageTest : OnPeople() {
     }
 
     @Test fun `nobody by that name leaves no copy`() {
-        runBlocking { copies.write(ME, FriendStore.pageOf("gone_reads"), Someone.serializer(), reader("gone", "Gone Girl")) }
+        keeps("gone", PageCopy(reader("gone", "Gone Girl")))
         show("gone")
         appears("Profile not found")
         page.onNode(hasText("They may have changed their username.")).assertIsDisplayed()
@@ -179,7 +189,7 @@ class PersonPageTest : OnPeople() {
     }
 
     @Test fun `without a connection the last copy shows, and says so`() {
-        runBlocking { copies.write(ME, FriendStore.pageOf("ana_reads"), Someone.serializer(), service.people[0]) }
+        keeps("ana", PageCopy(service.people[0]))
         service.before = { throw lost }
         show("ana")
         appears("Mostly sea stories.")
@@ -214,5 +224,145 @@ class PersonPageTest : OnPeople() {
         turn.emulateSavedInstanceStateRestore()
         appears("Block Ana Reyes?")
         assertNull(service.asked.find { it.startsWith("block ") })
+    }
+
+    // What they read
+
+    @Test fun `it says how much they've read, and each number opens its books`() {
+        service.anaShows()
+        show("ana")
+        appears("1,204")
+        page.onNode(hasContentDescription("1,204 books read")).performClick()
+        page.onNode(hasContentDescription("31 this year")).performClick()
+        page.onNode(hasContentDescription("1 reading now")).performClick()
+        assertEquals(listOf("finished ana all", "finished ana 2026", "stack null null List"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `a zero isn't said, and with their dates hidden this year isn't a door`() {
+        service.anaShows { it.copy(books = it.books.filter { row -> row.status != "reading" }, bookcase = it.bookcase.copy(showDates = false)) }
+        show("ana")
+        appears("31 this year")
+        assertFalse(has(says("reading now")))
+        page.onNode(hasContentDescription("31 this year")).assertHasNoClickAction()
+        page.onNode(hasContentDescription("1,204 books read")).assertHasClickAction()
+    }
+
+    @Test fun `their goal, their streak and what they read most`() {
+        service.anaShows()
+        show("ana")
+        appears("12 of 30 books toward their 2026 goal")
+        page.onNode(hasContentDescription("9 day streak")).assertExists()
+        page.onNode(hasContentDescription("1 day this week")).assertExists()
+        appears("Reads most in 2026")
+        page.onNode(hasContentDescription("Most read author: Ines Duarte")).assertExists()
+        to("Ana's books in numbers").performClick()
+        assertEquals(listOf("numbers NumbersReader(id=ana, firstName=Ana)"), opened)
+    }
+
+    @Test fun `numbers that couldn't be asked say nothing`() {
+        service.anaShows()
+        service.before = { if (it.startsWith("numbersTeaser")) throw lost }
+        show("ana")
+        appears("12 of 30 books")
+        page.waitForIdle()
+        assertFalse(has(says("in numbers")))
+        assertFalse(has(says("out of date")))
+    }
+
+    @Test fun `their bookcase, and a tap opens the book`() {
+        service.anaShows()
+        show("ana")
+        appears("Ana's bookcase")
+        to("Reading now")
+        to("Emma").performClick()
+        assertEquals(listOf("book book-Emma"), opened)
+    }
+
+    @Test fun `a library that isn't shared says so and is never asked for`() {
+        service.anaShows()
+        service.people = service.people.map { if (it.person.id == "ana") it.copy(seesShelf = false) else it }
+        show("ana")
+        appears("Ana Reyes' library isn't shared with you.")
+        assertFalse(has(says("books read")))
+        assertFalse(service.asked.any { it.startsWith("reading ana") || it.startsWith("numbersTeaser") })
+    }
+
+    @Test fun `an empty library says so`() {
+        service.anaShows { TheirReading() }
+        service.teaser = null
+        show("ana")
+        appears("Nothing in the library yet.")
+        assertFalse(has(hasText("Reading") and isHeading()))
+    }
+
+    @Test fun `what they don't share anymore goes from the page and the copy`() {
+        service.anaShows()
+        show("ana")
+        appears("Ana's bookcase")
+        until { kept("ana")?.numbers != null }
+        service.people = service.people.map { if (it.person.id == "ana") it.copy(seesShelf = false) else it }
+        runBlocking { model("ana_reads").load() }
+        appears("Ana Reyes' library isn't shared with you.")
+        assertFalse(has(says("Emma")))
+        assertFalse(has(says("in numbers")))
+        until { kept("ana")?.reading == null }
+        assertNull(kept("ana")!!.numbers)
+    }
+
+    @Test fun `books that couldn't be loaded can be tried again`() {
+        service.anaShows()
+        service.before = { if (it.startsWith("reading ana")) throw BackendError(500, "500", "no") }
+        show("ana")
+        appears("Couldn't load Ana's library.")
+        assertFalse(has(says("Nothing in the library yet.")))
+        service.before = {}
+        button("Try again").performClick()
+        appears("books read")
+    }
+
+    @Test fun `one of their shelves, their comics alone, and the way back`() {
+        service.anaShows()
+        show("ana")
+        appears("Ana's bookcase")
+        to("Shelf").performClick()
+        pick("Favorites (2)")
+        appears("The best of them.")
+        assertFalse(has(hasText("Reading now")))
+        to("Filter and view").performClick()
+        page.onNode(hasText("Comics") and hasClickAction()).performClick()
+        page.onNode(hasText("Title") and hasClickAction()).performScrollTo().performClick()
+        called("Close").performClick()
+        appears("Comics: 1 book")
+        button("Clear").performScrollTo().performClick()
+        goes("Comics: 1 book")
+        turn.emulateSavedInstanceStateRestore()
+        appears("The best of them.")
+        page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
+        goes("The best of them.")
+        assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test fun `how it's grouped is theirs to choose, how it shows is yours`() {
+        service.anaShows { it.copy(books = it.books.filter { row -> row.book.comicKind == null }, bookcase = TheirBookcase(arrange = "year")) }
+        show("ana")
+        to("Read in 2026")
+        to("View").performClick()
+        page.onNode(hasText("Grouped by year read")).assertExists()
+        assertFalse(has(hasText("Type")))
+        page.onNode(hasText("List") and hasClickAction()).performClick()
+        called("Close").performClick()
+        until { model("ana_reads").view.value?.layout == Layout.List }
+    }
+
+    @Test fun `a shelf you folded is folded the next time too`() {
+        service.anaShows()
+        show("ana")
+        to("Reading now").performClick()
+        until { kept("ana")?.folded == listOf("reading") }
+        models.clear()
+        turn.emulateSavedInstanceStateRestore()
+        appears("Ana's bookcase")
+        until { model("ana_reads").view.value?.sections?.any { it.folded && it.key == "reading" } == true }
     }
 }

@@ -91,8 +91,8 @@ internal class SupabaseLibrary(private val door: SupabaseDoor, private val websi
     @Serializable
     private data class SpineColors(val palettes: Map<String, Colors>, val pending: Int = 0)
 
-    override suspend fun spineColors(): SpineAnswer = door.asked {
-        val answer = json.decodeFromJsonElement<SpineColors>(website.post("spine-colors", JsonObject(emptyMap())))
+    override suspend fun spineColors(reader: String?): SpineAnswer = door.asked {
+        val answer = json.decodeFromJsonElement<SpineColors>(website.post("spine-colors", buildJsonObject { reader?.let { put("user", it) } }))
         SpineAnswer(answer.palettes.mapNotNull { (cover, colors) -> Spines.checked(colors.base, colors.accent, colors.ink)?.let { cover to it } }.toMap(), answer.pending)
     }
 

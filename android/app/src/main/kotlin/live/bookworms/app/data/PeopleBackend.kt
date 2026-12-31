@@ -5,11 +5,14 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import live.bookworms.rules.FriendBook
+import live.bookworms.rules.GoalChoice
+import live.bookworms.rules.GoalUnit
 import live.bookworms.rules.Person
 import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.SuggestionReason
+import live.bookworms.rules.Words
 
 /** Your friends, those who asked you, and those you asked, the newest first. Nobody a block hides. */
 @Serializable
@@ -51,8 +54,9 @@ data class TheirReading(
     val stacks: Map<String, String> = emptyMap(),
     val bookcase: TheirBookcase = TheirBookcase(),
     val summary: ReaderSummary? = null,
-    /** This year's. */
+    /** That [year]'s. */
     val goal: TheirGoal? = null,
+    val year: Int = 0,
 )
 
 /** How somebody's bookcase stands and is built, as the database sends it. */
@@ -83,7 +87,16 @@ data class ReaderSummary(
 
 /** A year's goal of theirs, and how much of it is done. */
 @Serializable
-data class TheirGoal(val unit: String, val target: Int, val done: Int)
+data class TheirGoal(val unit: String, val target: Int, val done: Int) {
+    /** "12 of 30 books" */
+    val count: String get() = "${Words.formatCount(done)} of ${GoalChoice(unit, target).text}"
+
+    /** Rounded down, as how far you are in a book is. */
+    val percent: Int get() = (done * 100L / target.coerceAtLeast(1)).coerceIn(0, 100).toInt()
+
+    /** What fits in a small ring: a count of books, or how far along pages and hours are. */
+    val ring: String get() = if (unit == GoalUnit.Books.key) "$done" else "$percent%"
+}
 
 /** Other readers. Whom you see, and what of them, the database decides each time. */
 interface PeopleBackend {
