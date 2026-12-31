@@ -125,6 +125,10 @@ class FriendStore(
     /** Null until they're known. */
     val lists: StateFlow<FriendLists?> = drawn.asStateFlow()
 
+    /** Who your friends are by the database, without a tap that's still being saved. */
+    private val sure = MutableStateFlow(emptySet<String>())
+    internal val saved: StateFlow<Set<String>> = sure.asStateFlow()
+
     private val couldnt = MutableStateFlow<Old?>(null)
 
     /** They couldn't be asked the last time, so they may be old. */
@@ -335,6 +339,7 @@ class FriendStore(
     private fun keep(fresh: Known) {
         known = fresh
         draw()
+        sure.value = fresh.pairs.friends.mapTo(HashSet()) { it.person.id }
         writing?.cancel()
         writing = viewModelScope.launch { copies.write(userId, COPY, Known.serializer(), fresh) }
     }

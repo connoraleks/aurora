@@ -14,6 +14,7 @@ import live.bookworms.app.data.Cheered
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Reply
+import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -124,6 +125,27 @@ class ActivityStoreTest {
         store.load()
         store.load(force = true)
         assertEquals(2, asked("reviewFeed").size)
+    }
+
+    @Test fun `what a new friend did stands there once they're your friend, without asking for it`() = opened { store ->
+        service.reviewed = service.reviewed + ReviewCard("r-ines", person("ines"), SALT, "finished", before(5), finishedOn = "2026-12-31")
+        val saved = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("acceptFriend")) saved.await() }
+        val accepting = async { friends.accept(person("ines")) }
+        until { asked("acceptFriend").isNotEmpty() }
+        assertEquals("the database says no until it's saved", emptyList<String>(), asked("reviewFeed"))
+        saved.complete(Unit)
+        assertEquals(Outcome.Saved, accepting.await())
+        until { "review-r-ines" in store.ids }
+        assertEquals(1, asked("reviewFeed").size)
+    }
+
+    @Test fun `whoever you just turned down is no reason to ask again`() = opened { store ->
+        assertEquals(Outcome.Saved, friends.end(person("ines")))
+        assertEquals(Outcome.Saved, friends.end(person("leo")))
+        delay(50)
+        assertEquals(emptyList<String>(), asked("reviewFeed"))
+        assertFalse("review-r-leo" in store.ids)
     }
 
     @Test fun `whoever you block goes at once, with their cheers, and out of the copy`() = opened { store ->

@@ -142,6 +142,9 @@ class ActivityStore(
     private val homeTurn = Mutex()
     private var loadedAt: Instant? = null
 
+    /** Whose doings were asked for, the last time. */
+    private var askedOf: Set<String>? = null
+
     private val fromLastTime = viewModelScope.launch {
         copies.read(userId, COPY, Known.serializer())?.let {
             if (known == null) {
@@ -159,6 +162,11 @@ class ActivityStore(
                 draw()
                 drawHome()
             }
+        }
+        // Somebody who just became one is asked for at once: the page stays open while you accept them.
+        viewModelScope.launch {
+            fun isNew(ids: Set<String>) = askedOf?.containsAll(ids) == false
+            friends.saved.collect { ids -> if (isNew(ids)) turn.withLock { if (isNew(ids)) ask(force = false) } }
         }
     }
 
@@ -179,6 +187,7 @@ class ActivityStore(
         val ids = friends.lists.value?.friends?.map { it.id }
         trouble = friends.trouble.value ?: logs?.lost
         if (ids != null) coroutineScope {
+            askedOf = friends.saved.value
             val at = Ticks.next()
             val reviews = part { backend.reviewFeed(ids) }
             val quotes = part { backend.quoteSaves(ids) }

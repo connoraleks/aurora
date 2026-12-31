@@ -3,6 +3,7 @@ package live.bookworms.phone
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -10,11 +11,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** One asks, the other accepts, sees what they read and later blocks them, and a stranger's page keeps what's theirs. */
+/**
+ * One asks, the other accepts, sees what they read, cheers it, answers, and later blocks them, and a
+ * stranger's page keeps what's theirs. And a friend who reads now, and cheers you on, stands on Home.
+ */
 @RunWith(AndroidJUnit4::class)
 class FriendsPathTest : PhoneTest() {
     private val asker = reader("asking")
     private val asked = reader("asked")
+    private val stranger = reader("stranger")
 
     @Test fun twoReadersBecomeFriendsAndOneBlocksTheOther() {
         ask()
@@ -23,8 +28,32 @@ class FriendsPathTest : PhoneTest() {
         phone.tap(By.desc("Accept $ASKER"))
         phone.until("they aren't friends") { friendships().let { it.length() == 1 && it.getJSONObject(0).getString("status") == "accepted" } }
 
+        // What they finished is in Activity at once, with what they thought of it. The private one isn't.
+        val finish = By.textStartsWith("finished $FOR_FRIENDS")
+        phone.reaches(finish)
+        phone.reaches(By.text(THEIR_WORDS))
+        phone.doesNotSee(By.textContains(PRIVATE))
+        phone.doesNotSee(By.textContains(PRIVATE_WORDS))
+        val copy = copy(asker, FOR_FRIENDS).getString("id")
+        phone.tap(By.desc("Applause"))
+        phone.sees(By.desc("Applause, 1"))
+        phone.until("the cheer isn't theirs to see") { given(copy).let { it.length() == 1 && it.getJSONObject(0).run { getString("emoji") == "clap" && getString("from_user") == asked.id } } }
+        phone.tap("Reply")
+        phone.reaches(By.text("Replies"))
+        phone.fill("Reply to Odile…", REPLY)
+        phone.closeKeyboard()
+        phone.tap("Reply")
+        phone.until("the reply isn't theirs to read") { replies(copy).let { it.length() == 1 && it.getJSONObject(0).getString("body") == REPLY } }
+        // Taken down again, it's gone for both.
+        phone.tap("Delete")
+        phone.sees("Delete this reply?")
+        phone.tap(confirms("Delete"))
+        phone.until("the reply is still there") { replies(copy).length() == 0 }
+        phone.reaches(By.text("No replies yet. Be the first."))
+        phone.tap(By.desc("Back"))
+
         // Friends stand in the row of faces, and lead to their page.
-        phone.tap(face(ASKER))
+        phone.tap(face(ASKER), first = Direction.UP)
         phone.reaches(By.text(ASKER))
         phone.doesNotSee(phone.button("Add friend"))
         // Their bookcase is open to a friend, but for a private book, which would stand beside the other.
@@ -34,12 +63,14 @@ class FriendsPathTest : PhoneTest() {
         phone.tap(By.desc("More"))
         phone.tap("Block")
         phone.sees("Block $ASKER?")
-        phone.tap(By.clickable(true).hasDescendant(By.text("Block")).hasAncestor(By.hasDescendant(By.text("Cancel"))))
+        phone.tap(confirms("Block"))
         phone.until("the friendship didn't end") { friendships().length() == 0 }
         // The page closes, and the row has only their other friend left.
         phone.sees(By.desc("Add a friend"))
         phone.sees(face(STRANGER))
         phone.doesNotSee(face(ASKER))
+        phone.reaches(By.text("Activity"))
+        phone.doesNotSee(finish)
         assertTrue("Somebody blocked can still ask", runCatching { ask() }.isFailure)
         signOut()
 
@@ -64,11 +95,37 @@ class FriendsPathTest : PhoneTest() {
         phone.doesNotSee(By.descContains(THEIR_BOOK))
     }
 
+    @Test fun aFriendReadsNowAndCheersYouOn() {
+        val copy = copy(asked, THEIR_OWN).getString("id")
+        asks("POST", "rest/v1/progress_events", JSONObject(mapOf("user_book_id" to copy, "format" to "physical", "percent" to 25)), asked)
+        val log = JSONArray(asks("GET", "rest/v1/progress_events?select=id&user_book_id=eq.$copy&order=created_at.desc&limit=1", reader = stranger)).getJSONObject(0).getLong("id")
+        asks("POST", "rest/v1/cheers", JSONObject(mapOf("progress_event_id" to log, "emoji" to "fire")), stranger)
+        asks("POST", "rest/v1/rpc/set_reading_now", JSONObject(mapOf("p_book" to copy(stranger, THEIR_BOOK).getString("book_id"))), stranger)
+
+        signIn(asked)
+        phone.reaches(By.text(THEIR_BOOK))
+        phone.reaches(By.text("Perpetua"))
+        // A cheer leads to Activity, and stays on Home until it's put away.
+        val cheer = By.text("Perpetua cheered your progress in $THEIR_OWN")
+        phone.tap(cheer)
+        phone.reaches(By.text("Activity"))
+        phone.sees(cheer)
+        phone.tap("Home")
+        phone.tap(By.desc("Clear cheers"))
+        phone.doesNotSee(cheer)
+        phone.until("the cheers weren't put away") { JSONArray(asks("GET", "rest/v1/user_settings?select=cheers_cleared_at&cheers_cleared_at=not.is.null", reader = asked)).length() == 1 }
+    }
+
     /** From outside, with their own sign-in. */
     private fun ask() = asks("POST", "rest/v1/friendships", JSONObject(mapOf("addressee_id" to asked.id)), asker)
 
     /** Between the two, as the asked one sees it. */
     private fun friendships() = JSONArray(asks("GET", "rest/v1/friendships?select=status&requester_id=eq.${asker.id}", reader = asked))
+
+    /** The review of [copy] with what's under it, as who wrote it sees it. */
+    private fun thread(copy: String) = JSONObject(asks("POST", "rest/v1/rpc/review_thread", JSONObject(mapOf("p_user_book" to copy)), asker))
+    private fun given(copy: String) = thread(copy).getJSONObject("review").getJSONArray("cheers")
+    private fun replies(copy: String) = thread(copy).getJSONArray("replies")
 
     /** The books of [of] that the service hands [seenBy]. */
     private fun titles(of: Reader, seenBy: Reader): List<String> =
@@ -78,6 +135,9 @@ class FriendsPathTest : PhoneTest() {
     /** In the row of faces, whatever it says of them after their name. The words are a part of their own in what's pressed. */
     private fun face(name: String): BySelector = By.clickable(true).hasDescendant(By.descStartsWith(name), 1)
 
+    /** The answer to a question, not the button that asked it. */
+    private fun confirms(words: String): BySelector = By.clickable(true).hasDescendant(By.text(words)).hasAncestor(By.hasDescendant(By.text("Cancel")))
+
     private companion object {
         /** As reader.mjs named them. */
         const val ASKER = "Odile Harrow"
@@ -85,7 +145,11 @@ class FriendsPathTest : PhoneTest() {
         const val STRANGER = "Perpetua Lind"
         const val FOR_FRIENDS = "The Copper Orchard"
         const val PRIVATE = "Letters to Nobody"
+        const val THEIR_WORDS = "Slow to start, then I couldn't stop."
+        const val PRIVATE_WORDS = "The last letter"
         const val THEIR_BOOK = "The Quiet Ferry"
+        const val THEIR_OWN = "The Salt Almanac"
+        const val REPLY = "The orchard at night stayed with me."
         const val FIND = "Search friends or find people"
     }
 }
