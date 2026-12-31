@@ -26,6 +26,7 @@ import androidx.compose.ui.test.swipeDown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import live.bookworms.app.clubs.withClubs
 import live.bookworms.app.data.FriendLog
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.friends.COPPER
@@ -46,7 +47,11 @@ class SocialPageTest : OnPeople() {
     private var part by mutableStateOf(SocialPart.Friends)
     private var cheers by mutableStateOf(false)
 
-    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, now = { time }, cheers = cheers, cheered = { cheers = false }) }
+    init {
+        service.withClubs()
+    }
+
+    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, now = { time }, cheers = cheers, cheered = { cheers = false }) }
     private fun faces() = page.onNode(hasScrollToNodeAction() and hasContentDescription("Your friends"))
 
     @Test fun `it opens on Friends, and the switch leads to clubs and messages`() {
@@ -54,7 +59,7 @@ class SocialPageTest : OnPeople() {
         page.onNode(isHeading() and hasText("Social")).assertIsDisplayed()
         page.onNode(isSelectable() and hasText("Friends")).assertIsSelected()
         page.onNode(isSelectable() and hasText("Clubs")).performClick()
-        page.onNodeWithText("Your clubs will be here.").assertIsDisplayed()
+        appears("Tidewater")
         page.onNode(isSelectable() and hasText("Messages")).performClick()
         page.onNodeWithText("Your messages will be here.").assertIsDisplayed()
         page.onNode(isSelectable() and hasText("Friends")).performClick()

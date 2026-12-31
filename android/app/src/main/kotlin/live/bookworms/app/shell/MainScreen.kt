@@ -74,6 +74,9 @@ import live.bookworms.app.book.BookModel
 import live.bookworms.app.book.BookPage
 import live.bookworms.app.book.ChaptersModel
 import live.bookworms.app.book.ChaptersPage
+import live.bookworms.app.clubs.ClubDoors
+import live.bookworms.app.clubs.ClubStore
+import live.bookworms.app.clubs.ClubsHere
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.ProfileChanges
 import live.bookworms.app.data.SavedCopies
@@ -217,6 +220,7 @@ import live.bookworms.app.timer.TimerModel
 import live.bookworms.app.usage.CountScreen
 import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.BookKind
+import live.bookworms.rules.FoundBook
 import live.bookworms.rules.IconSize
 import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.Panel
@@ -332,6 +336,14 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     LaunchedEffect(shelf, almost) { merge(shelf.loads.filter { it > 0 }, shelf.savedChanges, trophies.changed.drop(1)).conflate().collect { almost.load() } }
     val palettes by spines.palettes.collectAsStateWithLifecycle()
     val adding = viewModel(account) { Adding(backend, shelf, actions, counts) }
+    val clubs = viewModel(account) { ClubStore(backend, copies, account.userId, actions.notes, counts) }
+    LaunchedEffect(clubs, places) { clubs.gone.collect { if (places.leaveClub(it.id)) actions.notes.show("You're not in ${it.name} anymore.") } }
+    val clubDoors = remember(places, adding) {
+        ClubDoors(
+            club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, start = {}, join = {},
+            read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
+        )
+    }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val tastes = viewModel(account) { Tastes(backend, actions.notes) }
     val suggestions = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes) }
@@ -411,7 +423,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             drops = drops, palettes = palettes, isSeenBy = settings.now.collectAsStateWithLifecycle().value?.let { WhoSees.of(it.settings.shelfVisibility) },
                         ) { places.open(BookKey(it)) }
                     }
-                    Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, places.toTop, instant, places.cheering, places::cheered)
+                    Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, ClubsHere(clubs, shelf, clubDoors), places.toTop, instant, places.cheering, places::cheered)
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
                         SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(BookSeriesKey(it.name, it.author)) }, comic = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {

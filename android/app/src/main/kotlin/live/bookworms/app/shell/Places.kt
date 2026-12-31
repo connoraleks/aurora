@@ -226,7 +226,11 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
     is FirstPage -> when (page.tab) {
         Tab.Home -> Screen.Home
         Tab.Library -> if (discovering) Screen.Discover else Screen.Library
-        Tab.Social -> if (social == SocialPart.Friends) Screen.Friends else Screen.Clubs
+        Tab.Social -> when (social) {
+            SocialPart.Friends -> Screen.Friends
+            SocialPart.Clubs -> Screen.Clubs
+            SocialPart.Messages -> null
+        }
         Tab.Search -> Screen.Search
         Tab.You -> Screen.Profile
     }
@@ -451,8 +455,8 @@ class Places {
         }
     }
 
-    /** You aren't in a club anymore, so what's open of it goes. */
-    fun leaveClub(clubId: String) = Tab.entries.forEach { tab ->
+    /** You aren't in a club anymore, so what's open of it goes. False when nothing was. */
+    fun leaveClub(clubId: String): Boolean = Tab.entries.count { tab ->
         stack(tab).removeAll {
             when (it) {
                 is ClubKey -> it.clubId == clubId
@@ -460,7 +464,7 @@ class Places {
                 else -> false
             }
         }
-    }
+    } > 0
 
     /** What a page showed is gone, and the page goes wherever it's open. */
     fun close(page: OpenedPage) = Tab.entries.forEach { stack(it).remove(page) }
@@ -508,6 +512,7 @@ class Places {
         putString(FROM, from?.name)
         putBoolean(DISCOVERING, discovering)
         putString(SOCIAL, social.name)
+        putString(JOINING, joining)
         for (tab in Tab.entries) {
             putStringArrayList(PAGES + tab.name, ArrayList(stack(tab).filterIsInstance<OpenedPage>().map { Json.encodeToString(it) }))
         }
@@ -519,6 +524,7 @@ class Places {
         private const val FROM = "from"
         private const val DISCOVERING = "discovering"
         private const val SOCIAL = "social"
+        private const val JOINING = "joining"
         private const val PAGES = "pages "
 
         fun of(saved: Bundle?) = Places().apply {
@@ -527,6 +533,7 @@ class Places {
             from = Tab.entries.find { it.name == saved?.getString(FROM) }
             discovering = saved?.getBoolean(DISCOVERING) == true
             social = SocialPart.entries.find { it.name == saved?.getString(SOCIAL) } ?: SocialPart.Friends
+            joining = saved?.getString(JOINING)
             for (tab in Tab.entries) stack(tab) += saved?.getStringArrayList(PAGES + tab.name).orEmpty().mapNotNull(::page)
         }
 

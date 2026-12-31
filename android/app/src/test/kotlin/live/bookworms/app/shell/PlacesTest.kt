@@ -312,6 +312,32 @@ class PlacesTest {
         assertEquals(Home, Places.of(saved).apply { restore("ana") }.tab)
     }
 
+    @Test fun `an invite leads to your clubs, with its code until you're done with it`() {
+        places.open(BookKey("b1"))
+        places.select(Social)
+        places.open(PeopleKey())
+        places.follow(WebLink.Join("ABCDE23456"))
+        assertEquals(Social to first(Social), places.tab to places.stack(Social).toList())
+        assertEquals(SocialPart.Clubs to "ABCDE23456", places.social to places.joining)
+        assertEquals("it's still there after the phone closed the app", "ABCDE23456", reopened().apply { restore("ana") }.joining)
+        assertNull("but is nobody else's", reopened().apply { restore("ben") }.joining)
+        places.joined()
+        assertNull(places.joining)
+        assertNull(reopened().apply { restore("ana") }.joining)
+    }
+
+    @Test fun `a club you aren't in anymore goes, wherever it's open`() {
+        val stay = listOf(ClubKey("quiet"), ClubPeopleKey("quiet"))
+        (stay + ClubKey("tide") + ClubPeopleKey("tide")).forEach(places::open)
+        places.select(Social)
+        places.open(ClubKey("tide"))
+        assertTrue(places.leaveClub("tide"))
+        assertEquals(first(Home) + stay, places.stack(Home).toList())
+        assertEquals(first(Social), places.stack(Social).toList())
+        assertFalse("nothing of it was open", places.leaveClub("tide"))
+        assertEquals("they come back", first(Home) + stay, reopened().apply { restore("ana") }.stack(Home).toList())
+    }
+
     @Test fun `their page opens at a panel, once`() {
         places.land("ana_reads", Panel.Guestbook)
         assertEquals(PersonKey("ana_reads"), places.stack(Home).last())
