@@ -26,6 +26,7 @@ import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.AudibleKey
 import live.bookworms.app.shell.GenresKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.NoticeKey
@@ -76,6 +77,8 @@ class SettingsPictures {
     @Test fun `a note to us`() = draw("settings-feedback") { tap("Send feedback") }
 
     @Test fun `deleting your account`() = draw("settings-delete") { tap("Delete account…") }
+
+    @Test fun `logging from Audible`() = draw("audible-steps", AudibleKey, shown = hasText("Not working?"))
 
     @Test fun `a license`() = draw("settings-license", NoticeKey("supabase-kt"), shown = hasText("Jan Tennert", substring = true))
 

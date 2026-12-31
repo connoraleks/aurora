@@ -198,6 +198,76 @@ class PhaseTest {
         assertEquals(Tab.Social, second.places.tab)
     }
 
+    // A link into the app
+
+    private val book = "https://bookworms.live/books/33333333-3333-4333-8333-333333333333"
+    private val bookPage = BookKey("33333333-3333-4333-8333-333333333333")
+    private fun AppModel.at() = places.tab to places.stack(places.tab).last()
+
+    @Test fun `a link opens at once when you're in, and leaves the other tabs as they were`() {
+        app
+        service.signedInAs()
+        open()
+        app.places.select(Tab.Library)
+        app.places.open(BookKey("mine"))
+        assertTrue(app.follow(book))
+        assertEquals(Tab.Home to bookPage, app.at())
+        assertEquals(BookKey("mine"), app.places.stack(Tab.Library).last())
+    }
+
+    @Test fun `it waits while the app finds out who you are, and until you've signed in`() {
+        app.follow(book)
+        service.session.value = Session.SignedOut()
+        comesTo<Phase.SignedOut>()
+        assertEquals(Tab.Home to FirstPage(Tab.Home), app.at())
+        service.signedInAs()
+        open()
+        until { app.at() == Tab.Home to bookPage }
+    }
+
+    @Test fun `and until you've set up`() {
+        service.onboarded = false
+        app
+        service.signedInAs()
+        comesTo<Phase.SignedIn>()
+        app.follow(book)
+        assertEquals(FirstPage(Tab.Home), app.at().second)
+        app.setUp()
+        assertEquals(bookPage, app.at().second)
+    }
+
+    @Test fun `the last of two is the one that opens`() {
+        app.follow(book)
+        app.follow("https://bookworms.live/people/ana_reads")
+        service.signedInAs()
+        open()
+        until { app.at().second == PersonKey("ana_reads") }
+        assertEquals(2, app.places.stack(Tab.Home).size)
+    }
+
+    @Test fun `it still waits after the phone closed the app, and is followed once`() {
+        fun SavedStateHandle.saved() = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
+        val kept = SavedStateHandle()
+        main.kept(AppModel(service, themes, copies, kept)).follow(book)
+        val again = kept.saved()
+        val second = main.kept(AppModel(service, themes, copies, again))
+        service.signedInAs()
+        open(second)
+        until { second.at().second == bookPage }
+        second.places.back()
+        val third = main.kept(AppModel(service, themes, copies, again.saved()))
+        open(third)
+        runBlocking { kotlinx.coroutines.delay(50) }
+        assertEquals(FirstPage(Tab.Home), third.at().second)
+    }
+
+    @Test fun `an address the app has no page for isn't followed`() {
+        service.signedInAs()
+        open()
+        for (address in listOf("https://bookworms.live/books/add", "https://bookworms.live/people/Ana%20Reyes", "https://bookworms.example/books/33333333-3333-4333-8333-333333333333", "aurora://auth-callback?code=abc")) assertFalse(address, app.follow(address))
+        assertEquals(FirstPage(Tab.Home), app.at().second)
+    }
+
     @Test fun `nobody signed in leaves no copies behind either`() {
         runBlocking { copies.write(ME, "library", Int.serializer(), 1) }
         app

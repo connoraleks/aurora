@@ -12,6 +12,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import live.bookworms.app.auth.AuthModel
+import live.bookworms.app.design.openInBrowser
 import live.bookworms.app.shell.AppModel
 import live.bookworms.app.shell.Phase
 
@@ -62,8 +63,13 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** The browser comes back with a link to aurora://auth-callback. */
+    /** The browser comes back with a link to aurora://auth-callback. Any other is one somebody tapped, to a page of ours. */
     private fun follow(intent: Intent) {
-        intent.data?.let(auth::returned)
+        val link = intent.data ?: return
+        when {
+            link.scheme == "aurora" -> auth.returned(link)
+            // The phone gives the app every address under /books, also those only the website has.
+            !model.follow(link.toString()) && link.scheme == "https" && link.host == "bookworms.live" -> openInBrowser(link)
+        }
     }
 }

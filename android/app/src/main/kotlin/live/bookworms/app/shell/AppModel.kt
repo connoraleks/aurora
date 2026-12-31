@@ -22,6 +22,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
 import live.bookworms.app.design.AppThemeStore
+import live.bookworms.rules.WebLink
 
 /** Who is in the app, for as long as they are. Their screens' models live in it, and go with it. */
 class Account(val userId: String, val email: String?) : ViewModelStoreOwner {
@@ -51,7 +52,7 @@ class AppModel(
     private val backend: Backend,
     private val themes: AppThemeStore,
     private val copies: SavedCopies,
-    kept: SavedStateHandle = SavedStateHandle(),
+    private val kept: SavedStateHandle = SavedStateHandle(),
     /** Every picture kept on the phone: covers say what somebody reads. */
     private val forgetPictures: suspend () -> Unit = {},
     /** Who is in, for the usage stats, or null when nobody is. */
@@ -84,6 +85,21 @@ class AppModel(
         themes.restore(userId)
         launch { themes.refresh(userId) }
         now.value = Phase.SignedIn(Account(userId, session.email), needsSetup = !isSetUp(userId))
+        lead()
+    }
+
+    /** To the page a tapped link names, once you're in. False when the app has no page for that [address]. */
+    fun follow(address: String): Boolean {
+        if (WebLink.of(address) == null) return false
+        kept[LINK] = address
+        lead()
+        return true
+    }
+
+    /** To what waits, if you're far enough in to see it. */
+    private fun lead() {
+        if ((now.value as? Phase.SignedIn)?.needsSetup != false) return
+        kept.remove<String>(LINK)?.let(WebLink::of)?.let(places::follow)
     }
 
     private suspend fun leave() {
@@ -119,6 +135,7 @@ class AppModel(
     fun setUp() {
         val before = now.value as? Phase.SignedIn ?: return
         now.update { if (it === before) before.copy(needsSetup = false) else it }
+        lead()
         viewModelScope.launch { copies.write(before.account.userId, SET_UP, Boolean.serializer(), true) }
     }
 
@@ -132,6 +149,7 @@ class AppModel(
 
     private companion object {
         const val PLACES = "places"
+        const val LINK = "link"
         const val SET_UP = "onboarded"
     }
 }

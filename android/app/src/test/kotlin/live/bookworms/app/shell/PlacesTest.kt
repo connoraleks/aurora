@@ -11,6 +11,7 @@ import live.bookworms.app.shell.Tab.You
 import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.NumbersChart
+import live.bookworms.rules.WebLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -72,6 +73,28 @@ class PlacesTest {
         places.stack(Home) += Book("Piranesi")
         assertTrue(places.back())
         assertEquals(first(Home), places.stack(Home).toList())
+    }
+
+    // A link into the app
+
+    @Test fun `a link opens its page on Home`() {
+        places.select(Search)
+        places.open(BookKey("b1"))
+        places.follow(WebLink.Audible)
+        assertEquals(Home to first(Home) + AudibleKey, places.tab to places.stack(Home).toList())
+        assertEquals(first(Search) + BookKey("b1"), places.stack(Search).toList())
+        places.follow(WebLink.Person("ana_reads"))
+        places.follow(WebLink.Book("b2"))
+        assertEquals(first(Home) + AudibleKey + PersonKey("ana_reads") + BookKey("b2"), places.stack(Home).toList())
+        places.follow(WebLink.Person("ana_reads"))
+        assertEquals("the same link again brings it up", first(Home) + AudibleKey + BookKey("b2") + PersonKey("ana_reads"), places.stack(Home).toList())
+    }
+
+    @Test fun `your own page is the You tab`() {
+        places.open(BookKey("b1"))
+        places.follow(WebLink.Person("ana_reads"))
+        places.mine("ana_reads")
+        assertEquals(You to first(Home) + BookKey("b1"), places.tab to places.stack(Home).toList())
     }
 
     // After the phone closed the app

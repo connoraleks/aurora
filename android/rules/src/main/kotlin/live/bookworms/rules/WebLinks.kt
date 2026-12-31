@@ -16,6 +16,9 @@ object WebLinks {
 
     fun openLibraryAuthor(key: String): String = "https://openlibrary.org/authors/$key"
 
+    /** How to log from Audible. */
+    const val AUDIBLE = "$SITE/audible"
+
     /** Where friends vote. */
     fun pickVote(code: String): String = "https://${PickVotes.address(code)}"
 
