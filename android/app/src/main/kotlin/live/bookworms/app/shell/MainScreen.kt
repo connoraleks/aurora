@@ -77,6 +77,8 @@ import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.clubs.ClubDoors
 import live.bookworms.app.clubs.ClubStore
 import live.bookworms.app.clubs.ClubsHere
+import live.bookworms.app.clubs.JoinClubSheet
+import live.bookworms.app.clubs.StartClubSheet
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.ProfileChanges
 import live.bookworms.app.data.SavedCopies
@@ -338,9 +340,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val adding = viewModel(account) { Adding(backend, shelf, actions, counts) }
     val clubs = viewModel(account) { ClubStore(backend, copies, account.userId, actions.notes, counts) }
     LaunchedEffect(clubs, places) { clubs.gone.collect { if (places.leaveClub(it.id)) actions.notes.show("You're not in ${it.name} anymore.") } }
+    var starting by rememberSaveable { mutableStateOf(false) }
     val clubDoors = remember(places, adding) {
         ClubDoors(
-            club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, start = {}, join = {},
+            club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, start = { starting = true }, join = places::join,
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
@@ -523,6 +526,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         FinishOverlay(actions.notes, finish.buzzes.collectAsStateWithLifecycle().value)
     }
     comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
+    if (starting) CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StartClubSheet(clubs, actions.notes, clubDoors.club) { starting = false } }
+    places.joining?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { JoinClubSheet(backend, clubs, actions.notes, it, clubDoors.club, places::joined) } }
     stepping?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { PageSteps(it, parts) { stepping = null } } }
     dressing?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ThemeSheet(dress, shelf, looks, actions.notes, atBook = it == Dressing.Book) { dressing = null } } }
     making?.let { how ->

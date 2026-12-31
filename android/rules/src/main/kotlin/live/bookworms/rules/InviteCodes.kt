@@ -2,7 +2,7 @@ package live.bookworms.rules
 
 /** The ten characters that let somebody into a club (src/domain/invites.ts). */
 object InviteCodes {
-    private const val LENGTH = 10
+    const val LENGTH = 10
     private val whole = Regex("[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{$LENGTH}")
 
     /** Without the spaces and dashes somebody typed. */

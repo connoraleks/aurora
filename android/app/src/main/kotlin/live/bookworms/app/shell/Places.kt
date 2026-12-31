@@ -289,7 +289,7 @@ class Places {
     var cheering by mutableStateOf(false)
         private set
 
-    /** Social was opened for this invite's code, and hasn't shown it yet. */
+    /** You're joining a club with this invite's code. It's empty until you typed one, and null when you aren't. */
     var joining by mutableStateOf<String?>(null)
         private set
 
@@ -417,6 +417,11 @@ class Places {
         from = null
         toFirstPage(tab)
         social = SocialPart.Clubs
+    }
+
+    /** To join a club, with a code you still have to type. */
+    fun join() {
+        joining = ""
     }
 
     fun joined() {
