@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.WhatsNew
 import live.bookworms.app.data.copiesHere
@@ -32,6 +33,7 @@ import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.SettingsKey
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.AppVersions
+import live.bookworms.rules.ClubRole
 import live.bookworms.rules.NewsAction
 import live.bookworms.rules.NewsItem
 import live.bookworms.rules.NewsRelease
@@ -47,6 +49,7 @@ class NewsPictures {
         me = Me("Sam Reed", "sam")
         people = listOf(reader("ana", "Ana Reyes"))
         friendIds = listOf("ana")
+        clubs = listOf(MyClub("thursday", "Thursday Night Readers", ClubRole.Member, 4))
         books = listOf(row("The Lantern Keeper", percent = 42.0, author = "Mara Ellison"), row("The Quiet Tide", "want_to_read", author = "Ines Moreau"))
         stats = someStats
     }
