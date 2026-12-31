@@ -138,10 +138,10 @@ class YourPagePictures {
 
     @Test fun `what you earned, and all there is to earn`() {
         earned()
-        you("you-achievements", "right at the top of your page.", "Your quotes")
+        you("you-achievements", "right at the top of your page.", "Your bookcase") { onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(says("Achievements")) }
         you("you-achievements-all", "right at the top of your page.", "See all achievements") {
             onNode(hasText("See all achievements")).performSemanticsAction(SemanticsActions.OnClick)
-            onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(says("Your quotes"))
+            onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(says("Your bookcase"))
         }
     }
 
