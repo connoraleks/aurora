@@ -24,13 +24,15 @@ import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Friends
+import live.bookworms.rules.Person
 import live.bookworms.rules.SearchMatch
 
-/** What you're looking for. People and clubs join when those are in the app. */
+/** What you're looking for. Clubs join when those are in the app. */
 enum class SearchScope(val title: String) {
     /** The best of every kind in one list, so nobody says first what they're looking for. */
     Top("Top Results"),
-    Books("Books"), Series("Series"), Comics("Comics"), Authors("Authors"),
+    Books("Books"), Series("Series"), Comics("Comics"), Authors("Authors"), People("People"),
 }
 
 enum class Looking { Idle, Loading, Done, Failed }
@@ -51,9 +53,11 @@ data class FoundNow(
     val comicsAre: Looking = Looking.Idle,
     /** Why there are no comics, when the website says. */
     val comicsWhy: String? = null,
+    val people: List<Person> = emptyList(),
+    val peopleAre: Looking = Looking.Idle,
 ) {
-    /** What's still to be shown once [words] are in the box: the books that fit them too. */
-    internal fun on(words: String) = FoundNow(words, books.filter { SearchMatch.score(words, it.title, it.authors) > 0 })
+    /** What's still to be shown once [words] are in the box: the books and people that fit them too. */
+    internal fun on(words: String) = FoundNow(words, books.filter { SearchMatch.score(words, it.title, it.authors) > 0 }, people = Friends.match(people, words))
 }
 
 /** Asks the catalogs a moment after you stop typing, and keeps what you looked for on this phone. */
@@ -90,6 +94,7 @@ class SearchModel(private val backend: Backend, private val copies: SavedCopies,
         val long = query.length >= SearchMatch.MIN_LOOKUP
         if (wants(SearchScope.Books) && now.value.booksAre.open) after(PAUSE, { it.copy(booksAre = Looking.Loading) }) { books(query) }
         if (wants(SearchScope.Authors) && long && now.value.authorsAre.open) after(PAUSE, { it.copy(authorsAre = Looking.Loading) }) { authors(query) }
+        if (wants(SearchScope.People) && now.value.peopleAre.open) after(PAUSE, { it.copy(peopleAre = Looking.Loading) }) { people(query) }
         // Slow ones that failed are asked again in their own scope only: they limit how often they're asked.
         fun slow(its: SearchScope, are: Looking, enough: Boolean) = if (scope == its) enough && are.open else wants(its) && long && are == Looking.Idle
         if (slow(SearchScope.Series, now.value.bookSeriesAre, long)) after(SERIES_PAUSE, { it.copy(bookSeriesAre = Looking.Loading) }) { series(query) }
@@ -141,6 +146,13 @@ class SearchModel(private val backend: Backend, private val copies: SavedCopies,
         now.update { it.copy(bookSeries = found, bookSeriesAre = Looking.Done) }
     } catch (_: BackendError) {
         now.update { it.copy(bookSeriesAre = Looking.Failed) }
+    }
+
+    private suspend fun people(query: String) = try {
+        val found = backend.findPeople(query)
+        now.update { it.copy(people = found, peopleAre = Looking.Done) }
+    } catch (_: BackendError) {
+        now.update { it.copy(peopleAre = Looking.Failed) }
     }
 
     private suspend fun comics(query: String) = try {

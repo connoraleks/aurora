@@ -49,6 +49,10 @@ import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.shareWords
+import live.bookworms.app.friends.NextStep
+import live.bookworms.app.friends.PeopleMoves
+import live.bookworms.app.friends.Standing
+import live.bookworms.app.friends.noteOn
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.Held
 import live.bookworms.app.library.MoreButton
@@ -61,6 +65,7 @@ import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Person
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.SeriesSearch
@@ -184,6 +189,19 @@ internal fun ComicLine(series: ComicSeries, kind: String? = null, open: () -> Un
 @Composable
 internal fun IssueLine(issue: ComicIssue, inTrade: String? = null, open: () -> Unit) =
     OpenRow(issue.title, issue.facts, open, strong = inTrade?.let { "In your $it" }) { Cover(issue.title, emptyList(), issue.coverUrl) }
+
+/** Somebody on Book Worms, with where it [stands] between you and the next step. */
+@Composable
+internal fun PersonLine(person: Person, stands: Standing?, moves: PeopleMoves, open: () -> Unit) {
+    val line = @Composable { modifier: Modifier -> OpenRow(person.displayName, listOf("Person", noteOn(person, stands)), open, modifier, chevron = false) { Lead { Avatar(person.avatarUrl, person.displayName, Modifier.size(40.dp)) } } }
+    if (Theme.largeText) Column {
+        line(Modifier)
+        NextStep(person, stands, moves)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
+        line(Modifier.weight(1f))
+        NextStep(person, stands, moves)
+    }
+}
 
 /** A page of the app. */
 @Composable

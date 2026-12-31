@@ -105,12 +105,21 @@ internal fun PersonRow(person: Person, open: (() -> Unit)?, note: String? = null
 @Composable
 internal fun PersonPill(label: String, person: Person, strong: Boolean = false, act: (Person) -> Unit) = SmallPill(label, { act(person) }, says = "$label ${person.displayName}", strong = strong)
 
-/** The way on from where it [stands] with somebody who isn't your friend: [add] is what asking is called. */
+/** The way on from where it [stands] with somebody: [add] is what asking is called. */
 @Composable
-internal fun NextStep(person: Person, stands: Standing?, moves: PeopleMoves, add: String = "Add") = when (stands) {
+internal fun NextStep(person: Person, stands: Standing?, moves: PeopleMoves, add: String = "Add"): Unit = when (stands) {
     is Standing.AsksYou -> PersonPill("Accept", person, strong = true, moves::accept)
     is Standing.Asked -> Text("Requested", color = Theme.colors.inkMuted, style = Theme.footnote)
-    else -> PersonPill(add, person, act = moves::add)
+    Standing.None -> PersonPill(add, person, act = moves::add)
+    // Friends already, or nobody knows yet.
+    is Standing.Friend, Standing.Blocked, Standing.Unknown, null -> {}
+}
+
+/** A word on where it [stands] with somebody who was found, or else their username. */
+internal fun noteOn(person: Person, stands: Standing?): String = when (stands) {
+    is Standing.Friend -> "Friend"
+    is Standing.AsksYou -> "Friend request"
+    else -> "@${person.username}"
 }
 
 /** A friend's picture, name and [line], to tap or to hold. */

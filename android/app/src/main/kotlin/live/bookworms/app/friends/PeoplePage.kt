@@ -117,13 +117,17 @@ private fun LazyListScope.results(found: FoundPeople, lists: FriendLists?, every
         }
     }
     when {
-        found.are == Looking.Failed -> item("failed") { EmptyNote("Couldn't search for people", "Check your connection and try again.") { SmallPill("Try again", again) } }
+        found.are == Looking.Failed -> item("failed") { NoAnswer(again) }
         mine.isNotEmpty() || others.isNotEmpty() -> {}
         found.are == Looking.Done -> item("nobody") { Nobody(me, moves) }
         else -> item("waiting") { Waiting("Looking for people") }
     }
     item("count") { CountEmpty(SearchKind.People, found.are == Looking.Done && mine.isEmpty() && others.isEmpty()) }
 }
+
+/** People couldn't be looked for. */
+@Composable
+internal fun NoAnswer(again: () -> Unit) = EmptyNote("Couldn't search for people", "Check your connection and try again.") { SmallPill("Try again", again) }
 
 /** They may not be here yet, so there's your link to send them. */
 @Composable

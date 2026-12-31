@@ -328,7 +328,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                                 SearchPlace.Numbers -> places.open(NumbersKey)
                             }
                         }),
-                        places.toTop, places.finding, places::found,
+                        friends, people, you.me.collectAsStateWithLifecycle().value?.username, places.toTop, places.finding, places::found,
                     )
                     Tab.You -> YouPage(you, account.email)
                 }

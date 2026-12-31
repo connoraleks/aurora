@@ -1,6 +1,12 @@
 package live.bookworms.app.friends
 
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import java.time.LocalDateTime
 import java.time.ZoneId
 import live.bookworms.app.data.FakeBackend
@@ -33,6 +39,16 @@ class FriendPictures {
 
     @Test fun `the list of people`() =
         picture("people", until = hasText("Priya Nair")) { PeoplePage(store, PeopleModel(service), "sam", doors, find = false, now = { NOON }) {} }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `people in Search`() = picture("search-people", until = hasText("Add another way"), then = {
+        onNode(hasClickAction() and hasText("People")).performScrollTo().performClick()
+        onNode(hasSetTextAction()).performTextInput("an")
+        waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeBy(100); waitForIdle(); onAllNodes(hasText("Priya Nair")).fetchSemanticsNodes().isNotEmpty() }
+    }) {
+        service.people = service.people.map { if (it.person.id == "priya") it.copy(person = it.person.copy(displayName = "Priya Nair", username = "an_owl")) else if (it.person.id == "ines") it.copy(person = it.person.copy(displayName = "Ines Moran")) else it }
+        MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Search) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
 
     @Test fun `somebody who asked you`() {
         service.people = service.people.map { if (it.person.id == "ines") it.copy(bio = "Slow reader of long books. Mostly sea stories and anything with a map in the front.", clubs = listOf("Tidewater", "Night Owls")) else it }

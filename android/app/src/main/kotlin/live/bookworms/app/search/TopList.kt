@@ -8,6 +8,8 @@ import live.bookworms.rules.AuthorSearch
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Friends
+import live.bookworms.rules.Person
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.SeriesSearch
@@ -41,6 +43,10 @@ internal sealed interface TopRow {
         override val key get() = "comic ${series.key}"
     }
 
+    data class Somebody(val person: Person) : TopRow {
+        override val key get() = "person ${person.id}"
+    }
+
     data class Page(val place: SearchPlace) : TopRow {
         override val key get() = "page ${place.id}"
     }
@@ -69,11 +75,17 @@ internal fun series(query: String, shelf: List<ShelfRow>, found: List<BookSeries
 internal fun authors(query: String, shelf: List<ShelfRow>, found: List<Author>, limit: Int): List<Author> =
     AuthorSearch.merge(AuthorSearch.inLibrary(query, shelf) { it.book.authors }, found, limit)
 
+/** Your [friends] by that name, who are there at once, then everybody else who was found. */
+internal fun people(query: String, friends: List<Person>, found: List<Person>): List<Person> {
+    val ids = friends.mapTo(HashSet()) { it.id }
+    return Friends.match(friends, query) + found.filter { it.id !in ids }
+}
+
 /**
  * The best of every kind for [query], in the order [TopResults] gives them (topRows in the iPhone's
  * SearchView). Yours fit as you type, and what a catalog found joins when it comes.
  */
-internal fun topRows(query: String, shelf: List<ShelfRow>, found: FoundNow, kept: Set<String> = emptySet(), known: Map<String, String> = emptyMap()): List<TopRow> {
+internal fun topRows(query: String, shelf: List<ShelfRow>, found: FoundNow, kept: Set<String> = emptySet(), known: Map<String, String> = emptyMap(), friends: List<Person> = emptyList()): List<TopRow> {
     fun score(title: String, others: List<String?> = emptyList()) = TopResults.foundScore(query, title, others)
     val yours = yours(query, shelf, kept)
     val mine = yours.map { TopEntry(it, score(it.book.title, it.book.authors + (it.ownSeriesName ?: it.book.seriesName)), own = true) }
@@ -93,6 +105,7 @@ internal fun topRows(query: String, shelf: List<ShelfRow>, found: FoundNow, kept
             group(TopKind.Book, books, TopRow::Found),
             group(TopKind.Author, writers, TopRow::By),
             group(TopKind.Comic, found.comics.map { TopEntry(it, score(it.name)) }, TopRow::Comic),
+            group(TopKind.Person, people(query, friends, found.people).map { TopEntry(it, TopResults.personScore(query, it.displayName, it.username), own = it in friends) }, TopRow::Somebody),
             group(TopKind.Place, SearchMatch.places(query).map { TopEntry(it, score(it.title, listOf(it.words))) }, TopRow::Page),
         ),
     )

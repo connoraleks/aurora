@@ -11,6 +11,7 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesIn
+import live.bookworms.app.friends.reader
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicSeries
@@ -45,7 +46,7 @@ class SearchModelTest {
         main.after(299)
         assertEquals(emptyList<String>(), service.asked)
         main.after(1)
-        assertEquals(setOf("searchBooks sag quick", "searchBooks sag", "searchAuthors sag"), service.asked.toSet())
+        assertEquals(setOf("searchBooks sag quick", "searchBooks sag", "searchAuthors sag", "findPeople sag"), service.asked.toSet())
         assertEquals(Looking.Loading to Looking.Loading, now.bookSeriesAre to now.comicsAre)
         main.after(199)
         assertTrue("searchSeries sag" !in service.asked)
@@ -58,6 +59,23 @@ class SearchModelTest {
         assertTrue("searchComics sag" in service.asked)
         assertEquals(listOf("Comic of sag"), now.comics.map { it.name })
         assertEquals(List(4) { Looking.Done }, listOf(now.booksAre, now.authorsAre, now.bookSeriesAre, now.comicsAre))
+    }
+
+    @Test fun `people are asked for as books are, from two letters, and again when it failed`() {
+        service.people = listOf(reader("ana", "Ana Reyes"))
+        service.before = { if (it.startsWith("findPeople")) throw BackendError(null, "offline", "") }
+        model.look("an", SearchScope.Top)
+        main.after(300)
+        assertEquals(Looking.Failed, now.peopleAre)
+        service.before = {}
+        model.look("an", SearchScope.People)
+        main.after(300)
+        assertEquals(Looking.Done to listOf("Ana Reyes"), now.peopleAre to now.people.map { it.displayName })
+        assertEquals(2, service.asked.count { it == "findPeople an" })
+        model.look("ana", SearchScope.Books)
+        assertEquals("they still fit", listOf("Ana Reyes"), now.people.map { it.displayName })
+        main.after(300)
+        assertTrue("findPeople ana" !in service.asked)
     }
 
     @Test fun `typing on starts over, and only the last words are asked for`() {
@@ -194,7 +212,7 @@ class SearchModelTest {
         assertEquals(emptyList<String>(), service.asked)
         model.look("sa", SearchScope.Top)
         main.after(1_000)
-        assertEquals(listOf("searchBooks sa quick", "searchBooks sa"), service.asked)
+        assertEquals(listOf("searchBooks sa quick", "searchBooks sa", "findPeople sa"), service.asked)
         model.look("sa", SearchScope.Authors)
         main.after(1_000)
         assertEquals(Looking.Idle, now.authorsAre)
@@ -206,7 +224,7 @@ class SearchModelTest {
         assertEquals("searchComics sa", service.asked.last())
         model.look("sa", SearchScope.Books)
         main.after(1_000)
-        assertEquals("What's known isn't asked again", 3, service.asked.size)
+        assertEquals("What's known isn't asked again", 4, service.asked.size)
     }
 
     @Test fun `an empty box shows nothing found`() {
