@@ -166,7 +166,7 @@ class FriendPictures {
                 status = PageStatus("Ch. 32, do not talk to me", before(60 * 30), pinned = false), theme = PageTheme(backdrop = "library", accent = "rose", font = "mono"), showsBooks = true, topBooks = books,
             )) else it
         }
-        picture("person-dressed", until = hasText("Reads most in 2026")) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
+        picture("person-dressed", until = hasContentDescription("Ch. 32, do not talk to me", substring = true)) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
     }
 
     /** Everything Ana put on her page. */
