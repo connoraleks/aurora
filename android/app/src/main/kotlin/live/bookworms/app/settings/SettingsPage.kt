@@ -29,6 +29,7 @@ import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.SwitchRow
 import live.bookworms.app.design.Waiting
+import live.bookworms.app.design.leaving
 import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
@@ -60,7 +61,7 @@ fun SettingsPage(
     val scroll = rememberScrollState()
     // Where it stands on the page, however far that's scrolled.
     var privacyAt by remember { mutableStateOf<Int?>(null) }
-    SubPage(leaving(profile, back), "Settings", scroll = scroll, end = { SaveProfile(profile.waits) { profile.save() } }) {
+    SubPage(leaving(profile.waits, profile::save, profile::discard, back), "Settings", scroll = scroll, end = { SaveProfile(profile.waits) { profile.save() } }) {
     val mine by model.now.collectAsStateWithLifecycle()
     val trouble by model.trouble.collectAsStateWithLifecycle()
     val problem by model.problem.collectAsStateWithLifecycle()

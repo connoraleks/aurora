@@ -27,6 +27,7 @@ import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.ClubKey
 import live.bookworms.app.shell.ClubPeopleKey
+import live.bookworms.app.shell.ClubSettingsKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
@@ -101,6 +102,30 @@ class ClubPictures {
     @Test fun `and who read most`() = people("club-leaderboard", "This week")
 
     @Test fun `one without a book`() = club("club-bookless", "Quiet Pages", "quiet")
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun settings(name: String, id: String = "tide", then: ComposeUiTest.() -> Unit = {}) = picture(name, until = hasText("Members ·", substring = true), then = then) {
+        MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey(id)); open(ClubSettingsKey(id)) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    @Test fun `its settings`() = settings("club-settings")
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `the owner's end of them`() = settings("club-settings-end") { onNode(hasText("Delete Tidewater…")).performScrollTo() }
+
+    @Test fun `a member's`() = settings("club-settings-member", "quiet")
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `deleting it`() = settings("club-delete") {
+        onNode(hasText("Delete Tidewater…")).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(hasText("Delete the club")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `inviting people`() = picture("club-invite", until = hasText("Members"), then = {
+        onNode(hasClickAction() and hasText("Invite")).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(hasText("Priya Nair")).fetchSemanticsNodes().isNotEmpty() }
+    }) { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {} }
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun `starting one`() = picture("clubs-start", until = hasText("Your clubs"), then = {

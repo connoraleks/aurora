@@ -228,6 +228,19 @@ class MainScreenTest {
         page.onAllNodesWithText("Create invite link").assertCountEquals(0)
     }
 
+    @Test fun `leaving a club closes everything of it, and says so`() {
+        service.withClubs()
+        show()
+        page.runOnIdle { places.open(ClubKey("quiet")) }
+        appears("Club settings")
+        page.onNodeWithContentDescription("Club settings").performClick()
+        appears("Leave Quiet Pages…")
+        button("Leave Quiet Pages…").performSemanticsAction(SemanticsActions.OnClick)
+        page.onNode(hasText("Leave the club") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        appears("You left Quiet Pages.")
+        assertEquals(listOf<NavKey>(FirstPage(Tab.Home)), places.stack(Tab.Home).toList())
+    }
+
     @Test fun `the four are a list of tabs to TalkBack, in order`() {
         show()
         val group = page.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).fetchSemanticsNode()

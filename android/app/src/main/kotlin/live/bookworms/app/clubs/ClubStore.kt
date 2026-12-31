@@ -20,8 +20,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubCard
+import live.bookworms.app.data.ClubCareBackend
 import live.bookworms.app.data.ClubInvitation
 import live.bookworms.app.data.ClubsBackend
 import live.bookworms.app.data.MyClub
@@ -43,6 +46,9 @@ import live.bookworms.rules.Signal
 @Serializable
 data class YourClubs(val clubs: List<MyClub>, val cards: Map<String, ClubCard> = emptyMap(), val invitations: List<ClubInvitation> = emptyList())
 
+/** You aren't in a club anymore. [words] say so. */
+class GoneClub(val id: String, val words: String)
+
 /** What came of getting into a club. */
 sealed interface Made {
     data class Club(val id: String) : Made
@@ -55,12 +61,12 @@ sealed interface Made {
 }
 
 /**
- * Your clubs, for every page, and the only thing that gets you into one. When an answer gets lost,
+ * Your clubs, for every page, and the only thing that gets you into one, or out of it. When an answer gets lost,
  * the lists are asked again before anything is said. What was begun goes on when the page that
  * asked for it goes away, and ends when you sign out.
  */
 class ClubStore(
-    private val backend: ClubsBackend,
+    private val backend: Backend,
     private val copies: SavedCopies,
     private val userId: String,
     private val notes: Notes,
@@ -77,10 +83,10 @@ class ClubStore(
     /** They, or what they're up to, couldn't be asked the last time, so that may be old. */
     val trouble: StateFlow<Old?> = couldnt.asStateFlow()
 
-    private val left = Channel<MyClub>(Channel.UNLIMITED)
+    private val left = Channel<GoneClub>(Channel.UNLIMITED)
 
     /** Each club you were in and aren't anymore, once. For one listener. */
-    val gone: Flow<MyClub> = left.receiveAsFlow()
+    val gone: Flow<GoneClub> = left.receiveAsFlow()
 
     private val answers = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
@@ -126,10 +132,14 @@ class ClubStore(
         couldnt.value = failed?.old
         keep(fresh)
         for (club in before?.clubs.orEmpty().filter { was -> fresh.clubs.none { it.id == was.id } }) {
-            copies.remove(userId, pageOf(club.id))
-            left.trySend(club)
+            out(club.id, leaving[club.id] ?: "You're not in ${club.name} anymore.")
         }
         return true
+    }
+
+    private suspend fun out(clubId: String, words: String) {
+        copies.remove(userId, pageOf(clubId))
+        left.trySend(GoneClub(clubId, words))
     }
 
     private fun <T : Any> CoroutineScope.orNull(ask: suspend () -> T, failed: (BackendError) -> Unit = {}): Deferred<T?> = async {
@@ -234,6 +244,41 @@ class ClubStore(
     }
 
     private fun String.unlessOffline() = if (couldnt.value == Old.Offline) BookActions.OFFLINE else this
+
+    // Getting out of one
+
+    /** What's said of the clubs you're on your way out of, by their ids. */
+    private val leaving = mutableMapOf<String, String>()
+
+    suspend fun leave(club: Club): Outcome =
+        goes(club, "You left ${club.name}.", "Couldn't leave the club. Try again.", "You can't leave the club. If you own it, hand it to someone else first.") { backend.takeOutOfClub(club.id, userId) }
+
+    /** For everyone in it. */
+    suspend fun delete(club: Club): Outcome =
+        goes(club, "You deleted ${club.name}.", "Couldn't delete the club. Try again.", "Only the owner can delete the club.") { backend.deleteClub(club.id) }
+
+    private suspend fun goes(club: Club, words: String, failed: String, refused: String, go: suspend () -> Unit): Outcome = viewModelScope.outlasting(notes) {
+        leaving[club.id] = words
+        try {
+            try {
+                go()
+            } catch (e: BackendError) {
+                // You may be out all the same.
+                if (!refreshed() || isIn(club.id)) return@outlasting Outcome.Failed((if (e.code == ClubCareBackend.NOT_YOURS) refused else failed).unlessOffline(e))
+            }
+            // You're out, whether or not your clubs can be asked now.
+            turn.withLock {
+                val all = known.value
+                if (all == null || isIn(club.id)) {
+                    all?.let { keep(it.copy(clubs = it.clubs.filter { one -> one.id != club.id }, cards = it.cards - club.id)) }
+                    out(club.id, words)
+                }
+            }
+            Outcome.Saved
+        } finally {
+            leaving -= club.id
+        }
+    }
 
     // Invitations
 

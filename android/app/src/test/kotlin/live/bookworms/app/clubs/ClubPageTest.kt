@@ -84,6 +84,8 @@ class ClubPageTest : OnClubs() {
         show()
         appears("Members")
         assertFalse(has(hasText("Invite")))
+        called("Club settings").performClick()
+        assertEquals(listOf("settings of tide"), opened)
     }
 
     @Test fun `six of a larger club, and the way to all of them`() {

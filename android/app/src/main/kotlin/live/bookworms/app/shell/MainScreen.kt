@@ -74,11 +74,13 @@ import live.bookworms.app.book.BookModel
 import live.bookworms.app.book.BookPage
 import live.bookworms.app.book.ChaptersModel
 import live.bookworms.app.book.ChaptersPage
+import live.bookworms.app.clubs.ClubCare
 import live.bookworms.app.clubs.ClubDoors
 import live.bookworms.app.clubs.ClubInvites
 import live.bookworms.app.clubs.ClubModel
 import live.bookworms.app.clubs.ClubPage
 import live.bookworms.app.clubs.ClubPeople
+import live.bookworms.app.clubs.ClubSettingsPage
 import live.bookworms.app.clubs.ClubStore
 import live.bookworms.app.clubs.ClubsHere
 import live.bookworms.app.clubs.InvitePeopleSheet
@@ -349,12 +351,12 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     LaunchedEffect(clubs, places) { clubs.gone.collect {
         val asking = it.id == inviting
         if (asking) inviting = null
-        if (places.leaveClub(it.id) || asking) actions.notes.show("You're not in ${it.name} anymore.")
+        if (places.leaveClub(it.id) || asking) actions.notes.show(it.words)
     } }
     var starting by rememberSaveable { mutableStateOf(false) }
     val clubDoors = remember(places, adding) {
         ClubDoors(
-            club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it },
+            club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it }, settings = { places.open(ClubSettingsKey(it)) },
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
@@ -516,6 +518,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     }, land = places.landing?.takeIf { it.username == opened.username }?.panel, landed = places::landed) { places.back() }
                     is ClubKey -> ClubPage(viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }, shelf, account.userId, clubDoors, instant) { places.back() }
                     is ClubPeopleKey -> ClubPeople(viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }, account.userId, clubDoors) { places.back() }
+                    is ClubSettingsKey -> {
+                        val club = viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }
+                        ClubSettingsPage(viewModel { ClubCare(backend, clubs, club, opened.clubId, account.userId, actions.notes) }, account.userId) { places.back() }
+                    }
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username, clock = instant) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }

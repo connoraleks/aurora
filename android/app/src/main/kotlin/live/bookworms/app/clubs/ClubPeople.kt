@@ -105,7 +105,12 @@ private fun Part(title: String, under: String, end: (@Composable () -> Unit)? = 
 }
 
 @Composable
-private fun Members(club: Club, doors: ClubDoors) = Part("Members", ClubWords.members(club.members.size), if (club.role.isAdmin) ({ SmallPill("Invite", { doors.invite(club.id) }) }) else null) {
+private fun Members(club: Club, doors: ClubDoors) = Part("Members", ClubWords.members(club.members.size), if (club.role.isAdmin) ({
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SmallPill("Manage", { doors.settings(club.id) })
+        SmallPill("Invite", { doors.invite(club.id) })
+    }
+}) else null) {
     Lines(club.members, { it.userId }) { member ->
         val line = member.person?.let { "@${it.username}" } ?: ClubRoom.memberLine(null, null, null, member.joinedAt)
         MemberRow(member, line, member.role.label, doors.person, strong = member.role == ClubRole.Owner)

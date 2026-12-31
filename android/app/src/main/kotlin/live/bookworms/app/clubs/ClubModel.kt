@@ -75,6 +75,14 @@ class ClubModel(
         viewModelScope.launch { load() }
     }
 
+    /** You changed it, and the database said yes. It's so also when the club can't be asked now. */
+    suspend fun changed(change: (Club) -> Club) = viewModelScope.launch {
+        turn.withLock {
+            now.value.club?.let { stands(now.value.of(change(it))) }
+            ask()
+        }
+    }.join()
+
     private suspend fun ask() {
         val club = try {
             backend.club(clubId)

@@ -104,13 +104,13 @@ class ClubModelTest {
         val model = model().asks()
         service.clubs = service.clubs.filter { it.id != "tide" }
         val left = mutableListOf<String>()
-        main.launch { store.gone.collect { left += it.name } }
+        main.launch { store.gone.collect { left += it.words } }
         model.asks()
         assertTrue(model.page.value.gone)
         assertNull(model.page.value.club)
         assertNull(model.page.value.places)
         assertNull(kept())
-        assertEquals("your clubs hear of it, which closes its pages", listOf("Tidewater"), left)
+        assertEquals("your clubs hear of it, which closes its pages", listOf("You're not in Tidewater anymore."), left)
         assertTrue(store.lists.value!!.clubs.none { it.id == "tide" })
     }
 

@@ -156,8 +156,8 @@ class ClubStoreTest {
         service.clubs = service.clubs.take(1)
         val store = store().apply { load() }
         val gone = mutableListOf<String>()
-        val hearing = launch { store.gone.collect { gone += it.name } }
-        until { gone == listOf("Quiet Pages") }
+        val hearing = launch { store.gone.collect { gone += it.words } }
+        until { gone == listOf("You're not in Quiet Pages anymore.") }
         hearing.cancel()
     }
 

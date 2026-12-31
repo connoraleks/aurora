@@ -22,12 +22,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.launch
+import live.bookworms.app.R
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.GlowBook
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.PageDress
 import live.bookworms.app.design.Problem
+import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.Waiting
@@ -74,7 +76,7 @@ fun ClubPage(model: ClubModel, shelf: ShelfModel, me: String, doors: ClubDoors, 
     PageDress(theme?.let { dressOf(Theme.look, it) }, null) {
         val own = remember(books) { Theirs { id -> books?.find { it.bookId == id } } }
         CompositionLocalProvider(LocalTheirs provides own) {
-            SubPage(back, width = 720.dp, glow = light, again = {
+            SubPage(back, width = 720.dp, glow = light, end = club?.let { { RoundButton(R.drawable.gear, "Club settings", { doors.settings(it.id) }) } }, again = {
                 shelf.load(force = true)
                 model.load()
             }) {

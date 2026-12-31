@@ -33,10 +33,11 @@ class ClubPeopleTest : OnClubs() {
         show()
         appears("Members")
         button("Invite").performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(listOf("invite to tide"), opened)
+        button("Manage").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("invite to tide", "settings of tide"), opened)
         service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(role = ClubRole.Member) }
         later { model.load() }
-        until { !has(hasText("Invite")) }
+        until { !has(hasText("Invite")) && !has(hasText("Manage")) }
     }
 
     @Test fun `its members with their username and what they are`() {
