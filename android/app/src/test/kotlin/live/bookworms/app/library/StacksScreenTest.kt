@@ -2,9 +2,13 @@ package live.bookworms.app.library
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -31,6 +35,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -46,6 +51,7 @@ import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.search.yours
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.BookKey
+import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.SeriesStackKey
@@ -56,6 +62,7 @@ import live.bookworms.rules.MissingBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -330,6 +337,21 @@ class StacksScreenTest {
         start()
         note("That stack isn't there anymore.")
         assertEquals(1, places.stack(Tab.Library).size)
+    }
+
+    @Test fun `a stack waits for how your Library shows its books`() {
+        val shelf = ShelfModel(service, copies, ME) { 0 }
+        val notes = Notes()
+        val adding = Adding(service, shelf, BookActions(service, shelf, notes))
+        val missing = SeriesStackModel(service, shelf, "dune")
+        var layout by mutableStateOf<Layout?>(null)
+        page.setContent {
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { SeriesStackPage("dune", null, missing, shelf, notes, layout, null, emptyMap(), adding, {}, { fail("It closed") }) {} } }
+        }
+        there(isHeading() and hasText("Dune"))
+        page.onNode(book("Dune 1")).assertDoesNotExist()
+        page.runOnIdle { layout = Layout.Spines }
+        there(book("Dune 1"))
     }
 
     @Test fun `a series' stack has what's missing too`() {

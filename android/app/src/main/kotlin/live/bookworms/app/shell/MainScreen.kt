@@ -403,9 +403,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     PickVoteKey -> PickVotePage(vote, shelf, { places.open(BookKey(it)) }) { places.back() }
                     is MoreLikeKey -> MoreLikePage(viewModel { MoreLikeModel(backend, parts, opened.like) }, suggested) { places.back() }
                     is BookSeriesKey -> BookSeriesPage(viewModel { BookSeriesModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }, { places.open(AuthorKey(it)) }) { places.back() }
-                    is StackKey -> StackPage(opened.stackId, shelf, stacks, books?.layout ?: Layout.Covers, books?.bindery, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) }) { places.back() }
+                    is StackKey -> StackPage(opened.stackId, shelf, stacks, books?.layout, books?.bindery, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) }) { places.back() }
                     is SeriesStackKey -> SeriesStackPage(
-                        opened.series, opened.kind, viewModel { SeriesStackModel(backend, shelf, opened.series) }, shelf, actions.notes, books?.layout ?: Layout.Covers, books?.bindery, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) },
+                        opened.series, opened.kind, viewModel { SeriesStackModel(backend, shelf, opened.series) }, shelf, actions.notes, books?.layout, books?.bindery, palettes, adding, { places.open(BookKey(it)) }, { places.close(opened) },
                     ) { places.back() }
                     is SeriesKey -> SeriesPage(viewModel { SeriesModel(backend, opened.series) }, adding, actions.notes) { places.back() }
                     AwardsKey -> AwardsPage(viewModel { AwardsModel(backend) }, { slug, name -> places.open(AwardKey(slug, name)) }) { places.back() }
