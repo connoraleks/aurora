@@ -101,6 +101,9 @@ private fun metal(tone: StampTone, whole: Rect): Brush {
     return Brush.linearGradient(0f to light, 0.4f to base, 0.51f to light, 0.62f to base, 1f to dark, start = Offset(whole.width * 0.05f, 0f), end = Offset(whole.width * 0.95f, whole.height))
 }
 
+/** The same gold on a thin frame, where a bright band would be all there is to see. */
+internal val goldFrame = StampTone.Gold.ordinal.minus(StampTone.Bronze.ordinal).let { at -> Brush.linearGradient(0f to Color(Tokens.stampLight[at]), 0.45f to Color(Tokens.stamp[at]), 1f to Color(Tokens.stampDark[at])) }
+
 private const val BUMPS = 18
 
 /** A circle with a scalloped rim, like a wax seal. */

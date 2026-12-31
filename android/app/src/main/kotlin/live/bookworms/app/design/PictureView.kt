@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
@@ -29,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +47,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -76,8 +81,8 @@ fun PictureView(picture: ReadyPicture, modifier: Modifier = Modifier, decorative
 
 /** Somebody's picture, or the first letter of their name. Whatever stands beside it says who it is. */
 @Composable
-fun Avatar(url: String?, name: String, modifier: Modifier = Modifier) {
-    Box(modifier.aspectRatio(1f).pictureCircle().background(Theme.card.surfaceRaised).background(Theme.colors.accentSoft), contentAlignment = Alignment.Center) {
+fun Avatar(url: String?, name: String, modifier: Modifier = Modifier, /** The whole square of it, for a frame. */ framed: Boolean = false) {
+    Box((if (framed) modifier else modifier.aspectRatio(1f).pictureCircle()).background(Theme.card.surfaceRaised).background(Theme.colors.accentSoft), contentAlignment = Alignment.Center) {
         BoxWithConstraints(Modifier.fillMaxSize().clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
             // A share of the circle, so it doesn't grow with the phone's text.
             val size = with(LocalDensity.current) { (maxWidth * 0.55f).toSp() }
@@ -95,6 +100,13 @@ internal fun initial(name: String): String {
 /** How every profile picture is cropped: round, with a hairline, so a pale one still has an edge on a pale page. */
 @Composable
 internal fun Modifier.pictureCircle() = clip(CircleShape).border(1.dp, Theme.colors.line, CircleShape)
+
+/** A thin gold frame around a portrait. */
+@Composable
+internal fun Modifier.pictureFrame(): Modifier {
+    val outer = RoundedCornerShape(5.dp)
+    return dropShadow(outer, Shadow(radius = 6.dp, color = Color.Black, offset = DpOffset(0.dp, 3.dp), alpha = 0.4f)).background(goldFrame, outer).padding(3.dp).clip(RoundedCornerShape(3.dp))
+}
 
 /** Shows [file], the image just sent there, for [url] until it's asked for again. */
 internal suspend fun keepPicture(context: Context, url: String, file: ByteArray) = withContext(Dispatchers.Default) {

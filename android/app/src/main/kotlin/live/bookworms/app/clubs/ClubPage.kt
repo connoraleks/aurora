@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,17 +37,19 @@ import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.friends.NumberCell
 import live.bookworms.app.friends.NumberCells
 import live.bookworms.app.library.LocalBookMenu
+import live.bookworms.app.library.LocalTheirs
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.Theirs
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.ClubRoom
 
 /**
  * A club's page (ClubView on the iPhone): its name over the book it reads, everyone's place in that
- * and what to do about it, then its numbers and its members. All of it is in the club's own color,
+ * and what to do about it, then its numbers, its room, the books its members have in common, and them. All of it is in the club's own color,
  * or without one lit by the book. Your own place is your library's to say.
  */
 @Composable
@@ -69,19 +72,24 @@ fun ClubPage(model: ClubModel, shelf: ShelfModel, me: String, doors: ClubDoors, 
     val theme = club?.look?.theme
     val light = book?.takeIf { theme == null }?.let { one -> one.coverUrl?.let { rememberGlow(remember(one) { listOf(GlowBook(one.id, one.title, it)) }) } }
     PageDress(theme?.let { dressOf(Theme.look, it) }, null) {
-        SubPage(back, width = 720.dp, glow = light, again = {
-            shelf.load(force = true)
-            model.load()
-        }) {
-            when {
-                club != null -> {
-                    known.old?.let { OutOfDate(it, what = "club", whose = "this") }
-                    ClubHeading(club)
-                    ClubBookCard(club, places, me, mine, books != null, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy))
-                    known.room?.let { RoomNumbers(it, club, now()) }
-                    MembersCard(club, places, known.room, doors)
+        val own = remember(books) { Theirs { id -> books?.find { it.bookId == id } } }
+        CompositionLocalProvider(LocalTheirs provides own) {
+            SubPage(back, width = 720.dp, glow = light, again = {
+                shelf.load(force = true)
+                model.load()
+            }) {
+                when {
+                    club != null -> {
+                        known.old?.let { OutOfDate(it, what = "club", whose = "this") }
+                        ClubHeading(club)
+                        ClubBookCard(club, places, me, mine, books != null, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy))
+                        known.room?.let { RoomNumbers(it, club, now()) }
+                        ClubRoomCard(club, known.room, doors)
+                        known.room?.let { SharedBooksCard(club, it, me, doors) }
+                        MembersCard(club, places, known.room, doors)
+                    }
+                    else -> NoClub(known, model::again)
                 }
-                else -> NoClub(known, model::again)
             }
         }
     }

@@ -84,6 +84,10 @@ class ClubPictures {
         club("club-color")
     }
 
+    @Test fun `its room, and the books they have in common`() = club("club-room", to = "The club finished Persuasion")
+
+    @Test fun `and who read those`() = club("club-common", to = "Three of you have read Middlemarch")
+
     @Test fun `and its members`() = club("club-members", to = "Members")
 
     private fun people(name: String, to: String? = null) = picture(name, until = hasText("People"), then = {

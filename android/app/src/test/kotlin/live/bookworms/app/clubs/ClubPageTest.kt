@@ -216,7 +216,7 @@ class ClubPageTest : OnClubs() {
         appears("The Salt Road")
         assertTrue(at("Log progress").left > at("The Salt Road").left)
         assertEquals("under the name, not under the cover", at("The Salt Road").left, at("You're at 41% · Ana Reyes leads at 71%").left, 2f)
-        assertTrue("in the middle, no wider than on the iPhone", page.onNode(hasText("Members")).fetchSemanticsNode().boundsInRoot.left > 80)
+        assertTrue("in the middle, no wider than on the iPhone", page.onNode(hasText("Members")).fetchSemanticsNode().positionInRoot.x > 80)
     }
 
     @Config(fontScale = 2f)
