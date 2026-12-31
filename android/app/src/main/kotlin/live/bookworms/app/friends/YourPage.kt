@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -37,10 +40,11 @@ class YourPage(private val backend: Backend, private val notes: Notes, private v
     /** How often something of it was saved: whoever shows your page asks for it again. */
     val saved: StateFlow<Int> = saves.asStateFlow()
 
-    private val behind = MutableStateFlow(false)
+    /** How often your picture was changed when it couldn't follow your bookplate. Null when it did. */
+    private val behind = MutableStateFlow<Int?>(null)
 
-    /** Your picture is your bookplate, and still the one from before. */
-    val pictureWaits: StateFlow<Boolean> = behind.asStateFlow()
+    /** Your picture is your bookplate, and still the one from before. Not once you have another one. */
+    val pictureWaits: StateFlow<Boolean> = combine(behind, picture.saved) { at, now -> at == now }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val turn = Mutex()
 
@@ -100,14 +104,14 @@ class YourPage(private val backend: Backend, private val notes: Notes, private v
             }
             val next = change(MyPage(bookplate = had)).tidied().bookplate
             if (next != had) sent({ it.bookplate == next }, { it.copy(bookplate = next) }) { backend.saveBookplate(next) }?.let { return@withLock Outcome.Failed(words(it)) }
-            else if (!behind.value) return@withLock Outcome.Saved
-            behind.value = pictured
+            else if (behind.value != picture.saved.value) return@withLock Outcome.Saved
+            behind.value = picture.saved.value.takeIf { pictured }
             if (pictured) try {
                 if (next == null) picture.remove() else picture.keep(next)
             } catch (e: BackendError) {
                 return@withLock Outcome.Failed("${if (next == null) "Your bookplate is removed, but it's still your picture." else "Your bookplate is saved, but your picture isn't."} ${e.again}")
             }
-            behind.value = false
+            behind.value = null
             Outcome.Saved
         }
     }

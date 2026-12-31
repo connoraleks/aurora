@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.OwnPicture
@@ -22,6 +24,7 @@ class MyPicture(
     private val now: () -> Long = System::currentTimeMillis, private val told: suspend (url: String?, file: OwnPicture?) -> Unit,
 ) {
     private val saves = MutableStateFlow(0)
+    private val turn = Mutex()
 
     /** How often it was changed: whoever shows your page asks for it again. */
     val saved: StateFlow<Int> = saves.asStateFlow()
@@ -38,7 +41,8 @@ class MyPicture(
     /** The first letter of your name stands there again. */
     suspend fun remove() = keep(null)
 
-    private suspend fun keep(file: OwnPicture?) {
+    /** One after the other: each takes the files of the one before away. */
+    private suspend fun keep(file: OwnPicture?) = turn.withLock {
         val address = try {
             backend.setAvatar(file)
         } catch (e: BackendError) {

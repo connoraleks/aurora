@@ -227,6 +227,20 @@ class YourPageTest {
         assertEquals("drawn for each try", 2, drawn.size)
     }
 
+    @Test fun `another picture from Settings is what it waited for`() = runBlocking {
+        yours("https://pictures.example/bookplate-1.png")
+        your.load()
+        service.before = { if (it.startsWith("setAvatar")) throw refused }
+        your.saveBookplate { it.copy(bookplate = cat) }
+        assertTrue(your.pictureWaits.value)
+        service.before = {}
+        picture.remove()
+        assertFalse(your.pictureWaits.value)
+        service.asked.clear()
+        assertEquals(Outcome.Saved, your.saveBookplate { it.copy(bookplate = cat) })
+        assertEquals(emptyList<String>(), sent)
+    }
+
     @Test fun `gone from your page and still your picture, it says that`() = runBlocking {
         yours("https://pictures.example/bookplate-1.png")
         service.bookplate = cat

@@ -51,6 +51,9 @@ class PictureChooser(userId: String, private val notes: Notes, private val ask: 
 
     /** What it is on your account. */
     private var had by mutableStateOf<ProfilePicture>(ProfilePicture.None)
+
+    /** You asked for your bookplate, which your picture may be already, but as it was once. */
+    private var afresh by mutableStateOf(false)
     private var open = false
     private val jobs = mutableListOf<Job>()
 
@@ -58,7 +61,7 @@ class PictureChooser(userId: String, private val notes: Notes, private val ask: 
     val changed get() = when (val now = choice) {
         PictureChoice.AsIs -> false
         is PictureChoice.Photo -> true
-        PictureChoice.Plate -> had != ProfilePicture.Plate
+        PictureChoice.Plate -> had != ProfilePicture.Plate || afresh
         is PictureChoice.Drawing -> had != ProfilePicture.Ready(ReadyPicture(now.name, color))
     }
 
@@ -83,8 +86,13 @@ class PictureChooser(userId: String, private val notes: Notes, private val ask: 
         }
     }
 
+    private var photo: Job? = null
+
+    /** Also instead of a photo that's still being opened. */
     fun take(picked: PictureChoice) {
+        photo?.cancel()
         choice = picked
+        afresh = picked == PictureChoice.Plate
         unopened = null
         told()
     }
@@ -94,14 +102,14 @@ class PictureChooser(userId: String, private val notes: Notes, private val ask: 
     }
 
     /** The photo you tapped, once it's here. */
-    fun open(photo: suspend () -> PickedPhoto?) {
+    fun open(picked: suspend () -> PickedPhoto?) {
         if (opening || busy) return
         opening = true
         unopened = null
         told()
-        jobs += viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
-                when (val it = photo()) {
+                when (val it = picked()) {
                     null -> unopened = "Couldn't open that photo. Try another one."
                     else -> choice = PictureChoice.Photo(it)
                 }
@@ -109,6 +117,8 @@ class PictureChooser(userId: String, private val notes: Notes, private val ask: 
                 opening = false
             }
         }
+        photo = job
+        jobs += job
     }
 
     fun save() {
@@ -138,6 +148,7 @@ class PictureChooser(userId: String, private val notes: Notes, private val ask: 
         choice = PictureChoice.AsIs
         color = first
         plate = null
+        afresh = false
         unopened = null
     }
 

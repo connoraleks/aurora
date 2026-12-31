@@ -1,6 +1,10 @@
 package live.bookworms.app.settings
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.Me
@@ -51,6 +55,20 @@ class MyPictureTest {
         }
         assertEquals("a refusal needs no second look", 2, service.asked.count { it == "profile" })
         assertEquals(emptyList<String?>() to 0, told to picture.saved.value)
+    }
+
+    @Test fun `one is kept after the other`() = runBlocking<Unit> {
+        val slow = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("setAvatar ready")) slow.await() }
+        val first = launch { picture.keep(cat) }
+        yield()
+        val second = launch { picture.remove() }
+        repeat(5) { yield() }
+        assertEquals(1, service.asked.count { it.startsWith("setAvatar") })
+        slow.complete(Unit)
+        listOf(first, second).joinAll()
+        assertEquals(listOf("ready-cat-teal-7.png", null), files)
+        assertNull(service.picture)
     }
 
     @Test fun `taken off after all, it's off`() = runBlocking {

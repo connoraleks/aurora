@@ -119,6 +119,18 @@ class ProfilePictureSheetTest : OnSettings() {
         button("Save").assertIsNotEnabled()
     }
 
+    @Test fun `your bookplate can be drawn again when the picture is one from before`() {
+        service.bookplate = cat
+        has("bookplate-1.png")
+        sheet(CHANGE)
+        shows("Bookplate: cat, initials S R")
+        button("Save").assertIsNotEnabled()
+        button(MINE).performClick()
+        button("Save").performClick()
+        closes()
+        assertTrue(kept.single(), Regex("setAvatar bookplate-[0-9]+\\.png").matches(kept.single()))
+    }
+
     @Test fun `a photo is yours once it's saved, and it stays while the phone turns`() {
         sheet()
         gallery.opening = CompletableDeferred()
@@ -134,6 +146,20 @@ class ProfilePictureSheetTest : OnSettings() {
         closes()
         assertTrue(kept.single(), Regex("setAvatar [0-9]+\\.jpg").matches(kept.single()))
         assertArrayEquals(gallery.photo!!.jpeg, service.picture!!.bytes)
+    }
+
+    @Test fun `picking something else while the photo opens leaves the photo out`() {
+        sheet()
+        gallery.opening = CompletableDeferred()
+        button(UPLOAD).performClick()
+        appears("Opening…")
+        take("Cat")
+        appears(UPLOAD)
+        gallery.opening.complete(Unit)
+        page.waitForIdle()
+        assertTrue("Cat" in picked())
+        assertFalse(there(hasContentDescription("Your photo")))
+        button("Save").assertIsEnabled()
     }
 
     @Test fun `a photo that can't be opened says so, and leaving the gallery changes nothing`() {
