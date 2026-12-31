@@ -190,6 +190,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                                 BigNumber.Opens.Books -> doors.finished(reader, "all")
                                 BigNumber.Opens.Year -> doors.finished(reader, "${reading?.year}")
                                 BigNumber.Opens.Reading -> doors.stack(null, null, Layout.List)
+                                BigNumber.Opens.Trophies -> {}
                             }
                         }) { if (mine != null) Customize { mine.change(null) } else NextSteps(who, stands, busy, steps) }
                     }

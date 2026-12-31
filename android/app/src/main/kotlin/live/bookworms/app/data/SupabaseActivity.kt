@@ -16,6 +16,7 @@ import kotlinx.serialization.json.put
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.CheeredCopy
 import live.bookworms.rules.CheeredLog
+import live.bookworms.rules.CheeredTrophy
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.Person
 import live.bookworms.rules.Reads
@@ -85,7 +86,7 @@ internal class SupabaseActivity(private val door: SupabaseDoor) : ActivityBacken
     }
 
     @Serializable
-    private data class Got(val emoji: String, @SerialName("created_at") val at: String, val from: Person? = null, val event: Event? = null, val copy: Copy? = null) {
+    private data class Got(val emoji: String, @SerialName("created_at") val at: String, val from: Person? = null, val event: Event? = null, val copy: Copy? = null, val achievement: CheeredTrophy? = null) {
         @Serializable
         data class Event(val id: Long, val percent: Double, val book: FriendBookRow? = null)
 
@@ -105,7 +106,7 @@ internal class SupabaseActivity(private val door: SupabaseDoor) : ActivityBacken
         door.readable<Got>(door.rows(answer.data)).mapNotNull { row ->
             val from = row.from ?: return@mapNotNull null
             val cheer = Cheer.of(row.emoji) ?: return@mapNotNull null
-            ReceivedCheer(from, cheer, row.at, row.event?.let { CheeredLog(it.id, it.percent, it.book?.card()) }, row.copy?.let { CheeredCopy(it.id, ReviewPart.of(it.review, it.rating), it.book?.card()) })
+            ReceivedCheer(from, cheer, row.at, row.event?.let { CheeredLog(it.id, it.percent, it.book?.card()) }, row.copy?.let { CheeredCopy(it.id, ReviewPart.of(it.review, it.rating), it.book?.card()) }, row.achievement)
                 .takeIf { it.key != null }
         }
     }
@@ -130,21 +131,43 @@ internal class SupabaseActivity(private val door: SupabaseDoor) : ActivityBacken
                     when (on) {
                         is Cheered.Log -> put("progress_event_id", on.id)
                         is Cheered.Review -> put("user_book_id", on.copyId)
+                        is Cheered.Trophy -> put("user_achievement_id", on.id)
                     }
                     put("emoji", cheer.key)
                 })
             } catch (e: PostgrestRestException) {
                 if (e.code != TAKEN) throw e
             }
-            on is Cheered.Log -> client.from("cheers").delete {
-                filter {
-                    eq("progress_event_id", on.id)
-                    eq("emoji", cheer.key)
-                    eq("from_user", me)
-                }
-            }
+            on is Cheered.Log -> takeBack("progress_event_id", on.id, cheer, me)
+            on is Cheered.Trophy -> takeBack("user_achievement_id", on.id, cheer, me)
             // One on a finished book may sit on the finish itself: both go.
             on is Cheered.Review -> door.call("uncheer_review", "p_user_book" to JsonPrimitive(on.copyId), "p_emoji" to JsonPrimitive(cheer.key))
+        }
+    }
+
+    private suspend fun takeBack(from: String, id: Long, cheer: Cheer, me: String) = client.from("cheers").delete {
+        filter {
+            eq(from, id)
+            eq("emoji", cheer.key)
+            eq("from_user", me)
+        }
+    }
+
+    @Serializable
+    private data class Feat(
+        val id: Long, @SerialName("user_id") val userId: String, val key: String, val level: Int, @SerialName("level_count") val levelCount: Int,
+        val yearly: Boolean, @SerialName("earned_at") val at: String, val cheers: List<GivenCheer>? = null,
+    )
+
+    override suspend fun trophyFeed(userIds: List<String>): List<EarnedTrophy> {
+        if (userIds.isEmpty()) return emptyList()
+        return door.signedIn {
+            val answer = door.call("achievement_feed", "p_users" to JsonArray(userIds.map(::JsonPrimitive)), "p_days" to JsonPrimitive(FEED_DAYS), "p_limit" to JsonPrimitive(REVIEWS))
+            val feats = door.readable<Feat>(door.rows(answer))
+            if (feats.isEmpty()) return@signedIn emptyList()
+            val found = client.from("profiles").select(Columns.raw(Reads.PERSON)) { filter { isIn("id", feats.map { it.userId }.distinct()) } }
+            val people = door.readable<Person>(door.rows(found.data)).associateBy { it.id }
+            feats.mapNotNull { EarnedTrophy(it.id, people[it.userId] ?: return@mapNotNull null, it.key, it.level, it.levelCount, it.yearly, it.at, it.cheers.orEmpty()) }
         }
     }
 
