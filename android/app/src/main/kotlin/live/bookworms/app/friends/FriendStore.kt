@@ -77,8 +77,7 @@ class FriendLists(
     fun at(now: Instant): Moment {
         val ids = friends.mapTo(HashSet()) { it.id }
         val statuses = Friends.statuses(
-            reading.filter { it.userId in ids && Friends.isReadingNow(Days.instant(it.updatedAt), it.fromLog, now) }
-                .map { it.userId to FriendStatus.Reading(it.book, Days.instant(it.startedAt), if (it.fromLog) Days.instant(it.updatedAt) else null) },
+            reading.filter { it.userId in ids && it.isStill(now) }.map { it.userId to it.asReading() },
             logs.filter { it.userId in ids }.map { it.userId to FriendStatus.Latest(it.book, it.percent, Days.instant(it.at)) },
             around.filterKeys { it in ids }.map { (id, at) -> id to Days.instant(at) },
         )
@@ -365,3 +364,7 @@ class FriendStore(
         fun pageOf(username: String) = "person $username"
     }
 }
+
+/** Whether they still have it open. */
+internal fun ReadingNow.isStill(now: Instant) = Friends.isReadingNow(Days.instant(updatedAt), fromLog, now)
+internal fun ReadingNow.asReading() = FriendStatus.Reading(book, Days.instant(startedAt), if (fromLog) Days.instant(updatedAt) else null)

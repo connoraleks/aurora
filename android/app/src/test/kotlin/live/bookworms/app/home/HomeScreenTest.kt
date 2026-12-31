@@ -48,6 +48,10 @@ import live.bookworms.app.discover.SeenSuggestions
 import live.bookworms.app.discover.SuggestionDoors
 import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.discover.Tastes
+import live.bookworms.app.friends.ActivityStore
+import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.NOON
+import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -101,12 +105,13 @@ class HomeScreenTest {
         val next = NextReadModel(service, SuggestionParts(shelf, Adding(service, shelf, actions), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes))
         val start = GettingStarted(copies, ME)
         home = HomeCards(service, copies, ME, notes)
+        val activity = ActivityStore(service, FriendStore(service, copies, ME, notes) { NOON }, copies, ME, notes) { NOON }
         CoroutineScope(Dispatchers.Main).launch { home.load() }
         page.setContent {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, {}, { _, _ -> }), {}) { NOON }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }

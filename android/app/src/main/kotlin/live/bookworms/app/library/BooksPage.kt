@@ -31,6 +31,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import live.bookworms.app.data.ShelfRow
@@ -44,11 +45,11 @@ import live.bookworms.app.shell.LocalPageRoom
 
 /**
  * A page of your books. It asks for them each time it comes up, and again when it's pulled down or
- * its [content] says so. `trying` while it asks again.
+ * its [content] says so, and then for what else is on it [besides]. `trying` while it asks again.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BooksPage(model: ShelfModel, content: @Composable BoxScope.(state: ShelfState, trying: Boolean, again: () -> Unit) -> Unit) {
+internal fun BooksPage(model: ShelfModel, besides: suspend () -> Unit = {}, content: @Composable BoxScope.(state: ShelfState, trying: Boolean, again: () -> Unit) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val page = LocalLifecycleOwner.current
     LaunchedEffect(model, page) { page.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.load() } }
@@ -59,7 +60,10 @@ internal fun BooksPage(model: ShelfModel, content: @Composable BoxScope.(state: 
         scope.launch {
             asked = true
             try {
-                model.load(force = true)
+                coroutineScope {
+                    launch { besides() }
+                    model.load(force = true)
+                }
             } finally {
                 asked = false
             }

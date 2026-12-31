@@ -51,14 +51,14 @@ internal fun Shown(store: FriendStore) = Shown { store.load() }
 
 /**
  * Your friends, what waits for your answer, and what they do (FriendsView on the iPhone): under each
- * other, or with room what they do [beside] the rest.
+ * other, or with room what they do [beside] the rest. What they do is in the last item. [lit]: the line of it you came for.
  */
-internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, feed: Feed?, beside: BookPageLayout, now: Instant, moves: PeopleMoves, answers: ReviewMoves, again: suspend () -> Unit) {
+internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, feed: Feed?, beside: BookPageLayout, now: Instant, moves: PeopleMoves, answers: ReviewMoves, again: suspend () -> Unit, lit: String? = null) {
     if (lists == null) return item("waiting") { NoPeople(trouble, again) }
     if (trouble != null) item("old") { OutOfDate(trouble, what = "friends") }
     val faces = @Composable { FaceRow(remember(lists, now) { lists.at(now) }, now, moves.doors) }
     val forYou: (@Composable (Modifier) -> Unit)? = if (lists.incoming.isEmpty()) null else ({ ForYou(lists.incoming, moves, it) })
-    val activity = @Composable { modifier: Modifier -> ActivityCard(feed, says = trouble == null, answers, again, modifier) }
+    val activity = @Composable { modifier: Modifier -> ActivityCard(feed, says = trouble == null, answers, again, modifier, lit) }
     when (beside) {
         BookPageLayout.Single -> {
             item("faces") { faces() }

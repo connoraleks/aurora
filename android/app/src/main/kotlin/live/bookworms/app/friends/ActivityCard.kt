@@ -1,5 +1,7 @@
 package live.bookworms.app.friends
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,16 +12,24 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,9 +70,9 @@ import live.bookworms.rules.Words
 /** Lines that show before you ask for the others. */
 internal const val FEED_SHOWN = 8
 
-/** What friends read, finished, thought and saved, and who cheered you on, the newest first (Activity on the iPhone's Friends page). [says]: the page doesn't say yet that it couldn't be asked. */
+/** What friends read, finished, thought and saved, and who cheered you on, the newest first (Activity on the iPhone's Friends page). [says]: the page doesn't say yet that it couldn't be asked. [lit]: the line you came for, which comes into view and stands out while it's set. */
 @Composable
-internal fun ActivityCard(feed: Feed?, says: Boolean, moves: ReviewMoves, again: suspend () -> Unit, modifier: Modifier = Modifier) = TitledCard("Activity", modifier) {
+internal fun ActivityCard(feed: Feed?, says: Boolean, moves: ReviewMoves, again: suspend () -> Unit, modifier: Modifier = Modifier, lit: String? = null) = TitledCard("Activity", modifier) {
     val entries = feed?.entries.orEmpty()
     when {
         feed == null -> WhenSlow { Waiting("Loading what your friends are up to") }
@@ -72,7 +82,7 @@ internal fun ActivityCard(feed: Feed?, says: Boolean, moves: ReviewMoves, again:
                 "Some of this may be missing or out of date. ${if (feed.trouble == Old.Offline) "You're not connected." else "Couldn't load all of it."}",
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-            if (entries.isEmpty()) Quiet() else Rows(entries, moves)
+            if (entries.isEmpty()) Quiet() else Rows(entries, moves, lit)
         }
     }
 }
@@ -84,20 +94,34 @@ private fun Quiet() = Column(Modifier.semantics(mergeDescendants = true) {}, ver
 }
 
 @Composable
-private fun Rows(entries: List<FeedEntry>, moves: ReviewMoves) = Column {
+private fun Rows(entries: List<FeedEntry>, moves: ReviewMoves, lit: String?) = Column {
     var all by rememberSaveable { mutableStateOf(false) }
-    Lines(if (all) entries else entries.take(FEED_SHOWN), { it.id }) { entry ->
+    val below = entries.indexOfFirst { it.id == lit } >= FEED_SHOWN
+    LaunchedEffect(below) { if (below) all = true }
+    Lines(if (all) entries else entries.take(FEED_SHOWN), { it.id }) { entry -> CameFor(entry.id == lit) {
         when (entry) {
             is FeedEntry.Progress -> Progress(entry, moves)
             is FeedEntry.Review -> Review(entry.card, moves)
             is FeedEntry.Quotes -> Entry(entry.book, moves, entry.at) { Headline(entry.person.displayName, entry.person, entry.book, sentence("${Activity.quoteVerb(entry.count)} ", entry.book.title), moves.doors) }
             is FeedEntry.Cheered -> CheeredYou(entry.group, moves)
         }
-    }
+    } }
     if (entries.size > FEED_SHOWN) {
         RowDivider()
         TextButton(if (all) "Show less" else "Show ${Words.formatCount(entries.size - FEED_SHOWN)} more", { all = !all }, Modifier.fillMaxWidth(), style = Theme.callout.copy(fontWeight = FontWeight.Medium))
     }
+}
+
+/** A line that may be the one you came for. */
+@Composable
+private fun CameFor(lit: Boolean, line: @Composable () -> Unit) {
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(lit) { if (lit) view.bringIntoView() }
+    val light by animateColorAsState(if (lit) Theme.colors.accentSoft else Theme.colors.accentSoft.copy(alpha = 0f), tween(400))
+    Box(Modifier.bringIntoViewRequester(view).drawBehind {
+        val over = 10.dp.toPx()
+        if (light.alpha > 0f) drawRoundRect(light, Offset(-over, 0f), Size(size.width + 2 * over, size.height), CornerRadius(12.dp.toPx()))
+    }) { line() }
 }
 
 /** A line of the feed: the book's cover, what happened, and when. [under] has the rest of the width. */

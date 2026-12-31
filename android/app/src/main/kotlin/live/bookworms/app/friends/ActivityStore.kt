@@ -319,6 +319,14 @@ class ActivityStore(
         work()
     }
 
+    /** The line of the feed about the newest cheer you got. One that Home has and the feed doesn't yet is asked for first. */
+    suspend fun newestCheer(): String? {
+        fun newest() = feed.value?.entries?.firstOrNull { it is FeedEntry.Cheered }
+        val (told, due) = newest() to home.value.cheers.firstOrNull()
+        if (told == null || due != null && Days.instant(told.at) < Days.instant(due.at)) load(force = true)
+        return newest()?.id
+    }
+
     /** Puts the cheers on Home away, on your other devices too. New ones show again. */
     suspend fun clearCheers(): Outcome {
         val before = tapped

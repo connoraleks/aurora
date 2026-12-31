@@ -7,11 +7,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
+import kotlinx.coroutines.delay
 import live.bookworms.app.book.BookPageLayout
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Segments
@@ -30,9 +34,9 @@ import live.bookworms.app.shell.TabTitle
 /** The three parts of Social. */
 enum class SocialPart { Friends, Clubs, Messages }
 
-/** Your friends, your clubs and your messages behind one switch (SocialView on the iPhone). [covers]: swear words are covered. */
+/** Your friends, your clubs and your messages behind one switch (SocialView on the iPhone). [covers]: swear words are covered. [cheers]: you came for the newest cheer you got, and once it's found, [cheered]. */
 @Composable
-fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityStore, friends: FriendStore, doors: PeopleDoors, covers: Boolean, toTop: Int = 0, now: () -> Instant = Instant::now) {
+fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityStore, friends: FriendStore, doors: PeopleDoors, covers: Boolean, toTop: Int = 0, now: () -> Instant = Instant::now, cheers: Boolean = false, cheered: () -> Unit = {}) {
     val list = rememberLazyListState()
     val seen = remember { toTop }
     LaunchedEffect(toTop) { if (toTop != seen) list.animateScrollToItem(0) }
@@ -43,7 +47,27 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
     val feed by activity.feed.collectAsStateWithLifecycle()
     val answers = remember(activity, doors, covers) { ReviewMoves(activity.userId, covers, doors, activity::cheer) }
     val again: suspend () -> Unit = { activity.load(force = true) }
-    if (part == SocialPart.Friends) Shown { activity.load() }
+    var lit by remember { mutableStateOf<String?>(null) }
+    if (part == SocialPart.Friends) {
+        Shown { activity.load() }
+        LaunchedEffect(cheers) {
+            if (!cheers) return@LaunchedEffect
+            try {
+                val newest = activity.newestCheer()
+                // By the next frame the page has all its parts.
+                withFrameNanos {}
+                list.scrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+                lit = newest
+            } finally {
+                cheered()
+            }
+        }
+        LaunchedEffect(lit) {
+            if (lit == null) return@LaunchedEffect
+            delay(LIT)
+            lit = null
+        }
+    }
     WithPeople(friends, doors) { moves ->
         LongPage(null, list = list, again = again.takeIf { part == SocialPart.Friends }) { width ->
             item("head") {
@@ -53,10 +77,13 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
                 }
             }
             when (part) {
-                SocialPart.Friends -> friendsPart(lists, trouble, feed, BookPageLayout.of(width + 40.dp, large), at, moves, answers, again)
+                SocialPart.Friends -> friendsPart(lists, trouble, feed, BookPageLayout.of(width + 40.dp, large), at, moves, answers, again, lit)
                 SocialPart.Clubs -> item("clubs") { Hint("Your clubs will be here.") }
                 SocialPart.Messages -> item("messages") { Hint("Your messages will be here.") }
             }
         }
     }
 }
+
+/** How long the line you came for stands out. */
+private const val LIT = 2_500L

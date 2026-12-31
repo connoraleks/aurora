@@ -152,6 +152,19 @@ class MainScreenTest {
         tab("You").assertIsSelected()
     }
 
+    @Test fun `a cheer on Home leads to it among what your friends do, and Back to Home`() {
+        service.withActivity()
+        show()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasClickAction() and hasText("Leo cheered your progress in Emma", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        page.onNode(hasClickAction() and hasText("Leo cheered your progress in Emma", substring = true)).performClick()
+        tab("Social").assertIsSelected()
+        appears("🔥 · at 40%")
+        page.onNodeWithText("🔥 · at 40%").assertIsDisplayed()
+        page.waitUntil(5_000) { page.waitForIdle(); !places.cheering }
+        back()
+        tab("Home").assertIsSelected()
+    }
+
     @Test fun `on a first day Home leads to Search, to your old library, and to books to read next`() {
         service.quickRows = listOf(SuggestionRow("picked", "Picked for you", items = listOf(Suggestion("Lantern", null, FoundBook("Lantern", openLibraryId = "Lantern")))))
         show()

@@ -241,6 +241,10 @@ class Places {
     var social by mutableStateOf(SocialPart.Friends)
         private set
 
+    /** Social was opened for the newest cheer you got, and hasn't found it yet. */
+    var cheering by mutableStateOf(false)
+        private set
+
     /** The tab that sent you to Search. */
     private var from by mutableStateOf<Tab?>(null)
 
@@ -293,6 +297,19 @@ class Places {
         this.social = social
     }
 
+    /** To the cheers you got, among what your friends do. */
+    fun cheers() {
+        tab = Tab.Social
+        from = null
+        toFirstPage(tab)
+        social = SocialPart.Friends
+        cheering = true
+    }
+
+    fun cheered() {
+        cheering = false
+    }
+
     /** To the Library, at Discover. */
     fun discover() {
         tab = Tab.Library
@@ -340,6 +357,7 @@ class Places {
         finding = null
         discovering = false
         social = SocialPart.Friends
+        cheering = false
         Tab.entries.forEach(::toFirstPage)
     }
 

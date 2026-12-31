@@ -31,7 +31,7 @@ import live.bookworms.rules.HomeCard
 import live.bookworms.rules.HomeOrder
 
 /** The cards Home has on Android so far. The league, friends reading now and your clubs come with their pages. */
-internal val Here = listOf(HomeCard.Current, HomeCard.Week, HomeCard.Also, HomeCard.Next)
+internal val Here = listOf(HomeCard.Current, HomeCard.Friends, HomeCard.Week, HomeCard.Also, HomeCard.Next)
 
 /** Those of them you have, in your order. */
 internal val HomeOrder.here: List<HomeCard> get() = order.filter { it in Here }

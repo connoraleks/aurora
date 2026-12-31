@@ -92,15 +92,16 @@ import live.bookworms.app.friends.PeopleModel
 import live.bookworms.app.friends.PeoplePage
 import live.bookworms.app.friends.PersonDoors
 import live.bookworms.app.friends.PersonModel
+import live.bookworms.app.friends.PersonPage
 import live.bookworms.app.friends.ReviewModel
 import live.bookworms.app.friends.ReviewPage
-import live.bookworms.app.friends.PersonPage
 import live.bookworms.app.friends.TheirStackPage
 import live.bookworms.app.friends.rememberYours
 import live.bookworms.app.goals.Goals
 import live.bookworms.app.goals.GoalsPage
 import live.bookworms.app.home.GettingStarted
 import live.bookworms.app.home.HomeCards
+import live.bookworms.app.home.HomeFriends
 import live.bookworms.app.home.HomeScreen
 import live.bookworms.app.importing.ImportModel
 import live.bookworms.app.importing.ImportPage
@@ -312,7 +313,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
-                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, places.toTop, now,
+                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, instant), places.toTop, now,
                         notice = newer.onHome.collectAsStateWithLifecycle().value?.let { { modifier -> UpdateCard(it, get, newer::notNow, modifier) } },
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }
@@ -326,7 +327,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             drops = drops, palettes = palettes, isSeenBy = settings.now.collectAsStateWithLifecycle().value?.let { WhoSees.of(it.settings.shelfVisibility) },
                         ) { places.open(BookKey(it)) }
                     }
-                    Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, places.toTop, instant)
+                    Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, places.toTop, instant, places.cheering, places::cheered)
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
                         SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(BookSeriesKey(it.name, it.author)) }, comic = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
