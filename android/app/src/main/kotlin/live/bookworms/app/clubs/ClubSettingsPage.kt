@@ -203,7 +203,7 @@ private fun MembersCard(club: Club, me: String, changing: Set<String>, make: (Cl
             )
             val person = member.person
             PersonRow(
-                (person ?: Person(member.userId, "", member.name)).let { if (you) it.copy(displayName = "${it.displayName} (you)") else it }, null, person?.let { "@${it.username}" }.orEmpty(),
+                (person ?: Person(member.userId, "", member.name)).let { if (you) it.copy(displayName = "${it.displayName} (you)") else it }, null, member.about(),
                 if (member.role.label == null && choices.isEmpty()) null else ({
                     RoleTag(member.role)
                     if (member.userId in changing && !you) Box(Modifier.size(48.dp).semantics { contentDescription = "Saving ${member.name}" }, contentAlignment = Alignment.Center) {
@@ -231,13 +231,13 @@ private fun HandOverCard(club: Club, me: String, pick: (ClubMember) -> Unit) {
 @Composable
 private fun ReportCard(care: ClubCare) {
     var reports by rememberSaveable { mutableStateOf(false) }
-    GlassPanel(Modifier.fillMaxWidth(), padding = 14.dp) { ActionRow(null, "Report club") { reports = true } }
+    GlassPanel(Modifier.fillMaxWidth()) { ActionRow(null, "Report club") { reports = true } }
     if (reports) ReportSheet("Report club", care::report) { reports = false }
 }
 
 /** The way out, or for the owner the end of it. */
 @Composable
-private fun OutCard(club: Club, enabled: Boolean, ask: () -> Unit) = GlassPanel(Modifier.fillMaxWidth(), padding = 14.dp) {
+private fun OutCard(club: Club, enabled: Boolean, ask: () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
     Column {
         ActionRow(null, "${if (club.role.canLeave) "Leave" else "Delete"} ${club.name}…", lead = false, enabled = enabled, color = Theme.colors.danger, onClick = ask)
         Under(if (club.role.canLeave) "You can join again with a new invite. Your comments stay in the discussion." else "As the owner you can't leave; hand the club to someone else first. Or delete it for everyone.")

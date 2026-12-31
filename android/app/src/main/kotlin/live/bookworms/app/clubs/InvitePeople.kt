@@ -92,9 +92,15 @@ private val DAYS = listOf(1, 7, 30, 90)
 @Composable
 internal fun InvitePeopleSheet(model: ClubInvites, clubs: ClubStore, close: () -> Unit) {
     val lists by clubs.lists.collectAsStateWithLifecycle()
+    val unknown by clubs.trouble.collectAsStateWithLifecycle()
     val links by model.links.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
-    LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.load() } }
+    LaunchedEffect(model, clubs, life) {
+        life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            launch { clubs.load() }
+            model.load()
+        }
+    }
     val scope = rememberCoroutineScope()
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val does: (suspend () -> Outcome) -> Unit = { change -> scope.launch { (change() as? Outcome.Failed)?.let { problem = it.words } } }
@@ -113,7 +119,7 @@ internal fun InvitePeopleSheet(model: ClubInvites, clubs: ClubStore, close: () -
     }, way = "Close", full = true) {
         val role = lists?.clubs?.let { all -> all.find { it.id == model.clubId }?.role ?: ClubRole.Member }
         when {
-            role == null -> WhenSlow { Waiting("Loading the club") }
+            role == null -> unknown?.let { NotLoaded(it, "this club") { clubs.load(force = true) } } ?: WhenSlow { Waiting("Loading the club") }
             !role.isAdmin -> EmptyNote("Only club admins can invite people.")
             else -> {
                 val trouble by model.trouble.collectAsStateWithLifecycle()

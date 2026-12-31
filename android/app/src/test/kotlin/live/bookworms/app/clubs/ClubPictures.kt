@@ -124,7 +124,7 @@ class ClubPictures {
     @OptIn(ExperimentalTestApi::class)
     @Test fun `inviting people`() = picture("club-invite", until = hasText("Members"), then = {
         onNode(hasClickAction() and hasText("Invite")).performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(hasText("Priya Nair")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeBy(100); waitForIdle(); onAllNodes(hasText("Priya Nair")).fetchSemanticsNodes().isNotEmpty() }
     }) { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {} }
 
     @OptIn(ExperimentalTestApi::class)

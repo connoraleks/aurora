@@ -104,6 +104,9 @@ private fun Part(title: String, under: String, end: (@Composable () -> Unit)? = 
     }
 }
 
+/** Who they are, or since when somebody was in it who isn't there anymore. */
+internal fun ClubMember.about(): String = person?.let { "@${it.username}" } ?: ClubRoom.memberLine(null, null, null, joinedAt)
+
 @Composable
 private fun Members(club: Club, doors: ClubDoors) = Part("Members", ClubWords.members(club.members.size), if (club.role.isAdmin) ({
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -112,8 +115,7 @@ private fun Members(club: Club, doors: ClubDoors) = Part("Members", ClubWords.me
     }
 }) else null) {
     Lines(club.members, { it.userId }) { member ->
-        val line = member.person?.let { "@${it.username}" } ?: ClubRoom.memberLine(null, null, null, member.joinedAt)
-        MemberRow(member, line, member.role.label, doors.person, strong = member.role == ClubRole.Owner)
+        MemberRow(member, member.about(), member.role.label, doors.person, strong = member.role == ClubRole.Owner)
     }
 }
 

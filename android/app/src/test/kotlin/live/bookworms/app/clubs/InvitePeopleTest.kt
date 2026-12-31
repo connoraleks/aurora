@@ -66,6 +66,15 @@ class InvitePeopleTest : OnClubs() {
         page.everyTargetIsBigEnough()
     }
 
+    @Test fun `opened before anybody asked for your clubs`() {
+        service.before = { throw lost }
+        onClubs { InvitePeopleSheet(model, yourClubs) {} }
+        appears("You're not connected. Connect to see this club.")
+        service.before = {}
+        button("Try again").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Create invite link")
+    }
+
     @Test fun `asking somebody, and taking it back`() {
         show()
         press("Invite Priya Nair")

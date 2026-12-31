@@ -105,7 +105,7 @@ internal fun PersonRow(person: Person, open: (() -> Unit)?, note: String? = null
     val who = @Composable { Who(person, note ?: "@${person.username}", reading = false, if (open == null) Modifier else Modifier.clip(RowShape).clickable(role = Role.Button, onClick = open)) }
     if (actions == null) who() else Beside(Modifier.fillMaxWidth(), gap = 12.dp) {
         who()
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { actions() }
     }
 }
 
