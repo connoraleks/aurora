@@ -24,8 +24,10 @@ import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
+import live.bookworms.app.friends.reader
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.AudibleKey
 import live.bookworms.app.shell.GenresKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.NoticeKey
@@ -42,6 +44,8 @@ import org.robolectric.RobolectricTestRunner
 class SettingsPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply {
         me = Me("Sam Reed", "sam_reads")
+        people = listOf(reader("ana", "Ana Reyes"))
+        friendIds = listOf("ana")
         profile = profile.copy(username = "sam_reads", displayName = "Sam Reed", bio = "Sea stories, slow mysteries and anything with a map in the front.", genres = listOf("Fantasy", "Mystery", "Nautical"))
         settings = AccountSettings(defaultFormat = "physical")
         books = listOf(row("The Lantern Keeper", percent = 42.0, author = "Mara Ellison", id = "a").copy(totalPages = 320), row("A Quiet Orchard", "want_to_read", author = "Ines Calder", id = "c"))
@@ -76,6 +80,8 @@ class SettingsPictures {
     @Test fun `a note to us`() = draw("settings-feedback") { tap("Send feedback") }
 
     @Test fun `deleting your account`() = draw("settings-delete") { tap("Delete account…") }
+
+    @Test fun `logging from Audible`() = draw("audible-steps", AudibleKey, shown = hasText("Not working?"))
 
     @Test fun `a license`() = draw("settings-license", NoticeKey("supabase-kt"), shown = hasText("Jan Tennert", substring = true))
 

@@ -13,7 +13,8 @@ import org.junit.runner.RunWith
 
 /**
  * One asks, the other accepts, sees what they read, cheers it, answers, and later blocks them, and a
- * stranger's page keeps what's theirs. And a friend who reads now, and cheers you on, stands on Home.
+ * stranger's page keeps what's theirs. A friend who reads now, and cheers you on, stands on Home. And a
+ * link to somebody, or to a book, opens in the app.
  */
 @RunWith(AndroidJUnit4::class)
 class FriendsPathTest : PhoneTest() {
@@ -53,6 +54,14 @@ class FriendsPathTest : PhoneTest() {
         phone.reaches(By.text("No replies yet. Be the first."))
         phone.tap(By.desc("Back"))
 
+        // On the book's page they stand under With your people, with what they wrote.
+        val book = "books/${copy(asker, FOR_FRIENDS).getString("book_id")}"
+        phone.follow(book)
+        phone.reaches(By.text("With your people"))
+        phone.reaches(By.text("$ASKER finished it"))
+        phone.reaches(By.text(THEIR_WORDS))
+        phone.tap("Social")
+
         // Friends stand in the row of faces, and lead to their page.
         phone.tap(face(ASKER), first = Direction.UP)
         phone.reaches(By.text(ASKER))
@@ -73,6 +82,11 @@ class FriendsPathTest : PhoneTest() {
         phone.reaches(By.text("Activity"))
         phone.doesNotSee(finish)
         assertTrue("Somebody blocked can still ask", runCatching { ask() }.isFailure)
+        // The book is still open on Home, and they're gone from it.
+        phone.tap("Home")
+        phone.reaches(By.text("None of your friends or clubs have this one yet."))
+        phone.doesNotSee(By.text(THEIR_WORDS))
+        phone.tap(By.desc("Back"))
         signOut()
 
         // Who was blocked isn't told, and can't find them.
@@ -115,6 +129,20 @@ class FriendsPathTest : PhoneTest() {
         phone.tap(By.desc("Clear cheers"))
         phone.doesNotSee(cheer)
         phone.until("the cheers weren't put away") { JSONArray(asks("GET", "rest/v1/user_settings?select=cheers_cleared_at&cheers_cleared_at=not.is.null", reader = asked)).length() == 1 }
+    }
+
+    @Test fun aLinkOpensInTheApp() {
+        // It waits until somebody is signed in.
+        phone.follow("people/${JSONArray(asks("GET", "rest/v1/profiles?select=username&id=eq.${stranger.id}", reader = stranger)).getJSONObject(0).getString("username")}")
+        signIn(asked)
+        phone.reaches(By.text(STRANGER))
+        phone.reaches(By.descContains(THEIR_BOOK))
+
+        phone.follow("books/${copy(stranger, THEIR_BOOK).getString("book_id")}")
+        phone.reaches(By.text("With your people"))
+        phone.reaches(By.text("$STRANGER is 30% through"))
+        phone.tap("Finish times")
+        phone.reaches(By.textStartsWith("Perpetua is on day"))
     }
 
     /** From outside, with their own sign-in. */

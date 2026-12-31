@@ -1,0 +1,4 @@
+{"from": "src/domain/finish-times.ts", "cases": [
+  {"in":{"day":4,"progress_percent":71.9},"out":"is on day 4, at 71%"},
+  {"in":{"day":null,"progress_percent":null},"out":"is on day 1, at 0%"}
+]}

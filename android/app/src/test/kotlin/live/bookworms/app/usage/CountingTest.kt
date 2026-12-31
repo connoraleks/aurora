@@ -12,6 +12,7 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.Notice
 import live.bookworms.app.design.Problem
 import live.bookworms.app.shell.AcknowledgementsKey
+import live.bookworms.app.shell.AudibleKey
 import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.AwardKey
 import live.bookworms.app.shell.AwardsKey
@@ -33,9 +34,9 @@ import live.bookworms.app.shell.NumbersKey
 import live.bookworms.app.shell.PeopleKey
 import live.bookworms.app.shell.PersonKey
 import live.bookworms.app.shell.PickVoteKey
+import live.bookworms.app.shell.ReviewKey
 import live.bookworms.app.shell.SeriesKey
 import live.bookworms.app.shell.SeriesStackKey
-import live.bookworms.app.shell.ReviewKey
 import live.bookworms.app.shell.SettingsKey
 import live.bookworms.app.shell.StackKey
 import live.bookworms.app.shell.StatsKey
@@ -72,7 +73,7 @@ class CountingTest {
             ImportKey to Screen.Import, StatsKey to Screen.Stats, HistoryKey() to Screen.ReadingHistory, GoalsKey to Screen.Goals, NumbersKey() to Screen.BooksInNumbers,
             NumbersBooksKey("all", NumbersChart.entries.first()) to Screen.BooksInNumbers, SettingsKey to Screen.Settings, ReviewKey("r") to Screen.Review, NewsKey to Screen.WhatsNew, AcknowledgementsKey to Screen.Acknowledgements, PickVoteKey to Screen.HelpMePick,
             PeopleKey() to Screen.People, PersonKey("ana_reads") to Screen.Profile, TheirStackKey("ana_reads") to null,
-            ChaptersKey("b") to null, StackKey("s") to null, SeriesStackKey("Dune") to null, GenresKey to null, CreditsKey to null, NoticeKey("Kotlin") to null,
+            ChaptersKey("b") to null, StackKey("s") to null, SeriesStackKey("Dune") to null, GenresKey to null, CreditsKey to null, NoticeKey("Kotlin") to null, AudibleKey to null,
         )) assertEquals("$key", screen, screenOf(key, discovering = true))
     }
 

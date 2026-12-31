@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -61,6 +62,7 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.Choice
 import live.bookworms.app.design.ChoiceMenu
+import live.bookworms.app.design.NO_SHARING
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
@@ -70,6 +72,8 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
+import live.bookworms.app.design.shareWords
+import live.bookworms.app.friends.ReviewMoves
 import live.bookworms.app.goals.FinishBySheet
 import live.bookworms.app.goals.Goals
 import live.bookworms.app.library.Adding
@@ -89,8 +93,10 @@ import live.bookworms.app.shell.DiscoverKey
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.timer.TimerModel
+import live.bookworms.rules.FinishTimes
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Moment
+import live.bookworms.rules.WebLinks
 
 /** What lies over a book's page. */
 private enum class Over { Log, FinishDate, FinishBy, Review, Details, Cover, Picture, Remove }
@@ -117,11 +123,11 @@ private class Doing(private val scope: CoroutineScope, val say: (String) -> Unit
 /**
  * A book: what it is, where you are with it, what it's about, and your copy's switches. [leave]
  * closes the page because the book left your library, and [back] because you want to. [openTag] leads
- * to all your books with a tag. Books [alike] stand at its foot.
+ * to all your books with a tag. [crowd] is the others. Books [alike] stand at its foot.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: TimerModel, tags: TagStore, goals: Goals, studio: PictureStudio, open: (OpenedPage) -> Unit, openTag: (tag: String) -> Unit, back: () -> Unit, leave: () -> Unit, alike: @Composable (MoreLike) -> Unit = {}) {
+fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: TimerModel, tags: TagStore, goals: Goals, studio: PictureStudio, crowd: BookCrowd, open: (OpenedPage) -> Unit, openTag: (tag: String) -> Unit, back: () -> Unit, leave: () -> Unit, alike: @Composable (MoreLike) -> Unit = {}) {
     val now by model.state.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.shown() } }
@@ -146,14 +152,25 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     val scope = rememberCoroutineScope()
     val doing = remember { Doing(scope) { problem = it } }
     val saved by model.quotes.state.collectAsStateWithLifecycle()
+    val lists by crowd.friends.lists.collectAsStateWithLifecycle()
+    /** Nothing of theirs is on the page. */
+    val blocked = remember(lists) { lists?.blocked.orEmpty().mapTo(HashSet()) { it.id } }
     val quotes = @Composable {
-        QuotesRow(state, model.bookId, saved, QuoteMoves({ scope.launch { model.quotes.load() } }, { quote -> doing.run { model.quotes.pin(quote.id, !quote.pinned) } }, doing.say) { quoting = it })
+        QuotesRow(state, model.bookId, saved.copy(others = saved.others.filter { it.userId !in blocked }), QuoteMoves({ scope.launch { model.quotes.load() } }, { quote -> doing.run { model.quotes.pin(quote.id, !quote.pinned) } }, doing.say) { quoting = it })
     }
 
     val yourTags by tags.index.collectAsStateWithLifecycle()
     val tagged = state.copy?.let { copy ->
         yourTags?.let { all -> TagMoves(all.on(copy.id), all.all, { tag -> doing.run { tags.add(copy.id, tag) } }, { tag -> doing.run { tags.remove(copy.id, tag) } }, openTag) }
     }
+
+    val cheering by crowd.activity.cheering.collectAsStateWithLifecycle()
+    val people = state.readers?.let { readers -> remember(readers, cheering, blocked) { PeopleRows.of(readers, crowd.activity.userId, blocked, cheering) } }
+    val context = LocalContext.current
+    val yourPeople = YourPeople(
+        people, ReviewMoves(crowd.activity.userId, crowd.covers, crowd.doors, crowd.activity::cheer), { reporting = it },
+        { if (!context.shareWords(WebLinks.book(model.bookId))) problem = NO_SHARING },
+    ).takeIf { people != null || !state.readersFailed }
 
     val found = FoundBook(state.title, authors = state.authors, bookId = model.bookId)
     val busy by adding.busy.collectAsStateWithLifecycle()
@@ -199,7 +216,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                             BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
                             BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
                             BookState.Page.Shown -> Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, adding, timer, doing, tagged, quotes, add, { over = it }, { reporting = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) { scope.launch { model.reload() } }
+                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, adding, timer, doing, tagged, quotes, yourPeople, add, { over = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) { scope.launch { model.reload() } }
                                 // Comics have their series.
                                 if (state.title.isNotEmpty() && state.comicKind == null) alike(MoreLike(state.title, state.authors, model.bookId))
                             }
@@ -241,11 +258,14 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
 /** How much of the top the round buttons take. */
 private val BAR = 56.dp
 
+/** Your people and the book, null until they're known, and what can be done with them. */
+private class YourPeople(val rows: PeopleRows?, val moves: ReviewMoves, val report: (userId: String) -> Unit, val share: () -> Unit)
+
 /** The cards, one under the other or beside each other. */
 @Composable
 private fun Cards(
     state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
-    actions: BookActions, adding: Adding, timer: TimerModel, doing: Doing, tags: TagMoves?, quotes: @Composable () -> Unit, add: @Composable () -> Unit, open: (Over) -> Unit, report: (userId: String) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
+    actions: BookActions, adding: Adding, timer: TimerModel, doing: Doing, tags: TagMoves?, quotes: @Composable () -> Unit, yours: YourPeople?, add: @Composable () -> Unit, open: (Over) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
 ) {
     var summary by rememberSaveable { mutableStateOf(false) }
     var readers by rememberSaveable { mutableStateOf(false) }
@@ -253,18 +273,25 @@ private fun Cards(
 
     val timed by timer.now.collectAsStateWithLifecycle()
 
-    // The rating beside the title leads to what readers say, further down.
     val scope = rememberCoroutineScope()
     val clear = with(LocalDensity.current) { bar.toPx() }
+    fun goTo(where: () -> Float) = scope.launch {
+        withFrameNanos {} // It opens first, so there is room to scroll.
+        withFrameNanos {}
+        scrollTo((scrolled() + where() - clear).roundToInt().coerceAtLeast(0))
+    }
+
+    // The rating beside the title leads to what readers say, further down.
     var readersAt by remember { mutableFloatStateOf(0f) }
     fun showReaders() {
         readers = true
-        scope.launch {
-            withFrameNanos {} // Open first, so there is room to scroll.
-            withFrameNanos {}
-            scrollTo((scrolled() + readersAt - clear).roundToInt().coerceAtLeast(0))
-        }
+        goTo { readersAt }
     }
+
+    // And how quickly others got through it to everybody's days. Those are open once you have yours.
+    var turned by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val timesOpen = turned ?: (state.copy?.status == "finished")
+    var timesAt by remember { mutableFloatStateOf(0f) }
 
     val hero = @Composable { BookHero(state, tags, wide = layout == BookPageLayout.TwoCards, onRating = ::showReaders, author, genre, onCover = if (state.copy == null) null else ({ open(Over.Cover) })) }
     val standing = @Composable {
@@ -280,8 +307,13 @@ private fun Cards(
                     rate = { doing.run { actions.rate(copy, it) } },
                     review = { open(Over.Review) },
                     share = if (state.private == false) ({ open(Over.Picture) }) else null,
+                    times = {
+                        turned = true
+                        goTo { timesAt }
+                    },
                 ),
                 doing.finishing,
+                pace = yours?.rows?.let { FinishTimes.pace(it.times, yours.moves.me) },
             )
         } ?: add()
         if (state.failed) Unloaded(state.loading, again)
@@ -299,10 +331,10 @@ private fun Cards(
         state.copy?.let { copy -> MoreCard(state, copy, quotes, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, { open(Over.FinishBy) }, tags, doing.say, modifier) } ?: MoreCard(quotes, modifier)
     }
     val run = state.run
-    // What others say, and an issue's series.
-    val people: (@Composable () -> Unit)? = if (state.reviews.isEmpty() && run == null) null else ({
+    // Your people, and an issue's series.
+    val people: (@Composable () -> Unit)? = if (yours == null && run == null) null else ({
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (state.reviews.isNotEmpty()) ReaderReviews(state.reviews, { report(it.user.id) })
+            if (yours != null) PeopleCard(yours.rows, yours.moves, timesOpen, PeopleActs({ turned = !timesOpen }, yours.report, yours.share), times = Modifier.onGloballyPositioned { timesAt = it.positionInRoot().y })
             if (run != null) ComicCard(run, state.book?.seriesPosition, adding)
         }
     })

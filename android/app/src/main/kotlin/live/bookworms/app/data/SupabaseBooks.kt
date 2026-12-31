@@ -19,6 +19,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 import live.bookworms.rules.AudioChapter
+import live.bookworms.rules.BookPeople
+import live.bookworms.rules.BookPerson
+import live.bookworms.rules.FinishTime
 import live.bookworms.rules.Percent
 import live.bookworms.rules.ReadingTimer
 import live.bookworms.rules.Reads
@@ -95,8 +98,16 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
         Collects(label, row.ids.size, door.rows(read.data).size, row.gcdId)
     }
 
-    override suspend fun readerReviews(bookId: String): List<ReaderReview> = door.signedIn { me ->
-        door.rows(door.call("book_reviews", "p_book" to JsonPrimitive(bookId))).mapNotNull { door.orNothing<ReaderReview>(it) }.filter { it.user.id != me && it.saysSomething }
+    override suspend fun bookPeople(bookId: String): List<BookPerson> = door.signedIn {
+        BookPeople.sorted(door.readable(door.rows(door.call("book_people", "p_book" to JsonPrimitive(bookId)))))
+    }
+
+    override suspend fun bookReviews(bookId: String): List<ReviewCard> = door.signedIn {
+        door.readable<ReviewRow>(door.rows(door.call("book_reviews", "p_book" to JsonPrimitive(bookId), "p_limit" to JsonPrimitive(REVIEWS)))).mapNotNull(ReviewRow::card)
+    }
+
+    override suspend fun finishTimes(bookId: String): List<FinishTime> = door.signedIn {
+        door.readable(door.rows(door.call("finish_times", "p_book" to JsonPrimitive(bookId))))
     }
 
     // Your reading log
@@ -318,3 +329,6 @@ internal class SupabaseBooks(private val door: SupabaseDoor, private val website
         Unit
     }
 }
+
+// The iPhone app's.
+private const val REVIEWS = 30

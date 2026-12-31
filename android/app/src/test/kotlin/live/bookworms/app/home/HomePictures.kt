@@ -7,11 +7,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import java.time.LocalDateTime
 import java.time.ZoneId
 import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.Invitation
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.ReadingNow
@@ -43,7 +45,11 @@ import org.robolectric.RobolectricTestRunner
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 class HomePictures {
-    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { me = Me("Sam Reed", "sam") }
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply {
+        me = Me("Sam Reed", "sam")
+        people = listOf(reader("ana", "Ana Reyes"))
+        friendIds = listOf("ana")
+    }
     private val copies = copiesHere()
 
     private val evening = LocalDateTime.of(2026, 12, 29, 19, 0)
@@ -133,7 +139,21 @@ class HomePictures {
         draw("home-empty", hasText("Find your next read"))
     }
 
+    @Test fun `home, a book in and nobody here yet`() {
+        reading()
+        service.friendIds = emptyList()
+        draw("home-steps", hasText("Getting started")) { onNodeWithText("Add a friend").performScrollTo() }
+    }
+
+    @Test fun `home, after your first log`() {
+        reading()
+        service.friendIds = emptyList()
+        service.invitation = Invitation(hasLogged = true, done = false)
+        draw("home-invite", hasText("Reading's better together")) { onNodeWithText("Also reading").performScrollTo() }
+    }
+
     @Test fun `home, the first day`() {
+        service.friendIds = emptyList()
         service.quickRows = picks
         draw("home-first", hasText("Find your next read"))
     }

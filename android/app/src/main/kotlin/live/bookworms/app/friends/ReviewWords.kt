@@ -52,10 +52,10 @@ internal fun ReviewCard.isCovered(me: String, shown: Boolean): Boolean = user.id
  * What's under a review's first line, wherever it shows (ReviewBody on the iPhone): what they
  * thought, the cheers, and the way to the replies. With [lines] a long one is cut short; it's whole
  * on its own page, which has the replies under it ([page]). [shown]: you asked to see it past your
- * spoiler shield.
+ * spoiler shield. Without its [words] where they're on the page already: your own, at the book.
  */
 @Composable
-internal fun ReviewWords(card: ReviewCard, moves: ReviewMoves, shown: Boolean, show: () -> Unit, lines: Int? = null, page: Boolean = false) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+internal fun ReviewWords(card: ReviewCard, moves: ReviewMoves, shown: Boolean, show: () -> Unit, lines: Int? = null, page: Boolean = false, words: Boolean = true) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val colors = Theme.colors
     val first = Words.firstName(card.user.displayName)
     val covered = card.isCovered(moves.me, shown)
@@ -63,8 +63,8 @@ internal fun ReviewWords(card: ReviewCard, moves: ReviewMoves, shown: Boolean, s
         Text(Reviews.waits(first), color = colors.inkMuted, style = Theme.footnote)
         return@Column Given(card, moves)
     }
-    Reviews.tags(card.moods, card.pace)?.let { Text(it, color = colors.inkMuted, style = Theme.footnote) }
-    val words = card.words
+    if (words) Reviews.tags(card.moods, card.pace)?.let { Text(it, color = colors.inkMuted, style = Theme.footnote) }
+    val said = card.words.takeIf { words }
     // Past the warning they set themselves.
     var revealed by rememberSaveable { mutableStateOf(false) }
     when {
@@ -72,12 +72,12 @@ internal fun ReviewWords(card: ReviewCard, moves: ReviewMoves, shown: Boolean, s
             Modifier.fillMaxWidth().background(colors.surfaceSunken, Rounded).border(1.dp, colors.line, Rounded).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(Reviews.shield(Percent.text(card.myPercent ?: 0.0), first, words != null), color = colors.inkMuted, style = Theme.footnote)
+            Text(Reviews.shield(Percent.text(card.myPercent ?: 0.0), first, said != null), color = colors.inkMuted, style = Theme.footnote)
             SmallPill("Show anyway", show)
         }
-        words == null -> {}
+        said == null -> {}
         card.spoilers && !revealed -> TextButton("Contains spoilers. Show review", { revealed = true }, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
-        else -> Text(WordFilter.shown(words, moves.covers), color = colors.inkMuted, maxLines = lines ?: Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, style = if (page) Theme.callout else Theme.footnote)
+        else -> Text(WordFilter.shown(said, moves.covers), color = colors.inkMuted, maxLines = lines ?: Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, style = if (page) Theme.callout else Theme.footnote)
     }
     if (covered || page) return@Column Given(card, moves)
     val open = { moves.doors.review(card.id, shown) }

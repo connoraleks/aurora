@@ -1,5 +1,6 @@
 package live.bookworms.app.home
 
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,8 +33,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.builtins.serializer
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.Invitation
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.ReadingStats
@@ -52,6 +55,7 @@ import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.NOON
 import live.bookworms.app.friends.PeopleDoors
+import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -75,6 +79,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -83,6 +88,9 @@ class HomeScreenTest {
     @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
 
     private val service = FakeBackend().apply {
+        withPeople()
+        youAsked = emptyList()
+        readers = emptyList()
         stats = ReadingStats("2026-12-29", mapOf("Piranesi" to FinishEstimate("160 pages left", 4.0, 1, "2026-12-30"), "Emma" to FinishEstimate("9h left")))
     }
     private val copies = copiesHere()
@@ -96,6 +104,9 @@ class HomeScreenTest {
     private var asks = 0
     private var stats = 0
     private var goals = 0
+    private val people = mutableListOf<String>()
+    private lateinit var friends: FriendStore
+    private lateinit var start: GettingStarted
     private lateinit var home: HomeCards
 
     private fun show() {
@@ -103,15 +114,16 @@ class HomeScreenTest {
         val notes = Notes()
         val actions = BookActions(service, shelf, notes) { "2026-12-29" }
         val next = NextReadModel(service, SuggestionParts(shelf, Adding(service, shelf, actions), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes))
-        val start = GettingStarted(copies, ME)
+        friends = FriendStore(service, copies, ME, notes) { NOON }
+        start = GettingStarted(service, friends, copies, ME, notes)
         home = HomeCards(service, copies, ME, notes)
-        val activity = ActivityStore(service, FriendStore(service, copies, ME, notes) { NOON }, copies, ME, notes) { NOON }
+        val activity = ActivityStore(service, friends, copies, ME, notes) { NOON }
         CoroutineScope(Dispatchers.Main).launch { home.load() }
         page.setContent {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, {}, { _, _ -> }), {}) { NOON }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }), {}) { NOON }, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }
@@ -120,6 +132,7 @@ class HomeScreenTest {
     }
 
     private fun appears(words: String) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    private fun until(what: () -> Boolean) = page.waitUntil(5_000) { page.waitForIdle(); what() }
     private fun heading(name: String) = page.onNode(isHeading() and hasText(name))
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
     private fun opens(words: String) = page.onNode(hasClickAction() and hasText(words))
@@ -221,7 +234,12 @@ class HomeScreenTest {
         SuggestionRow("friends", "Friends loved", items = listOf(pick("Lantern"), pick("Harbor"), pick("Salt"), pick("Tide"))),
     )
 
-    @Test fun `a first day asks for a book, or for your library from elsewhere`() {
+    private fun nobody() {
+        service.friendIds = emptyList()
+    }
+
+    @Test fun `a first day asks for a book, or for your library from elsewhere, and for a friend`() {
+        nobody()
         show()
         appears("Getting started")
         page.onNodeWithText("Any format: paper, e-reader or audiobook.").assertIsDisplayed()
@@ -229,7 +247,9 @@ class HomeScreenTest {
         isGone("Up next")
         cover("Add a book you're reading").performClick()
         button("Or bring your library from Goodreads, StoryGraph, Hardcover or Audible").performClick()
-        assertEquals(1 to 1, finds to imports)
+        cover("Add a friend").performClick()
+        assertEquals(Triple(1, 1, listOf("find")), Triple(finds, imports, people.toList()))
+        page.onNodeWithText("Friends see what you're reading and can cheer you on.").assertIsDisplayed()
         page.everyTargetIsBigEnough()
     }
 
@@ -240,16 +260,215 @@ class HomeScreenTest {
         appears("NOTHING ON THE GO")
         isGone("Getting started")
         runBlocking {
-            assertEquals(true, GettingStarted(copies, ME).known())
-            assertEquals(false, GettingStarted(copies, "someone else").known())
+            assertEquals(true, GettingStarted(service, friends, copies, ME, Notes()).known())
+            assertEquals(false, GettingStarted(service, friends, copies, "someone else", Notes()).known())
         }
     }
 
-    @Test fun `with a book it's done`() {
+    @Test fun `with a book and a friend it's done`() {
         service.books = listOf(row("Circe", "want_to_read"))
         show()
         appears("NOTHING ON THE GO")
+        until { friends.lists.value != null }
         isGone("Getting started")
+    }
+
+    @Test fun `what you did is ticked off, and asks nothing more`() {
+        nobody()
+        service.books = listOf(row("Circe", "want_to_read"))
+        show()
+        appears("Getting started")
+        cover("Add a book you're reading").assertDoesNotExist()
+        page.onNodeWithContentDescription("Add a book you're reading, done").assertExists()
+        isGone("Any format: paper, e-reader or audiobook.")
+        isGone("Or bring your library from Goodreads, StoryGraph, Hardcover or Audible")
+        assertTrue(heading("Getting started").place().bottom < page.onNodeWithText("NOTHING ON THE GO").place().top)
+        cover("Add a friend").performClick()
+        assertEquals(listOf("find"), people)
+    }
+
+    @Test fun `with a friend and no book, only the book is asked for`() {
+        show()
+        appears("Getting started")
+        cover("Add a friend").assertDoesNotExist()
+        page.onNodeWithContentDescription("Add a friend, done").assertExists()
+        cover("Add a book you're reading").assertExists()
+        isGone("NOTHING ON THE GO")
+    }
+
+    @Test fun `somebody you asked counts, as soon as you did`() {
+        nobody()
+        service.books = shelf
+        show()
+        appears("Getting started")
+        page.runOnIdle { CoroutineScope(Dispatchers.Main).launch { friends.add(service.somebody("tom")) } }
+        until { page.onAllNodes(hasText("Getting started")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun `with a book on the go it stands under the book`() {
+        nobody()
+        service.books = shelf
+        show()
+        appears("Getting started")
+        val card = heading("Getting started").performScrollTo().place()
+        assertTrue(card.top > button("Log progress").place().bottom && card.bottom < heading("Also reading").place().top)
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `from 600 wide it stands under the book too`() {
+        nobody()
+        service.books = shelf
+        service.stats = someStats
+        show()
+        appears("Getting started")
+        val card = heading("Getting started").performScrollTo().place()
+        assertTrue(card.top > button("Log progress").place().bottom && card.bottom < heading("Also reading").place().top)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
+    fun `from 600 wide, with a book you want to read, it stands over nothing on the go`() {
+        nobody()
+        service.books = listOf(row("Circe", "want_to_read"))
+        service.stats = someStats
+        show()
+        appears("Getting started")
+        assertTrue(heading("Getting started").place().bottom < page.onNodeWithText("NOTHING ON THE GO").place().top)
+    }
+
+    @Test fun `in your own order it stands under the book as well, before what you put next`() {
+        nobody()
+        service.books = shelf
+        service.home = HomeOrder.of(listOf("current", "next", "also"), emptyList())
+        show()
+        appears("Getting started")
+        until { home.known.value }
+        val card = heading("Getting started").performScrollTo().place()
+        assertTrue(card.top > button("Log progress").place().bottom && card.bottom < heading("Up next").place().top)
+    }
+
+    @Test fun `with another card first it stands before that one`() {
+        nobody()
+        service.books = shelf
+        service.home = HomeOrder.of(listOf("next", "current", "also"), emptyList())
+        show()
+        appears("Getting started")
+        until { home.known.value }
+        assertTrue(heading("Getting started").place().bottom < heading("Up next").place().top)
+    }
+
+    @Test fun `it waits until your friends are known`() {
+        nobody()
+        service.books = shelf
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it == "friendships") answer.await() }
+        show()
+        appears("Piranesi")
+        isGone("Getting started")
+        answer.complete(Unit)
+        appears("Getting started")
+    }
+
+    @Test fun `when nobody can say who your friends are it isn't guessed`() {
+        nobody()
+        service.before = { if (it == "friendships") throw BackendError(500, "", "") }
+        show()
+        appears("NOTHING ON THE GO")
+        isGone("Getting started")
+    }
+
+    private fun logged() {
+        nobody()
+        service.invitation = Invitation(hasLogged = true, done = false)
+        service.books = shelf
+    }
+
+    @Test fun `after your first log it asks you to bring a friend, and shares your page`() {
+        logged()
+        show()
+        appears("Reading's better together")
+        page.onNodeWithText("Bring a friend along. They can log however they read: paper, e-reader or audiobook.").assertExists()
+        isGone("Getting started")
+        page.everyTargetIsBigEnough()
+        button("Invite a friend").performScrollTo().performClick()
+        val sent = shadowOf(page.activity).nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        assertEquals("Add me on Book Worms\nhttps://bookworms.live/people/ana", sent?.getStringExtra(Intent.EXTRA_TEXT))
+        heading("Reading's better together").assertExists()
+    }
+
+    @Test fun `closed, it stays away on all your devices, and what's left to do comes in its place`() {
+        logged()
+        show()
+        appears("Reading's better together")
+        page.onNodeWithContentDescription("Hide invite card").performScrollTo().performClick()
+        appears("Getting started")
+        isGone("Reading's better together")
+        until { service.invitation.done }
+    }
+
+    @Test fun `when closing didn't save it's back, and says so`() {
+        logged()
+        show()
+        appears("Reading's better together")
+        service.before = { if (it == "closeInvitation") throw BackendError(500, "", "") }
+        page.onNodeWithContentDescription("Hide invite card").performScrollTo().performClick()
+        appears("That didn't save")
+        page.onNodeWithText("OK").performClick()
+        heading("Reading's better together").assertExists()
+    }
+
+    @Test fun `an answer from before you closed it doesn't bring it back`() {
+        logged()
+        show()
+        appears("Reading's better together")
+        val answer = CompletableDeferred<Unit>()
+        service.after = { if (it == "invitation") answer.await() }
+        val asked = CoroutineScope(Dispatchers.Main).launch { start.load() }
+        until { service.asked.count { it == "invitation" } == 2 }
+        page.onNodeWithContentDescription("Hide invite card").performScrollTo().performClick()
+        appears("Getting started")
+        answer.complete(Unit)
+        until { asked.isCompleted }
+        isGone("Reading's better together")
+    }
+
+    @Test fun `with a friend nobody is asked to bring one`() {
+        logged()
+        service.friendIds = listOf("ana")
+        show()
+        appears("Up next")
+        until { friends.lists.value != null }
+        isGone("Reading's better together")
+        isGone("Getting started")
+    }
+
+    @Test fun `without a username there's no page to share, so it isn't asked`() {
+        logged()
+        me = null
+        show()
+        appears("Getting started")
+        isGone("Reading's better together")
+    }
+
+    @Test fun `when it can't be asked whether you logged, you aren't invited`() {
+        logged()
+        service.before = { if (it == "invitation") throw BackendError(500, "", "") }
+        show()
+        appears("Getting started")
+        isGone("Reading's better together")
+    }
+
+    @Test fun `once there's nothing left to show, nothing is asked for it`() {
+        runBlocking { copies.write(ME, "getting-started-hidden", Boolean.serializer(), true) }
+        service.invitation = Invitation(hasLogged = true, done = true)
+        nobody()
+        service.books = shelf
+        show()
+        appears("Up next")
+        until { "invitation" in service.asked && friends.lists.value != null }
+        val before = service.asked.size
+        runBlocking { start.load() }
+        assertEquals(before, service.asked.size)
     }
 
     @Test fun `with nothing on the go three books to read next follow, before what's next`() {
@@ -541,7 +760,6 @@ class HomeScreenTest {
         service.books = shelf
     }
     private fun ordered() = until { home.known.value }
-    private fun until(what: () -> Boolean) = page.waitUntil(5_000) { page.waitForIdle(); what() }
 
     @Test fun `the cards stand in your order`() {
         placed("next", "week", "also", "current")

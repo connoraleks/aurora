@@ -25,8 +25,9 @@ import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.ReaderReview
 import live.bookworms.app.data.ReadingStats
+import live.bookworms.app.data.Reply
+import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.data.RunningTimer
 import live.bookworms.app.data.SavedQuote
 import live.bookworms.app.data.Session
@@ -41,9 +42,14 @@ import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.rules.AudioChapter
+import live.bookworms.rules.BookPerson
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.FinishTime
+import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GetACopy
+import live.bookworms.rules.GivenCheer
+import live.bookworms.rules.Person
 import live.bookworms.rules.TextChapter
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -168,8 +174,11 @@ class BookPagePictures {
         it.copy(startedOn = "2026-12-03", finishedOn = "2026-12-13", rating = 9, moods = listOf("dark", "hopeful", "tense"), pace = "slow", review = "I read the last fifty pages standing up in the kitchen. The lighthouse is the best character in it, and the ending trusts you.")
     }
 
-    private fun reader(id: String, name: String, rating: Int?, words: String?, change: (ReaderReview) -> ReaderReview = { it }) =
-        change(ReaderReview(ReaderReview.Person(id, name.substringBefore(' ').lowercase(), name), "finished", rating, words))
+    /** Somebody who finished it, as your people have it. */
+    private fun reader(id: String, name: String, rating: Int?, words: String?, change: (ReviewCard) -> ReviewCard = { it }): ReviewCard {
+        service.bookPeople += BookPerson(id, name.substringBefore(' ').lowercase(), name, null, "finished", 100.0, "ebook", rating, isFriend = true)
+        return change(ReviewCard("r-$id", Person(id, name.substringBefore(' ').lowercase(), name), FriendBook("book-c1", "The Lantern Keeper", "Mara Ellison"), "finished", "2026-12-28T18:00:00Z", rating, words))
+    }
 
     @Test fun `rated, with what your people said and your log open`() {
         rated()
@@ -179,13 +188,26 @@ class BookPagePictures {
             LogEvent(2, "audiobook", 41.8, positionSeconds = 12_840, chapter = "Winter tide", createdAt = "2026-12-08T18:00:00Z"),
             LogEvent(1, "physical", 30.0, page = 82, createdAt = "2026-12-05T18:00:00Z"),
         )
-        service.reviews = listOf(
+        service.reviewed = listOf(
             reader("u2", "Ana Lopez", 9, "Slow in the middle, then I couldn't put it down.") { it.copy(moods = listOf("hopeful"), pace = "slow") },
-            reader("u3", "Leo Park", 6, "Can't believe who lit them.") { it.copy(hasSpoilers = true) },
+            reader("u3", "Leo Park", 6, "Can't believe who lit them.") { it.copy(spoilers = true) },
             reader("u4", "Mei Tanaka", 8, null),
             reader("u5", "Jonah Adeyemi-Castellanos", 10, "Yes."),
         )
         draw("book-reviews", "With your people") { onNode(hasText("Reading log")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick) }
+    }
+
+    @Test fun `how fast your people read it`() {
+        rated()
+        service.reviewed = listOf(reader("u2", "Ana Lopez", 9, "Slow in the middle, then I couldn't put it down.") { it.copy(cheers = listOf(GivenCheer("clap", ME), GivenCheer("clap", "u3"))) })
+        service.replies = mapOf("r-u2" to listOf(Reply("p1", Person("u3", "leo", "Leo Park"), "The last fifty pages!", "2026-12-28T19:00:00Z")))
+        service.finishTimes = listOf(
+            FinishTime("u2", "ana", "Ana Lopez", format = "ebook", place = 1, days = 4),
+            FinishTime(ME, "sam", "Sam", format = "physical", place = 2, days = 11),
+            FinishTime("u5", "jonah", "Jonah Adeyemi-Castellanos", format = "audiobook", place = 2, days = 11),
+            FinishTime("u3", "leo", "Leo Park", day = 6, percent = 71.0),
+        )
+        draw("book-times", "With your people") { onNode(hasText("Quotes")).performScrollTo() }
     }
 
     @Test fun `one you finished`() {
@@ -195,8 +217,9 @@ class BookPagePictures {
 
     @Test fun `others' words covered while you read`() {
         have("reading", 41.8) { it.copy(startedOn = "2026-12-20", rating = 7) }
-        service.reviews = listOf(reader("u2", "Ana Lopez", 9, "Slow, then not.") { it.copy(myPercent = 41.8) }, reader("u3", "Leo Park", null, null) { it.copy(waits = true) })
-        draw("book-covered", "With your people") { onNode(hasText("Show anyway")).performScrollTo() }
+        service.finishTimes = listOf(FinishTime("u2", "ana", "Ana Lopez", place = 1, days = 4), FinishTime(ME, "sam", "Sam", day = 10, percent = 41.8))
+        service.reviewed = listOf(reader("u2", "Ana Lopez", 9, "Slow, then not.") { it.copy(myPercent = 41.8) }, reader("u3", "Leo Park", null, null) { it.copy(waits = true) })
+        draw("book-covered", "With your people") { onNode(hasText("Finish times")).performScrollTo() }
     }
 
     @Test fun `the review sheet`() {
@@ -221,7 +244,7 @@ class BookPagePictures {
 
     @Test fun `reporting a review`() {
         rated()
-        service.reviews = listOf(reader("u2", "Ana Lopez", 9, "Slow, then not."))
+        service.reviewed = listOf(reader("u2", "Ana Lopez", 9, "Slow, then not."))
         draw("report", "With your people") {
             onNode(hasText("Report review")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             waitUntilExactlyOneExists(hasText("What's wrong?"), 5_000)

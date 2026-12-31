@@ -58,6 +58,7 @@ import live.bookworms.app.awards.AwardModel
 import live.bookworms.app.awards.AwardPage
 import live.bookworms.app.awards.AwardsModel
 import live.bookworms.app.awards.AwardsPage
+import live.bookworms.app.book.BookCrowd
 import live.bookworms.app.book.BookModel
 import live.bookworms.app.book.BookPage
 import live.bookworms.app.book.ChaptersModel
@@ -147,6 +148,7 @@ import live.bookworms.app.series.BookSeriesModel
 import live.bookworms.app.series.BookSeriesPage
 import live.bookworms.app.settings.AccountModel
 import live.bookworms.app.settings.AcknowledgementsPage
+import live.bookworms.app.settings.AudiblePage
 import live.bookworms.app.settings.CreditsPage
 import live.bookworms.app.settings.GenresPage
 import live.bookworms.app.settings.LocalSettingsDoor
@@ -236,6 +238,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         person = { if (it == you.me.value?.username) places.select(Tab.You) else places.open(PersonKey(it)) },
         book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { copy, shown -> places.open(ReviewKey(copy, shown)) },
     ) }
+    val here = places.stack(places.tab).last()
+    val username = you.me.collectAsStateWithLifecycle().value?.username
+    LaunchedEffect(here, username) { if (username != null && here == PersonKey(username)) places.mine(username) }
     val newer = viewModel(account) { UpdateModel(backend, phone) }
     val update by newer.ready.collectAsStateWithLifecycle()
     val get = { update?.let { if (!context.openLink(it.url)) actions.notes.show(NO_BROWSER) } ?: Unit }
@@ -262,7 +267,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val vote = viewModel(account) { PickVoteModel(backend, actions.notes) }
     val numbers = viewModel(account) { NumbersModel(backend) }
     val nextRead = viewModel(account) { NextReadModel(backend, parts) }
-    val gettingStarted = viewModel(account) { GettingStarted(copies, account.userId) }
+    val gettingStarted = viewModel(account) { GettingStarted(backend, friends, copies, account.userId, actions.notes) }
     val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }
     val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
     val filler = viewModel(account, "add books") { SearchModel(backend, copies, account.userId) }
@@ -349,7 +354,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                 }
             }) { opened ->
                 when (opened) {
-                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId, notes = actions.notes) }, actions, adding, timer, tags, goals, studio, places::open, openTag = {
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId, notes = actions.notes) }, actions, adding, timer, tags, goals, studio, BookCrowd(activity, friends, people, covers), places::open, openTag = {
                         library.openTag(it)
                         places.tagged()
                     }, back = { places.back() }, leave = { places.leave(opened.bookId) }) { like ->
@@ -364,6 +369,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     CreditsKey -> CreditsPage(actions.notes::show) { places.back() }
                     AcknowledgementsKey -> AcknowledgementsPage(actions.notes::show, places::open) { places.back() }
+                    AudibleKey -> AudiblePage(actions.notes::show) { places.back() }
                     is NoticeKey -> NoticePage(opened.name, actions.notes::show) { places.back() }
                     GoalsKey -> GoalsPage(shelf, goals, { places.open(BookKey(it)) }) { places.back() }
                     is NumbersKey -> NumbersPage(remember { numbers.of(opened.reader) }, shelf, NumbersDoors(places::open, { places.open(BookKey(it)) }, places::tagged), opened.reader) { places.back() }

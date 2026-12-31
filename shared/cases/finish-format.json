@@ -1,0 +1,6 @@
+{"from": "src/domain/finish-times.ts", "cases": [
+  {"in":"physical","out":"On paper"},
+  {"in":"ebook","out":"Ebook"},
+  {"in":"audiobook","out":"Audiobook"},
+  {"in":null,"out":null}
+]}

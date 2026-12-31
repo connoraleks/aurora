@@ -1,0 +1,38 @@
+package live.bookworms.rules
+
+import java.net.URI
+import java.net.URISyntaxException
+
+/** A page of bookworms.live that the app has itself (DeepLinks.webRoute on the iPhone). The other kinds come with their pages. */
+sealed interface WebLink {
+    data class Book(val id: String) : WebLink
+    data class Person(val username: String) : WebLink
+
+    /** How to log from Audible. */
+    data object Audible : WebLink
+
+    companion object {
+        private val HOSTS = setOf("bookworms.live", "www.bookworms.live")
+        private val ID = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+        /** As the website makes them. */
+        private val USERNAME = Regex("[a-z0-9_]{3,24}")
+
+        /** Null for any other [address]: whoever sends a link can write anything in it. */
+        fun of(address: String): WebLink? {
+            val link = try {
+                URI(address)
+            } catch (_: URISyntaxException) {
+                return null
+            }
+            if (link.scheme != "https" || link.host?.lowercase() !in HOSTS) return null
+            val parts = link.rawPath.orEmpty().split('/').filter { it.isNotEmpty() }
+            return when (parts.firstOrNull()) {
+                "books" -> parts.getOrNull(1)?.lowercase()?.takeIf(ID::matches)?.let(::Book)
+                "people" -> parts.getOrNull(1)?.takeIf { parts.size == 2 && USERNAME.matches(it) }?.let(::Person)
+                "audible" -> Audible.takeIf { parts.size == 1 }
+                else -> null
+            }
+        }
+    }
+}

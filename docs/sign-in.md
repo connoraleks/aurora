@@ -91,6 +91,12 @@ Set `APPLE_APP_ID` in Vercel to `<team id>.com.connoraleks.aurora` (the team id 
 `/.well-known/apple-app-site-association`, and with the entitlements from step 1 above, iCloud
 Keychain offers the same saved password in the app and on the site.
 
+For the Android app, set `ANDROID_APP_CERTS` to the SHA-256 fingerprint of the key Google Play signs it
+with (Play Console → App integrity → App signing key certificate) and redeploy. The site then serves
+`/.well-known/assetlinks.json`: links to books and people open in the app, and Google's password
+manager offers the same saved password in both. More than one key goes in separated by commas. To see
+what a phone made of it: `adb shell pm get-app-links live.bookworms.app`.
+
 ## Keeping provider settings after merges
 
 The Supabase GitHub integration applies `supabase/config.jsonc` (`remotes.production`) to the live

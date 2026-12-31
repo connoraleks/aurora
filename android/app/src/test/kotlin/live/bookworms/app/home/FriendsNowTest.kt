@@ -59,7 +59,7 @@ class FriendsNowTest : OnPeople() {
         service.home = HomeOrder.of(cards.toList(), without)
         val shelf = ShelfModel(service, copies, ME)
         val actions = BookActions(service, shelf, notes) { "2026-12-31" }
-        val start = GettingStarted(copies, ME)
+        val start = GettingStarted(service, store, copies, ME, notes)
         home = HomeCards(service, copies, ME, notes)
         CoroutineScope(Dispatchers.Main).launch { home.load() }
         shows {

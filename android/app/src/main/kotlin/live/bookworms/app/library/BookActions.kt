@@ -61,6 +61,14 @@ internal suspend fun CoroutineScope.outlasting(notes: Notes?, work: suspend () -
     }
 }
 
+/** What's the same done twice is done once more when nobody knows whether it was done. */
+internal suspend fun twice(work: suspend () -> Unit) = try {
+    work()
+} catch (e: BackendError) {
+    if (!e.isUnsure) throw e
+    work()
+}
+
 /** What to say when something failed: these words, or that you're offline. */
 internal fun String.unlessOffline(error: BackendError) = if (error.isOffline) BookActions.OFFLINE else this
 

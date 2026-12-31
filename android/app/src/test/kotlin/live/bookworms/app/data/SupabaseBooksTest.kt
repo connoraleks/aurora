@@ -10,7 +10,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import live.bookworms.app.auth.TestKeys
 import live.bookworms.rules.AudioChapter
+import live.bookworms.rules.BookPerson
 import live.bookworms.rules.FinishEstimate
+import live.bookworms.rules.FinishTime
+import live.bookworms.rules.FriendBook
+import live.bookworms.rules.GivenCheer
+import live.bookworms.rules.Person
 import live.bookworms.rules.Reads
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.TextChapter
@@ -428,25 +433,64 @@ class SupabaseBooksTest {
 
     // Other readers, and the kind of comic
 
-    @Test fun `what others made of a book`() = runBlocking {
+    private fun user(id: String, name: String) = """"user_id":"$id","username":"${name.lowercase()}","display_name":"$name","avatar_url":null"""
+
+    @Test fun `who of your people has a book, in the order they stand`() = runBlocking {
         val backend = signedIn()
-        fun user(id: String, name: String) = """"user":{"id":"$id","username":"${name.lowercase()}","display_name":"$name","avatar_url":null}"""
         service.answer(
-            "rpc/book_reviews",
-            """[{"id":"c2",${user("u2", "Ana")},"book":{"id":"b1"},"status":"finished","rating":8,"review":"Yes","review_has_spoilers":true,"moods":["dark"],"pace":null,"waits":false,"my_percent":41.8,"cheers":[],"reply_count":0},
-                {"id":"c3",${user("u3", "Leo")},"status":"finished","rating":null,"review":null,"moods":[],"pace":null,"waits":true,"my_percent":null},
-                {"id":"c4",${user("u4", "Only read it")},"status":"finished","rating":null,"review":null,"moods":[],"pace":null,"waits":false,"my_percent":null},
-                {"id":"c5",${user(ME, "Sam")},"status":"finished","rating":10,"review":"Mine","moods":[],"pace":null,"waits":false,"my_percent":null},
-                {"id":"c6","user":null,"status":"finished","rating":10}]""",
+            "rpc/book_people",
+            """[{${user("u3", "Leo")},"status":"finished","progress_percent":100,"format":"audiobook","rating":7,"is_friend":true,"updated_at":"2026-12-30T10:00:00+00:00"},
+                {${user("u2", "Ana")},"status":"reading","progress_percent":41.80,"format":null,"rating":null,"is_friend":false,"updated_at":"2026-12-31T10:00:00+00:00"},
+                {"user_id":"u4","status":"reading"}]""",
         )
         assertEquals(
             listOf(
-                ReaderReview(ReaderReview.Person("u2", "ana", "Ana"), "finished", 8, "Yes", true, listOf("dark"), myPercent = 41.8),
-                ReaderReview(ReaderReview.Person("u3", "leo", "Leo"), "finished", waits = true),
+                BookPerson("u2", "ana", "Ana", null, "reading", 41.8, updatedAt = "2026-12-31T10:00:00+00:00"),
+                BookPerson("u3", "leo", "Leo", null, "finished", 100.0, "audiobook", 7, true, "2026-12-30T10:00:00+00:00"),
             ),
-            backend.readerReviews("b1"),
+            backend.bookPeople("b1"),
         )
-        assertEquals("""{"p_book":"b1"}""", one("rpc/book_reviews").body)
+        assertEquals("""{"p_book":"b1"}""", one("rpc/book_people").body)
+    }
+
+    @Test fun `what they made of it, with the cheers and the replies`() = runBlocking {
+        val backend = signedIn()
+        fun by(id: String, name: String) = """"user":{"id":"$id","username":"${name.lowercase()}","display_name":"$name","avatar_url":null}"""
+        val book = """"book":{"id":"b1","title":"Emma","authors":["Jane Austen"],"cover_url":null}"""
+        val at = "2026-12-30T10:00:00+00:00"
+        service.answer(
+            "rpc/book_reviews",
+            """[{"id":"c2",${by("u2", "Ana")},$book,"status":"finished","at":"$at","rating":8,"review":"Yes","review_has_spoilers":true,"moods":["dark"],"pace":null,"finished_on":"2026-12-29","waits":false,"my_percent":41.8,
+                 "cheers":[{"emoji":"clap","from_user":"u3"}],"reply_count":1,"last_reply":{"author_id":"u3","author_name":"Leo","body":"No","created_at":"$at"}},
+                {"id":"c3",${by(ME, "Sam")},$book,"status":"finished","at":"$at","rating":null,"review":null,"moods":[],"pace":null,"waits":false,"my_percent":null,"cheers":[],"reply_count":0,"last_reply":null},
+                {"id":"c4","user":null,$book,"status":"finished","at":"$at"}]""",
+        )
+        val emma = FriendBook("b1", "Emma", "Jane Austen")
+        assertEquals(
+            listOf(
+                ReviewCard(
+                    "c2", Person("u2", "ana", "Ana"), emma, "finished", at, 8, "Yes", true, listOf("dark"), finishedOn = "2026-12-29", myPercent = 41.8,
+                    cheers = listOf(GivenCheer("clap", "u3")), replies = 1, last = LastReply("u3", "Leo", "No", at),
+                ),
+                ReviewCard("c3", Person(ME, "sam", "Sam"), emma, "finished", at),
+            ),
+            backend.bookReviews("b1"),
+        )
+        assertEquals(json("""{"p_book":"b1","p_limit":30}"""), one("rpc/book_reviews").json())
+    }
+
+    @Test fun `in how many days it was read`() = runBlocking {
+        val backend = signedIn()
+        service.answer(
+            "rpc/finish_times",
+            """[{${user("u2", "Ana")},"format":"ebook","place":1,"days":7,"day":null,"progress_percent":null},
+                {${user("u3", "Leo")},"format":null,"place":null,"days":null,"day":4,"progress_percent":71.90}]""",
+        )
+        assertEquals(
+            listOf(FinishTime("u2", "ana", "Ana", null, "ebook", place = 1, days = 7), FinishTime("u3", "leo", "Leo", day = 4, percent = 71.9)),
+            backend.finishTimes("b1"),
+        )
+        assertEquals("""{"p_book":"b1"}""", one("rpc/finish_times").body)
     }
 
     @Test fun `reports somebody, once`() = runBlocking {

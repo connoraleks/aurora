@@ -1,5 +1,6 @@
 package live.bookworms.app.data
 
+import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -8,6 +9,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.auth.TestKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -75,6 +78,24 @@ class SupabaseAccountTest {
             fail("It should have failed")
         } catch (_: UsernameTaken) {
         }
+    }
+
+    @Test fun `whether to ask you to invite somebody`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/rpc/invite_prompt_state", """[{"has_logged":true,"done":false}]""")
+        assertEquals(Invitation(hasLogged = true, done = false), backend.invitation())
+    }
+
+    @Test fun `closing that is kept for each person, and leaves how you heard about us alone`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/signup_answers", "", 201)
+        backend.closeInvitation()
+        assertEquals("user_id", one("/signup_answers").param("on_conflict"))
+        val row = sent("/signup_answers").jsonObject
+        assertEquals(setOf("user_id", "invite_prompt_done_at"), row.keys)
+        assertEquals(ME, row.getValue("user_id").jsonPrimitive.content)
+        Instant.parse(row.getValue("invite_prompt_done_at").jsonPrimitive.content)
+        Unit
     }
 
     @Test fun `your settings, or nothing when you never chose any`() = runBlocking {

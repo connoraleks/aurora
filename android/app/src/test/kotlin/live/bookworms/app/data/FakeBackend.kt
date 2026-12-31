@@ -16,6 +16,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.rules.AppVersions
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.Cheer
@@ -23,6 +24,7 @@ import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Dismissal
 import live.bookworms.rules.FinishGoal
+import live.bookworms.rules.FinishTime
 import live.bookworms.rules.FixState
 import live.bookworms.rules.FixWeek
 import live.bookworms.rules.FoundBook
@@ -251,7 +253,9 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     var quickest = listOf<QuickRead>()
     var chapters = ChapterLists()
     var collects: Collects? = null
-    var reviews = listOf<ReaderReview>()
+    /** Who of your people has the book you ask about, and in how many days they read it. What they thought is in [reviewed]. */
+    var bookPeople = listOf<BookPerson>()
+    var finishTimes = listOf<FinishTime>()
     var private = setOf<String>()
     var log = listOf<LogEvent>()
     var addedByMe = false
@@ -398,9 +402,19 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return collects
     }
 
-    override suspend fun readerReviews(bookId: String): List<ReaderReview> {
-        ask("readerReviews $bookId")
-        return reviews
+    override suspend fun bookPeople(bookId: String): List<BookPerson> {
+        ask("bookPeople $bookId")
+        return bookPeople.filter { it.id !in blockedIds }
+    }
+
+    override suspend fun bookReviews(bookId: String): List<ReviewCard> {
+        ask("bookReviews $bookId")
+        return reviewed.filter { it.book.id == bookId && it.user.id !in blockedIds }.map(::replied).also { after("bookReviews") }
+    }
+
+    override suspend fun finishTimes(bookId: String): List<FinishTime> {
+        ask("finishTimes $bookId")
+        return finishTimes.filter { it.id !in blockedIds }
     }
 
     override suspend fun report(userId: String, reason: ReportReason, details: String?) = ask("report $userId ${reason.key} $details")
@@ -609,6 +623,15 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     }
 
     override suspend fun sendFeedback(feedback: Feedback) = changing("sendFeedback") { this.feedback += feedback }
+
+    var invitation = Invitation(hasLogged = false, done = false)
+
+    override suspend fun invitation(): Invitation {
+        ask("invitation")
+        return invitation.also { after("invitation") }
+    }
+
+    override suspend fun closeInvitation() = changing("closeInvitation") { invitation = invitation.copy(done = true) }
 
     override suspend fun joinedWithApple(): Boolean {
         ask("joinedWithApple")

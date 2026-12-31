@@ -21,6 +21,7 @@ import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.news.NewVersion
+import live.bookworms.app.shell.AudibleKey
 import live.bookworms.app.shell.GenresKey
 import live.bookworms.app.shell.ImportKey
 import live.bookworms.app.shell.OpenedPage
@@ -74,6 +75,7 @@ fun SettingsPage(
                 { SettingSwitch("Spoiler shield on new books", "The shield hides club discussion past where you are.", settings.spoilerShield, wrong(Setting.Shield)) { model.set(Setting.Shield, it) } },
                 { SettingSwitch("Filter strong language", null, known.profile.filterProfanity, wrong(Setting.FilterWords)) { model.set(Setting.FilterWords, it) } },
                 { ActionRow(null, "Import from Goodreads and more", onClick = { doors.open(ImportKey) }) },
+                { ActionRow(null, "Log Audible from a screenshot", onClick = { doors.open(AudibleKey) }) },
             )
             val sees = WhoSees.of(settings.shelfVisibility)
             SettingsCard(

@@ -24,6 +24,7 @@ import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.Person
 import live.bookworms.rules.Screen
 import live.bookworms.rules.StackRef
+import live.bookworms.rules.WebLink
 
 enum class Tab { Home, Library, Social, You, Search }
 
@@ -154,6 +155,11 @@ data object CreditsKey : OpenedPage
 @SerialName("acknowledgements")
 data object AcknowledgementsKey : OpenedPage
 
+/** How to log from a screenshot of Audible. */
+@Serializable
+@SerialName("audible")
+data object AudibleKey : OpenedPage
+
 /** The license of one of those. */
 @Serializable
 @SerialName("notice")
@@ -213,7 +219,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is PeopleKey -> Screen.People
         is PersonKey -> Screen.Profile
         is ReviewKey -> Screen.Review
-        is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey -> null
+        is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey -> null
     }
     else -> null
 }
@@ -273,6 +279,29 @@ class Places {
         if (pages.last() == page) return
         pages -= page
         pages += page
+    }
+
+    /** To what a [link] from outside the app is about, on Home. The other tabs stay as they are. */
+    fun follow(link: WebLink) {
+        tab = Tab.Home
+        from = null
+        open(
+            when (link) {
+                is WebLink.Book -> BookKey(link.id)
+                is WebLink.Person -> PersonKey(link.username)
+                WebLink.Audible -> AudibleKey
+            },
+        )
+    }
+
+    /** Your own page is the You tab's first. Whoever sent you a link to it didn't say it was yours. */
+    fun mine(username: String) {
+        val own = PersonKey(username)
+        if (stack(tab).last() == own) {
+            select(Tab.You)
+            toFirstPage(Tab.You)
+        }
+        close(own)
     }
 
     /** To Search, for [words] or ready to look for any book, with the way back to this tab. */

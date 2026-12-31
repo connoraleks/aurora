@@ -1,0 +1,5 @@
+{"from": "src/domain/book-page.ts", "cases": [
+  {"in":[],"out":[]},
+  {"in":[["quit","did_not_finish",30,2,true,"2026-12-30T10:00:00+00:00"],["wants","want_to_read",0,null,true,"2026-12-30T10:00:00+00:00"],["done","finished",100,null,true,"2026-12-30T10:00:00+00:00"],["rated","finished",100,7,false,"2026-12-01T10:00:00+00:00"],["behind","reading",12.4,null,true,"2026-12-30T10:00:00+00:00"],["ahead","reading",80,null,false,"2026-12-01T10:00:00+00:00"]],"out":["ahead","behind","rated","done","wants","quit"]},
+  {"in":[["b","reading",50,null,false,"2026-12-30T10:00:00+00:00"],["d","reading",50,null,true,"2026-12-01T10:00:00+00:00"],["c","reading",50,null,true,"2026-12-02T10:00:00+00:00"],["a","reading",50,null,false,"2026-12-30T10:00:00+00:00"]],"out":["c","d","a","b"]}
+]}

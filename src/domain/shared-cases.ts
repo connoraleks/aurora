@@ -11,6 +11,7 @@ import { ACCOUNT_CASES } from "./shared-cases-account";
 import { ACTIVITY_CASES } from "./shared-cases-activity";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { BOOK_CASES } from "./shared-cases-book";
+import { BOOK_PEOPLE_CASES } from "./shared-cases-book-people";
 import { FIND_CASES } from "./shared-cases-find";
 import { FRIENDS_CASES } from "./shared-cases-friends";
 import { GOALS_CASES } from "./shared-cases-goals";
@@ -300,6 +301,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   "app-theme": ask("src/domain/app-theme.ts", THEMES, themeColors),
 
   ...BOOK_CASES,
+  ...BOOK_PEOPLE_CASES,
   ...FIND_CASES,
   ...LIBRARY_CASES,
   ...LOOK_CASES,

@@ -41,6 +41,12 @@ class Phone {
         until("the app never opened") { device.hasObject(By.pkg(APP).depth(0)) }
     }
 
+    /** A tap on a link to [path] of the website, in another app. A phone knows by itself which app that goes to, once Google has read the website's assetlinks.json. */
+    fun follow(path: String) {
+        val said = shell("am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://bookworms.live/$path -p $APP")
+        check("Error" !in said) { said }
+    }
+
     /** Leaves the app, and closes it as Android does when it needs the room. What was open is remembered. */
     fun closeInBackground() {
         device.pressHome()

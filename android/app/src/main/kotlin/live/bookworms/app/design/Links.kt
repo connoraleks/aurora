@@ -29,6 +29,11 @@ import androidx.core.net.toUri
 /** Opens a page in the browser, or in the app that's there for it. False when the phone has neither. */
 fun Context.openLink(address: String): Boolean = start(Intent(Intent.ACTION_VIEW, address.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
 
+/** The same, but never in this app, whose own address it may be: what's looked for is anything that opens web pages. */
+fun Context.openInBrowser(address: Uri): Boolean = start(
+    Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE).apply { selector = Intent(Intent.ACTION_VIEW, Uri.fromParts("https", "", null)).addCategory(Intent.CATEGORY_BROWSABLE) },
+)
+
 /** Starts an email to [address] in whatever you write yours with. False when there's nothing to. */
 fun Context.writeTo(address: String): Boolean = start(Intent(Intent.ACTION_SENDTO, "mailto:$address".toUri()))
 

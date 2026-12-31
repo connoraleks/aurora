@@ -1,0 +1,6 @@
+{"from": "src/domain/book-page.ts", "cases": [
+  {"in":{"status":"reading","format":"physical"},"out":"Reading · on paper"},
+  {"in":{"status":"reading","format":"ebook"},"out":"Reading · ebook"},
+  {"in":{"status":"reading","format":"audiobook"},"out":"Reading · audiobook"},
+  {"in":{"status":"finished","format":"ebook"},"out":null}
+]}

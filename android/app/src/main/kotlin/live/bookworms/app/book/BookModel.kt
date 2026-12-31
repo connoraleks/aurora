@@ -5,18 +5,23 @@ import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
@@ -25,8 +30,8 @@ import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.Collects
 import live.bookworms.app.data.LogEvent
-import live.bookworms.app.data.ReaderReview
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.friends.Ticks
 import live.bookworms.app.goals.DayToFinish
 import live.bookworms.app.goals.canHaveDay
 import live.bookworms.app.goals.finishPlan
@@ -42,7 +47,6 @@ import live.bookworms.rules.GetACopy
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.Series
 import live.bookworms.rules.TitleSeries
-import live.bookworms.rules.WordFilter
 
 /** What a book's page knows. Your [copy] is there at once, the rest comes when it comes. */
 data class BookState(
@@ -55,8 +59,10 @@ data class BookState(
     val collects: Collects? = null,
     /** Where else to have it. Nothing until it's known, and nothing for a comic. */
     val copies: GetACopy? = null,
-    /** What others made of it, the latest first. */
-    val reviews: List<ReaderReview> = emptyList(),
+    /** Your people and this book. Null until all of it was answered once. */
+    val readers: BookReaders? = null,
+    /** They were asked for and didn't come. */
+    val readersFailed: Boolean = false,
     /** Nobody but the one who added a comic changes what kind it is, and nobody at all when a catalog said so. */
     val canSetKind: Boolean = false,
     /** Your entries, the latest first. Null until they're known. */
@@ -100,7 +106,8 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         val ratings: BookRatings? = null,
         val collects: Collects? = null,
         val copies: GetACopy? = null,
-        val reviews: List<ReaderReview> = emptyList(),
+        val readers: BookReaders? = null,
+        val readersFailed: Boolean = false,
         val addedByMe: Boolean = false,
         val log: List<LogEvent>? = null,
         val logFailed: Boolean = false,
@@ -113,6 +120,12 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
 
     private val rest = MutableStateFlow(Rest())
     private var had = false
+    private var opened = false
+
+    private val turn = Mutex()
+
+    /** When the last answer about your people was asked for. */
+    private var askedAt = 0L
 
     /** The lines you, your friends and clubmates saved from it. */
     val quotes = SavedQuotes(backend, shelf, bookId, viewModelScope, notes)
@@ -140,16 +153,8 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
                 }
             }
         }
-        // What you may see of others' reviews depends on where you are yourself.
-        viewModelScope.launch {
-            shelf.spoilerChanges(bookId).collectLatest {
-                try {
-                    readReviews()
-                } catch (_: BackendError) {
-                    // What's covered stays covered.
-                }
-            }
-        }
+        // What you may see of others depends on where you are yourself, and you may be one of them.
+        viewModelScope.launch { merge(shelf.spoilerChanges(bookId), shelf.loads.drop(1).map {}).conflate().collect { readReaders() } }
     }
 
     private fun now(): BookState {
@@ -158,7 +163,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         val known = rest.value
         val stats = shelf.stats.value
         return BookState(
-            copy, known.book, known.details, known.ratings, known.collects, known.copies, known.reviews,
+            copy, known.book, known.details, known.ratings, known.collects, known.copies, known.readers, known.readersFailed,
             canSetKind = known.book?.let { it.metronSeriesId == null && (it.comicKind == null || known.addedByMe) } ?: false,
             log = known.log,
             estimate = copy?.let { stats?.estimates?.get(it.id) },
@@ -166,7 +171,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
             today = stats?.today ?: LocalDate.now().toString(),
             finish = stats?.takeIf { it.known && copy?.canHaveDay == true }?.finishPlan(copy!!.id),
             private = copy?.let { shelf.private.value?.contains(it.id) },
-            loading = known.loading, failed = known.failed || copy != null && known.logFailed,
+            loading = known.loading, failed = known.failed || known.readersFailed || copy != null && known.logFailed,
             page = when {
                 copy != null -> BookState.Page.Shown
                 // Whether it's yours isn't known, so nothing may say it isn't.
@@ -180,8 +185,15 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         )
     }
 
-    /** The page is on the screen. */
-    suspend fun shown() = shelf.load()
+    /** The page is on the screen. Whoever you came back from may have changed what's here: you unfriended them, or answered them. */
+    suspend fun shown() {
+        val before = shelf.loads.value
+        shelf.load()
+        // Books that just came bring your people with them.
+        if (opened && shelf.loads.value == before) readReaders()
+        if (opened) quotes.load()
+        opened = true
+    }
 
     /** Everything once more, your books first. */
     suspend fun reload() {
@@ -215,7 +227,7 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
                     val collects = backend.collects(bookId)
                     rest.update { it.copy(collects = collects) }
                 }
-                part({ failed = true }) { readReviews() }
+                launch { readReaders() }
                 // Beside the point of the page, so it says nothing when these don't come.
                 part({}) {
                     val copies = backend.copies(bookId)?.shown(shops)
@@ -240,14 +252,26 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
         rest.update { it.copy(details = details ?: it.details) }
     }
 
-    private suspend fun readReviews() {
-        val reviews = backend.readerReviews(bookId)
-        val covers = reviews.any { !it.review.isNullOrEmpty() } && try {
-            backend.me()?.filterProfanity ?: true
-        } catch (_: BackendError) {
-            true
+    /** One question at a time, so an older answer never comes in after a newer one. */
+    private suspend fun readReaders() {
+        val since = Ticks.next()
+        turn.withLock {
+            // Asked while this was waiting: that answer knows it all.
+            if (askedAt > since) return
+            val at = Ticks.next()
+            try {
+                val readers = coroutineScope {
+                    val people = async { backend.bookPeople(bookId) }
+                    val cards = async { backend.bookReviews(bookId) }
+                    val times = async { backend.finishTimes(bookId) }
+                    BookReaders(people.await(), cards.await(), times.await(), at)
+                }
+                askedAt = at
+                rest.update { it.copy(readers = readers, readersFailed = false) }
+            } catch (_: BackendError) {
+                rest.update { it.copy(readersFailed = true) }
+            }
         }
-        rest.update { now -> now.copy(reviews = reviews.map { it.copy(review = it.review?.let { words -> WordFilter.shown(words, covers) }) }) }
     }
 
     private fun ShelfRow.timesSpeed() = status == "finished" && book.comicKind == null

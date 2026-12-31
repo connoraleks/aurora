@@ -36,6 +36,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import java.time.LocalDateTime
+import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRow
@@ -70,6 +71,7 @@ import live.bookworms.rules.QuickRead
 import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
+import live.bookworms.rules.WebLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -381,6 +383,25 @@ class MainScreenTest {
         page.onNodeWithContentDescription("More options for The Ninth Lantern").assertDoesNotExist()
         button("Salt and Starlight").performClick()
         assertEquals(listOf(StatsKey, NumbersKey(), NumbersBooksKey("2026", NumbersChart.ALL), BookKey(mine.bookId)), places.stack(places.tab).drop(1))
+    }
+
+    @Test fun `a link to your own page leads to the You tab, as soon as it's known to be yours`() {
+        val late = CompletableDeferred<Unit>()
+        service.before = { if (it == "me") late.await() }
+        service.withPeople()
+        show()
+        page.runOnIdle { places.follow(WebLink.Person("sam")) }
+        page.waitForIdle()
+        assertEquals(Tab.Home, places.tab)
+        late.complete(Unit)
+        page.waitUntil(5_000) { page.waitForIdle(); places.tab == Tab.You }
+        assertEquals(1, places.stack(Tab.Home).size)
+        // And at once from then on.
+        page.runOnIdle { places.follow(WebLink.Person("sam")) }
+        page.waitUntil(5_000) { page.waitForIdle(); places.tab == Tab.You }
+        page.runOnIdle { places.follow(WebLink.Person("ana_reads")) }
+        page.waitForIdle()
+        assertEquals(Tab.Home to PersonKey("ana_reads"), places.tab to places.stack(Tab.Home).last())
     }
 
     @Test fun `somebody's numbers and what they read now open from their page, and close to it`() {

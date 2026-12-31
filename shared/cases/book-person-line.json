@@ -1,0 +1,9 @@
+{"from": "src/domain/book-page.ts", "cases": [
+  {"in":{"status":"want_to_read","percent":41.8},"out":"wants to read it"},
+  {"in":{"status":"reading","percent":41.8},"out":"is 41% through"},
+  {"in":{"status":"finished","percent":41.8},"out":"finished it"},
+  {"in":{"status":"did_not_finish","percent":41.8},"out":"didn't finish it"},
+  {"in":{"status":"reading","percent":0},"out":"just started"},
+  {"in":{"status":"reading","percent":0.99},"out":"just started"},
+  {"in":{"status":"reading","percent":1},"out":"is 1% through"}
+]}
