@@ -17,6 +17,9 @@ class StacksPathTest : PhoneTest() {
 
     @Test fun aReaderStacksTheirBooks() {
         signIn(reader)
+        // What they read before earned them their first achievement.
+        phone.sees("You've earned 1 achievement")
+        phone.tap("Nice")
         phone.tap("Library")
         phone.sees("4 books")
 

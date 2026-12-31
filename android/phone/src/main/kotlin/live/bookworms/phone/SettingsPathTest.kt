@@ -34,7 +34,8 @@ class SettingsPathTest : PhoneTest() {
         phone.until("who sees it isn't kept") { kept("shelf_visibility") == "friends" }
 
         // A theme is worn by the whole app, here and on your page.
-        phone.tap("Theme and colors")
+        // It stands further up than the last question.
+        phone.tap(phone.button("Theme and colors"), Direction.UP)
         phone.tap("Paper")
         phone.tap("Old library")
         phone.tap("Save")
