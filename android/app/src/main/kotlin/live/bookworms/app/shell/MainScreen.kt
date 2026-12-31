@@ -77,6 +77,7 @@ import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.clubs.ClubDoors
 import live.bookworms.app.clubs.ClubModel
 import live.bookworms.app.clubs.ClubPage
+import live.bookworms.app.clubs.ClubPeople
 import live.bookworms.app.clubs.ClubStore
 import live.bookworms.app.clubs.ClubsHere
 import live.bookworms.app.clubs.JoinClubSheet
@@ -505,7 +506,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         numbers.forget(it.id)
                     }, land = places.landing?.takeIf { it.username == opened.username }?.panel, landed = places::landed) { places.back() }
                     is ClubKey -> ClubPage(viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }, shelf, account.userId, clubDoors, instant) { places.back() }
-                    is ClubPeopleKey -> Unit
+                    is ClubPeopleKey -> ClubPeople(viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }, account.userId, clubDoors) { places.back() }
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username, clock = instant) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }

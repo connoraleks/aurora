@@ -15,6 +15,7 @@ import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.MemberReading
+import live.bookworms.rules.Race
 import live.bookworms.rules.SpaceBook
 
 val ROAD = SpaceBook("salt", "The Salt Road", listOf("Ines Duarte"))
@@ -35,4 +36,5 @@ fun FakeBackend.withClubs() = apply {
     ))
     places = mapOf("salt" to listOf(ClubPlace(ME, 41.0), ClubPlace("ana", 71.4), ClubPlace("leo", 12.0)))
     rooms = mapOf("tide" to ClubRoom("2026-12-14T10:00:00+00:00", ME, 124, mapOf(ME to MemberReading(9, 40), "ana" to MemberReading(31, 1_204), "leo" to MemberReading(0, 8)), 21))
+    weeks = mapOf("tide" to listOf(Race.Week("leo", 0, 0, 0), Race.Week(ME, 3, 1, 1), Race.Week("ana", 5, 31, 12)))
 }

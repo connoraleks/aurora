@@ -25,6 +25,7 @@ import live.bookworms.app.friends.NOON
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.ClubKey
+import live.bookworms.app.shell.ClubPeopleKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.rules.Bookplate
@@ -82,6 +83,16 @@ class ClubPictures {
     }
 
     @Test fun `and its members`() = club("club-members", to = "Members")
+
+    private fun people(name: String, to: String? = null) = picture(name, until = hasText("People"), then = {
+        if (to != null) onNode(hasText(to)).performScrollTo()
+    }) {
+        MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")); open(ClubPeopleKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    @Test fun `everyone in it`() = people("club-people")
+
+    @Test fun `and who read most`() = people("club-leaderboard", "This week")
 
     @Test fun `one without a book`() = club("club-bookless", "Quiet Pages", "quiet")
 

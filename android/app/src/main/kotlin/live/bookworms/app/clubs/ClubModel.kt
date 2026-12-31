@@ -20,6 +20,7 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.library.Old
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRoom
+import live.bookworms.rules.Race
 
 /**
  * A club's page as it's known: [club] is null until then. [gone]: it was deleted, or you aren't in
@@ -27,6 +28,9 @@ import live.bookworms.rules.ClubRoom
  * club has read. They're null while nobody could be asked.
  */
 data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val gone: Boolean = false, val old: Old? = null)
+
+/** Who read how much this week, most first. Null until it has been asked once. [old] when the last try failed. */
+data class Board(val weeks: List<Race.Week>? = null, val old: Old? = null)
 
 /** What's kept on the phone of it, all in one place so that all of it goes at once. */
 @Serializable
@@ -38,6 +42,9 @@ class ClubModel(
 ) : ViewModel() {
     private val now = MutableStateFlow(KnownClub())
     val page: StateFlow<KnownClub> = now.asStateFlow()
+
+    private val weeks = MutableStateFlow(Board())
+    val board: StateFlow<Board> = weeks.asStateFlow()
 
     private val copy = ClubStore.pageOf(clubId)
 
@@ -52,6 +59,15 @@ class ClubModel(
         }
         // Your clubs close what's open of one you aren't in anymore, and say so.
         if (now.value.gone) store.load(force = true)
+    }.join()
+
+    /** Who read most this week, for the page that shows it. A week is never kept: it's another one soon. */
+    suspend fun loadBoard() = viewModelScope.launch {
+        weeks.value = try {
+            Board(Race.ranked(backend.clubWeeks(clubId, zone())))
+        } catch (e: BackendError) {
+            weeks.value.copy(old = e.old)
+        }
     }.join()
 
     /** Once more, because somebody asked. */

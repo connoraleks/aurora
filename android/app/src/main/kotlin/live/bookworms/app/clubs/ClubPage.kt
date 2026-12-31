@@ -81,13 +81,19 @@ fun ClubPage(model: ClubModel, shelf: ShelfModel, me: String, doors: ClubDoors, 
                     known.room?.let { RoomNumbers(it, club, now()) }
                     MembersCard(club, places, known.room, doors)
                 }
-                known.gone -> EmptyNote("Club not found", "You may have left this club.")
-                known.old != null -> EmptyNote(if (known.old == Old.Offline) "You're not connected. Connect to see this club." else "Couldn't load this club.") { SmallPill("Try again", model::again) }
-                else -> WhenSlow { Waiting("Loading the club") }
+                else -> NoClub(known, model::again)
             }
         }
     }
     (starting.answer as? Outcome.Failed)?.let { Problem(it.words) { starting.told() } }
+}
+
+/** Why a club's page has no club on it. */
+@Composable
+internal fun NoClub(known: KnownClub, again: () -> Unit) = when {
+    known.gone -> EmptyNote("Club not found", "You may have left this club.")
+    known.old != null -> EmptyNote(if (known.old == Old.Offline) "You're not connected. Connect to see this club." else "Couldn't load this club.") { SmallPill("Try again", again) }
+    else -> WhenSlow { Waiting("Loading the club") }
 }
 
 @Composable
