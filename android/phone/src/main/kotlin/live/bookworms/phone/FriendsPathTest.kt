@@ -66,10 +66,22 @@ class FriendsPathTest : PhoneTest() {
         phone.tap(face(ASKER), first = Direction.UP)
         phone.reaches(By.text(ASKER))
         phone.doesNotSee(phone.button("Add friend"))
+        // It's in their colors, with what they put on it.
+        phone.sees(STATUS)
+        assertTrue("Not Rainy window's blue: #%08x".format(phone.pageColor()), isBluish(phone.pageColor()))
+        phone.reaches(By.text("Odile's Top 8"))
+        phone.reaches(By.descContains(ON_THEIR_PAGE))
+        phone.doesNotSee(By.descContains(PRIVATE))
+        // What gives the end away waits until it's asked for.
+        phone.reaches(By.text(SHOW))
+        phone.doesNotSee(By.textContains(SPOILER))
+        phone.doesNotSee(By.descContains(SPOILER))
+        phone.tap(SHOW)
+        phone.sees(SPOILER)
         // Their bookcase is open to a friend, but for a private book, which would stand beside the other.
         phone.reaches(By.descContains(FOR_FRIENDS))
         phone.doesNotSee(By.descContains(PRIVATE))
-        assertEquals("What the database hands a friend", listOf(FOR_FRIENDS), titles(asker, seenBy = asked))
+        assertEquals("What the database hands a friend", setOf(FOR_FRIENDS, ON_THEIR_PAGE), titles(asker, seenBy = asked))
         phone.tap(By.desc("More"))
         phone.tap("Block")
         phone.sees("Block $ASKER?")
@@ -108,6 +120,8 @@ class FriendsPathTest : PhoneTest() {
         phone.reaches(By.text("$STRANGER's library isn't shared with you."))
         phone.doesNotSee(By.textContains(THEIR_BOOK))
         phone.doesNotSee(By.descContains(THEIR_BOOK))
+        phone.doesNotSee(By.textContains("Top 8"))
+        phone.doesNotSee(By.textContains(THEIR_REVIEW))
     }
 
     @Test fun aFriendReadsNowAndCheersYouOn() {
@@ -157,9 +171,9 @@ class FriendsPathTest : PhoneTest() {
     private fun replies(copy: String) = thread(copy).getJSONArray("replies")
 
     /** The books of [of] that the service hands [seenBy]. */
-    private fun titles(of: Reader, seenBy: Reader): List<String> =
+    private fun titles(of: Reader, seenBy: Reader): Set<String> =
         JSONArray(asks("GET", "rest/v1/user_books?select=book:books(title)&user_id=eq.${of.id}", reader = seenBy))
-            .let { rows -> List(rows.length()) { rows.getJSONObject(it).getJSONObject("book").getString("title") } }
+            .let { rows -> List(rows.length()) { rows.getJSONObject(it).getJSONObject("book").getString("title") }.toSet() }
 
     /** In the row of faces, whatever it says of them after their name. The words are a part of their own in what's pressed. */
     private fun face(name: String): BySelector = By.clickable(true).hasDescendant(By.descStartsWith(name), 1)
@@ -174,9 +188,14 @@ class FriendsPathTest : PhoneTest() {
         const val STRANGER = "Perpetua Lind"
         const val FOR_FRIENDS = "The Copper Orchard"
         const val PRIVATE = "Letters to Nobody"
+        const val ON_THEIR_PAGE = "The Drowned Choir"
+        const val STATUS = "Counting the bells"
+        const val SHOW = "Contains spoilers. Show review"
+        const val SPOILER = "The bell ringer did it."
         const val THEIR_WORDS = "Slow to start, then I couldn't stop."
         const val PRIVATE_WORDS = "The last letter"
         const val THEIR_BOOK = "The Quiet Ferry"
+        const val THEIR_REVIEW = "walk it again"
         const val THEIR_OWN = "The Salt Almanac"
         const val REPLY = "The orchard at night stayed with me."
         const val FIND = "Search friends or find people"

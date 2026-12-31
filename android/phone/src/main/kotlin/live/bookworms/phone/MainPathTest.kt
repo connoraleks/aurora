@@ -54,6 +54,12 @@ class MainPathTest : PhoneTest() {
         phone.sees("Friends see your library and progress, even outside a club.")
         phone.tap("You")
         phone.sees("Phone Reader")
+        // Their page as others see it: their numbers, and their books.
+        phone.sees(By.desc("1 book read"))
+        phone.sees(By.desc("2 reading now"))
+        phone.reaches(By.text("Your bookcase"))
+        phone.reaches(By.text("Change who can see it"))
+        phone.reaches(By.descStartsWith("Middlemarch by George Eliot"))
         phone.until("no picture was kept") { phone.files().any(::isPicture) }
         phone.tap(By.desc("Search"))
         phone.sees("Add another way")

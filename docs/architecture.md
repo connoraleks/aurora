@@ -137,6 +137,10 @@ lists that and says how far it is. The design is
   kept like the rest, and goes when you block them or their page is gone. Their bookcase is the Library's
   own (`TheirBooks` hands their copies to `LibraryView`), their numbers are Books in numbers with a
   `NumbersReader`, and nothing on them can change a book of theirs.
+- **Somebody's page and yours are one page** (`PersonPage`): the You tab hands it an `OwnPage`, and only what is
+  yours to do differs. What shows on it is what the database answered for whoever asks (`Someone`), so nothing is
+  hidden here that shouldn't have come; its last copy is `PageCopy`. Whoever dressed it, the theme colors that page
+  alone (`Worn`): the tabs, the sheets and every other page keep yours.
 - **What friends do** is `ActivityStore`: Social's Activity, Home's Reading now and cheers, and every cheer and
   answer you give. It draws from `FriendStore`'s lists, so whoever you end it with goes from every page at once,
   and a new friend is asked for at once. A cheer you just gave lies over whatever a page loaded (`Cheering`) until an
