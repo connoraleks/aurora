@@ -2,17 +2,22 @@ package live.bookworms.app.friends
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.Session
+import live.bookworms.app.data.TheirBookcase
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.library.Notes
@@ -58,4 +63,21 @@ class FriendPictures {
     }
 
     @Test fun `nobody by that name`() = picture("person-gone", until = hasText("Profile not found")) { PersonPage(somebody("gone"), store, nowhere, { null }, {}) {} }
+
+    /** Ana, who keeps her books by year on walnut, with a cat among them. */
+    private fun ana() = service.anaShows { it.copy(bookcase = TheirBookcase(arrange = "year", shelf = "walnut", back = "wood", keepsakes = JsonArray(listOf(JsonPrimitive("cat"))))) }
+
+    @Test fun `a friend who shows their library`() {
+        ana()
+        picture("person", until = hasText("Reads most in 2026")) { PersonPage(somebody("ana"), store, nowhere, { null }, {}) {} }
+    }
+
+    @Test fun `their bookcase`() {
+        ana()
+        picture("person-bookcase", until = hasText("Reads most in 2026"), then = {
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Want to read"))
+        }) { PersonPage(somebody("ana"), store, nowhere, { null }, {}) {} }
+    }
+
+    @Test fun `a library that isn't shared`() = picture("person-hidden", until = hasText("Ana Reyes' library isn't shared with you.")) { PersonPage(somebody("ana"), store, nowhere, { null }, {}) {} }
 }

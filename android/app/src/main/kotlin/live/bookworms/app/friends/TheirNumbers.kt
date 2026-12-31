@@ -38,6 +38,8 @@ import live.bookworms.rules.Words
 /** Whose books in numbers a page is about. */
 data class NumbersReader(val id: String, val firstName: String)
 
+private val Edge = 6.dp
+
 /**
  * The numbers under a name, each over its word or two: in one line where they fit, else two by two
  * (BigNumbers on the iPhone). One that [opens][BigNumber.opens] something leads to the books it counts.
@@ -46,13 +48,15 @@ data class NumbersReader(val id: String, val firstName: String)
 internal fun BigNumbers(numbers: List<BigNumber>, open: (BigNumber.Opens) -> Unit) = Layout({
     for (number in numbers) {
         val opens = number.opens
-        Column(Modifier.number("${Words.formatCount(number.value)} ${number.label}", opens?.let { { open(it) } }, "open the books").widthIn(min = 48.dp).heightIn(min = 48.dp), Arrangement.Center) {
+        Column(Modifier.number("${Words.formatCount(number.value)} ${number.label}", opens?.let { { open(it) } }, "open the books").widthIn(min = 48.dp).heightIn(min = 48.dp).padding(horizontal = Edge), Arrangement.Center) {
             Number(Words.formatCount(number.value), 24)
             Text(number.label, color = Theme.colors.inkMuted, style = Theme.footnote)
         }
     }
 }, Modifier.fillMaxWidth()) { cells, room ->
-    val gap = 22.dp.roundToPx()
+    // What a finger can hit reaches past the words, which stand in line with the rest of the card.
+    val edge = Edge.roundToPx()
+    val gap = 22.dp.roundToPx() - 2 * edge
     val wants = cells.map { it.maxIntrinsicWidth(Constraints.Infinity) }
     val across = if (wants.sum() + gap * (cells.size - 1) <= room.maxWidth) cells.size else 2
     val half = (room.maxWidth - gap) / 2
@@ -63,7 +67,7 @@ internal fun BigNumbers(numbers: List<BigNumber>, open: (BigNumber.Opens) -> Uni
         for (row in rows) {
             var x = 0
             for (cell in row) {
-                cell.placeRelative(x, y)
+                cell.placeRelative(x - edge, y)
                 x += gap + if (across == cells.size) cell.width else half
             }
             y += row.maxOf { it.height } + under
