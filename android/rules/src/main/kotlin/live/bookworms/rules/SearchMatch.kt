@@ -7,6 +7,7 @@ enum class SearchPlace(val id: String, val title: String, val words: String) {
     Import("import", "Import from Goodreads and more", "import goodreads storygraph hardcover audible csv"),
     Settings("settings", "Settings", "account profile photo picture avatar password"),
     Theme("theme", "Theme and colors", "theme dark light mode night paper background backdrop glow accent color font bookcase bookshelf"),
+    MakeItYours("make-it-yours", "Make it yours", "customize personalize walkthrough bookcase shelf"),
     Discover("discover", "Discover", "suggestions recommendations"),
     Awards("awards", "Book awards", "prize winners nominees pulitzer booker hugo nebula edgar newbery national"),
     News("whats-new", "What's new", "updates changes"),

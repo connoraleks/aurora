@@ -56,10 +56,10 @@ import live.bookworms.app.design.pictureCircle
 import live.bookworms.rules.ReadyPicture
 import live.bookworms.rules.StarterPicture
 
-/** The one place to choose your picture: a photo, a drawing in a color, or your bookplate (ProfilePictureSheet on the iPhone). [url] is the one you have. */
+/** The one place to choose your picture: a photo, a drawing in a color, or your bookplate (ProfilePictureSheet on the iPhone). [url] is the one you have, and [first] a drawing it opens on. */
 @Composable
-internal fun ProfilePictureSheet(model: PictureChooser, url: String?, name: String, close: () -> Unit) {
-    LaunchedEffect(model) { model.comes(url) }
+internal fun ProfilePictureSheet(model: PictureChooser, url: String?, name: String, first: ReadyPicture? = null, close: () -> Unit) {
+    LaunchedEffect(model) { model.comes(url, first) }
     val still = !model.busy
     AppSheet(
         "Profile picture", {

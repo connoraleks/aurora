@@ -16,6 +16,9 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
+import live.bookworms.app.library.Notes
+import live.bookworms.app.settings.PublicPagePanel
+import live.bookworms.app.settings.SettingsModel
 import live.bookworms.rules.Moment
 import live.bookworms.rules.ReadingPicture
 import live.bookworms.rules.WrapLine
@@ -57,6 +60,11 @@ class SharePictures {
     private fun draw(name: String, shown: SemanticsMatcher, then: ComposeUiTest.() -> Unit = {}, content: @Composable () -> Unit) = picture(name, until = shown, then = then, content = content)
 
     @Test fun `a picture to share`() = draw("share-picture", hasText("Save to your photos")) { SharePictureSheet(Moment.Streak(12), remember { studio() }) {} }
+
+    @Test fun `your library card`() {
+        val settings = SettingsModel(service, copiesHere(), ME, Notes())
+        draw("share-library-card", hasText("Share")) { LibraryCardSheet("sam", remember { studio() }, { PublicPagePanel(settings) }) {} }
+    }
 
     @Test fun `a cut-out`() {
         service.drawn = card(420, 1080, Color.rgb(250, 245, 233), Color.rgb(47, 111, 98))

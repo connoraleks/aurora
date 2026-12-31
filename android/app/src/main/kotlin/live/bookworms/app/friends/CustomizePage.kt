@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 import live.bookworms.app.data.MyPage
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.ActionRow
+import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Lines
@@ -36,8 +38,10 @@ import live.bookworms.app.library.words
 import live.bookworms.app.search.SearchModel
 import live.bookworms.app.shell.SubPage
 import live.bookworms.app.theme.ThemeModel
+import live.bookworms.app.usage.CountSheet
 import live.bookworms.rules.Days
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Screen
 import live.bookworms.rules.StatusLine
 import live.bookworms.rules.ThemeChoices
 import live.bookworms.rules.TopBooks
@@ -60,28 +64,58 @@ class PageParts(
 /** Everything on your page in one list, each with what's chosen now (CustomizePageSheet on the iPhone). A step opens as a sheet, and is saved there. */
 @Composable
 internal fun CustomizePage(parts: PageParts, open: (PageStep) -> Unit, back: () -> Unit) {
-    val page by parts.your.page.collectAsStateWithLifecycle()
-    var failed by remember { mutableStateOf(false) }
-    var tries by remember { mutableIntStateOf(0) }
+    val asking = rememberSpoken(parts)
+    SubPage(back, CUSTOMIZE, again = { asking.load() }) { Steps(parts, asking, open) }
+}
+
+/** The same over whatever is open, with its steps over it. */
+@Composable
+internal fun CustomizeSheet(parts: PageParts, close: () -> Unit) {
+    CountSheet(Screen.CustomizePage)
+    var step by rememberSaveable { mutableStateOf<PageStep?>(null) }
+    AppSheet(CUSTOMIZE, close, way = "Close", full = true) { Steps(parts, rememberSpoken(parts)) { step = it } }
+    step?.let { PageSteps(it, parts) { step = null } }
+}
+
+private const val CUSTOMIZE = "Customize your page"
+
+/** Asks for your page and what it wears. */
+private class Spoken(private val parts: PageParts) {
+    var failed by mutableStateOf(false)
+        private set
+
+    /** Goes up for another try. */
+    var tries by mutableIntStateOf(0)
+
     suspend fun load() = coroutineScope {
         launch { parts.dress.load() }
         failed = !parts.your.load()
     }
-    LaunchedEffect(tries) {
+
+    suspend fun afresh() {
         failed = false
         load()
     }
-    SubPage(back, "Customize your page", again = { load() }) {
-        val now = page
-        if (now == null) {
-            if (failed) NoPage { tries++ } else WhenSlow { Waiting("Loading your page") }
-            return@SubPage
-        }
-        if (failed) OutOfDate(Old.Failed, what = "page")
-        val values = values(now, parts)
-        GlassPanel(Modifier.fillMaxWidth()) {
-            Lines(PageStep.entries, { it }) { step -> ActionRow(null, step.title, values[step]) { open(step) } }
-        }
+}
+
+@Composable
+private fun rememberSpoken(parts: PageParts): Spoken {
+    val asking = remember(parts) { Spoken(parts) }
+    LaunchedEffect(asking, asking.tries) { asking.afresh() }
+    return asking
+}
+
+@Composable
+private fun Steps(parts: PageParts, asking: Spoken, open: (PageStep) -> Unit) {
+    val now = parts.your.page.collectAsStateWithLifecycle().value
+    if (now == null) {
+        if (asking.failed) NoPage { asking.tries++ } else WhenSlow { Waiting("Loading your page") }
+        return
+    }
+    if (asking.failed) OutOfDate(Old.Failed, what = "page")
+    val values = values(now, parts)
+    GlassPanel(Modifier.fillMaxWidth()) {
+        Lines(PageStep.entries, { it }) { step -> ActionRow(null, step.title, values[step]) { open(step) } }
     }
 }
 

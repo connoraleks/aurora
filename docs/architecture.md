@@ -149,6 +149,10 @@ lists that and says how far it is. The design is
   same name the website and the iPhone give it, so every app knows what it is. `PictureChooser` is what the sheet in
   Settings chooses from. When your bookplate is your picture, saving it anew in Customize your page draws that file
   again. A page draws the bookplate itself where there's no other picture (`ProfilePicture.plateStandsFor`).
+- **Make it yours** (`MakeItYoursSheet`) is six steps over the models that own what they change, so `MakeItYours` only
+  holds what you picked and hasn't been saved yet. It opens by itself once for each account: `AtTheStart` asks the
+  database (`signup_answers.make_it_yours_seen_at`, shared with the website and the iPhone) and decides what a start
+  of the app may open, the walkthrough or What's new, never both. A made-up reader in a test has had it already.
 - **What friends do** is `ActivityStore`: Social's Activity, Home's Reading now and cheers, and every cheer and
   answer you give. It draws from `FriendStore`'s lists, so whoever you end it with goes from every page at once,
   and a new friend is asked for at once. A cheer you just gave lies over whatever a page loaded (`Cheering`) until an

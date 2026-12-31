@@ -33,6 +33,10 @@ class MainPathTest : PhoneTest() {
         phone.fill("Username", username)
         phone.tap("Continue")
 
+        // Make it yours comes by itself, once.
+        phone.sees("Step 1 of 6")
+        phone.tap(By.desc("Close"))
+        phone.doesNotSee(By.text("Step 1 of 6"))
         phone.sees("Getting started")
         phone.tap("Library")
         phone.sees("Your library is empty.")

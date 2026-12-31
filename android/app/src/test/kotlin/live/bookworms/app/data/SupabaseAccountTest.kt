@@ -7,6 +7,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -98,10 +99,31 @@ class SupabaseAccountTest {
         Unit
     }
 
+    @Test fun `whether Make it yours was open, also before there's anything to remember`() = runBlocking {
+        val backend = signedIn()
+        for ((answer, had) in listOf("[]" to false, """[{"make_it_yours_seen_at":null}]""" to false, """[{"make_it_yours_seen_at":"2026-12-30T10:00:00+00:00"}]""" to true)) {
+            service.answer("/signup_answers", answer)
+            assertEquals(answer, had, backend.hadMakeItYours())
+        }
+        assertEquals("eq.$ME", service.asked("/signup_answers").last().param("user_id"))
+        assertEquals("make_it_yours_seen_at", service.asked("/signup_answers").last().param("select"))
+    }
+
+    @Test fun `that it was open is kept, and leaves the rest alone`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/signup_answers", "", 201)
+        backend.sawMakeItYours()
+        val row = sent("/signup_answers").jsonObject
+        assertEquals(setOf("user_id", "make_it_yours_seen_at"), row.keys)
+        Instant.parse(row.getValue("make_it_yours_seen_at").jsonPrimitive.content)
+        Unit
+    }
+
     @Test fun `your settings, or nothing when you never chose any`() = runBlocking {
         val backend = signedIn()
-        service.answer("/rest/v1/user_settings", """[{"theme":"paper","icon_size":"large","default_format":"ebook","shelf_visibility":"only_me","show_reading_now":false}]""")
-        assertEquals(AccountSettings(iconSize = "large", defaultFormat = "ebook", shelfVisibility = "only_me", showReadingNow = false), backend.settings())
+        service.answer("/rest/v1/user_settings", """[{"theme":"paper","icon_size":"large","default_format":"ebook","shelf_visibility":"only_me","show_reading_now":false,"public_page":true}]""")
+        assertEquals(AccountSettings(iconSize = "large", defaultFormat = "ebook", shelfVisibility = "only_me", showReadingNow = false, publicPage = true), backend.settings())
+        assertTrue(one("/rest/v1/user_settings").param("select")!!.endsWith(",public_page"))
         assertEquals("eq.$ME", one("/rest/v1/user_settings").param("user_id"))
         service.answer("/rest/v1/user_settings", "[]")
         assertNull(backend.settings())
@@ -109,7 +131,8 @@ class SupabaseAccountTest {
 
     @Test fun `somebody who never chose has what the website gives them`() {
         assertEquals(Json.decodeFromJsonElement<AccountSettings>(answers("account-defaults").single()), AccountSettings())
-        assertEquals(answers("account-defaults").single(), everything.encodeToJsonElement(AccountSettings.serializer(), AccountSettings()))
+        // Whether anyone can open your page is kept apart on the website.
+        assertEquals(JsonObject(answers("account-defaults").single().jsonObject + ("public_page" to JsonPrimitive(false))), everything.encodeToJsonElement(AccountSettings.serializer(), AccountSettings()))
     }
 
     @Test fun `one choice is saved by itself, so another phone's stay as they are`() = runBlocking {

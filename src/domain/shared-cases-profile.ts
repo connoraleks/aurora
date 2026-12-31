@@ -1,4 +1,5 @@
 import { headerNumbers } from "./favorite-books";
+import { PUBLIC_PAGE_LABEL, publicPageHint } from "./public-page";
 import { parseProfileBookcase, pinSections, profileArrangement } from "./profile-bookcase";
 import { READING_MATCH_SHARE } from "./reading-match";
 import { ask, type SharedCases } from "./shared-cases-ask";
@@ -50,6 +51,7 @@ export const PROFILE_CASES: Record<string, SharedCases> = {
     ],
     ({ read, year, reading, trophies, dates }) => headerNumbers({ books_all_time: read, books_this_year: year }, shelf(reading), trophies, dates),
   ),
+  "public-page-words": ask("src/domain/public-page.ts", ["everyone", "friends_and_clubs", "friends", "only_me"], (sees) => ({ label: PUBLIC_PAGE_LABEL, hint: publicPageHint(sees) })),
   "match-words": ask("src/domain/reading-match.ts", [false, true], (named) => ({
     label: READING_MATCH_SHARE.label,
     note: named ? READING_MATCH_SHARE.noteNamed : READING_MATCH_SHARE.note,

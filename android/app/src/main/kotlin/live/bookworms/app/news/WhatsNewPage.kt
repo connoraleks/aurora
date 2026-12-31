@@ -35,8 +35,9 @@ internal fun WhatsNewPage(model: NewsModel, door: (to: String) -> (() -> Unit)?,
     }
 }
 
-/** Where a button in What's new leads (WHATS_NEW_TARGETS on the website). Null for what Android doesn't have yet, or doesn't know. */
-internal fun Places.newsDoor(to: String): (() -> Unit)? = when (to) {
+/** Where a button in What's new leads (WHATS_NEW_TARGETS on the website), [making] to Make it yours. Null for what Android doesn't have yet, or doesn't know. */
+internal fun Places.newsDoor(to: String, making: () -> Unit): (() -> Unit)? = when (to) {
+    "make-it-yours" -> making
     "home" -> ({ select(Tab.Home) })
     "library" -> ::tagged
     "discover" -> ::discover

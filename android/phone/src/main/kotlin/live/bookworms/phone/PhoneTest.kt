@@ -86,6 +86,9 @@ abstract class PhoneTest {
         return send(method, path, body, session.getString("access_token"))
     }
 
+    /** The same as somebody without an account. */
+    protected fun asksAsAnyone(method: String, path: String, body: JSONObject? = null): String = send(method, path, body, null)
+
     private fun send(method: String, path: String, body: JSONObject?, token: String?, host: String = Tunnel.COMPUTER): String {
         val line = URL("http://$host:${Phone.SUPABASE}/$path").openConnection() as HttpURLConnection
         line.requestMethod = method

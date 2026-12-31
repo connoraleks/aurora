@@ -277,6 +277,10 @@ class Places {
     var landing by mutableStateOf<Landing?>(null)
         private set
 
+    /** A link was followed since the app started, so whoever is here came for that. */
+    var led = false
+        private set
+
     /** The tab that sent you to Search. */
     private var from by mutableStateOf<Tab?>(null)
 
@@ -320,6 +324,7 @@ class Places {
 
     /** To what a [link] from outside the app is about, on Home. The other tabs stay as they are. */
     fun follow(link: WebLink) {
+        led = true
         tab = Tab.Home
         from = null
         open(
@@ -444,6 +449,7 @@ class Places {
         social = SocialPart.Friends
         cheering = false
         landing = null
+        led = false
         Tab.entries.forEach(::toFirstPage)
     }
 

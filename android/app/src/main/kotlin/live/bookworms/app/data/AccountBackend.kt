@@ -47,6 +47,8 @@ data class AccountSettings(
     /** Usage stats and crash reports, from the website and the apps. */
     @SerialName("share_usage_stats") val shareUsageStats: Boolean = true,
     @SerialName("weekly_picks") val weeklyPicks: Boolean = true,
+    /** Whether somebody without an account can open your page from its link. */
+    @SerialName("public_page") val publicPage: Boolean = false,
 )
 
 /** A note to the people who make the app. */
@@ -81,6 +83,10 @@ interface AccountBackend {
 
     /** Puts Home's card for it away, for good. */
     suspend fun closeInvitation()
+
+    /** Whether Make it yours was open once, on any phone or the website. */
+    suspend fun hadMakeItYours(): Boolean
+    suspend fun sawMakeItYours()
 
     /** How many reports wait, or null for everyone who doesn't run Book Worms. */
     suspend fun openReports(): Int?

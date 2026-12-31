@@ -702,6 +702,16 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return invitation.also { after("invitation") }
     }
 
+    /** Make it yours was open once, so it doesn't come by itself. */
+    var madeItYours = true
+
+    override suspend fun hadMakeItYours(): Boolean {
+        ask("hadMakeItYours")
+        return madeItYours
+    }
+
+    override suspend fun sawMakeItYours() = changing("sawMakeItYours") { madeItYours = true }
+
     override suspend fun closeInvitation() = changing("closeInvitation") { invitation = invitation.copy(done = true) }
 
     override suspend fun joinedWithApple(): Boolean {

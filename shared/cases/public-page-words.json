@@ -1,0 +1,6 @@
+{"from": "src/domain/public-page.ts", "cases": [
+  {"in":"everyone","out":{"label":"Let anyone open my page","hint":"People without an account can open your page from its link. They see your name, photo, bookplate, Top 8, what you're reading and your latest books with your ratings. They never see private books, reviews, quotes, dates or friends."}},
+  {"in":"friends_and_clubs","out":{"label":"Let anyone open my page","hint":"People without an account can open your page from its link. They see your name, photo, bookplate, Top 8, what you're reading and your latest books with your ratings. They never see private books, reviews, quotes, dates or friends."}},
+  {"in":"friends","out":{"label":"Let anyone open my page","hint":"People without an account can open your page from its link. They see your name, photo, bookplate, Top 8, what you're reading and your latest books with your ratings. They never see private books, reviews, quotes, dates or friends."}},
+  {"in":"only_me","out":{"label":"Let anyone open my page","hint":"Your reading is set to Only me, so your page stays closed to everyone else."}}
+]}

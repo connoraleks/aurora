@@ -63,32 +63,43 @@ class SheetAction(val label: String, val working: Boolean = false, val enabled: 
  * it's [done] it goes by itself. [close] is called when it's off the screen. [way] is what TalkBack calls
  * the ✕, for a sheet with nothing to cancel. What's unsaved is something you wrote, or choices when
  * there's a [save] to offer. A [full] one is as high as it can be from the start,
- * so what you type in stays in place while the rest comes and goes. The [foot] stays under what scrolls.
+ * so what you type in stays in place while the rest comes and goes. The [foot] stays under what scrolls,
+ * and [over] lies over all of it. What has to be done [before] it goes is done first.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSheet(
     title: String, close: () -> Unit, unsaved: Boolean = false, done: Boolean = false, action: SheetAction? = null,
     scroll: ScrollState = rememberScrollState(), way: String = "Cancel", full: Boolean = false,
-    save: (() -> Unit)? = null, foot: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+    save: (() -> Unit)? = null, foot: (@Composable () -> Unit)? = null, before: Before? = null, over: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) = OnCard {
     var asking by remember { mutableStateOf(false) }
     var going by remember { mutableStateOf(false) }
     val keep by rememberUpdatedState(unsaved)
+    val first by rememberUpdatedState(before)
+    val scope = rememberCoroutineScope()
+    var settling by remember { mutableStateOf(false) }
+    var settled by remember { mutableStateOf(false) }
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)) { to ->
         if (to == SheetValue.Hidden && keep && !going) {
             asking = true
+            false
+        } else if (to == SheetValue.Hidden && !going && first?.waits?.invoke() == true) {
+            if (!settling) scope.launch {
+                settling = true
+                settled = first?.settle?.invoke() != false
+                settling = false
+            }
             false
         } else {
             true
         }
     }
-    val scope = rememberCoroutineScope()
     fun leave() {
         scope.launch { sheet.hide() }.invokeOnCompletion { if (!sheet.isVisible) close() }
     }
-    LaunchedEffect(done) {
-        if (done) {
+    LaunchedEffect(done || settled) {
+        if (done || settled) {
             going = true
             sheet.hide()
             close()
@@ -100,17 +111,20 @@ fun AppSheet(
         sheetState = sheet, dragHandle = null, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = Theme.card.surfaceRaised, contentColor = Theme.card.ink,
     ) {
-        Column(Modifier.fillMaxWidth().staysUnlessPulled().imePadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(::leave, Modifier.size(48.dp).semantics { contentDescription = way }) { Icon(painterResource(R.drawable.close), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
-                Text(title, Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(20, most = 1.3f))
-                if (action == null) Box(Modifier.size(48.dp)) else Action(action)
+        Box {
+            Column(Modifier.fillMaxWidth().staysUnlessPulled().imePadding()) {
+                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(::leave, Modifier.size(48.dp).semantics { contentDescription = way }) { Icon(painterResource(R.drawable.close), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
+                    Text(title, Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(20, most = 1.3f))
+                    if (action == null) Box(Modifier.size(48.dp)) else Action(action)
+                }
+                Column(
+                    Modifier.weight(1f, fill = full).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (foot == null) 28.dp else 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp), content = content,
+                )
+                if (foot != null) Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) { foot() }
             }
-            Column(
-                Modifier.weight(1f, fill = full).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (foot == null) 28.dp else 12.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp), content = content,
-            )
-            if (foot != null) Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) { foot() }
+            if (over != null) Box(Modifier.matchParentSize()) { over() }
         }
     }
     if (asking) {
@@ -122,6 +136,9 @@ fun AppSheet(
         else Question("Save your changes?", "Discard", discard, keep = "Keep editing", other = "Save" to save, loses = false) { asking = false }
     }
 }
+
+/** What a sheet does before it goes: [settle] what [waits]. It stays when that's false. */
+class Before(val waits: () -> Boolean, val settle: suspend () -> Boolean)
 
 /**
  * Scrolling back past the top of what's in a sheet pulls the sheet along. With a finger that closes

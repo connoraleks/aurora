@@ -254,10 +254,10 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "profile-picture", name: "Pick a drawn profile picture, a photo or your bookplate", android: true },
     { id: "edit-profile", name: "Change your name, username, bio and favorite genres", android: true },
     { id: "page-bookcase", name: "Choose how others see your bookcase, and what stays hidden", android: true },
-    { id: "library-card", name: "Open your library card, turn it over and share it" },
-    { id: "public-page", name: "Let anyone open your page from a link" },
+    { id: "library-card", name: "Open your library card, turn it over and share it", android: true },
+    { id: "public-page", name: "Let anyone open your page from a link", android: true },
     { id: "reader-portrait", name: "Read your reader portrait and share it", android: true },
-    { id: "make-it-yours", name: "Set the whole look in one place with Make it yours", screens: ["Make it yours"] },
+    { id: "make-it-yours", name: "Set the whole look in one place with Make it yours", screens: ["Make it yours"], android: true },
   ]),
 
   ...area("Settings", "people", [

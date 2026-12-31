@@ -152,6 +152,24 @@ class PageBooksTest : OnYourPage() {
         assertEquals("saveTop book-Emma, cat-Saga", save().last())
     }
 
+    @Test fun `turning the phone doesn't lose one that's on its way`() {
+        has("Emma")
+        open(PageStep.Top, "Add a book")
+        tap("Add a book")
+        appears("In your library")
+        write(FIND, "saga")
+        until { has(hasContentDescription("Add Saga")) }
+        val gate = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("addToCatalog")) gate.await() }
+        called("Add Saga").performClick()
+        until { has(hasContentDescription("Adding Saga")) }
+        turn.emulateSavedInstanceStateRestore()
+        gate.complete(Unit)
+        appears("Favorites, 2 of 8")
+        called("Close").performClick()
+        until { moves() == listOf("1 Emma", "2 Saga") }
+    }
+
     @Test fun `with no books of yours it says what to do`() {
         service.books = emptyList()
         open(PageStep.Top, "Add a book")

@@ -40,7 +40,7 @@ enum class ReadingPicture(val key: String, val label: String, val note: String, 
     ),
 }
 
-/** Something of your reading that the website draws as a picture to share (src/domain/share-card.ts). None names you, but for a [Match] you ask to. */
+/** Something of your reading that the website draws as a picture to share (src/domain/share-card.ts). None names you, but for a [Match] you ask to, and your library card until you switch your name off. */
 @Serializable
 sealed interface Moment {
     /** What the website calls it. */
@@ -175,6 +175,56 @@ sealed interface Moment {
             /** The switch. */
             const val NAMES = "Show our first names"
         }
+    }
+
+    /** The front of your library card. */
+    @Serializable
+    @SerialName("library_card")
+    data class LibraryCard(val username: String, val named: Boolean = true) : Moment {
+        override val kind get() = "library_card"
+        override val label get() = CardSide.TITLE
+        override val note get() = if (named) {
+            "The card shows your name, your @handle, your bookplate, your Top 8 and your reader portrait's headline. Switch off your name to share it without."
+        } else {
+            "The card shows your bookplate, your Top 8 and your reader portrait's headline. It doesn't name you."
+        }
+        override val alt get() = "Your library card, ${if (named) "with" else "without"} your name, on a picture"
+        override val fileName get() = "library-card.png"
+        override val plain get() = LibraryCard(username, named = false)
+        override fun link(website: String) = if (named) "$website/people/$username" else website
+    }
+
+    /** Its back: your latest finishes, stamped in as in an old library's book (src/domain/checkout-card.ts). */
+    @Serializable
+    @SerialName("checkout_card")
+    data class CheckoutCard(val username: String, val named: Boolean = true) : Moment {
+        override val kind get() = "checkout_card"
+        override val label get() = CardSide.TITLE
+        override val note get() = if (named) {
+            "The back shows your name, your page's address and your latest finishes, each with its date and your stars. Private books stay off. Switch off your name to share it without."
+        } else {
+            "The back shows your latest finishes, each with its date and your stars. Private books stay off, and it doesn't name you."
+        }
+        override val alt get() = "The back of your library card, with your latest finishes stamped in, on a picture to share"
+        override val fileName get() = "checkout-card.png"
+        override val plain get() = LibraryCard(username, named = false)
+        override fun link(website: String) = if (named) "$website/people/$username" else website
+    }
+}
+
+/** The two sides of your library card. */
+enum class CardSide(val label: String) {
+    Front("Front"),
+    Back("Back");
+
+    fun moment(username: String, named: Boolean): Moment = if (this == Front) Moment.LibraryCard(username, named) else Moment.CheckoutCard(username, named)
+
+    companion object {
+        const val TITLE = "Library card"
+        const val NAME = "Side of the card"
+        const val NAMED = "Show my name"
+        const val LINK_PROMPT = "Or send only the link to your page."
+        const val LINK = "Share my profile"
     }
 }
 

@@ -65,13 +65,13 @@ class PictureChooser(userId: String, private val notes: Notes, private val ask: 
         is PictureChoice.Drawing -> had != ProfilePicture.Ready(ReadyPicture(now.name, color))
     }
 
-    /** The sheet is there, for the first time or once more. [url] is your picture now. */
-    fun comes(url: String?) {
+    /** The sheet is there, for the first time or once more. [url] is your picture now, and [first] a drawing that's picked already. */
+    fun comes(url: String?, first: ReadyPicture? = null) {
         shown()
         if (open) return
         open = true
         had = ProfilePicture.of(url)
-        (had as? ProfilePicture.Ready)?.picture?.let {
+        (first ?: (had as? ProfilePicture.Ready)?.picture)?.let {
             choice = PictureChoice.Drawing(it.picture)
             color = it.color
         }

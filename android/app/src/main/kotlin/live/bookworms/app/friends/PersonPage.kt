@@ -1,7 +1,10 @@
 package live.bookworms.app.friends
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +47,7 @@ import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
 import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.SmallPill
+import live.bookworms.app.design.Theme
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.page
@@ -60,12 +64,14 @@ import live.bookworms.app.library.line
 import live.bookworms.app.library.shelfRoom
 import live.bookworms.app.settings.SettingsGear
 import live.bookworms.app.share.ButtonIcon
+import live.bookworms.app.share.LibraryCardSheet
 import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.share.ReadingMatchSheet
 import live.bookworms.app.share.SharePictureSheet
 import live.bookworms.app.shell.GridPage
 import live.bookworms.rules.BigNumber
 import live.bookworms.rules.BookKind
+import live.bookworms.rules.CardSide
 import live.bookworms.rules.FavoriteBooks
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.Moment
@@ -86,12 +92,12 @@ class PersonDoors(
 
 /**
  * What your own page has besides: where it leads, and [again], which asks who you are. [worn]: the app wears its theme already.
- * It goes to its top when [toTop] goes up. [change] opens a step of Customize your page over it, or with none the list of them, and [themeBook] your theme at its book. What you can do with your [trophies] is done over it too.
+ * It goes to its top when [toTop] goes up. [change] opens a step of Customize your page over it, or with none the list of them, and [themeBook] your theme at its book. [open] is the switch that lets anyone open the page, for your library card. What you can do with your [trophies] is done over it too.
  */
-class OwnPage(val worn: Boolean, val toTop: Int, val again: suspend () -> Unit, val privacy: () -> Unit, val goals: () -> Unit, val stats: () -> Unit, val themeBook: () -> Unit, val trophies: TrophyMoves, val change: (PageStep?) -> Unit)
+class OwnPage(val worn: Boolean, val toTop: Int, val again: suspend () -> Unit, val privacy: () -> Unit, val goals: () -> Unit, val stats: () -> Unit, val themeBook: () -> Unit, val trophies: TrophyMoves, val open: @Composable () -> Unit = {}, val change: (PageStep?) -> Unit)
 
 /** What lies over the page. */
-private enum class Asking { Unfriend, Block, Report, Match, Portrait, OthersSee }
+private enum class Asking { Unfriend, Block, Report, Match, Portrait, OthersSee, Card }
 
 /**
  * Somebody's page (PersonView on the iPhone): who they are, where you stand, and what they put on it in
@@ -195,7 +201,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                                 BigNumber.Opens.Reading -> doors.stack(null, null, Layout.List)
                                 BigNumber.Opens.Trophies -> doors.trophies(reader)
                             }
-                        }) { if (mine != null) Customize { mine.change(null) } else NextSteps(who, stands, busy, steps) }
+                        }) { if (mine != null) YourSteps({ mine.change(null) }) { asking = Asking.Card } else NextSteps(who, stands, busy, steps) }
                     }
                     all(before)
                     if (panels.bookcase) {
@@ -220,6 +226,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
         Asking.Report -> ReportSheet("Report ${who.person.displayName}", { reason, details -> model.report(who.person, reason, details) }) { asking = null }
         Asking.Match -> ReadingMatchSheet(who.person.id, studio) { asking = null }
         Asking.Portrait -> SharePictureSheet(Moment.Portrait, studio) { asking = null }
+        Asking.Card -> who.person.username?.let { LibraryCardSheet(it, studio, { mine?.open?.invoke() }) { asking = null } }
         Asking.OthersSee -> OthersSee(model, { mine?.change?.invoke(PageStep.Look) }) { asking = null }
         null -> {}
     }
@@ -254,8 +261,16 @@ private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {
 
 private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit)
 
+/** On your own page. One under the other when text is large. */
 @Composable
-private fun Customize(open: () -> Unit) = PillButton("Customize", open, Modifier.fillMaxWidth().semantics { contentDescription = "Customize your page" }, PillKind.Secondary, icon = { ButtonIcon(R.drawable.palette, PillKind.Secondary) })
+private fun YourSteps(customize: () -> Unit, card: () -> Unit) {
+    @Composable
+    fun Both(each: Modifier) {
+        PillButton("Customize", customize, each.semantics { contentDescription = "Customize your page" }, PillKind.Secondary, icon = { ButtonIcon(R.drawable.palette, PillKind.Secondary) })
+        PillButton(CardSide.TITLE, card, each, PillKind.Secondary, icon = { ButtonIcon(R.drawable.library_card, PillKind.Secondary) })
+    }
+    if (Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Both(Modifier.fillMaxWidth()) } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Both(Modifier.weight(1f)) }
+}
 
 /** Nothing for a friend who keeps their library to themselves, and for somebody who takes no requests. */
 @Composable

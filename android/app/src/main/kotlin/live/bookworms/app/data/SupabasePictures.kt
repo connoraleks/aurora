@@ -45,6 +45,8 @@ internal class SupabasePictures(private val door: SupabaseDoor, private val webs
                 put("friendId", moment.friendId)
                 put("named", moment.named)
             }
+            is Moment.LibraryCard -> put("named", moment.named)
+            is Moment.CheckoutCard -> put("named", moment.named)
             is Moment.Streak, is Moment.Reading, is Moment.Portrait, is Moment.Quote -> Unit
         }
         // The others go by dates that are already days.

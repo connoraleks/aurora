@@ -13,7 +13,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import live.bookworms.rules.Reads
 
@@ -45,7 +48,7 @@ internal class SupabaseAccount(private val door: SupabaseDoor, private val websi
     }
 
     override suspend fun settings(): AccountSettings? = door.signedIn { me ->
-        door.rows(client.from("user_settings").select(Columns.raw(Reads.SETTINGS_COLUMNS)) { filter { eq("user_id", me) } }.data)
+        door.rows(client.from("user_settings").select(Columns.raw("${Reads.SETTINGS_COLUMNS},public_page")) { filter { eq("user_id", me) } }.data)
             .firstOrNull()?.let { json.decodeFromJsonElement<AccountSettings>(it) }
     }
 
@@ -76,10 +79,20 @@ internal class SupabaseAccount(private val door: SupabaseDoor, private val websi
         json.decodeFromJsonElement<Invitation>(door.rows(door.call("invite_prompt_state")).first())
     }
 
-    override suspend fun closeInvitation() = door.signedIn { me ->
+    override suspend fun closeInvitation() = happened("invite_prompt_done_at")
+
+    override suspend fun hadMakeItYours(): Boolean = door.signedIn { me ->
+        // Without a row there was nothing to remember yet.
+        door.rows(client.from("signup_answers").select(Columns.raw(MADE)) { filter { eq("user_id", me) } }.data).firstOrNull()?.jsonObject?.get(MADE)?.jsonPrimitive?.contentOrNull != null
+    }
+
+    override suspend fun sawMakeItYours() = happened(MADE)
+
+    /** Only [column], so what you answered when you signed up stays. */
+    private suspend fun happened(column: String) = door.signedIn { me ->
         val row = buildJsonObject {
             put("user_id", me)
-            put("invite_prompt_done_at", Instant.now().toString())
+            put(column, Instant.now().toString())
         }
         client.from("signup_answers").upsert(row) { onConflict = "user_id" }
         Unit
@@ -110,5 +123,10 @@ internal class SupabaseAccount(private val door: SupabaseDoor, private val websi
         }
         door.call("delete_my_account")
         Unit
+    }
+
+    private companion object {
+        /** When Make it yours was open first. */
+        const val MADE = "make_it_yours_seen_at"
     }
 }

@@ -950,5 +950,19 @@
    "eye": "#efb94f",
    "metal": "#c99a3c"
   }
+ },
+ "shownIn": {
+  "worm": "plum",
+  "cat": "teal",
+  "owl": "rose",
+  "fox": "ink",
+  "dragon": "amber",
+  "ghost": "blue",
+  "tea": "brick",
+  "lamp": "moss",
+  "moon": "ink",
+  "phones": "rose",
+  "mushroom": "teal",
+  "stack": "plum"
  }
 }

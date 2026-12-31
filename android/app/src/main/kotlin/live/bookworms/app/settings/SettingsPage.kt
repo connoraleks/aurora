@@ -50,7 +50,7 @@ import live.bookworms.rules.WEEKLY_PICKS_HINT
 import live.bookworms.rules.WhoSees
 
 /** Where Settings leads. */
-class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit, val update: () -> Unit, val theme: () -> Unit)
+class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit, val update: () -> Unit, val making: () -> Unit, val theme: () -> Unit)
 
 /** Settings (SettingsView on the iPhone), a card for each of its sections. The app wears [theme]. A [newer] version is out, or null. With [atPrivacy] it opens at who may see what of yours. */
 @Composable
@@ -85,6 +85,8 @@ fun SettingsPage(
             val settings = known.settings
             ProfileCard(known.profile, profile, picture) { doors.open(GenresKey) }
             SettingsCard("Appearance", { ActionRow(null, "Theme and colors", theme, onClick = doors.theme) }, {
+                ActionRow(null, "Make it yours", "A few quick picks: a theme, your picture, a bookcase, and where to find the rest.", onClick = doors.making)
+            }, {
                 PickRow("Icon size", IconSize.of(settings.iconSize), IconSize.entries, "Large makes the round buttons and the tabs bigger, and the website's buttons too.", wrong(Setting.Icons)) { model.set(Setting.Icons, it) }
             }, note = "Night or Paper, your colors, the glow and your bookcase's look are all in Theme and colors, and the website matches.")
             if (moment) FinishCard(finish, today)
@@ -101,6 +103,7 @@ fun SettingsPage(
             Box(Modifier.onGloballyPositioned { privacyAt = (scroll.value + it.positionInRoot().y).roundToInt() }) { SettingsCard(
                 "Privacy",
                 { PickRow("Who can see my reading", sees, WhoSees.entries, sees.hint, wrong(Setting.WhoSees)) { model.set(Setting.WhoSees, it) } },
+                { PublicPageSwitch(settings, wrong(Setting.PublicPage)) { model.set(Setting.PublicPage, it) } },
                 { PickRow("Friend requests and club invites from", RequestsFrom.of(settings.friendRequestsFrom), RequestsFrom.entries, null, wrong(Setting.Requests)) { model.set(Setting.Requests, it) } },
                 { PickRow("Who can message me", MessagesFrom.of(settings.messagesFrom), MessagesFrom.entries, MessagesFrom.HINT, wrong(Setting.Messages)) { model.set(Setting.Messages, it) } },
                 {
@@ -148,7 +151,7 @@ internal fun NoSettings(model: SettingsModel) {
 
 private fun SettingsModel.set(setting: Setting, choice: AccountChoice) = set(setting, choice.key?.let(::JsonPrimitive) ?: JsonNull)
 
-private fun SettingsModel.set(setting: Setting, on: Boolean) = set(setting, JsonPrimitive(on))
+internal fun SettingsModel.set(setting: Setting, on: Boolean) = set(setting, JsonPrimitive(on))
 
 @Composable
 internal fun SettingSwitch(label: String, note: String?, on: Boolean, wrong: String?, change: (Boolean) -> Unit) {
