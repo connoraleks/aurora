@@ -27,6 +27,7 @@ import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.ClubKey
 import live.bookworms.app.shell.ClubPeopleKey
+import live.bookworms.app.shell.ClubReportsKey
 import live.bookworms.app.shell.ClubSettingsKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
@@ -119,6 +120,18 @@ class ClubPictures {
     @Test fun `deleting it`() = settings("club-delete") {
         onNode(hasText("Delete Tidewater…")).performSemanticsAction(SemanticsActions.OnClick)
         waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(hasText("Delete the club")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `what was reported`() {
+        service.withReports()
+        picture("club-reports", until = hasText("Ana Reyes reported", substring = true)) {
+            MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")); open(ClubReportsKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+        }
+    }
+
+    @Test fun `reports that wait, on its page`() {
+        service.withReports()
+        club("club-to-look-at")
     }
 
     @OptIn(ExperimentalTestApi::class)

@@ -40,7 +40,7 @@ class ClubSettingsTest : OnClubs() {
     private fun show(club: String = "tide") {
         later { yourClubs.load() }
         care = ClubCare(service, yourClubs, ClubModel(service, yourClubs, copies, ME, club), club, ME, notes)
-        onClubs { ClubSettingsPage(care, ME) { opened += "back" } }
+        onClubs { ClubSettingsPage(care, ME, clubDoors) { opened += "back" } }
         appears("Members ·")
     }
 
@@ -101,6 +101,24 @@ class ClubSettingsTest : OnClubs() {
         show()
         assertFalse(has(says("Hand over the club")))
         assertTrue(has(hasText("Delete Tidewater…")))
+    }
+
+    @Test fun `who runs it finds what members reported`() {
+        service.withReports()
+        show()
+        assertTrue(has(says("What members reported in this club's chat, discussions and meetings.")))
+        appears("4 open")
+        press("Reports")
+        assertEquals(listOf("reports of tide"), opened)
+    }
+
+    @Test fun `with nothing reported the way there has no number, and a member has none`() {
+        show()
+        assertTrue(has(hasText("Reports")))
+        assertFalse(has(hasText("0 open")))
+        youAre(ClubRole.Member)
+        later { care.load() }
+        goes("What members reported")
     }
 
     // Its name
@@ -353,7 +371,7 @@ class ClubSettingsTest : OnClubs() {
     @Test fun `one that couldn't be loaded says so`() {
         service.before = { if (it.startsWith("club ")) throw lost }
         val care = ClubCare(service, yourClubs, ClubModel(service, yourClubs, copies, ME, "tide"), "tide", ME, notes)
-        onClubs { ClubSettingsPage(care, ME) {} }
+        onClubs { ClubSettingsPage(care, ME, clubDoors) {} }
         appears("You're not connected. Connect to see this club.")
         service.before = {}
         press("Try again")

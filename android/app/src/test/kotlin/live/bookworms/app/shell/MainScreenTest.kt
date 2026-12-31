@@ -43,6 +43,7 @@ import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.clubs.withClubs
+import live.bookworms.app.clubs.withReports
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRow
@@ -238,6 +239,20 @@ class MainScreenTest {
         button("Leave Quiet Pages…").performSemanticsAction(SemanticsActions.OnClick)
         page.onNode(hasText("Leave the club") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         appears("You left Quiet Pages.")
+        assertEquals(listOf<NavKey>(FirstPage(Tab.Home)), places.stack(Tab.Home).toList())
+    }
+
+    @Test fun `what was reported in a club opens from its settings, and goes with the club`() {
+        service.withClubs().withReports()
+        show()
+        page.runOnIdle { places.open(ClubSettingsKey("tide")) }
+        appears("4 open")
+        button("Reports").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Ana Reyes reported a comment · Dec 30")
+        service.clubs = service.clubs.filter { it.id != "tide" }
+        service.clubPages = emptyMap()
+        page.runOnIdle { places.open(ClubKey("tide")) }
+        appears("You're not in Tidewater anymore.")
         assertEquals(listOf<NavKey>(FirstPage(Tab.Home)), places.stack(Tab.Home).toList())
     }
 

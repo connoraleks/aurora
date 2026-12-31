@@ -12,9 +12,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Club
-import live.bookworms.app.data.ClubsBackend
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.library.Old
@@ -25,9 +25,10 @@ import live.bookworms.rules.Race
 /**
  * A club's page as it's known: [club] is null until then. [gone]: it was deleted, or you aren't in
  * it. The [places] are where everybody is in its book who lets you know, and [room] is what the
- * club has read. They're null while nobody could be asked.
+ * club has read. They're null while nobody could be asked. [reports] is how many wait, as far as
+ * that's known, and none for who doesn't run it.
  */
-data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val gone: Boolean = false, val old: Old? = null)
+data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val gone: Boolean = false, val old: Old? = null, val reports: Int = 0)
 
 /** Who read how much this week, most first. Null until it has been asked once. [old] when the last try failed. */
 data class Board(val weeks: List<Race.Week>? = null, val old: Old? = null)
@@ -38,7 +39,7 @@ internal data class ClubCopy(val club: Club, val places: List<ClubPlace>? = null
 
 /** A club's page. It opens with what this phone last saw of it. */
 class ClubModel(
-    private val backend: ClubsBackend, private val store: ClubStore, private val copies: SavedCopies, private val userId: String, private val clubId: String, private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val backend: Backend, private val store: ClubStore, private val copies: SavedCopies, private val userId: String, private val clubId: String, private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : ViewModel() {
     private val now = MutableStateFlow(KnownClub())
     val page: StateFlow<KnownClub> = now.asStateFlow()
@@ -107,17 +108,25 @@ class ClubModel(
                 before
             }
             val room = async { tried(was.room) { backend.clubRoom(clubId, zone()) } }
+            val reports = async { if (club.role.isAdmin) waiting(was.reports) else 0 }
             val places = tried(was.places) { club.current?.let { backend.clubPlaces(it.book.id, club.members.map { member -> member.userId }) }.orEmpty() }
-            val fresh = KnownClub(club, places, room.await())
+            val fresh = KnownClub(club, places, room.await(), reports = reports.await())
             stands(fresh.copy(old = failed?.old))
         }
+    }
+
+    /** How many reports wait. The page isn't out of date for not knowing. */
+    private suspend fun waiting(before: Int): Int = try {
+        backend.openReports(clubId)
+    } catch (_: BackendError) {
+        before
     }
 
     /** What of it still holds for the [club] as it is now. */
     private fun KnownClub.of(club: Club): KnownClub {
         val here = club.members.mapTo(HashSet()) { it.userId }
         val same = this.club?.current?.book?.id == club.current?.book?.id
-        return KnownClub(club, places?.filter { it.userId in here }.takeIf { same }, room?.let { room -> room.copy(members = room.members.filterKeys(here::contains)) })
+        return KnownClub(club, places?.filter { it.userId in here }.takeIf { same }, room?.let { room -> room.copy(members = room.members.filterKeys(here::contains)) }, reports = if (club.role.isAdmin) reports else 0)
     }
 
     private suspend fun stands(known: KnownClub) {

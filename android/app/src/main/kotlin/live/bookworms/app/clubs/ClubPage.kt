@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,6 +28,7 @@ import live.bookworms.app.data.Club
 import live.bookworms.app.data.GlowBook
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.OpenRow
 import live.bookworms.app.design.PageDress
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.RoundButton
@@ -48,6 +50,7 @@ import live.bookworms.app.library.Theirs
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.ClubRoom
+import live.bookworms.rules.ClubWords
 
 /**
  * A club's page (ClubView on the iPhone): its name over the book it reads, everyone's place in that
@@ -86,6 +89,7 @@ fun ClubPage(model: ClubModel, shelf: ShelfModel, me: String, doors: ClubDoors, 
                         ClubHeading(club)
                         ClubBookCard(club, places, me, mine, books != null, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy))
                         known.room?.let { RoomNumbers(it, club, now()) }
+                        if (known.reports > 0) GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Reports", listOf(ClubWords.reports(known.reports)), { doors.reports(club.id) }, Modifier.padding(horizontal = 6.dp)) }
                         ClubRoomCard(club, known.room, doors)
                         known.room?.let { SharedBooksCard(club, it, me, doors) }
                         MembersCard(club, places, known.room, doors)

@@ -74,7 +74,7 @@ private enum class Asks { TakeOut, HandOver, Leave }
  * those who do, and for everybody the way to report it and out of it. It's in the club's own color.
  */
 @Composable
-fun ClubSettingsPage(care: ClubCare, me: String, back: () -> Unit) {
+fun ClubSettingsPage(care: ClubCare, me: String, doors: ClubDoors, back: () -> Unit) {
     val known by care.page.page.collectAsStateWithLifecycle()
     val changing by care.changing.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
@@ -126,7 +126,7 @@ fun ClubSettingsPage(care: ClubCare, me: String, back: () -> Unit) {
                 whom = it.userId
                 asks = Asks.HandOver
             }
-            if (!club.role.isAdmin) ReportCard(care)
+            if (club.role.isAdmin) ReportsCard(known.reports) { doors.reports(club.id) } else ReportCard(care)
             OutCard(club, enabled = me !in changing) { if (club.role.canLeave) asks = Asks.Leave else deletes = true }
         }
     }
@@ -226,6 +226,14 @@ private fun HandOverCard(club: Club, me: String, pick: (ClubMember) -> Unit) {
             ChoiceMenu(open, { open = false }, others.map { Choice(it.name, note = "@${it.person?.username}") { pick(it) } })
         }
     }, note = "The new owner can do everything you can. You stay on as an admin.")
+}
+
+@Composable
+private fun ReportsCard(open: Int, show: () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
+    Column {
+        ActionRow(null, "Reports", if (open > 0) "${Words.formatCount(open)} open" else null, onClick = show)
+        Under("What members reported in this club's chat, discussions and meetings.")
+    }
 }
 
 @Composable

@@ -88,6 +88,28 @@ class ClubPageTest : OnClubs() {
         assertEquals(listOf("settings of tide"), opened)
     }
 
+    @Test fun `reports that wait come before the club's own cards, for who runs it`() {
+        service.withReports()
+        show()
+        appears("4 reports to look at")
+        fun top(words: String) = page.onNode(hasText(words)).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Reports") < top("Club room") && top("Club room") < top("Members"))
+        page.onNode(hasText("4 reports to look at")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("reports of tide"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `with none waiting there's no row, and a member never has one`() {
+        show()
+        appears("Members")
+        assertFalse(has(hasText("Reports")))
+        service.withReports()
+        tide { it.copy(role = ClubRole.Member) }
+        later { model.load() }
+        until { !has(hasText("Invite")) }
+        assertFalse(has(says("to look at")))
+    }
+
     @Test fun `six of a larger club, and the way to all of them`() {
         tide { it.copy(members = it.members + (1..5).map { n -> ClubMember("m$n", ClubRole.Member, "2026-12-20T10:00:00+00:00", Person("m$n", "m$n", "Reader $n")) }) }
         show()

@@ -80,6 +80,8 @@ import live.bookworms.app.clubs.ClubInvites
 import live.bookworms.app.clubs.ClubModel
 import live.bookworms.app.clubs.ClubPage
 import live.bookworms.app.clubs.ClubPeople
+import live.bookworms.app.clubs.ClubReports
+import live.bookworms.app.clubs.ClubReportsPage
 import live.bookworms.app.clubs.ClubSettingsPage
 import live.bookworms.app.clubs.ClubStore
 import live.bookworms.app.clubs.ClubsHere
@@ -356,7 +358,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     var starting by rememberSaveable { mutableStateOf(false) }
     val clubDoors = remember(places, adding) {
         ClubDoors(
-            club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it }, settings = { places.open(ClubSettingsKey(it)) },
+            club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it }, settings = { places.open(ClubSettingsKey(it)) }, reports = { places.open(ClubReportsKey(it)) },
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
@@ -520,7 +522,11 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is ClubPeopleKey -> ClubPeople(viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }, account.userId, clubDoors) { places.back() }
                     is ClubSettingsKey -> {
                         val club = viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }
-                        ClubSettingsPage(viewModel { ClubCare(backend, clubs, club, opened.clubId, account.userId, actions.notes) }, account.userId) { places.back() }
+                        ClubSettingsPage(viewModel { ClubCare(backend, clubs, club, opened.clubId, account.userId, actions.notes) }, account.userId, clubDoors) { places.back() }
+                    }
+                    is ClubReportsKey -> {
+                        val club = viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }
+                        ClubReportsPage(viewModel { ClubReports(backend, club, opened.clubId, actions.notes) }) { places.back() }
                     }
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username, clock = instant) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
