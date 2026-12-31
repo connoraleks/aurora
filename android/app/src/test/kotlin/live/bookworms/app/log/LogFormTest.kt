@@ -11,6 +11,7 @@ import live.bookworms.rules.AudioChapter
 import live.bookworms.rules.Format
 import live.bookworms.rules.LogEntry
 import live.bookworms.rules.LogMode
+import live.bookworms.rules.ProgressUnit
 import live.bookworms.rules.TextChapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,6 +38,13 @@ class LogFormTest {
         val starts = listOf("physical", "ebook", "audiobook", null).associateWith { LogForm(copy(it)) }
         assertEquals(listOf(Format.Physical, Format.Ebook, Format.Audiobook, null), starts.values.map { it.format })
         assertEquals(listOf(LogMode.Page, LogMode.Percent, LogMode.TimeLeft, LogMode.Percent), starts.values.map { it.mode })
+    }
+
+    @Test fun `on paper it opens in percent for who counts in percent`() {
+        val starts = listOf("physical", "ebook", "audiobook").map { LogForm(copy(it), usually = ProgressUnit.Percent) }
+        assertEquals(listOf(LogMode.Percent, LogMode.Percent, LogMode.TimeLeft), starts.map { it.mode })
+        assertEquals(LogMode.Percent, starts.last().apply { pick(Format.Physical) }.mode)
+        assertEquals("a pick stands", LogMode.Page, starts.first().apply { pick(LogMode.Page) }.mode)
     }
 
     @Test fun `your place and the size of your copy are filled in`() {
@@ -250,7 +258,7 @@ class LogFormTest {
         form.chapterTimeIsLeft = true
         form.chapterTime.type("5:00")
         form.note.type("Oh no")
-        val saver = LogForm.saver(copy(), timedMinutes = 31, timing = true)
+        val saver = LogForm.saver(copy(), timedMinutes = 31, timing = true, usually = ProgressUnit.Pages)
         val again = saver.restore(with(saver) { SaverScope { true }.save(form)!! })!!
         assertEquals(listOf(Format.Audiobook, LogMode.Chapter, 2, true), listOf(again.format, again.mode, again.chapterIndex, again.chapterTimeIsLeft))
         assertEquals(listOf("5:00", "Oh no", "25", "272"), listOf(again.chapterTime, again.note, again.minutes, again.pages).map { it.typed })

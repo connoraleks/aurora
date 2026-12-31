@@ -81,6 +81,7 @@ import live.bookworms.app.library.named
 import live.bookworms.app.library.reading
 import live.bookworms.app.library.upNext
 import live.bookworms.app.log.LogSheet
+import live.bookworms.app.settings.SettingsGear
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.RingsToday
 import live.bookworms.rules.Estimates
@@ -125,7 +126,10 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
                 Column(Modifier.padding(sides), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Wordmark(mark = 18.dp, size = 20, modifier = Modifier.padding(bottom = 12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Wordmark(mark = 18.dp, size = 20, modifier = Modifier.weight(1f))
+                        SettingsGear()
+                    }
                     Hello(me, now)
                     numbers?.let { Today(it, now) }
                     val old = (state as? ShelfState.Books)?.old

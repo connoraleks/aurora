@@ -8,8 +8,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
@@ -504,13 +507,64 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun finishMoment(): String? {
         ask("finishMoment")
-        return moment
+        return moment.also { after("finishMoment") }
     }
 
-    override suspend fun saveFinishMoment(key: String) {
-        ask("saveFinishMoment $key")
-        moment = key
+    override suspend fun saveFinishMoment(key: String) = changing("saveFinishMoment $key") { moment = key }
+
+    // Settings and your account
+
+    var profile = Profile("sam", "Sam")
+    var settings: AccountSettings? = AccountSettings()
+    var data = "{}"
+    var reports: Int? = null
+    var withApple = false
+    val feedback: MutableList<Feedback> = CopyOnWriteArrayList()
+
+    override suspend fun profile(): Profile {
+        ask("profile")
+        return profile
     }
+
+    override suspend fun saveProfile(changes: ProfileChanges) {
+        val said = listOfNotNull(
+            changes.username?.let { "username=$it" }, changes.displayName?.let { "name=$it" }, changes.bio?.let { "bio=$it" },
+            changes.genres?.let { "genres=${it.joinToString("+")}" }, changes.filterProfanity?.let { "filter=$it" },
+        )
+        changing("saveProfile ${said.joinToString()}") {
+            profile = changes.on(profile)
+            me = me?.copy(displayName = profile.displayName, username = profile.username, filterProfanity = profile.filterProfanity)
+        }
+    }
+
+    override suspend fun settings(): AccountSettings? {
+        ask("settings")
+        return settings
+    }
+
+    override suspend fun saveSetting(column: String, value: JsonPrimitive) = changing("saveSetting $column ${value.contentOrNull}") {
+        val row = Json.encodeToJsonElement(settings ?: AccountSettings()).jsonObject
+        settings = Json.decodeFromJsonElement<AccountSettings>(JsonObject(row + (column to value)))
+    }
+
+    override suspend fun myData(): ByteArray {
+        ask("myData")
+        return data.encodeToByteArray()
+    }
+
+    override suspend fun sendFeedback(feedback: Feedback) = changing("sendFeedback") { this.feedback += feedback }
+
+    override suspend fun joinedWithApple(): Boolean {
+        ask("joinedWithApple")
+        return withApple
+    }
+
+    override suspend fun openReports(): Int? {
+        ask("openReports")
+        return reports
+    }
+
+    override suspend fun deleteAccount() = changing("deleteAccount") {}
 
     // Finding books. What's added shows in the library asked for next.
 
@@ -887,6 +941,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         named(name, but = id)
         shelf(id) { it.copy(name = name, description = description) }
         after("changeShelf")
+    }
+
+    override suspend fun changeAudience(id: String, key: String) {
+        ask("changeAudience $id $key")
+        shelf(id) { it.copy(audience = key) }
+        after("changeAudience")
     }
 
     override suspend fun removeShelf(id: String) {

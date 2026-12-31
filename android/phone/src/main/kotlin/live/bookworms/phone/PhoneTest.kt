@@ -66,7 +66,10 @@ abstract class PhoneTest {
         phone.tap("Sign in")
     }
 
+    /** From a tab's first page. */
     protected fun signOut() {
+        phone.tap(By.desc("Settings"))
+        phone.sees("Profile")
         phone.tap("Sign out")
         phone.sees("Sign out of Book Worms?")
         phone.tap(By.clickable(true).hasDescendant(By.text("Sign out")).hasAncestor(By.hasDescendant(By.text("Cancel"))))

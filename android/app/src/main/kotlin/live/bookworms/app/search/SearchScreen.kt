@@ -79,7 +79,7 @@ import live.bookworms.app.library.counting
 import live.bookworms.app.library.idOf
 import live.bookworms.app.library.key
 import live.bookworms.app.shell.LocalPageRoom
-import live.bookworms.app.shell.PageTitle
+import live.bookworms.app.shell.TabTitle
 import live.bookworms.app.shell.Tab.Library
 import live.bookworms.app.shell.Tab.Search
 import live.bookworms.rules.Author
@@ -189,7 +189,7 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding() + 12.dp).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = COLUMN + start + end).fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // On a phone on its side the results need the room.
-            if (LocalWindowInfo.current.containerDpSize.height >= 480.dp) PageTitle("Search", Modifier.padding(start = start, end = end))
+            if (LocalWindowInfo.current.containerDpSize.height >= 480.dp) TabTitle("Search", Modifier.padding(start = start, end = end))
             GlassField(
                 text, "Books, series, comics, authors", Modifier.focusRequester(focus), name = "Search",
                 keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),

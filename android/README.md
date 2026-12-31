@@ -6,7 +6,7 @@ and which of it is here. How it is put together: "Android app" in [docs/architec
 | Folder | What's in it |
 | --- | --- |
 | `rules` | Plain Kotlin without Android: rules, words, and the generated `Tokens.kt` and `Reads.kt` |
-| `app` | The app: `auth`, `shell` (tabs and pages), `home`, `library`, `search`, `discover`, `awards`, `author`, `series`, `pick` (friends vote on your next read), `importing`, `book` (a book's page), `stats` (your numbers, the books behind them and your reading history), `goals`, `share` (your reading as pictures), `log`, `timer`, `finish`, `design`, `data` (the service and what the phone keeps) |
+| `app` | The app: `auth`, `shell` (tabs and pages), `home`, `library`, `search`, `discover`, `awards`, `author`, `series`, `pick` (friends vote on your next read), `importing`, `book` (a book's page), `stats` (your numbers, the books behind them and your reading history), `goals`, `share` (your reading as pictures), `log`, `timer`, `finish`, `settings`, `design`, `data` (the service and what the phone keeps) |
 | `phone` | Tests that use the app from the outside, on a simulated phone |
 
 ## Building
@@ -62,7 +62,7 @@ android/phone-test.sh
 npx supabase stop                                   # when done
 ```
 
-GitHub runs it as the job "phone" of the Android workflow, half of it on each of two phones: a new test goes to the second unless `FIRST_HALF` names it. A failed run keeps a picture of the screen, what was on it,
+GitHub runs it as the job "phone" of the Android workflow, shared by three phones: a new test goes to the third unless `FIRST` or `SECOND` names it. A failed run keeps a picture of the screen, what was on it,
 and the phone's log ("android-phone-…").
 
 Not tested by anything here: Google's and Apple's own sign-in pages. Somebody signs in with each on a real phone before

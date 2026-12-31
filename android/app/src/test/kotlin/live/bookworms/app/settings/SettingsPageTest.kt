@@ -1,0 +1,174 @@
+package live.bookworms.app.settings
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
+import live.bookworms.app.data.AccountSettings
+import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.ME
+import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.Notes
+import live.bookworms.app.shell.SettingsKey
+import live.bookworms.app.shell.Tab
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+class SettingsPageTest : OnSettings() {
+    private val offline = BackendError(null, "offline", "")
+
+    @Test fun `every tab leads here, and Back leads there again`() {
+        show()
+        for (tab in Tab.entries) {
+            if (places.tab != tab) page.runOnIdle { places.select(tab) }
+            until { page.onAllNodes(hasContentDescription("Settings")).fetchSemanticsNodes().size == 1 }
+            called("Settings").performClick()
+            appears("Who can see my reading")
+            assertEquals(tab, places.tab)
+            called("Back").performClick()
+            goes("Who can see my reading")
+        }
+    }
+
+    @Test fun `each question says its answer, and what that means`() {
+        service.settings = AccountSettings(shelfVisibility = "friends", friendRequestsFrom = "clubmates", messagesFrom = "nobody", defaultFormat = "audiobook", progressUnit = "percent", iconSize = "large", showReadingNow = false)
+        open()
+        for ((question, answer) in listOf(
+            "Icon size" to "Large", "I usually read" to "Audiobook", "Log progress in" to "Percent",
+            "Who can see my reading" to "Friends only", "Friend requests and club invites from" to "People in my clubs", "Who can message me" to "No one",
+        )) button(question).performScrollTo().assertTextContains(answer)
+        page.onNode(hasText("Only friends see your library. Clubmates won't see your progress.")).performScrollTo().assertIsDisplayed()
+        button("Show when I'm reading").performScrollTo().assertIsOff()
+        button("Picked for you each week").performScrollTo().assertIsOn()
+        button("Filter strong language").performScrollTo().assertIsOn()
+        button("Spoiler shield on new books").performScrollTo().assertIsOn()
+        page.onAllNodes(hasText("Couldn't", substring = true)).assertCountEquals(0)
+    }
+
+    @Test fun `a pick from the list is saved, and the line under it follows`() {
+        open()
+        tap("Who can see my reading")
+        pick("Only me")
+        button("Who can see my reading").assertTextContains("Only me")
+        appears("Your library and progress stay private, even from your clubs.")
+        until { sent == listOf("saveSetting shelf_visibility only_me") }
+    }
+
+    @Test fun `a switch is saved with a tap`() {
+        open()
+        tap("Filter strong language")
+        button("Filter strong language").assertIsOff()
+        tap("I usually read")
+        pick("Ebook")
+        tap("I usually read")
+        pick("A mix")
+        until { sent.size == 3 }
+        assertEquals(listOf("saveProfile filter=false", "saveSetting default_format ebook", "saveSetting default_format null"), sent)
+    }
+
+    @Test fun `what couldn't be saved goes back, and says so there`() {
+        service.before = { if (it.startsWith("save")) throw offline }
+        open()
+        tap("Who can message me")
+        pick("No one")
+        appears("Couldn't save who can message you. You're offline. Check your connection and try again.")
+        button("Who can message me").assertTextContains("Friends")
+        page.runOnIdle { places.back() }
+        goes("Who can message me")
+        page.runOnIdle { places.open(SettingsKey) }
+        appears("Who can message me")
+        page.onAllNodes(hasText("Couldn't save", substring = true)).assertCountEquals(0)
+    }
+
+    @Test fun `without a connection it makes nothing up, and tries again`() {
+        service.before = { throw offline }
+        places.open(SettingsKey)
+        show()
+        appears("You're not connected. Connect to see your settings.")
+        page.onAllNodes(hasText("Who can see my reading")).assertCountEquals(0)
+        service.before = {}
+        tap("Try again")
+        appears("Who can see my reading")
+        page.onAllNodes(hasText("not connected", substring = true)).assertCountEquals(0)
+    }
+
+    @Test fun `from last time they may be old, and it says that`() {
+        val model = SettingsModel(service, copies, ME, Notes()).apply { load() }
+        until { model.now.value != null }
+        service.before = { throw BackendError(500, "down", "") }
+        open()
+        appears("These may be out of date. Couldn't load your settings.")
+    }
+
+    @Test fun `large icons make the round buttons bigger at once`() {
+        open()
+        val was = called("Back").getUnclippedBoundsInRoot().width
+        tap("Icon size")
+        pick("Large")
+        until { called("Back").getUnclippedBoundsInRoot().width > was }
+        assertEquals(54.dp, called("Back").getUnclippedBoundsInRoot().width)
+        assertTrue(was < 54.dp)
+    }
+
+    @Test fun `what plays when you finish a book is picked here, and plays once`() {
+        service.moment = "confetti"
+        open()
+        button("Celebrate with").performScrollTo().assertTextContains("Confetti")
+        tap("Celebrate with")
+        pick("Nothing")
+        appears("The book moves to Read, and that's all.")
+        until { service.moment == "none" }
+        page.onAllNodes(hasText("See it again")).assertCountEquals(0)
+        page.onAllNodes(hasText("Buzz as it lands")).assertCountEquals(0)
+        page.onNode(hasText("Saved to your account, so the website matches.")).performScrollTo().assertIsDisplayed()
+        service.before = { if (it.startsWith("save")) throw offline }
+        tap("Celebrate with")
+        pick("A quiet stamp")
+        appears("Couldn't save that. Check your connection and pick it again.")
+        button("Celebrate with").assertTextContains("Nothing")
+    }
+
+    @Test fun `what plays isn't guessed, and is asked again with the rest`() {
+        service.moment = "confetti"
+        service.before = { if (it == "finishMoment") throw offline }
+        open()
+        page.onAllNodes(hasText("Celebrate with")).assertCountEquals(0)
+        page.runOnIdle { places.back() }
+        goes("Who can see my reading")
+        service.before = {}
+        page.runOnIdle { places.open(SettingsKey) }
+        appears("Celebrate with")
+        button("Celebrate with").performScrollTo().assertTextContains("Confetti")
+    }
+
+    @Test fun `its cards come in the iPhone's order`() {
+        open()
+        appears("Celebrate with")
+        val cards = listOf("Profile", "Appearance", "Finishing a book", "Reading", "Privacy", "Account", "Help improve Book Worms", "About")
+        assertEquals(cards, cards.sortedBy { heading(it).getUnclippedBoundsInRoot().top.value })
+    }
+
+    @Test fun `bringing books in is one tap away`() {
+        open()
+        tap("Import from Goodreads and more")
+        appears("Import books")
+    }
+
+    @Test @Config(qualifiers = "w320dp-h568dp-xhdpi")
+    fun `everything to tap is big enough, also with the largest text`() {
+        RuntimeEnvironment.setFontScale(2f)
+        open()
+        page.everyTargetIsBigEnough()
+    }
+}

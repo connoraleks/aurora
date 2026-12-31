@@ -209,14 +209,8 @@ class AuthModel(private val backend: Backend, private val kept: SavedStateHandle
         shown.update { it.copy(working = true, passwordError = null) }
         viewModelScope.launch {
             try {
-                backend.setPassword(newPassword.text.toString())
-                notNow()
-            } catch (e: BackendError) {
-                when (e.code) {
-                    BackendError.SAME_PASSWORD -> notNow()
-                    BackendError.WEAK_PASSWORD -> shown.update { it.copy(passwordError = "Pick a less common password.") }
-                    else -> shown.update { it.copy(passwordError = words(e, Action.Other)) }
-                }
+                val wrong = backend.keepPassword(newPassword.text.toString())
+                if (wrong == null) notNow() else shown.update { it.copy(passwordError = wrong) }
             } finally {
                 shown.update { it.copy(working = false) }
             }
@@ -292,5 +286,17 @@ class AuthModel(private val backend: Backend, private val kept: SavedStateHandle
         private const val LOOKUP_FAILED = "Couldn't check that email. Try again in a moment."
         private const val STEP = "step"
         private const val ADDRESS = "address"
+    }
+}
+
+/** Null once your account has it, or had the same one before. Else what's wrong with it. */
+internal suspend fun Backend.keepPassword(password: String): String? = try {
+    setPassword(password)
+    null
+} catch (e: BackendError) {
+    when (e.code) {
+        BackendError.SAME_PASSWORD -> null
+        BackendError.WEAK_PASSWORD -> "Pick a less common password."
+        else -> SignInWords.message(e.status, e.code, e.message.orEmpty(), Action.Other)
     }
 }

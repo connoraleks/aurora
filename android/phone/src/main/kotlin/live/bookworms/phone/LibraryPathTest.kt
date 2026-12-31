@@ -70,6 +70,7 @@ class LibraryPathTest : PhoneTest() {
         // All of it as a file, where the phone keeps files.
         phone.shell("find $DOWNLOADS -name $FILES -delete")
         phone.tap("You")
+        phone.tap(By.desc("Settings"))
         phone.tap("Library for Goodreads (CSV)")
         phone.tap(SAVE)
         phone.sees("Saved. Goodreads, StoryGraph and Hardcover can import it.")

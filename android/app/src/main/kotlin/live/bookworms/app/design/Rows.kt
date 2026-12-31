@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +35,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -165,7 +168,7 @@ fun RoundButton(@DrawableRes icon: Int, name: String, onClick: () -> Unit, modif
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
     Box(
-        modifier.size(48.dp).then(if (filled) Modifier.background(Theme.colors.primary, CircleShape) else Modifier.floating(CircleShape)).clip(CircleShape)
+        modifier.size(LocalIconMetrics.current.round).then(if (filled) Modifier.background(Theme.colors.primary, CircleShape) else Modifier.floating(CircleShape)).clip(CircleShape)
             .then(if (focused) Modifier.border(3.dp, Theme.colors.focus, CircleShape) else Modifier)
             .clickable(touches, ripple(), role = Role.Button, onClick = onClick)
             .semantics {
@@ -173,7 +176,7 @@ fun RoundButton(@DrawableRes icon: Int, name: String, onClick: () -> Unit, modif
                 if (value != null) stateDescription = value
             },
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = if (filled) Theme.colors.primaryInk else Theme.colors.ink) }
+    ) { Icon(painterResource(icon), null, Modifier.size(LocalIconMetrics.current.glyph), tint = if (filled) Theme.colors.primaryInk else Theme.colors.ink) }
 }
 
 /** A small pill in a card. It takes a finger above and below what shows of it. [says] is for TalkBack when the words alone don't tell, and one that stays pressed is [on] or not. A [strong] one is filled: what most will want, or what's picked. */
@@ -208,11 +211,11 @@ fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 
 /** A line in a list of a card: an icon, its [label], a [value] beside or under it, and what stands at the end. */
 @Composable
-fun RowLabel(@DrawableRes icon: Int, label: String, value: String? = null, valueStyle: TextStyle = Theme.callout, end: @Composable () -> Unit) {
+fun RowLabel(@DrawableRes icon: Int?, label: String, value: String? = null, valueStyle: TextStyle = Theme.callout, color: Color = Theme.colors.ink, end: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextIcon(icon, 22.dp, Theme.colors.inkMuted)
+        if (icon != null) TextIcon(icon, 22.dp, Theme.colors.inkMuted)
         Beside(Modifier.weight(1f), under = 2.dp) {
-            Text(label, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+            Text(label, color = color, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
             if (value != null) Text(value, color = Theme.colors.inkMuted, style = valueStyle)
         }
         end()
@@ -221,9 +224,9 @@ fun RowLabel(@DrawableRes icon: Int, label: String, value: String? = null, value
 
 /** A row that goes somewhere, or opens a sheet. One that does its thing right there doesn't [lead] on. */
 @Composable
-fun ActionRow(@DrawableRes icon: Int, label: String, value: String? = null, lead: Boolean = true, onClick: () -> Unit) =
-    Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)) {
-        RowLabel(icon, label, value) { if (lead) Chevron() }
+fun ActionRow(@DrawableRes icon: Int?, label: String, value: String? = null, lead: Boolean = true, enabled: Boolean = true, color: Color = Theme.colors.ink, onClick: () -> Unit) =
+    Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled, role = Role.Button, onClick = onClick)) {
+        RowLabel(icon, label, value, color = if (enabled) color else Theme.colors.inkMuted) { if (lead) Chevron() }
     }
 
 /** A row that opens in place, with its [content] under it. */
@@ -268,6 +271,19 @@ fun SwitchRow(label: String, note: String?, on: Boolean, change: (Boolean) -> Un
         }
         AppSwitch(on, enabled)
     }
+}
+
+/** One answer of a few, with a [note] on what it means. */
+@Composable
+fun RadioRow(label: String, on: Boolean, note: String? = null, pick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton, onClick = pick).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label)
+        if (note != null) Text(note, color = Theme.colors.inkMuted, style = Theme.footnote)
+    }
+    RadioButton(on, null, colors = RadioButtonDefaults.colors(Theme.colors.accent, Theme.colors.fieldEdge))
 }
 
 /** A switch without a line of its own, which it [says] to TalkBack. */

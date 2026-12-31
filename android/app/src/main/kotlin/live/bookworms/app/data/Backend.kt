@@ -28,7 +28,7 @@ data class Providers(val apple: Boolean = false, val google: Boolean = false)
  *
  * Whatever goes wrong comes out as a [BackendError] or [UsernameTaken].
  */
-interface Backend : BookBackend, FindBackend, LibraryBackend, ShelvesBackend, StacksBackend, StatsBackend, GoalsBackend, PicturesBackend, QuotesBackend {
+interface Backend : BookBackend, FindBackend, LibraryBackend, ShelvesBackend, StacksBackend, StatsBackend, GoalsBackend, PicturesBackend, QuotesBackend, AccountBackend {
     val session: StateFlow<Session>
 
     /** Whether to ask this address for a password or email it a code. */
@@ -82,6 +82,9 @@ class BackendError(
         const val CANCELED = "canceled"
         const val WEAK_PASSWORD = "weak_password"
         const val SAME_PASSWORD = "same_password"
+
+        /** There's nobody by that account. */
+        const val NO_PROFILE = "no_profile"
 
         /** The copy isn't in your library anymore. */
         const val GONE = "gone"

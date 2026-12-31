@@ -123,6 +123,31 @@ data object NumbersKey : OpenedPage
 @SerialName("numbers books")
 data class NumbersBooksKey(val scope: String, val chart: NumbersChart, val key: String = "") : OpenedPage
 
+/** Your settings and your account. */
+@Serializable
+@SerialName("settings")
+data object SettingsKey : OpenedPage
+
+/** Your favorite genres, from your settings. */
+@Serializable
+@SerialName("genres")
+data object GenresKey : OpenedPage
+
+/** Where what's known of your books comes from. */
+@Serializable
+@SerialName("credits")
+data object CreditsKey : OpenedPage
+
+/** Whose work is in the app. */
+@Serializable
+@SerialName("acknowledgements")
+data object AcknowledgementsKey : OpenedPage
+
+/** The license of one of those. */
+@Serializable
+@SerialName("notice")
+data class NoticeKey(val name: String) : OpenedPage
+
 /** The vote on what you read next. */
 @Serializable
 @SerialName("pick")

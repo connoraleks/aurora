@@ -65,16 +65,16 @@ import live.bookworms.rules.FinishMoment
 
 /**
  * The stamp that lands when you finish a book, with or without confetti behind it (FinishMomentViews
- * on the iPhone). It takes no taps. TalkBack skips it, because the note says the book is finished.
+ * on the iPhone). It [buzzes] as it lands, and takes no taps. TalkBack skips it, because the note says the book is finished.
  */
 @Composable
-fun FinishOverlay(notes: Notes, modifier: Modifier = Modifier) {
+fun FinishOverlay(notes: Notes, buzzes: Boolean, modifier: Modifier = Modifier) {
     val play by notes.moment.collectAsStateWithLifecycle()
-    play?.let { key(it) { Playing(it, notes::played, modifier) } }
+    play?.let { key(it) { Playing(it, buzzes, notes::played, modifier) } }
 }
 
 @Composable
-private fun Playing(play: FinishPlay, played: () -> Unit, modifier: Modifier) {
+private fun Playing(play: FinishPlay, buzzes: Boolean, played: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     val feel = LocalHapticFeedback.current
@@ -89,7 +89,7 @@ private fun Playing(play: FinishPlay, played: () -> Unit, modifier: Modifier) {
         delay(AFTER_MS)
         play.begun = true
         on = true
-        feel.performHapticFeedback(HapticFeedbackType.Confirm)
+        if (buzzes) feel.performHapticFeedback(HapticFeedbackType.Confirm)
         coroutineScope {
             launch { shown.animateTo(1f, tween(if (still) 250 else 120)) }
             // The iPhone's spring: 0.3 seconds, and it bounces a little.

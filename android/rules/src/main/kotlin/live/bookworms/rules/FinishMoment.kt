@@ -16,7 +16,7 @@ data class ConfettiPiece(
 )
 
 /** What plays when you finish a book today (src/domain/finish-moment.ts). [key] is the account's word for it. */
-enum class FinishMoment(val key: String, val ms: Int, val label: String, val hint: String) {
+enum class FinishMoment(override val key: String, val ms: Int, override val label: String, val hint: String) : AccountChoice {
     Stamp("stamp", 2200, "A quiet stamp", "A Finished stamp with the date presses onto the page for a moment."),
     Confetti("confetti", 3000, "Confetti", "The Finished stamp, with confetti falling behind it."),
     None("none", 0, "Nothing", "The book moves to Read, and that's all."),

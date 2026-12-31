@@ -24,6 +24,7 @@ import live.bookworms.rules.MinutesRead
 import live.bookworms.rules.Percent
 import live.bookworms.rules.PlayerFill
 import live.bookworms.rules.PlayerText
+import live.bookworms.rules.ProgressUnit
 import live.bookworms.rules.ReadingTimer
 
 /** Where on the sheet something is wrong. */
@@ -38,11 +39,11 @@ data class LastStretch(val format: Format?, val note: String?, val minutes: Int?
  * Everything on the log sheet (LogProgressSheet on the iPhone), for the copy [row]. [timing] when
  * the reading timer is on this book: [timedMinutes] is filled in, and saving ends it.
  */
-class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: Boolean = false) {
+class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: Boolean = false, private val usually: ProgressUnit = ProgressUnit.Pages) {
     /** Null until you say how you read it: Save asks, and doesn't guess. */
     var format by mutableStateOf(Format.of(row.format))
         private set
-    var mode by mutableStateOf(LogEntry.defaultMode(format))
+    var mode by mutableStateOf(LogEntry.defaultMode(format, usually))
         private set
     val modes: List<LogMode> get() = LogEntry.modes(format)
 
@@ -78,7 +79,7 @@ class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: 
 
     fun pick(format: Format) {
         this.format = format
-        mode = LogEntry.defaultMode(format)
+        mode = LogEntry.defaultMode(format, usually)
         said = null
     }
 
@@ -214,7 +215,7 @@ class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: 
 
     companion object {
         /** Keeps what was typed while the phone turns, or closes the app and opens it again. */
-        fun saver(row: ShelfRow, timedMinutes: Int?, timing: Boolean) = Saver<LogForm, ArrayList<String?>>(
+        fun saver(row: ShelfRow, timedMinutes: Int?, timing: Boolean, usually: ProgressUnit) = Saver<LogForm, ArrayList<String?>>(
             save = { form ->
                 ArrayList<String?>().apply {
                     add(form.format?.name)
@@ -226,7 +227,7 @@ class LogForm(private val row: ShelfRow, timedMinutes: Int? = null, val timing: 
                 }
             },
             restore = { saved ->
-                LogForm(row, timedMinutes, timing).apply {
+                LogForm(row, timedMinutes, timing, usually).apply {
                     format = saved[0]?.let(Format::valueOf)
                     mode = LogMode.valueOf(saved[1]!!)
                     chapterIndex = saved[2]?.toInt()

@@ -40,14 +40,15 @@ import live.bookworms.app.design.Question
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.floating
+import live.bookworms.rules.WhoSees
 import live.bookworms.rules.Words
 
 /** What a shelf's menu opens. */
-internal enum class ShelfTask { New, Order, Rename, Delete }
+internal enum class ShelfTask { New, Order, Audience, Rename, Delete }
 
 /**
  * The name of the shelf that's open and how many books it holds: a pill that leads to your other
- * shelves, and to making, ordering, renaming and deleting them (ShelfNameMenu on the iPhone).
+ * shelves, and to making, ordering, showing, renaming and deleting them (ShelfNameMenu on the iPhone).
  */
 @Composable
 internal fun ShelfMenu(now: LibraryView, show: (shelfId: String?) -> Unit, start: (ShelfTask) -> Unit, modifier: Modifier = Modifier) = OnCard {
@@ -76,16 +77,17 @@ internal fun ShelfMenu(now: LibraryView, show: (shelfId: String?) -> Unit, start
         val ways = listOfNotNull(
             Choice("New shelf", R.drawable.plus, apart = true) { start(ShelfTask.New) },
             if (shelves.size > 1) Choice("Reorder shelves", R.drawable.sort) { start(ShelfTask.Order) } else null,
-            if (now.shelf != null) Choice("Rename this shelf", R.drawable.edit, apart = true) { start(ShelfTask.Rename) } else null,
+            if (now.shelf != null) Choice("Who can see it…", R.drawable.lock, apart = true) { start(ShelfTask.Audience) } else null,
+            if (now.shelf != null) Choice("Rename this shelf", R.drawable.edit) { start(ShelfTask.Rename) } else null,
             if (now.shelf != null) Choice("Delete this shelf", R.drawable.remove, danger = true) { start(ShelfTask.Delete) } else null,
         )
         ChoiceMenu(open, { open = false }, listOf(Choice("All books (${Words.formatCount(now.books)})", picked = now.shelf == null) { show(null) }) + shelves + ways)
     }
 }
 
-/** What [task] shows. [close] ends it. */
+/** What [task] shows. [close] ends it. Your library [isSeenBy] these people. */
 @Composable
-internal fun ShelfTasks(task: ShelfTask?, now: LibraryView, library: LibraryModel, mine: MyShelves, close: () -> Unit) {
+internal fun ShelfTasks(task: ShelfTask?, now: LibraryView, library: LibraryModel, mine: MyShelves, isSeenBy: WhoSees?, close: () -> Unit) {
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val open = now.shelf
@@ -96,10 +98,10 @@ internal fun ShelfTasks(task: ShelfTask?, now: LibraryView, library: LibraryMode
         if (task == null) about = null else if (open != null) about = open.id
     }
     // It went while this was open.
-    val went = about != null && (task == ShelfTask.Rename || task == ShelfTask.Delete) && all?.none { it.id == about } == true
+    val went = about != null && (task == ShelfTask.Audience || task == ShelfTask.Rename || task == ShelfTask.Delete) && all?.none { it.id == about } == true
     LaunchedEffect(went) {
         if (!went) return@LaunchedEffect
-        if (task == ShelfTask.Rename) problem = MyShelves.GONE
+        if (task != ShelfTask.Delete) problem = MyShelves.GONE
         close()
     }
     when (task) {
@@ -107,6 +109,7 @@ internal fun ShelfTasks(task: ShelfTask?, now: LibraryView, library: LibraryMode
         ShelfTask.Rename -> if (open != null) {
             ShelfNameSheet(open, now.shelves.filter { it.id != open.id }.map { it.name }, mine.notes, close) { name, description -> mine.change(open.id, name, description) }
         }
+        ShelfTask.Audience -> if (open != null) ShelfAudienceSheet(open, isSeenBy, mine.notes, close) { mine.show(open.id, it) }
         ShelfTask.Delete -> if (open != null) {
             Question("Delete “${open.name}”?", "Delete shelf", {
                 library.openShelf(null)

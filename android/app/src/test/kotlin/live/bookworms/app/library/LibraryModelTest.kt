@@ -22,6 +22,7 @@ import live.bookworms.rules.InsideOrder
 import live.bookworms.rules.LibraryArrangement
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Series
+import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.ShelfOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -198,7 +199,7 @@ class LibraryModelTest {
         shelves()
         val model = open("s1")
         assertEquals(listOf("Emma", "Dune", "Circe"), model.now.sections.single().books.map { it.row.id })
-        assertEquals(OpenShelf("s1", "Cozy", "For rain", ShelfOrder.Mine), model.now.shelf)
+        assertEquals(OpenShelf("s1", "Cozy", "For rain", ShelfOrder.Mine, ShelfAudience.Library), model.now.shelf)
         assertEquals(listOf(3, 3), listOf(model.now.total, model.now.shown))
         assertFalse(model.now.folds || model.now.narrowed)
         assertNull(model.now.offer)

@@ -85,7 +85,9 @@ object LogEntry {
         Format.Audiobook -> listOf(LogMode.TimeLeft, LogMode.Listened, LogMode.Percent)
     } + LogMode.Chapter
 
-    fun defaultMode(format: Format?): LogMode = modes(format).first()
+    /** What a log opens with. A place on paper is a page, unless you [usually] count in percent; ebooks count in it anyway, and what you hear in time. */
+    fun defaultMode(format: Format?, usually: ProgressUnit = ProgressUnit.Pages): LogMode =
+        if (format == Format.Physical && usually == ProgressUnit.Percent) LogMode.Percent else modes(format).first()
 
     fun read(input: LogInput): LogResult = when (input.mode) {
         LogMode.Percent -> readPercent(input)

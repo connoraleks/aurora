@@ -1,0 +1,5 @@
+{"from": "src/domain/shelves.ts", "cases": [
+  {"in":"library","out":{"label":"Same as my library","hint":"Whoever can see your library can open this shelf."}},
+  {"in":"private","out":{"label":"Only me","hint":"Nobody else can open it, and it can't be shared."}},
+  {"in":"link","out":{"label":"Anyone with the link","hint":"It also opens without an account: its name, your notes and the books. Never a private book."}}
+]}

@@ -1,0 +1,8 @@
+{"from": "src/domain/settings.ts", "cases": [
+  {"in":[],"out":[]},
+  {"in":["Fantasy","sci-fi","  Mystery ","fantasy"],"out":["Fantasy","Sci-fi","Mystery"]},
+  {"in":["cozy   mystery","\tslow\n burn"," ",""],"out":["Cozy mystery","Slow burn"]},
+  {"in":["ñoir","écriture"," Poetry "],"out":["Ñoir","Écriture","Poetry"]},
+  {"in":["a genre whose name goes on for longer than fits","a genre whose name goes on for longer than most"],"out":["A genre whose name goes on for l"]},
+  {"in":["genre 1","genre 2","genre 3","genre 4","genre 5","genre 6","genre 7","genre 8","genre 9","genre 10","genre 11","genre 12","genre 13","genre 14"],"out":["Genre 1","Genre 2","Genre 3","Genre 4","Genre 5","Genre 6","Genre 7","Genre 8","Genre 9","Genre 10","Genre 11","Genre 12"]}
+]}

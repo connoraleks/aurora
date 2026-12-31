@@ -7,6 +7,7 @@ import { PICTURE_COLORS, PROFILE_PICTURES, starterPicture } from "./profile-pict
 import { DEFAULT_THEME, parseTheme, type PageTheme } from "./profile-space";
 import { amountPercent, percentText, reachPercent, wholePercent } from "./progress";
 import { formatStars } from "./reviews";
+import { ACCOUNT_CASES } from "./shared-cases-account";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { BOOK_CASES } from "./shared-cases-book";
 import { FIND_CASES } from "./shared-cases-find";
@@ -302,4 +303,5 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...QUOTES_CASES,
   ...GOALS_CASES,
   ...KEEPSAKE_CASES,
+  ...ACCOUNT_CASES,
 };

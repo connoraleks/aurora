@@ -2,6 +2,11 @@ package live.bookworms.app.finish
 
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -16,6 +21,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import java.time.Instant
 import java.time.LocalDate
 import live.bookworms.app.data.BackendError
@@ -32,6 +38,7 @@ import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.BookKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
+import live.bookworms.app.shell.SettingsKey
 import live.bookworms.rules.Days
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -57,11 +64,18 @@ class FinishTest {
     }
     private val places = Places().apply { open(BookKey("book-c1")) }
 
-    private fun show() {
+    private fun show(until: String? = null) {
         val copies = copiesHere()
         val account = Account(ME, "sam@example.com")
-        turns.setContent { BookWormsTheme { MainScreen(service, copies, account, places) {} } }
-        until { page.onAllNodes(hasContentDescription("Status: ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        turns.setContent { BookWormsTheme { CompositionLocalProvider(LocalHapticFeedback provides feel) { MainScreen(service, copies, account, places) {} } } }
+        until { page.onAllNodes(if (until == null) hasContentDescription("Status: ", substring = true) else hasText(until)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private val felt = mutableListOf<HapticFeedbackType>()
+    private val feel = object : HapticFeedback {
+        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+            felt += hapticFeedbackType
+        }
     }
 
     private fun button(name: String) = page.onNode(hasClickAction() and hasText(name))
@@ -99,6 +113,7 @@ class FinishTest {
         show()
         button("I finished it").performClick()
         assertTrue(seen("stamp"))
+        assertEquals(listOf(HapticFeedbackType.Confirm), felt)
         until { !has("stamp") }
         page.onNodeWithText("Finished. Nice one!").assertIsDisplayed()
         button("Undo").performClick()
@@ -120,6 +135,15 @@ class FinishTest {
         until { service.asked.contains("finishMoment") }
         button("I finished it").performClick()
         assertTrue(seen("confetti"))
+    }
+
+    @Test fun `without a buzz, when that's off`() {
+        places.open(SettingsKey)
+        show("Buzz as it lands")
+        page.onNode(isToggleable() and hasText("Buzz as it lands")).performSemanticsAction(SemanticsActions.OnClick)
+        page.onNode(hasClickAction() and hasText("See it again")).performSemanticsAction(SemanticsActions.OnClick)
+        assertTrue(seen("stamp"))
+        assertEquals(listOf<HapticFeedbackType>(), felt)
     }
 
     @Test fun `or nothing does`() {

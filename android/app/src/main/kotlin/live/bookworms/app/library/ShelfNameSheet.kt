@@ -17,6 +17,7 @@ import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.rememberSaving
 import live.bookworms.rules.OwnShelves
+import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.ShelfName
 import live.bookworms.rules.Words
 
@@ -60,7 +61,7 @@ internal fun ShelfNameSheet(shelf: OpenShelf?, taken: List<String>, notes: Notes
         },
         unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, run = ::submit),
     ) {
-        FormPart("Friends who can see your library see your shelves too.", wrongName ?: (saving.answer as? Outcome.Failed)?.words) {
+        FormPart(if (start == null || start.audience == ShelfAudience.Library) "Friends who can see your library see your shelves too." else start.audience.hint, wrongName ?: (saving.answer as? Outcome.Failed)?.words) {
             if (start != null) Heading("Name")
             GlassField(
                 name, "Favorites, Cozy fantasy…", name = "Name", wrong = wrongName != null,

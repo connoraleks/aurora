@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -51,7 +52,6 @@ import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.PickField
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
-import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.design.Segments
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.SmallPill
@@ -59,11 +59,16 @@ import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TimeKeyboard
+import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Outcome
 import live.bookworms.rules.Format
 import live.bookworms.rules.LogMode
+import live.bookworms.rules.ProgressUnit
 import live.bookworms.rules.ReadingTimer
+
+/** What you log paper books in, as you chose in Settings. */
+val LocalProgressUnit = staticCompositionLocalOf { ProgressUnit.Pages }
 
 /** The reading timer's time for a log: null [minutes] when nothing worth counting was timed. */
 data class Timed(val minutes: Int?) : Serializable
@@ -75,7 +80,8 @@ data class Timed(val minutes: Int?) : Serializable
  */
 @Composable
 fun LogSheet(row: ShelfRow, chapters: suspend () -> ChapterLists, actions: BookActions, close: () -> Unit, timed: Timed? = null) {
-    val form = rememberSaveable(saver = LogForm.saver(row, timed?.minutes, timed != null)) { LogForm(row, timed?.minutes, timed != null) }
+    val usually = LocalProgressUnit.current
+    val form = rememberSaveable(saver = LogForm.saver(row, timed?.minutes, timed != null, usually)) { LogForm(row, timed?.minutes, timed != null, usually) }
     val saving = rememberSaving("log ${row.id}")
     val picture = viewModel(key = "picture ${row.id}") { PictureModel() }
     var lists by remember { mutableStateOf(Lists.Asked) }

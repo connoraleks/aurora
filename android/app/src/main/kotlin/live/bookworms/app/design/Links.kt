@@ -29,6 +29,12 @@ import androidx.core.net.toUri
 /** Opens a page in the browser, or in the app that's there for it. False when the phone has neither. */
 fun Context.openLink(address: String): Boolean = start(Intent(Intent.ACTION_VIEW, address.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
 
+/** Starts an email to [address] in whatever you write yours with. False when there's nothing to. */
+fun Context.writeTo(address: String): Boolean = start(Intent(Intent.ACTION_SENDTO, "mailto:$address".toUri()))
+
+/** Where readers write when something's wrong. */
+const val SUPPORT = "support@bookworms.live"
+
 /** Android's own sheet to send [words] with. */
 fun Context.shareWords(words: String): Boolean = start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words), null))
 
