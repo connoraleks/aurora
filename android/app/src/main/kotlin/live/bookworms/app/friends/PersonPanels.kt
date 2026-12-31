@@ -17,11 +17,11 @@ internal class PagePart(val key: String, val content: @Composable (width: Dp) ->
 /**
  * What somebody put on their page, in their order: [before] their [bookcase] and [after] it. What they
  * hid isn't here, and neither is a panel with nothing in it. [mine] is there on your own page: what's on it can be changed where it stands, an empty Top 8 and
- * empty favorites say what they're for, and you can [share] your portrait. [showShelf] opens one of their shelves in the bookcase.
+ * empty favorites say what they're for, and you can [share] your portrait. There's a [guestbook] when it's for you to see. [showShelf] opens one of their shelves in the bookcase.
  */
 internal class PersonPanels(
     private val who: Someone, private val reading: TheirReading?, private val books: FavoriteBooks, private val numbers: NumbersTeaser?, private val covers: Boolean, private val photos: AuthorPhotos,
-    private val doors: PersonDoors, private val layout: Layout, private val quoting: PageQuoteMoves, private val mine: OwnPage?, private val report: () -> Unit, private val share: () -> Unit, private val showShelf: (id: String) -> Unit,
+    private val doors: PersonDoors, private val layout: Layout, private val quoting: PageQuoteMoves, private val mine: OwnPage?, private val report: () -> Unit, private val share: () -> Unit, private val guestbook: (@Composable () -> Unit)?, private val showShelf: (id: String) -> Unit,
 ) {
     private val visible = who.space.panels.visible
     val bookcase = Panel.Bookcase in visible
@@ -56,8 +56,9 @@ internal class PersonPanels(
                 { _ -> FeaturedShelfPart(shelf, covers, doors.book, if (opens) ({ showShelf(shelf.id) }) else null, change(PageStep.Featured)) }
             }
             Panel.Quotes -> reading?.quotes?.takeIf { it.show(yours) }?.let { { _ -> PageQuotes(it, "$whose quotes", yours, covers, quoting, doors.book) } }
+            Panel.Guestbook -> guestbook?.let { { _ -> it() } }
             // The bookcase is more than one part, and the rest is still to come.
-            Panel.Bookcase, Panel.Achievements, Panel.Guestbook -> null
+            Panel.Bookcase, Panel.Achievements -> null
         }
         return content?.let { PagePart(panel.key, it) }
     }

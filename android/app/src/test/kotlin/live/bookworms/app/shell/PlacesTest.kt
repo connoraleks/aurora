@@ -11,6 +11,7 @@ import live.bookworms.app.shell.Tab.You
 import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.NumbersChart
+import live.bookworms.rules.Panel
 import live.bookworms.rules.WebLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -299,6 +300,20 @@ class PlacesTest {
         assertEquals(Home, Places.of(null).tab)
         val saved = places.save().apply { putString("tab", "Clubs") }
         assertEquals(Home, Places.of(saved).apply { restore("ana") }.tab)
+    }
+
+    @Test fun `their page opens at a panel, once`() {
+        places.land("ana_reads", Panel.Guestbook)
+        assertEquals(PersonKey("ana_reads"), places.stack(Home).last())
+        assertEquals(Landing("ana_reads", Panel.Guestbook), places.landing)
+        places.landed()
+        assertNull(places.landing)
+        val leaves = listOf<Places.() -> Unit>({ select(Tab.Library) }, { open(BookKey("a")) }, { find() }, { cheers() }, { discover() }, { tagged() }, { back() }, { follow(WebLink.Audible) }, { forget() })
+        for ((i, leave) in leaves.withIndex()) {
+            places.land("ana_reads", Panel.Guestbook)
+            places.leave()
+            assertNull("$i: whoever goes on meanwhile isn't taken there later", places.landing)
+        }
     }
 
     @Test fun `to your books with a tag, from wherever it's tapped`() {

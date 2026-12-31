@@ -98,15 +98,25 @@ class FriendsNowTest : OnPeople() {
         assertEquals(listOf("person leo_reads"), opened)
     }
 
-    @Test fun `holding somebody offers their page and their book`() {
+    @Test fun `holding a friend offers their page, their book and their guestbook`() {
         library()
         show()
         appears("READING NOW")
-        for (choice in listOf("View profile", "View book")) {
+        for (choice in listOf("View profile", "View book", "Sign guestbook")) {
             leo.performSemanticsAction(SemanticsActions.OnLongClick)
             pick(choice)
         }
-        assertEquals(listOf("person leo_reads", "book emma"), opened)
+        assertEquals(listOf("person leo_reads", "book emma", "guestbook leo_reads"), opened)
+    }
+
+    @Test fun `somebody from a club has no guestbook to sign`() {
+        library()
+        service.readers = listOf(ReadingNow(service.somebody("priya"), SALT, before(3), before(3), fromLog = true))
+        show()
+        appears("READING NOW")
+        page.onNode(hasClickAction() and hasText("Priya")).performSemanticsAction(SemanticsActions.OnLongClick)
+        appears("View book")
+        assertFalse(has(hasText("Sign guestbook")))
     }
 
     @Test fun `pulling the page down asks for friends too`() {

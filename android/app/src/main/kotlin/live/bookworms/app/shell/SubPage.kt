@@ -150,7 +150,7 @@ internal fun GridPage(
     val grid = rememberLazyGridState()
     Middle(width, 4.dp) { across, around ->
         frame(grid, across) {
-            LazyVerticalGrid(GridCells.Fixed(coverColumns(across)), Modifier.fillMaxSize(), grid, contentPadding = around, horizontalArrangement = Arrangement.spacedBy(coverGap(across))) {
+            LazyVerticalGrid(GridCells.Fixed(coverColumns(across)), Modifier.fillMaxSize().imePadding(), grid, contentPadding = around, horizontalArrangement = Arrangement.spacedBy(coverGap(across))) {
                 line("title") { PageName(title) }
                 content(across)
             }

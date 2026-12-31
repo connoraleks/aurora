@@ -34,6 +34,7 @@ import live.bookworms.rules.GetACopy
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.GoalChoice
 import live.bookworms.rules.GoalPace
+import live.bookworms.rules.Guestbook
 import live.bookworms.rules.HeardFrom
 import live.bookworms.rules.HomeOrder
 import live.bookworms.rules.Keepsake
@@ -1447,6 +1448,37 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("reading $userId")
         return readings[userId] ?: if (userId == ME) yourReading(TheirReading(books, mine, bookcase = TheirBookcase().arranged(pageBookcase), summary = ReaderSummary(thisYear = 3, allTime = 31, streak = 4, daysThisWeek = 1), year = year)) else TheirReading()
     }
+
+    /** The notes on each page, by whose it is, the newest first. */
+    var guestbooks = mapOf<String, List<GuestbookNote>>()
+
+    /** What the database says against the next notes. */
+    var refusesNotes: String? = null
+    private var signed = 0
+
+    /** As the database does: the owner and those who see their library read them all, anybody else their own. */
+    override suspend fun guestbook(userId: String): List<GuestbookNote> {
+        ask("guestbook $userId")
+        val sees = userId == ME || people.any { it.person.id == userId && it.seesShelf }
+        return guestbooks[userId].orEmpty().filter { (sees && it.author?.id !in blockedIds) || it.author?.id == ME }
+    }
+
+    override suspend fun signGuestbook(userId: String, words: String) {
+        ask("signGuestbook $userId $words")
+        val refusal = refusesNotes ?: if (userId !in friendIds) "new row violates row-level security policy" else null
+        if (refusal != null) throw BackendError(400, "P0001", "The note wasn't taken", forReader = Guestbook.error(refusal))
+        guestbooks = guestbooks + (userId to listOf(GuestbookNote("signed-${signed++}", words.trim(), "2026-12-31T12:00:00Z", you)) + guestbooks[userId].orEmpty())
+        after("signGuestbook")
+    }
+
+    override suspend fun removeNote(id: String) {
+        ask("removeNote $id")
+        if (guestbooks.values.flatten().none { it.id == id }) throw BackendError(404, BackendError.GONE, "No such note of yours")
+        guestbooks = guestbooks.mapValues { (_, notes) -> notes.filter { it.id != id } }
+        after("removeNote")
+    }
+
+    override suspend fun reportNote(id: String, reason: ReportReason, details: String?) = ask("reportNote $id ${reason.key} $details")
 
     override suspend fun addFriend(userId: String): Boolean {
         ask("addFriend $userId")

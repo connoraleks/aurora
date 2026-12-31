@@ -70,6 +70,10 @@ data class PageQuote(val quote: SavedQuote, val book: SpaceBook)
 @Serializable
 data class TheirQuotes(val quotes: List<PageQuote> = emptyList(), val total: Int = 0, val locked: Int = 0)
 
+/** A note in somebody's guestbook. Without its [author] when they aren't there for you, and with the [plate] that signs it if they made one. */
+@Serializable
+data class GuestbookNote(val id: String, val body: String, val at: String, val author: Person? = null, val plate: Bookplate? = null)
+
 /** What somebody lets you see of their reading: their books, the last changed first, their own shelves in their order, and their stacks' names by their ids. */
 @Serializable
 data class TheirReading(
@@ -152,6 +156,16 @@ interface PeopleBackend {
 
     /** All of what somebody lets you see of their reading, or it fails: a part that's missing would say something false. Days are those of the [zone]. */
     suspend fun reading(userId: String, year: Int, zone: ZoneId): TheirReading
+
+    /** The last notes on somebody's page that you may read, the newest first. Yours are always among them. */
+    suspend fun guestbook(userId: String): List<GuestbookNote>
+
+    /** Leaves a note on a friend's page. */
+    suspend fun signGuestbook(userId: String, words: String)
+
+    /** Takes down a note of yours, or anybody's on your page. */
+    suspend fun removeNote(id: String)
+    suspend fun reportNote(id: String, reason: ReportReason, details: String?)
 
     /** Asks, or accepts if they asked already. True when it was asked. */
     suspend fun addFriend(userId: String): Boolean

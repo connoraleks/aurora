@@ -3,6 +3,7 @@ package live.bookworms.app.friends
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -23,6 +24,7 @@ import java.time.ZoneId
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.GuestbookNote
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.PageQuote
@@ -50,6 +52,7 @@ import live.bookworms.app.shell.TheirStackKey
 import live.bookworms.app.stats.NumbersDoors
 import live.bookworms.app.stats.NumbersModel
 import live.bookworms.app.stats.NumbersPage
+import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.FeaturedReview
 import live.bookworms.rules.FeaturedShelf
@@ -58,6 +61,9 @@ import live.bookworms.rules.FormatShare
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.PageStatus
 import live.bookworms.rules.PageTheme
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.PortraitLine
 import live.bookworms.rules.PortraitNumber
 import live.bookworms.rules.ProfileSpace
@@ -77,15 +83,20 @@ class FriendPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withPeople().apply { me = Me("Sam Reed", "sam") }
     private val copies = copiesHere()
     private val store = FriendStore(service, copies, ME, Notes()) { NOON }
-    private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> })
+    private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> }, guestbook = {})
 
-    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {})
+    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {}, {})
 
     private val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
 
     private val quotes by lazy { QuotesOnPage(service, ShelfModel(service, copies, ME), Notes()) }
 
-    private fun somebody(id: String) = PersonModel(service, store, copies, ME, "${id}_reads") { NOON }
+    private fun somebody(id: String) = PersonModel(service, store, copies, ME, "${id}_reads") { NOON }.also { opened = it }
+    private lateinit var opened: PersonModel
+
+    /** The top of a page is there before what's further down is asked. */
+    @OptIn(ExperimentalTestApi::class)
+    private fun ComposeUiTest.wholePage() = waitUntil(timeoutMillis = 5_000) { waitForIdle(); opened.settled.value }
 
     @Test fun `the Friends page, in the app`() = picture("social-friends", until = hasText("Ines Duarte")) {
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.Social) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
@@ -166,7 +177,7 @@ class FriendPictures {
                 status = PageStatus("Ch. 32, do not talk to me", before(60 * 30), pinned = false), theme = PageTheme(backdrop = "library", accent = "rose", font = "mono"), showsBooks = true, topBooks = books,
             )) else it
         }
-        picture("person-dressed", until = hasContentDescription("Ch. 32, do not talk to me", substring = true)) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
+        picture("person-dressed", until = hasContentDescription("Ch. 32, do not talk to me", substring = true), then = { wholePage() }) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
     }
 
     /** Everything Ana put on her page. */
@@ -189,6 +200,7 @@ class FriendPictures {
     }
 
     private fun panel(name: String, words: String) = picture("person-$name", until = hasText("Theme book", ignoreCase = true, substring = true) or hasContentDescription("Theme book", substring = true), then = {
+        wholePage()
         onNode(hasScrollToNodeAction()).performScrollToNode(hasText(words, substring = true) or hasContentDescription(words, substring = true))
     }) { Roomy { PersonPage(somebody("ana"), store, AuthorPhotos(service), quotes, studio, nowhere, true, { null }, {}) {} } }
 
@@ -215,6 +227,18 @@ class FriendPictures {
             PageQuote(SavedQuote("q2", "ana", "Hush.", covered = true), SpaceBook("late", "What the Lighthouse Keeper's Daughter Knew")), PageQuote(SavedQuote("q3", "ana", "It was badly done, indeed!", percent = 72.0), emma),
         ), 8, 2))
         panel("quotes", "more on their books' pages.")
+    }
+
+    /** Three ways to be there: a picture with a bookplate beside the name, a bookplate as the picture, and neither. */
+    @Test fun `the guestbook, with the box to sign it`() {
+        full()
+        val plate = Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat, "LP")
+        service.guestbooks = mapOf("ana" to listOf(
+            GuestbookNote("n1", "You HAVE to read The Copper Orchard next. Bring tissues.", before(12), service.somebody("leo").copy(avatarUrl = "https://pictures.example/leo/photo.jpg"), plate),
+            GuestbookNote("n2", "Thanks for the loan! It's back on your shelf, with one more coffee ring.", before(60 * 26), service.somebody("tom"), Bookplate(PlateFrame.Seal, PlateInk.Teal, PlateMotif.Moon)),
+            GuestbookNote("n3", "Hello from the other coast.", before(60 * 24 * 9), service.you, null),
+        ))
+        panel("guestbook", "Hello from the other coast.")
     }
 
     @Test fun `what anybody may see of them`() {

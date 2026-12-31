@@ -45,7 +45,7 @@ abstract class OnPeople {
     protected val activity by lazy { ActivityStore(service, store, copies, ME, notes) { time } }
     protected val quotes by lazy { QuotesOnPage(service, ShelfModel(service, copies, ME), notes) }
     protected val opened = mutableListOf<String>()
-    protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" }, review = { id, shown -> opened += "review $id${if (shown) " shown" else ""}" })
+    protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" }, review = { id, shown -> opened += "review $id${if (shown) " shown" else ""}" }, guestbook = { opened += "guestbook $it" })
     protected val turn = StateRestorationTester(page)
 
     protected fun shows(content: @Composable () -> Unit) = turn.setContent { BookWormsTheme(content = content) }

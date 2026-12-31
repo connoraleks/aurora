@@ -51,7 +51,7 @@ internal fun BookplateStep(parts: PageParts, close: () -> Unit) {
     StepSheet(PageStep.Bookplate, parts.your, parts.notes, close, unfit = { it.bookplate?.problem != null }, more = more, send = parts.your::saveBookplate) { page ->
         val sample = Bookplate.sample(page.now.name)
         val plate = page.now.bookplate
-        FormPart("A little emblem of your own. It's at the top of your page while you have no picture. To use it as your picture everywhere, choose it in Settings.", plate?.problem ?: page.wrong) {
+        FormPart("A little emblem of your own. It signs your guestbook notes, and it's at the top of your page while you have no picture. To use it as your picture everywhere, choose it in Settings.", plate?.problem ?: page.wrong) {
             if (plate == null) Samples(sample.initials) else Sizes(plate)
         }
         if (plate == null) PillButton("Make a bookplate", { page.change { it.copy(bookplate = sample) } }, Modifier.fillMaxWidth(), PillKind.Secondary, enabled = page.still)

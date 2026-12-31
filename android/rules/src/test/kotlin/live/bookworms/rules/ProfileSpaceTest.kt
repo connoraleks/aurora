@@ -17,5 +17,14 @@ class ProfileSpaceTest {
 
     @Test fun `how old a status is`() = replay<Set, String>("status-age") { (setAt, pinned) -> PageStatus("", setAt, pinned).age(Instant.parse("2026-12-31T12:00:00Z")).orEmpty() }
 
+    @Serializable
+    private data class Signing(val first: String, val yours: Boolean, val said: String)
+
+    @Serializable
+    private data class Signed(val most: Int, val title: String, val error: String)
+
+    @Test fun `a guestbook's title, how long a note is, and what the database says against one`() =
+        replay<Signing, Signed>("guestbook") { (first, yours, said) -> Signed(Guestbook.MOST, Guestbook.title(first, yours), Guestbook.error(said)) }
+
     @Test fun `nothing at all is a page nobody touched`() = assertEquals(ProfileSpace(), ProfileSpace.of(null))
 }

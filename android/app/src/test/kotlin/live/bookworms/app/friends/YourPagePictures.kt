@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -22,6 +23,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.GlowBook
+import live.bookworms.app.data.GuestbookNote
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.MyPage
@@ -96,7 +98,14 @@ class YourPagePictures {
 
     private fun says(words: String) = hasText(words, substring = true) or hasContentDescription(words, substring = true)
 
-    private fun you(name: String, until: String, to: String? = null) = picture(name, until = says(until), then = { if (to != null) onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(says(to)) }) {
+    /** The top of the page is there before what's further down is asked, so the bookcase has to have come too. */
+    @OptIn(ExperimentalTestApi::class)
+    private fun you(name: String, until: String, to: String? = null) = picture(name, until = says(until), then = {
+        val page = onAllNodes(hasScrollToNodeAction()).onFirst()
+        waitUntil(timeoutMillis = 5_000) { waitForIdle(); runCatching { page.performScrollToNode(says("How others see it")) }.isSuccess }
+        page.performScrollToIndex(0)
+        if (to != null) page.performScrollToNode(says(to))
+    }) {
         MainScreen(service, copies, Account(ME, "sam@example.com"), Places().apply { select(Tab.You) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
     }
 
@@ -118,6 +127,16 @@ class YourPagePictures {
     @Test fun `the review and the shelf you picked`() {
         picked()
         you("you-featured", "Change your theme book", "Change featured shelf")
+    }
+
+    @Test fun `what friends wrote in your guestbook`() {
+        picked()
+        you("you-guestbook-empty", "Change your theme book", "Friends can leave you notes here")
+        service.guestbooks = mapOf(ME to listOf(
+            GuestbookNote("n1", "You HAVE to read The Copper Orchard next. Bring tissues.", before(12), service.somebody("leo"), Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat, "LP")),
+            GuestbookNote("n2", "Thanks for the loan!", before(60 * 26), service.somebody("ana"), null),
+        ))
+        you("you-guestbook", "Change your theme book", "Thanks for the loan!")
     }
 
     @OptIn(ExperimentalTestApi::class)

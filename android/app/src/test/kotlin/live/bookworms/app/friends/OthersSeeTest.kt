@@ -38,7 +38,7 @@ import org.junit.Test
 class OthersSeeTest : OnPeople() {
     private val studio by lazy { PictureStudio(service, PictureFiles(page.activity), copies, ME) }
     private val photos by lazy { AuthorPhotos(service) }
-    private val ways = PersonDoors(book = { opened += "book $it" }, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {})
+    private val ways = PersonDoors(book = { opened += "book $it" }, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, person = {})
     private val model by lazy { PersonModel(service, store, copies, ME, "sam", { ZoneOffset.UTC }) { time } }
     private val sent get() = service.asked.filter { it.startsWith("savePageBookcase") }
 

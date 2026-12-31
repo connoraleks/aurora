@@ -25,6 +25,8 @@ import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.PublicPage
+import live.bookworms.rules.Reads
+import live.bookworms.rules.ReportReason
 import live.bookworms.rules.ShelfBack
 import live.bookworms.rules.ShelfEdge
 import live.bookworms.rules.ShelfLook
@@ -345,6 +347,53 @@ class SupabasePeopleTest {
         service.answer("DELETE /rest/v1/blocks", "")
         backend.unblock("ana")
         assertEquals("eq.ana", one("DELETE /rest/v1/blocks").param("blocked_id"))
+    }
+
+    @Test fun `the notes on somebody's page, the newest first`() = runBlocking {
+        val backend = signedIn()
+        val at = "2026-12-31T11:00:00+00:00"
+        fun row(id: String, author: String) = """{"id":"$id","body":"Read it!","created_at":"$at","author":$author}"""
+        fun signed(id: String, plate: String) = who(id).dropLast(1) + ""","bookplate":$plate}"""
+        service.answer("/rest/v1/guestbook_entries", listOf(row("n1", signed("leo", """{"frame":"round","ink":"navy","motif":"cat"}""")), row("n2", signed("tom", """{"frame":"cube"}""")), row("n3", "null")).toString())
+        assertEquals(
+            listOf(
+                GuestbookNote("n1", "Read it!", at, person("leo"), Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat)),
+                GuestbookNote("n2", "Read it!", at, person("tom")), GuestbookNote("n3", "Read it!", at),
+            ),
+            backend.guestbook("ana"),
+        )
+        val asked = one("/rest/v1/guestbook_entries")
+        assertEquals(Reads.GUESTBOOK_COLUMNS.replace(" ", ""), asked.param("select")?.replace(" ", ""))
+        assertEquals("eq.ana", asked.param("profile_id"))
+        assertEquals("created_at.desc", asked.param("order")?.substringBefore(".nulls"))
+        assertEquals("30", asked.param("limit"))
+    }
+
+    @Test fun `signing a guestbook, and what the database says against it`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /rest/v1/guestbook_entries", "", 201)
+        backend.signGuestbook("ana", "  Read Piranesi.\n")
+        assertEquals(json("""{"profile_id":"ana","body":"Read Piranesi."}"""), sent("POST /rest/v1/guestbook_entries"))
+        service.answer("POST /rest/v1/guestbook_entries", """{"code":"P0001","message":"guestbook_rate_limit"}""", 400)
+        assertEquals("You've left a lot of notes today. Try again tomorrow.", failure { backend.signGuestbook("ana", "Again") }.forReader)
+        service.answer("POST /rest/v1/guestbook_entries", """{"code":"42501","message":"new row violates row-level security policy for table \"guestbook_entries\""}""", 403)
+        assertEquals("Only friends can sign this guestbook.", failure { backend.signGuestbook("ana", "Again") }.forReader)
+    }
+
+    @Test fun `taking a note down, and one that isn't there or isn't yours to take down`() = runBlocking {
+        val backend = signedIn()
+        service.answer("DELETE /rest/v1/guestbook_entries", """[{"id":"n1"}]""")
+        backend.removeNote("n1")
+        assertEquals("eq.n1", one("DELETE /rest/v1/guestbook_entries").param("id"))
+        service.answer("DELETE /rest/v1/guestbook_entries", "[]")
+        assertEquals(BackendError.GONE, failure { backend.removeNote("n2") }.code)
+    }
+
+    @Test fun `reporting a note`() = runBlocking {
+        val backend = signedIn()
+        service.answer("/rest/v1/reports", "", 201)
+        backend.reportNote("n1", ReportReason.entries.first(), " Mean. ")
+        assertEquals(json("""{"subject_type":"guestbook","subject_id":"n1","reason":"${ReportReason.entries.first().key}","details":"Mean."}"""), sent("/rest/v1/reports"))
     }
 
     @Test fun `says that you're here by asking for what's new, as the iPhone app does`() = runBlocking {

@@ -1,0 +1,5 @@
+{"from": "src/domain/profile-space.ts", "cases": [
+  {"in":{"first":"Ana","yours":false,"said":""},"out":{"most":280,"title":"Ana's guestbook","error":"Couldn't post that note. Try again."}},
+  {"in":{"first":"James","yours":false,"said":"guestbook_rate_limit"},"out":{"most":280,"title":"James's guestbook","error":"You've left a lot of notes today. Try again tomorrow."}},
+  {"in":{"first":"Ana","yours":true,"said":"new row violates row-level security policy for table \"guestbook_entries\""},"out":{"most":280,"title":"Your guestbook","error":"Only friends can sign this guestbook."}}
+]}

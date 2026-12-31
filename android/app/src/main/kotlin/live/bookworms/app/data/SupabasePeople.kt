@@ -21,6 +21,7 @@ import kotlinx.serialization.json.put
 import live.bookworms.rules.Bookplate
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
+import live.bookworms.rules.Guestbook
 import live.bookworms.rules.Person
 import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.PublicPage
@@ -218,6 +219,45 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
         }
     }
 
+    @Serializable
+    private data class Note(val id: String, val body: String, @SerialName("created_at") val at: String, val author: JsonElement? = null)
+
+    @Serializable
+    private data class Signature(val bookplate: JsonElement? = null)
+
+    override suspend fun guestbook(userId: String): List<GuestbookNote> = door.signedIn {
+        val answer = client.from("guestbook_entries").select(Columns.raw(Reads.GUESTBOOK_COLUMNS)) {
+            filter { eq("profile_id", userId) }
+            order("created_at", Order.DESCENDING)
+            limit(NOTES)
+        }
+        door.readable<Note>(door.rows(answer.data)).map { note ->
+            GuestbookNote(note.id, note.body, note.at, note.author?.let { door.orNothing<Person>(it) }, Bookplate.of(note.author?.let { door.orNothing<Signature>(it) }?.bookplate))
+        }
+    }
+
+    override suspend fun signGuestbook(userId: String, words: String) = door.signedIn {
+        try {
+            client.from("guestbook_entries").insert(buildJsonObject {
+                put("profile_id", userId)
+                put("body", words.trim())
+            })
+        } catch (e: PostgrestRestException) {
+            throw BackendError(e.statusCode, e.code.orEmpty(), "The note wasn't taken", forReader = Guestbook.error(e.error))
+        }
+        Unit
+    }
+
+    override suspend fun removeNote(id: String) = door.signedIn {
+        val gone = client.from("guestbook_entries").delete {
+            filter { eq("id", id) }
+            select(Columns.raw("id"))
+        }
+        if (door.rows(gone.data).isEmpty()) throw BackendError(404, BackendError.GONE, "No such note of yours")
+    }
+
+    override suspend fun reportNote(id: String, reason: ReportReason, details: String?) = door.report("guestbook", id, reason, details)
+
     override suspend fun addFriend(userId: String): Boolean = door.signedIn { me ->
         if (acceptedFrom(userId, me)) return@signedIn false
         try {
@@ -287,6 +327,9 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
 
         /** The iPhone app's. */
         const val QUOTES = 30
+
+        /** The iPhone app's. */
+        const val NOTES = 30L
 
         /** The iPhone app's: a reader logs often, and each friend's last place has to be among them. */
         const val LOGS = 300L

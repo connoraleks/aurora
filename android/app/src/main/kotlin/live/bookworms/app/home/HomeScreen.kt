@@ -258,7 +258,7 @@ private fun Books(
     val narrow = inner.widthIn(max = 640.dp)
 
     val cheers: (@Composable (Modifier) -> Unit)? = if (news.cheers.isEmpty()) null else ({ CheersForYou(news.cheers, friends.cheers, clear, it) })
-    val readers = @Composable { room: PaddingValues -> ReadingNowRow(news.reading, now, friends.doors, room) }
+    val readers = @Composable { room: PaddingValues -> ReadingNowRow(news.reading, news.friends, now, friends.doors, room) }
 
     if (!twoColumns || order.here != Here || order.hidden.any { it in Here && it != HomeCard.Friends }) {
         val cards = order.here.filter {

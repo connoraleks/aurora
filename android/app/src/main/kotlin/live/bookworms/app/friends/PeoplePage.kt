@@ -172,7 +172,7 @@ private fun FriendLines(friends: List<Person>, everybody: FriendLists.Moment, no
 /** A friend, what they read or read last, and that book. */
 @Composable
 private fun FriendLine(person: Person, status: FriendStatus, now: Instant, doors: PeopleDoors) = Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-    HeldFriend(person, status.book?.id, doors, Modifier.weight(1f)) { hold ->
+    HeldFriend(person, status.book?.id, friend = true, doors, Modifier.weight(1f)) { hold ->
         FriendWho(person, Friends.line(status, now) ?: "@${person.username}", status.reading != null, { doors.person(person.username) }, hold, Modifier.fillMaxWidth())
     }
     status.book?.let { book ->
