@@ -66,7 +66,10 @@ class FriendLists(
     private val reading: List<ReadingNow>,
     private val logs: List<FriendLog>,
     private val around: Map<String, String>,
+    private val standings: Map<String, Standing>,
 ) {
+    fun standing(personId: String): Standing = standings[personId] ?: Standing.None
+
     /** Your friends and what they're up to at that moment: a book that nobody turned a page of for a while isn't being read. */
     class Moment(val friends: List<Person>, val statuses: Map<String, FriendStatus>)
 
@@ -284,6 +287,8 @@ class FriendStore(
         )
     }
 
+    private fun Known.everybody() = (pairs.friends + pairs.incoming + pairs.outgoing).map { it.person.id } + blocked.map { it.id }
+
     private fun keep(fresh: Known) {
         known = fresh
         draw()
@@ -297,6 +302,7 @@ class FriendStore(
         val blocked = shown.blocked.mapTo(HashSet()) { it.id }
         drawn.value = FriendLists(
             shown.pairs.friends.people(), shown.pairs.incoming.people(), shown.pairs.outgoing.people(), shown.blocked, shown.suggested.filter { it.person.id !in blocked }, reading, shown.logs, shown.around,
+            shown.everybody().associateWith { shown.standing(it) },
         )
     }
 

@@ -12,6 +12,8 @@ object WebLinks {
 
     fun book(id: String): String = "$SITE/books/${part(id)}"
 
+    fun person(username: String): String = "$SITE/people/${part(username)}"
+
     fun openLibraryAuthor(key: String): String = "https://openlibrary.org/authors/$key"
 
     /** Where friends vote. */
