@@ -184,12 +184,12 @@ private fun NameCard(form: Described, wrong: String?, waits: Boolean, busy: Bool
 private fun ChatCard(care: ClubCare, does: (suspend () -> Outcome) -> Unit) {
     val chat by care.chat.collectAsStateWithLifecycle()
     val trouble by care.trouble.collectAsStateWithLifecycle()
-    val on = chat
-    if (on != null) SettingsCard("Chat", {
+    val failed = trouble
+    if (chat == null && failed != null) TitledCard("Chat") { NotLoaded(failed, "the club's chat switch") { care.load() } } else SettingsCard("Chat", {
         SettingSwitch(
-            "Club chat", "One chat for everyone in the club. A message about a book stays covered until each member gets there. Switched off, nobody can read or write in it, and what was said comes back when you switch it on.", on, null,
+            "Club chat", "One chat for everyone in the club. A message about a book stays covered until each member gets there. Switched off, nobody can read or write in it, and what was said comes back when you switch it on.", chat, null,
         ) { does { care.setChat(it) } }
-    }) else trouble?.let { TitledCard("Chat") { NotLoaded(it, "the club's chat switch") { care.load() } } }
+    })
 }
 
 @Composable
