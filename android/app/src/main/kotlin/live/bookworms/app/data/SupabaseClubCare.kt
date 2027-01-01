@@ -212,6 +212,7 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
         val ClubSwitch.column: String
             get() = when (this) {
                 ClubSwitch.Chat -> "chat_on"
+                ClubSwitch.Sharing -> "members_share"
                 ClubSwitch.Superlatives -> "superlatives"
             }
 

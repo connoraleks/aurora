@@ -230,6 +230,9 @@ private fun Modifier.startingHere(here: Boolean): Modifier {
 
 private const val CHAT = "One chat for everyone in the club. A message about a book stays covered until each member gets there. Switched off, nobody can read or write in it, and what was said comes back when you switch it on."
 
+/** What sharing it means, and who may. */
+private const val SHARING = "The owner and admins can share what the club is voting on, or what's up next, with a picture and a link. Anyone with the link can join. Switched on, every member can share it too. Switched off, links that members shared stop working."
+
 private fun superlatives(members: Int) = "A few friendly titles for the club's last ${Superlatives.DAYS} days, on the club's page for members: ${Superlative.entries.joinToString { it.title }}. Only firsts are named, two members can share a title, and there is never one for reading or talking least. Reading titles only count members who share their reading with the club." +
     if (members < Superlatives.MEMBERS_NEEDED) " ${Superlatives.SMALL}" else ""
 
@@ -239,9 +242,10 @@ private fun Switches(care: ClubCare, members: Int, atSwitches: Boolean, does: (s
     val switched by care.switched.collectAsStateWithLifecycle()
     val trouble by care.trouble.collectAsStateWithLifecycle()
     val failed = trouble
-    if (switched.isEmpty() && failed != null) return TitledCard("Chat and superlatives") { NotLoaded(failed, "the club's switches") { care.load() } }
+    if (switched.isEmpty() && failed != null) return TitledCard("Chat, sharing and superlatives") { NotLoaded(failed, "the club's switches") { care.load() } }
     val switch = @Composable { which: ClubSwitch, title: String, label: String, note: String -> SettingsCard(title, { SettingSwitch(label, note, switched[which], null) { does { care.switch(which, it) } } }) }
     switch(ClubSwitch.Chat, "Chat", "Club chat", CHAT)
+    switch(ClubSwitch.Sharing, "Sharing", "Let every member share", SHARING)
     Box(Modifier.startingHere(atSwitches)) { switch(ClubSwitch.Superlatives, "Superlatives", "Hand out superlatives", superlatives(members)) }
 }
 

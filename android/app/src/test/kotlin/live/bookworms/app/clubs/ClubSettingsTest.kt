@@ -256,6 +256,22 @@ class ClubSettingsTest : OnClubs() {
         appears("Only the owner and admins can switch superlatives on or off.")
     }
 
+    // Who may share what it votes on
+
+    @Test fun `every member may share once that's switched on`() {
+        show()
+        val shares = page.onNode(isToggleable() and hasText("Let every member share"))
+        assertTrue(has(says("The owner and admins can share what the club is voting on, or what's up next, with a picture and a link. Anyone with the link can join. Switched on, every member can share it too. Switched off, links that members shared stop working.")))
+        shares.assertIsOff().performSemanticsAction(SemanticsActions.OnClick)
+        until { service.membersShare == setOf("tide") }
+        shares.assertIsOn()
+        service.before = { if (it.startsWith("setClubSwitch")) throw notYours }
+        shares.performSemanticsAction(SemanticsActions.OnClick)
+        appears("Couldn't save.")
+        assertTrue(has(says("Only the owner and admins can change this.")))
+        shares.assertIsOn()
+    }
+
     @Test fun `a club of two hears when they start`() {
         service.clubPages += "tide" to service.clubPages.getValue("tide").let { it.copy(members = it.members.take(2)) }
         show()

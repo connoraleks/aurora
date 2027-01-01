@@ -132,13 +132,14 @@ class SupabaseClubCareTest {
 
     @Test fun `its switches, each in its own column`() = runBlocking {
         val backend = signedIn()
-        service.answer("/rest/v1/clubs", """[{"chat_on":true,"superlatives":false}]""")
-        assertEquals(setOf(ClubSwitch.Chat), backend.clubSwitches("c1"))
-        assertEquals("chat_on,superlatives", one("GET /rest/v1/clubs").columns())
+        service.answer("/rest/v1/clubs", """[{"chat_on":true,"members_share":true,"superlatives":false}]""")
+        assertEquals(setOf(ClubSwitch.Chat, ClubSwitch.Sharing), backend.clubSwitches("c1"))
+        assertEquals("chat_on,members_share,superlatives", one("GET /rest/v1/clubs").columns())
         service.answer("PATCH /rest/v1/clubs", """[{"id":"c1"}]""")
         backend.setClubSwitch("c1", ClubSwitch.Chat, false)
+        backend.setClubSwitch("c1", ClubSwitch.Sharing, true)
         backend.setClubSwitch("c1", ClubSwitch.Superlatives, true)
-        assertEquals(listOf("""{"chat_on":false}""", """{"superlatives":true}""").map(::json), service.asked("PATCH /rest/v1/clubs").map { json(it.body) })
+        assertEquals(listOf("""{"chat_on":false}""", """{"members_share":true}""", """{"superlatives":true}""").map(::json), service.asked("PATCH /rest/v1/clubs").map { json(it.body) })
         service.answer("PATCH /rest/v1/clubs", "[]")
         assertEquals(ClubCareBackend.NOT_YOURS, failure { backend.setClubSwitch("c1", ClubSwitch.Chat, true) }.code)
         service.answer("GET /rest/v1/clubs", "[]")
