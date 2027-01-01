@@ -39,10 +39,10 @@ class LinksInTest {
 
     @Test fun `the phone gives the app the pages it has, and nothing else`() {
         fun opens(address: String) = app.packageManager.resolveActivity(tapped(address), 0)?.activityInfo?.name == MainActivity::class.java.name
-        val pages = listOf("books/$BOOK", "books/$BOOK?from=mail#replies", "people/ana_reads", "join/ABCDE23456", "audible", "goal", "clubs/$BOOK/goal", "clubs/$BOOK/goal?year=2027").map { "https://bookworms.live/$it" }
+        val pages = listOf("books/$BOOK", "books/$BOOK?from=mail#replies", "people/ana_reads", "join/ABCDE23456", "shelves/$BOOK", "shelves/$BOOK#replies", "audible", "goal", "clubs/$BOOK/goal", "clubs/$BOOK/goal?year=2027").map { "https://bookworms.live/$it" }
         assertEquals(pages, pages.filter(::opens))
         val others = listOf(
-            "https://bookworms.live/", "https://bookworms.live/home", "https://bookworms.live/clubs/$BOOK", "https://bookworms.live/clubs/$BOOK/goal/more", "https://bookworms.live/goals", "https://bookworms.live/audible/more", "https://bookworms.live/bookshelf",
+            "https://bookworms.live/", "https://bookworms.live/home", "https://bookworms.live/clubs/$BOOK", "https://bookworms.live/clubs/$BOOK/goal/more", "https://bookworms.live/goals", "https://bookworms.live/audible/more", "https://bookworms.live/bookshelf", "https://bookworms.live/shelves",
             "http://bookworms.live/books/$BOOK", "https://www.bookworms.live/books/$BOOK", "https://bookworms.live.example/books/$BOOK",
         )
         assertEquals(emptyList<String>(), others.filter(::opens))
@@ -76,6 +76,16 @@ class LinksInTest {
             scenario.recreate()
             page.waitForIdle()
             assertEquals("it doesn't come back", Screen.Clubs, app.usage.screen)
+        }
+    }
+
+    @Test fun `a link to a shelf opens it on Home`() {
+        ActivityScenario.launch<MainActivity>(toTheApp("https://bookworms.live/shelves/$BOOK#replies")).use { scenario ->
+            waitFor { app.usage.screen == Screen.SignIn }
+            runBlocking { app.backend.signIn("sam@example.com", "a long password") }
+            waitFor { app.usage.screen == Screen.Shelf }
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            waitFor { app.usage.screen == Screen.Home }
         }
     }
 

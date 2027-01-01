@@ -65,7 +65,7 @@ class PersonPageTest : OnPeople() {
     private fun model(username: String) = models.getOrPut(username) { PersonModel(service, store, copies, ME, username, { ZoneOffset.UTC }) { time } }
     private val ways = PersonDoors(
         book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = { opened += "numbers $it" }, finished = { reader, scope -> opened += "finished ${reader?.id} $scope" },
-        author = { opened += "author $it" }, trophies = { opened += "trophies ${it?.id}" }, person = { opened += "person $it" }, club = { opened += "club $it" },
+        author = { opened += "author $it" }, trophies = { opened += "trophies ${it?.id}" }, person = { opened += "person $it" }, club = { opened += "club $it" }, shelf = { opened += "shelf $it" },
     )
     private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, photos, quotes, studio, ways, true, { null }, { left++ }, duel = { opened += "duel ${it.id}" }) { opened += "back" } }
     private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer()) }
@@ -491,9 +491,12 @@ class PersonPageTest : OnPeople() {
         goes("Comics: 1 book")
         turn.emulateSavedInstanceStateRestore()
         appears("The best of them.")
+        to("Shelf").performClick()
+        pick("Open this shelf's page")
+        assertEquals(listOf("shelf f"), opened)
         page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
         goes("The best of them.")
-        assertEquals(emptyList<String>(), opened)
+        assertEquals(listOf("shelf f"), opened)
     }
 
     @Test fun `how it's grouped is theirs to choose, how it shows is yours`() {

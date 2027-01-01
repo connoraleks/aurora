@@ -112,7 +112,7 @@ class OwnShelvesScreenTest {
         there(choice("Cozy (2)"))
         for ((name, on) in listOf("All books (4)" to true, "Cozy (2)" to false, "Loaned (1)" to false, "Someday (0)" to false)) page.onNode(choice(name)).assert(if (on) isSelected() else isNotSelected())
         for (what in listOf("New shelf", "Reorder shelves")) page.onNode(choice(what)).assertExists()
-        for (what in listOf("Who can see it…", "Rename this shelf", "Delete this shelf")) page.onNode(choice(what)).assertDoesNotExist()
+        for (what in listOf("Share this shelf", "Rename this shelf", "Delete this shelf")) page.onNode(choice(what)).assertDoesNotExist()
         page.everyTargetIsBigEnough()
         choose("Cozy (2)")
         there(shelf("Cozy, 2 books"))
@@ -234,9 +234,13 @@ class OwnShelvesScreenTest {
         page.onNodeWithText("For rainy days").assertDoesNotExist()
     }
 
+    /** On the shelf's own page. */
     private fun audience() {
         menu()
-        choose("Who can see it…")
+        choose("Share this shelf")
+        val who = hasContentDescription("Who can see it", substring = true) and hasClickAction()
+        there(who)
+        page.onNode(who).performClick()
         there(hasText("Who can see “Cozy”?"))
     }
     private fun answer(words: String) = page.onNode(isSelectable() and hasText(words))
@@ -253,11 +257,22 @@ class OwnShelvesScreenTest {
         there(isSelectable() and isSelected() and hasText("Only me"))
         named("Close").performClick()
         gone(hasText("Who can see “Cozy”?"))
+        there(hasContentDescription("Who can see it: Only me. Choose another"))
         // Its name's sheet doesn't promise it to your friends then.
-        menu()
-        choose("Rename this shelf")
+        named("Rename this shelf").performClick()
         there(hasText("Nobody else can open it, and it can't be shared."))
         page.onAllNodes(hasText("Friends who can see your library see your shelves too.")).assertCountEquals(0)
+    }
+
+    @Test fun `a shelf's own page is under its books, and Back leads to them`() {
+        start()
+        open("Cozy (2)", "Cozy, 2 books")
+        menu()
+        choose("Share this shelf")
+        there(hasText("Your shelf · 2 books"))
+        named("Back").performClick()
+        there(shelf("Cozy, 2 books"))
+        gone(hasText("Your shelf · 2 books"))
     }
 
     @Test fun `it follows who sees your library, and one that anyone can open says so`() {

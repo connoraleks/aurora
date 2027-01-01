@@ -64,6 +64,7 @@ import live.bookworms.app.design.seen
 import live.bookworms.app.design.tone
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.shelves.SharedShelfRow
 import live.bookworms.rules.Activity
 import live.bookworms.rules.Cheers
 import live.bookworms.rules.Days
@@ -111,7 +112,7 @@ private fun Rows(entries: List<FeedEntry>, moves: ReviewMoves, lit: String?) = C
             is FeedEntry.Trophy -> Earned(entry.earned, moves)
             is FeedEntry.Quotes -> Entry({ Cover(entry.book, moves) }, entry.at) { Headline(entry.person.displayName, entry.person, entry.book, sentence("${Activity.quoteVerb(entry.count)} ", entry.book.title), moves.doors) }
             is FeedEntry.Cheered -> CheeredYou(entry.group, moves)
-            is FeedEntry.Shelf -> {}
+            is FeedEntry.Shelf -> SharedShelfRow(entry.shelf, moves)
         }
     } }
     if (entries.size > FEED_SHOWN) {
@@ -142,7 +143,7 @@ private fun Stamp(key: String, tone: StampTone, open: () -> Unit) = Box(Modifier
 
 /** A line of the feed: a [picture] of what it's about, what happened, and when. [under] has the rest of the width. */
 @Composable
-private fun Entry(picture: (@Composable () -> Unit)?, at: String, under: (@Composable () -> Unit)? = null, headline: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+internal fun Entry(picture: (@Composable () -> Unit)?, at: String, under: (@Composable () -> Unit)? = null, headline: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     picture?.invoke()
     val time = @Composable { Text(Days.shortDay(Days.dayKey(at, ZoneId.systemDefault().id)), color = Theme.colors.inkMuted, style = Theme.footnote) }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -164,13 +165,13 @@ private fun Entry(picture: (@Composable () -> Unit)?, at: String, under: (@Compo
 @Composable
 internal fun Headline(name: String, person: Person, book: FriendBook, words: AnnotatedString, doors: PeopleDoors) = Headline(name, person, words, doors, "Open the book") { doors.book(book.id) }
 
-/** The same about anything else, which [open] leads to. */
+/** The same about anything else, which [open] leads to. Without it what's under the line does. */
 @Composable
-private fun Headline(name: String, person: Person, words: AnnotatedString, doors: PeopleDoors, label: String, open: () -> Unit) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+internal fun Headline(name: String, person: Person, words: AnnotatedString, doors: PeopleDoors, label: String = "", open: (() -> Unit)? = null) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Box(Modifier.reaching().clip(Soft).clickable(onClickLabel = "Open their page", role = Role.Button) { doors.person(person.username) }.widthIn(min = 48.dp).heightIn(min = 48.dp), contentAlignment = Alignment.BottomStart) {
         Text(name, Modifier.seen(), color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
     }
-    Told(words, label, open)
+    if (open == null) Text(words, color = Theme.colors.inkMuted, style = Theme.callout) else Told(words, label, open)
 }
 
 private val Soft = RoundedCornerShape(8.dp)
@@ -237,8 +238,10 @@ private fun CheeredYou(group: Cheers.Group, moves: ReviewMoves) = Entry(
         }
         val (copy, book) = group.latest.copy to group.latest.book
         val trophy = group.latest.trophy
+        val shelf = group.latest.shelf
         when {
             trophy != null -> Told(words, "Open your trophy") { moves.doors.trophy(null, trophy.key) }
+            shelf != null -> Told(words, "Open your shelf") { moves.doors.shelf(shelf.id, false) }
             copy != null && book != null -> Told(words, "Open your review") { moves.doors.review(copy.id, false) }
             book != null -> Told(words, "Open the book") { moves.doors.book(book.id) }
             group.people.size == 1 -> Told(words, "Open their page") { moves.doors.person(group.people.single().username) }

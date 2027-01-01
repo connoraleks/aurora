@@ -43,7 +43,7 @@ import org.junit.Test
 class PageQuotesTest : OnPeople() {
     private val studio by lazy { PictureStudio(service, PictureFiles(page.activity), copies, ME) }
     private val photos by lazy { AuthorPhotos(service) }
-    private val ways = PersonDoors(book = { opened += "book $it" }, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, trophies = {}, person = {}, club = { opened += "club $it" })
+    private val ways = PersonDoors(book = { opened += "book $it" }, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, trophies = {}, person = {}, club = { opened += "club $it" }, shelf = {})
     private val models = mutableMapOf<String, PersonModel>()
 
     private val salt = SpaceBook("salt", "The Salt Road", listOf("Ines Duarte"))

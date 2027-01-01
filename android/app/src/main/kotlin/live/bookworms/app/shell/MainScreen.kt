@@ -256,6 +256,8 @@ import live.bookworms.app.settings.SettingsPage
 import live.bookworms.app.share.MonthWrapModel
 import live.bookworms.app.share.PictureFiles
 import live.bookworms.app.share.PictureStudio
+import live.bookworms.app.shelves.ShelfPage
+import live.bookworms.app.shelves.ShelfPageModel
 import live.bookworms.app.social.SocialPage
 import live.bookworms.app.stats.HistoryModel
 import live.bookworms.app.stats.HistoryPage
@@ -354,11 +356,11 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             library.openLending()
             places.tagged()
         }, library = places::tagged),
-        shelf = { _, _ -> },
+        shelf = { id, atReplies -> places.open(ShelfKey(id, atReplies)) },
     ) }
     fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
         book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
-        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) },
+        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) }, shelf = { places.open(ShelfKey(it)) },
     )
     // What was searched for and picked there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
@@ -472,6 +474,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val filler = viewModel(account, "add books") { SearchModel(backend, copies, account.userId) }
     val clubFinder = viewModel(account, "choose a club's book") { SearchModel(backend, copies, account.userId) }
     val voteFinder = viewModel(account, "nominate a book") { SearchModel(backend, copies, account.userId) }
+    val shelfFinder = viewModel(account, "a shelf's book") { SearchModel(backend, copies, account.userId) }
     val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
     val life = LocalLifecycleOwner.current
@@ -537,7 +540,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             fill = { id, say, close -> FillShelf(id, shelf, mine, adding, filler, say, close) },
                             discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
                             stack = { ref, among -> places.open(stackOf(ref, among)) },
-                            drops = drops, palettes = palettes, isSeenBy = seenBy,
+                            drops = drops, palettes = palettes, page = { places.open(ShelfKey(it)) },
                         ) { places.open(BookKey(it)) }
                     }
                     Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, ClubsHere(clubs, shelf, clubDoors), league, { places.open(LeagueKey()) }, between, buddies, loans, adding, places.toTop, instant, places.cheering, places::cheered)
@@ -645,6 +648,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         ClubReportsPage(viewModel { ClubReports(backend, club, opened.clubId, actions.notes) }, clubDoors) { places.back() }
                     }
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
+                    is ShelfKey -> ShelfPage(
+                        viewModel(account, key = "shelf ${opened.id}") { ShelfPageModel(backend, activity, friends, mine, shelf.books, merge(shelf.savedChanges, shelf.savedPrivates, mine.savedChanges), { shelf.refresh() }, actions.notes, opened.id) },
+                        activity, mine, seenBy, remember(account) { Pickers(shelf, shelfFinder, adding, backend) }, covers, people, opened.atReplies, instant,
+                    ) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username, clock = instant) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
                 }

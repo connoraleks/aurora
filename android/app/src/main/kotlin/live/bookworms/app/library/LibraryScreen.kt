@@ -59,7 +59,6 @@ import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.SpinePalette
 import live.bookworms.rules.StackRef
-import live.bookworms.rules.WhoSees
 
 /**
  * Your books on their shelves, or [discover]: books for you, under the same head. A tap on one
@@ -68,12 +67,12 @@ import live.bookworms.rules.WhoSees
  * goes up with each tap on the open tab, which brings the page back to its top.
  *
  * [model] knows how your books came, [library] how they stand, and [mine] the shelves you made. [adding] brings in the ones your series still miss,
- * [drops] does what letting a carried book go does, and [fill] shows "Add books" for one of your own shelves. A tap on a [stack] opens that, among your books or your comics alone when only those show. The [palettes] are the colors of your covers. Your library [isSeenBy] these people, once that's known.
+ * [drops] does what letting a carried book go does, and [fill] shows "Add books" for one of your own shelves. A tap on a [stack] opens that, among your books or your comics alone when only those show. The [palettes] are the colors of your covers. One of your own shelves has a [page] of its own, where it's shared.
  */
 @Composable
 fun LibraryScreen(
     model: ShelfModel, library: LibraryModel, mine: MyShelves, looks: ShelfLooks, adding: Adding, discovering: Boolean, turn: (discovering: Boolean) -> Unit, find: (words: String) -> Unit, import: () -> Unit, checks: Int = 0, toTop: Int = 0,
-    fill: @Composable (shelfId: String, say: (String) -> Unit, close: () -> Unit) -> Unit, discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, stack: (StackRef, among: BookKind?) -> Unit, drops: Drops? = null, palettes: Map<String, SpinePalette> = emptyMap(), isSeenBy: WhoSees? = null, open: (bookId: String) -> Unit,
+    fill: @Composable (shelfId: String, say: (String) -> Unit, close: () -> Unit) -> Unit, discover: @Composable (scroll: LazyListState, head: @Composable () -> Unit) -> Unit, stack: (StackRef, among: BookKind?) -> Unit, drops: Drops? = null, palettes: Map<String, SpinePalette> = emptyMap(), page: (shelfId: String) -> Unit = {}, open: (bookId: String) -> Unit,
 ) {
     // Each half keeps its place while the other one shows.
     val grid = rememberLazyGridState()
@@ -162,7 +161,7 @@ fun LibraryScreen(
                         }
                     }
                     state is ShelfState.Books && now != null -> {
-                        line("tools") { Tools(now, words, library, { options = true }, { task = it }) { if (now.sections.isEmpty()) find(now.query) } }
+                        line("tools") { Tools(now, words, library, { options = true }, page, { task = it }) { if (now.sections.isEmpty()) find(now.query) } }
                         state.old?.let { old -> line("old") { OutOfDate(old, Modifier.padding(top = 6.dp)) } }
                         line("note") { Narrowing(now, library) }
                         now.shelf?.let { shelf -> line("about") { Box(Modifier.padding(top = 10.dp, bottom = 10.dp)) { shelf.description?.let { Hint(it) } } } }
@@ -191,7 +190,7 @@ fun LibraryScreen(
     // It may have been put away somewhere else, which is known once your account has answered.
     upClose?.let { if (keepsakes != null) KeepsakeCard(it, look, keepsakes, away = earned != null && it !in look.keepsakes) { upClose = null } }
     if (building) BookcaseLook(looks, mine.notes) { building = false }
-    if (now != null) ShelfTasks(task, now, library, mine, isSeenBy) { task = null }
+    if (now != null) ShelfTasks(task, now, library, mine) { task = null }
     placing?.let { (key, id) ->
         val section = now?.sections?.find { it.key == key && now.arranges(it) }
         val row = section?.books?.find { it.row.id == id }?.row

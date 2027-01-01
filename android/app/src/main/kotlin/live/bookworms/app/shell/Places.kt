@@ -211,6 +211,11 @@ data class TheirStackKey(val username: String, val stackId: String? = null, val 
 @SerialName("review")
 data class ReviewKey(val copyId: String, val shown: Boolean = false) : OpenedPage
 
+/** A shelf with a page of its own, yours or somebody's. */
+@Serializable
+@SerialName("shelf")
+data class ShelfKey(val id: String, /** It opens there. */ val atReplies: Boolean = false) : OpenedPage
+
 /** A club you're in. */
 @Serializable
 @SerialName("club")
@@ -334,6 +339,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is PeopleKey -> Screen.People
         is PersonKey -> Screen.Profile
         is ReviewKey -> Screen.Review
+        is ShelfKey -> Screen.Shelf
         is ClubKey -> Screen.Club
         is ClubPeopleKey -> Screen.ClubMembers
         is ClubSettingsKey -> Screen.ClubSettings
@@ -458,7 +464,7 @@ class Places {
                 WebLink.Audible -> AudibleKey
                 is WebLink.ClubGoal -> ClubGoalKey(link.clubId, link.year)
                 WebLink.Goals -> ClubGoalsKey
-                is WebLink.Shelf -> return
+                is WebLink.Shelf -> ShelfKey(link.id, link.replies)
                 is WebLink.Join -> {
                     join(link.code)
                     return
