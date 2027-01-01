@@ -377,6 +377,35 @@ class PlacesTest {
         assertNull(places.joining)
     }
 
+    @Test fun `an invite is back only from its book, not after you went elsewhere`() {
+        val ways = mapOf<String, Places.() -> Unit>(
+            "a link to a goal" to { follow(WebLink.ClubGoal("tide", 2027)) },
+            "your friends" to { cheers() },
+            "your clubs" to { clubs() },
+            "a second tap on the tab" to { select(Social) },
+            "the book gone while you were on Home" to { select(Home); leave("b1") },
+        )
+        for ((way, go) in ways) {
+            val places = Places()
+            places.follow(WebLink.Join("ABCDE23456"))
+            places.peek("ABCDE23456", BookKey("b1"))
+            places.go()
+            assertNull(way, places.joining)
+            places.select(Social)
+            while (places.back()) assertNull("$way, and back", places.joining)
+        }
+        places.follow(WebLink.Join("ABCDE23456"))
+        places.peek("ABCDE23456", BookKey("b1"))
+        places.select(Home)
+        places.open(BookKey("b2"))
+        places.back()
+        assertNull(places.joining)
+        places.select(Social)
+        assertNull("its book is still open", places.joining)
+        places.leave("b1")
+        assertEquals("the book you were on went from under you", "ABCDE23456", places.joining)
+    }
+
     @Test fun `a club's goal opens over your clubs`() {
         places.open(BookKey("b1"))
         places.follow(WebLink.ClubGoal("tide", 2027))

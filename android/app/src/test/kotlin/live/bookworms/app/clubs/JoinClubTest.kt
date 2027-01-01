@@ -195,6 +195,17 @@ class JoinClubTest : OnClubs() {
         until { opened == listOf("club owls") }
     }
 
+    @Test fun `while it joins, its books wait`() {
+        val gate = CompletableDeferred<Unit>()
+        shows(ClubStage.Voting)
+        service.before = { if (it.startsWith("redeemInvite")) gate.await() }
+        button("Join and vote").performSemanticsAction(SemanticsActions.OnClick)
+        page.waitForIdle()
+        button("The Salt Road").assertIsNotEnabled()
+        gate.complete(Unit)
+        until { opened == listOf("club owls at its vote") }
+    }
+
     @Test fun `a lost answer lands in the club all the same`() {
         service.after = { if (it == "redeemInvite") throw BackendError(504, "timeout", "") }
         start = OWLS

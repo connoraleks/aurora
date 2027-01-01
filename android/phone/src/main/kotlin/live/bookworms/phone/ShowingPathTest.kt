@@ -26,6 +26,7 @@ class ShowingPathTest : PhoneTest() {
         val club = asks("POST", "rest/v1/rpc/create_club", JSONObject(mapOf("p_name" to CLUB)), owner).trim().trim('"')
         val ids = listOf(BOOK, FIRST, SECOND).map { copy(owner, it).getString("book_id") }
         asks("POST", "rest/v1/club_books", JSONObject(mapOf("club_id" to club, "book_id" to ids[0], "status" to "current")), owner)
+        asks("POST", "rest/v1/club_wishlists", JSONObject(mapOf("club_id" to club)), owner)
         asks("POST", "rest/v1/rpc/start_round", JSONObject(mapOf("p_club" to club, "p_title" to ROUND, "p_per_member" to 2, "p_books" to JSONArray(ids.drop(1)))), owner)
         val round = all("book_rounds?select=id&club_id=eq.$club", owner).single().getString("id")
         asks("POST", "rest/v1/rpc/advance_round", JSONObject(mapOf("p_round" to round, "p_from" to "nominating")), owner)
@@ -47,9 +48,9 @@ class ShowingPathTest : PhoneTest() {
         phone.reaches(By.text("$ROUND is open now. Join to rank these."))
         phone.reaches(By.text(SECOND))
         assertFalse("It says who runs the club", phone.afresh().hasObject(By.textContains(OWNER)))
-        phone.tap(FIRST, Direction.UP)
+        phone.tap(phone.button(FIRST), Direction.UP)
         // Its page, which has nothing of the invite over it.
-        phone.reaches(By.text(AUTHOR))
+        phone.reaches(By.desc(AUTHOR))
         phone.doesNotSee(By.text("Join a club"))
         phone.tap(By.desc("Back"), Direction.UP)
         phone.tap("Join and vote")

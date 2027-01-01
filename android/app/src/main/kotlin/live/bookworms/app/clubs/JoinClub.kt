@@ -172,7 +172,8 @@ internal fun JoinClubSheet(backend: ClubsBackend, store: ClubStore, notes: Notes
             is Invite.Good -> {
                 val showing = invite.club.showing
                 Opens(invite)
-                if (showing != null) ShownBooks(invite.club.name, showing) { book(invite.code, it) }
+                // A book opened now would take the sheet away before it can lead you into the club.
+                if (showing != null) ShownBooks(invite.club.name, showing, enabled = !saving.busy) { book(invite.code, it) }
                 FormPart(wrong = (saving.answer as? Outcome.Failed)?.words) {
                     if (invite.yours) {
                         PillButton(showing?.open ?: "Open club", { opens = invite.club.clubId }, Modifier.fillMaxWidth())
