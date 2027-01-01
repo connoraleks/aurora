@@ -172,6 +172,6 @@ class WishlistsModel(
     }
 }
 
-/** What at least two of the people who are [here] want, most of them first. */
-internal fun List<Wish>.sharedBy(here: Set<String>): List<Wish> =
-    map { wish -> if (wish.wantedBy.all { it in here }) wish else wish.copy(wantedBy = wish.wantedBy.filter { it in here }) }.filter { it.wantedBy.size >= 2 }.sortedByDescending { it.wantedBy.size }
+/** What at least [least] of the people who are [here] want, most of them first. */
+internal fun List<Wish>.sharedBy(here: Set<String>, least: Int = 2): List<Wish> =
+    map { wish -> if (wish.wantedBy.all { it in here }) wish else wish.copy(wantedBy = wish.wantedBy.filter { it in here }) }.filter { it.wantedBy.size >= least }.sortedByDescending { it.wantedBy.size }
