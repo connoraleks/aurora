@@ -65,7 +65,7 @@ data class KnownLeague(
  * Whoever you block is off all of it from that moment on, and who's no longer your friend off the board.
  */
 class LeagueStore(
-    private val backend: LeagueBackend, friends: FriendStore, private val me: String, private val notes: Notes, private val zone: () -> ZoneId = ZoneId::systemDefault, private val now: () -> Instant = Instant::now,
+    private val backend: LeagueBackend, friends: FriendStore, private val me: String, val notes: Notes, private val zone: () -> ZoneId = ZoneId::systemDefault, private val now: () -> Instant = Instant::now,
 ) : ViewModel() {
     private val said = MutableStateFlow(KnownLeague())
 

@@ -11,7 +11,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.lifecycleScope
-import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import live.bookworms.app.clubs.YourQuestsModel
@@ -31,7 +30,6 @@ import org.robolectric.annotation.Config
 
 /** The league's page: this week, last week, your duels and your clubs' quests. */
 class LeaguePageTest : OnPeople() {
-    private val league by lazy { LeagueStore(service, store, ME, notes, { ZoneOffset.UTC }) { time } }
     private val quests by lazy { YourQuestsModel(service, yourClubs) }
     private val leagueDoors = LeagueDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, club = { opened += "club $it" }, challenge = { opened += "challenge" })
     private val broken = BackendError(500, "XX000", "no")

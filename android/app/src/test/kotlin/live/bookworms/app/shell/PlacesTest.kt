@@ -53,7 +53,9 @@ class PlacesTest {
             assertEquals(to, Social to part, places.tab to places.social)
             assertEquals(first(Social), places.stack(Social).toList())
         }
-        assertNull(places.newsDoor("league") {})
+        places.newsDoor("league") {}!!.invoke()
+        assertEquals(LeagueKey(), places.stack(Social).last())
+        assertNull(places.newsDoor("moon") {})
     }
 
     @Test fun `tapping the open tab goes to its first page`() {

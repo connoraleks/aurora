@@ -58,6 +58,7 @@ import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.discover.Tastes
 import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.LeagueStore
 import live.bookworms.app.friends.NOON
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.stamps
@@ -139,7 +140,7 @@ class HomeScreenTest {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }), {}) { NOON }, ClubsHere(clubs, shelf, ClubDoors({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) { Outcome.Saved }), CardClubs(service, ME), almost, trophies::add, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }), {}, LeagueStore(service, friends, ME, notes) { NOON }, {}) { NOON }, ClubsHere(clubs, shelf, ClubDoors({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) { Outcome.Saved }), CardClubs(service, ME), almost, trophies::add, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }
@@ -978,7 +979,7 @@ class HomeScreenTest {
     }
 
     @Test @Config(qualifiers = "w600dp-h960dp-xhdpi")
-    fun `a card the phone doesn't have doesn't change how Home looks`() {
+    fun `the league switched off doesn't change how Home looks`() {
         placed("league", "current", "friends", "week", "also", "clubs", "next", without = listOf("league", "clubs"))
         show()
         ordered()

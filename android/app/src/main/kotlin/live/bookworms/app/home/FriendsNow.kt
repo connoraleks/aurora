@@ -47,6 +47,7 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.Face
 import live.bookworms.app.friends.HeldFriend
+import live.bookworms.app.friends.LeagueStore
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.asReading
 import live.bookworms.rules.Cheers
@@ -56,7 +57,7 @@ import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.Words
 
 /** What Home shows of others, and where it leads: to people, and by [cheers] to all the cheers you got. */
-class HomeFriends(val activity: ActivityStore, val doors: PeopleDoors, val cheers: () -> Unit, val now: () -> Instant = Instant::now)
+class HomeFriends(val activity: ActivityStore, val doors: PeopleDoors, val cheers: () -> Unit, val league: LeagueStore, val board: () -> Unit, val now: () -> Instant = Instant::now)
 
 /** Who has a book open right now (ReadingNowStrip on the iPhone), in a row that runs off the page's [sides]. Who's only in a club with you isn't among your [friends]. */
 @Composable

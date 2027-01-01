@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import live.bookworms.app.clubs.OnClubs
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
@@ -28,7 +29,7 @@ abstract class OnHome : OnClubs() {
         onClubs {
             CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                 HomeScreen(
-                    yourBooks, Me("Sam Reed", "sam"), home, actions, service::chapters, start, {}, {}, {}, {}, HomeFriends(activity, doors, {}) { time }, clubs, CardClubs(service, ME), AlmostThere(service, copies, ME), {}, 0, { LocalDateTime.of(2026, 12, 31, 12, 0) }, next = {},
+                    yourBooks, Me("Sam Reed", "sam"), home, actions, service::chapters, start, {}, {}, {}, {}, HomeFriends(activity, doors, {}, league, { opened += "last week" }) { time }, clubs, CardClubs(service, ME), AlmostThere(service, copies, ME), {}, 0, { LocalDateTime.ofInstant(time, ZoneOffset.UTC) }, next = {},
                 ) { opened += it }
             }
         }

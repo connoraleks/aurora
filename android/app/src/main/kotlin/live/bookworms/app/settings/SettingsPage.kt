@@ -30,10 +30,15 @@ import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.SwitchRow
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.leaving
+import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.finish.FinishStyle
+import live.bookworms.app.friends.LeagueStore
+import live.bookworms.app.friends.Shown
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
+import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.library.words
 import live.bookworms.app.news.NewVersion
 import live.bookworms.app.shell.AudibleKey
 import live.bookworms.app.shell.GenresKey
@@ -56,7 +61,7 @@ class SettingsDoors(val open: (OpenedPage) -> Unit, val signOut: () -> Unit, val
 /** Settings (SettingsView on the iPhone), a card for each of its sections. The app wears [theme]. A [newer] version is out, or null. With [atPrivacy] it opens at who may see what of yours. */
 @Composable
 fun SettingsPage(
-    model: SettingsModel, profile: ProfileModel, picture: PictureChooser, finish: FinishStyle, account: AccountModel, theme: String, today: () -> LocalDate, doors: SettingsDoors, newer: NewVersion?, atPrivacy: Boolean = false, back: () -> Unit,
+    model: SettingsModel, profile: ProfileModel, picture: PictureChooser, finish: FinishStyle, account: AccountModel, theme: String, today: () -> LocalDate, doors: SettingsDoors, league: LeagueStore, newer: NewVersion?, atPrivacy: Boolean = false, back: () -> Unit,
 ) {
     val scroll = rememberScrollState()
     // Where it stands on the page, however far that's scrolled.
@@ -67,6 +72,8 @@ fun SettingsPage(
     val problem by model.problem.collectAsStateWithLifecycle()
     val moment by finish.known.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.load() }
+    Shown { league.load() }
+    val inLeague by league.known.collectAsStateWithLifecycle()
     if (atPrivacy) GoesTo(privacyAt, scroll, settled = moment)
     // With the rest once there's an answer again, if it's still unknown.
     LaunchedEffect(finish, mine) { if (!finish.known.value) finish.load() }
@@ -113,6 +120,7 @@ fun SettingsPage(
                         settings.showReadingNow, wrong(Setting.Reading),
                     ) { model.set(Setting.Reading, it) }
                 },
+                inLeague.joined?.let { { LeagueSwitch(league, it) } },
                 { SettingSwitch("Picked for you each week", WEEKLY_PICKS_HINT, settings.weeklyPicks, wrong(Setting.Picks)) { model.set(Setting.Picks, it) } },
             ) }
         }
@@ -137,6 +145,25 @@ private fun GoesTo(place: Int?, scroll: ScrollState, settled: Boolean) {
         repeat(2) { withFrameNanos {} }
         scroll.scrollTo((place - clear).coerceAtLeast(0))
         if (settled) there = true
+    }
+}
+
+/** Whether you're [in the league][joined], where your friends see some of your week. What you choose shows at once, and goes back when it can't be saved. */
+@Composable
+private fun LeagueSwitch(league: LeagueStore, joined: Boolean) {
+    val saving = rememberSaving("league in Settings")
+    var chosen by rememberSaveable { mutableStateOf(joined) }
+    DisposableEffect(saving) {
+        saving.shown()
+        onDispose { saving.left(league.notes::show) }
+    }
+    SettingSwitch(
+        "Join the weekly friend league", "In the league, friends who have joined see your pages, days read and finishes for the week, and you see theirs. If your reading is set to Only me, they won't see you.",
+        if (saving.busy) chosen else joined, (saving.answer as? Outcome.Failed)?.words,
+    ) {
+        if (saving.busy) return@SettingSwitch
+        chosen = it
+        saving.run { league.join(it) }
     }
 }
 

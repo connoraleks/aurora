@@ -15,7 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import live.bookworms.app.R
 import live.bookworms.app.book.BookPageLayout
 import live.bookworms.app.clubs.ClubsHere
 import live.bookworms.app.clubs.clubsPart
@@ -25,9 +28,11 @@ import live.bookworms.app.design.Segments
 import live.bookworms.app.design.Theme
 import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.LeagueStore
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.ReviewMoves
 import live.bookworms.app.friends.Shown
+import live.bookworms.app.friends.SlimRow
 import live.bookworms.app.friends.WithPeople
 import live.bookworms.app.friends.friendsPart
 import live.bookworms.app.friends.moment
@@ -37,9 +42,9 @@ import live.bookworms.app.shell.TabTitle
 /** The three parts of Social. */
 enum class SocialPart { Friends, Clubs, Messages }
 
-/** Your friends, your clubs and your messages behind one switch (SocialView on the iPhone). [covers]: swear words are covered. [cheers]: you came for the newest cheer you got, and once it's found, [cheered]. */
+/** Your friends, your clubs and your messages behind one switch (SocialView on the iPhone). [covers]: swear words are covered. [cheers]: you came for the newest cheer you got, and once it's found, [cheered]. The [league]'s page is a [board] away. */
 @Composable
-fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityStore, friends: FriendStore, doors: PeopleDoors, covers: Boolean, clubs: ClubsHere, toTop: Int = 0, now: () -> Instant = Instant::now, cheers: Boolean = false, cheered: () -> Unit = {}) {
+fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityStore, friends: FriendStore, doors: PeopleDoors, covers: Boolean, clubs: ClubsHere, league: LeagueStore, board: () -> Unit, toTop: Int = 0, now: () -> Instant = Instant::now, cheers: Boolean = false, cheered: () -> Unit = {}) {
     val list = rememberLazyListState()
     val seen = remember { toTop }
     LaunchedEffect(toTop) { if (toTop != seen) list.animateScrollToItem(0) }
@@ -50,11 +55,19 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
     val feed by activity.feed.collectAsStateWithLifecycle()
     val answers = remember(activity, doors, covers) { ReviewMoves(activity.userId, covers, doors, activity::cheer) }
     val clubsNow = clubs.now(at)
-    val again: suspend () -> Unit = { activity.load(force = true) }
+    val standing by league.known.collectAsStateWithLifecycle()
+    val line = standing.line(activity.userId)
+    val again: suspend () -> Unit = {
+        coroutineScope {
+            launch { league.load(force = true) }
+            activity.load(force = true)
+        }
+    }
     var lit by remember { mutableStateOf<String?>(null) }
     if (part == SocialPart.Clubs) Shown { clubs.load() }
     if (part == SocialPart.Friends) {
         Shown { activity.load() }
+        Shown { league.load() }
         LaunchedEffect(cheers) {
             if (!cheers) return@LaunchedEffect
             try {
@@ -87,7 +100,7 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
             }
             val beside = BookPageLayout.of(width + 40.dp, large)
             when (part) {
-                SocialPart.Friends -> friendsPart(lists, trouble, feed, beside, at, moves, answers, again, lit)
+                SocialPart.Friends -> friendsPart(lists, trouble, feed, beside, at, moves, answers, again, lit, line?.let { { room -> SlimRow(R.drawable.trophy, it.title, it.detail, it.answer, board, room) } })
                 SocialPart.Clubs -> clubsPart(clubsNow, beside)
                 SocialPart.Messages -> item("messages") { Hint("Your messages will be here.") }
             }

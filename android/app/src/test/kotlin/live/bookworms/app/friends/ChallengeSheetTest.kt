@@ -9,12 +9,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.lifecycleScope
-import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.data.BackendError
-import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
 import org.junit.Assert.assertEquals
@@ -26,7 +24,6 @@ import org.robolectric.annotation.Config
 
 /** Asking a friend to read against you. */
 class ChallengeSheetTest : OnPeople() {
-    private val league by lazy { LeagueStore(service, store, ME, notes, { ZoneOffset.UTC }) { time } }
 
     @Before fun books() {
         service.withLeague().duels = emptyList()

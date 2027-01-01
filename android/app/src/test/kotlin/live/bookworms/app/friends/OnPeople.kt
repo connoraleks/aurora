@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import java.time.Instant
+import java.time.ZoneOffset
 import live.bookworms.app.clubs.ClubDoors
 import live.bookworms.app.clubs.ClubStore
 import live.bookworms.app.clubs.ClubsHere
@@ -49,6 +50,7 @@ abstract class OnPeople {
     protected val store by lazy { FriendStore(service, copies, ME, notes) { time } }
     protected val activity by lazy { ActivityStore(service, store, copies, ME, notes) { time } }
     protected val quotes by lazy { QuotesOnPage(service, ShelfModel(service, copies, ME), notes) }
+    protected val league by lazy { LeagueStore(service, store, ME, notes, { ZoneOffset.UTC }) { time } }
     protected val looks by lazy { ShelfLooks(service, copies, ME, notes) }
     protected val trophies by lazy { Trophies(service, notes) }
     protected val moves by lazy { TrophyMoves(trophies, looks, notes::show) }

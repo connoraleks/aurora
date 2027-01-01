@@ -5,9 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,6 +38,7 @@ import live.bookworms.app.friends.NOON
 import live.bookworms.app.friends.OnPeople
 import live.bookworms.app.friends.before
 import live.bookworms.app.friends.withActivity
+import live.bookworms.app.friends.withLeague
 import live.bookworms.app.library.BookActions
 import live.bookworms.rules.CheeredLog
 import live.bookworms.rules.FriendBook
@@ -42,6 +47,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 class SocialPageTest : OnPeople() {
     private var part by mutableStateOf(SocialPart.Friends)
@@ -51,7 +57,10 @@ class SocialPageTest : OnPeople() {
         service.withClubs()
     }
 
-    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, now = { time }, cheers = cheers, cheered = { cheers = false }) }
+    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, league, { opened += "league" }, now = { time }, cheers = cheers, cheered = { cheers = false }) }
+    private fun league(title: String) = page.onNode(hasClickAction() and hasText(title))
+    private fun SemanticsNodeInteraction.place() = getUnclippedBoundsInRoot()
+    private fun later(work: suspend () -> Unit) = page.runOnIdle { page.activity.lifecycleScope.launch { work() } }
     private fun faces() = page.onNode(hasScrollToNodeAction() and hasContentDescription("Your friends"))
 
     @Test fun `it opens on Friends, and the switch leads to clubs and messages`() {
@@ -110,6 +119,64 @@ class SocialPageTest : OnPeople() {
         time = NOON.plusSeconds(600)
         page.mainClock.advanceTimeBy(60_000)
         goes("20 min")
+    }
+
+    @Test fun `under what waits for you stands how you do in the league, and leads there`() {
+        service.withLeague()
+        show()
+        appears("League · 2nd of 3 this week")
+        val row = league("League · 2nd of 3 this week").assert(hasText("120 points · A friend challenged you to a duel"))
+        assertTrue(page.onNode(isHeading() and hasText("For you")).place().bottom <= row.place().top && row.place().bottom <= page.onNode(isHeading() and hasText("Activity")).place().top)
+        page.everyTargetIsBigEnough()
+        row.performClick()
+        assertEquals(listOf("league"), opened)
+        service.duels = emptyList()
+        service.leagueJoined = false
+        later { league.load(force = true) }
+        appears("Join the weekly league, scored in pages read")
+        league("League and duels").assertIsDisplayed()
+    }
+
+    @Test fun `it isn't there until it's known, and a pull asks again`() {
+        service.withLeague()
+        service.before = { if (it.startsWith("league")) throw lost }
+        show()
+        appears("See all 2")
+        appears("Activity")
+        assertFalse(has(says("League")))
+        service.before = {}
+        page.onNode(hasScrollToNodeAction() and hasAnyAncestor(hasScrollToNodeAction()).not()).performTouchInput { swipeDown() }
+        appears("League · 2nd of 3 this week")
+    }
+
+    @Test @Config(qualifiers = "w700dp-h900dp-xhdpi")
+    fun `with room for two cards it stands under what waits for you, beside what your friends do`() {
+        service.withLeague()
+        show()
+        appears("League · 2nd of 3 this week")
+        val row = league("League · 2nd of 3 this week").place()
+        val activity = page.onNode(isHeading() and hasText("Activity")).place()
+        assertTrue(page.onNode(isHeading() and hasText("For you")).place().bottom <= row.top && row.right <= activity.left && activity.top < row.top)
+    }
+
+    @Test @Config(qualifiers = "w700dp-h900dp-xhdpi")
+    fun `and over it with nothing that waits`() {
+        service.withLeague().askedYou = emptyList()
+        show()
+        appears("League · 2nd of 3 this week")
+        val row = league("League · 2nd of 3 this week").place()
+        val activity = page.onNode(isHeading() and hasText("Activity")).place()
+        assertTrue(row.bottom <= activity.top && row.right > activity.right)
+    }
+
+    @Test @Config(qualifiers = "w1000dp-h800dp-xhdpi")
+    fun `on a wide page it's under your friends`() {
+        service.withLeague()
+        show()
+        appears("League · 2nd of 3 this week")
+        val row = league("League · 2nd of 3 this week").place()
+        val activity = page.onNode(isHeading() and hasText("Activity")).place()
+        assertTrue(faces().place().bottom <= row.top && row.right <= activity.left && activity.top < row.top)
     }
 
     private fun cheer(what: String) = page.onNode(hasClickAction() and hasText(what, substring = true))

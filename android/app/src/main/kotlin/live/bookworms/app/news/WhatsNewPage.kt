@@ -12,9 +12,10 @@ import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.library.WhenSlow
-import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.GoalsKey
 import live.bookworms.app.shell.ImportKey
+import live.bookworms.app.shell.LeagueKey
+import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.SettingsKey
 import live.bookworms.app.shell.StatsKey
 import live.bookworms.app.shell.SubPage
@@ -48,6 +49,7 @@ internal fun Places.newsDoor(to: String, making: () -> Unit): (() -> Unit)? = wh
     "clubs" -> ::clubs
     "stats" -> ({ open(StatsKey) })
     "goals" -> ({ open(GoalsKey) })
+    "league" -> ({ open(LeagueKey()) })
     "settings" -> ({ open(SettingsKey) })
     else -> null
 }

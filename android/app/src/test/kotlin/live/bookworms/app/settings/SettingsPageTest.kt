@@ -14,10 +14,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.AccountSettings
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.shell.SettingsKey
 import live.bookworms.app.shell.Tab
@@ -57,6 +59,66 @@ class SettingsPageTest : OnSettings() {
         button("Filter strong language").performScrollTo().assertIsOn()
         button("Spoiler shield on new books").performScrollTo().assertIsOn()
         page.onAllNodes(hasText("Couldn't", substring = true)).assertCountEquals(0)
+    }
+
+    private val league get() = button("Join the weekly friend league")
+
+    @Test fun `the league is joined and left here too, once it's known whether you're in it`() {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("league")) answer.await() }
+        open()
+        page.waitForIdle()
+        league.assertDoesNotExist()
+        answer.complete(Unit)
+        appears("Join the weekly friend league")
+        league.performScrollTo().assertIsOff()
+        page.onNode(hasText("In the league, friends who have joined see your pages, days read and finishes for the week, and you see theirs. If your reading is set to Only me, they won't see you.")).assertExists()
+        assertTrue(button("Show when I'm reading").getUnclippedBoundsInRoot().top < league.getUnclippedBoundsInRoot().top && league.getUnclippedBoundsInRoot().top < button("Picked for you each week").getUnclippedBoundsInRoot().top)
+        tap("Join the weekly friend league")
+        until { service.leagueJoined }
+        league.assertIsOn()
+        tap("Join the weekly friend league")
+        until { !service.leagueJoined }
+        league.assertIsOff()
+        assertEquals(listOf("joinLeague true", "joinLeague false"), service.asked.filter { it.startsWith("join") })
+    }
+
+    @Test fun `it shows what you chose at once, and goes back when that can't be saved`() {
+        open()
+        appears("Join the weekly friend league")
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("joinLeague")) {
+                answer.await()
+                throw BackendError(null, "offline", "")
+            }
+        }
+        tap("Join the weekly friend league")
+        page.waitForIdle()
+        league.assertIsOn()
+        tap("Join the weekly friend league")
+        league.assertIsOn()
+        answer.complete(Unit)
+        appears(BookActions.OFFLINE)
+        league.assertIsOff()
+        assertEquals(1, service.asked.count { it.startsWith("joinLeague") })
+    }
+
+    @Test fun `who leaves before it couldn't be saved is told by a note`() {
+        open()
+        appears("Join the weekly friend league")
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("joinLeague")) {
+                answer.await()
+                throw BackendError(500, "XX000", "no")
+            }
+        }
+        tap("Join the weekly friend league")
+        called("Back").performClick()
+        goes("Join the weekly friend league")
+        answer.complete(Unit)
+        appears(BookActions.DIDNT_SAVE)
     }
 
     @Test fun `Theme and colors opens over Settings, and its row says what's on`() {
