@@ -415,7 +415,7 @@ class Places {
                 is WebLink.Book -> BookKey(link.id)
                 is WebLink.Person -> PersonKey(link.username)
                 WebLink.Audible -> AudibleKey
-                is WebLink.Join -> return
+                is WebLink.Join, is WebLink.ClubGoal, WebLink.Goals -> return
             },
         )
     }
