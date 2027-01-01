@@ -152,6 +152,18 @@ class Phone {
         return true
     }
 
+    /** The device's own swipe waits for the app at each of its steps, which took a slow phone half a minute. */
+    private fun nudge(way: Direction) {
+        try {
+            afresh().findObject(By.pkg(APP).scrollable(true))?.run {
+                setGestureMarginPercentage(0.3f)
+                swipe(way, 0.5f, SLOWLY / 2)
+            }
+        } catch (_: StaleObjectException) {
+            // The page changed under the finger.
+        }
+    }
+
     /** Back up one screen as TalkBack does it: a finger that comes to the top of a sheet pulls it closed, and this doesn't. False when it can't go further. */
     private fun back(): Boolean {
         val before = layout()
@@ -288,8 +300,7 @@ class Phone {
             if (over != null) Log.i("phone", "$what is under $over")
             if (found.visibleBounds == before && over == null) break
             // A little of the page the way it has to go. A tap on the clock's line never comes to the app.
-            val (from, to) = if (over == "the clock") 4 to 6 else 6 to 4
-            if (over == "the tabs" || over == "the clock") device.run { swipe(displayWidth / 2, displayHeight * from / 10, displayWidth / 2, displayHeight * to / 10, 40) }
+            if (over == "the tabs" || over == "the clock") nudge(if (over == "the clock") Direction.DOWN else Direction.UP)
             // When the phone is slow and it has to be looked for again, the time alone is over after one look.
             if (++looks >= STILL && SystemClock.uptimeMillis() > end) throw AssertionError(if (over != null) "$what stayed under $over" else "$what never stood still")
         }

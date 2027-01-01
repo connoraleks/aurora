@@ -84,15 +84,15 @@ jobs:
         run: node scripts/android-verdict.mjs
 
   # The app on a simulated phone against a local Supabase and website, doing what everybody does with it
-  # (android/phone-test.sh). Five phones share the tests, so nobody waits for one to do them all: what
-  # the first four aren't told to do, the fifth does.
+  # (android/phone-test.sh). Six phones share the tests, so nobody waits for one to do them all: what
+  # the first five aren't told to do, the sixth does.
   phone:
     needs: touched
     if: needs.touched.outputs.android == 'true'
     strategy:
       fail-fast: false
       matrix:
-        phone: [first, second, third, fourth, fifth]
+        phone: [first, second, third, fourth, fifth, sixth]
     name: phone (${{ matrix.phone }})
     runs-on: ubuntu-latest
     timeout-minutes: 42
@@ -168,17 +168,19 @@ jobs:
         env:
           SKIP_BUILD: 1
           PHONE: ${{ matrix.phone }}
-          FIRST: live.bookworms.phone.BookPathTest,live.bookworms.phone.DiscussionPathTest,live.bookworms.phone.FindPathTest,live.bookworms.phone.MeetingsPathTest
+          FIRST: live.bookworms.phone.BookPathTest,live.bookworms.phone.DiscussionPathTest,live.bookworms.phone.FindPathTest
           SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest,live.bookworms.phone.TrophiesPathTest
           THIRD: live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest,live.bookworms.phone.QuotesPathTest,live.bookworms.phone.SharePathTest,live.bookworms.phone.StacksPathTest
           FOURTH: live.bookworms.phone.ClubsPathTest
+          FIFTH: live.bookworms.phone.MeetingsPathTest,live.bookworms.phone.YourPagePathTest
         run: |
           case "$PHONE" in
             first) these="class=$FIRST" ;;
             second) these="class=$SECOND" ;;
             third) these="class=$THIRD" ;;
             fourth) these="class=$FOURTH" ;;
-            *) these="notClass=$FIRST,$SECOND,$THIRD,$FOURTH" ;;
+            fifth) these="class=$FIFTH" ;;
+            *) these="notClass=$FIRST,$SECOND,$THIRD,$FOURTH,$FIFTH" ;;
           esac
           android/phone-test.sh "-Pandroid.testInstrumentationRunnerArguments.$these"
       - name: Say what it did
