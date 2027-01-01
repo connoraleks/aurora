@@ -128,7 +128,7 @@ fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf:
                             OpenRow("Books", listOf(ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size)), { doors.books(club.id) }, Modifier.padding(horizontal = 6.dp), fresh = club.finished.sumOf { known.fresh[it.id] ?: 0 })
                             RowDivider()
                             // Nothing while nobody can say.
-                            OpenRow("Meetings", listOfNotNull(coming?.let { all -> all.firstOrNull()?.let { MeetingTimes.short(it.at, it.zone) } ?: "None yet" }), { doors.meetings(club.id) }, Modifier.padding(horizontal = 6.dp))
+                            OpenRow("Meetings", listOfNotNull(coming?.let { all -> all.firstOrNull()?.let { MeetingTimes.short(it.at, zone.id) } ?: "None yet" }), { doors.meetings(club.id) }, Modifier.padding(horizontal = 6.dp))
                         }
                     }
                     known.room?.let { RoomNumbers(it, club, today, zone) }

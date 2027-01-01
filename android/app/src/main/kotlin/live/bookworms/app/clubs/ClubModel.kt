@@ -113,9 +113,9 @@ class ClubModel(
     /** When you were in the discussions of its books (Ticks). What was asked before that doesn't know of it. */
     private val visits = HashMap<String, Long>()
 
-    /** You changed when it meets, and the database said yes. */
+    /** You changed when it meets, and the database said yes. Who comes is still as it was asked for. */
     internal suspend fun meets(change: (List<Meeting>) -> List<Meeting>) = viewModelScope.launch {
-        turn.withLock { now.value.let { known -> known.meetings?.let { stands(known.copy(meetings = change(it), meetingsAt = Ticks.next())) } } }
+        turn.withLock { now.value.let { known -> known.meetings?.let { stands(known.copy(meetings = change(it))) } } }
     }.join()
 
     /** You were in the discussion of one of its books, so nothing there is new. */

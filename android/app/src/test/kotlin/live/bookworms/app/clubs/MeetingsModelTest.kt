@@ -12,6 +12,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.MeetingPlan
 import live.bookworms.app.data.MeetingsBackend
 import live.bookworms.app.data.copiesIn
+import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.NOON
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
@@ -36,9 +37,10 @@ class MeetingsModelTest {
     private val service = FakeBackend().withMeetings()
     private val notes = Notes()
     private val copies by lazy { copiesIn(folder.root) }
+    private val friends by lazy { main.kept(FriendStore(service, copies, ME, notes) { NOON }) }
     private val clubs by lazy { main.kept(ClubStore(service, copies, ME, notes) { NOON }) }
     private fun club() = main.kept(ClubModel(service, clubs, copies, ME, "tide") { ZoneOffset.UTC })
-    private fun model(club: ClubModel = club()) = main.kept(MeetingsModel(service, club, clubs, "tide", ME, notes) { NOON })
+    private fun model(club: ClubModel = club()) = main.kept(MeetingsModel(service, club, clubs, friends, "tide", ME, notes) { NOON })
     private val lost = BackendError(null, "offline", "")
     private val broken = BackendError(500, "XX000", "no")
     private val slow = BackendError(504, "timeout", "")
@@ -77,7 +79,7 @@ class MeetingsModelTest {
 
     @Test fun `what's coming is there without a connection, and not after it's over`() = opened {
         service.before = { throw lost }
-        val later = main.kept(MeetingsModel(service, club(), clubs, "tide", ME, notes) { Instant.parse("2027-01-08T12:00:00Z") })
+        val later = main.kept(MeetingsModel(service, club(), clubs, friends, "tide", ME, notes) { Instant.parse("2027-01-08T12:00:00Z") })
         later.load()
         assertEquals(listOf("m-2"), later.coming)
         assertEquals(Old.Offline, later.page.value.old)
@@ -116,6 +118,34 @@ class MeetingsModelTest {
         model.open("m-1")
         assertTrue("called off while it was open", model.page.value.isGone("m-1"))
         assertNull(model.find("m-1"))
+    }
+
+    @Test fun `one that began long ago, which only this phone still has, can't be told without a connection`() = opened {
+        service.before = { throw lost }
+        val later = main.kept(MeetingsModel(service, club(), clubs, friends, "tide", ME, notes) { Instant.parse("2027-01-08T12:00:00Z") })
+        later.open("m-1")
+        assertNull(later.find("m-1"))
+        assertEquals(Old.Offline, later.page.value.troubleWith("m-1"))
+    }
+
+    @Test fun `once the club has it, it's not out of date for having been missed`() = runBlocking {
+        clubs.load()
+        val model = model()
+        service.before = { if (it.startsWith("meeting ") || it.startsWith("comingMeetings")) throw broken }
+        model.open("m-1")
+        assertEquals(Old.Failed, model.page.value.troubleWith("m-1"))
+        service.before = {}
+        model.open("m-1")
+        assertEquals("Chapters 1 to 9", model.find("m-1")?.title)
+        assertEquals(emptyMap<String, Old>(), model.page.value.missed)
+    }
+
+    @Test fun `who you blocked still counts, without a name, before anybody is asked`() = opened { model ->
+        friends.load()
+        assertEquals(listOf("ana", "leo"), model.find("m-1")!!.rsvps.map { it.person?.id })
+        service.before = { if (it.startsWith("club ") || it.startsWith("comingMeetings")) throw lost }
+        assertEquals(Outcome.Saved, friends.block(service.somebody("leo")))
+        for (id in listOf("m-1", "m-old")) assertEquals(id, listOf("ana" to "ana", "leo" to null), model.find(id)!!.rsvps.map { it.userId to it.person?.id })
     }
 
     @Test fun `out of the club all of it goes`() = opened { model ->
@@ -288,6 +318,13 @@ class MeetingsModelTest {
         assertEquals(Outcome.Saved, model.save("m-old", plan.copy(title = "Emma", at = Instant.parse("2026-12-10T18:00:00Z"), ends = Instant.parse("2026-12-10T19:00:00Z"))))
         assertEquals("Emma", model.find("m-old")?.title)
         assertEquals("Emma", model.page.value.past?.first()?.title)
+    }
+
+    @Test fun `your answer stays when you change the meeting after it`() = opened { model ->
+        model.answer("m-1", Coming.Going)
+        service.after = { if (it.startsWith("changeMeeting")) service.before = { throw lost } }
+        assertEquals(Outcome.Saved, model.save("m-1", plan))
+        assertEquals(listOf(Coming.Going), model.mine())
     }
 
     @Test fun `a change whose answer is lost is looked at first`() = opened { model ->

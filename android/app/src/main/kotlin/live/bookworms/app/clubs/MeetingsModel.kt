@@ -21,6 +21,8 @@ import live.bookworms.app.data.Meeting
 import live.bookworms.app.data.MeetingPlan
 import live.bookworms.app.data.MeetingsBackend
 import live.bookworms.app.data.Rsvp
+import live.bookworms.app.friends.FriendLists
+import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.Tapped
 import live.bookworms.app.friends.Taps
 import live.bookworms.app.friends.Ticks
@@ -56,11 +58,11 @@ data class KnownMeetings(
 
 /**
  * When a club meets, the same for every page that says so. What's coming is the [club]'s, asked and
- * kept with it. Your answer shows at once and goes back when it didn't save. The members are told of a
+ * kept with it. Whoever you blocked counts without a name from that moment on. Your answer shows at once and goes back when it didn't save. The members are told of a
  * meeting, so one is planned only once, also when the answer gets lost.
  */
 class MeetingsModel(
-    private val backend: Backend, private val club: ClubModel, private val clubs: ClubStore, private val clubId: String, private val me: String, val notes: Notes, val now: () -> Instant = Instant::now,
+    private val backend: Backend, private val club: ClubModel, private val clubs: ClubStore, private val friends: FriendStore, private val clubId: String, private val me: String, val notes: Notes, val now: () -> Instant = Instant::now,
 ) : ViewModel() {
     /** Something the database said, asked for [at] that time (Ticks). */
     private data class Said<T>(val what: T, val at: Long)
@@ -70,14 +72,15 @@ class MeetingsModel(
     private val apart = MutableStateFlow(Apart())
     private val laid = MutableStateFlow(emptyMap<String, Tapped<Coming?>>())
 
-    val page: StateFlow<KnownMeetings> = combine(club.page, apart, laid, ::together).stateIn(viewModelScope, SharingStarted.Eagerly, KnownMeetings())
+    val page: StateFlow<KnownMeetings> = combine(club.page, apart, laid, friends.lists, ::together).stateIn(viewModelScope, SharingStarted.Eagerly, KnownMeetings())
 
     /** What's known right now. The [page] hears of it a moment later. */
-    private val known get() = together(club.page.value, apart.value, laid.value)
+    private val known get() = together(club.page.value, apart.value, laid.value, friends.lists.value)
 
-    private fun together(known: KnownClub, apart: Apart, laid: Map<String, Tapped<Coming?>>): KnownMeetings {
+    private fun together(known: KnownClub, apart: Apart, laid: Map<String, Tapped<Coming?>>, lists: FriendLists?): KnownMeetings {
         val you = known.club?.members?.find { it.userId == me }?.person
-        fun Meeting.as_(at: Long) = laid[id]?.takeIf { it.isNewerThan(at) }?.let { with(it.to, you) } ?: this
+        val blocked = lists?.blocked.orEmpty().mapTo(HashSet()) { it.id }
+        fun Meeting.as_(at: Long) = (laid[id]?.takeIf { it.isNewerThan(at) }?.let { with(it.to, you) } ?: this).without(blocked)
         val since = now().minus(STILL_ON)
         return KnownMeetings(
             known.meetings?.filter { meeting -> MeetingTimes.moment(meeting.at)?.let { it >= since } != false }?.map { it.as_(known.meetingsAt) },
@@ -122,10 +125,10 @@ class MeetingsModel(
         }
     }
 
-    /** What's coming is known with the club. Any other is asked for by itself. */
+    /** What's coming is known with the club. Any other is asked for by itself, and so is one the club still has that began long ago. */
     private suspend fun look(id: String) {
         club.load()
-        if (club.page.value.meetings?.any { it.id == id } == true) return
+        if (known.coming?.any { it.id == id } == true) return apart.update { it.copy(missed = it.missed - id) }
         val before = outs
         val at = Ticks.next()
         try {
@@ -160,6 +163,8 @@ class MeetingsModel(
         val mine = coming?.let { Rsvp(me, it, you) }
         return copy(rsvps = if (mine != null && rsvps.any { it.userId == me }) rsvps.map { if (it.userId == me) mine else it } else rsvps.filter { it.userId != me } + listOfNotNull(mine))
     }
+
+    private fun Meeting.without(blocked: Set<String>) = if (rsvps.none { it.userId in blocked }) this else copy(rsvps = rsvps.map { if (it.userId in blocked) it.copy(person = null) else it })
 
     // Planning
 

@@ -48,7 +48,14 @@ class ClubPageTest : OnClubs() {
         onClubs { ClubPage(model, reads, meetings, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
     }
 
-    private val meetings by lazy { MeetingsModel(service, model, yourClubs, id, ME, notes) { time } }
+    private val meetings by lazy { MeetingsModel(service, model, yourClubs, store, id, ME, notes) { time } }
+
+    @Test fun `the day it meets is the phone's, as on the card below`() {
+        service.withMeetings()
+        service.meetings = service.meetings.map { if (it.id == "m-1") it.copy(at = "2027-01-08T04:00:00+00:00", ends = null) else it }
+        show()
+        until { has(hasText("Meetings") and hasText("Jan 8")) }
+    }
 
     private fun finishBy(day: String?) = tide { club -> club.copy(books = club.books.map { it.copy(finishBy = day) }) }
 

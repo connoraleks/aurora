@@ -19,7 +19,7 @@ import live.bookworms.rules.Coming
 /** When Tidewater meets, and the phone is somewhere on UTC. */
 abstract class OnMeetings : OnClubs() {
     protected val club by lazy { ClubModel(service, yourClubs, copies, ME, "tide") }
-    protected val model by lazy { MeetingsModel(service, club, yourClubs, "tide", ME, notes) { time } }
+    protected val model by lazy { MeetingsModel(service, club, yourClubs, store, "tide", ME, notes) { time } }
     protected val broken = BackendError(500, "XX000", "no")
 
     init {

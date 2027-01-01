@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
 class ClubRoomTest : OnClubs() {
     private val model by lazy { ClubModel(service, yourClubs, copies, ME, "tide") { ZoneOffset.UTC } }
 
-    private fun show() = onClubs { ClubPage(model, ClubReads(service, yourClubs, model, "tide", notes) { "2026-12-31" }, MeetingsModel(service, model, yourClubs, "tide", ME, notes) { time }, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
+    private fun show() = onClubs { ClubPage(model, ClubReads(service, yourClubs, model, "tide", notes) { "2026-12-31" }, MeetingsModel(service, model, yourClubs, store, "tide", ME, notes) { time }, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
 
     private fun tide(change: (Club) -> Club) {
         service.clubPages += "tide" to change(service.clubPages.getValue("tide"))

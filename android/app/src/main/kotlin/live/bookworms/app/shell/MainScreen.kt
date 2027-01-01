@@ -365,7 +365,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     @Composable
     fun readsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "reads of $id") { ClubReads(backend, clubs, club, id, actions.notes) { now().toLocalDate().toString() } } }
     @Composable
-    fun meetingsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "meetings of $id") { MeetingsModel(backend, club, clubs, id, account.userId, actions.notes, instant) } }
+    fun meetingsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "meetings of $id") { MeetingsModel(backend, club, clubs, friends, id, account.userId, actions.notes, instant) } }
     /** The club you're inviting people to. */
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
     /** The club you're choosing a book for, and whether it's the one it reads now. */
