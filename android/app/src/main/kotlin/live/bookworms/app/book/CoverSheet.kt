@@ -60,8 +60,8 @@ import live.bookworms.app.search.authors
 import live.bookworms.app.search.yours
 import live.bookworms.rules.UploadedCovers
 
-/** The covers there are for a book. It lives with the page under the sheet, so they're there after the phone turned. */
-class CoverModel(private val actions: BookActions, private val bookId: String) : ViewModel() {
+/** The covers there are for a book, which [ask] gets. It lives with the page under the sheet, so they're there after the phone turned. */
+class CoverModel(private val ask: suspend () -> List<CoverOption>) : ViewModel() {
     var options by mutableStateOf<List<CoverOption>?>(null)
         private set
     var problem by mutableStateOf<String?>(null)
@@ -73,7 +73,7 @@ class CoverModel(private val actions: BookActions, private val bookId: String) :
         problem = null
         job = viewModelScope.launch {
             try {
-                options = actions.coverOptions(bookId)
+                options = ask()
             } catch (e: BackendError) {
                 problem = if (e.isOffline) BookActions.OFFLINE else "Open Library didn't answer. Try again in a minute."
             }
@@ -95,7 +95,7 @@ class CoverModel(private val actions: BookActions, private val bookId: String) :
  */
 @Composable
 fun CoverSheet(row: ShelfRow, actions: BookActions, pick: (coverUrl: String?) -> Unit, close: () -> Unit) {
-    val covers = viewModel(key = "covers of ${row.id}") { CoverModel(actions, row.bookId) }
+    val covers = viewModel(key = "covers of ${row.id}") { CoverModel { actions.coverOptions(row.bookId) } }
     LaunchedEffect(covers) { covers.load() }
     val sending = rememberSaving("own cover of ${row.id}")
     val context = LocalContext.current.applicationContext
@@ -132,28 +132,34 @@ fun CoverSheet(row: ShelfRow, actions: BookActions, pick: (coverUrl: String?) ->
             )
         }
         if (row.ownCoverUrl != null) TextButton("Go back to the standard cover", { take(null) }, enabled = free, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
-        val options = covers.options
-        val problem = covers.problem
-        when {
-            problem != null -> Column {
-                Hint(problem, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                TextButton("Try again", covers::load, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
-            }
-            options == null -> Waiting("Looking for covers")
-            options.isEmpty() -> Hint("Open Library doesn't list other editions of this book with covers.")
-            else -> CoverGrid(options, coverWidth(), { it.coverUrl }) { Edition(row, it, free) { take(it.coverUrl) } }
-        }
+        Editions(covers, row.book.title, row.book.authors.firstOrNull(), { it.current }, free, take)
     }
 }
 
-/** One edition's cover, and what's known of it. The one you have can't be picked. */
+/** The editions of a book with a cover. The [current] one can't be picked. */
 @Composable
-private fun Edition(row: ShelfRow, option: CoverOption, free: Boolean, pick: () -> Unit) {
-    val word = if (option.current) "Current" else if (option.recommended) "Suggested" else null
-    CoverTap(listOfNotNull(word, option.says()).joinToString(), pick, enabled = free && !option.current, tap = "Use this cover") {
+internal fun Editions(covers: CoverModel, title: String, author: String?, current: (CoverOption) -> Boolean, free: Boolean, pick: (coverUrl: String) -> Unit) {
+    val options = covers.options
+    val problem = covers.problem
+    when {
+        problem != null -> Column {
+            Hint(problem, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            TextButton("Try again", covers::load, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+        }
+        options == null -> Waiting("Looking for covers")
+        options.isEmpty() -> Hint("Open Library doesn't list other editions of this book with covers.")
+        else -> CoverGrid(options, coverWidth(), { it.coverUrl }) { Edition(title, author, it, current(it), free) { pick(it.coverUrl) } }
+    }
+}
+
+/** One edition's cover, and what's known of it. */
+@Composable
+private fun Edition(title: String, author: String?, option: CoverOption, current: Boolean, free: Boolean, pick: () -> Unit) {
+    val word = if (current) "Current" else if (option.recommended) "Suggested" else null
+    CoverTap(listOfNotNull(word, option.says()).joinToString(), pick, enabled = free && !current, tap = "Use this cover") {
         BookCover(
-            row.book.title, row.book.authors.firstOrNull(), option.coverUrl,
-            if (option.current) Modifier.border(2.5.dp, Theme.colors.accent, CoverShape) else Modifier, small = true,
+            title, author, option.coverUrl,
+            if (current) Modifier.border(2.5.dp, Theme.colors.accent, CoverShape) else Modifier, small = true,
         )
         Column(Modifier.padding(top = 6.dp)) {
             if (word != null) Text(word, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))

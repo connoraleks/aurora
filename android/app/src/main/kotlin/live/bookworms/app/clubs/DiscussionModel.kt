@@ -26,6 +26,7 @@ import live.bookworms.app.book.reported
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ClubCareBackend
+import live.bookworms.app.data.CoverOption
 import live.bookworms.app.data.NewComment
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.Talk
@@ -258,6 +259,9 @@ class DiscussionModel(
     }
 
     suspend fun report(id: String, reason: ReportReason, details: String): Outcome = reported { backend.reportComment(id, reason, details.trim().ifEmpty { null }) }
+
+    /** The covers there are for the book. */
+    suspend fun covers(): List<CoverOption> = backend.coverOptions(said.value.page.talk?.book?.id ?: return emptyList())
 
     /** The cover the club shows for the book. Null follows its owner's. */
     suspend fun setCover(coverUrl: String?): Outcome = viewModelScope.outlasting(notes) {

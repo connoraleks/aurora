@@ -56,7 +56,6 @@ import live.bookworms.rules.Discussion
 import live.bookworms.rules.Passage
 import live.bookworms.rules.Passages
 import live.bookworms.rules.Quotes
-import live.bookworms.rules.Spot
 import live.bookworms.rules.SpotKind
 import live.bookworms.rules.Words
 

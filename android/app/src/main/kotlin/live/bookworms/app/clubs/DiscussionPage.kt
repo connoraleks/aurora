@@ -51,6 +51,7 @@ import live.bookworms.app.design.Problem
 import live.bookworms.app.design.ProgressLine
 import live.bookworms.app.design.Question
 import live.bookworms.app.design.SmallPill
+import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.Waiting
@@ -109,6 +110,7 @@ fun DiscussionPage(
     var picture by rememberSaveable(stateSaver = keptAsText<Moment?>()) { mutableStateOf(null) }
     var asking by rememberSaveable { mutableStateOf<Pair<OnTalk, String>?>(null) }
     var subject by rememberSaveable { mutableStateOf<String?>(null) }
+    var covering by rememberSaveable { mutableStateOf(false) }
     val talk = known.talk
     val mine = remember(books, talk?.book?.id) { books?.find { it.bookId == talk?.book?.id } }
     val glow = talk?.book?.let { one -> one.coverUrl?.let { rememberGlow(remember(one) { listOf(GlowBook(one.id, one.title, it)) }) } }
@@ -131,7 +133,7 @@ fun DiscussionPage(
             return@LongPage
         }
         known.old?.let { item("old") { OutOfDate(it, what = "discussion", whose = "this") } }
-        item("book") { TalkHeading(talk, about.club?.name, mine, doors, author) { picture = it } }
+        item("book") { TalkHeading(talk, about.club?.name, mine, doors, author, { covering = true }.takeIf { reader.runs }) { picture = it } }
         FinishTimes.fastest(known.times, me)?.let { item("times") { ClubTimes(it, known.times, me, doors.person) } }
         item("you") {
             WhereYouAre(talk, mine, books != null, known.chapters, Discussion.unlocked(talk.comments, known.news, me), { changing.run { doors.read(talk.book) } }, changing.busy) { row, on -> changing.run { shield(row, on) } }
@@ -143,6 +145,7 @@ fun DiscussionPage(
         }
         items(items, { it.passage?.id ?: it.threads.first().comment.id }) { TalkCard(it, reader, moves) }
     }
+    if (covering && talk != null) ClubCoverSheet(talk, about.club?.name ?: "your club", model, { url -> changing.run { model.setCover(url) } }) { covering = false }
     asking?.let { (what, id) ->
         val close = { asking = null }
         when (what) {
@@ -174,16 +177,19 @@ private fun NoTalk(known: KnownTalk, again: () -> Unit) = when {
     else -> WhenSlow { Waiting("Loading the discussion") }
 }
 
-/** Whose it is, and about which book. Once the club is through with that, what they rated it can be [share]d. */
+/** Whose it is, and about which book, whose [art] who runs the club can choose. Once the club is through with that, what they rated it can be [share]d. */
 @Composable
-private fun TalkHeading(talk: Talk, club: String?, mine: ShelfRow?, doors: ClubDoors, author: (String) -> Unit, share: (Moment) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun TalkHeading(talk: Talk, club: String?, mine: ShelfRow?, doors: ClubDoors, author: (String) -> Unit, art: (() -> Unit)?, share: (Moment) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     if (club != null) Box(Modifier.reaching().clickable(onClickLabel = "Open club", role = Role.Button) { doors.club(talk.clubId) }.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
         Row(Modifier.seen(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f, fill = false)) { Overline(club) }
             Chevron()
         }
     }
-    val cover = @Composable { ClubCover(talk.book, mine, 72.dp, doors.book) }
+    val cover = @Composable { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ClubCover(talk.book, mine, 72.dp, doors.book)
+        if (art != null) TextButton("Club cover art", art, Modifier.reaching(), style = Theme.footnote.copy(fontWeight = FontWeight.Medium))
+    } }
     val title = @Composable { room: Modifier -> ClubTitle(talk.book, doors.book, room, size = 26, authors = { if (talk.book.authors.isNotEmpty()) AuthorNames(talk.book.authors, author) }) }
     if (Theme.largeText) {
         cover()
