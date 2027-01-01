@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.round
 import live.bookworms.app.R
 import live.bookworms.app.data.Club
@@ -71,6 +72,7 @@ import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.BookVote
+import live.bookworms.rules.Days
 import live.bookworms.rules.PutForward
 import live.bookworms.rules.VoteMember
 import live.bookworms.rules.VoteStatus
@@ -106,6 +108,9 @@ internal fun VotePage(model: VoteModel, club: ClubModel, reads: ClubReads, shelf
     var ticked by rememberSaveable { mutableStateOf<Set<String>?>(null) }
     val open = vote.open
     LaunchedEffect(open?.round?.id) { if (open != null) ticked = null }
+    val adding = rememberSaving("start the club's book")
+    val own = bookMoves(doors, adding)
+    val zone = ZoneId.systemDefault()
     val startWith = (ticked ?: vote.wishes.filter { it.wantedBy.size > 1 }.mapTo(LinkedHashSet()) { it.book.id }).let { on -> vote.wishes.map { it.book.id }.filter { it in on } }
     InTheClub(club, shelf, me, { model.load() }) { at ->
         val its = at.known.club
@@ -114,11 +119,18 @@ internal fun VotePage(model: VoteModel, club: ClubModel, reads: ClubReads, shelf
             Hint("Nominate, rank, and let the count decide.")
             if (!vote.known) return@SubPage if (vote.old != null) NotLoaded(vote.old, "the vote") { model.load() } else WhenSlow { Waiting("Loading the vote") }
             vote.old?.let { OutOfDate(it, what = "vote", whose = "this") }
+            // What won is news for a week and until it's started, unless the next round is open already.
+            val won = vote.last?.takeIf { open == null }?.let { last -> last.chosen?.let { WonBook(last, it, its, at, now().atZone(zone).toLocalDate().toString(), zone) } }
+                ?.takeIf { BookVote.winnerIsNews(it.detail.round.closedAt?.let(Days::instant), its.placeOf(it.chosen.book.id), now()) }
+            // Voting was closed from the page's end.
+            Turned(won != null, scroll) {}
+            if (won != null) key(won.detail.round.id) { NewWinner(won, doors, own, saving.busy) { book, day -> saving.run { reads.start(book, its.current?.id, day) } } }
             if (open == null) NoRound(vote, its, me, startWith, doors, { starting = true }) { id -> ticked = startWith.toSet().let { if (id in it) it - id else it + id } }
             else key(open.round.id) {
                 OpenRound(open, vote, its, me, doors, model, scroll, { saving.run { model.cast(vote.order) } }, RoundMoves(saving.busy, { asks = it }, { nominating = open.round.id }, { one -> saving.run { model.withdraw(one.id) } }) { removing = it.id })
                 if (open.round.status == VoteStatus.Nominating) FromWishlists(open, vote, its, me, doors, saving.busy) { wish -> saving.run { model.nominate(open.round.id, wish) } }
             }
+            if (won == null) vote.last?.let { LastRound(it, its, doors) }
         }
         if (its == null) return@InTheClub
         nominating?.let { NominateSheet(it, model, its, vote, pickers) { nominating = null } }
@@ -128,7 +140,7 @@ internal fun VotePage(model: VoteModel, club: ClubModel, reads: ClubReads, shelf
     open?.nominations?.find { it.id == removing }?.let { one ->
         Question("Remove ${one.book.title}?", "Remove", { saving.run { model.withdraw(one.id) } }, if (one.club) "It's here from the club's wishlists." else "${one.by?.displayName ?: "Another member"} nominated it.") { removing = null }
     }
-    (saving.answer as? Outcome.Failed)?.let { Problem(it.words) { saving.told() } }
+    for (one in listOf(saving, adding)) (one.answer as? Outcome.Failed)?.let { Problem(it.words) { one.told() } }
 }
 
 /** What each of them is about to do. Only what can't be undone is red. */

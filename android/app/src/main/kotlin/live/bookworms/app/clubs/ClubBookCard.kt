@@ -31,11 +31,15 @@ import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.Chevron
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
+import live.bookworms.app.design.Saving
+import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
 import live.bookworms.app.library.Held
+import live.bookworms.app.library.LocalBookMenu
+import live.bookworms.app.library.label
 import live.bookworms.rules.ClubBooks
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubWords
@@ -43,16 +47,38 @@ import live.bookworms.rules.Race
 import live.bookworms.rules.SpaceBook
 
 /** What you can do about a club's book: log how far you are, or start it. [starting] while that's on its way. */
-internal class BookMoves(val open: (bookId: String) -> Unit, val log: ((ShelfRow) -> Unit)?, val start: (SpaceBook) -> Unit, val starting: Boolean)
+internal class BookMoves(val open: (bookId: String) -> Unit, val log: ((ShelfRow) -> Unit)?, val start: (SpaceBook) -> Unit, val starting: Boolean) {
+    /** What's yours to do next. Nothing while your library isn't in ([known]), as nobody knows which it would be, nor for a book you finished. */
+    fun next(book: SpaceBook, mine: ShelfRow?, known: Boolean): SheetAction? = when {
+        !known || mine?.status == "finished" -> null
+        mine == null -> SheetAction("Start reading", enabled = !starting) { start(book) }
+        else -> log?.let { SheetAction("Log progress") { it(mine) } }
+    }
+}
+
+/** [adding] is what puts a book in your library. */
+@Composable
+internal fun bookMoves(doors: ClubDoors, adding: Saving): BookMoves {
+    val menu = LocalBookMenu.current
+    return BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { adding.run { doors.read(it) } }, adding.busy)
+}
 
 /**
  * The book the club reads, everyone's place in it, and what to do about it (ClubBookCard on the
  * iPhone). [places] are null when nobody could be asked, and [fresh] is how much is new in its discussion. [mine] is your copy, once your library is [in][known].
- * Who runs the club picks the [day][date] to finish it by here.
+ * Who runs the club picks the [day][date] to finish it by here. What won its vote is [under] it.
  */
 @Composable
-internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, fresh: Int, today: String, moves: BookMoves, doors: ClubDoors, date: (ClubBook) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), corner = 28.dp, padding = 18.dp, edge = Theme.colors.accent.copy(alpha = 0.45f)) {
-    val current = club.current ?: return@GlassPanel Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, fresh: Int, today: String, moves: BookMoves, doors: ClubDoors, under: @Composable () -> Unit = {}, date: (ClubBook) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), corner = 28.dp, padding = 18.dp, edge = Theme.colors.accent.copy(alpha = 0.45f)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Reads(club, places, me, mine, known, fresh, today, moves, doors, date)
+        under()
+    }
+}
+
+@Composable
+private fun Reads(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, fresh: Int, today: String, moves: BookMoves, doors: ClubDoors, date: (ClubBook) -> Unit) {
+    val current = club.current ?: return Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         NoBookPicked(club)
         if (club.role.isAdmin) SmallPill("Choose a book", { doors.choose(club.id, true) }, strong = true)
     }
@@ -139,12 +165,9 @@ private fun Standing(line: String, open: () -> Unit) = Box(Modifier.reaching().c
     }
 }
 
-/** Nothing while your library isn't in, as nobody knows which it would be, nor for a book you finished. */
 @Composable
 internal fun NextMove(book: SpaceBook, mine: ShelfRow?, known: Boolean, moves: BookMoves) {
-    if (!known || mine?.status == "finished") return
-    if (mine == null) SmallPill("Start reading", { moves.start(book) }, enabled = !moves.starting)
-    else if (moves.log != null) SmallPill("Log progress", { moves.log(mine) })
+    moves.next(book, mine, known)?.let { SmallPill(it.label, it.run, enabled = it.enabled) }
 }
 
 @Composable

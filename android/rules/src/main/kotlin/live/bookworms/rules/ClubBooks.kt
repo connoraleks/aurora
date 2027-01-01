@@ -69,8 +69,8 @@ object ClubBooks {
     /** Under the button that starts it. */
     fun waitsUntilStarted(title: String): String = "$title waits in Up next until you start it."
 
-    /** For members, who can't start it: what it's waiting for. [count] is from [finishedCount]. */
-    fun startsWhen(current: String?, count: String): String = if (current == null) "An admin starts it when the club is ready." else "An admin starts it when the club is done with $current. $count."
+    /** For members, who can't start it: what it's waiting for. [count] is from [finishedCount], or null while nobody knows. */
+    fun startsWhen(current: String?, count: String?): String = if (current == null) "An admin starts it when the club is ready." else "An admin starts it when the club is done with $current." + if (count == null) "" else " $count."
 
     /** The winner of a vote while it waits, and under it what for. One book on its own is chosen, not voted for. */
     fun winnerRow(title: String, nominations: Int, isAdmin: Boolean, current: String?): Pair<String, String> =

@@ -63,7 +63,6 @@ import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.library.Held
-import live.bookworms.app.library.LocalBookMenu
 import live.bookworms.app.library.MoreButton
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.Outcome
@@ -93,9 +92,9 @@ private class ClubBookMoves(val doors: ClubDoors, val own: BookMoves, val busy: 
 fun ClubBooksPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, studio: PictureStudio, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val today = now().atZone(zone).toLocalDate().toString()
-    val menu = LocalBookMenu.current
     val busy by reads.busy.collectAsStateWithLifecycle()
     val adding = rememberSaving("start the club's book")
+    val own = bookMoves(doors, adding)
     val changing = rememberSaving("change the club's books")
     var picture by rememberSaveable(stateSaver = keptAsText<Moment?>()) { mutableStateOf(null) }
     var over by rememberSaveable { mutableStateOf<Over?>(null) }
@@ -112,7 +111,7 @@ fun ClubBooksPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, studio:
             // Started, by you or another admin, or gone. Should it wait again, that's nobody's question anymore.
             LaunchedEffect(club.upNext) { if (club.upNext.none { it.id == starting }) starting = null }
             val moves = ClubBookMoves(
-                doors, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { adding.run { doors.read(it) } }, adding.busy), busy != null, { picture = it },
+                doors, own, busy != null, { picture = it },
                 { what, book ->
                     over = what
                     about = book.id

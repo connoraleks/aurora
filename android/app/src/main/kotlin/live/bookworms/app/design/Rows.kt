@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -415,15 +416,27 @@ fun <T> Lines(all: List<T>, name: (T) -> Any, line: @Composable (T) -> Unit) = C
 /** What holding a line does. [says] is for TalkBack. */
 class Hold(val says: String, val act: () -> Unit)
 
-/** A line of a list that opens something: what [start]s it, its [title], and [facts] and more [under] that. [fresh] is how much is new there. */
+/** A line that can be tapped and held. Where there's nothing to [open] it only says what it is. A touch has round corners, and the shadow of a cover in it isn't cut off by them. */
+@Composable
+fun TouchRow(open: (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true, hold: Hold? = null, says: String? = null, gap: Dp = 12.dp, inset: Dp = 8.dp, content: @Composable RowScope.() -> Unit) {
+    val touches = remember { MutableInteractionSource() }
+    Box(modifier) {
+        Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).indication(touches, ripple()))
+        Row(
+            Modifier.fillMaxWidth().then(
+                if (open == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.combinedClickable(touches, null, enabled, role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open),
+            ).then(if (says == null) Modifier else Modifier.semantics { contentDescription = says }).heightIn(min = 48.dp).padding(vertical = inset),
+            horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically, content = content,
+        )
+    }
+}
+
+/** A line of a list that opens something: what [start]s it, its [title], and [facts] and more [under] that. [fresh] is how much is new there. TalkBack [says] all of it, unless it's told otherwise. */
 @Composable
 fun OpenRow(
     title: String, facts: List<String>, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, strong: String? = null, chevron: Boolean = true,
-    hold: Hold? = null, fresh: Int = 0, under: @Composable () -> Unit = {}, start: @Composable () -> Unit = {},
-) = Row(
-    modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open).heightIn(min = 48.dp).padding(vertical = 8.dp),
-    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-) {
+    hold: Hold? = null, fresh: Int = 0, says: String? = null, under: @Composable () -> Unit = {}, start: @Composable () -> Unit = {},
+) = TouchRow(open, modifier, enabled, hold, says) {
     start()
     RowWords(title, facts, strong, Modifier.weight(1f), under)
     if (fresh > 0) Fresh(fresh)

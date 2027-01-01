@@ -20,6 +20,8 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -32,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.R
 import live.bookworms.app.data.RoundDetail
@@ -96,14 +99,17 @@ internal fun VotePodium(order: List<SpaceBook>, open: (String) -> Unit) = Column
     if (order.size > 3) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { order.drop(3).forEachIndexed { at, book -> SmallPrint("${at + 4}. ${book.title}") } }
 }
 
-/** A bar for each is only drawn while they can be told apart. */
-private const val BARS = 16
+/** A piece for each of them, lit for those who have [done] it. More than [most] can't be told apart, and the words beside it say the same. */
+@Composable
+internal fun Pieces(done: Int, all: Int, most: Int = 16, height: Dp = 8.dp, off: Color = Theme.colors.surfaceSunken) {
+    if (all <= most) Row(Modifier.fillMaxWidth().clearAndSetSemantics { testTag = "pieces" }, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        for (at in 0 until all) Box(Modifier.weight(1f).height(height).background(if (at < done) Theme.colors.success else off, CircleShape))
+    }
+}
 
 @Composable
 private fun VotedCount(voted: Int, everyone: Int, admin: Boolean) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    if (everyone <= BARS) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (at in 0 until everyone) Box(Modifier.weight(1f).height(8.dp).background(if (at < voted) Theme.colors.success else Theme.colors.surfaceSunken, CircleShape))
-    }
+    Pieces(voted, everyone)
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(BookVote.votedLine(voted, everyone), style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
         SmallPrint(BookVote.winnerWait(voted >= everyone, admin))

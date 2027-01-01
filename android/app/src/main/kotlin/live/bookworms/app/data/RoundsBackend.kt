@@ -1,5 +1,6 @@
 package live.bookworms.app.data
 
+import kotlinx.serialization.Serializable
 import live.bookworms.rules.Person
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.VoteStatus
@@ -18,6 +19,7 @@ data class RoundResult(val nominationId: String, val points: Int, val firsts: In
 data class RoundDetail(val round: VoteRound, val nominations: List<Nomination>, val ballot: List<String> = emptyList(), val votesIn: Int = 0, val results: List<RoundResult> = emptyList())
 
 /** What a club picked last, and out of how many. */
+@Serializable
 data class LastPick(val bookId: String, val nominations: Int)
 
 /** A club of yours that takes nominations. */
