@@ -6,6 +6,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.friends.CheerSpot
 import live.bookworms.app.friends.Cheering
+import live.bookworms.app.friends.Tapped
 import live.bookworms.rules.BookPerson
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.FinishTime
@@ -84,7 +85,7 @@ class PeopleRowsTest {
 
     @Test fun `a cheer you gave since is on it`() {
         val spot = CheerSpot(Cheered.Review("r-ana"), Cheer.Fire)
-        fun given(at: Long) = rows(listOf(person("ana")), listOf(card("ana", "The picnic!")), cheering = Cheering(ME).with(spot, Cheering.Given(true, at))).shown.single().card!!.cheers
+        fun given(at: Long) = rows(listOf(person("ana")), listOf(card("ana", "The picnic!")), cheering = Cheering(ME).with(spot, Tapped(true, at))).shown.single().card!!.cheers
         assertEquals(listOf(GivenCheer("fire", ME)), given(at = 6))
         assertEquals("the answer is newer than it", emptyList<GivenCheer>(), given(at = 4))
     }

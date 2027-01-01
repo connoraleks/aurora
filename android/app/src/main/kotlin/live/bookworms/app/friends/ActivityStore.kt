@@ -307,40 +307,14 @@ class ActivityStore(
 
     // Cheering
 
-    private val wanted = HashMap<CheerSpot, Boolean>()
-    private val saved = HashMap<CheerSpot, Cheering.Given>()
+    private val taps = Taps<CheerSpot>(viewModelScope, notes, NOT_SENT, ::lay) { spot, give -> backend.cheer(spot.on, spot.cheer, give) }
 
-    /** Gives one or takes it back. While one like it is still on its way this comes after it, and the last tap wins. */
-    fun cheer(on: Cheered, cheer: Cheer, give: Boolean) {
-        val spot = CheerSpot(on, cheer)
-        val busy = spot in wanted
-        wanted[spot] = give
-        lay(spot, Cheering.Given(give))
-        if (!busy) viewModelScope.launch { save(spot) }
-    }
+    /** Gives one or takes it back. */
+    fun cheer(on: Cheered, cheer: Cheer, give: Boolean) = taps.tap(CheerSpot(on, cheer), give)
 
-    private fun lay(spot: CheerSpot, what: Cheering.Given?) {
+    private fun lay(spot: CheerSpot, what: Tapped?) {
         laid.value = laid.value.with(spot, what)
         draw()
-    }
-
-    private suspend fun save(spot: CheerSpot) {
-        while (true) {
-            val give = wanted.getValue(spot)
-            val wrong = try {
-                twice { backend.cheer(spot.on, spot.cheer, give) }
-                saved[spot] = Cheering.Given(give, Ticks.next())
-                notes.saved()
-                null
-            } catch (e: BackendError) {
-                e
-            }
-            if (wanted[spot] != give) continue
-            wanted -= spot
-            lay(spot, saved[spot])
-            if (wrong != null) notes.show(NOT_SENT.unlessOffline(wrong))
-            return
-        }
     }
 
     /** The line of the feed about the newest cheer you got. One that Home has and the feed doesn't yet is asked for first. */

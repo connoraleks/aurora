@@ -143,6 +143,12 @@ class ClubStore(
         return true
     }
 
+    /** You were in the discussion of a club's book, so nothing there is new. */
+    fun seen(clubBookId: String) {
+        val yours = known.value ?: return
+        if (yours.cards.values.any { it.clubBookId == clubBookId && it.newComments > 0 }) keep(yours.copy(cards = yours.cards.mapValues { (_, card) -> if (card.clubBookId == clubBookId) card.copy(newComments = 0) else card }))
+    }
+
     private suspend fun out(clubId: String, words: String) {
         copies.remove(userId, pageOf(clubId))
         left.trySend(GoneClub(clubId, words))

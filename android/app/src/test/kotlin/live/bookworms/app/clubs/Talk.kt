@@ -17,7 +17,7 @@ fun said(id: String, who: String, words: String, anchor: Double, label: String? 
 /** Tidewater talks about The Salt Road, which you're 41 percent into: two open threads, a passage with a comment and emoji, and two comments further on. */
 fun FakeBackend.withTalk() = apply {
     withClubs()
-    books = books.filter { it.bookId != ROAD.id } + row("The Salt Road", "reading", percent = 41.0, author = "Ines Duarte", id = "salt").let { it.copy(book = it.book.copy(id = ROAD.id)) }
+    books = books.filter { it.bookId != ROAD.id } + row("The Salt Road", "reading", percent = 41.0, author = "Ines Duarte", id = "salt").let { it.copy(spoilerShield = true, book = it.book.copy(id = ROAD.id)) }
     talks = mapOf("cb-salt" to Talk(
         "cb-salt", "tide", ROAD, pages = 320,
         comments = listOf(
