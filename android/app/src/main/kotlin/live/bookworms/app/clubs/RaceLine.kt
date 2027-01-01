@@ -31,19 +31,19 @@ import live.bookworms.rules.Words
 private val FaceSize = 32.dp
 
 /**
- * Where everyone is in the club's book, on one line that's filled up to you (RaceTrack on the
+ * Where everyone is in the club's book, on one line that's [filled] up to you (RaceTrack on the
  * iPhone). No face covers another: those close together stand side by side. It's one thing to
  * TalkBack, which hears what it [says].
  */
 @Composable
-internal fun RaceLine(rows: List<Race.Row>, me: String?, says: String, face: @Composable (userId: String) -> Unit, modifier: Modifier = Modifier) =
+internal fun RaceLine(rows: List<Race.Row>, me: String?, says: String, face: @Composable (userId: String) -> Unit, modifier: Modifier = Modifier, filled: Boolean = true) =
     BoxWithConstraints(modifier.fillMaxWidth().height(44.dp).clearAndSetSemantics { contentDescription = says }, contentAlignment = Alignment.CenterStart) {
         val spots = Race.spots(rows, me)
         val room = (maxWidth - FaceSize).coerceAtLeast(1.dp)
         val places = Race.places(spots, room.value.toDouble(), FaceSize.value + 2.0)
         val mine = spots.find { it.userIds.first() == me }?.position ?: 0.0
         Box(Modifier.fillMaxWidth().height(5.dp).background(Theme.colors.surfaceSunken, CircleShape))
-        if (mine > 0) Box(Modifier.width(FaceSize / 2 + room * (mine / 100).toFloat()).height(5.dp).background(Theme.colors.accent, CircleShape))
+        if (filled && mine > 0) Box(Modifier.width(FaceSize / 2 + room * (mine / 100).toFloat()).height(5.dp).background(Theme.colors.accent, CircleShape))
         spots.forEachIndexed { i, spot ->
             val id = spot.userIds.first()
             // The color behind a letter is see-through, and the line would show in it.
@@ -62,5 +62,8 @@ private fun More(count: Int) = Box(Modifier.size(FaceSize).background(Theme.colo
 
 /** Somebody's face in its ring, which is stronger around yours. */
 @Composable
-internal fun RacingFace(member: ClubMember?, yours: Boolean) =
-    Box(Modifier.size(FaceSize).border(if (yours) 2.dp else 1.dp, if (yours) Theme.colors.accent else Theme.colors.lineStrong, CircleShape).padding(2.dp)) { Avatar(member?.person?.avatarUrl, member?.name ?: "?") }
+internal fun RacingFace(member: ClubMember?, yours: Boolean) = RacingFace(member?.person?.avatarUrl, member?.name ?: "?", yours)
+
+@Composable
+internal fun RacingFace(picture: String?, name: String, yours: Boolean) =
+    Box(Modifier.size(FaceSize).border(if (yours) 2.dp else 1.dp, if (yours) Theme.colors.accent else Theme.colors.lineStrong, CircleShape).padding(2.dp)) { Avatar(picture, name) }

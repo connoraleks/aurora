@@ -148,6 +148,7 @@ import live.bookworms.app.goals.Goals
 import live.bookworms.app.goals.GoalsPage
 import live.bookworms.app.home.AlmostThere
 import live.bookworms.app.home.GettingStarted
+import live.bookworms.app.home.CardClubs
 import live.bookworms.app.home.HomeCards
 import live.bookworms.app.home.HomeFriends
 import live.bookworms.app.home.HomeScreen
@@ -346,6 +347,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     LaunchedEffect(your) { your.page.mapNotNull { it?.genres }.distinctUntilChanged().drop(1).collect { settings.saw(ProfileChanges(genres = it)) } }
     val home = viewModel(account) { HomeCards(backend, copies, account.userId, actions.notes) }
     LaunchedEffect(shelf, home) { shelf.loads.collect { if (it > 0) home.load() } }
+    val race = viewModel(account) { CardClubs(backend, account.userId) }
     val almost = viewModel(account) { AlmostThere(backend, copies, account.userId) }
     // What you read brings you closer to one, and what you earned you aren't close to anymore.
     LaunchedEffect(shelf, almost) { merge(shelf.loads.filter { it > 0 }, shelf.savedChanges, trophies.changed.drop(1)).conflate().collect { almost.load() } }
@@ -441,7 +443,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             BookMenus(shelf, mine, stacks, actions, timer, backend::chapters, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
-                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, instant), ClubsHere(clubs, shelf, clubDoors), almost, { places.open(TrophiesKey(opensOn = it)) }, places.toTop, now,
+                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, instant), ClubsHere(clubs, shelf, clubDoors), race, almost, { places.open(TrophiesKey(opensOn = it)) }, places.toTop, now,
                         notice = newer.onHome.collectAsStateWithLifecycle().value?.let { { modifier -> UpdateCard(it, get, newer::notNow, modifier) } },
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }
