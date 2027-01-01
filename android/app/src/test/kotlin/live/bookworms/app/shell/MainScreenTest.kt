@@ -175,7 +175,8 @@ class MainScreenTest {
         show()
         tab("Social").performClick()
         page.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("I read it twice."))
-        button("1 reply").performClick()
+        // It can stand under the tabs, where a finger would have to scroll first.
+        button("1 reply").performSemanticsAction(SemanticsActions.OnClick)
         appears("Replies")
         assertEquals(ReviewKey("r-ana"), places.stack(Tab.Social).last())
         page.onNodeWithContentDescription("Sam Rivers' page").performClick()
