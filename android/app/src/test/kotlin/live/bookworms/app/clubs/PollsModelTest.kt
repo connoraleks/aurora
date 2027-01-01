@@ -10,6 +10,7 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LATELY
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Poll
+import live.bookworms.app.data.PollOption
 import live.bookworms.app.data.PollVote
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.friends.FriendStore
@@ -239,13 +240,37 @@ class PollsModelTest {
         assertEquals(2, asked("createPoll").size)
     }
 
-    @Test fun `changed after that, it takes the place of the first`() = opened { model ->
+    @Test fun `nor does the same question from another form make a second`() = opened { model ->
+        service.after = { if (it.startsWith("createPoll")) { service.before = { q -> if (q.startsWith("polls")) throw slow }; throw slow } }
+        model.create("f", "Snacks?", asks, false)
+        service.before = {}
+        service.after = {}
+        assertEquals(Outcome.Saved, model.create("g", "Snacks?", asks, false))
+        assertEquals(1, asked("createPoll").size)
+    }
+
+    @Test fun `while nobody knows which are there, none is started`() = runBlocking {
+        clubs.load()
+        val model = model()
+        change("p-cake") { it.copy(question = "Snacks?", options = listOf(PollOption("a", "Yes"), PollOption("b", "No"))) }
+        fails("polls", lost)
+        assertEquals(failed(BookActions.OFFLINE), model.create("f", "Snacks?", asks, false))
+        assertEquals(emptyList<String>(), asked("createPoll"))
+        service.before = { if (it.startsWith("createPoll")) throw slow }
+        assertEquals("an older one isn't it", failed("Couldn't create the poll. Try again."), model.create("f", "Snacks?", asks, false))
+    }
+
+    @Test fun `changed after that, the first stays, and only who says so again asks both`() = opened { model ->
         service.after = { if (it.startsWith("createPoll")) { service.before = { q -> if (q.startsWith("polls")) throw slow }; throw slow } }
         model.create("f", "Snaks?", asks, false)
         service.before = {}
         service.after = {}
+        fun there() = service.polls.getValue("tide").map { it.question }.filter { it.startsWith("Sna") }
+        assertEquals(failed("Your first version was created after all. To ask this one too, tap Create again."), model.create("f", "Snacks?", asks, false))
+        assertEquals("the club was told of it", listOf("Snaks?"), there())
+        assertEquals(emptyList<String>(), asked("deletePoll"))
         assertEquals(Outcome.Saved, model.create("f", "Snacks?", asks, false))
-        assertEquals(listOf("Snacks?"), service.polls.getValue("tide").map { it.question }.filter { it.startsWith("Sna") })
+        assertEquals(listOf("Snacks?", "Snaks?"), there())
     }
 
     // Closing and deleting

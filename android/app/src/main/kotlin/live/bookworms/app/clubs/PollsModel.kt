@@ -132,23 +132,18 @@ class PollsModel(
     private var unsure: Unsure? = null
     private var busy = false
 
-    /** Blank [options] don't count. Trying again from the same [form] never leaves two, whatever was changed in between. */
+    /** Blank [options] don't count. Trying again, from the same [form] or with the same words, first looks whether it's there: the club was told of that one, so it stays. */
     suspend fun create(form: String, question: String, options: List<String>, many: Boolean): Outcome = one { create(form, Asked(question.trim(), options.map { it.trim() }.filter { it.isNotEmpty() }, many)) }
 
     private suspend fun create(form: String, asked: Asked): Outcome {
-        unsure?.takeIf { it.form == form }?.let { first ->
+        unsure?.takeIf { it.form == form || it.asked == asked }?.let { first ->
             val made = (ask() ?: return Outcome.Failed(BookActions.OFFLINE)).find { it.isIt(first) }
             unsure = null
-            if (made != null && first.asked == asked) return Outcome.Saved
-            // A question can't be changed. One that somebody answered stays.
-            if (made != null && made.votes.isEmpty()) try {
-                backend.deletePoll(made.id)
-            } catch (e: BackendError) {
-                unsure = first
-                return Outcome.Failed(NOT_CREATED.unlessOffline(e))
-            }
+            if (made != null) return if (first.asked == asked) Outcome.Saved else Outcome.Failed("Your first version was created after all. To ask this one too, tap Create again.")
         }
-        val it = Unsure(form, asked, said.value.polls.orEmpty().mapTo(HashSet()) { it.id })
+        // Without knowing which were there, a new one couldn't be told from them.
+        val before = said.value.polls ?: ask() ?: return Outcome.Failed(BookActions.OFFLINE)
+        val it = Unsure(form, asked, before.mapTo(HashSet()) { it.id })
         try {
             backend.createPoll(clubId, asked.question, asked.options, asked.many)
         } catch (e: BackendError) {
