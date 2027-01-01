@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,7 +32,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.FlowRow
 import java.time.Instant
 import kotlinx.coroutines.flow.StateFlow
 import live.bookworms.app.R
@@ -53,17 +53,18 @@ import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
 import live.bookworms.app.friends.ActivityStore
+import live.bookworms.app.friends.BuddyStore
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.NotesStore
 import live.bookworms.app.friends.PeopleDoors
-import live.bookworms.app.friends.SharedBook
 import live.bookworms.app.friends.ReviewMoves
 import live.bookworms.app.friends.ReviewWords
+import live.bookworms.app.friends.SharedBook
 import live.bookworms.rules.BookPeople
 import live.bookworms.rules.Words
 
-/** What a book's page needs to know of others: what you say to them, who they are to you, where they lead, whether swear words are [covers]ed, your [clubs], and [you]. What you sent each other is in [notes], and [share] sends a book. */
-class BookCrowd(val activity: ActivityStore, val friends: FriendStore, val doors: PeopleDoors, val covers: Boolean, val clubs: ClubStore, val clubDoors: ClubDoors, val you: StateFlow<Me?>, val notes: NotesStore, val share: (SharedBook) -> Unit, val now: () -> Instant = Instant::now)
+/** What a book's page needs to know of others: what you say to them, who they are to you, where they lead, whether swear words are [covers]ed, your [clubs], and [you]. What you sent each other is in [notes], what you read together in [buddies], and [share] sends a book. */
+class BookCrowd(val activity: ActivityStore, val friends: FriendStore, val doors: PeopleDoors, val covers: Boolean, val clubs: ClubStore, val clubDoors: ClubDoors, val you: StateFlow<Me?>, val notes: NotesStore, val buddies: BuddyStore, val share: (SharedBook) -> Unit, val now: () -> Instant = Instant::now)
 
 /** What a tap on the card does, besides what a review does by itself. */
 internal class PeopleActs(val turnTimes: () -> Unit, val report: (userId: String) -> Unit, val share: () -> Unit, val recommend: () -> Unit)

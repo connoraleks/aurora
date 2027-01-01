@@ -62,4 +62,14 @@ class BuddyPictures {
         tick("Add dates")
         onNode(hasText("Start the buddy read") and hasClickAction()).performScrollTo()
     }
+
+    @Test fun `where they wait on Social`() = app("buddies-social", "For you", Places().apply { friends() }) {
+        waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(hasText("With Ana and Leo", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `where they are on a book`() = app("buddies-book", "Buddy read", Places().apply { open(BookKey("salt")) }) {
+        press("Friends")
+        comes("Share with friends")
+        onNode(hasText("Share with friends") and hasClickAction()).performScrollTo()
+    }
 }

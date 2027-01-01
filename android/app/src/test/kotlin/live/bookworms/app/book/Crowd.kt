@@ -11,6 +11,7 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.friends.ActivityStore
+import live.bookworms.app.friends.BuddyStore
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.NotesStore
 import live.bookworms.app.friends.PeopleDoors
@@ -21,8 +22,8 @@ import live.bookworms.app.library.Outcome
 fun crowdOf(service: FakeBackend, notes: Notes, opened: MutableList<Any> = mutableListOf(), covers: Boolean = true, moves: Flow<Unit> = emptyFlow(), now: () -> Instant = Instant::now): BookCrowd {
     val copies = copiesHere()
     val friends = FriendStore(service, copies, ME, notes)
-    val doors = PeopleDoors({ opened += "person $it" }, { opened += "book $it" }, { opened += "people $it" }, { id, shown -> opened += "review $id $shown" }, { opened += "guestbook $it" }, { who, key -> opened += "trophy ${who?.id} $key" })
+    val doors = PeopleDoors({ opened += "person $it" }, { opened += "book $it" }, { opened += "people $it" }, { id, shown -> opened += "review $id $shown" }, { opened += "guestbook $it" }, { who, key -> opened += "trophy ${who?.id} $key" }, { opened += "buddy read $it" })
     val none: (String) -> Unit = { opened += "club's $it" }
     val clubs = ClubDoors({ opened += "club $it" }, none, none, none, {}, {}, {}, none, none, none, none, { _, _ -> }, { club, book -> opened += "talk of $club about $book" }, none, { _, _ -> }, none, none, none, none, none, none, none, none) { Outcome.Saved }
-    return BookCrowd(ActivityStore(service, friends, copies, ME, notes), friends, doors, covers, ClubStore(service, copies, ME, notes), clubs, MutableStateFlow(service.you.let { Me(it.displayName, it.username) }), NotesStore(service, friends, notes, moves, now), { opened += it }, now)
+    return BookCrowd(ActivityStore(service, friends, copies, ME, notes), friends, doors, covers, ClubStore(service, copies, ME, notes), clubs, MutableStateFlow(service.you.let { Me(it.displayName, it.username) }), NotesStore(service, friends, notes, moves, now), BuddyStore(service, friends, ME, notes, moves, now), { opened += it }, now)
 }

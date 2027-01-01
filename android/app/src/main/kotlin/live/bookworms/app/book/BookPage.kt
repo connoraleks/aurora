@@ -67,16 +67,17 @@ import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
 import live.bookworms.app.design.RoundButton
+import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
 import live.bookworms.app.design.shareWords
-import live.bookworms.app.design.RowDivider
 import live.bookworms.app.friends.KnownBookNotes
 import live.bookworms.app.friends.ReviewMoves
 import live.bookworms.app.friends.SharedBook
+import live.bookworms.app.friends.rememberBuddyMoves
 import live.bookworms.app.friends.rememberNoteMoves
 import live.bookworms.app.friends.shared
 import live.bookworms.app.goals.FinishBySheet
@@ -162,12 +163,22 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     val blocked = remember(lists) { lists?.blocked.orEmpty().mapTo(HashSet()) { it.id } }
     val sent by crowd.notes.books.collectAsStateWithLifecycle()
     LaunchedEffect(crowd.notes, model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { crowd.notes.loadBook(model.bookId) } }
+    val reads by crowd.buddies.mine.collectAsStateWithLifecycle()
+    LaunchedEffect(crowd.buddies, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { crowd.buddies.load() } }
     val noteMoves = rememberNoteMoves(crowd.notes, crowd.activity.userId, crowd.doors.person)
+    val buddyMoves = rememberBuddyMoves(crowd.buddies, crowd.activity.userId, crowd.now(), crowd.doors.buddyRead)
     val shareIt = { crowd.share(state.copy?.shared() ?: SharedBook(model.bookId, state.title)) }
     val said = @Composable {
         QuotesRow(state, model.bookId, saved.copy(others = saved.others.filter { it.userId !in blocked }), QuoteMoves({ scope.launch { model.quotes.load() } }, { quote -> doing.run { model.quotes.pin(quote.id, !quote.pinned) } }, doing.say) { quoting = it })
         RowDivider()
-        FriendsRow(sent[model.bookId] ?: KnownBookNotes(), crowd.activity.userId, crowd.covers, crowd.now(), noteMoves, { scope.launch { crowd.notes.loadBook(model.bookId) } }, shareIt)
+        FriendsRow(
+            sent[model.bookId] ?: KnownBookNotes(), reads.copy(reads = reads.reads?.filter { it.book.id == model.bookId }), crowd.activity.userId, crowd.covers, crowd.now(), noteMoves, buddyMoves,
+            {
+                scope.launch { crowd.notes.loadBook(model.bookId) }
+                scope.launch { crowd.buddies.load(force = true) }
+            },
+            shareIt,
+        )
     }
 
     val yourTags by tags.index.collectAsStateWithLifecycle()
@@ -209,6 +220,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                     try {
                         crowd.clubs.load(force = true)
                         crowd.notes.loadBook(model.bookId)
+                        crowd.buddies.load(force = true)
                         model.reload()
                     } finally {
                         asked = false
