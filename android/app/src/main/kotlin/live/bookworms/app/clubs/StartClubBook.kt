@@ -18,10 +18,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
 import live.bookworms.app.auth.takesFocus
 import live.bookworms.app.book.Day
 import live.bookworms.app.book.PickDay
@@ -32,6 +38,7 @@ import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
+import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.ClubBooks
 import live.bookworms.rules.FinishPlans
 
@@ -47,9 +54,14 @@ internal fun StartQuestion(book: ClubBook, current: ClubBook?, today: String, st
     var dated by rememberSaveable { mutableStateOf(true) }
     var picking by rememberSaveable { mutableStateOf(false) }
     val place = remember { BringIntoViewRequester() }
-    LaunchedEffect(place) { place.bringIntoView() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    // The tab bar lies over the page's end.
+    val foot = with(LocalDensity.current) { (LocalPageRoom.current.calculateBottomPadding() + 12.dp).toPx() }
+    LaunchedEffect(place) {
+        snapshotFlow { size }.first { it != IntSize.Zero }.let { place.bringIntoView(Rect(0f, 0f, it.width.toFloat(), it.height + foot)) }
+    }
     val shape = RoundedCornerShape(18.dp)
-    Column(Modifier.bringIntoViewRequester(place).fillMaxWidth().background(Theme.colors.surfaceSunken, shape).border(1.dp, Theme.colors.line, shape).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.bringIntoViewRequester(place).onSizeChanged { size = it }.fillMaxWidth().background(Theme.colors.surfaceSunken, shape).border(1.dp, Theme.colors.line, shape).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(asked.question, Modifier.takesFocus().focusable().semantics { heading() }, style = Theme.display(20))
             asked.detail?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.footnote) }

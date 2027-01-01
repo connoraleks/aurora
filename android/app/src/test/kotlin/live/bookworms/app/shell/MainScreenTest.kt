@@ -229,6 +229,31 @@ class MainScreenTest {
         page.onAllNodesWithText("Create invite link").assertCountEquals(0)
     }
 
+    @Test fun `a club's next book is chosen from its Books page, and that ends when you aren't in it anymore`() {
+        service.withClubs()
+        show()
+        page.runOnIdle { places.open(ClubBooksKey("tide")) }
+        appears("Add a book")
+        button("Add a book").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Choose the club's book")
+        page.onNodeWithContentDescription("Cancel").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodesWithText("Choose the club's book").fetchSemanticsNodes().isEmpty() }
+        button("Add a book").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Can't find it? Add it by hand")
+        button("Can't find it? Add it by hand").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Use this book")
+        page.onNode(hasSetTextAction() and hasText("Title")).performTextInput("Our zine")
+        button("Use this book").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Choose for the club")
+        service.clubs = service.clubs.filter { it.id != "tide" }
+        service.clubPages = emptyMap()
+        service.before = { if (it.startsWith("chooseClubBook")) throw BackendError(403, ClubCareBackend.NOT_YOURS, "no") }
+        button("Choose for the club").performSemanticsAction(SemanticsActions.OnClick)
+        appears("You're not in Tidewater anymore.")
+        page.onAllNodesWithText("Choose the club's book").assertCountEquals(0)
+        assertEquals(listOf<NavKey>(FirstPage(Tab.Home)), places.stack(Tab.Home).toList())
+    }
+
     @Test fun `leaving a club closes everything of it, and says so`() {
         service.withClubs()
         show()

@@ -74,6 +74,7 @@ import live.bookworms.app.book.BookModel
 import live.bookworms.app.book.BookPage
 import live.bookworms.app.book.ChaptersModel
 import live.bookworms.app.book.ChaptersPage
+import live.bookworms.app.clubs.ChooseClubBookSheet
 import live.bookworms.app.clubs.ClubBooksPage
 import live.bookworms.app.clubs.ClubCare
 import live.bookworms.app.clubs.ClubDoors
@@ -162,6 +163,7 @@ import live.bookworms.app.library.LibraryModel
 import live.bookworms.app.library.LibraryScreen
 import live.bookworms.app.library.MyShelves
 import live.bookworms.app.library.Notes
+import live.bookworms.app.library.Pickers
 import live.bookworms.app.library.SelectionBar
 import live.bookworms.app.library.SeriesStackModel
 import live.bookworms.app.library.SeriesStackPage
@@ -357,16 +359,19 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     fun readsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "reads of $id") { ClubReads(backend, clubs, club, id, actions.notes) { now().toLocalDate().toString() } } }
     /** The club you're inviting people to. */
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
+    /** The club you're choosing a book for, and whether it's the one it reads now. */
+    var choosing by rememberSaveable { mutableStateOf<Pair<String, Boolean>?>(null) }
     LaunchedEffect(clubs, places) { clubs.gone.collect {
-        val asking = it.id == inviting
-        if (asking) inviting = null
+        val asking = it.id == inviting || it.id == choosing?.first
+        if (it.id == inviting) inviting = null
+        if (it.id == choosing?.first) choosing = null
         if (places.leaveClub(it.id) || asking) actions.notes.show(it.words)
     } }
     var starting by rememberSaveable { mutableStateOf(false) }
     val clubDoors = remember(places, adding) {
         ClubDoors(
             club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it }, settings = { places.open(ClubSettingsKey(it)) }, reports = { places.open(ClubReportsKey(it)) },
-            books = { places.open(ClubBooksKey(it)) }, choose = { club, now -> },
+            books = { places.open(ClubBooksKey(it)) }, choose = { club, now -> choosing = club to now },
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
@@ -381,6 +386,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val importing = viewModel(account) { ImportModel(backend, shelf, actions.notes) }
     val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
     val filler = viewModel(account, "add books") { SearchModel(backend, copies, account.userId) }
+    val clubFinder = viewModel(account, "choose a club's book") { SearchModel(backend, copies, account.userId) }
     val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
     val life = LocalLifecycleOwner.current
@@ -562,6 +568,11 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
     if (starting) CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StartClubSheet(clubs, actions.notes, clubDoors.club) { starting = false } }
     inviting?.let { club -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { InvitePeopleSheet(viewModel(key = "invite to $club") { ClubInvites(backend, club, actions.notes, { clubs.runs(club) }, instant) }, clubs) { inviting = null } } }
+    choosing?.let { (club, now) ->
+        CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
+            ChooseClubBookSheet(club, now, clubOf(club), readsOf(club), remember(account) { Pickers(shelf, clubFinder, adding, backend) }) { choosing = null }
+        }
+    }
     places.joining?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { JoinClubSheet(backend, clubs, actions.notes, it, clubDoors.club, places::joined) } }
     stepping?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { PageSteps(it, parts) { stepping = null } } }
     dressing?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ThemeSheet(dress, shelf, looks, actions.notes, atBook = it == Dressing.Book) { dressing = null } } }

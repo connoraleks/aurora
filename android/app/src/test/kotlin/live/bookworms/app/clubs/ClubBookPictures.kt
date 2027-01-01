@@ -1,0 +1,83 @@
+package live.bookworms.app.clubs
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import java.time.LocalDateTime
+import java.time.ZoneId
+import live.bookworms.app.data.ClubBook
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.Me
+import live.bookworms.app.data.Session
+import live.bookworms.app.data.copiesHere
+import live.bookworms.app.design.picture
+import live.bookworms.app.friends.NOON
+import live.bookworms.app.library.row
+import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.ClubBooksKey
+import live.bookworms.app.shell.ClubKey
+import live.bookworms.app.shell.MainScreen
+import live.bookworms.app.shell.Places
+import live.bookworms.rules.FoundBook
+import live.bookworms.rules.SpaceBook
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** What a club reads, as who looks after it sees it. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+class ClubBookPictures {
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withClubs().apply {
+        me = Me("Sam Reed", "sam")
+        books = listOf(row("The Salt Road", "reading", 41.0, "Ines Duarte", id = "salt").let { it.copy(book = it.book.copy(id = ROAD.id)) }, row("Emma", "want_to_read", author = "Jane Austen"))
+        clubPages = clubPages.mapValues { (_, club) ->
+            club.copy(books = listOf(
+                club.books.single().copy(startedAt = "2026-12-19T10:00:00+00:00", finishBy = "2027-01-16"), ClubBook("cb-circe", SpaceBook("circe", "Circe", listOf("Madeline Miller")), current = false),
+                ClubBook("cb-dune", SpaceBook("dune", "Dune", listOf("Frank Herbert")), current = false, finishBy = "2027-02-20"),
+            ))
+        }
+        found = { listOf(
+            FoundBook("Piranesi", authors = listOf("Susanna Clarke"), publishedYear = 2020, pageCount = 272, openLibraryId = "OL1W", knownReaders = 2), FoundBook("The Prisons", authors = listOf("Giovanni Battista Piranesi"), publishedYear = 1973, googleBooksId = "g2"),
+        ) }
+    }
+
+    private fun books(name: String, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = hasText("Reading since", substring = true), then = then) {
+        MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")); open(ClubBooksKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    private fun ComposeUiTest.comes(words: String) = waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeBy(100); waitForIdle(); onAllNodes(hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun ComposeUiTest.looked() {
+        onNode(hasClickAction() and hasText("Add a book")).performSemanticsAction(SemanticsActions.OnClick)
+        comes("In your library")
+        onNode(hasSetTextAction()).performTextInput("piranesi")
+        comes("Susanna Clarke")
+    }
+
+    @Test fun `all of them`() = books("club-books")
+
+    @Test fun `starting the next`() = books("club-books-start") {
+        onNode(hasContentDescription("Options for Circe")).performSemanticsAction(SemanticsActions.OnClick)
+        comes("Start reading it now")
+        onNode(hasText("Start reading it now")).performSemanticsAction(SemanticsActions.OnClick)
+        comes("Not yet")
+    }
+
+    @Test fun `finding another`() = books("club-book-find") { looked() }
+
+    @Test fun `and where it goes`() = books("club-book-choose") {
+        looked()
+        onNode(hasClickAction() and hasText("Piranesi")).performSemanticsAction(SemanticsActions.OnClick)
+        comes("Choose for the club")
+        onNode(hasText("Reading now") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        comes("moves to finished books")
+    }
+}

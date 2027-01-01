@@ -1,5 +1,7 @@
 package live.bookworms.app.clubs
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
@@ -24,6 +27,7 @@ import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
 import live.bookworms.app.share.PictureFiles
 import live.bookworms.app.share.PictureStudio
+import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.SpaceBook
@@ -77,6 +81,16 @@ class ClubBooksPageTest : OnClubs() {
         page.onNode(hasText("Leo Park") and hasText("12%")).press()
         assertEquals(listOf("person leo_reads"), opened)
         page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `the question to start one comes up whole, over the tab bar`() {
+        onClubs { CompositionLocalProvider(LocalPageRoom provides PaddingValues(bottom = 120.dp)) { ClubBooksPage(model, reads, yourBooks, studio, ME, clubDoors, { time }) {} } }
+        appears("Circe")
+        options("Circe", "Start reading it now")
+        appears("Not yet")
+        page.waitForIdle()
+        val last = page.onNode(hasText("Not yet") and hasClickAction()).fetchSemanticsNode()
+        with(page.density) { assertTrue("it ends at ${(last.positionInRoot.y + last.size.height).toDp()}", (last.positionInRoot.y + last.size.height).toDp() <= 771.dp) }
     }
 
     @Test fun `each of them opens`() {

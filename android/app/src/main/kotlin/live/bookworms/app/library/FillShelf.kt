@@ -139,14 +139,14 @@ internal fun FillShelf(shelfId: String, model: ShelfModel, mine: MyShelves, addi
 
 private const val SHELF = "this shelf"
 
-/** Looks for books with what you type in it. It's where you begin, and its keyboard goes as you scroll through what was found. */
+/** Looks for books, or what else is in [scope], with what you type in it. It's where you begin, and its keyboard goes as you scroll through what was found. */
 @Composable
-internal fun FinderField(text: TextFieldState, label: String, name: String, finder: SearchModel, scroll: ScrollState) {
+internal fun FinderField(text: TextFieldState, label: String, name: String, finder: SearchModel, scroll: ScrollState, scope: SearchScope = SearchScope.Books) {
     val typed = text.text.trim().toString()
     val keys = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     var began by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(typed) { finder.look(typed, SearchScope.Books) }
+    LaunchedEffect(typed, scope) { finder.look(typed, scope) }
     LaunchedEffect(Unit) {
         if (!began) focus.requestFocus()
         began = true
