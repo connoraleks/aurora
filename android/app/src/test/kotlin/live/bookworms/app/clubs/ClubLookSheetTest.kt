@@ -81,7 +81,7 @@ class ClubLookSheetTest : OnTide() {
     @Test fun `the club's own color shows, and can match the emblem again`() {
         open(ClubLook(whale, "", PlateInk.Forest.color))
         assertEquals("Forest", picked().first())
-        button("Match the emblem").press()
+        choice("Match the emblem").press()
         until { picked().first() == "Match the emblem" }
         assertEquals(listOf("""saveClubLook tide {"emblem":{"frame":"seal","ink":"navy","motif":"cat","initials":"TW"},"motto":null,"color":null}"""), save())
     }

@@ -21,19 +21,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import live.bookworms.app.book.ReportSheet
 import live.bookworms.app.data.Club
@@ -67,6 +74,7 @@ import live.bookworms.app.library.Outcome
 import live.bookworms.app.settings.SettingSwitch
 import live.bookworms.app.settings.SettingsCard
 import live.bookworms.app.settings.Under
+import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.Person
@@ -204,17 +212,20 @@ private fun LooksCard(club: Club, decorate: () -> Unit, dress: () -> Unit) = Gla
     }
 }
 
-/** Brings this into view once, when the page opens [here]. */
+/** Brings this into view once, clear of the tabs, when the page opens [here]. */
 @Composable
 private fun Modifier.startingHere(here: Boolean): Modifier {
     if (!here) return this
     val bringer = remember { BringIntoViewRequester() }
+    val tabs = with(LocalDensity.current) { LocalPageRoom.current.calculateBottomPadding().toPx() }
+    var size by remember { mutableStateOf<IntSize?>(null) }
     var brought by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!brought) bringer.bringIntoView()
+        val all = snapshotFlow { size }.filterNotNull().first()
+        if (!brought) bringer.bringIntoView(Rect(0f, 0f, all.width.toFloat(), all.height + tabs))
         brought = true
     }
-    return bringIntoViewRequester(bringer)
+    return bringIntoViewRequester(bringer).onSizeChanged { size = it }
 }
 
 private const val CHAT = "One chat for everyone in the club. A message about a book stays covered until each member gets there. Switched off, nobody can read or write in it, and what was said comes back when you switch it on."

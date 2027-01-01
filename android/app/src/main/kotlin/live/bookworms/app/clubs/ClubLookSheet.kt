@@ -78,7 +78,12 @@ internal fun ClubLookSheet(care: ClubCare, club: Club, close: () -> Unit) {
         Part("Club color", "The club's page and its club card are in this color. The emblem and motto keep their own ink.") {
             val ink = look.emblem?.ink
             val match = if (ink == null) "No color" else "Match the emblem"
-            OutlinedChoice(match, look.color == null, { pick { it.copy(color = null) } }, Modifier.fillMaxWidth(), still) { if (ink != null) Dab(ink) }
+            OutlinedChoice(match, look.color == null, { pick { it.copy(color = null) } }, Modifier.fillMaxWidth(), still, named = false) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (ink != null) Dab(ink)
+                    Text(match, color = Theme.colors.ink, style = Theme.callout)
+                }
+            }
             Inks("Club color", { it.color == look.color }, still) { one -> pick { it.copy(color = one.color) } }
             ColorRow("Any color", look.shownColor ?: Bookplate.sample(club.name).ink.color, still) { coloring = true }
         }
