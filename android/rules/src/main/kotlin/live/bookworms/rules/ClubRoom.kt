@@ -57,6 +57,7 @@ data class ClubRoom(val since: String, val founder: String? = null, val booksRea
             else -> "Joined ${Days.text(joinedAt, "MMMM yyyy")}"
         }
 
-        fun memberBadge(userId: String, role: ClubRole, founder: String?): String? = if (userId == founder) "Founder" else role.label
+        /** One each: a title they hold, else what they are to the club. */
+        fun memberBadge(userId: String, role: ClubRole, founder: String?, titles: Superlatives?): String? = titles?.of(userId) ?: if (userId == founder) "Founder" else role.label
     }
 }

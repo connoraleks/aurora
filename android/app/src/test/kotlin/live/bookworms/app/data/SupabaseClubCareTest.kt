@@ -7,11 +7,20 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import live.bookworms.app.auth.TestKeys
+import live.bookworms.app.data.ClubCareBackend.Companion.notEarned
+import live.bookworms.rules.Bookplate
+import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.InviteState
+import live.bookworms.rules.Keepsake
 import live.bookworms.rules.Person
+import live.bookworms.rules.PlateFrame
+import live.bookworms.rules.PlateInk
+import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.Reads
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.RoomLook
+import live.bookworms.rules.ShelfStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -121,18 +130,53 @@ class SupabaseClubCareTest {
         assertEquals("no row is a no, and one the database gave", ClubCareBackend.NOT_YOURS to false, no.code to no.isUnsure)
     }
 
-    @Test fun `its chat, on or off`() = runBlocking {
+    @Test fun `its switches, each in its own column`() = runBlocking {
         val backend = signedIn()
-        service.answer("/rest/v1/clubs", """[{"chat_on":true}]""")
-        assertEquals(true, backend.clubChat("c1"))
-        assertEquals("chat_on", one("GET /rest/v1/clubs").columns())
+        service.answer("/rest/v1/clubs", """[{"chat_on":true,"superlatives":false}]""")
+        assertEquals(setOf(ClubSwitch.Chat), backend.clubSwitches("c1"))
+        assertEquals("chat_on,superlatives", one("GET /rest/v1/clubs").columns())
         service.answer("PATCH /rest/v1/clubs", """[{"id":"c1"}]""")
-        backend.setClubChat("c1", false)
-        assertEquals(json("""{"chat_on":false}"""), json(one("PATCH /rest/v1/clubs").body))
+        backend.setClubSwitch("c1", ClubSwitch.Chat, false)
+        backend.setClubSwitch("c1", ClubSwitch.Superlatives, true)
+        assertEquals(listOf("""{"chat_on":false}""", """{"superlatives":true}""").map(::json), service.asked("PATCH /rest/v1/clubs").map { json(it.body) })
         service.answer("PATCH /rest/v1/clubs", "[]")
-        assertEquals(ClubCareBackend.NOT_YOURS, failure { backend.setClubChat("c1", true) }.code)
+        assertEquals(ClubCareBackend.NOT_YOURS, failure { backend.setClubSwitch("c1", ClubSwitch.Chat, true) }.code)
         service.answer("GET /rest/v1/clubs", "[]")
-        assertEquals("a club that's gone has no switch", ClubCareBackend.NOT_YOURS, failure { backend.clubChat("c1") }.code)
+        assertEquals("a club that's gone has no switch", ClubCareBackend.NOT_YOURS, failure { backend.clubSwitches("c1") }.code)
+    }
+
+    @Test fun `its look and its room are saved apart`() = runBlocking {
+        val backend = signedIn()
+        service.answer("PATCH /rest/v1/clubs", """[{"id":"c1"}]""")
+        val dressed = ClubLook(Bookplate(PlateFrame.Round, PlateInk.Oxblood, PlateMotif.Book, "TC"), "One more chapter", "#33415c")
+        backend.saveClubLook("c1", dressed, ClubLook())
+        backend.saveClubLook("c1", ClubLook(), dressed)
+        backend.saveClubRoom("c1", RoomLook(ShelfStyle.Oak, listOf(Keepsake.Cat)), RoomLook())
+        backend.saveClubRoom("c1", RoomLook(ShelfStyle.White, emptyList()), RoomLook())
+        val sent = service.asked("PATCH /rest/v1/clubs")
+        assertEquals(
+            listOf(
+                """{"emblem":{"frame":"round","ink":"oxblood","motif":"book","initials":"TC"},"motto":"One more chapter","color":"#33415c"}""", """{"emblem":null,"motto":null,"color":null}""",
+                """{"room_shelf":"oak","room_keepsakes":["cat"]}""", """{"room_shelf":"white","room_keepsakes":[]}""",
+            ).map(::json), sent.map { json(it.body) },
+        )
+        assertEquals(setOf("eq.c1"), sent.map { it.param("id") }.toSet())
+        service.answer("PATCH /rest/v1/clubs", """{"code":"42501","message":"keepsake not earned","details":null,"hint":null}""", 403)
+        assertTrue(failure { backend.saveClubRoom("c1", RoomLook(), RoomLook(ShelfStyle.Oak)) }.notEarned)
+        service.answer("PATCH /rest/v1/clubs", "[]")
+        val refused = listOf(failure { backend.saveClubRoom("c1", RoomLook(), RoomLook(ShelfStyle.Oak)) }, failure { backend.saveClubLook("c1", ClubLook(), dressed) })
+        assertEquals(List(2) { ClubCareBackend.NOT_YOURS to false }, refused.map { it.code to it.notEarned })
+    }
+
+    @Test fun `only what changed of its look and its room is sent`() = runBlocking {
+        val backend = signedIn()
+        service.answer("PATCH /rest/v1/clubs", """[{"id":"c1"}]""")
+        val was = ClubLook(motto = "One more chapter", color = "#33415c")
+        backend.saveClubLook("c1", was.copy(color = null), was)
+        backend.saveClubRoom("c1", RoomLook(ShelfStyle.Oak), RoomLook())
+        backend.saveClubLook("c1", was, was)
+        backend.saveClubRoom("c1", RoomLook(), RoomLook())
+        assertEquals(listOf("""{"color":null}""", """{"room_shelf":"oak"}""").map(::json), service.asked("PATCH /rest/v1/clubs").map { json(it.body) })
     }
 
     @Test fun `what somebody is in it, and whose it is`() = runBlocking {

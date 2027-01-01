@@ -47,6 +47,7 @@ internal class SupabasePictures(private val door: SupabaseDoor, private val webs
             }
             is Moment.ClubPick -> put("clubBookId", moment.clubBookId)
             is Moment.ClubFinish -> put("clubBookId", moment.clubBookId)
+            is Moment.ClubCard -> put("clubId", moment.clubId)
             is Moment.LibraryCard -> put("named", moment.named)
             is Moment.CheckoutCard -> put("named", moment.named)
             is Moment.Streak, is Moment.Reading, is Moment.Portrait, is Moment.Quote -> Unit

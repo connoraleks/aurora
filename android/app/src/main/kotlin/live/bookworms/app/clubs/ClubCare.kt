@@ -8,34 +8,31 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import live.bookworms.app.book.reported
-import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubCareBackend
 import live.bookworms.app.data.ClubMember
+import live.bookworms.app.data.ClubSwitch
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.outlasting
-import live.bookworms.app.library.unlessOffline
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.Words
 
 /**
- * Looks after a club: its name, its chat and who is in it, and gets you out of it. What it is now is
+ * Looks after a club: its name, what's switched on in it and who is in it, and gets you out of it. What it is now is
  * on its [page], which every change is on once the database said yes. After a no, or no answer at
  * all, the club is asked again first: somebody else may have changed it, or what you are in it.
  */
 class ClubCare(private val backend: ClubCareBackend, private val clubs: ClubStore, val page: ClubModel, private val clubId: String, private val me: String, val notes: Notes) : ViewModel() {
-    private val switched = MutableStateFlow<Boolean?>(null)
+    private val switches = ClubSwitches(backend, clubId)
 
-    /** Whether it has its chat. Null until that's known, and for who doesn't run it. */
-    val chat: StateFlow<Boolean?> = switched.asStateFlow()
+    /** What's switched on in it. One isn't in it until that's known, and none for who doesn't run it. */
+    val switched: StateFlow<Map<ClubSwitch, Boolean>> = switches.on
 
-    private val couldnt = MutableStateFlow<Old?>(null)
-
-    /** The chat couldn't be asked about. */
-    val trouble: StateFlow<Old?> = couldnt.asStateFlow()
+    /** The switches couldn't be asked about. */
+    val trouble: StateFlow<Old?> = switches.trouble
 
     private val going = MutableStateFlow<Set<String>>(emptySet())
 
@@ -44,24 +41,8 @@ class ClubCare(private val backend: ClubCareBackend, private val clubs: ClubStor
 
     suspend fun load() = viewModelScope.launch {
         page.load()
-        if (page.page.value.club?.role?.isAdmin == true && !switching) askChat()
+        if (page.page.value.club?.role?.isAdmin == true) switches.ask()
     }.join()
-
-    /** False when it can't be asked. */
-    private suspend fun askChat(): Boolean = try {
-        val before = switches
-        val on = backend.clubChat(clubId)
-        // Unless you switched it since.
-        if (switches == before) {
-            had = on
-            if (!switching) switched.value = on
-        }
-        couldnt.value = null
-        true
-    } catch (e: BackendError) {
-        couldnt.value = if (e.isOffline) Old.Offline else Old.Failed
-        false
-    }
 
     // What it's called
 
@@ -76,46 +57,9 @@ class ClubCare(private val backend: ClubCareBackend, private val clubs: ClubStor
         }
     }
 
-    // Its chat
+    // What's switched on
 
-    /** As the club has it. */
-    private var had: Boolean? = null
-
-    /** How often you did. */
-    private var switches = 0
-    private var switching = false
-
-    /** Moves the switch at once. Of quick taps the last one counts. */
-    suspend fun setChat(on: Boolean): Outcome {
-        switched.value = on
-        switches++
-        if (switching) return Outcome.Busy
-        switching = true
-        return viewModelScope.outlasting(notes) {
-            try {
-                while (switched.value != had) {
-                    val to = checkNotNull(switched.value)
-                    try {
-                        backend.setClubChat(clubId, to)
-                        had = to
-                    } catch (e: BackendError) {
-                        val before = switches
-                        if (e.isUnsure && askChat()) {
-                            // Switched again meanwhile: that's sent whatever became of this one.
-                            if (switches != before) had = null
-                            if (had == null || had == to) continue
-                        }
-                        switched.value = had
-                        if (e.code == ClubCareBackend.NOT_YOURS) page.load()
-                        return@outlasting Outcome.Failed((if (e.code == ClubCareBackend.NOT_YOURS) "Only the owner and admins can switch the chat on or off." else NOT_SAVED).unlessOffline(e))
-                    }
-                }
-                Outcome.Saved
-            } finally {
-                switching = false
-            }
-        }
-    }
+    suspend fun switch(which: ClubSwitch, on: Boolean): Outcome = viewModelScope.outlasting(notes) { switches.set(which, on) { page.load() } }
 
     // Who is in it
 

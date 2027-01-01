@@ -1,0 +1,7 @@
+{"from": "src/domain/club-room.ts", "cases": [
+  {"in":{"out":[],"tap":"cat"},"out":["cat"]},
+  {"in":{"out":["cat"],"tap":"mug"},"out":["cat","mug"]},
+  {"in":{"out":["cat","mug"],"tap":"plant"},"out":["mug","plant"]},
+  {"in":{"out":["cat","mug"],"tap":"cat"},"out":["mug"]},
+  {"in":{"out":["cat","mug"],"tap":"mug"},"out":["cat"]}
+]}

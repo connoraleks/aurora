@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ClubCareBackend
+import live.bookworms.app.data.ClubSwitch
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesIn
@@ -123,57 +124,76 @@ class ClubCareTest {
     // Its chat
 
     @Test fun `the chat's switch moves at once, and back when it wasn't saved`() = opened { care ->
-        assertEquals(true, care.chat.value)
+        assertEquals(true, care.switched.value[ClubSwitch.Chat])
         val gate = CompletableDeferred<Unit>()
-        service.before = { if (it.startsWith("setClubChat")) gate.await() }
-        main.launch { care.setChat(false) }
-        assertEquals(false, care.chat.value)
+        service.before = { if (it.startsWith("setClubSwitch")) gate.await() }
+        main.launch { care.switch(ClubSwitch.Chat, false) }
+        assertEquals(false, care.switched.value[ClubSwitch.Chat])
         gate.complete(Unit)
         assertEquals(setOf("tide"), service.quietClubs)
-        fails("setClubChat", broken)
-        assertEquals(failed("Couldn't save. Try again."), care.setChat(true))
-        assertEquals(false, care.chat.value)
+        fails("setClubSwitch", broken)
+        assertEquals(failed("Couldn't save. Try again."), care.switch(ClubSwitch.Chat, true))
+        assertEquals(false, care.switched.value[ClubSwitch.Chat])
     }
 
     @Test fun `the last of quick taps on it is what's saved`() = opened { care ->
         val gate = CompletableDeferred<Unit>()
-        service.before = { if (it.startsWith("setClubChat")) gate.await() }
-        main.launch { care.setChat(false) }
-        assertEquals(Outcome.Busy, care.setChat(true))
-        assertEquals(true, care.chat.value)
+        service.before = { if (it.startsWith("setClubSwitch")) gate.await() }
+        main.launch { care.switch(ClubSwitch.Chat, false) }
+        assertEquals(Outcome.Busy, care.switch(ClubSwitch.Chat, true))
+        assertEquals(true, care.switched.value[ClubSwitch.Chat])
         gate.complete(Unit)
-        assertEquals(listOf("setClubChat tide false", "setClubChat tide true"), service.asked.filter { it.startsWith("setClubChat") })
+        assertEquals(listOf("setClubSwitch tide Chat false", "setClubSwitch tide Chat true"), service.asked.filter { it.startsWith("setClubSwitch") })
         assertTrue(service.quietClubs.isEmpty())
-        assertEquals(true, care.chat.value)
+        assertEquals(true, care.switched.value[ClubSwitch.Chat])
     }
 
     @Test fun `a switch whose answer got lost is as the club has it`() = opened { care ->
-        loses("setClubChat")
-        assertEquals(Outcome.Saved, care.setChat(false))
-        assertEquals(false, care.chat.value)
+        loses("setClubSwitch")
+        assertEquals(Outcome.Saved, care.switch(ClubSwitch.Chat, false))
+        assertEquals(false, care.switched.value[ClubSwitch.Chat])
         youAre(ClubRole.Member)
         service.after = {}
-        fails("setClubChat", notYours)
-        assertEquals(failed("Only the owner and admins can switch the chat on or off."), care.setChat(true))
+        fails("setClubSwitch", notYours)
+        assertEquals(failed("Only the owner and admins can switch the chat on or off."), care.switch(ClubSwitch.Chat, true))
         assertEquals(ClubRole.Member, care.club?.role)
+    }
+
+    @Test fun `each switch goes by itself`() = opened { care ->
+        val gate = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("setClubSwitch tide Chat")) gate.await() }
+        main.launch { care.switch(ClubSwitch.Chat, false) }
+        assertEquals(Outcome.Saved, care.switch(ClubSwitch.Superlatives, true))
+        assertEquals(mapOf(ClubSwitch.Chat to false, ClubSwitch.Superlatives to true), care.switched.value)
+        // What's asked now is from before the chat was saved, and comes after it.
+        val late = CompletableDeferred<Unit>()
+        service.after = { if (it == "clubSwitches") late.await() }
+        main.launch { care.load() }
+        gate.complete(Unit)
+        late.complete(Unit)
+        assertEquals(mapOf(ClubSwitch.Chat to false, ClubSwitch.Superlatives to true), care.switched.value)
+        assertEquals(setOf("tide"), service.quietClubs)
+        fails("setClubSwitch", notYours)
+        assertEquals(failed("Only the owner and admins can switch superlatives on or off."), care.switch(ClubSwitch.Superlatives, false))
+        assertEquals(true, care.switched.value[ClubSwitch.Superlatives])
     }
 
     @Test fun `only who runs the club is asked about its chat`() = runBlocking {
         store.load()
         val care = main.kept(ClubCare(service, store, pageOf("quiet"), "quiet", ME, notes)).apply { load() }
-        assertNull(care.chat.value)
-        assertEquals(0, changes("clubChat"))
+        assertNull(care.switched.value[ClubSwitch.Chat])
+        assertEquals(0, changes("clubSwitches"))
     }
 
     @Test fun `a chat that couldn't be asked about is unknown, and says why`() = runBlocking {
         store.load()
-        fails("clubChat", lost)
+        fails("clubSwitches", lost)
         val care = main.kept(ClubCare(service, store, pageOf("tide"), "tide", ME, notes)).apply { load() }
-        assertNull(care.chat.value)
+        assertNull(care.switched.value[ClubSwitch.Chat])
         assertEquals(Old.Offline, care.trouble.value)
         service.before = {}
         care.load()
-        assertEquals(true, care.chat.value)
+        assertEquals(true, care.switched.value[ClubSwitch.Chat])
         assertNull(care.trouble.value)
     }
 

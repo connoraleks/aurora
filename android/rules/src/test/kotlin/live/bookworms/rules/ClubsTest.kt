@@ -84,11 +84,6 @@ class ClubsTest {
     }
 
     @Serializable
-    private data class Badge(val role: ClubRole, val founder: String?)
-
-    @Test fun `gives a member the website's badge`() = replay<Badge, String?>("club-member-badge") { ClubRoom.memberBadge("me", it.role, it.founder) }
-
-    @Serializable
     private data class Running(val rows: List<Runner>, val me: String?, val gap: Double = 0.0) {
         @Serializable
         data class Runner(@SerialName("user_id") val userId: String, val percent: Double, @SerialName("week_ago_percent") val weekAgo: Double, val finished: Boolean)

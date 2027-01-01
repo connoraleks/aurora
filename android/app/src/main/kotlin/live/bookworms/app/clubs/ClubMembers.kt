@@ -51,7 +51,7 @@ internal fun MembersCard(club: Club, places: List<ClubPlace>?, room: ClubRoom?, 
         }
         Lines(club.members.take(ClubRoom.MEMBER_ROWS), { it.userId }) { member ->
             val line = ClubRoom.memberLine(club.current?.book?.title, places?.find { it.userId == member.userId }, room?.members?.get(member.userId), member.joinedAt)
-            MemberRow(member, line, ClubRoom.memberBadge(member.userId, member.role, room?.founder), doors.person)
+            MemberRow(member, line, ClubRoom.memberBadge(member.userId, member.role, room?.founder, null), doors.person)
         }
         if (club.members.size > ClubRoom.MEMBER_ROWS) CardAction("All ${Words.formatCount(club.members.size)} members", onClick = all)
     }

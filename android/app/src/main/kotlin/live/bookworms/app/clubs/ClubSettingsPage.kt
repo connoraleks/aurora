@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import live.bookworms.app.book.ReportSheet
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubMember
+import live.bookworms.app.data.ClubSwitch
 import live.bookworms.app.design.ActionRow
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.Choice
@@ -182,13 +183,14 @@ private fun NameCard(form: Described, wrong: String?, waits: Boolean, busy: Bool
 
 @Composable
 private fun ChatCard(care: ClubCare, does: (suspend () -> Outcome) -> Unit) {
-    val chat by care.chat.collectAsStateWithLifecycle()
+    val switched by care.switched.collectAsStateWithLifecycle()
+    val chat = switched[ClubSwitch.Chat]
     val trouble by care.trouble.collectAsStateWithLifecycle()
     val failed = trouble
     if (chat == null && failed != null) TitledCard("Chat") { NotLoaded(failed, "the club's chat switch") { care.load() } } else SettingsCard("Chat", {
         SettingSwitch(
             "Club chat", "One chat for everyone in the club. A message about a book stays covered until each member gets there. Switched off, nobody can read or write in it, and what was said comes back when you switch it on.", chat, null,
-        ) { does { care.setChat(it) } }
+        ) { does { care.switch(ClubSwitch.Chat, it) } }
     })
 }
 

@@ -1,0 +1,6 @@
+{"from": "src/domain/club-room.ts", "cases": [
+  {"in":{"earned":[],"out":[]},"out":["plant","candle"]},
+  {"in":{"earned":["cat","bookends"],"out":["candle","plant"]},"out":["bookends","plant","candle","cat"]},
+  {"in":{"earned":[],"out":["tome","cat"]},"out":["plant","candle","cat","tome"]},
+  {"in":{"earned":["bookend_left","bookends","plant","candle","mug","hourglass","globe","inkwell","trophy","cat","tome"],"out":[]},"out":["bookend_left","bookends","plant","candle","mug","hourglass","globe","inkwell","trophy","cat","tome"]}
+]}

@@ -62,8 +62,8 @@ sealed interface Moment {
     /** One shape without a background, to go over a photo of your own. */
     val cutOut: Boolean get() = false
 
-    /** A page to send along, since nobody can tap what's written in a picture. */
-    fun link(website: String): String = website
+    /** A page to send along, since nobody can tap what's written in a picture. Null when the picture goes alone. */
+    fun link(website: String): String? = website
 
     /** Why it can't be drawn in a [shape]. */
     fun problem(shape: PictureShape): String? = null
@@ -167,6 +167,18 @@ sealed interface Moment {
         override val alt get() = "The book your club finished, with everyone's rating as a dot on one line"
         override val fileName get() = "${SharePictures.slug(club, "club")}-ratings.png"
         override fun link(website: String) = "$website/books/$bookId"
+    }
+
+    /** What a club has read together (src/domain/club-room.ts). Its page is for members alone, so there's none to send along. */
+    @Serializable
+    @SerialName("club_card")
+    data class ClubCard(val clubId: String, val club: String) : Moment {
+        override val kind get() = "club_card"
+        override val label get() = "Club card"
+        override val note get() = "The picture has the club's name, what it has read, and books you have in common. It names nobody."
+        override val alt get() = "${Words.possessive(club)} club card, on a picture to share"
+        override val fileName get() = "${SharePictures.slug(club, "club")}-club-card.png"
+        override fun link(website: String) = null
     }
 
     /** What the app wrote about you ([ReaderPortrait]). */

@@ -215,7 +215,7 @@ class ClubSettingsTest : OnClubs() {
         chat.assertIsOn().performSemanticsAction(SemanticsActions.OnClick)
         until { service.quietClubs == setOf("tide") }
         chat.assertIsOff()
-        service.before = { if (it.startsWith("setClubChat")) throw lost }
+        service.before = { if (it.startsWith("setClubSwitch")) throw lost }
         chat.performSemanticsAction(SemanticsActions.OnClick)
         appears("You're offline.")
         chat.assertIsOff()
@@ -223,7 +223,7 @@ class ClubSettingsTest : OnClubs() {
 
     @Test fun `while it's asked about, its card keeps its place, so nothing moves under your finger`() {
         val answer = CompletableDeferred<Unit>()
-        service.before = { if (it.startsWith("clubChat")) answer.await() }
+        service.before = { if (it.startsWith("clubSwitches")) answer.await() }
         show()
         fun height() = page.onNode(hasText("Members · 4")).fetchSemanticsNode().positionInRoot.y
         val before = height()
@@ -235,7 +235,7 @@ class ClubSettingsTest : OnClubs() {
     }
 
     @Test fun `without an answer about it there's no switch, and a way to ask again`() {
-        service.before = { if (it.startsWith("clubChat")) throw lost }
+        service.before = { if (it.startsWith("clubSwitches")) throw lost }
         show()
         appears("You're not connected. Connect to see the club's chat switch.")
         assertFalse(has(isToggleable()))

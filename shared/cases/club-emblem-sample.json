@@ -1,0 +1,8 @@
+{"from": "src/domain/club-look.ts", "cases": [
+  {"in":"Tuesday Readers","out":{"frame":"round","ink":"oxblood","motif":"book","initials":"TR"}},
+  {"in":"The Night Owls","out":{"frame":"round","ink":"oxblood","motif":"book","initials":"TO"}},
+  {"in":"Émile","out":{"frame":"round","ink":"oxblood","motif":"book","initials":"E"}},
+  {"in":"百","out":{"frame":"round","ink":"oxblood","motif":"book","initials":""}},
+  {"in":"","out":{"frame":"round","ink":"oxblood","motif":"book","initials":""}},
+  {"in":"3 Body Club","out":{"frame":"round","ink":"oxblood","motif":"book","initials":"3C"}}
+]}

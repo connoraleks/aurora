@@ -21,6 +21,7 @@ import live.bookworms.rules.Race
 import live.bookworms.rules.Reads
 import live.bookworms.rules.RoomLook
 import live.bookworms.rules.SpaceBook
+import live.bookworms.rules.Superlatives
 
 /** Clubs, at the database: the same questions and changes as the iPhone app's. Row-level security leaves out every club you aren't in. */
 internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
@@ -202,6 +203,8 @@ internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
     private fun asked(id: String, zone: ZoneId) = arrayOf("p_club" to JsonPrimitive(id), "p_tz" to JsonPrimitive(zone.id))
 
     override suspend fun clubRoom(id: String, zone: ZoneId): ClubRoom? = door.signedIn { ClubRoom.of(door.json.parseToJsonElement(door.call("club_room", *asked(id, zone)))) }
+
+    override suspend fun clubSuperlatives(id: String): Superlatives? = door.signedIn { Superlatives.of(door.json.parseToJsonElement(door.call("club_superlatives", "p_club" to JsonPrimitive(id)))) }
 
     @Serializable
     private data class WeekRow(@SerialName("user_id") val userId: String, @SerialName("days_this_week") val days: Int = 0, @SerialName("books_this_year") val books: Int = 0, val streak: Int = 0)
