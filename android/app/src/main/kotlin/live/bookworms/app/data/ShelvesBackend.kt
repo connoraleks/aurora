@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** A shelf you made yourself. [books] are your copies' ids, in your order. */
 @Serializable
-data class MyShelf(val id: String, val name: String, val description: String? = null, val books: List<String> = emptyList(), val audience: String = "library")
+data class MyShelf(val id: String, val name: String, val description: String? = null, val books: List<String> = emptyList(), val audience: String = "library", val numbered: Boolean = false)
 
 /** Everything the app asks and saves about the shelves you make yourself, by the rules of [BookBackend]. */
 interface ShelvesBackend {
@@ -17,6 +17,9 @@ interface ShelvesBackend {
 
     /** Who can see it, by the key of a [live.bookworms.rules.ShelfAudience]. */
     suspend fun changeAudience(id: String, key: String)
+
+    /** Whether its books are numbered, in your order. */
+    suspend fun numberShelf(id: String, on: Boolean)
 
     /** Its books stay in your library. */
     suspend fun removeShelf(id: String)

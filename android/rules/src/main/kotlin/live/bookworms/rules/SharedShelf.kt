@@ -203,6 +203,7 @@ object SharedShelves {
     fun copyError(message: String?): String = when {
         message.has("up to 100") -> "You can have up to 100 shelves. Delete one to save a copy."
         message.has("shelf_copy_name") -> "Rename one of your copies of this shelf first."
+        message.has(NOT_FOUND) -> GONE
         else -> "Couldn't save a copy. Try again."
     }
 

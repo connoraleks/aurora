@@ -58,16 +58,16 @@ class SupabaseShelvesTest {
         val backend = signedIn()
         service.answer(
             "/rest/v1/collections",
-            """[{"id":"s2","name":"Cozy","description":"For rain","visibility":"private","books":[
+            """[{"id":"s2","name":"Cozy","description":"For rain","visibility":"private","numbered":true,"books":[
                     {"user_book_id":"c1","added_at":"2026-12-01T10:00:00Z","position":2},{"user_book_id":"c2","added_at":"2026-11-01T10:00:00Z","position":1},
                     {"user_book_id":"c3","added_at":"2026-12-02T10:00:00Z","position":0},{"user_book_id":"c4","added_at":"2026-12-03T10:00:00Z","position":0}]},
                 {"id":"s1","name":"Loaned","description":null,"books":[]}]""",
         )
-        assertEquals(listOf(MyShelf("s2", "Cozy", "For rain", listOf("c4", "c3", "c2", "c1"), "private"), MyShelf("s1", "Loaned")), backend.shelves())
+        assertEquals(listOf(MyShelf("s2", "Cozy", "For rain", listOf("c4", "c3", "c2", "c1"), "private", numbered = true), MyShelf("s1", "Loaned")), backend.shelves())
         val asked = one("/rest/v1/collections")
         assertEquals("eq.$ME", asked.param("user_id"))
         assertEquals(listOf("position.asc", "created_at.asc"), asked.param("order")!!.split(",").map { it.removeSuffix(".nullslast").removeSuffix(".nullsfirst") })
-        assertEquals("id,name,description,books:collection_books(user_book_id,added_at,position),visibility", asked.param("select")?.replace(" ", ""))
+        assertEquals("id,name,description,books:collection_books(user_book_id,added_at,position),visibility,numbered", asked.param("select")?.replace(" ", ""))
     }
 
     @Test fun `a new shelf says its id`() = runBlocking {

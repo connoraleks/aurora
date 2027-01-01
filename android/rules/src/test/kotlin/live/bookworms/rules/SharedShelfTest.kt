@@ -82,6 +82,7 @@ class SharedShelfTest {
     @Test fun `a copy that couldn't be made, and no replies yet`() {
         assertEquals("You can have up to 100 shelves. Delete one to save a copy.", SharedShelves.copyError("You can have up to 100 shelves."))
         assertEquals("Rename one of your copies of this shelf first.", SharedShelves.copyError("shelf_copy_name"))
+        assertEquals("That shelf isn't there anymore.", SharedShelves.copyError("shelf not found"))
         assertEquals("Couldn't save a copy. Try again.", SharedShelves.copyError(null))
         assertEquals("Nothing yet. Friends who open your shelf can answer here.", SharedShelves.noReplies(mine = true, canAnswer = true, "Priya"))
         assertEquals("Be the first to tell Priya what you think.", SharedShelves.noReplies(mine = false, canAnswer = true, "Priya"))

@@ -1,6 +1,7 @@
 package live.bookworms.app.data
 
 import android.net.Uri
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.key
 import io.github.jan.supabase.postgrest.from
 import java.time.Duration
@@ -19,8 +20,10 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.clubs.SHARED
+import live.bookworms.app.discover.suggestions
 import live.bookworms.app.friends.on
 import live.bookworms.app.library.label
+import live.bookworms.app.library.row
 import live.bookworms.app.search.authors
 import live.bookworms.rules.AppVersions
 import live.bookworms.rules.Author
@@ -105,9 +108,13 @@ import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.Reviews
 import live.bookworms.rules.RoomLook
+import live.bookworms.rules.SharedShelf
+import live.bookworms.rules.SharedShelves
+import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.ShelfGoal
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
+import live.bookworms.rules.ShelfViewer
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Spot
 import live.bookworms.rules.Suggestion
@@ -1169,6 +1176,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         after("changeAudience")
     }
 
+    override suspend fun numberShelf(id: String, on: Boolean) = changing("numberShelf $id $on") { shelf(id) { it.copy(numbered = on) } }
+
     override suspend fun removeShelf(id: String) {
         ask("removeShelf $id")
         mine = mine.filter { it.id != id }
@@ -1479,6 +1488,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
             is Cheered.Log -> "log ${on.id}"
             is Cheered.Review -> "review ${on.copyId}"
             is Cheered.Trophy -> "trophy ${on.id}"
+            is Cheered.Shelf -> "shelf ${on.id}"
         }
         val mine = GivenCheer(cheer.key, ME)
         fun List<GivenCheer>.now() = if (give) this - mine + mine else this - mine
@@ -1487,6 +1497,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
                 is Cheered.Log -> friendsLogs = friendsLogs.map { if (it.id == on.id) it.copy(cheers = it.cheers.now()) else it }
                 is Cheered.Review -> reviewed = reviewed.map { if (it.id == on.copyId) it.copy(cheers = it.cheers.now()) else it }
                 is Cheered.Trophy -> feats = feats.map { if (it.id == on.id) it.copy(cheers = it.cheers.now()) else it }
+                is Cheered.Shelf -> pageBecomes(on.id) { it.copy(cheers = it.cheers.now()) }
             }
         }
     }
@@ -2198,6 +2209,139 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun dismissRecommendation(id: String) = changing("dismissRecommendation $id") { notesToYou = notesToYou.filter { it.id != id } }
 
     override suspend fun reportFriendNote(id: String, reason: ReportReason, details: String?) = ask("reportFriendNote $id ${reason.key} $details")
+
+    /** Shelves with a page: friends' with all their books, and of yours what the page has besides its books. */
+    var shelfPages = listOf<SharedShelf>()
+
+    /** What the database says against the next thing you do with one, by its name. */
+    var refusesShelves: String? = null
+
+    private fun pageBecomes(id: String, to: (SharedShelf) -> SharedShelf) {
+        val blank = mine.find { it.id == id }?.let { own -> SharedShelf(id, own.name, owner = you, viewer = ShelfViewer.Owner, count = 0) }
+        shelfPages = (if (shelfPages.none { it.id == id }) shelfPages + listOfNotNull(blank) else shelfPages).map { if (it.id == id) to(it) else it }
+    }
+
+    private fun ShelfRow.space() = SpaceBook(book.id, book.title, book.authors, book.coverUrl)
+
+    /** The way the database answers it: what you have and have read, and nothing of anybody blocked. */
+    private fun shown(id: String): SharedShelf? {
+        val kept = shelfPages.find { it.id == id }
+        val yours = mine.find { it.id == id }
+        val page = when {
+            yours != null -> {
+                val rows = yours.books.mapNotNull { copy -> books.find { it.id == copy } }
+                val entries = rows.map { row -> kept?.books?.find { it.copyId == row.id }?.copy(book = row.space()) ?: SharedShelf.Entry(row.id, row.space()) }
+                (kept ?: SharedShelf(id, yours.name, owner = you, viewer = ShelfViewer.Owner, count = 0)).copy(
+                    name = yours.name, description = yours.description, numbered = yours.numbered, audience = ShelfAudience.of(yours.audience), books = entries, count = entries.size, canAnswer = true,
+                    copies = kept?.copies ?: SharedShelf.Copies(0, null),
+                )
+            }
+            kept == null || kept.owner.id == ME || kept.owner.id in blockedIds || kept.audience == ShelfAudience.Private -> return null
+            else -> {
+                val entries = kept.books.map { on -> on.copy(mine = books.find { it.bookId == on.book.id }?.let { SharedShelf.Mine(it.status, it.percent) }) }
+                kept.copy(books = entries, count = entries.size, myRead = entries.count { it.mine?.status == "finished" }, missing = entries.count { it.mine == null })
+            }
+        }
+        val social = page.copy(replyCount = page.replies.size, lastReply = page.replies.lastOrNull()?.let { SharedShelf.Last(it.author.id, it.author.displayName, it.body, it.at) })
+        return social.without(blockedIds.toSet())
+    }
+
+    override suspend fun sharedShelf(id: String): SharedShelf? {
+        ask("sharedShelf $id")
+        return shown(id).also { after("sharedShelf $id") }
+    }
+
+    override suspend fun shelfFeed(userIds: List<String>): List<SharedShelf> {
+        ask("shelfFeed")
+        return shelfPages.filter { it.owner.id in userIds && it.sharedAt != null }.mapNotNull { shown(it.id)?.row() }.sortedByDescending { it.sharedAt }.also { after("shelfFeed") }
+    }
+
+    private fun shelfRefused(why: String, says: (String?) -> String) = BackendError(if (why == "shelf not found") 403 else 400, if (why == "shelf not found") "42501" else "P0001", why, forReader = says(why))
+
+    override suspend fun shareShelf(id: String) = changing("shareShelf $id") {
+        val shelf = mine.find { it.id == id } ?: throw BackendError(404, BackendError.GONE, "No such shelf")
+        val why = refusesShelves ?: if (shelf.audience == "private") "shelf_private" else if (shelf.books.none { it !in private }) "shelf_empty" else null
+        if (why != null) throw shelfRefused(why, SharedShelves::shareError)
+        pageBecomes(id) { it.copy(sharedAt = it.sharedAt ?: "$itIs") }
+    }
+
+    override suspend fun noteOnShelf(id: String, copyId: String, note: String?) = changing("noteOnShelf $id $copyId ${note?.let { "'$it'" }}") {
+        if (mine.find { it.id == id }?.books?.contains(copyId) != true) throw BackendError(404, BackendError.GONE, "Not on it")
+        pageBecomes(id) { page ->
+            val had = page.books.find { it.copyId == copyId } ?: SharedShelf.Entry(copyId, books.first { it.id == copyId }.space())
+            page.copy(books = page.books.filter { it.copyId != copyId } + had.copy(note = note))
+        }
+    }
+
+    override suspend fun answerShelf(id: String, words: String) = changing("answerShelf $id $words") {
+        val why = refusesShelves ?: if (shown(id)?.canAnswer != true) "shelf not found" else null
+        if (why != null) throw shelfRefused(why, SharedShelves::replyError)
+        pageBecomes(id) { it.copy(replies = it.replies + SharedShelf.Said("said-${it.replies.size + 1}", you, words.trim(), "$itIs")) }
+    }
+
+    override suspend fun removeShelfReply(id: String) = changing("removeShelfReply $id") {
+        if (shelfPages.none { page -> page.replies.any { it.id == id } }) throw BackendError(404, BackendError.GONE, "No such reply of yours")
+        shelfPages = shelfPages.map { page -> page.copy(replies = page.replies.filter { it.id != id }) }
+    }
+
+    override suspend fun suggestForShelf(id: String, bookId: String, note: String?) = changing("suggestForShelf $id $bookId ${note?.let { "'$it'" }}") {
+        val page = shown(id)
+        val why = refusesShelves ?: when {
+            page?.canAnswer != true -> "shelf not found"
+            page.books.any { it.book.id == bookId } -> "shelf_suggestion_on_shelf"
+            page.suggestions.any { it.book.id == bookId } -> SharedShelves.SUGGESTED_ALREADY
+            else -> null
+        }
+        if (why != null) throw BackendError(400, "P0001", why)
+        val book = books.find { it.bookId == bookId }?.space() ?: SpaceBook(bookId, catalog[bookId]?.title ?: bookId, catalog[bookId]?.authors.orEmpty())
+        pageBecomes(id) { it.copy(suggestions = it.suggestions + SharedShelf.Suggested("asked-$bookId", you, book, note, "$itIs")) }
+    }
+
+    private fun suggestion(id: String) = shelfPages.firstNotNullOfOrNull { page -> page.suggestions.find { it.id == id }?.let { page to it } } ?: throw BackendError(404, BackendError.GONE, "Answered, or taken back")
+    private fun answered(id: String) { shelfPages = shelfPages.map { page -> page.copy(suggestions = page.suggestions.filter { it.id != id }) } }
+
+    override suspend fun takeBackSuggestion(id: String) = changing("takeBackSuggestion $id") {
+        suggestion(id)
+        answered(id)
+    }
+
+    /** A book that's new to you goes on your list first. */
+    private fun listed(book: SpaceBook): String = books.find { it.bookId == book.id }?.id ?: "copy-${book.id}".also { copy ->
+        books = listOf(ShelfRow(copy, "want_to_read", updatedAt = now, book = ShelfRow.Book(book.id, book.title, book.authors, book.coverUrl))) + books
+    }
+
+    override suspend fun decideSuggestion(id: String, add: Boolean) = changing("decideSuggestion $id $add") {
+        val (page, asked) = suggestion(id)
+        answered(id)
+        if (!add) return@changing
+        val copy = listed(asked.book)
+        shelf(page.id) { if (copy in it.books) it else it.copy(books = it.books + copy) }
+        pageBecomes(page.id) { it.copy(books = it.books + SharedShelf.Entry(copy, asked.book, asked.note, asked.from)) }
+    }
+
+    override suspend fun addShelfToList(id: String): Int {
+        ask("addShelfToList $id")
+        val missing = shown(id)?.books.orEmpty().filter { it.mine == null }
+        missing.forEach { listed(it.book) }
+        after("addShelfToList")
+        return missing.size
+    }
+
+    override suspend fun copyShelf(id: String): String {
+        ask("copyShelf $id")
+        val page = shown(id)?.takeIf { it.viewer != ShelfViewer.Owner }
+        (refusesShelves ?: if (page == null) "shelf not found" else null)?.let { throw shelfRefused(it, SharedShelves::copyError) }
+        val copies = page!!.books.map { listed(it.book) }
+        val name = (listOf(page.name, "${page.name} (copy)") + (2..30).map { "${page.name} (copy $it)" }).first { name -> mine.none { it.name.equals(name, ignoreCase = true) } }
+        val made = "copy-of-$id-${mine.size}"
+        mine += MyShelf(made, name, page.description, copies, numbered = page.numbered)
+        pageBecomes(made) { it.copy(copiedFrom = SharedShelf.CopiedFrom(page.owner, id, page.name)) }
+        after("copyShelf")
+        return made
+    }
+
+    override suspend fun reportShelf(id: String, reason: ReportReason, details: String?) = ask("reportShelf $id ${reason.key} $details")
+    override suspend fun reportShelfReply(id: String, reason: ReportReason, details: String?) = ask("reportShelfReply $id ${reason.key} $details")
 
     /** What you lend and borrow, what friends would lend, and what's free to send. It refuses as the database does. */
     var lending = listOf<MyCopy>()

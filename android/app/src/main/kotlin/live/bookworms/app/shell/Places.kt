@@ -458,6 +458,7 @@ class Places {
                 WebLink.Audible -> AudibleKey
                 is WebLink.ClubGoal -> ClubGoalKey(link.clubId, link.year)
                 WebLink.Goals -> ClubGoalsKey
+                is WebLink.Shelf -> return
                 is WebLink.Join -> {
                     join(link.code)
                     return

@@ -37,6 +37,8 @@ internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend 
 
     override suspend fun changeAudience(id: String, key: String) = change(id) { put("visibility", key) }
 
+    override suspend fun numberShelf(id: String, on: Boolean) = change(id) { put("numbered", on) }
+
     private suspend fun change(id: String, to: JsonObjectBuilder.() -> Unit) = door.signedIn {
         val changed = client.from("collections").update(buildJsonObject(to)) {
             filter { eq("id", id) }
@@ -101,17 +103,17 @@ internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend 
 }
 
 @Serializable
-private data class ShelfWithBooks(val id: String, val name: String, val description: String? = null, val books: List<On> = emptyList(), val visibility: String = "library") {
+private data class ShelfWithBooks(val id: String, val name: String, val description: String? = null, val books: List<On> = emptyList(), val visibility: String = "library", val numbered: Boolean = false) {
     @Serializable
     data class On(@SerialName("user_book_id") val shelfId: String, @SerialName("added_at") val addedAt: String, val position: Int = 0)
 
     /** One you never placed stands before those you did, the last added first. */
-    fun shelf() = MyShelf(id, name, description, books.sortedWith(compareBy<On> { it.position }.thenByDescending { it.addedAt }).map { it.shelfId }, visibility)
+    fun shelf() = MyShelf(id, name, description, books.sortedWith(compareBy<On> { it.position }.thenByDescending { it.addedAt }).map { it.shelfId }, visibility, numbered)
 }
 
 /** The shelves you made, in your order, or those of somebody else that they let you see. */
 internal suspend fun SupabaseDoor.shelvesOf(userId: String): List<MyShelf> {
-    val answer = client.from("collections").select(Columns.raw("${Reads.COLLECTION_COLUMNS}, visibility")) {
+    val answer = client.from("collections").select(Columns.raw("${Reads.COLLECTION_COLUMNS}, visibility, numbered")) {
         filter { eq("user_id", userId) }
         order("position", Order.ASCENDING)
         order("created_at", Order.ASCENDING)
