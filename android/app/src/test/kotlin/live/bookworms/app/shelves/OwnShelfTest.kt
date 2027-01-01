@@ -302,6 +302,19 @@ class OwnShelfTest : OnShelf() {
         assertEquals(2, asked("noteOnShelf").size)
     }
 
+    @Test fun `while it's changed its words stand in the box alone`() {
+        show()
+        noting("The rain in it is a character.")
+        button("Save").press()
+        until { !has(hasSetTextAction()) }
+        assertTrue(has(hasText("The rain in it is a character.")))
+        noting()
+        assertFalse(has(hasText("The rain in it is a character.") and !hasSetTextAction()))
+        button("Cancel").press()
+        until { !has(hasSetTextAction()) }
+        assertTrue("left as it was", has(hasText("The rain in it is a character.")))
+    }
+
     @Test fun `one that's as it was asks nothing`() {
         show()
         noting()

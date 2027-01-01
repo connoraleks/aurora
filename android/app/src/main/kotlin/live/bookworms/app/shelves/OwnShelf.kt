@@ -140,7 +140,8 @@ private fun Books(shelf: SharedShelf, mine: MyShelves, note: NoteDraft, pickers:
             ) { at, id ->
                 val entry = entries[id] ?: return@Arranged
                 Held(rows?.find { it.id == id }) { hold ->
-                    ShelfBookRow(entry, if (shelf.numbered) at + 1 else null, covers, { doors.book(entry.book.id) }, hold = hold, under = {
+                    // What's being changed stands in its box, not above it as well.
+                    ShelfBookRow(if (note.copyId == id) entry.copy(note = null) else entry, if (shelf.numbered) at + 1 else null, covers, { doors.book(entry.book.id) }, hold = hold, under = {
                         if (note.copyId == id) NoteBox(note, entry.book.title) { save(id, it) }
                         else CardAction(if (entry.note == null) "Add a note" else "Edit", Modifier.semantics { contentDescription = "${if (entry.note == null) "Add a note" else "Edit the note"} on ${entry.book.title}" }) {
                             if (stand.any(note::waits)) next = id else write(id)
