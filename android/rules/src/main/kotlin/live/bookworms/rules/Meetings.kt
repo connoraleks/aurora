@@ -35,6 +35,14 @@ object Meetings {
         }
     }
 
+    /** The most characters each part of it can have. */
+    const val LONGEST_TITLE = 120
+    const val LONGEST_PLACE = 300
+    const val LONGEST_LINK = 500
+    const val LONGEST_NOTES = 4_000
+
+    fun tooLong(text: String, most: Int): String? = Words.length(text).takeIf { it > most }?.let { "That's ${Words.counted(it, "character")}. This can have ${Words.formatCount(most)}." }
+
     private val link = Regex("""https://\S+""")
 
     /** What's wrong with a [link] to a video call. None is fine. */

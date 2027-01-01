@@ -2,6 +2,8 @@ package live.bookworms.rules
 
 import java.time.DateTimeException
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -35,6 +37,19 @@ object MeetingTimes {
     } catch (_: DateTimeException) {
         null
     }
+
+    private val hours = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+
+    /** The day and the minute of it that a clock in the [zone] shows then. */
+    fun onClock(moment: Instant, zone: String): Pair<String, Int> = moment.atZone(known(zone) ?: UTC).let { "${it.toLocalDate()}" to it.hour * 60 + it.minute }
+
+    /** When that is. A time the clocks skip that night is as much later. */
+    fun moment(day: String, minute: Int, zone: String): Instant = LocalDate.parse(day).atTime(time(minute)).atZone(known(zone) ?: UTC).toInstant()
+
+    /** "7:30 PM" */
+    fun clock(minute: Int): String = hours.format(time(minute))
+
+    private fun time(minute: Int) = LocalTime.of(minute / 60, minute % 60)
 
     /** "Sat, Dec 19" */
     fun day(at: String, zone: String): String? = moment(at)?.let { weekday.format(it.atZone(known(zone) ?: UTC)) }

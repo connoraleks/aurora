@@ -219,6 +219,37 @@ class MeetingsModelTest {
         assertEquals(2, service.meetings.count { it.title == "Supper" })
     }
 
+    @Test fun `tried again with something changed, the one that got there is changed`() = opened { model ->
+        service.after = { if (it.startsWith("scheduleMeeting")) { service.before = { throw lost }; throw slow } }
+        assertEquals(failed("Couldn't save the meeting. Try again."), model.save(null, plan, "a form"))
+        assertEquals("still nobody can say", failed(BookActions.OFFLINE), model.save(null, plan.copy(title = "Supper"), "a form"))
+        service.before = {}
+        service.after = {}
+        assertEquals(Outcome.Saved, model.save(null, plan.copy(title = "Supper"), "a form"))
+        assertEquals(listOf("Supper"), service.meetings.map { it.title }.filter { it == "The end" || it == "Supper" })
+        assertEquals(1, asked("scheduleMeeting").size)
+        assertEquals("a second one is a second one", Outcome.Saved, model.save(null, plan.copy(title = "Supper"), "another form"))
+        assertEquals(2, service.meetings.count { it.title == "Supper" })
+    }
+
+    @Test fun `another form has nothing to do with what this one was unsure of`() = opened { model ->
+        service.after = { if (it.startsWith("scheduleMeeting")) { service.before = { throw lost }; throw slow } }
+        model.save(null, plan, "a form")
+        service.before = {}
+        service.after = {}
+        assertEquals(Outcome.Saved, model.save(null, plan.copy(title = "Supper"), "another form"))
+        assertEquals(setOf("The end", "Supper"), service.meetings.map { it.title }.filter { it == "The end" || it == "Supper" }.toSet())
+    }
+
+    @Test fun `written anew just the same it's still the one that got there`() = opened { model ->
+        service.after = { if (it.startsWith("scheduleMeeting")) { service.before = { throw lost }; throw slow } }
+        model.save(null, plan, "a form")
+        service.before = {}
+        service.after = {}
+        assertEquals(Outcome.Saved, model.save(null, plan, "another form"))
+        assertEquals(1, service.meetings.count { it.title == "The end" })
+    }
+
     @Test fun `one just like it from before isn't taken for it`() = opened { model ->
         assertEquals(Outcome.Saved, model.save(null, plan))
         fails("scheduleMeeting", slow)

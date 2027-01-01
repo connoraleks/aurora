@@ -21,10 +21,10 @@ import live.bookworms.app.data.Meeting
 import live.bookworms.app.data.MeetingPlan
 import live.bookworms.app.data.MeetingsBackend
 import live.bookworms.app.data.Rsvp
-import live.bookworms.app.friends.SaidOnce
 import live.bookworms.app.friends.Tapped
 import live.bookworms.app.friends.Taps
 import live.bookworms.app.friends.Ticks
+import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
@@ -60,7 +60,7 @@ data class KnownMeetings(
  * meeting, so one is planned only once, also when the answer gets lost.
  */
 class MeetingsModel(
-    private val backend: Backend, private val club: ClubModel, private val clubs: ClubStore, private val clubId: String, private val me: String, val notes: Notes, private val now: () -> Instant = Instant::now,
+    private val backend: Backend, private val club: ClubModel, private val clubs: ClubStore, private val clubId: String, private val me: String, val notes: Notes, val now: () -> Instant = Instant::now,
 ) : ViewModel() {
     /** Something the database said, asked for [at] that time (Ticks). */
     private data class Said<T>(val what: T, val at: Long)
@@ -163,24 +163,43 @@ class MeetingsModel(
 
     // Planning
 
-    private val once = SaidOnce()
+    /** A new one that's perhaps there: nobody could say. [known] were before it. */
+    private data class Unsure(val form: String, val plan: MeetingPlan, val known: Set<String>)
+
+    private var unsure: Unsure? = null
     private var busy = false
 
-    /** Plans one, or changes the one with this [id]. */
-    suspend fun save(id: String?, plan: MeetingPlan): Outcome = one { if (id == null) schedule(plan) else change(id, plan) }
+    /** Plans one, or changes the one with this [id]. Trying again from the same [form] never makes a second one, whatever was changed in between. */
+    suspend fun save(id: String?, plan: MeetingPlan, form: String = ""): Outcome = one { if (id == null) schedule(plan, form) else change(id, plan) }
 
-    private suspend fun schedule(plan: MeetingPlan): Outcome {
+    private suspend fun schedule(plan: MeetingPlan, form: String): Outcome {
+        unsure?.takeIf { it.form == form || it.plan == plan }?.let { first ->
+            val made = when (val all = planned(first.plan)) {
+                null -> return Outcome.Failed(BookActions.OFFLINE)
+                else -> all.find { it.id !in first.known }
+            }
+            unsure = null
+            if (made != null) return if (made.isSaved(plan)) Outcome.Saved.also { refresh() } else change(made.id, plan)
+        }
         val before = known.run { coming.orEmpty() + past.orEmpty() }.mapTo(HashSet()) { it.id }
-        val wrong = { e: BackendError -> (if (e.code == ClubCareBackend.NOT_YOURS) "Only club admins can schedule meetings." else NOT_SAVED).unlessOffline(e) }
-        val outcome = once.say("new", "$plan", before, { planned(plan) }, wrong) { zoned(plan) { backend.scheduleMeeting(clubId, it) } }
-        if (outcome == Outcome.Saved) refresh() else if (outcome is Outcome.Failed) club.load()
-        return outcome
+        try {
+            zoned(plan) { backend.scheduleMeeting(clubId, it) }
+        } catch (e: BackendError) {
+            val all = if (e.isUnsure) planned(plan) else emptyList()
+            if (all == null) unsure = Unsure(form, plan, before)
+            if (all.orEmpty().none { it.id !in before }) {
+                club.load()
+                return Outcome.Failed((if (e.code == ClubCareBackend.NOT_YOURS) "Only club admins can schedule meetings." else NOT_SAVED).unlessOffline(e))
+            }
+        }
+        refresh()
+        return Outcome.Saved
     }
 
-    /** All meetings by their ids, each that's as in the [plan] with its words. Null when they can't be asked. */
-    private suspend fun planned(plan: MeetingPlan): Map<String, String>? = try {
+    /** The meetings that are just as in the [plan]. Null when they can't be asked. */
+    private suspend fun planned(plan: MeetingPlan): List<Meeting>? = try {
         val over = if (plan.at < now()) backend.pastMeetings(clubId) else emptyList()
-        (backend.comingMeetings(clubId) + over).associate { it.id to if (it.isSaved(plan)) "$plan" else "" }
+        (backend.comingMeetings(clubId) + over).filter { it.isSaved(plan) }
     } catch (_: BackendError) {
         null
     }

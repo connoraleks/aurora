@@ -40,12 +40,10 @@ import live.bookworms.app.design.Beside
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
-import live.bookworms.app.design.PageDress
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.Waiting
-import live.bookworms.app.design.dressOf
 import live.bookworms.app.friends.NotLoaded
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.Outcome

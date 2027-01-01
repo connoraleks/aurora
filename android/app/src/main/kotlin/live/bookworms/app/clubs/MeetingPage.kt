@@ -54,10 +54,10 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
+import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.openLink
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.rememberSaving
-import live.bookworms.app.design.seen
 import live.bookworms.app.friends.NotLoaded
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.Outcome
@@ -80,6 +80,8 @@ fun MeetingPage(model: MeetingsModel, club: ClubModel, id: String, me: String, d
     val deleting = rememberSaving("delete the meeting")
     LaunchedEffect(deleting.answer) { if (deleting.answer == Outcome.Saved) back() }
     var over by rememberSaveable { mutableStateOf<OnMeeting?>(null) }
+    /** As it was when you began: the form stays when somebody calls it off meanwhile. */
+    var editing by rememberSaveable(stateSaver = keptAsText<Meeting?>()) { mutableStateOf(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
 
@@ -97,6 +99,7 @@ fun MeetingPage(model: MeetingsModel, club: ClubModel, id: String, me: String, d
         SubPage(back, width = 720.dp, glow = clubLight(its), again = { model.open(id) }, end = if (its == null || meeting == null) null else ({
             MenuButton("Meeting options", menu, { menu = it }, choices = buildList {
                 add(Choice("Add to calendar", R.drawable.calendar_add) { calendar(meeting, its.name) })
+                if (its.role.isAdmin) add(Choice("Edit", R.drawable.edit) { editing = meeting })
                 if (its.role.isAdmin) add(Choice("Delete meeting", R.drawable.remove, danger = true, apart = true, enabled = !deleting.busy) { over = OnMeeting.Delete })
                 else add(Choice("Report", R.drawable.flag, apart = true) { over = OnMeeting.Report })
             })
@@ -127,6 +130,7 @@ fun MeetingPage(model: MeetingsModel, club: ClubModel, id: String, me: String, d
         OnMeeting.Report -> ReportSheet("Report meeting", { reason, details -> model.report(id, reason, details) }) { over = null }
         null -> {}
     }
+    editing?.let { one -> its?.let { MeetingSheet(model, it, one) { editing = null } } }
     (deleting.answer as? Outcome.Failed)?.let { Problem(it.words) { deleting.told() } }
     problem?.let { Problem(it) { problem = null } }
 }

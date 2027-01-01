@@ -60,6 +60,22 @@ class MeetingsTest {
         }
     }
 
+    @Test fun `a day and a time on your clock are one moment`() {
+        assertEquals("2027-01-07" to 19 * 60 + 30, MeetingTimes.onClock(Instant.parse("2027-01-08T00:30:00Z"), "America/New_York"))
+        assertEquals("2027-01-08" to 30, MeetingTimes.onClock(Instant.parse("2027-01-08T00:30:59Z"), "Nowhere/Land"))
+        assertEquals(Instant.parse("2027-01-08T00:30:00Z"), MeetingTimes.moment("2027-01-07", 19 * 60 + 30, "America/New_York"))
+        assertEquals("in July an hour earlier on the world's clock", Instant.parse("2027-07-04T23:30:00Z"), MeetingTimes.moment("2027-07-04", 19 * 60 + 30, "America/New_York"))
+        // At two that night the clocks went on to three.
+        assertEquals("2027-03-14" to 3 * 60 + 30, MeetingTimes.onClock(MeetingTimes.moment("2027-03-14", 2 * 60 + 30, "America/New_York"), "America/New_York"))
+        assertEquals(listOf("12:00 AM", "9:05 AM", "12:00 PM", "7:30 PM", "11:59 PM"), listOf(0, 9 * 60 + 5, 720, 19 * 60 + 30, 1439).map(MeetingTimes::clock))
+    }
+
+    @Test fun `says what's too long, in whole characters`() {
+        assertNull(Meetings.tooLong("🐛".repeat(120), Meetings.LONGEST_TITLE))
+        assertEquals("That's 121 characters. This can have 120.", Meetings.tooLong("🐛".repeat(121), Meetings.LONGEST_TITLE))
+        assertEquals("That's 4,001 characters. This can have 4,000.", Meetings.tooLong("a".repeat(4001), Meetings.LONGEST_NOTES))
+    }
+
     @Test fun `knows when it ends`() {
         assertEquals(Instant.parse("2027-01-08T02:00:00Z"), Meetings.end(winter, null))
         assertEquals(Instant.parse("2027-01-08T01:00:00Z"), Meetings.end(winter, "2027-01-08T01:00:00+00:00"))

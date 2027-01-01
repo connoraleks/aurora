@@ -6,14 +6,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import live.bookworms.app.R
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.Lines
+import live.bookworms.app.design.RoundButton
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.friends.NotLoaded
@@ -28,8 +33,9 @@ fun MeetingsPage(model: MeetingsModel, club: ClubModel, me: String, doors: ClubD
     val known by model.page.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.load() } }
+    var planning by rememberSaveable { mutableStateOf(false) }
     InItsColor(about.club) {
-        SubPage(back, "Meetings", width = 720.dp, glow = clubLight(about.club), again = { model.load() }) {
+        SubPage(back, "Meetings", width = 720.dp, glow = clubLight(about.club), again = { model.load() }, end = about.club?.takeIf { it.role.isAdmin }?.let { { RoundButton(R.drawable.plus, "Schedule a meeting", { planning = true }) } }) {
             val its = about.club ?: return@SubPage NoClub(about, club::again)
             val coming = known.coming
             when {
@@ -54,4 +60,5 @@ fun MeetingsPage(model: MeetingsModel, club: ClubModel, me: String, doors: ClubD
             else if (coming != null && past == null) known.pastOld?.let { NotLoaded(it, "past meetings") { model.load() } }
         }
     }
+    if (planning) about.club?.let { MeetingSheet(model, it, null) { planning = false } }
 }
