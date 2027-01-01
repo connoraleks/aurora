@@ -192,6 +192,11 @@ lists that and says how far it is. The design is
   making stays on the phone until you send it, and goes once it's in. Votes show only once the database has them, and after
   an answer that got lost, or a no, the round is looked at before anything is said. Everything else that leads to a vote
   (a suggestion's menu, the wishlists, the club's card and its page) asks or changes it through the same calls (`OpenVotes`).
+- **A club's library** is one `ClubLibraryModel`: its free books, and what members who show it have of them. Your own
+  place comes from your library and never from there. Free books are found and added at the website
+  (`/api/v1/books/free`, `/api/v1/clubs/<id>/library`), which knows who has an edition; taking one off is the database's
+  to allow. An edition opens its own page in the browser until Android has the reader. Its shelves are the Library's
+  (`LabeledCovers`), walnut when your own bookcase has none.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 - **A link to bookworms.live** comes in through `AppModel.follow`, which waits until you're signed in and set up. `WebLink`
   (rules) says which addresses have a page here; the manifest claims only those, and anything else goes on to the browser.

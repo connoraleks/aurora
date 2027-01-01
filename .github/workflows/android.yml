@@ -173,7 +173,7 @@ jobs:
           THIRD: live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest,live.bookworms.phone.QuotesPathTest,live.bookworms.phone.SharePathTest,live.bookworms.phone.StacksPathTest
           FOURTH: live.bookworms.phone.ClubsPathTest
           FIFTH: live.bookworms.phone.YourPagePathTest
-          SIXTH: live.bookworms.phone.MeetingsPathTest
+          SIXTH: live.bookworms.phone.ClubLibraryPathTest,live.bookworms.phone.MeetingsPathTest
           SEVENTH: live.bookworms.phone.FindPathTest,live.bookworms.phone.VotePathTest
         run: |
           case "$PHONE" in

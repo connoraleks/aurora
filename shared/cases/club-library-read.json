@@ -1,0 +1,11 @@
+{"from": "src/domain/club-library.ts", "cases": [
+  {"in":null,"out":{"number":null,"title":"Dune","stars":null,"percent":null,"text":"Get a copy","end":null}},
+  {"in":{"user_id":"me","book_id":"b","status":"reading","progress_percent":42,"rating":null},"out":{"number":null,"title":"Dune","stars":null,"percent":42,"text":null,"end":null}},
+  {"in":{"user_id":"me","book_id":"b","status":"reading","progress_percent":0,"rating":null},"out":{"number":null,"title":"Dune","stars":null,"percent":0,"text":null,"end":null}},
+  {"in":{"user_id":"me","book_id":"b","status":"reading","progress_percent":99.9,"rating":8},"out":{"number":null,"title":"Dune","stars":null,"percent":99.9,"text":null,"end":null}},
+  {"in":{"user_id":"me","book_id":"b","status":"finished","progress_percent":100,"rating":null},"out":{"number":null,"title":"Dune","stars":null,"percent":null,"text":"You finished it","end":null}},
+  {"in":{"user_id":"me","book_id":"b","status":"finished","progress_percent":100,"rating":9},"out":{"number":null,"title":"Dune","stars":9,"percent":null,"text":null,"end":null}},
+  {"in":{"user_id":"me","book_id":"b","status":"did_not_finish","progress_percent":30,"rating":2},"out":{"number":null,"title":"Dune","stars":null,"percent":null,"text":"You put it down","end":null}},
+  {"in":{"user_id":"me","book_id":"b","status":"want_to_read","progress_percent":0,"rating":null},"out":{"number":null,"title":"Dune","stars":null,"percent":null,"text":"Get a copy","end":null}},
+  {"in":{"user_id":"me","book_id":"b","status":"somethingnew","progress_percent":10,"rating":null},"out":{"number":null,"title":"Dune","stars":null,"percent":null,"text":"Get a copy","end":null}}
+]}

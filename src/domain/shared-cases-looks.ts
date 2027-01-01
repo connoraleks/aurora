@@ -80,7 +80,7 @@ function tint(css: string): { color: string; alpha: number } {
 
 const tints = (colors: object) => Object.fromEntries(Object.entries(colors).map(([name, css]) => [name, tint(css as string)]));
 
-const labelWords = ({ number, title, second, end }: ShelfLabel) => ({
+export const labelWords = ({ number, title, second, end }: ShelfLabel) => ({
   number,
   title,
   stars: second.kind === "stars" ? second.rating : null,

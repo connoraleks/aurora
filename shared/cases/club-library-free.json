@@ -1,0 +1,16 @@
+{"from": "src/domain/club-library.ts", "cases": [
+  {"in":{"mine":null,"readers":["Ana Ruiz"],"ebook":true,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":null,"text":"Ana is reading","end":null}},
+  {"in":{"mine":{"user_id":"me","book_id":"b","status":"reading","progress_percent":42,"rating":null},"readers":["Ana Ruiz"],"ebook":true,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":42,"text":null,"end":null}},
+  {"in":{"mine":{"user_id":"me","book_id":"b","status":"reading","progress_percent":0,"rating":null},"readers":["Ana Ruiz"],"ebook":true,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":0,"text":null,"end":null}},
+  {"in":{"mine":{"user_id":"me","book_id":"b","status":"reading","progress_percent":99.9,"rating":8},"readers":["Ana Ruiz"],"ebook":true,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":99.9,"text":null,"end":null}},
+  {"in":{"mine":{"user_id":"me","book_id":"b","status":"finished","progress_percent":100,"rating":null},"readers":["Ana Ruiz"],"ebook":true,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":null,"text":"You finished it","end":null}},
+  {"in":{"mine":{"user_id":"me","book_id":"b","status":"finished","progress_percent":100,"rating":9},"readers":["Ana Ruiz"],"ebook":true,"audiobook":true},"out":{"number":null,"title":"Emma","stars":9,"percent":null,"text":null,"end":null}},
+  {"in":{"mine":{"user_id":"me","book_id":"b","status":"did_not_finish","progress_percent":30,"rating":2},"readers":["Ana Ruiz"],"ebook":true,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":null,"text":"You put it down","end":null}},
+  {"in":{"mine":{"user_id":"me","book_id":"b","status":"want_to_read","progress_percent":0,"rating":null},"readers":["Ana Ruiz"],"ebook":true,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":null,"text":"Ana is reading","end":null}},
+  {"in":{"mine":{"user_id":"me","book_id":"b","status":"somethingnew","progress_percent":10,"rating":null},"readers":["Ana Ruiz"],"ebook":true,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":null,"text":"Ana is reading","end":null}},
+  {"in":{"mine":null,"readers":[],"ebook":true,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":null,"text":"Read or listen","end":null}},
+  {"in":{"mine":null,"readers":[],"ebook":true,"audiobook":false},"out":{"number":null,"title":"Emma","stars":null,"percent":null,"text":"Read","end":null}},
+  {"in":{"mine":null,"readers":[],"ebook":false,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":null,"text":"Listen","end":null}},
+  {"in":{"mine":null,"readers":["Mei","Leo Park"],"ebook":true,"audiobook":false},"out":{"number":null,"title":"Emma","stars":null,"percent":null,"text":"2 reading it","end":null}},
+  {"in":{"mine":null,"readers":["Priya Shah","Leo","Ana"],"ebook":false,"audiobook":true},"out":{"number":null,"title":"Emma","stars":null,"percent":null,"text":"3 reading it","end":null}}
+]}

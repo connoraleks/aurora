@@ -43,6 +43,7 @@ import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.clubs.withClubs
+import live.bookworms.app.clubs.withLibrary
 import live.bookworms.app.clubs.withReports
 import live.bookworms.app.clubs.withTalk
 import live.bookworms.app.clubs.withVote
@@ -270,6 +271,25 @@ class MainScreenTest {
         appears("February pick: see nominations")
         button("February pick: see nominations").performSemanticsAction(SemanticsActions.OnClick)
         appears("Pick the next book")
+    }
+
+    @Test fun `a club's library opens from its page, a book of it in a sheet and then its page`() {
+        service.withLibrary()
+        show()
+        page.runOnIdle { places.open(ClubKey("tide")) }
+        appears("3 free books")
+        button("Library").performSemanticsAction(SemanticsActions.OnClick)
+        appears("The club never sees which books you have.")
+        assertEquals(LibraryKey("tide"), places.stack(Tab.Home).last())
+        page.onNodeWithContentDescription("The Secret Garden, Frances Hodgson Burnett, Read").performSemanticsAction(SemanticsActions.OnClick)
+        appears("You added it Dec 22")
+        button("The Secret Garden").performSemanticsAction(SemanticsActions.OnClick)
+        page.waitForIdle()
+        assertEquals(BookKey("b-garden"), places.stack(Tab.Home).last())
+        page.runOnIdle { places.back() }
+        appears("You added it Dec 22")
+        page.runOnIdle { places.leaveClub("tide") }
+        page.onAllNodesWithText("You added it Dec 22").assertCountEquals(0)
     }
 
     @Test fun `leaving a club closes everything of it, and says so`() {

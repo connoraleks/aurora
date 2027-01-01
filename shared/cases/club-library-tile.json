@@ -1,0 +1,6 @@
+{"from": "src/domain/club-hub.ts", "cases": [
+  {"in":0,"out":"Free books"},
+  {"in":1,"out":"1 free book"},
+  {"in":2,"out":"2 free books"},
+  {"in":200,"out":"200 free books"}
+]}
