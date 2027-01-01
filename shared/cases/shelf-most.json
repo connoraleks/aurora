@@ -1,0 +1,3 @@
+{"from": "src/domain/shelves.ts", "cases": [
+  {"in":"most","out":[1000,280,8,5]}
+]}

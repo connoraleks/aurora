@@ -17,6 +17,9 @@ sealed interface WebLink {
     /** A club's goal, for a [year] or the one it's about now. */
     data class ClubGoal(val clubId: String, val year: Int?) : WebLink
 
+    /** A shelf somebody shared, or the [replies] under it. */
+    data class Shelf(val id: String, val replies: Boolean) : WebLink
+
     /** How to log from Audible. */
     data object Audible : WebLink
 
@@ -42,6 +45,7 @@ sealed interface WebLink {
                 "join" -> parts.getOrNull(1)?.takeIf { parts.size == 2 && InviteCodes.isWhole(it) }?.let { Join(InviteCodes.normalize(it)) }
                 "goal" -> Goals.takeIf { parts.size == 1 }
                 "clubs" -> parts.getOrNull(1)?.lowercase()?.takeIf { parts.size == 3 && ID.matches(it) && parts[2] == "goal" }?.let { ClubGoal(it, live.bookworms.rules.ClubGoal.yearOf(link.asked("year"))) }
+                "shelves" -> parts.getOrNull(1)?.lowercase()?.takeIf { parts.size == 2 && ID.matches(it) }?.let { Shelf(it, replies = link.rawFragment == "replies") }
                 "audible" -> Audible.takeIf { parts.size == 1 }
                 else -> null
             }

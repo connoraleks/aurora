@@ -38,6 +38,7 @@ import { PICTURE_CASES } from "./shared-cases-pictures";
 import { PORTRAIT_CASES } from "./shared-cases-portrait";
 import { PROFILE_CASES } from "./shared-cases-profile";
 import { QUOTES_CASES } from "./shared-cases-quotes";
+import { SHELVES_CASES } from "./shared-cases-shelves";
 import { STATS_CASES } from "./shared-cases-stats";
 import { THEME_CASES } from "./shared-cases-theme";
 import { USAGE_CASES } from "./shared-cases-usage";
@@ -322,6 +323,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...FIND_CASES,
   ...LIBRARY_CASES,
   ...LOOK_CASES,
+  ...SHELVES_CASES,
   ...STATS_CASES,
   ...THEME_CASES,
   ...NEWS_CASES,

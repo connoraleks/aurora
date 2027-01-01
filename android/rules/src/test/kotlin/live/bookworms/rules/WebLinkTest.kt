@@ -22,6 +22,13 @@ class WebLinkTest {
         assertEquals(WebLink.Join("N7J9Z83NQA"), of("/join/n7j9z-83nqa/?from=ana"))
     }
 
+    @Test fun `a shelf, and the replies under it`() {
+        assertEquals(WebLink.Shelf(id, replies = false), of("/shelves/$id"))
+        assertEquals(WebLink.Shelf(id, replies = false), of("/shelves/${id.uppercase()}/?from=mail#books"))
+        assertEquals(WebLink.Shelf(id, replies = true), of("/shelves/$id#replies"))
+        assertEquals("https://bookworms.live/shelves/$id", WebLinks.shelf(id))
+    }
+
     @Test fun `your clubs' goals, and a club's`() {
         assertEquals(WebLink.Goals, of("/goal"))
         assertEquals(WebLink.Goals, of("/goal/?from=event"))
@@ -39,7 +46,7 @@ class WebLinkTest {
     @Test fun `nothing else`() {
         val others = listOf(
             "/", "/books", "/books/add", "/books/$id-", "/books/%2e%2e/$id", "/people/ab", "/people/Sam%20Reader", "/people/SamReader", "/people/sam_reader/shelf", "/people/${"a".repeat(25)}",
-            "/join", "/join/N7J9Z83NQ", "/join/N7J9Z83NQ0", "/join/N7J9Z83NQA/more", "/join/%2e%2e", "/clubs/$id", "/shelves/$id", "/goal/more", "/goals", "/clubs", "/clubs/goal", "/clubs/$id/goal/more", "/clubs/$id/meetings", "/clubs/%2e%2e/goal", "/audible/more", "/audible.png",
+            "/join", "/join/N7J9Z83NQ", "/join/N7J9Z83NQ0", "/join/N7J9Z83NQA/more", "/join/%2e%2e", "/clubs/$id", "/shelves", "/shelves/$id/more", "/shelves/not-an-id", "/shelf/$id", "/goal/more", "/goals", "/clubs", "/clubs/goal", "/clubs/$id/goal/more", "/clubs/$id/meetings", "/clubs/%2e%2e/goal", "/audible/more", "/audible.png",
         )
         assertEquals(emptyList<String>(), others.filter { of(it) != null })
         val elsewhere = listOf("http://bookworms.live/books/$id", "https://bookworms.live.example/books/$id", "https://bookworms.live@example.com/books/$id", "https://example.com/books/$id", "aurora://book/$id", "books/$id", "https://bookworms.live/books/%", "", "::")

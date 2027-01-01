@@ -154,7 +154,7 @@ class LendingTest {
 
     @Test fun `somebody without a name goes by their username`() {
         val row = kotlinx.serialization.json.buildJsonObject { put("id", JsonPrimitive("x")); put("username", JsonPrimitive("x_reads")) }
-        assertEquals(Person("x", "x_reads", "x_reads"), Lending.person(row))
-        assertEquals(null, Lending.person(JsonPrimitive("x")))
+        assertEquals(Person("x", "x_reads", "x_reads"), Person.of(row))
+        assertEquals(null, Person.of(JsonPrimitive("x")))
     }
 }

@@ -17,7 +17,7 @@ class CheersTest {
     }
 
     @Serializable
-    private data class Given(val from: String?, val emoji: String, val at: String, val event: Long? = null, val achievement: Long? = null, val copy: String? = null)
+    private data class Given(val from: String?, val emoji: String, val at: String, val event: Long? = null, val achievement: Long? = null, val copy: String? = null, val shelf: String? = null)
 
     @Serializable
     private data class Group(val key: String, val at: String, val people: List<String>, val emojis: List<String>)
@@ -25,7 +25,7 @@ class CheersTest {
     @Test fun `one line for each thing cheered`() = replay<List<Given>, List<Group>>("cheer-groups") { given ->
         // Rows without anybody, of another kind, or about nothing don't get as far as here.
         val cheers = given.mapNotNull {
-            ReceivedCheer(person(it.from ?: return@mapNotNull null), Cheer.of(it.emoji) ?: return@mapNotNull null, it.at, it.event?.let { id -> CheeredLog(id, 10.0) }, it.copy?.let { id -> CheeredCopy(id) }, it.achievement?.let { id -> CheeredTrophy(id, "critic") }).takeIf { row -> row.key != null }
+            ReceivedCheer(person(it.from ?: return@mapNotNull null), Cheer.of(it.emoji) ?: return@mapNotNull null, it.at, it.event?.let { id -> CheeredLog(id, 10.0) }, it.copy?.let { id -> CheeredCopy(id) }, it.achievement?.let { id -> CheeredTrophy(id, "critic") }, it.shelf?.let { id -> CheeredShelf(id, "Cozy") }).takeIf { row -> row.key != null }
         }
         Cheers.group(cheers).map { Group(it.key, it.latest.at, it.people.map(Person::id), it.cheers.map(Cheer::key)) }
     }

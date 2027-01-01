@@ -1,0 +1,6 @@
+{"from": "src/domain/shelves.ts", "cases": [
+  {"in":"everyone","out":"Everyone on Book Worms"},
+  {"in":"friends_and_clubs","out":"Friends and clubmates"},
+  {"in":"friends","out":"Friends"},
+  {"in":"only_me","out":"Only me"}
+]}

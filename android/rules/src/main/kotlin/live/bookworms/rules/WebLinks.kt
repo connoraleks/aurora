@@ -16,6 +16,8 @@ object WebLinks {
 
     fun person(username: String): String = "$SITE/people/${part(username)}"
 
+    fun shelf(id: String): String = "$SITE/shelves/${part(id)}"
+
     fun openLibraryAuthor(key: String): String = "https://openlibrary.org/authors/$key"
 
     /** How to log from Audible. */
