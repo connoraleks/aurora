@@ -49,13 +49,13 @@ internal fun Shown(store: FriendStore) = Shown { store.load() }
 /**
  * Your friends, what waits for your answer, and what they do (FriendsView on the iPhone): under each
  * other, or with room what they do [beside] the rest. What they do is in the last item. [lit]: the line of it you came for.
- * What they [sent] you and the books you [reads] together wait with their requests. The [rows] under what waits for you each lead to a page of their own.
+ * What they [sent] you, the books you [reads] together and the [loans] that want something of you wait with their requests. The [rows] under what waits for you each lead to a page of their own.
  */
-internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, sent: KnownNotes, reads: KnownBuddies, sentMoves: SentMoves, feed: Feed?, beside: BookPageLayout, now: Instant, moves: PeopleMoves, answers: ReviewMoves, again: suspend () -> Unit, lit: String? = null, rows: (@Composable (Modifier) -> Unit)? = null) {
+internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, sent: KnownNotes, reads: KnownBuddies, loans: KnownLoans, sentMoves: SentMoves, feed: Feed?, beside: BookPageLayout, now: Instant, moves: PeopleMoves, answers: ReviewMoves, again: suspend () -> Unit, lit: String? = null, rows: (@Composable (Modifier) -> Unit)? = null) {
     if (lists == null) return item("waiting") { NoPeople(trouble, again) }
     if (trouble != null) item("old") { OutOfDate(trouble, what = "friends") }
     val faces = @Composable { FaceRow(remember(lists, now) { lists.at(now) }, now, moves.doors) }
-    val forYou: (@Composable (Modifier) -> Unit)? = waiting(lists.incoming, sent, reads, says = trouble == null)?.let { rows -> { ForYou(rows, now, moves, sentMoves, it) } }
+    val forYou: (@Composable (Modifier) -> Unit)? = waiting(lists.incoming, sent, reads, loans, sentMoves.loans.today, says = trouble == null)?.let { rows -> { ForYou(rows, now, moves, sentMoves, it) } }
     val activity = @Composable { modifier: Modifier -> ActivityCard(feed, says = trouble == null, answers, again, modifier, lit) }
     when (beside) {
         BookPageLayout.Single -> {

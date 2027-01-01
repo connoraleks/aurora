@@ -52,6 +52,8 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.openLink
+import live.bookworms.app.friends.BorrowOffers
+import live.bookworms.app.friends.Offers
 import live.bookworms.app.discover.SmallPrint
 import live.bookworms.app.library.Note
 import live.bookworms.app.usage.LocalCounts
@@ -69,13 +71,20 @@ object Shops {
 /** So many shops show before "All N stores". */
 private const val FIRST = 2
 
-/** Where to have a book you haven't started: free, from your library, and from shops where they may show (GetACopyCard on the iPhone). */
+/** Where to have a book you haven't started: from a friend, free, from your library, and from shops where they may show (GetACopyCard on the iPhone). */
 @Composable
-internal fun GetACopyCard(card: GetACopy, say: (String) -> Unit) = TitledCard("Get a copy", end = if (card.foldPurchases || card.shopCount == 0) null else ({ SmallPrint("Opens the store's site") })) { Copies(card, short = true, say) }
+internal fun GetACopyCard(card: GetACopy?, offers: Offers?, say: (String) -> Unit) = TitledCard("Get a copy", end = if (card == null || card.foldPurchases || card.shopCount == 0) null else ({ SmallPrint("Opens the store's site") })) { Ways(card, offers, short = true, say) }
 
 /** The same as a row of "More", once you've begun it. */
 @Composable
-internal fun GetACopyRow(card: GetACopy, say: (String) -> Unit) = FoldRow(R.drawable.bag, "Get a copy", rowWords(card)) { Copies(card, short = false, say) }
+internal fun GetACopyRow(card: GetACopy?, offers: Offers?, say: (String) -> Unit) = FoldRow(R.drawable.bag, "Get a copy", if (offers != null) "A friend would lend it" else card?.let(::rowWords)) { Ways(card, offers, short = false, say) }
+
+/** A friend's copy comes first. */
+@Composable
+private fun Ways(card: GetACopy?, offers: Offers?, short: Boolean, say: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    if (offers != null) BorrowOffers(offers)
+    if (card != null) Copies(card, short, say)
+}
 
 internal fun rowWords(card: GetACopy): String {
     val stores = card.shopCount > 0

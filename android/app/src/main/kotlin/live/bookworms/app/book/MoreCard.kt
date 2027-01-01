@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import live.bookworms.app.R
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.friends.Offers
 import live.bookworms.app.design.ActionRow
 import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.SwitchRow
@@ -15,7 +16,7 @@ import live.bookworms.rules.FinishPlans
 
 /** Everything else about your copy, a row each. What was [saved] from it, and sent with it, comes first. Whether friends can borrow it is under [lend]. */
 @Composable
-internal fun MoreCard(state: BookState, copy: ShelfRow, saved: @Composable () -> Unit, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, finishBy: () -> Unit, tags: TagMoves?, lend: @Composable () -> Unit, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
+internal fun MoreCard(state: BookState, copy: ShelfRow, offers: Offers?, saved: @Composable () -> Unit, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, finishBy: () -> Unit, tags: TagMoves?, lend: @Composable () -> Unit, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
     Column {
         RowDivider()
         saved()
@@ -54,11 +55,9 @@ internal fun MoreCard(state: BookState, copy: ShelfRow, saved: @Composable () ->
             copy.spoilerShield, setShield, icon = R.drawable.shield,
         )
         RowDivider()
-        if (copy.status != "want_to_read") {
-            state.copies?.let {
-                GetACopyRow(it, say)
-                RowDivider()
-            }
+        if (copy.status != "want_to_read" && (state.copies != null || offers != null)) {
+            GetACopyRow(state.copies, offers, say)
+            RowDivider()
         }
         ReadingLog(state.log, copy.startedOn, state.today, deleteLog)
     }

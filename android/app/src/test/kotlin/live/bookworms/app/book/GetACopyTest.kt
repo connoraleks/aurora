@@ -55,7 +55,7 @@ class GetACopyTest {
 
     private fun put(card: GetACopy, short: Boolean = true) = page.setContent {
         CompositionLocalProvider(LocalCounts provides counted) {
-            BookWormsTheme { Column(Modifier.verticalScroll(rememberScrollState())) { if (short) GetACopyCard(card, problems::add) else GetACopyRow(card, problems::add) } }
+            BookWormsTheme { Column(Modifier.verticalScroll(rememberScrollState())) { if (short) GetACopyCard(card, null, problems::add) else GetACopyRow(card, null, problems::add) } }
         }
     }
     private fun named(name: String) = page.onNode(hasClickAction() and hasContentDescription(name))

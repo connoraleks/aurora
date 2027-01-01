@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,6 +69,7 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
             launch { league.load(force = true) }
             launch { notes.load(force = true) }
             launch { buddies.load(force = true) }
+            launch { loans.load(force = true) }
             launch { loans.loadShelf(force = true) }
             activity.load(force = true)
         }
@@ -79,6 +81,7 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
         Shown { league.load() }
         Shown { notes.load() }
         Shown { buddies.load() }
+        Shown { loans.load() }
         Shown { loans.loadShelf() }
         LaunchedEffect(cheers) {
             if (!cheers) return@LaunchedEffect
@@ -100,7 +103,8 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
     }
     val sent by notes.forYou.collectAsStateWithLifecycle()
     val reads by buddies.mine.collectAsStateWithLifecycle()
-    val sentMoves = rememberSentMoves(notes, buddies, at, adding, activity.userId, covers, doors)
+    val yours by loans.mine.collectAsStateWithLifecycle()
+    val sentMoves = rememberSentMoves(notes, buddies, loans, at.atZone(ZoneId.systemDefault()).toLocalDate().toString(), at, adding, activity.userId, covers, doors)
     WithPeople(friends, doors) { moves ->
         LongPage(null, list = list, again = when (part) {
             SocialPart.Friends -> again
@@ -115,7 +119,7 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
             }
             val beside = BookPageLayout.of(width + 40.dp, large)
             when (part) {
-                SocialPart.Friends -> friendsPart(lists, trouble, sent, reads, sentMoves, feed, beside, at, moves, answers, again, lit, if (line == null && lent.line == null) null else { room ->
+                SocialPart.Friends -> friendsPart(lists, trouble, sent, reads, yours, sentMoves, feed, beside, at, moves, answers, again, lit, if (line == null && lent.line == null) null else { room ->
                     Column(room, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         lent.line?.let { SlimRow(R.drawable.swap, it.title, it.detail.orEmpty(), answer = false, doors.lending.shelf) }
                         line?.let { SlimRow(R.drawable.trophy, it.title, it.detail, it.answer, board) }

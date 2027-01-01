@@ -70,6 +70,8 @@ import live.bookworms.app.data.Someone
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.friends.NOON
+import live.bookworms.app.friends.withPeople
 import live.bookworms.app.goals.Goals
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
@@ -87,6 +89,9 @@ import live.bookworms.app.stats.someStats
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.Borrowing
+import live.bookworms.rules.CopyState
+import live.bookworms.rules.FriendCopy
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.Comics
@@ -134,7 +139,8 @@ class BookPageTest {
     private val opened = mutableListOf<Any>()
     private var left = 0
     private var covers = true
-    private val crowd by lazy { crowdOf(service, notes, opened, covers) }
+    private var at: () -> Instant = Instant::now
+    private val crowd by lazy { crowdOf(service, notes, opened, covers, now = at) }
 
     private fun copy(status: String, percent: Double, finished: String? = null, kind: String? = null) =
         row("Piranesi", status, percent, "Susanna Clarke", finished = finished, id = "c1").let { it.copy(startedOn = "2026-12-03", book = it.book.copy(comicKind = kind)) }
@@ -642,6 +648,101 @@ class BookPageTest {
         button("Lend this copy").inView().performClick()
         page.onNode(isToggleable() and hasText("Friends can borrow it")).inView().performClick()
         page.waitUntil(5_000) { page.waitForIdle(); service.lending.any { it.copyId == "c1" } }
+    }
+
+    // A friend's copy
+
+    private val piranesi = SpaceBook("book-c1", "Piranesi", listOf("Susanna Clarke"))
+
+    /** On December 31 you have Leo's until January 2. */
+    private fun borrowed() {
+        service.withPeople()
+        at = { NOON }
+        service.itIs = NOON
+        service.borrowing = listOf(Borrowing("l1", true, "leo-c1", service.somebody("leo"), piranesi, "book-c1", "2027-01-02", note = "Signed"))
+        service.friendsLend = listOf(FriendCopy("leo-c1", service.somebody("leo"), piranesi, CopyState.Out, 28, "2027-01-02", withMe = true), FriendCopy("ana-c1", service.somebody("ana"), piranesi, CopyState.Home, 28))
+    }
+
+    @Test fun `a borrowed book says whose it is and when it goes back, right under where you are`() {
+        borrowed()
+        show()
+        appears("Borrowed from Leo")
+        says("Goes back by Jan 2 · “Signed”")
+        val card = page.onNodeWithText("Borrowed from Leo").getUnclippedBoundsInRoot()
+        assertTrue(button("Log progress").getUnclippedBoundsInRoot().bottom <= card.top && card.bottom <= page.onNodeWithText("About this book").getUnclippedBoundsInRoot().top)
+        isGone("Get a copy")
+        isGone("Lend this copy")
+        page.everyTargetIsBigEnough()
+        named("Two more weeks: Piranesi").inView().performClick()
+        appears("Goes back by Jan 16 · “Signed”")
+        isGone("Two more weeks")
+        named("I gave it back: Piranesi").inView().performClick()
+        goes("Borrowed from Leo")
+        assertEquals(listOf("keepLonger l1", "returnLoan l1"), service.asked.filter { "Loan" in it || "keepLonger" in it })
+        says("41%")
+    }
+
+    @Test fun `what didn't go back stays, and says why`() {
+        borrowed()
+        show()
+        appears("Borrowed from Leo")
+        service.before = { if (it.startsWith("returnLoan")) throw BackendError(500, "", "") }
+        named("I gave it back: Piranesi").inView().performClick()
+        appears("That didn't go through.")
+        button("OK").performClick()
+        says("Borrowed from Leo")
+    }
+
+    @Test fun `not knowing whose it is says so`() {
+        borrowed()
+        service.before = { if (it == "myBorrowing") throw BackendError(500, "", "") }
+        show()
+        appears("Couldn't load the rest of this book.")
+        isGone("Borrowed from Leo")
+        service.before = {}
+        button("Try again").performScrollTo().performClick()
+        appears("Borrowed from Leo")
+        goes("Couldn't load the rest of this book.")
+    }
+
+    @Test fun `friends who would lend it come first under Get a copy, whatever else is there`() {
+        borrowed()
+        service.borrowing = emptyList()
+        service.friendsLend = service.friendsLend.map { it.copy(withMe = false, holder = null) }
+        have(copy("want_to_read", 0.0))
+        service.copies = library
+        show()
+        appears("Borrow Leo's copy")
+        says("At home now")
+        says("Libby")
+        assertTrue(page.onNodeWithText("Borrow Ana's copy").getUnclippedBoundsInRoot().bottom <= page.onNodeWithText("Libby").getUnclippedBoundsInRoot().top)
+        page.everyTargetIsBigEnough()
+        named("Ask: Borrow Ana's copy").inView().performClick()
+        named("Join waitlist: Borrow Leo's copy").inView().performClick()
+        assertEquals(listOf<Any>("borrow ana-c1", "borrow leo-c1"), opened)
+    }
+
+    @Test fun `also with nowhere else to get it, and for a book that isn't yours`() {
+        borrowed()
+        service.borrowing = emptyList()
+        service.friendsLend = service.friendsLend.drop(1)
+        have(null)
+        show()
+        appears("Get a copy")
+        says("Borrow Ana's copy")
+    }
+
+    @Test fun `once you read it, that's the value of its row`() {
+        borrowed()
+        service.borrowing = emptyList()
+        service.friendsLend = service.friendsLend.drop(1)
+        service.copies = library
+        show()
+        appears("A friend would lend it")
+        isGone("Borrow Ana's copy")
+        page.onNode(hasClickAction() and hasText("Get a copy")).inView().performClick()
+        says("Borrow Ana's copy")
+        says("Libby")
     }
 
     // When something is missing

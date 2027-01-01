@@ -5,23 +5,28 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import java.time.LocalDateTime
 import java.time.ZoneId
+import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.BookKey
 import live.bookworms.app.shell.BorrowKey
 import live.bookworms.app.shell.LendingKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
+import live.bookworms.rules.CopyState
+import live.bookworms.rules.FriendCopy
 import live.bookworms.rules.ShelfEdge
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
@@ -45,6 +50,18 @@ class LendingPictures {
     @Test fun `what friends would lend`() = page("friends-lending", "Ask to borrow", LendingKey)
     @Test fun `one to ask for`() = page("borrow-ask", "Ask to borrow", BorrowKey("ana-orchard"))
     @Test fun `one you wait for`() = page("borrow-wait", "Waitlist", BorrowKey("ana-salt"))
+
+    @Test fun `where they wait on Social`() = draw("loans-social", "For you", { select(Tab.Social) })
+    @Test fun `a friend's book in your library`() = page("book-borrowed", "Borrowed from Leo", BookKey("book-pear"))
+    @Test fun `a book friends would lend`() {
+        service.borrowing = emptyList()
+        service.friendsLend = listOf(FriendCopy("ana-orchard", service.somebody("ana"), ORCHARD, CopyState.Home, 28), FriendCopy("leo-orchard", service.somebody("leo"), ORCHARD, CopyState.Out, 28, "2027-01-06", false, service.somebody("priya"), 62.0))
+        service.book = BookRow(ORCHARD.id, ORCHARD.title, authors = ORCHARD.authors)
+        draw("book-offers", "Want to read", { select(Tab.Social); open(BookKey(ORCHARD.id)) }) {
+            there(hasText("Get a copy"))
+            onNode(hasContentDescription("Join waitlist", substring = true)).performScrollTo()
+        }
+    }
 
     private fun ComposeUiTest.there(what: SemanticsMatcher) = waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
 
