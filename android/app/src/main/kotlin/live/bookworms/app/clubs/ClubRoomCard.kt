@@ -66,6 +66,7 @@ import live.bookworms.rules.Mode
 import live.bookworms.rules.Portraits
 import live.bookworms.rules.Quest
 import live.bookworms.rules.RoomBooks
+import live.bookworms.rules.RoomLook
 import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Words
@@ -97,24 +98,13 @@ private class RoomSizes(wide: Dp) {
 internal fun ClubRoomCard(club: Club, room: ClubRoom?, quests: List<Quest>?, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth(), padding = Inside) {
     BoxWithConstraints {
         val sizes = RoomSizes(maxWidth + Inside * 2)
-        val books = RoomBooks.of(club.current?.book, room?.shared.orEmpty().map { it.book }, club.finished.map { it.book })
+        val books = club.onShelf(room)
         val seals = quests.orEmpty().filter { it.earned }.take(Portraits.SEALS)
         val hang = Portraits.of(club.members, seals.size)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Club room", Modifier.semantics { heading(); contentDescription = "${Words.possessive(club.name)} room" }, style = Theme.display(20))
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Board(club.room.shelf, sizes) {
-                    val end = @Composable { at: Int ->
-                        // An empty end still takes its room, so the books stay in the middle.
-                        val keepsake = club.room.keepsakes.getOrNull(at)
-                        if (keepsake == null) Spacer(Modifier.width(sizes.keepsake)) else Box(Modifier.clearAndSetSemantics { contentDescription = keepsake.says }) { KeepsakeStanding(keepsake, sizes.keepsake) }
-                    }
-                    end(0)
-                    books.last?.let { Standing(it, sizes.lit, doors.book) }
-                    for (book in books.others) Standing(book, sizes.side, doors.book)
-                    if (books.isEmpty) Spacer(Modifier.padding(bottom = 4.dp).size(sizes.empty, sizes.empty * 1.5f).emptyPlace())
-                    end(1)
-                }
+                TopShelf(club.room, books, sizes, doors.book)
                 club.finished.find { it.book.id == books.last?.id }?.let { last -> BookLine("The club finished", last.book, "Open the discussion") { doors.talk(club.id, last.id) } } ?: Hint("The first book the club finishes goes here.")
             }
             Board(club.room.shelf, sizes) {
@@ -141,8 +131,34 @@ internal fun ClubRoomCard(club: Club, room: ClubRoom?, quests: List<Quest>?, doo
     }
 }
 
+private fun Club.onShelf(room: ClubRoom?) = RoomBooks.of(current?.book, room?.shared.orEmpty().map { it.book }, finished.map { it.book })
+
+/** The room's first shelf as it would be with this [look], to be looked at. */
 @Composable
-private fun Standing(book: SpaceBook, wide: Dp, open: (String) -> Unit) = PageCover(book, open) { Lit(book, Modifier.width(wide)) }
+internal fun RoomSample(club: Club, room: ClubRoom?, look: RoomLook) = GlassPanel(Modifier.fillMaxWidth().clearAndSetSemantics {}, padding = Inside) {
+    BoxWithConstraints { TopShelf(look, club.onShelf(room), RoomSizes(maxWidth + Inside * 2), null) }
+}
+
+@Composable
+private fun TopShelf(look: RoomLook, books: RoomBooks, sizes: RoomSizes, open: ((String) -> Unit)?) = Board(look.shelf, sizes) {
+    val end = @Composable { at: Int ->
+        // An empty end still takes its room, so the books stay in the middle.
+        val keepsake = look.keepsakes.getOrNull(at)
+        if (keepsake == null) Spacer(Modifier.width(sizes.keepsake)) else Box(Modifier.clearAndSetSemantics { contentDescription = keepsake.says }) { KeepsakeStanding(keepsake, sizes.keepsake) }
+    }
+    end(0)
+    books.last?.let { Standing(it, sizes.lit, open) }
+    for (book in books.others) Standing(book, sizes.side, open)
+    if (books.isEmpty) Spacer(Modifier.padding(bottom = 4.dp).size(sizes.empty, sizes.empty * 1.5f).emptyPlace())
+    end(1)
+}
+
+/** One that leads nowhere is only looked at. */
+@Composable
+private fun Standing(book: SpaceBook, wide: Dp, open: ((String) -> Unit)?) {
+    val lit = @Composable { Lit(book, Modifier.width(wide)) }
+    if (open == null) lit() else PageCover(book, open) { lit() }
+}
 
 /** A picture in a gold frame. Who isn't there anymore has nowhere to [open]. */
 @Composable

@@ -15,8 +15,12 @@ import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
+import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.Keepsake
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.RoomLook
+import live.bookworms.rules.ShelfStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -121,6 +125,48 @@ class ClubCareTest {
         assertEquals(ClubRole.Member, care.club?.role)
     }
 
+    // How it looks
+
+    private val oak = RoomLook(ShelfStyle.Oak, listOf(Keepsake.Candle, Keepsake.Plant))
+
+    @Test fun `its room and its look are saved, and stand at once`() = opened { care ->
+        assertEquals(Outcome.Saved, care.decorate(oak, care.club!!.room))
+        assertEquals(oak, care.club?.room)
+        val look = ClubLook(motto = "Slowly", color = "#1f5136")
+        assertEquals(Outcome.Saved, care.dress(look, care.club!!.look))
+        assertEquals(look, care.club?.look)
+        assertEquals(look, store.lists.value!!.clubs.first().look)
+    }
+
+    @Test fun `what was saved of them stands also when the club can't be asked again`() = opened { care ->
+        var saved = false
+        service.after = { if (it.startsWith("saveClub")) saved = true }
+        service.before = { if (saved && !it.startsWith("saveClub")) throw lost }
+        val before = care.club!!
+        assertEquals(Outcome.Saved, care.decorate(oak, before.room))
+        assertEquals(Outcome.Saved, care.dress(ClubLook(motto = "Slowly"), before.look))
+        assertEquals(oak to "Slowly", care.club?.run { room to look.motto })
+    }
+
+    @Test fun `a lost answer about them is looked up`() = opened { care ->
+        loses("saveClubRoom")
+        assertEquals(Outcome.Saved, care.decorate(oak, care.club!!.room))
+        fails("saveClubRoom", slow)
+        assertEquals(failed("Couldn't save. Try again."), care.decorate(RoomLook(ShelfStyle.White), care.club!!.room))
+        assertEquals(oak, care.club?.room)
+        loses("saveClubLook")
+        assertEquals(Outcome.Saved, care.dress(ClubLook(motto = "Slowly"), care.club!!.look))
+    }
+
+    @Test fun `who may not says so, and a keepsake nobody earned isn't about that`() = opened { care ->
+        assertEquals(failed("You can only set out keepsakes you've earned."), care.decorate(RoomLook(keepsakes = listOf(Keepsake.Cat)), care.club!!.room))
+        youAre(ClubRole.Member)
+        fails("saveClub", notYours)
+        assertEquals(failed("Only the owner and admins can decorate the club's room."), care.decorate(oak, care.club!!.room))
+        assertEquals(failed("Only the owner and admins can change how the club looks."), care.dress(ClubLook(motto = "Slowly"), care.club!!.look))
+        assertEquals(ClubRole.Member, care.club?.role)
+    }
+
     // Its chat
 
     @Test fun `the chat's switch moves at once, and back when it wasn't saved`() = opened { care ->
@@ -176,6 +222,18 @@ class ClubCareTest {
         fails("setClubSwitch", notYours)
         assertEquals(failed("Only the owner and admins can switch superlatives on or off."), care.switch(ClubSwitch.Superlatives, false))
         assertEquals(true, care.switched.value[ClubSwitch.Superlatives])
+    }
+
+    @Test fun `who holds the titles is asked again once they're switched on, and off`() = opened { care ->
+        service.withTitles()
+        service.superlatives = service.superlatives.mapValues { it.value.copy(on = false) }
+        care.load()
+        assertEquals(false, care.page.page.value.titles?.on)
+        assertEquals(Outcome.Saved, care.switch(ClubSwitch.Superlatives, true))
+        assertEquals(true, care.page.page.value.titles?.on)
+        service.asked.clear()
+        care.switch(ClubSwitch.Chat, false)
+        assertEquals("the chat changes nothing else", listOf("setClubSwitch tide Chat false"), service.asked.toList())
     }
 
     @Test fun `only who runs the club is asked about its chat`() = runBlocking {

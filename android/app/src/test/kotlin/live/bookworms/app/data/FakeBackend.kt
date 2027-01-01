@@ -1703,7 +1703,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     private fun changesClub(id: String, change: (Club) -> Club) {
         val now = clubPages[id] ?: throw yours
-        clubPages = clubPages + (id to change(now).also { next -> clubs = clubs.map { if (it.id == id) it.copy(name = next.name, role = next.role, members = next.members.size, description = next.description) else it } })
+        clubPages = clubPages + (id to change(now).also { next -> clubs = clubs.map { if (it.id == id) it.copy(name = next.name, role = next.role, members = next.members.size, description = next.description, look = next.look) else it } })
     }
 
     /** An admin's change to what the club reads. */

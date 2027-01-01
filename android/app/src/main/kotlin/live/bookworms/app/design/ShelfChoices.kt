@@ -111,13 +111,13 @@ fun <T> Choices(name: String, all: List<T>, across: Int, under: @Composable (Lis
     }
 }
 
-/** The boards your books can stand on, each with a few books on it: [across] in a row, or three where a name wouldn't fit. */
+/** The boards books can stand on, [all] there are or some, each with a few books on it: [across] in a row, or [fewer] where a name wouldn't fit. */
 @Composable
-fun ShelfStyles(now: ShelfStyle, across: Int, enabled: Boolean = true, pick: (ShelfStyle) -> Unit) = BoxWithConstraints {
+fun ShelfStyles(now: ShelfStyle, across: Int, enabled: Boolean = true, all: List<ShelfStyle> = ShelfStyle.entries, fewer: Int = 3, pick: (ShelfStyle) -> Unit) = BoxWithConstraints {
     val ruler = rememberTextMeasurer()
     val room = (maxWidth - Between * (across - 1)) / across - Inside * 2
-    val fits = with(LocalDensity.current) { ShelfStyle.entries.all { ruler.measure(it.label, Theme.footnote).size.width < room.toPx() } }
-    Choices("Shelf style", ShelfStyle.entries, if (fits) across else 3) { style, place ->
+    val fits = with(LocalDensity.current) { all.all { ruler.measure(it.label, Theme.footnote).size.width < room.toPx() } }
+    Choices("Shelf style", all, if (fits) across else fewer) { style, place ->
         OutlinedChoice(style.label, style == now, { pick(style) }, place, enabled) { ShelfSample(ShelfLook(style, ShelfBack.None), Modifier.fillMaxWidth()) }
     }
 }

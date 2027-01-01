@@ -40,6 +40,21 @@ class ClubLooksTest {
 
     @Test fun `a room as it's stored`() = replay<Room, JsonObject>("room-stored") { room -> RoomLook(ShelfStyle.entries.first { it.key == room.shelf }, room.keepsakes.keepsakes()).stored }
 
+    @Test fun `what you picked goes on what somebody else picked meanwhile`() {
+        val was = RoomLook(ShelfStyle.Glass, listOf(Keepsake.Candle))
+        val theirs = RoomLook(ShelfStyle.White, listOf(Keepsake.Cat))
+        assertEquals(theirs, was.on(theirs, was))
+        assertEquals(RoomLook(ShelfStyle.Oak, listOf(Keepsake.Cat)), was.copy(shelf = ShelfStyle.Oak).on(theirs, was))
+        assertEquals(RoomLook(ShelfStyle.White, emptyList()), was.copy(keepsakes = emptyList()).on(theirs, was))
+        val (plate, other) = Bookplate.sample("Tidewater") to Bookplate.sample("Moss")
+        val had = ClubLook(plate, "Slowly", "#1f5136")
+        val now = ClubLook(other, "Quickly", "#1f3a68")
+        assertEquals(now, had.on(now, had))
+        assertEquals(now.copy(emblem = null), had.copy(emblem = null).on(now, had))
+        assertEquals(now.copy(motto = ""), had.copy(motto = "").on(now, had))
+        assertEquals(now.copy(color = null), had.copy(color = null).on(now, had))
+    }
+
     @Test fun `a room always has a board`() {
         assertEquals(listOf("glass", "oak", "walnut", "white"), RoomLook.SHELVES.map { it.key })
     }

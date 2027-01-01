@@ -43,6 +43,12 @@ data class ClubLook(val emblem: Bookplate? = null, /** Empty for none. */ val mo
     /** Each in its column, as the club keeps them, and null for what it doesn't have. */
     val stored: JsonObject get() = JsonObject(mapOf("emblem" to (emblem?.stored ?: JsonNull), "motto" to JsonPrimitive(cleanMotto(motto).ifEmpty { null }), "color" to JsonPrimitive(cleanColor(color))))
 
+    /** As it's stored: the motto on one line. */
+    val clean: ClubLook get() = copy(motto = cleanMotto(motto))
+
+    /** What's different here from how it [was], on a look as it's [now]: somebody else may have picked the rest meanwhile. */
+    fun on(now: ClubLook, was: ClubLook) = ClubLook(if (emblem == was.emblem) now.emblem else emblem, if (motto == was.motto) now.motto else motto, if (color == was.color) now.color else color)
+
     /** What's read out for the emblem. */
     fun emblemLabel(club: String? = null): String {
         val parts = listOfNotNull(emblem?.motif?.label?.lowercase(), emblem?.initials?.takeIf(String::isNotEmpty)?.let { "initials ${it.toList().joinToString(" ")}" })
@@ -61,9 +67,11 @@ data class ClubLook(val emblem: Bookplate? = null, /** Empty for none. */ val mo
 
         private fun cleanColor(said: String?): String? = said?.trim()?.lowercase()?.let(color::matchEntire)?.let { "#${it.groupValues[1]}" }
 
+        fun oneLine(typed: String) = typed.replace(gaps, " ").trim()
+
         /** On one line, and no longer than the database takes it. */
         fun cleanMotto(typed: String): String {
-            val line = typed.replace(gaps, " ").trim()
+            val line = oneLine(typed)
             return line.substring(0, line.offsetByCodePoints(0, minOf(MOST_MOTTO, line.codePointCount(0, line.length)))).trimEnd()
         }
     }

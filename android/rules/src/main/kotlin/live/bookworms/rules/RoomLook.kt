@@ -15,6 +15,9 @@ data class RoomLook(val shelf: ShelfStyle = ShelfStyle.Glass, val keepsakes: Lis
     /** Puts [keepsake] out, or away. With both places taken, the one that was put out first makes room. */
     fun toggled(keepsake: Keepsake): RoomLook = copy(keepsakes = if (keepsake in keepsakes) keepsakes - keepsake else (keepsakes + keepsake).takeLast(MOST))
 
+    /** What's different here from how it [was], on a room as it's [now]: somebody else may have decorated the rest meanwhile. */
+    fun on(now: RoomLook, was: RoomLook) = RoomLook(if (shelf == was.shelf) now.shelf else shelf, if (keepsakes == was.keepsakes) now.keepsakes else keepsakes)
+
     companion object {
         /** One at each end. */
         const val MOST = 2

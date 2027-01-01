@@ -95,6 +95,7 @@ import live.bookworms.app.clubs.ClubReportsPage
 import live.bookworms.app.clubs.ClubSettingsPage
 import live.bookworms.app.clubs.ClubStore
 import live.bookworms.app.clubs.ClubsHere
+import live.bookworms.app.clubs.DecorateSheet
 import live.bookworms.app.clubs.DiscussionModel
 import live.bookworms.app.clubs.DiscussionPage
 import live.bookworms.app.clubs.InvitePeopleSheet
@@ -389,6 +390,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     fun libraryOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "library of $id") { ClubLibraryModel(backend, club, friends, id, account.userId, actions.notes) } }
     @Composable
     fun goalOf(id: String, year: Int? = null) = clubOf(id).let { club -> viewModel(account, key = "goal of $id${year?.let { " in $it" }.orEmpty()}") { ClubGoalModel(backend, club, friends, id, year, actions.notes, instant) } }
+    @Composable
+    fun careOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "care of $id") { ClubCare(backend, clubs, club, id, account.userId, actions.notes) } }
     /** The club you're inviting people to. */
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
     /** The club you're choosing a book for, and whether it's the one it reads now. */
@@ -592,8 +595,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     ClubGoalsKey -> ClubGoalsPage(viewModel { ClubGoalsModel(backend, clubs) }, { places.open(GoalsKey) }, clubDoors, instant, { places.back() }) { id, back -> ClubGoalPage(goalOf(id), clubOf(id), account.userId, clubDoors, back) }
                     is PollsKey -> PollsPage(pollsOf(opened.clubId), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is ClubSettingsKey -> {
-                        val club = clubOf(opened.clubId)
-                        ClubSettingsPage(viewModel { ClubCare(backend, clubs, club, opened.clubId, account.userId, actions.notes) }, account.userId, clubDoors) { places.back() }
+                        ClubSettingsPage(careOf(opened.clubId), account.userId, clubDoors, opened.atSwitches) { places.back() }
                     }
                     is ClubReportsKey -> {
                         val club = clubOf(opened.clubId)
@@ -629,6 +631,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             ChooseClubBookSheet(club, now, clubOf(club), readsOf(club), remember(account) { Pickers(shelf, clubFinder, adding, backend) }) { choosing = null }
         }
     }
+    decorating?.let { club -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { DecorateSheet(careOf(club), looks) { decorating = null } } }
     carding?.let { club -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ClubCardSheet(clubOf(club), studio, { inviting = it }) { carding = null } } }
     places.joining?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { JoinClubSheet(backend, clubs, actions.notes, it, clubDoors.club, places::joined) } }
     stepping?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { PageSteps(it, parts) { stepping = null } } }

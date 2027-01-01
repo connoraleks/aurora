@@ -4,7 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -14,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +53,7 @@ import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
+import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.dressOf
@@ -65,17 +70,20 @@ import live.bookworms.app.settings.Under
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.Person
+import live.bookworms.rules.Superlative
+import live.bookworms.rules.Superlatives
 import live.bookworms.rules.Words
 
 /** What the page asks before it's done. */
 private enum class Asks { TakeOut, HandOver, Leave }
 
 /**
- * A club's settings (ClubSettingsView on the iPhone): what it's called, its chat and who runs it for
- * those who do, and for everybody the way to report it and out of it. It's in the club's own color.
+ * A club's settings (ClubSettingsView on the iPhone): what it's called, how it looks, its chat, its superlatives
+ * and who runs it for those who do, and for everybody the way to report it and out of it. It's in the club's own
+ * color. [atSwitches] starts at the superlatives.
  */
 @Composable
-fun ClubSettingsPage(care: ClubCare, me: String, doors: ClubDoors, back: () -> Unit) {
+fun ClubSettingsPage(care: ClubCare, me: String, doors: ClubDoors, atSwitches: Boolean = false, back: () -> Unit) {
     val known by care.page.page.collectAsStateWithLifecycle()
     val changing by care.changing.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
@@ -86,6 +94,7 @@ fun ClubSettingsPage(care: ClubCare, me: String, doors: ClubDoors, back: () -> U
     var asks by rememberSaveable { mutableStateOf<Asks?>(null) }
     var whom by rememberSaveable { mutableStateOf<String?>(null) }
     var deletes by rememberSaveable { mutableStateOf(false) }
+    var dresses by rememberSaveable { mutableStateOf(false) }
     val club = known.club
     val form = rememberDescribed(club)
     val waits = club != null && club.role.isAdmin && form.changed(club)
@@ -117,7 +126,8 @@ fun ClubSettingsPage(care: ClubCare, me: String, doors: ClubDoors, back: () -> U
             if (club.role.isAdmin) {
                 val wrong = (saving.answer as? Outcome.Failed)?.words?.takeIf { typed == tried }
                 NameCard(form, wrong, waits, saving.busy, saved) { saving.run(describe) }
-                ChatCard(care, does)
+                LooksCard(club, { doors.decorate(club.id) }) { dresses = true }
+                Switches(care, club.members.size, atSwitches, does)
             }
             MembersCard(club, me, changing, { member, role -> does { care.setRole(member, role) } }) {
                 whom = it.userId
@@ -130,6 +140,7 @@ fun ClubSettingsPage(care: ClubCare, me: String, doors: ClubDoors, back: () -> U
             if (club.role.isAdmin) ReportsCard(known.reports) { doors.reports(club.id) } else ReportCard(care)
             OutCard(club, enabled = me !in changing) { if (club.role.canLeave) asks = Asks.Leave else deletes = true }
         }
+        if (club != null && dresses) ClubLookSheet(care, club) { dresses = false }
     }
     if (club != null) {
         val member = club.members.find { it.userId == whom }
@@ -181,17 +192,46 @@ private fun NameCard(form: Described, wrong: String?, waits: Boolean, busy: Bool
     }
 }
 
+/** The two sheets its look is made in, with what there is now. */
 @Composable
-private fun ChatCard(care: ClubCare, does: (suspend () -> Outcome) -> Unit) {
+private fun LooksCard(club: Club, decorate: () -> Unit, dress: () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
+    Column {
+        val out = club.room.keepsakes.size
+        ActionRow(null, "Club room", "${club.room.shelf.label}, ${if (out == 0) "no keepsakes" else Words.counted(out, "keepsake")}", onClick = decorate)
+        RowDivider(Modifier.padding(vertical = 4.dp))
+        ActionRow(null, "Club look", onClick = dress)
+        Under("Look is the club's color, its emblem and its motto.")
+    }
+}
+
+/** Brings this into view once, when the page opens [here]. */
+@Composable
+private fun Modifier.startingHere(here: Boolean): Modifier {
+    if (!here) return this
+    val bringer = remember { BringIntoViewRequester() }
+    var brought by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!brought) bringer.bringIntoView()
+        brought = true
+    }
+    return bringIntoViewRequester(bringer)
+}
+
+private const val CHAT = "One chat for everyone in the club. A message about a book stays covered until each member gets there. Switched off, nobody can read or write in it, and what was said comes back when you switch it on."
+
+private fun superlatives(members: Int) = "A few friendly titles for the club's last ${Superlatives.DAYS} days, on the club's page for members: ${Superlative.entries.joinToString { it.title }}. Only firsts are named, two members can share a title, and there is never one for reading or talking least. Reading titles only count members who share their reading with the club." +
+    if (members < Superlatives.MEMBERS_NEEDED) " ${Superlatives.SMALL}" else ""
+
+/** Its chat, and its superlatives. They're asked about together, so they fail together too. */
+@Composable
+private fun Switches(care: ClubCare, members: Int, atSwitches: Boolean, does: (suspend () -> Outcome) -> Unit) {
     val switched by care.switched.collectAsStateWithLifecycle()
-    val chat = switched[ClubSwitch.Chat]
     val trouble by care.trouble.collectAsStateWithLifecycle()
     val failed = trouble
-    if (chat == null && failed != null) TitledCard("Chat") { NotLoaded(failed, "the club's chat switch") { care.load() } } else SettingsCard("Chat", {
-        SettingSwitch(
-            "Club chat", "One chat for everyone in the club. A message about a book stays covered until each member gets there. Switched off, nobody can read or write in it, and what was said comes back when you switch it on.", chat, null,
-        ) { does { care.switch(ClubSwitch.Chat, it) } }
-    })
+    if (switched.isEmpty() && failed != null) return TitledCard("Chat and superlatives") { NotLoaded(failed, "the club's switches") { care.load() } }
+    val switch = @Composable { which: ClubSwitch, title: String, label: String, note: String -> SettingsCard(title, { SettingSwitch(label, note, switched[which], null) { does { care.switch(which, it) } } }) }
+    switch(ClubSwitch.Chat, "Chat", "Club chat", CHAT)
+    Box(Modifier.startingHere(atSwitches)) { switch(ClubSwitch.Superlatives, "Superlatives", "Hand out superlatives", superlatives(members)) }
 }
 
 @Composable
