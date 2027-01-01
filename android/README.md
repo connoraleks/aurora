@@ -56,7 +56,7 @@ They run on the computer (Robolectric), with no phone and no network.
 
 ## On a simulated phone
 
-`phone-test.sh` starts a local Supabase (needs Docker) and a copy of the website with a made-up catalog, makes seventeen
+`phone-test.sh` starts a local Supabase (needs Docker) and a copy of the website with a made-up catalog, makes nineteen
 readers, and does what everybody does: signs up with an emailed code, comes back with a password, looks at the Library, closes the app and opens it
 again, loses the connection, signs out, and checks that nothing of theirs is left on the phone. It finds a book by its name and adds it, and brings books from a Goodreads file.
 It searches the Library, puts a series together, moves two books at once and back, tags one, and saves the library as a file.
