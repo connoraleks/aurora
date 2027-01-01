@@ -10,7 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -51,6 +54,7 @@ import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.Theirs
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.shell.SubPage
+import live.bookworms.rules.ClubBooks
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.ClubWords
@@ -87,8 +91,12 @@ internal fun InTheClub(model: ClubModel, shelf: ShelfModel, me: String, page: @C
  * or without one lit by the book. Your own place is your library's to say.
  */
 @Composable
-fun ClubPage(model: ClubModel, shelf: ShelfModel, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
+fun ClubPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
     val starting = rememberSaving("start the club's book")
+    val zone = ZoneId.systemDefault()
+    val today = now().atZone(zone).toLocalDate().toString()
+    /** The book whose day to finish by is being picked. */
+    var dating by rememberSaveable { mutableStateOf<String?>(null) }
     val menu = LocalBookMenu.current
     InTheClub(model, shelf, me) { at ->
         val known = at.known
@@ -101,8 +109,9 @@ fun ClubPage(model: ClubModel, shelf: ShelfModel, me: String, doors: ClubDoors, 
                 club != null -> {
                     known.old?.let { OutOfDate(it, what = "club", whose = "this") }
                     ClubHeading(club)
-                    ClubBookCard(club, at.places, me, at.mine, at.books != null, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy))
-                    known.room?.let { RoomNumbers(it, club, now()) }
+                    ClubBookCard(club, at.places, me, at.mine, at.books != null, today, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy), doors) { dating = it.id }
+                    GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Books", listOf(ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size)), { doors.books(club.id) }, Modifier.padding(horizontal = 6.dp)) }
+                    known.room?.let { RoomNumbers(it, club, today, zone) }
                     if (known.reports > 0) GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Reports", listOf(ClubWords.reports(known.reports)), { doors.reports(club.id) }, Modifier.padding(horizontal = 6.dp)) }
                     ClubRoomCard(club, known.room, doors)
                     known.room?.let { SharedBooksCard(club, it, me, doors) }
@@ -111,6 +120,8 @@ fun ClubPage(model: ClubModel, shelf: ShelfModel, me: String, doors: ClubDoors, 
                 else -> NoClub(known, model::again)
             }
         }
+        // Only for who runs the club, and for the book it still reads.
+        club?.current?.takeIf { it.id == dating && club.role.isAdmin }?.let { ClubFinishDaySheet(it, reads, today) { dating = null } }
     }
     (starting.answer as? Outcome.Failed)?.let { Problem(it.words) { starting.told() } }
 }
@@ -143,9 +154,6 @@ private fun ClubHeading(club: Club) {
 
 /** What it has read together, in big numbers. */
 @Composable
-private fun RoomNumbers(room: ClubRoom, club: Club, now: Instant) {
-    val zone = ZoneId.systemDefault()
-    GlassPanel(Modifier.fillMaxWidth(), padding = 18.dp) {
-        NumberCells(Modifier.fillMaxWidth()) { for (stat in room.stats(club.finished.size, now.atZone(zone).toLocalDate().toString(), zone)) NumberCell(stat.value, stat.label) }
-    }
+private fun RoomNumbers(room: ClubRoom, club: Club, today: String, zone: ZoneId) = GlassPanel(Modifier.fillMaxWidth(), padding = 18.dp) {
+    NumberCells(Modifier.fillMaxWidth()) { for (stat in room.stats(club.finished.size, today, zone)) NumberCell(stat.value, stat.label) }
 }
