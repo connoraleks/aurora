@@ -96,6 +96,17 @@ class ClubsPartTest : OnClubs() {
         assertEquals(listOf("book salt", "club tide", "log salt"), opened)
     }
 
+    @Test fun `the menu of a club you run invites people, with a book or without`() {
+        show()
+        appears("You 41%")
+        to("More options for Tidewater").performClick()
+        pick("Invite people")
+        to("More options for Quiet Pages").performClick()
+        assertFalse(has(hasText("Invite people")))
+        pick("View club")
+        assertEquals(listOf("invite to tide", "club quiet"), opened)
+    }
+
     @Test fun `a book you don't have can be started, and says when that failed`() {
         service.books = listOf(row("Emma"))
         started = Outcome.Failed("Couldn't add The Salt Road.")

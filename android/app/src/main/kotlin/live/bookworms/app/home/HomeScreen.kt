@@ -61,6 +61,7 @@ import live.bookworms.app.clubs.ClubPanel
 import live.bookworms.app.clubs.ClubsHere
 import live.bookworms.app.clubs.ClubsNow
 import live.bookworms.app.clubs.now
+import live.bookworms.app.clubs.smallestYouRun
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.ReadingStats
@@ -188,7 +189,7 @@ fun HomeScreen(
                         Books(
                             books.orEmpty(), numbers, near, others, at, friends, clear, yours.takeIf { !it.lists?.clubs.isNullOrEmpty() }?.let { { modifier -> YourClubs(it, alone = (state as? ShelfState.Books)?.old == null, modifier) } }, order, twoColumns(width, Theme.largeText), width >= STACKED, sides, { logging = it.id }, stats, goals, trophy,
                             first = when (day) {
-                                is FirstDay.Invite -> ({ BringSomebody(invite, clubs.doors.start.takeIf { day.start }, closeInvitation, it) })
+                                is FirstDay.Invite -> ({ BringSomebody(invite, clubs.doors.start.takeIf { day.start }, yours.lists?.clubs?.let(::smallestYouRun)?.let { club -> { clubs.doors.invite(club.id) } }, closeInvitation, it) })
                                 is FirstDay.Steps -> ({ GettingStartedCard(day, find, import, clubs.doors.all, { friends.doors.people(true) }, start::hide, it) })
                                 // It says nothing of "Nothing on the go" until it's known which of the two it is.
                                 FirstDay.Wait -> if (empty) ({}) else null

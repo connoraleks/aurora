@@ -19,6 +19,7 @@ import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.Person
 import live.bookworms.rules.Race
 import live.bookworms.rules.Reads
+import live.bookworms.rules.RoomLook
 import live.bookworms.rules.SpaceBook
 
 /** Clubs, at the database: the same questions and changes as the iPhone app's. Row-level security leaves out every club you aren't in. */
@@ -42,7 +43,7 @@ internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
     override suspend fun myClubs(): List<MyClub> = door.signedIn { me ->
         coroutineScope {
             // Asked apart, so that the list never fails over a club's look.
-            val looks = async { orNone { client.from("clubs").select(Columns.raw("id, emblem, motto")).data } }
+            val looks = async { orNone<LookRow> { client.from("clubs").select(Columns.raw("id, emblem, motto")).data } }
             val answer = client.from("club_memberships").select(Columns.raw(Reads.MY_CLUB_COLUMNS)) {
                 filter { eq("user_id", me) }
                 order("joined_at", Order.ASCENDING)
@@ -52,8 +53,8 @@ internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
         }
     }
 
-    private suspend fun orNone(ask: suspend () -> String): List<LookRow> = try {
-        door.asked { door.rows(ask()).mapNotNull { door.orNothing<LookRow>(it) } }
+    private suspend inline fun <reified T> orNone(crossinline ask: suspend () -> String): List<T> = try {
+        door.asked { door.rows(ask()).mapNotNull { door.orNothing<T>(it) } }
     } catch (_: BackendError) {
         emptyList()
     }
@@ -141,12 +142,17 @@ internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
     }
 
     @Serializable
-    private data class BookRow(val id: String, val status: String, val book: FriendBookRow? = null, @SerialName("started_at") val startedAt: String? = null, @SerialName("finish_by") val finishBy: String? = null)
+    private data class BookRow(val id: String, val status: String, val book: FriendBookRow? = null, @SerialName("started_at") val startedAt: String? = null, @SerialName("finish_by") val finishBy: String? = null) {
+        fun book() = book?.let { ClubBook(id, SpaceBook(it.id, it.title, it.authors, it.cover), status == CURRENT, startedAt, finishBy) }
+    }
+
+    @Serializable
+    private data class RoomRow(@SerialName("room_shelf") val shelf: JsonElement? = null, @SerialName("room_keepsakes") val keepsakes: JsonElement? = null)
 
     override suspend fun club(id: String): Club? = door.signedIn { me ->
         coroutineScope {
             val named = async { door.rows(client.from("clubs").select(Columns.raw("id, name, description")) { filter { eq("id", id) } }.data) }
-            val look = async { orNone { client.from("clubs").select(Columns.raw(Reads.CLUB_LOOK_COLUMNS)) { filter { eq("id", id) } }.data } }
+            val look = async { orNone<LookRow> { client.from("clubs").select(Columns.raw(Reads.CLUB_LOOK_COLUMNS)) { filter { eq("id", id) } }.data } }
             val members = async {
                 door.rows(client.from("club_memberships").select(Columns.raw(Reads.CLUB_MEMBER_COLUMNS)) {
                     filter { eq("club_id", id) }
@@ -163,21 +169,24 @@ internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
                 }.data)
             }
             val finished = async {
-                door.rows(client.from("club_books").select(Columns.raw("id")) {
+                door.rows(client.from("club_books").select(Columns.raw(Reads.CLUB_BOOK_COLUMNS)) {
                     filter {
                         eq("club_id", id)
                         eq("status", FINISHED)
                     }
+                    order("started_at", Order.DESCENDING, nullsFirst = false)
+                    order("created_at", Order.DESCENDING)
                 }.data)
             }
+            val room = async { orNone<RoomRow> { client.from("clubs").select(Columns.raw(Reads.CLUB_ROOM_COLUMNS)) { filter { eq("id", id) } }.data } }
             val club = door.readable<Named>(named.await()).firstOrNull()
             val people = door.readable<MemberRow>(members.await()).map { row -> ClubMember(row.userId, row.role, row.joinedAt, row.profile?.let { Person(row.userId, it.username, it.name, it.picture) }) }
             val role = people.find { it.userId == me }?.role
             if (club == null || role == null) return@coroutineScope null
             Club(
                 club.id, club.name, role, club.description.words(), look.await().firstOrNull()?.look() ?: ClubLook(), people,
-                door.readable<BookRow>(books.await()).mapNotNull { row -> row.book?.let { ClubBook(row.id, SpaceBook(it.id, it.title, it.authors, it.cover), row.status == CURRENT, row.startedAt, row.finishBy) } },
-                finished.await().size,
+                door.readable<BookRow>(books.await()).mapNotNull { it.book() }, door.readable<BookRow>(finished.await()).mapNotNull { it.book() },
+                room.await().firstOrNull()?.let { RoomLook.of(it.shelf, it.keepsakes) } ?: RoomLook(),
             )
         }
     }

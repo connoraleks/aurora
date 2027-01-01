@@ -166,7 +166,10 @@ lists that and says how far it is. The design is
   for before anything is sent twice. A club's own page and its People page are one `ClubModel`, which asks the database
   each time the page comes up. Once you aren't in it anymore, every page of that club closes with one line
   (`Places.leaveClub`) and its copy goes. Somebody whose reading you may not see has no place on the line and no number,
-  never a 0. An invite's link opens `JoinClub`, and only its code is kept, not what it promised.
+  never a 0. An invite's link opens `JoinClub`, and only its code is kept, not what it promised. Who runs a club looks
+  after it in three places: `ClubInvites` (the sheet that asks people in and makes links), `ClubCare` (its settings, and
+  for everybody the way out) and `ClubReports` (what members reported). Each asks the club again after a no, because
+  somebody else may have done the same, or changed what you may do.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 - **A link to bookworms.live** comes in through `AppModel.follow`, which waits until you're signed in and set up. `WebLink`
   (rules) says which addresses have a page here; the manifest claims only those, and anything else goes on to the browser.

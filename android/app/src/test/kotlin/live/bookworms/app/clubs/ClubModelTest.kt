@@ -14,6 +14,7 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.row
 import live.bookworms.rules.ClubPlace
+import live.bookworms.rules.ClubRole
 import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -104,13 +105,13 @@ class ClubModelTest {
         val model = model().asks()
         service.clubs = service.clubs.filter { it.id != "tide" }
         val left = mutableListOf<String>()
-        main.launch { store.gone.collect { left += it.name } }
+        main.launch { store.gone.collect { left += it.words } }
         model.asks()
         assertTrue(model.page.value.gone)
         assertNull(model.page.value.club)
         assertNull(model.page.value.places)
         assertNull(kept())
-        assertEquals("your clubs hear of it, which closes its pages", listOf("Tidewater"), left)
+        assertEquals("your clubs hear of it, which closes its pages", listOf("You're not in Tidewater anymore."), left)
         assertTrue(store.lists.value!!.clubs.none { it.id == "tide" })
     }
 
@@ -169,5 +170,26 @@ class ClubModelTest {
         assertEquals(listOf("ana"), all.withYours(ME, null).map { it.userId })
         assertEquals(listOf("ana"), after("want_to_read", 0.0).map { it.userId })
         assertEquals("but one you put aside keeps it", 2, after("want_to_read", 12.0).size)
+    }
+
+    // What members reported
+
+    @Test fun `who runs it knows how many reports wait`() {
+        service.withReports()
+        assertEquals(4, model().asks().page.value.reports)
+        service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(role = ClubRole.Member) }
+        service.asked.clear()
+        assertEquals(0, model().asks().page.value.reports)
+        assertFalse(service.asked.any { it.startsWith("openReports") })
+    }
+
+    @Test fun `reports that can't be counted keep what was known, and nothing else is out of date for it`() {
+        service.withReports()
+        val model = model().asks()
+        service.before = { if (it.startsWith("openReports")) throw refused }
+        model.asks()
+        assertEquals(4, model.page.value.reports)
+        assertNull(model.page.value.old)
+        assertEquals(0, model().asks().page.value.reports)
     }
 }

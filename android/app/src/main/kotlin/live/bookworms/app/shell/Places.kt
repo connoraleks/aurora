@@ -221,6 +221,16 @@ data class ClubKey(val clubId: String) : OpenedPage
 @SerialName("club people")
 data class ClubPeopleKey(val clubId: String) : OpenedPage
 
+/** What it's called and who runs it, and the way out of it. */
+@Serializable
+@SerialName("club settings")
+data class ClubSettingsKey(val clubId: String) : OpenedPage
+
+/** What its members reported, for who runs it. */
+@Serializable
+@SerialName("club reports")
+data class ClubReportsKey(val clubId: String) : OpenedPage
+
 /** What a page is called in the usage stats, or null for one the iPhone doesn't count either. [discovering]: the Library is open at Discover. [social]: where Social is open. */
 internal fun screenOf(page: NavKey, discovering: Boolean = false, social: SocialPart = SocialPart.Friends): Screen? = when (page) {
     is FirstPage -> when (page.tab) {
@@ -256,7 +266,8 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is ReviewKey -> Screen.Review
         is ClubKey -> Screen.Club
         is ClubPeopleKey -> Screen.ClubMembers
-        is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey -> null
+        is ClubSettingsKey -> Screen.ClubSettings
+        is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey, is ClubReportsKey -> null
     }
     else -> null
 }
@@ -466,6 +477,8 @@ class Places {
             when (it) {
                 is ClubKey -> it.clubId == clubId
                 is ClubPeopleKey -> it.clubId == clubId
+                is ClubSettingsKey -> it.clubId == clubId
+                is ClubReportsKey -> it.clubId == clubId
                 else -> false
             }
         }

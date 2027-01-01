@@ -156,8 +156,8 @@ class ClubStoreTest {
         service.clubs = service.clubs.take(1)
         val store = store().apply { load() }
         val gone = mutableListOf<String>()
-        val hearing = launch { store.gone.collect { gone += it.name } }
-        until { gone == listOf("Quiet Pages") }
+        val hearing = launch { store.gone.collect { gone += it.words } }
+        until { gone == listOf("You're not in Quiet Pages anymore.") }
         hearing.cancel()
     }
 
@@ -375,6 +375,14 @@ class ClubStoreTest {
         assertEquals(Outcome.Failed(BookActions.OFFLINE), store.answer(store.waiting.single(), accept = false))
         assertEquals(1, store.waiting.size)
         assertNull(notes.now.value)
+    }
+
+    @Test fun `whether you run a club is asked anew each time`() = opened { store ->
+        assertEquals(listOf(true, false, false), listOf("tide", "quiet", "moss").map { store.runs(it) })
+        service.clubs = service.clubs.map { it.copy(role = ClubRole.Member) }
+        assertEquals(false, store.runs("tide"))
+        fails("myClubs", BackendError(null, "offline", ""))
+        assertNull(store.runs("tide"))
     }
 
     @Test fun `getting into a club may have earned you something`() = opened { store ->

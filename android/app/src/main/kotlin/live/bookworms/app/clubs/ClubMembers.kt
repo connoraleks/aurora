@@ -18,10 +18,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubMember
+import live.bookworms.app.design.Beside
 import live.bookworms.app.design.CardAction
 import live.bookworms.app.design.Chevron
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Lines
+import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
@@ -36,12 +38,16 @@ import live.bookworms.rules.Words
 internal fun MembersCard(club: Club, places: List<ClubPlace>?, room: ClubRoom?, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth()) {
     val all = { doors.people(club.id) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
+        val name = @Composable { Row(
             Modifier.reaching().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "See all members", role = Role.Button, onClick = all).heightIn(min = 48.dp).semantics { heading() },
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Members", Modifier.seen(), style = Theme.display(20))
             Chevron()
+        } }
+        if (!club.role.isAdmin) name() else Beside(Modifier.fillMaxWidth()) {
+            name()
+            SmallPill("Invite", { doors.invite(club.id) })
         }
         Lines(club.members.take(ClubRoom.MEMBER_ROWS), { it.userId }) { member ->
             val line = ClubRoom.memberLine(club.current?.book?.title, places?.find { it.userId == member.userId }, room?.members?.get(member.userId), member.joinedAt)

@@ -27,6 +27,8 @@ import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.ClubKey
 import live.bookworms.app.shell.ClubPeopleKey
+import live.bookworms.app.shell.ClubReportsKey
+import live.bookworms.app.shell.ClubSettingsKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
@@ -84,6 +86,10 @@ class ClubPictures {
         club("club-color")
     }
 
+    @Test fun `its room, and the books they have in common`() = club("club-room", to = "The club finished Persuasion")
+
+    @Test fun `and who read those`() = club("club-common", to = "Three of you have read Middlemarch")
+
     @Test fun `and its members`() = club("club-members", to = "Members")
 
     private fun people(name: String, to: String? = null) = picture(name, until = hasText("People"), then = {
@@ -97,6 +103,42 @@ class ClubPictures {
     @Test fun `and who read most`() = people("club-leaderboard", "This week")
 
     @Test fun `one without a book`() = club("club-bookless", "Quiet Pages", "quiet")
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun settings(name: String, id: String = "tide", then: ComposeUiTest.() -> Unit = {}) = picture(name, until = hasText("Members ·", substring = true), then = then) {
+        MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey(id)); open(ClubSettingsKey(id)) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    @Test fun `its settings`() = settings("club-settings")
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `the owner's end of them`() = settings("club-settings-end") { onNode(hasText("Delete Tidewater…")).performScrollTo() }
+
+    @Test fun `a member's`() = settings("club-settings-member", "quiet")
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `deleting it`() = settings("club-delete") {
+        onNode(hasText("Delete Tidewater…")).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(hasText("Delete the club")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `what was reported`() {
+        service.withReports()
+        picture("club-reports", until = hasText("Ana Reyes reported", substring = true)) {
+            MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")); open(ClubReportsKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+        }
+    }
+
+    @Test fun `reports that wait, on its page`() {
+        service.withReports()
+        club("club-to-look-at")
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `inviting people`() = picture("club-invite", until = hasText("Members"), then = {
+        onNode(hasClickAction() and hasText("Invite")).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeBy(100); waitForIdle(); onAllNodes(hasText("Priya Nair")).fetchSemanticsNodes().isNotEmpty() }
+    }) { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {} }
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun `starting one`() = picture("clubs-start", until = hasText("Your clubs"), then = {

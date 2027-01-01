@@ -11,6 +11,7 @@ import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.rules.ClubRole
 import live.bookworms.rules.Race
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +27,17 @@ class ClubPeopleTest : OnClubs() {
     private fun top(words: String) = page.onNode(says(words)).fetchSemanticsNode().boundsInRoot.top
     private fun fails(question: String, error: BackendError = BackendError(500, "XX000", "no")) {
         service.before = { if (it.startsWith(question)) throw error }
+    }
+
+    @Test fun `who runs it can invite people, and a member can't`() {
+        show()
+        appears("Members")
+        button("Invite").performSemanticsAction(SemanticsActions.OnClick)
+        button("Manage").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("invite to tide", "settings of tide"), opened)
+        service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(role = ClubRole.Member) }
+        later { model.load() }
+        until { !has(hasText("Invite")) && !has(hasText("Manage")) }
     }
 
     @Test fun `its members with their username and what they are`() {

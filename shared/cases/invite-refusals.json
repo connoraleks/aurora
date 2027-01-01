@@ -1,0 +1,11 @@
+{"from": "src/domain/club-invites.ts", "cases": [
+  {"in":{"said":"They are already in this club"},"out":"They're already in this club."},
+  {"in":{"said":"they were already invited"},"out":"They already have an invite waiting."},
+  {"in":{"said":"Declined recently"},"out":"They declined recently. You can invite them again in a few days."},
+  {"in":{"said":"Too many invites today"},"out":"That's a lot of invites for one day. Try again tomorrow."},
+  {"in":{"said":"Only club admins can invite people"},"out":"Only club admins can invite people."},
+  {"in":{"said":"you can't invite this person"},"out":"You can't invite this person."},
+  {"in":{"said":"permission denied"},"out":"Couldn't send that invite. Try again."},
+  {"in":{"said":""},"out":"Couldn't send that invite. Try again."},
+  {"in":{"said":null},"out":"Couldn't send that invite. Try again."}
+]}

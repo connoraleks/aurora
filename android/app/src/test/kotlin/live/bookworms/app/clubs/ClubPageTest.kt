@@ -71,6 +71,45 @@ class ClubPageTest : OnClubs() {
         assertFalse("all of them are there", has(hasText("All 4 members")))
     }
 
+    @Test fun `who runs it can invite people from here`() {
+        show()
+        appears("Members")
+        button("Invite").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("invite to tide"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `a member can't invite anybody`() {
+        tide { it.copy(role = ClubRole.Member) }
+        show()
+        appears("Members")
+        assertFalse(has(hasText("Invite")))
+        called("Club settings").performClick()
+        assertEquals(listOf("settings of tide"), opened)
+    }
+
+    @Test fun `reports that wait come before the club's own cards, for who runs it`() {
+        service.withReports()
+        show()
+        appears("4 reports to look at")
+        fun top(words: String) = page.onNode(hasText(words)).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Reports") < top("Club room") && top("Club room") < top("Members"))
+        page.onNode(hasText("4 reports to look at")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("reports of tide"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `with none waiting there's no row, and a member never has one`() {
+        show()
+        appears("Members")
+        assertFalse(has(hasText("Reports")))
+        service.withReports()
+        tide { it.copy(role = ClubRole.Member) }
+        later { model.load() }
+        until { !has(hasText("Invite")) }
+        assertFalse(has(says("to look at")))
+    }
+
     @Test fun `six of a larger club, and the way to all of them`() {
         tide { it.copy(members = it.members + (1..5).map { n -> ClubMember("m$n", ClubRole.Member, "2026-12-20T10:00:00+00:00", Person("m$n", "m$n", "Reader $n")) }) }
         show()
@@ -216,7 +255,7 @@ class ClubPageTest : OnClubs() {
         appears("The Salt Road")
         assertTrue(at("Log progress").left > at("The Salt Road").left)
         assertEquals("under the name, not under the cover", at("The Salt Road").left, at("You're at 41% · Ana Reyes leads at 71%").left, 2f)
-        assertTrue("in the middle, no wider than on the iPhone", page.onNode(hasText("Members")).fetchSemanticsNode().boundsInRoot.left > 80)
+        assertTrue("in the middle, no wider than on the iPhone", page.onNode(hasText("Members")).fetchSemanticsNode().positionInRoot.x > 80)
     }
 
     @Config(fontScale = 2f)

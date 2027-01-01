@@ -8,6 +8,7 @@ import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.Person
 import live.bookworms.rules.Race
+import live.bookworms.rules.RoomLook
 import live.bookworms.rules.SpaceBook
 
 /** A club you're in, and what you are to it. */
@@ -56,7 +57,7 @@ data class ClubMember(val userId: String, val role: ClubRole, val joinedAt: Stri
     val name: String get() = person?.displayName ?: "Former member"
 }
 
-/** A book a club reads now or next, by the [id] it has there. */
+/** A book a club reads now, next, or has read, by the [id] it has there. */
 @Serializable
 data class ClubBook(val id: String, val book: SpaceBook, val current: Boolean, val startedAt: String? = null, val finishBy: String? = null)
 
@@ -70,9 +71,12 @@ data class Club(
     val look: ClubLook = ClubLook(),
     /** In the order they came. */
     val members: List<ClubMember> = emptyList(),
+    /** What it reads now and next. */
     val books: List<ClubBook> = emptyList(),
-    /** How many books it has finished. */
-    val finished: Int = 0,
+    /** The one it read last first. */
+    val finished: List<ClubBook> = emptyList(),
+    /** How its room is decorated. */
+    val room: RoomLook = RoomLook(),
 ) {
     val current: ClubBook? get() = books.firstOrNull { it.current }
 }

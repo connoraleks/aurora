@@ -1,0 +1,6 @@
+{"from": "src/domain/club-shared-books.ts", "cases": [
+  {"in":[],"out":"members"},
+  {"in":["Ana"],"out":"Ana"},
+  {"in":["you","Ana"],"out":"you and Ana"},
+  {"in":["you","Ana","Leo"],"out":"you, Ana and Leo"}
+]}

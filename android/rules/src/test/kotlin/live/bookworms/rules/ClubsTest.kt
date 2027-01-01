@@ -148,4 +148,80 @@ class ClubsTest {
         assertEquals(listOf(true, true, false), ClubRole.entries.map { it.isAdmin })
         assertNull(ClubRole.Member.label)
     }
+
+    @Serializable
+    private data class StoredRoom(@SerialName("room_shelf") val shelf: JsonElement? = null, @SerialName("room_keepsakes") val keepsakes: JsonElement? = null)
+
+    @Serializable
+    private data class Decorated(val shelf: String, val keepsakes: List<String>)
+
+    @Test fun `reads how a room is decorated like the website`() = replay<StoredRoom?, Decorated>("room-look") { stored ->
+        RoomLook.of(stored?.shelf, stored?.keepsakes).run { Decorated(shelf.key, keepsakes.map { it.key }) }
+    }
+
+    @Test fun `knows the same title by the same key as the website`() = replay<String, String>("title-keys", BookTitles::key)
+
+    @Serializable
+    private data class Book(val id: String, val title: String, val authors: List<String>, @SerialName("cover_url") val cover: String?, val readers: List<String> = emptyList()) {
+        fun known() = SpaceBook(id, title, authors, cover)
+        fun shared() = SharedBook(known(), readers)
+    }
+
+    @Serializable
+    private data class Shelves(val current: Book?, val shared: List<Book>, val finished: List<Book>)
+
+    @Serializable
+    private data class OnShelf(val last: String?, val others: List<String>)
+
+    @Test fun `puts the same books on a room's shelf as the website`() = replay<Shelves, OnShelf>("room-shelf") { asked ->
+        RoomBooks.of(asked.current?.known(), asked.shared.map(Book::known), asked.finished.map(Book::known)).run { OnShelf(last?.id, others.map { it.id }) }
+    }
+
+    @Serializable
+    private data class Places(val members: Int, val seals: Int)
+
+    @Serializable
+    private data class Shown(val members: Int, val more: Int)
+
+    @Test fun `hangs as many portraits as the website`() = replay<Places, Shown>("room-portraits") { asked ->
+        val members = List(asked.members) { it }
+        Portraits.of(members, asked.seals).run {
+            assertEquals(members.take(this.members.size), this.members)
+            Shown(this.members.size, more)
+        }
+    }
+
+    @Serializable
+    private data class InCommon(val books: List<Book>, val members: Int)
+
+    @Serializable
+    private data class SharedWords(val empty: String, val line: Top?) {
+        @Serializable
+        data class Top(val text: String, val book: String)
+    }
+
+    @Test fun `says what they have in common like the website`() = replay<InCommon, SharedWords>("shared-books") { asked ->
+        SharedWords(SharedBooks.empty(asked.members), SharedBooks.line(asked.books.map(Book::shared), asked.members)?.let { SharedWords.Top(it.text, it.book.id) })
+    }
+
+    @Test fun `names who read it like the website`() = replay<List<String>, String>("shared-readers", SharedBooks::readers)
+
+    @Serializable
+    private data class Two(val me: ClubRole, val them: ClubRole)
+
+    @Serializable
+    private data class May(val leave: Boolean, val edit: Boolean, val remove: Boolean, val role: Boolean)
+
+    @Test fun `lets everybody do what the website does`() = replay<Two, May>("club-roles") { (me, them) -> May(me.canLeave, me.isAdmin, me.canRemove(them), me.canChangeRole(them)) }
+
+    @Test fun `says why somebody can't be invited like the website`() = replay<InviteState, String?>("invite-states") { it.label }
+
+    @Test fun `can't invite somebody for a reason it doesn't know yet`() = assertEquals(listOf(InviteState.Invited, InviteState.Unavailable), listOf(InviteState.of("invited"), InviteState.of("on_holiday")))
+
+    @Serializable
+    private data class Refused(val said: String?)
+
+    @Test fun `says why an invite was refused like the website`() = replay<Refused, String>("invite-refusals") { ClubWords.inviteRefused(it.said) }
+
+    @Test fun `counts what was reported like the website`() = replay<Int, String>("club-reports", ClubWords::reports)
 }

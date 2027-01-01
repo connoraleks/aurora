@@ -1,8 +1,11 @@
 import { clubProgressLabel, myProgressLabel, newCommentsLabel, roundLine } from "./club-cards";
-import { clubStanding } from "./club-hub";
-import { declinedNote, inviteSummary } from "./club-invites";
+import { clubStanding, reportsStatus } from "./club-hub";
+import { declinedNote, inviteErrorMessage, inviteStateLabel, inviteSummary, type ClubInviteState } from "./club-invites";
 import { clubColor, clubInk, emblemLabel, parseClubLook } from "./club-look";
-import { clubTheme, memberBadge, memberLine, parseClubRoom, roomStats } from "./club-room";
+import { canChangeRole, canEditClub, canLeave, canRemove, type Role } from "./club-roles";
+import { clubTheme, memberBadge, memberLine, parseClubRoom, parseRoomLook, roomPortraits, roomShelf, roomStats } from "./club-room";
+import { sharedEmpty, sharedLine, sharedReaders } from "./club-shared-books";
+import { titleKey } from "./covers";
 import { formatInviteCode, isWellFormedInviteCode, normalizeInviteCode } from "./invites";
 import { formatMeetingTime } from "./meetings";
 import { passedYou, raceLeft, raceSpots, rankBoard, type RaceRow } from "./race";
@@ -107,6 +110,39 @@ function left(spots: ReturnType<typeof raceSpots>, index: number, gap: number): 
   return Math.max(sum(read[1]), Math.min(...read[2].split(", ").map(sum)));
 }
 
+const spaceBook = (id: string, title = id) => ({ id, title, authors: [], cover_url: null });
+const [HOLLOW, SALT, MAP, GLASS, EMMA] = [["h", "Hollow Pines"], ["s", "Salt and Starlight"], ["m", "A Map of Quiet Rivers"], ["g", "The Glass Orchard"], ["e", "Emma"]].map(([id, title]) => spaceBook(id, title));
+const SHELVES = [
+  { current: null, shared: [], finished: [] },
+  { current: null, shared: [HOLLOW, SALT, MAP, GLASS], finished: [] },
+  { current: EMMA, shared: [EMMA, HOLLOW, SALT, MAP, GLASS], finished: [HOLLOW] },
+  // Another edition of what it reads now, or of one that stands there, is the same book.
+  { current: EMMA, shared: [spaceBook("e2", "Emma!"), spaceBook("h2", "HOLLOW  Pines"), SALT], finished: [spaceBook("e3", "Émma"), HOLLOW] },
+  { current: null, shared: [EMMA], finished: [HOLLOW, SALT, MAP, GLASS] },
+  { current: EMMA, shared: [], finished: [EMMA] },
+];
+const TITLES = ["Carl’s Doomsday Scenario", "Carl's  Doomsday Scenario", "Пикник на обочине", "Les Misérables", "7½ Deaths", "7 1/2 Deaths", "7 ½ Deaths", "ﬁn", "!!!", "百年の孤独", "Straße", "İstanbul"];
+
+const readBy = (...sizes: number[]) => sizes.map((n, i) => ({ ...spaceBook(`b${i}`), readers: Array.from({ length: n }, (_, r) => `r${r}`) }));
+const SHARED = [
+  { books: [], members: 1 },
+  { books: [], members: 2 },
+  { books: readBy(2), members: 2 },
+  { books: readBy(2), members: 3 },
+  { books: readBy(3, 2), members: 3 },
+  { books: readBy(3), members: 5 },
+  { books: readBy(10), members: 12 },
+  { books: readBy(11), members: 11 },
+  { books: readBy(12), members: 1300 },
+  // Somebody left since.
+  { books: readBy(4), members: 3 },
+];
+
+const ROLES: Role[] = ["owner", "admin", "member"];
+const REFUSALS = [
+  "They are already in this club", "they were already invited", "Declined recently", "Too many invites today", "Only club admins can invite people", "you can't invite this person", "permission denied", "", undefined,
+];
+
 // What a time zone is called elsewhere ("BST", "GMT+1") is the phone's to say.
 const ZONES = [
   { zone: "America/New_York", named: true },
@@ -197,6 +233,57 @@ export const CLUBS_CASES: Record<string, SharedCases> = {
     (["owner", "admin", "member"] as const).flatMap((role) => ["me", "ana", null].map((founder) => ({ role, founder }))),
     ({ role, founder }) => memberBadge({ user_id: "me", role }, founder, { enabled: false, canEdit: false, titles: [] } as unknown as Parameters<typeof memberBadge>[2]),
   ),
+
+  "room-look": ask(
+    "src/domain/club-room.ts",
+    [
+      null,
+      {},
+      { room_shelf: "oak", room_keepsakes: ["cat", "mug"] },
+      { room_shelf: "none", room_keepsakes: [] },
+      { room_shelf: "marble", room_keepsakes: ["dragon", "cat", "cat", "globe", "mug"] },
+      { room_shelf: 3, room_keepsakes: "cat" },
+    ],
+    (stored) => {
+      const look = parseRoomLook(stored);
+      return { shelf: look.shelf as string, keepsakes: look.keepsakes as string[] };
+    },
+  ),
+
+  "title-keys": ask("src/domain/covers.ts", TITLES, titleKey),
+
+  "room-shelf": ask("src/domain/club-room.ts", SHELVES, ({ current, shared, finished }) => {
+    const { last, others } = roomShelf(current, { shared, finished });
+    return { last: last?.id ?? null, others: others.map((b) => b.id) };
+  }),
+
+  "room-portraits": ask(
+    "src/domain/club-room.ts",
+    [0, 1, 5, 6, 7, 100].flatMap((members) => [0, 1, 3].map((seals) => ({ members, seals }))),
+    ({ members, seals }) => {
+      const shown = roomPortraits(Array(seals).fill(0), Array(members).fill(0));
+      return { members: shown.members.length, more: shown.more };
+    },
+  ),
+
+  "shared-books": ask("src/domain/club-shared-books.ts", SHARED, ({ books, members }) => {
+    const line = sharedLine(books, members);
+    return { empty: sharedEmpty(members), line: line && { text: line.text, book: line.book.id } };
+  }),
+
+  "shared-readers": ask("src/domain/club-shared-books.ts", [[], ["Ana"], ["you", "Ana"], ["you", "Ana", "Leo"]], sharedReaders),
+
+  "club-roles": ask(
+    "src/domain/club-roles.ts",
+    ROLES.flatMap((me) => ROLES.map((them) => ({ me, them }))),
+    ({ me, them }) => ({ leave: canLeave(me), edit: canEditClub(me), remove: canRemove(me, them), role: canChangeRole(me, them) }),
+  ),
+
+  "invite-states": ask("src/domain/club-invites.ts", ["can_invite", "member", "invited", "declined", "unavailable"] as ClubInviteState[], inviteStateLabel),
+
+  "invite-refusals": ask("src/domain/club-invites.ts", REFUSALS.map((said) => ({ said: said ?? null })), ({ said }) => inviteErrorMessage(said ?? undefined)),
+
+  "club-reports": ask("src/domain/club-hub.ts", [1, 2, 1200], reportsStatus),
 
   "race-spots": ask("src/domain/race.ts", RACES, ({ rows, me }) => raceSpots(rows, me)),
 

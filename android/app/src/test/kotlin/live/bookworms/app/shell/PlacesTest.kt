@@ -327,8 +327,8 @@ class PlacesTest {
     }
 
     @Test fun `a club you aren't in anymore goes, wherever it's open`() {
-        val stay = listOf(ClubKey("quiet"), ClubPeopleKey("quiet"))
-        (stay + ClubKey("tide") + ClubPeopleKey("tide")).forEach(places::open)
+        val stay = listOf(ClubKey("quiet"), ClubPeopleKey("quiet"), ClubSettingsKey("quiet"), ClubReportsKey("quiet"))
+        (stay + ClubKey("tide") + ClubPeopleKey("tide") + ClubSettingsKey("tide") + ClubReportsKey("tide")).forEach(places::open)
         places.select(Social)
         places.open(ClubKey("tide"))
         assertTrue(places.leaveClub("tide"))

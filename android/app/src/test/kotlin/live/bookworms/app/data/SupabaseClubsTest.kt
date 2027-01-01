@@ -10,12 +10,15 @@ import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.Keepsake
 import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.Race
 import live.bookworms.rules.Reads
+import live.bookworms.rules.RoomLook
+import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -169,7 +172,8 @@ class SupabaseClubsTest {
                 {"id":"cb0","status":"upcoming","book_id":"b0","started_at":null,"finish_by":null,"book":null},
                 {"id":"cb1","status":"current","book_id":"b1","started_at":"2026-12-10T10:00:00+00:00","finish_by":"2027-01-20","book":{"id":"b1","title":"Emma","authors":["Jane Austen"],"cover_url":null}}]""",
         )
-        service.answer("status=eq.finished", """[{"id":"cb7"},{"id":"cb8"}]""")
+        service.answer("status=eq.finished", """[{"id":"cb7","status":"finished","book":{"id":"b7","title":"Persuasion","authors":[]},"started_at":"2026-11-10T10:00:00+00:00"},{"id":"cb8","status":"finished","book":{"id":"b8","title":"Ulysses","authors":[]}}]""")
+        service.answer("room_shelf", """[{"room_shelf":"oak","room_keepsakes":["cat"]}]""")
     }
 
     @Test fun `a club's page`() = runBlocking {
@@ -184,7 +188,8 @@ class SupabaseClubsTest {
                     ClubMember(ME, ClubRole.Admin, "2026-12-05T10:00:00+00:00", Person(ME, "${ME}_reads", ME)),
                     ClubMember("zed", ClubRole.Member, "2026-12-05T10:00:00+00:00"),
                 ),
-                listOf(ClubBook("cb2", SpaceBook("b2", "Dune"), false), ClubBook("cb1", SpaceBook("b1", "Emma", listOf("Jane Austen")), true, "2026-12-10T10:00:00+00:00", "2027-01-20")), 2,
+                listOf(ClubBook("cb2", SpaceBook("b2", "Dune"), false), ClubBook("cb1", SpaceBook("b1", "Emma", listOf("Jane Austen")), true, "2026-12-10T10:00:00+00:00", "2027-01-20")),
+                listOf(ClubBook("cb7", SpaceBook("b7", "Persuasion"), false, "2026-11-10T10:00:00+00:00"), ClubBook("cb8", SpaceBook("b8", "Ulysses"), false)), RoomLook(ShelfStyle.Oak, listOf(Keepsake.Cat)),
             ),
             club,
         )
@@ -198,6 +203,17 @@ class SupabaseClubsTest {
         assertEquals(Reads.CLUB_BOOK_COLUMNS.bare(), books.columns())
         assertEquals("in.(current,upcoming)", books.param("status")?.replace("\"", ""))
         assertEquals("created_at.desc", books.param("order")?.substringBefore(".nulls"))
+        val read = one("status=eq.finished")
+        assertEquals(Reads.CLUB_BOOK_COLUMNS.bare(), read.columns())
+        assertEquals("the one it read last, which isn't always the one added last", "started_at.desc.nullslast,created_at.desc", read.param("order")?.substringBeforeLast(".nullslast"))
+        assertEquals(Reads.CLUB_ROOM_COLUMNS.bare(), one("room_shelf").columns())
+    }
+
+    @Test fun `a club is there without how its room looks`() = runBlocking {
+        val backend = signedIn()
+        page("[${member(ME, "member")}]")
+        service.answer("room_shelf", """{"code":"42703","message":"no such column"}""", 400)
+        assertEquals(RoomLook(), backend.club("c1")?.room)
     }
 
     @Test fun `a club you aren't in is no club`() = runBlocking {
@@ -209,6 +225,7 @@ class SupabaseClubsTest {
         service.answer("/rest/v1/club_memberships", "[]")
         service.answer("/rest/v1/club_books", "[]")
         service.answer("status=eq.finished", "[]")
+        service.answer("room_shelf", "[]")
         assertNull(backend.club("c1"))
         service.answer("/rest/v1/club_memberships", """{"code":"XX000","message":"no"}""", 500)
         assertEquals("not knowing isn't being gone", 500, failure { backend.club("c1") }.status)

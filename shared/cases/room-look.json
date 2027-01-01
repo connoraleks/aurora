@@ -1,0 +1,8 @@
+{"from": "src/domain/club-room.ts", "cases": [
+  {"in":null,"out":{"shelf":"glass","keepsakes":["candle","plant"]}},
+  {"in":{},"out":{"shelf":"glass","keepsakes":["candle","plant"]}},
+  {"in":{"room_shelf":"oak","room_keepsakes":["cat","mug"]},"out":{"shelf":"oak","keepsakes":["cat","mug"]}},
+  {"in":{"room_shelf":"none","room_keepsakes":[]},"out":{"shelf":"glass","keepsakes":[]}},
+  {"in":{"room_shelf":"marble","room_keepsakes":["dragon","cat","cat","globe","mug"]},"out":{"shelf":"glass","keepsakes":["cat","globe"]}},
+  {"in":{"room_shelf":3,"room_keepsakes":"cat"},"out":{"shelf":"glass","keepsakes":["candle","plant"]}}
+]}

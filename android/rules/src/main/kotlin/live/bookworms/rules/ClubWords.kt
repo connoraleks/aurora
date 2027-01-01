@@ -1,10 +1,27 @@
 package live.bookworms.rules
 
+import java.util.Locale
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Where a member is in the club's book. Of somebody whose reading you may not see there's none. */
 @Serializable
 data class ClubPlace(val userId: String, val percent: Double, val finished: Boolean = false)
+
+/** Whether somebody can be invited to a club, and if not, why: said beside their name. */
+@Serializable
+enum class InviteState(val label: String?) {
+    @SerialName("can_invite") CanInvite(null),
+    @SerialName("member") Member("In the club"),
+    @SerialName("invited") Invited("Invited"),
+    @SerialName("declined") Declined("Declined recently"),
+    @SerialName("unavailable") Unavailable("Not taking invites");
+
+    companion object {
+        /** One this app doesn't know yet is a reason not to. */
+        fun of(key: String): InviteState = entries.find { serializer().descriptor.getElementName(it.ordinal) == key } ?: Unavailable
+    }
+}
 
 /** What a club's cards and its page say (src/domain/club-cards.ts, club-hub.ts and club-invites.ts). */
 object ClubWords {
@@ -35,6 +52,23 @@ object ClubWords {
         listOfNotNull(inviter?.let { "$it invited you" } ?: "You're invited", "$members ${if (members == 1) "member" else "members"}", book?.let { "reading $it" }).joinToString(" · ")
 
     fun declined(club: String): String = "Declined. $club can invite you again in a week."
+
+    /** Why the database didn't let you invite somebody, by what it [said]. */
+    fun inviteRefused(said: String?): String {
+        val why = said.orEmpty().lowercase(Locale.ROOT)
+        return when {
+            "already in this club" in why -> "They're already in this club."
+            "already invited" in why -> "They already have an invite waiting."
+            "declined recently" in why -> "They declined recently. You can invite them again in a few days."
+            "too many invites" in why -> "That's a lot of invites for one day. Try again tomorrow."
+            "only club admins" in why -> "Only club admins can invite people."
+            "can't invite" in why -> "You can't invite this person."
+            else -> "Couldn't send that invite. Try again."
+        }
+    }
+
+    /** For who runs it, while a report is open. */
+    fun reports(open: Int): String = "$open ${if (open == 1) "report" else "reports"} to look at"
 
     /** "You're at 42% · Ana leads at 71%" */
     fun standing(places: List<ClubPlace>, me: String?, name: (userId: String) -> String): String {
