@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -59,14 +61,14 @@ import live.bookworms.app.R
 fun <T> CoverGrid(all: List<T>, minimum: Dp, name: (T) -> Any, modifier: Modifier = Modifier, gap: Dp = 18.dp, item: @Composable (T) -> Unit) =
     EvenGrid(all, { ((it + gap) / (minimum + gap)).toInt().coerceAtLeast(1) }, name, modifier, gap, item = item)
 
-/** The same with as many in a row as [across] says for the width there is, none wider than [most], and [under] between the rows. */
+/** The same with as many in a row as [across] says for the width there is, none wider than [most], and [under] between the rows. [equal]: each fills the height of its row. */
 @Composable
-fun <T> EvenGrid(all: List<T>, across: (Dp) -> Int, name: (T) -> Any, modifier: Modifier = Modifier, gap: Dp = 12.dp, under: Dp = 20.dp, most: Dp = Dp.Infinity, item: @Composable (T) -> Unit) = BoxWithConstraints(modifier.fillMaxWidth()) {
+fun <T> EvenGrid(all: List<T>, across: (Dp) -> Int, name: (T) -> Any, modifier: Modifier = Modifier, gap: Dp = 12.dp, under: Dp = 20.dp, most: Dp = Dp.Infinity, equal: Boolean = false, item: @Composable (T) -> Unit) = BoxWithConstraints(modifier.fillMaxWidth()) {
     val columns = across(maxWidth)
     Column(Modifier.widthIn(max = most * columns + gap * (columns - 1)), verticalArrangement = Arrangement.spacedBy(under)) {
         for (row in all.chunked(columns)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                for (one in row) key(name(one)) { Box(Modifier.weight(1f)) { item(one) } }
+            Row(if (equal) Modifier.height(IntrinsicSize.Max) else Modifier, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                for (one in row) key(name(one)) { Box(if (equal) Modifier.weight(1f).fillMaxHeight() else Modifier.weight(1f), propagateMinConstraints = equal) { item(one) } }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }

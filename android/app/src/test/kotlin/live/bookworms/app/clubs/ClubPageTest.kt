@@ -1,18 +1,24 @@
 package live.bookworms.app.clubs
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.toSize
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BroughtList
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.ClubMember
@@ -35,6 +41,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** A club's own page. */
 class ClubPageTest : OnClubs() {
@@ -201,6 +208,67 @@ class ClubPageTest : OnClubs() {
         appears("6 new")
         assertTrue(has(hasText("Books") and hasText("3 finished") and hasText("6 new")))
         assertTrue(has(hasText("Discussion") and hasText("1 new")))
+    }
+
+    private fun tile(title: String) = page.onNode(hasClickAction() and hasText(title))
+    private fun box(title: String) = tile(title).fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
+
+    @Test fun `the ways into the club say where each stands`() {
+        service.withPolls().withWishes()
+        service.withMeetings()
+        show()
+        appears("2 open")
+        for ((title, status) in listOf("Books" to "3 finished", "Meetings" to "Jan 7", "Wishlists" to "3 in common", "Polls" to "2 open")) assertTrue(title, has(hasClickAction() and hasText(title) and hasText(status)))
+        for (title in listOf("Books", "Meetings", "Wishlists", "Polls")) tile(title).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("books of tide", "meetings of tide", "wishlists of tide", "polls of tide"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `with nothing there yet they say so`() {
+        show()
+        appears("Bring yours")
+        assertTrue(has(hasText("Wishlists") and hasText("Bring yours")) && has(hasText("Polls") and hasText("None open")))
+        service.brought = mapOf("tide" to listOf(BroughtList("ana")))
+        later { model.load() }
+        appears("1 list")
+    }
+
+    @Test fun `what couldn't be asked has no words, and opens all the same`() {
+        service.withPolls().withWishes()
+        service.before = { if (listOf("openPolls", "broughtLists").any(it::startsWith)) throw BackendError(500, "XX000", "no") }
+        show()
+        appears("3 finished")
+        for (title in listOf("Wishlists", "Polls")) assertEquals(listOf(title), tile(title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+        tile("Wishlists").performSemanticsAction(SemanticsActions.OnClick)
+        tile("Polls").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("wishlists of tide", "polls of tide"), opened)
+        assertFalse("the club itself isn't out of date for it", has(says("out of date")))
+    }
+
+    @Test fun `they stand in even rows, as high as the highest`() {
+        service.fresh = mapOf("cb-Emma" to 2)
+        show()
+        appears("2 new")
+        val (books, meetings, wishlists, polls) = listOf("Books", "Meetings", "Wishlists", "Polls").map(::box)
+        assertTrue(books.right < meetings.left && books.bottom < wishlists.top && wishlists.right < polls.left)
+        assertEquals(books.top, meetings.top)
+        assertEquals(books.size, meetings.size)
+        assertEquals(books.size, polls.size)
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(fontScale = 2f)
+    @Test fun `also in the largest type, with all of their words`() {
+        service.withPolls().withWishes()
+        show()
+        appears("3 in common")
+        assertEquals(box("Books").size, box("Wishlists").size)
+        for (words in listOf("Wishlists", "3 in common", "3 finished")) page.onAllNodes(hasText(words), useUnmergedTree = true).onFirst().let { node ->
+            val lines = mutableListOf<TextLayoutResult>()
+            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
+            assertTrue(words, lines.single().run { lineCount == 1 && !isLineEllipsized(0) })
+        }
+        page.everyTargetIsBigEnough()
     }
 
     @Test fun `it's there also before you have the book, and without anything new says only that`() {

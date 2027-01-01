@@ -70,9 +70,7 @@ class WishlistsModel(
         val blocked = people?.blocked.orEmpty().mapTo(HashSet()) { it.id }
         val here = club.club?.members.orEmpty().map { it.userId }.filterTo(HashSet()) { it !in blocked }
         val theirs = lists.it?.filter { it.userId in here }
-        val shared = wishes.it?.map { wish -> if (wish.wantedBy.all { it in here }) wish else wish.copy(wantedBy = wish.wantedBy.filter { it in here }) }
-            ?.filter { it.wantedBy.size >= SHARED }?.sortedByDescending { it.wantedBy.size }
-        return KnownWishlists(theirs, shared, theirs?.find { it.userId == me }, lists.old ?: wishes.old)
+        return KnownWishlists(theirs, wishes.it?.sharedBy(here), theirs?.find { it.userId == me }, lists.old ?: wishes.old)
     }
 
     init {
@@ -172,9 +170,8 @@ class WishlistsModel(
             wishes.ask { backend.wishesInCommon(clubId) }
         }
     }
-
-    private companion object {
-        /** A wish of two is one the club shares. */
-        const val SHARED = 2
-    }
 }
+
+/** What at least two of the people who are [here] want, most of them first. */
+internal fun List<Wish>.sharedBy(here: Set<String>): List<Wish> =
+    map { wish -> if (wish.wantedBy.all { it in here }) wish else wish.copy(wantedBy = wish.wantedBy.filter { it in here }) }.filter { it.wantedBy.size >= 2 }.sortedByDescending { it.wantedBy.size }

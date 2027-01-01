@@ -1,10 +1,10 @@
-// Makes twenty-one readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes twenty-four readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
 // stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, one has no books yet,
 // one asks another to be friends, one is that one's friend and a stranger to the first, one makes a page of
 // their own that a friend looks at, one is about to earn their first achievement, one starts a club and one
-// joins it, two talk about a book one is further along in, and two meet about one. Prints what the tests are told, as Gradle properties.
+// joins it, two talk about a book one is further along in, two meet about one, and two vote and want to read the same. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -208,12 +208,28 @@ for (const who of [hosting, coming]) {
   await addCopies(who.id, metAbout, { "The Glass Harbor": { status: "reading", format: "physical", total_pages: 200, progress_percent: 30, started_on: "2026-12-01" } });
 }
 
+// The names DecidingPathTest looks for. Both want to read one book, and each another.
+const deciding = await signUp("Cordelia Vance");
+const voting = await signUp("Rufus Marlow");
+const decidedOn = await addBooks(deciding.id, [
+  { title: "The Paper Lighthouse", authors: ["Wen Aldous"], page_count: 200 },
+  { title: "Winter Almanac", authors: ["Ida Renn"], page_count: 240 },
+  { title: "The Ninth Ferry", authors: ["Piet Arden"], page_count: 310 },
+  { title: "Saltmarsh", authors: ["Lena Voss"], page_count: 280 },
+]);
+for (const [who, other] of [[deciding, "The Ninth Ferry"], [voting, "Saltmarsh"]]) {
+  await addCopies(who.id, decidedOn, {
+    "The Paper Lighthouse": { status: "reading", format: "physical", total_pages: 200, progress_percent: 30, started_on: "2026-12-01" },
+    "Winter Almanac": { status: "want_to_read" }, [other]: { status: "want_to_read" },
+  });
+}
+
 // Everybody has every achievement already and has seen it, or the card for a new one would lie over what a test
 // looks at. Two have yet to get their first: it's what their tests are about.
 const stamps = await ask("/rest/v1/achievements?select=key,thresholds,yearly", "GET");
 const year = new Date().getFullYear();
 const seen_at = "2026-01-01T12:00:00Z";
-for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming]) {
+for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting]) {
   const has = [stacking, earning].includes(who) ? stamps.filter((stamp) => stamp.key !== "bookworm") : stamps;
   await add("user_achievements", has.flatMap(({ key, thresholds, yearly }) =>
     (yearly ? [year - 1, year, year + 1] : thresholds.map((_, i) => i + 1)).map((level) => ({ user_id: who.id, key, level, earned_at: seen_at, seen_at, backfilled: true }))));
@@ -242,5 +258,7 @@ const args = {
   trailingEmail: trailing.email, trailingPassword: trailing.password, trailingUserId: trailing.id,
   hostingEmail: hosting.email, hostingPassword: hosting.password, hostingUserId: hosting.id,
   comingEmail: coming.email, comingPassword: coming.password, comingUserId: coming.id,
+  decidingEmail: deciding.email, decidingPassword: deciding.password, decidingUserId: deciding.id,
+  votingEmail: voting.email, votingPassword: voting.password, votingUserId: voting.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

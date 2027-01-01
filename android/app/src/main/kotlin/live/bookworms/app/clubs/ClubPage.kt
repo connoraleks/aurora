@@ -38,7 +38,6 @@ import live.bookworms.app.design.OpenRow
 import live.bookworms.app.design.PageDress
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.RoundButton
-import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
@@ -103,7 +102,7 @@ internal fun WithYourCopies(books: List<ShelfRow>?, page: @Composable () -> Unit
 
 /**
  * A club's page (ClubView on the iPhone): its name over the book it reads, everyone's place in that
- * and what to do about it, then its numbers, its room, the books its members have in common, and them. All of it is in the club's own color,
+ * and what to do about it, then its numbers, when it meets, the ways into it, its room, the books its members have in common, and them. All of it is in the club's own color,
  * or without one lit by the book. Your own place is your library's to say.
  */
 @Composable
@@ -127,16 +126,9 @@ fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf:
                     known.old?.let { OutOfDate(it, what = "club", whose = "this") }
                     ClubHeading(club)
                     ClubBookCard(club, at.places, me, at.mine, at.books != null, known.fresh[club.current?.id] ?: 0, today, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy), doors) { dating = it.id }
-                    GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) {
-                        Column {
-                            OpenRow("Books", listOf(ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size)), { doors.books(club.id) }, Modifier.padding(horizontal = 6.dp), fresh = club.finished.sumOf { known.fresh[it.id] ?: 0 })
-                            RowDivider()
-                            // Nothing while nobody can say.
-                            OpenRow("Meetings", listOfNotNull(coming?.let { all -> all.firstOrNull()?.let { MeetingTimes.short(it.at, zone.id) } ?: "None yet" }), { doors.meetings(club.id) }, Modifier.padding(horizontal = 6.dp))
-                        }
-                    }
                     known.room?.let { RoomNumbers(it, club, today, zone) }
                     coming?.firstOrNull()?.let { next -> NextMeetingCard(next, me, { meetings.answer(next.id, it) }) { doors.meeting(club.id, next.id) } }
+                    ClubTiles(tiles(club, known, coming, zone, doors))
                     if (known.reports > 0) GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Reports", listOf(ClubWords.reports(known.reports)), { doors.reports(club.id) }, Modifier.padding(horizontal = 6.dp)) }
                     ClubRoomCard(club, known.room, doors)
                     known.room?.let { SharedBooksCard(club, it, me, doors) }
@@ -150,6 +142,14 @@ fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf:
     }
     (starting.answer as? Outcome.Failed)?.let { Problem(it.words) { starting.told() } }
 }
+
+/** The ways into it. What nobody could say yet isn't there, and the page opens all the same. */
+private fun tiles(club: Club, known: KnownClub, coming: List<Meeting>?, zone: ZoneId, doors: ClubDoors) = listOf(
+    ClubTile("Books", R.drawable.book, ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size), fresh = club.finished.sumOf { known.fresh[it.id] ?: 0 }) { doors.books(club.id) },
+    ClubTile("Meetings", R.drawable.calendar, coming?.let { all -> all.firstOrNull()?.let { MeetingTimes.short(it.at, zone.id) } ?: "None yet" }) { doors.meetings(club.id) },
+    ClubTile("Wishlists", R.drawable.heart, known.numbers.inCommon?.let { shared -> known.numbers.lists?.let { ClubWords.wishlists(shared, it) } }) { doors.wishlists(club.id) },
+    ClubTile("Polls", R.drawable.chart, known.numbers.openPolls?.let(ClubWords::polls)) { doors.polls(club.id) },
+)
 
 /** Why a club's page has no club on it. */
 @Composable

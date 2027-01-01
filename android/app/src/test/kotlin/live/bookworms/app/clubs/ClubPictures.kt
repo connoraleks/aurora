@@ -47,7 +47,7 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ClubPictures {
-    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withMeetings().apply {
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withPolls().withWishes().withMeetings().apply {
         me = Me("Sam Reed", "sam")
         fresh = mapOf("cb-salt" to 3, "cb-Emma" to 2)
         clubs = clubs.map { if (it.id == "tide") it.copy(look = ClubLook(Bookplate(PlateFrame.entries.first(), PlateInk.entries.first(), PlateMotif.Feather, "TW"))) else it }
