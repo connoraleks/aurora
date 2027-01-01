@@ -1,0 +1,65 @@
+package live.bookworms.app.friends
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import java.time.LocalDateTime
+import java.time.ZoneId
+import live.bookworms.app.data.BookDetails
+import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.ME
+import live.bookworms.app.data.Me
+import live.bookworms.app.data.Session
+import live.bookworms.app.data.Someone
+import live.bookworms.app.data.copiesHere
+import live.bookworms.app.design.picture
+import live.bookworms.app.library.row
+import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.BookKey
+import live.bookworms.app.shell.MainScreen
+import live.bookworms.app.shell.Places
+import live.bookworms.rules.Person
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Reading a book together: starting it, where it waits, its page and its weeks. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+class BuddyPictures {
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withBuddies().apply {
+        me = Me("Sam Reed", "sam")
+        val priya = Person("priya", "priya_reads", "Priyadarshini Venkataraghavan-Montgomery")
+        people = people.filter { it.person.id != priya.id } + Someone(priya)
+        friendIds = friendIds + priya.id
+        book = BookRow("salt", "The Salt Road", authors = listOf("Ines Duarte"))
+        details = BookDetails(pageCount = 272)
+        books = listOf(row("The Salt Road", "reading", 41.6, "Ines Duarte", id = "c1").let { it.copy(book = it.book.copy(id = "salt")) })
+    }
+
+    private fun app(name: String, until: String, places: Places, then: ComposeUiTest.() -> Unit) = picture(name, until = hasText(until), then = then) {
+        MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), places, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    private fun ComposeUiTest.comes(words: String) = waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
+    private fun ComposeUiTest.press(words: String) = onNode(hasText(words) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+    private fun ComposeUiTest.tick(words: String) = onNode(isToggleable() and hasText(words)).performSemanticsAction(SemanticsActions.OnClick)
+
+    @Test fun `starting one`() = app("buddies-start", "Friends", Places().apply { open(BookKey("salt")) }) {
+        press("Friends")
+        comes("Share with friends")
+        press("Share with friends")
+        comes("To")
+        onNode(isSelectable() and hasText("Buddy read")).performSemanticsAction(SemanticsActions.OnClick)
+        tick("Ana Reyes")
+        tick("Add dates")
+        onNode(hasText("Start the buddy read") and hasClickAction()).performScrollTo()
+    }
+}
