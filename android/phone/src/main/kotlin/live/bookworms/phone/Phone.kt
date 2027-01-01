@@ -390,8 +390,15 @@ class Phone {
         val end = SystemClock.uptimeMillis() + within
         while (!done()) {
             if (SystemClock.uptimeMillis() > end) throw AssertionError(problem)
+            notOurs()
             SystemClock.sleep(150)
         }
+    }
+
+    /** On a slow machine the phone's own System UI can hang while it starts, and what says so then lies over the app in every test. Ours hanging stays a failure. */
+    private fun notOurs() = trying {
+        val said = device.findObject(By.pkg("android").textEndsWith(" isn't responding"))?.text
+        if (said != null && !said.startsWith("Book Worms")) device.findObject(By.res("android", "aerr_wait"))?.click()
     }
 
     /** The page's own color, beside everything that stands on it. */

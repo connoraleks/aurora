@@ -73,6 +73,7 @@ import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.friends.anaShows
 import live.bookworms.app.friends.before
 import live.bookworms.app.friends.withActivity
+import live.bookworms.app.friends.withLeague
 import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.row
@@ -508,6 +509,23 @@ class MainScreenTest {
     // A book's page
 
     private fun back() = page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
+
+    @Test fun `a duel is asked for on the league's page, or on a friend's with them picked`() {
+        service.withLeague()
+        places.select(Tab.Social)
+        places.open(LeagueKey())
+        show()
+        appears("League and duels")
+        appears("RUNNING")
+        page.onNode(hasClickAction() and hasText("Challenge a friend")).performSemanticsAction(SemanticsActions.OnClick)
+        appears("What decides it")
+        page.onNode(hasClickAction() and hasContentDescription("Cancel")).performSemanticsAction(SemanticsActions.OnClick)
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("What decides it")).fetchSemanticsNodes().isEmpty() }
+        page.runOnIdle { places.open(PersonKey("leo_reads")) }
+        appears("Challenge to a duel")
+        page.onNode(hasClickAction() and hasContentDescription("Challenge to a duel")).performSemanticsAction(SemanticsActions.OnClick)
+        appears("Friend: Leo Park")
+    }
 
     private fun openPiranesi() {
         service.books = listOf(row("Piranesi", percent = 41.0, id = "c1"), row("Circe", "want_to_read", id = "c2"))
