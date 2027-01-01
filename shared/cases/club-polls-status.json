@@ -1,0 +1,6 @@
+{"from": "src/domain/club-hub.ts", "cases": [
+  {"in":0,"out":"None open"},
+  {"in":1,"out":"1 open"},
+  {"in":2,"out":"2 open"},
+  {"in":12,"out":"12 open"}
+]}

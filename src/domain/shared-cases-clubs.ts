@@ -1,6 +1,6 @@
 import { NOT_YET, START_TELLS, startBookQuestion } from "./club-books";
 import { bookCardClubLine, clubProgressLabel, clubReading, myProgressLabel, newCommentsLabel, roundLine, type ClubCard } from "./club-cards";
-import { booksStatus, CLUB_FINISH_DAYS, clubStanding, finishByShort, finishByStatus, readingSince, reportsStatus } from "./club-hub";
+import { booksStatus, CLUB_FINISH_DAYS, clubStanding, finishByShort, finishByStatus, pollsStatus, readingSince, reportsStatus, wishlistStatus } from "./club-hub";
 import { declinedNote, inviteErrorMessage, inviteStateLabel, inviteSummary, type ClubInviteState } from "./club-invites";
 import { clubColor, clubInk, emblemLabel, parseClubLook } from "./club-look";
 import { canChangeRole, canEditClub, canLeave, canRemove, type Role } from "./club-roles";
@@ -193,6 +193,14 @@ export const CLUBS_CASES: Record<string, SharedCases> = {
     "src/domain/club-hub.ts",
     ["Emma", null].flatMap((next) => [0, 1, 19, 20, 21].map((finished) => ({ next, finished }))),
     ({ next, finished }) => booksStatus(next, finished),
+  ),
+
+  "club-polls-status": ask("src/domain/club-hub.ts", [0, 1, 2, 12], (open) => pollsStatus(open)),
+
+  "club-wishlists-status": ask(
+    "src/domain/club-hub.ts",
+    [0, 1, 12].flatMap((inCommon) => [0, 1, 4].map((lists) => ({ inCommon, lists }))),
+    ({ inCommon, lists }) => wishlistStatus(inCommon, lists),
   ),
 
   "club-reading": ask("src/domain/club-cards.ts", READINGS, (cards) => clubReading("salt", cards)?.clubId ?? null),
