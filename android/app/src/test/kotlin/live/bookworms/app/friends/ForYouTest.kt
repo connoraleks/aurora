@@ -154,6 +154,8 @@ class ForYouTest : OnPeople() {
         show()
         appears("Emma")
         called("Emma").performSemanticsAction(SemanticsActions.OnLongClick)
+        appears("See the book")
+        assertFalse("nobody here to do it", has(hasText("Recommend to a friend")))
         pick("See the book")
         assertEquals(listOf("book emma"), opened)
     }

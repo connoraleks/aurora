@@ -102,7 +102,7 @@ internal fun PeopleCard(rows: PeopleRows?, moves: ReviewMoves, timesOpen: Boolea
 private fun Nobody(acts: PeopleActs) = Beside(Modifier.fillMaxWidth()) {
     Text("None of your friends or clubs have this one yet.", color = Theme.colors.inkMuted, style = Theme.footnote)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SmallPill("Recommend", acts.recommend, icon = R.drawable.groups)
+        SmallPill("Recommend", acts.recommend, icon = R.drawable.send)
         SmallPill("Share it", acts.share, icon = R.drawable.share)
     }
 }

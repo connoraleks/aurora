@@ -37,6 +37,6 @@ internal fun FriendsRow(known: KnownBookNotes, me: String, covers: Boolean, now:
             for (note in notes.waiting) key(note.id) { WaitingRow(note, named = false) }
             for (note in notes.received + notes.sent) key(note.id) { NoteRow(note, me, named = false, covers, now, moves) }
         }
-        SmallPill("Share with friends", share, icon = R.drawable.share)
+        SmallPill("Share with friends", share, icon = R.drawable.send)
     }
 }

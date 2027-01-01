@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import live.bookworms.app.R
 import live.bookworms.app.design.Choice
 import live.bookworms.app.library.LocalBookMenu
+import live.bookworms.app.library.recommending
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.FoundBook
 
@@ -14,7 +15,8 @@ import live.bookworms.rules.FoundBook
  */
 @Composable
 internal fun addingChoices(book: FoundBook, moves: CatalogMoves): List<Choice> {
-    val shelves = LocalBookMenu.current?.shelves?.takeIf { !it.all.isNullOrEmpty() }
+    val menu = LocalBookMenu.current
+    val shelves = menu?.shelves?.takeIf { !it.all.isNullOrEmpty() }
     return listOfNotNull(
         Choice(Bookcase.title("want_to_read"), R.drawable.bookmark) { moves.add(book, "want_to_read") },
         Choice(Bookcase.title("reading"), R.drawable.book) { moves.add(book, "reading") },
@@ -22,7 +24,8 @@ internal fun addingChoices(book: FoundBook, moves: CatalogMoves): List<Choice> {
         shelves?.let { own ->
             Choice("Add to a shelf…", R.drawable.shelves, more = { own.all.orEmpty().map { on -> Choice(on.name) { moves.add(book, "want_to_read") { copy -> own.put(copy, on) } } } })
         },
-        Choice("See the book", R.drawable.info, apart = true) { moves.open(book) },
+        menu?.let { recommending(apart = true) { it.recommendFound(book) } },
+        Choice("See the book", R.drawable.info, apart = menu == null) { moves.open(book) },
         Choice("Share", R.drawable.share) { moves.share(book) },
     )
 }
