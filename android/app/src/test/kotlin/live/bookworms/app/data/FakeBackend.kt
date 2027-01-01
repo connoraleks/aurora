@@ -27,6 +27,7 @@ import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.BookVote
 import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Cheer
+import live.bookworms.rules.ClubLibrary
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubRoom
@@ -2044,6 +2045,51 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun bringList(clubId: String, collectionId: String?) = changing("bringList $clubId $collectionId") { brings(clubId, BroughtList(ME, collectionId)) }
     override suspend fun stopBringing(clubId: String) = changing("stopBringing $clubId") { brings(clubId, null) }
     override suspend fun putOnClubWishlist(clubId: String, bookId: String) = changing("putOnClubWishlist $clubId $bookId") {}
+
+    /** Every club's free books, the newest first, whose copies of them show to you, and what the free libraries have. */
+    var libraries = mapOf<String, List<LibraryBook>>()
+    var clubCopies = listOf<ClubLibrary.Copy>()
+    var freeBooks = listOf<FreeBook>()
+    var classics = listOf<FreeBook>()
+
+    private fun libraryOf(clubId: String) = if (clubs.any { it.id == clubId }) libraries[clubId].orEmpty() else emptyList()
+
+    override suspend fun clubLibrary(clubId: String): List<LibraryBook> {
+        ask("clubLibrary $clubId")
+        return libraryOf(clubId).also { after("clubLibrary $clubId") }
+    }
+
+    override suspend fun libraryCount(clubId: String): Int {
+        ask("libraryCount $clubId")
+        return libraryOf(clubId).size
+    }
+
+    override suspend fun libraryCopies(bookIds: Collection<String>, userIds: Collection<String>): List<ClubLibrary.Copy> {
+        ask("libraryCopies $bookIds $userIds")
+        return clubCopies.filter { it.bookId in bookIds && it.userId in userIds }.also { after("libraryCopies $bookIds $userIds") }
+    }
+
+    override suspend fun freeBooks(clubId: String, words: String): List<FreeBook> {
+        ask("freeBooks $clubId '$words'")
+        val there = libraryOf(clubId)
+        fun FreeBook.now() = copy(inLibrary = there.any { it.book.title == title })
+        return (if (words.trim().length < 2) classics.filter { book -> there.none { it.book.title == book.title } } else freeBooks.filter { words.trim().lowercase() in it.title.lowercase() }).map { it.now() }
+            .also { after("freeBooks $clubId '$words'") }
+    }
+
+    override suspend fun addToLibrary(clubId: String, book: FreeBook) = changing("addToLibrary $clubId ${book.key}") {
+        if (clubs.none { it.id == clubId }) throw BackendError(500, "website", "no", forReader = "That didn't work. Try again in a moment.")
+        if (libraryOf(clubId).none { it.book.title == book.title }) {
+            val at = SpaceBook(book.bookId ?: "b-new-${libraryOf(clubId).size}", book.title, book.authors, book.coverUrl)
+            libraries = libraries + (clubId to listOf(LibraryBook(at, book.publishedYear, "a/b".takeIf { book.ebook }, "1".takeIf { book.audiobook }, ME, "$itIs")) + libraryOf(clubId))
+        }
+    }
+
+    override suspend fun removeFromLibrary(clubId: String, bookId: String) = changing("removeFromLibrary $clubId $bookId") {
+        val one = libraryOf(clubId).find { it.book.id == bookId } ?: throw yours
+        if (one.addedBy != ME && !clubs.first { it.id == clubId }.role.isAdmin) throw yours
+        libraries = libraries + (clubId to libraryOf(clubId) - one)
+    }
 
     /** Every club's votes on its next book, the latest first, and what it could vote on. Of the others' ballots there's only how many. */
     var votes = mapOf<String, List<RoundDetail>>()
