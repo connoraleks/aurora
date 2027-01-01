@@ -7,6 +7,9 @@ async function finish(page: Page, title: string) {
   await expect(page.getByRole("button", { name: "Status: Finished. Change" })).toBeVisible();
 }
 
+/** Opens one of the club page's tabs. */
+const tab = (page: Page, name: "Reading" | "Shelf" | "Members") => page.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
+
 test("a club's page opens on this week's book, a shelf of what the club read together, and a room and color an admin picks", async ({ reader }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
   const club = await startClub(robin, "Early Birds");
@@ -15,6 +18,8 @@ test("a club's page opens on this week's book, a shelf of what the club read tog
   const now = robin.getByRole("region", { name: "This week's book" });
   const room = robin.getByRole("region", { name: "Early Birds' room" });
   await expect(now.getByText("No book picked yet")).toBeVisible();
+  await expect(room).toHaveCount(0);
+  await tab(robin, "Shelf");
   await expect(room.getByText("The first book the club finishes goes here.")).toBeVisible();
   await expect(robin.getByText("Once someone joins, the books you've both finished show up here.")).toBeVisible();
   await joinByLink(robin, club, sage);
@@ -27,11 +32,15 @@ test("a club's page opens on this week's book, a shelf of what the club read tog
   await robin.goto(club);
   await expect(now.getByRole("link", { name: "The Lantern Keeper", exact: true })).toBeVisible();
   await expect(now.getByText("Sage Tester leads at 30%")).toBeVisible();
+  await tab(robin, "Members");
+  await expect(robin.getByRole("listitem").filter({ hasText: "Robin Tester" }).getByText("Founder")).toBeVisible();
+  // Arrow keys move between the tabs too.
+  await robin.keyboard.press("ArrowLeft");
+  await expect(robin.getByRole("tab", { name: "Shelf" })).toBeFocused();
   // The shelf is for what the club read together: not what two members happen to have read, nor the book on top of the page.
   await expect(room.getByRole("link", { name: "The Salt Road" })).toHaveCount(0);
   await expect(room.getByRole("link", { name: "The Lantern Keeper" })).toHaveCount(0);
   await expect(robin.getByText("Both of you have read")).toBeVisible();
-  await expect(robin.getByRole("listitem").filter({ hasText: "Robin Tester" }).getByText("Founder")).toBeVisible();
 
   // They read it as a club before Book Worms, in March of some year: Robin puts it on the shelf.
   await room.getByRole("link", { name: "Add past books" }).click();
@@ -49,7 +58,15 @@ test("a club's page opens on this week's book, a shelf of what the club read tog
   await robin.getByRole("button", { name: "Save", exact: true }).click();
   await expect(robin.getByText("Club favorite · Mar 2024")).toBeVisible();
   await robin.goto(club);
+  await tab(robin, "Shelf");
   await expect(room.getByRole("link", { name: "The Salt Road" }).first()).toBeVisible();
+  await expect(room.getByText("Mar 2024")).toBeVisible();
+  await expect(robin.getByText("since March")).toBeVisible();
+  // Back from a page opened here, it's still the same tab.
+  await room.getByRole("link", { name: "1 book" }).click();
+  await robin.waitForURL(`**${club}/books#finished`);
+  await robin.goBack();
+  await expect(room).toBeVisible();
 
   // Robin decorates. The candle and the plant are in every room; the plant goes away.
   await room.getByRole("link", { name: "Decorate" }).click();
@@ -64,7 +81,7 @@ test("a club's page opens on this week's book, a shelf of what the club read tog
   await expect(robin.getByText("Saved.")).toHaveCount(2);
 
   // Everyone sees it; only the owner and admins can change it.
-  await sage.goto(club);
+  await sage.goto(`${club}?tab=shelf`);
   const seen = sage.getByRole("region", { name: "Early Birds' room" });
   await expect(seen.getByRole("img", { name: "Candle" })).toBeVisible();
   await expect(seen.getByRole("img", { name: "Plant" })).toHaveCount(0);

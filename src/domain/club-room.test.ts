@@ -8,6 +8,7 @@ import {
   CLUB_CARD_COVERS,
   DEFAULT_ROOM_LOOK,
   ROOM_WORDS,
+  SHELF_BOOKS,
   clubCard,
   clubTheme,
   memberBadge,
@@ -151,6 +152,18 @@ describe("what the club has read", () => {
     expect(roomShelf(null, [a, b, c, d], "d")).toEqual({ last: a, others: [b, d] });
     expect(roomShelf(null, [a, b, c, d], "b")).toEqual({ last: a, others: [b, c] });
     expect(roomShelf(null, [a, b, c, d], "gone")).toEqual({ last: a, others: [b, c] });
+  });
+
+  it("holds as many as it's asked to, the favorite among them", () => {
+    const books = Array.from({ length: 9 }, (_, i) => book(`${i}`));
+    const { last, others } = roomShelf(null, books, "8", SHELF_BOOKS);
+    expect([last, ...others].map((b) => b?.id)).toEqual(["0", "1", "2", "3", "4", "8"]);
+  });
+
+  it("says since when they read together in place of the days, for a club older than its page", () => {
+    const stats = roomStats(parseClubRoom(ROOM)!, "2026-12-27", "America/New_York", 3, { value: "2024", label: "since March" });
+    expect(stats.at(-1)).toEqual({ value: "2024", label: "since March" });
+    expect(stats).toHaveLength(4);
   });
 
   it("puts two seals at most before the portraits, and says how many are left over", () => {

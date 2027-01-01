@@ -1,9 +1,9 @@
 /**
  * What makes a club's page one to be proud of (Connor's picks, 2026-12-27 and 2026-12-29). It
- * opens with the book the club is reading and where everyone is, then its numbers. The club's
- * room is a card further down: a lit shelf with the book it finished last and a keepsake at each
- * end, and under it the club's seals and its members' portraits. The whole page wears the club's
- * color (clubColor in club-look.ts).
+ * has three tabs (club-tabs.ts). Reading is the book and where everyone is; Shelf is the club's
+ * room, a lit shelf with the books it read together and a keepsake at each end, and its numbers;
+ * Members is who is in it and what they won. The whole page wears the club's color (clubColor in
+ * club-look.ts).
  *
  * The room's shelf and keepsakes live on clubs (room_shelf, room_keepsakes); what the club has
  * read comes from club_room(), which decides who may see whose books
@@ -143,28 +143,32 @@ export interface RoomStat {
   label: string;
 }
 
-/** "3 club books done", "124 books read", "21 in common", "17 days together". A number that is still 0 waits. */
-export function roomStats(room: ClubRoom, today: string, timeZone: string, clubBooks = 0): RoomStat[] {
+/**
+ * "3 club books done", "124 books read", "21 in common", "17 days together". A number that is still
+ * 0 waits. `since`, for a club that read together before it came here, takes the days' place.
+ */
+export function roomStats(room: ClubRoom, today: string, timeZone: string, clubBooks = 0, since: RoomStat | null = null): RoomStat[] {
   const days = Math.max(1, daysBetween(dayKey(room.since, timeZone), today));
   return [
     ...(clubBooks > 0 ? [{ value: formatCount(clubBooks), label: clubBooks === 1 ? "club book done" : "club books done" }] : []),
     ...(room.booksRead > 0 ? [{ value: formatCount(room.booksRead), label: room.booksRead === 1 ? "book read" : "books read" }] : []),
     ...(room.sharedCount > 0 ? [{ value: formatCount(room.sharedCount), label: "in common" }] : []),
-    { value: formatCount(days), label: days === 1 ? "day together" : "days together" },
+    since ?? { value: formatCount(days), label: days === 1 ? "day together" : "days together" },
   ];
 }
 
-/** Books on the room's top shelf. */
+/** Books on the room's shelf: two rows on a phone, one on a wide screen. */
+export const SHELF_BOOKS = 6;
+/** On Android's, until it has the tabs. */
 export const ROOM_BOOKS = 3;
 
 /**
- * The books on the room's top shelf: only ones the club read together (Connor,
- * 2027-01-01), in the app or before it. The one it finished last stands first and largest
- * (`finished` is latest first), whoever logged it, then the ones before that. The club's favorite
- * always has a place, if need be the last one. The one it is reading now is at the top of the
- * page, so not here.
+ * The books on the club's shelf: only ones the club read together (Connor, 2027-01-01), in the app
+ * or before it. The one it finished last stands first (`finished` is latest first), whoever logged
+ * it, then the ones before that. The club's favorite always has a place, if need be the last one.
+ * The one it is reading now is on Reading, so not here.
  */
-export function roomShelf<T extends SpaceBook>(current: SpaceBook | null, finished: readonly T[], favorite: string | null = null): { last: T | null; others: T[] } {
+export function roomShelf<T extends SpaceBook>(current: SpaceBook | null, finished: readonly T[], favorite: string | null = null, most: number = ROOM_BOOKS): { last: T | null; others: T[] } {
   const taken = new Set(current ? [current.id, titleKey(current.title)] : []);
   // Another edition of a book already there is the same book to look at.
   const own = finished.filter((book) => {
@@ -173,12 +177,12 @@ export function roomShelf<T extends SpaceBook>(current: SpaceBook | null, finish
     return true;
   });
   const star = own.findIndex((book) => book.id === favorite);
-  const shown = star >= ROOM_BOOKS ? [...own.slice(0, ROOM_BOOKS - 1), own[star]] : own.slice(0, ROOM_BOOKS);
+  const shown = star >= most ? [...own.slice(0, most - 1), own[star]] : own.slice(0, most);
   const [last = null, ...others] = shown;
   return { last, others };
 }
 
-/** The second shelf holds this many things: seals first, then portraits. */
+/** Android's second shelf, until it has the tabs, holds this many things: seals first, then portraits. */
 export const ROOM_PLACES = 6;
 export const ROOM_SEALS = 2;
 
@@ -226,8 +230,8 @@ export function memberBadge(member: { user_id: string; role: "owner" | "admin" |
   return member.role === "owner" ? "Owner" : member.role === "admin" ? "Admin" : null;
 }
 
-/** Members listed on the page; the rest are on People. */
-export const ROOM_MEMBER_ROWS = 6;
+/** Members listed on the Members tab; the rest are on People. */
+export const ROOM_MEMBER_ROWS = 12;
 
 // ---------------------------------------------------------------------------
 // Trophies

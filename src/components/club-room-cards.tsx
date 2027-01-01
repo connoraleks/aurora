@@ -9,7 +9,7 @@ import { Forward } from "@/components/ui/menu-icons";
 import { clubGoalPath, clubGoalProgress } from "@/domain/club-goals";
 import { ROOM_MEMBER_ROWS, ROOM_TROPHIES, nextTrophy } from "@/domain/club-room";
 import { questTitle, sealGlyph, sealLabel, type QuestRow } from "@/domain/competition";
-import { formatCount } from "@/domain/words";
+import { counted, formatCount } from "@/domain/words";
 import type { ClubGoal } from "@/lib/club-goals";
 import type { RoomMember } from "@/components/club-room";
 
@@ -17,7 +17,9 @@ import type { RoomMember } from "@/components/club-room";
 // Ways into the club
 // ---------------------------------------------------------------------------
 
-const TILE_ICONS = {
+const ROW_ICONS = {
+  reports: <path d="M6 20.5v-16M6 5h11.5l-2.3 4.2 2.3 4.3H6" />,
+  leaderboard: <path d="M8 4.5h8v5a4 4 0 0 1-8 0zM8 6H4.8c0 3 1.2 4.6 3.4 4.8M16 6h3.2c0 3-1.2 4.6-3.4 4.8M12 13.5v3M8.5 19.5h7M9.5 19.5c0-2 1-3 2.5-3s2.5 1 2.5 3" />,
   chat: <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5zM8.5 8.7h7M8.5 11.8h4.5" />,
   vote: <path d="M4 14.5h16v5H4zM6.5 14.5 7 12M17.5 14.5 17 12M8 4.5h8v10H8zM10.2 9.2l1.4 1.4 2.5-2.7" />,
   library: <path d="M5 4.5h3.5v15H5zM8.5 4.5H12v15H8.5zM13.3 5.6l3.4-.9 3.7 14-3.4.9zM5 8h3.5M8.5 16H12" />,
@@ -27,53 +29,51 @@ const TILE_ICONS = {
   books: <path d="M12 6.5C10 5 7.3 4.5 4 4.5v13c3.3 0 6 .5 8 2 2-1.5 4.7-2 8-2v-13c-3.3 0-6 .5-8 2zM12 6.5v13" />,
 };
 
-export interface RoomTile {
+export interface ClubRow {
   href: string;
   title: string;
   status: string;
-  icon: keyof typeof TILE_ICONS;
-  /** A count in the corner, with the words a screen reader hears for it. */
-  badge?: { text: string; label: string } | null;
-}
-
-/** Six tiles, three across: every other page of the club, each with where it stands. */
-export function RoomTiles({ tiles }: { tiles: RoomTile[] }) {
-  return (
-    <nav aria-label="More in this club">
-      <ul className="grid grid-cols-3 gap-2.5 sm:gap-3">
-        {tiles.map((tile) => (
-          <li key={tile.href} className="flex">
-            <Link href={tile.href} className="glass relative flex min-h-24 w-full min-w-0 flex-col justify-end rounded-2xl px-3.5 pt-3 pb-3 transition-colors hover:border-line-strong hover:bg-surface-sunken">
-              <svg aria-hidden viewBox="0 0 24 24" className="mb-auto size-6 text-accent" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                {TILE_ICONS[tile.icon]}
-              </svg>
-              <span className="mt-2 text-sm font-semibold text-ink">{tile.title}</span>
-              <span className="truncate text-xs text-ink-muted">{tile.status}</span>
-              {tile.badge && (
-                <span className="absolute top-2.5 right-2.5 min-w-5 rounded-full bg-accent px-1.5 text-center text-[11px] leading-5 font-semibold text-accent-ink tabular-nums">
-                  <span aria-hidden>{tile.badge.text}</span>
-                  <span className="sr-only">{tile.badge.label}</span>
-                </span>
-              )}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
+  icon?: keyof typeof ROW_ICONS;
+  /** What waits there: a count, or words, with what a screen reader hears where the count alone says too little. */
+  badge?: { text: string; label?: string } | null;
 }
 
 /** A line of a card that leads somewhere, across the card's whole width. */
-export function RoomRow({ href, title, status, badge }: { href: string; title: string; status: string; badge?: string }) {
+export function RoomRow({ href, title, status, icon, badge }: ClubRow) {
   return (
-    <Link href={href} className="flex min-h-14 items-center gap-3 px-card py-3 hover:bg-surface-sunken focus-visible:-outline-offset-2">
+    <Link href={href} className="flex min-h-14 items-center gap-3.5 px-card py-3 hover:bg-surface-sunken focus-visible:-outline-offset-2">
+      {icon && (
+        <svg aria-hidden viewBox="0 0 24 24" className="size-6 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          {ROW_ICONS[icon]}
+        </svg>
+      )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm font-semibold text-ink">{title}</span>
         <span className="truncate text-xs text-ink-muted">{status}</span>
       </span>
-      {badge && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-ink">{badge}</span>}
+      {badge && (
+        <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-ink tabular-nums">
+          <span aria-hidden={badge.label ? true : undefined}>{badge.text}</span>
+          {badge.label && <span className="sr-only">{badge.label}</span>}
+        </span>
+      )}
       <Forward />
     </Link>
+  );
+}
+
+/** Pages of the club in one card, each with where it stands and what waits for you there. */
+export function RoomRows({ label, rows }: { label: string; rows: ClubRow[] }) {
+  return (
+    <nav aria-label={label} className="glass overflow-hidden rounded-2xl">
+      <ul className="divide-y divide-line">
+        {rows.map((row) => (
+          <li key={row.href}>
+            <RoomRow {...row} />
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -86,13 +86,14 @@ export interface MemberRow extends RoomMember {
   badge: string | null;
 }
 
-export function RoomMembers({ members, peoplePath, canInvite }: { members: MemberRow[]; peoplePath: string; canInvite: boolean }) {
+/** Who is in the club and where they are in its book, under what the club says about itself. */
+export function RoomMembers({ members, about, peoplePath, canInvite }: { members: MemberRow[]; about: string | null; peoplePath: string; canInvite: boolean }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>
           <Link href={peoplePath} className="tap-target inline-flex items-center gap-1 hover:text-accent">
-            Members
+            {counted(members.length, "member")}
             <Forward />
           </Link>
         </CardTitle>
@@ -103,6 +104,7 @@ export function RoomMembers({ members, peoplePath, canInvite }: { members: Membe
         )}
       </CardHeader>
       <CardBody className="flex flex-col gap-3">
+        {about && <p className="text-sm whitespace-pre-line text-ink-muted">{about}</p>}
         <ul className="flex flex-col gap-3">
           {members.slice(0, ROOM_MEMBER_ROWS).map((m) => (
             <li key={m.id} className="flex items-center gap-3">
