@@ -8,7 +8,17 @@ data class ShelfLabel(
     val second: SecondLine,
     /** When it was read, at the end of the second line. */
     val end: String?,
+    /** Who a lent or borrowed book is with: their face stands before the second line. */
+    val who: Person? = null,
 ) {
+    /** A lent or borrowed book's second line where it isn't on a shelf's edge: "With Ana, 34%". */
+    val words: String
+        get() = when (second) {
+            is SecondLine.Stars -> ""
+            is SecondLine.Text -> second.text
+            is SecondLine.Progress -> Percent.text(second.percent).let { if (who == null) it else "With ${Words.firstName(who.displayName)}, $it" }
+        }
+
     companion object {
         fun book(title: String, author: String?, status: String, percent: Double, rating: Int?, number: String?, year: String?) =
             ShelfLabel(number, title, Bookcase.secondLine(status, percent, rating, author), year)

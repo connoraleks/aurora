@@ -1,0 +1,14 @@
+{"from": "src/domain/lending.ts", "cases": [
+  {"in":{"name":"Priya Nair","percent":null},"out":"Priya has it"},
+  {"in":{"name":null,"percent":null},"out":"A friend has it"},
+  {"in":{"name":"Priya Nair","percent":0},"out":"Priya has it"},
+  {"in":{"name":null,"percent":0},"out":"A friend has it"},
+  {"in":{"name":"Priya Nair","percent":0.4},"out":"Priya is 0% in"},
+  {"in":{"name":null,"percent":0.4},"out":"A friend is 0% in"},
+  {"in":{"name":"Priya Nair","percent":34.9},"out":"Priya is 34% in"},
+  {"in":{"name":null,"percent":34.9},"out":"A friend is 34% in"},
+  {"in":{"name":"Priya Nair","percent":99.9},"out":"Priya is 99% in"},
+  {"in":{"name":null,"percent":99.9},"out":"A friend is 99% in"},
+  {"in":{"name":"Priya Nair","percent":100},"out":"Priya finished it"},
+  {"in":{"name":null,"percent":100},"out":"A friend finished it"}
+]}
