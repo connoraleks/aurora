@@ -61,7 +61,7 @@ class LibraryModelTest {
         val model = model().apply { load() }
         assertEquals(listOf("The Secret Garden", "Moby-Dick", "Walden"), model.titles)
         assertEquals("of the club's own books too, and not of yours, which your library knows", listOf("libraryCopies [salt, b-clock, b-garden, b-moby, b-walden] [ana, leo, left]"), asked("libraryCopies"))
-        assertEquals(listOf("leo", "ana", "left"), model.page.value.readers("b-moby"))
+        assertEquals(listOf("Leo Park", "Ana Reyes", "Former member"), model.page.value.readers("b-moby"))
         assertEquals(emptyList<String>(), model.page.value.readers("b-walden"))
         assertNull(model.page.value.old)
     }
@@ -76,10 +76,11 @@ class LibraryModelTest {
     @Test fun `who you blocked and who left are in none of it, at once`() = opened { model ->
         service.blockedIds += "ana"
         friends.load()
-        assertEquals(listOf("leo", "left"), model.page.value.readers("b-moby"))
+        assertEquals(listOf("Leo Park", "Former member"), model.page.value.readers("b-moby"))
+        assertEquals(setOf("leo", "left"), model.page.value.others.keys)
         service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(members = club.members.filter { it.userId != "left" }) }
         club.load()
-        assertEquals(listOf("leo"), model.page.value.readers("b-moby"))
+        assertEquals(listOf("Leo Park"), model.page.value.readers("b-moby"))
         service.asked.clear()
         model.load()
         assertEquals(listOf("libraryCopies [salt, b-clock, b-garden, b-moby, b-walden] [leo]"), asked("libraryCopies"))
@@ -96,7 +97,9 @@ class LibraryModelTest {
         assertEquals(3 to null, fresh.page.value.free?.size to fresh.page.value.old)
         fails("libraryCopies", broken)
         fresh.load()
-        assertEquals("the books are here, so nothing is out of date", listOf("leo", "ana", "left") to null, fresh.page.value.readers("b-moby") to fresh.page.value.old)
+        assertEquals("the books are here, so nothing is out of date", 3 to null, fresh.page.value.readers("b-moby").size to fresh.page.value.old)
+        val other = model().apply { load() }
+        assertEquals("nobody could say who is where", 3 to null, other.page.value.free?.size to other.page.value.copies)
     }
 
     @Test fun `an older answer doesn't take a newer one's place`() = opened { model ->

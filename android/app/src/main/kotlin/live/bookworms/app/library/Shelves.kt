@@ -154,7 +154,7 @@ private fun ElsewhereRow(words: String, enabled: Boolean, open: () -> Unit) = Ro
 
 /** A shelf's name and how many stand on it. A tap [fold]s it, and opens it again. */
 @Composable
-private fun ShelfName(shelf: SectionView, fold: (() -> Unit)?) = Column {
+internal fun ShelfName(shelf: SectionView, fold: (() -> Unit)? = null) = Column {
     Row(
         Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp))
             .then(if (fold == null) Modifier else Modifier.clickable(onClickLabel = if (shelf.folded) "Show its books" else "Hide its books", role = Role.Button, onClick = fold))
@@ -178,7 +178,7 @@ private fun ShelfName(shelf: SectionView, fold: (() -> Unit)?) = Column {
 /** What stands under a book. The author is on the cover. */
 private fun Standing.second() = Bookcase.secondLine(row.status, row.percent, row.rating, row.book.authors.firstOrNull())
 
-private val SecondLine.says: String? get() = when (this) {
+internal val SecondLine.says: String? get() = when (this) {
     is SecondLine.Progress -> Percent.text(percent)
     is SecondLine.Stars -> Words.formatStars(rating)
     is SecondLine.Text -> null

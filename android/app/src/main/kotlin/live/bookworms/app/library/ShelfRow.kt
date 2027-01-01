@@ -98,13 +98,15 @@ internal class ShelfRoom(val wide: Dp, private val palettes: Map<String, SpinePa
         else -> if (back == null) 22.dp else 30.dp
     }
 
-    /** How tall the words are on the page under a thin board: the same for a whole shelf, so its rows are even. */
-    fun wordsTall(shelf: SectionView): Dp = with(density) {
+    fun wordsTall(shelf: SectionView): Dp = wordsTall(two = shelf.on.any { it is Placed.One && it.standing.year != null })
+
+    /** How tall the words are on the page under a thin board, [two] lines or one: the same for a whole shelf, so its rows are even. */
+    fun wordsTall(two: Boolean): Dp = with(density) {
         val line = Theme.footnote.lineHeight.toDp()
         when (face?.edge) {
             null, ShelfEdge.Labels -> 0.dp
             ShelfEdge.Names -> Theme.footnote.lineHeight.value.dp * face.text * if (face.wraps) 2 else 1
-            ShelfEdge.Thin -> max(line, 16.dp) + if (shelf.on.any { it is Placed.One && it.standing.year != null }) line else 0.dp
+            ShelfEdge.Thin -> max(line, 16.dp) + if (two) line else 0.dp
         }
     }
 

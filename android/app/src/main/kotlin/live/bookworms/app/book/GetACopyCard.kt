@@ -160,6 +160,11 @@ private fun CopyNote(note: GetACopy.Note) = Row(
     )
 }
 
+/** What starts the line of a place to have a book. */
+@Composable
+internal fun CopyTile(mark: @Composable () -> Unit) =
+    Box(Modifier.size(36.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)).background(Theme.colors.surfaceSunken, RoundedCornerShape(10.dp)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { mark() }
+
 /** One place to have it, which opens its app or the browser. */
 @Composable
 private fun CopyRow(link: GetACopy.Link, say: (String) -> Unit) {
@@ -175,9 +180,7 @@ private fun CopyRow(link: GetACopy.Link, say: (String) -> Unit) {
             .semantics(mergeDescendants = true) { contentDescription = "${link.name}. ${link.detail}. ${link.tagLabel}." }.heightIn(min = 48.dp).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(36.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)).background(Theme.colors.surfaceSunken, RoundedCornerShape(10.dp)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-            Text(link.monogram, maxLines = 1, style = Theme.footnote.copy(fontWeight = FontWeight.Bold))
-        }
+        CopyTile { Text(link.monogram, maxLines = 1, style = Theme.footnote.copy(fontWeight = FontWeight.Bold)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(link.name, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
             if (link.detail.isNotEmpty()) SmallPrint(link.detail)

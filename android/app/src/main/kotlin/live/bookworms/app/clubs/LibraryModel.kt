@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ClubCareBackend
+import live.bookworms.app.data.ClubMember
 import live.bookworms.app.data.FreeBook
 import live.bookworms.app.data.LibraryBook
 import live.bookworms.app.data.ShelfRow
@@ -31,13 +32,16 @@ import live.bookworms.rules.ClubLibrary
 /** What you have of a book, as the club's library tells it. */
 internal fun ShelfRow.inClub(me: String) = ClubLibrary.Copy(me, bookId, status, percent, rating)
 
-/** A club's free books, the newest first, null until they're known, and the others' [copies] of what stands there, as far as each of them lets you see. [old] when the last try to ask failed. */
-data class KnownLibrary(val free: List<LibraryBook>? = null, val copies: List<ClubLibrary.Copy> = emptyList(), val old: Old? = null) {
-    /** Who else is reading it now. */
-    fun readers(bookId: String): List<String> = copies.filter { it.bookId == bookId && it.status == "reading" }.map { it.userId }
+/**
+ * A club's free books, the newest first, null until they're known. The [others] in the club, and their
+ * [copies] of what stands there, as far as each of them lets you see: null when nobody could be asked. [old] when the last try to ask for the books failed.
+ */
+data class KnownLibrary(val free: List<LibraryBook>? = null, val copies: List<ClubLibrary.Copy>? = null, val others: Map<String, ClubMember> = emptyMap(), val old: Old? = null) {
+    /** Who else is reading it now, by name. */
+    fun readers(bookId: String): List<String> = copies.orEmpty().filter { it.bookId == bookId && it.status == "reading" }.mapNotNull { others[it.userId]?.name }
 
     /** Everyone with a place in it, you with the one in [yours]. */
-    fun places(bookId: String, yours: ShelfRow?, me: String): List<ClubLibrary.Copy> = ClubLibrary.places(bookId, listOfNotNull(yours?.inClub(me)) + copies)
+    fun places(bookId: String, yours: ShelfRow?, me: String): List<ClubLibrary.Copy> = ClubLibrary.places(bookId, listOfNotNull(yours?.inClub(me)) + copies.orEmpty())
 }
 
 /**
@@ -50,20 +54,24 @@ class LibraryModel(
     /** What the database said, asked for [at] that time (Ticks). */
     private data class Said(val free: List<LibraryBook>? = null, val at: Long = 0, val old: Old? = null)
 
+    /** Who is where, asked for [at] that time. [tried]: the page doesn't wait for it anymore. */
+    private data class Where(val copies: List<ClubLibrary.Copy>? = null, val at: Long = 0, val tried: Boolean = false)
+
     private val said = MutableStateFlow(Said())
-    private val copies = MutableStateFlow(emptyList<ClubLibrary.Copy>())
+    private val where = MutableStateFlow(Where())
     private val blocked = friends.lists
 
-    val page: StateFlow<KnownLibrary> = combine(said, copies, friends.lists, club.page) { said, copies, lists, club ->
+    val page: StateFlow<KnownLibrary> = combine(said, where, friends.lists, club.page) { said, where, lists, club ->
         // What a club says to who isn't in it.
         if (club.gone) return@combine KnownLibrary()
-        val here = club.others(lists)
-        KnownLibrary(said.free, copies.filter { it.userId in here }, said.old)
+        val others = club.others(lists)
+        // All of it comes at once, so no label changes under your eyes.
+        KnownLibrary(said.free.takeIf { where.tried }, where.copies?.filter { it.userId in others }, others, said.old)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, KnownLibrary())
 
-    private fun KnownClub.others(lists: FriendLists?): Set<String> {
+    private fun KnownClub.others(lists: FriendLists?): Map<String, ClubMember> {
         val blocked = lists?.blocked.orEmpty().mapTo(HashSet()) { it.id }
-        return club?.members.orEmpty().map { it.userId }.filterTo(LinkedHashSet()) { it != me && it !in blocked }
+        return club?.members.orEmpty().filter { it.userId != me && it.userId !in blocked }.associateBy { it.userId }
     }
 
     init {
@@ -71,7 +79,7 @@ class LibraryModel(
             club.page.map { it.gone }.distinctUntilChanged().collect { gone ->
                 if (!gone) return@collect
                 said.value = Said()
-                copies.value = emptyList()
+                where.value = Where()
             }
         }
     }
@@ -96,21 +104,17 @@ class LibraryModel(
         }
     }
 
-    private var copiesAt = 0L
-
     /** Of everything that stands there. The page can do without, and says nothing about it. */
     private suspend fun askCopies() {
         val now = club.page.value
         val books = now.club?.books.orEmpty().mapTo(LinkedHashSet()) { it.book.id } + said.value.free.orEmpty().map { it.book.id }
         val at = Ticks.next()
         try {
-            val answer = backend.libraryCopies(books, now.others(blocked.value))
-            if (at > copiesAt && !club.page.value.gone) {
-                copiesAt = at
-                copies.value = answer
-            }
+            val answer = backend.libraryCopies(books, now.others(blocked.value).keys)
+            where.update { if (at < it.at || club.page.value.gone) it else Where(answer, at, tried = true) }
         } catch (_: BackendError) {
             // They stay as they were.
+            where.update { it.copy(tried = true) }
         }
     }
 
