@@ -51,9 +51,10 @@ data class Invitable(val words: String = "", val options: List<InviteOption>? = 
 /**
  * Asks people into a club you run, and looks after its links. When an answer gets lost, the
  * database is asked what it has before anything is said or done again. What was begun goes on when
- * the sheet closes. [lookAgain] asks what you are in the club, after a no that may come from that.
+ * the sheet closes. [lookAgain] asks whether you still run the club, after a no that may come from
+ * that, and says null when it can't be asked.
  */
-class ClubInvites(private val backend: ClubCareBackend, val clubId: String, private val notes: Notes, private val lookAgain: suspend () -> Unit = {}, private val now: () -> Instant = Instant::now) : ViewModel() {
+class ClubInvites(private val backend: ClubCareBackend, val clubId: String, val notes: Notes, private val lookAgain: suspend () -> Boolean? = { null }, private val now: () -> Instant = Instant::now) : ViewModel() {
     private var friends: List<InviteOption>? = null
     private var found: List<InviteOption> = emptyList()
 
@@ -240,7 +241,7 @@ class ClubInvites(private val backend: ClubCareBackend, val clubId: String, priv
         if (before != null && before.role == role && before.days == days && before.isIn(known.value.orEmpty())) return Outcome.Saved
         val doubt = Unsure(role, days, known.value.orEmpty().mapTo(HashSet()) { it.id })
         try {
-            backend.makeInviteLink(clubId, role, now().plus(Duration.ofDays(days.toLong())))
+            backend.makeInviteLink(clubId, role, now().plus(minOf(Duration.ofDays(days.toLong()), LONGEST)))
         } catch (e: BackendError) {
             if (e.isUnsure && askLinks() != null) {
                 unsure = doubt
@@ -264,9 +265,10 @@ class ClubInvites(private val backend: ClubCareBackend, val clubId: String, priv
             try {
                 backend.revokeInviteLink(link.id)
             } catch (e: BackendError) {
-                val gone = (e.isUnsure || e.code == ClubCareBackend.NOT_YOURS) && askLinks() == null && known.value.orEmpty().none { it.id == link.id }
-                e.mayBeYou()
-                if (!gone) return@withLock Outcome.Failed("Couldn't revoke that link. Try again.".unlessOffline(e))
+                // Who doesn't run the club is shown no links at all, whatever still works.
+                val runs = if (e.isUnsure || e.code == ClubCareBackend.NOT_YOURS) lookAgain() else null
+                val gone = runs == true && askLinks() == null && known.value.orEmpty().none { it.id == link.id }
+                if (!gone) return@withLock Outcome.Failed((if (runs == false && !e.isUnsure) "Only club admins can revoke a link." else "Couldn't revoke that link. Try again.").unlessOffline(e))
             }
             known.update { all -> all?.filter { it.id != link.id } }
             Outcome.Saved
@@ -283,5 +285,8 @@ class ClubInvites(private val backend: ClubCareBackend, val clubId: String, priv
 
     private companion object {
         const val NOT_MADE = "Couldn't create that link. Try again."
+
+        /** The database counts 90 days from its own clock, and this phone's may be ahead. */
+        val LONGEST: Duration = Duration.ofDays(90).minusHours(1)
     }
 }

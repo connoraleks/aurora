@@ -114,6 +114,12 @@ class ClubStore(
 
     private suspend fun refreshed(): Boolean = turn.withLock { ask() }
 
+    /** Whether you're its owner or an admin, as of now. Null when that can't be asked. */
+    suspend fun runs(clubId: String): Boolean? = viewModelScope.async {
+        fromLastTime.join()
+        if (refreshed()) known.value?.clubs?.find { it.id == clubId }?.role?.isAdmin == true else null
+    }.await()
+
     /** False when your clubs can't be asked. The rest may fail alone. */
     private suspend fun ask(): Boolean {
         var failed: BackendError? = null

@@ -26,7 +26,7 @@ import live.bookworms.rules.Words
  * on its [page], which every change is on once the database said yes. After a no, or no answer at
  * all, the club is asked again first: somebody else may have changed it, or what you are in it.
  */
-class ClubCare(private val backend: ClubCareBackend, private val clubs: ClubStore, val page: ClubModel, private val clubId: String, private val me: String, private val notes: Notes) : ViewModel() {
+class ClubCare(private val backend: ClubCareBackend, private val clubs: ClubStore, val page: ClubModel, private val clubId: String, private val me: String, val notes: Notes) : ViewModel() {
     private val switched = MutableStateFlow<Boolean?>(null)
 
     /** Whether it has its chat. Null until that's known, and for who doesn't run it. */

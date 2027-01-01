@@ -552,7 +552,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     }
     comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
     if (starting) CompositionLocalProvider(LocalViewModelStoreOwner provides account) { StartClubSheet(clubs, actions.notes, clubDoors.club) { starting = false } }
-    inviting?.let { club -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { InvitePeopleSheet(viewModel(key = "invite to $club") { ClubInvites(backend, club, actions.notes, { clubs.load(force = true) }, instant) }, clubs) { inviting = null } } }
+    inviting?.let { club -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { InvitePeopleSheet(viewModel(key = "invite to $club") { ClubInvites(backend, club, actions.notes, { clubs.runs(club) }, instant) }, clubs) { inviting = null } } }
     places.joining?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { JoinClubSheet(backend, clubs, actions.notes, it, clubDoors.club, places::joined) } }
     stepping?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { PageSteps(it, parts) { stepping = null } } }
     dressing?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ThemeSheet(dress, shelf, looks, actions.notes, atBook = it == Dressing.Book) { dressing = null } } }

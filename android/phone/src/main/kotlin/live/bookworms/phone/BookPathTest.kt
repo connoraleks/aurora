@@ -34,6 +34,8 @@ class BookPathTest : PhoneTest() {
         phone.fill("Page you're on", "120")
         phone.reaches(By.text("Saves as 38% · What the Gulls Knew"))
         phone.fill("Add a note (optional)", "The gulls!")
+        // This can run past midnight, and the log stays on the day it was made.
+        val day = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE", Locale.US))
         phone.tap("Save")
         phone.doesNotSee(By.text("Save"))
         phone.reaches(By.text("38%"))
@@ -75,12 +77,11 @@ class BookPathTest : PhoneTest() {
         phone.reaches(By.text("38%"))
         phone.until("it isn't being read again") { copy(reader, "The Lantern Keeper").run { getString("status") == "reading" && getDouble("progress_percent") in 38.0..39.0 && isNull("finished_on") } }
 
-        // Today is in their week, and what they logged is in their history until they delete it.
+        // That day is in their week, and what they logged is in their history until they delete it.
         phone.tap("See all stats")
-        val today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE", Locale.US))
-        phone.tap(By.descStartsWith("$today: ").clickable(true))
+        phone.tap(By.descStartsWith("$day: ").clickable(true))
         phone.reaches(By.text("Reading history"))
-        phone.reaches(By.descStartsWith("$today, ").checked(true))
+        phone.reaches(By.descStartsWith("$day, ").checked(true))
         phone.reaches(By.text("The gulls!"))
         // The book they logged last comes first.
         phone.tap(By.desc("Delete this entry"), Direction.UP)

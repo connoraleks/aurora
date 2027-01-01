@@ -260,7 +260,7 @@ private fun DeleteClubSheet(club: Club, care: ClubCare, close: () -> Unit) {
     var tried by rememberSaveable { mutableStateOf<String?>(null) }
     val deleting = rememberSaving("delete the club")
     AppSheet("Delete ${club.name} for everyone?", {
-        deleting.left {}
+        deleting.left(care.notes::show)
         close()
     }) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -269,7 +269,7 @@ private fun DeleteClubSheet(club: Club, care: ClubCare, close: () -> Unit) {
         }
         val wrong = if (tried == typed.text.toString()) "Type the club's name exactly to delete it." else null
         FormPart(wrong = wrong ?: (deleting.answer as? Outcome.Failed)?.words) {
-            GlassField(typed, club.name, name = "Type the club's name to confirm", enabled = !deleting.busy, wrong = wrong != null, keyboard = KeyboardOptions(KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done))
+            GlassField(typed, club.name, name = "Type the club's name to confirm", enabled = !deleting.busy, wrong = wrong != null, keyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done))
             PillButton("Delete the club", {
                 if (typed.text.toString().asTyped() == club.name.asTyped()) deleting.run(care::delete) else tried = typed.text.toString()
             }, Modifier.fillMaxWidth(), kind = PillKind.Secondary, ink = Theme.colors.danger, working = deleting.busy)

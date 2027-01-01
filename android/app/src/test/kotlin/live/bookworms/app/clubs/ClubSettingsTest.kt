@@ -356,6 +356,21 @@ class ClubSettingsTest : OnClubs() {
         delete.assertIsEnabled()
     }
 
+    @Test fun `one that fails after the sheet was closed is told`() {
+        show()
+        press("Delete Tidewater…")
+        typed.performTextReplacement("Tidewater")
+        val held = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("deleteClub")) { held.await(); throw lost } }
+        delete.performSemanticsAction(SemanticsActions.OnClick)
+        until { changes().size == 1 }
+        called("Cancel").performClick()
+        if (has(hasText("Discard"))) answer("Discard")
+        goes("Delete Tidewater for everyone?")
+        held.complete(Unit)
+        until { notes.now.value?.text == "You're offline. Check your connection and try again." }
+    }
+
     // The rest
 
     @Test fun `reporting it`() {

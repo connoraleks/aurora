@@ -28,12 +28,13 @@ class ClubInvitesTest {
     private val service = FakeBackend().withClubs()
     private val notes = Notes()
     private var looks = 0
+    private var runs: Boolean? = true
     private val lost = BackendError(null, "offline", "")
     private val broken = BackendError(500, "XX000", "no")
     private val slow = BackendError(504, "timeout", "")
     private val notYours = BackendError(403, ClubCareBackend.NOT_YOURS, "only club admins can invite people")
 
-    private fun invites() = main.kept(ClubInvites(service, "tide", notes, { looks++ }) { NOON })
+    private fun invites() = main.kept(ClubInvites(service, "tide", notes, { looks++; runs }) { NOON })
     private fun opened(work: suspend (ClubInvites) -> Unit) = runBlocking {
         val invites = invites().apply { load() }
         service.asked.clear()
@@ -288,6 +289,27 @@ class ClubInvitesTest {
         loses("revokeInviteLink")
         assertEquals(Outcome.Saved, invites.revoke(second))
         assertTrue(invites.codes!!.isEmpty())
+    }
+
+    @Test fun `who isn't an admin anymore hasn't revoked a link, though they aren't shown one`() = opened { invites ->
+        val first = invites.links.value!!.first()
+        service.before = { if (it.startsWith("revokeInviteLink")) { service.links = emptyMap(); throw notYours } }
+        runs = false
+        assertEquals(Outcome.Failed("Only club admins can revoke a link."), invites.revoke(first))
+        runs = null
+        assertEquals("when nobody can say what you are", Outcome.Failed("Couldn't revoke that link. Try again."), invites.revoke(first))
+    }
+
+    @Test fun `a lost answer about a link says nothing to who isn't an admin anymore`() = opened { invites ->
+        val first = invites.links.value!!.first()
+        service.before = { if (it.startsWith("revokeInviteLink")) { service.links = emptyMap(); throw slow } }
+        runs = false
+        assertEquals(Outcome.Failed("Couldn't revoke that link. Try again."), invites.revoke(first))
+    }
+
+    @Test fun `the longest link stays within what the database allows when this phone's clock is ahead`() = opened { invites ->
+        assertEquals(Outcome.Saved, invites.make(ClubRole.Member, 90))
+        assertEquals(listOf("makeInviteLink tide Member 2027-03-31T11:00:00Z"), changes())
     }
 
     @Test fun `the smallest club you run`() {

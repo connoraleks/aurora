@@ -104,7 +104,7 @@ internal fun InvitePeopleSheet(model: ClubInvites, clubs: ClubStore, close: () -
     val scope = rememberCoroutineScope()
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val does: (suspend () -> Outcome) -> Unit = { change -> scope.launch { (change() as? Outcome.Failed)?.let { problem = it.words } } }
-    val saving = rememberSaving("make an invite link")
+    val saving = rememberSaving("make an invite link to ${model.clubId}")
     // Out here, because what's in a sheet doesn't remember while the phone turns.
     val text = rememberTextFieldState()
     var admin by rememberSaveable { mutableStateOf(false) }
@@ -113,8 +113,7 @@ internal fun InvitePeopleSheet(model: ClubInvites, clubs: ClubStore, close: () -
     // What was looked for the last time the sheet was open is gone from the box.
     LaunchedEffect(model) { model.look(text.text.toString()) }
     AppSheet("Invite people", {
-        // It's on the account, so the next look finds it.
-        saving.told()
+        saving.left(model.notes::show)
         close()
     }, way = "Close", full = true) {
         val role = lists?.clubs?.let { all -> all.find { it.id == model.clubId }?.role ?: ClubRole.Member }

@@ -8,9 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onLast
@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 
 class InvitePeopleTest : OnClubs() {
     private var open by mutableStateOf(true)
-    private val model by lazy { ClubInvites(service, "tide", notes, { yourClubs.load(force = true) }) { NOON } }
+    private val model by lazy { ClubInvites(service, "tide", notes, { yourClubs.runs("tide") }) { NOON } }
     private fun show() {
         later { yourClubs.load() }
         onClubs { if (open) InvitePeopleSheet(model, yourClubs) { open = false } }
@@ -226,6 +226,30 @@ class InvitePeopleTest : OnClubs() {
         appears("Only club admins can invite people.")
         goes("Priya Nair")
         assertFalse(has(hasText("Create invite link")))
+    }
+
+    @Test fun `a link stays what it was when you can't revoke it anymore`() {
+        show()
+        role(ClubRole.Member)
+        service.before = { if (it.startsWith("revokeInviteLink")) { service.links = emptyMap(); throw BackendError(403, ClubCareBackend.NOT_YOURS, "") } }
+        press("Revoke ABCDE-23456")
+        answer("Revoke")
+        appears("Only club admins can revoke a link.")
+    }
+
+    @Test fun `one that fails after the sheet was closed is told, and isn't there the next time`() {
+        show()
+        val held = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("make")) { held.await(); throw BackendError(500, "XX000", "no") } }
+        button("Create invite link").performScrollTo().performClick()
+        until { changes().size == 1 }
+        called("Close").performClick()
+        until { !open }
+        held.complete(Unit)
+        until { notes.now.value?.text == "Couldn't create that link. Try again." }
+        open = true
+        appears("Priya Nair")
+        assertFalse(has(hasText("Couldn't create that link. Try again.")))
     }
 
     @Test fun `what you typed and picked is there when the phone turned`() {

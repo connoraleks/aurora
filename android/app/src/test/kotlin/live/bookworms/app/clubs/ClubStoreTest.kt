@@ -377,6 +377,14 @@ class ClubStoreTest {
         assertNull(notes.now.value)
     }
 
+    @Test fun `whether you run a club is asked anew each time`() = opened { store ->
+        assertEquals(listOf(true, false, false), listOf("tide", "quiet", "moss").map { store.runs(it) })
+        service.clubs = service.clubs.map { it.copy(role = ClubRole.Member) }
+        assertEquals(false, store.runs("tide"))
+        fails("myClubs", BackendError(null, "offline", ""))
+        assertNull(store.runs("tide"))
+    }
+
     @Test fun `getting into a club may have earned you something`() = opened { store ->
         invited()
         val saves = mutableListOf<Unit>()
