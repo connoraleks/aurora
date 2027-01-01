@@ -84,15 +84,15 @@ jobs:
         run: node scripts/android-verdict.mjs
 
   # The app on a simulated phone against a local Supabase and website, doing what everybody does with it
-  # (android/phone-test.sh). Six phones share the tests, so nobody waits for one to do them all: what
-  # the first five aren't told to do, the sixth does.
+  # (android/phone-test.sh). Seven phones share the tests, so nobody waits for one to do them all: what
+  # the first six aren't told to do, the seventh does.
   phone:
     needs: touched
     if: needs.touched.outputs.android == 'true'
     strategy:
       fail-fast: false
       matrix:
-        phone: [first, second, third, fourth, fifth, sixth]
+        phone: [first, second, third, fourth, fifth, sixth, seventh]
     name: phone (${{ matrix.phone }})
     runs-on: ubuntu-latest
     timeout-minutes: 42
@@ -172,7 +172,8 @@ jobs:
           SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest,live.bookworms.phone.TrophiesPathTest
           THIRD: live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest,live.bookworms.phone.QuotesPathTest,live.bookworms.phone.SharePathTest,live.bookworms.phone.StacksPathTest
           FOURTH: live.bookworms.phone.ClubsPathTest
-          FIFTH: live.bookworms.phone.MeetingsPathTest,live.bookworms.phone.YourPagePathTest
+          FIFTH: live.bookworms.phone.YourPagePathTest
+          SIXTH: live.bookworms.phone.MeetingsPathTest
         run: |
           case "$PHONE" in
             first) these="class=$FIRST" ;;
@@ -180,7 +181,8 @@ jobs:
             third) these="class=$THIRD" ;;
             fourth) these="class=$FOURTH" ;;
             fifth) these="class=$FIFTH" ;;
-            *) these="notClass=$FIRST,$SECOND,$THIRD,$FOURTH,$FIFTH" ;;
+            sixth) these="class=$SIXTH" ;;
+            *) these="notClass=$FIRST,$SECOND,$THIRD,$FOURTH,$FIFTH,$SIXTH" ;;
           esac
           android/phone-test.sh "-Pandroid.testInstrumentationRunnerArguments.$these"
       - name: Say what it did
