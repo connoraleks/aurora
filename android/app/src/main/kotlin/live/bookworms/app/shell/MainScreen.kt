@@ -77,6 +77,7 @@ import live.bookworms.app.book.ChaptersModel
 import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.clubs.ChooseClubBookSheet
 import live.bookworms.app.clubs.ClubBooksPage
+import live.bookworms.app.clubs.ClubCardSheet
 import live.bookworms.app.clubs.ClubCare
 import live.bookworms.app.clubs.ClubDoors
 import live.bookworms.app.clubs.ClubGoalModel
@@ -392,10 +393,16 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
     /** The club you're choosing a book for, and whether it's the one it reads now. */
     var choosing by rememberSaveable { mutableStateOf<Pair<String, Boolean>?>(null) }
+    /** The club whose card you're sharing. */
+    var carding by rememberSaveable { mutableStateOf<String?>(null) }
+    /** The one whose room you're decorating. */
+    var decorating by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(clubs, places) { clubs.gone.collect {
-        val asking = it.id == inviting || it.id == choosing?.first
+        val asking = it.id in listOf(inviting, choosing?.first, carding, decorating)
         if (it.id == inviting) inviting = null
         if (it.id == choosing?.first) choosing = null
+        if (it.id == carding) carding = null
+        if (it.id == decorating) decorating = null
         if (places.leaveClub(it.id) || asking) actions.notes.show(it.words)
     } }
     var starting by rememberSaveable { mutableStateOf(false) }
@@ -403,7 +410,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         ClubDoors(
             club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it }, settings = { places.open(ClubSettingsKey(it)) }, reports = { places.open(ClubReportsKey(it)) },
             books = { places.open(ClubBooksKey(it)) }, choose = { club, now -> choosing = club to now }, talk = { club, book -> places.open(DiscussionKey(club, book)) },
-            wishlists = { places.open(WishlistsKey(it)) }, polls = { places.open(PollsKey(it)) }, vote = { places.open(VoteKey(it)) }, library = { places.open(LibraryKey(it)) }, goal = { places.open(ClubGoalKey(it)) }, meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
+            wishlists = { places.open(WishlistsKey(it)) }, polls = { places.open(PollsKey(it)) }, vote = { places.open(VoteKey(it)) }, library = { places.open(LibraryKey(it)) }, goal = { places.open(ClubGoalKey(it)) }, decorate = { decorating = it }, card = { carding = it }, switches = { places.open(ClubSettingsKey(it, atSwitches = true)) }, meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
@@ -622,6 +629,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             ChooseClubBookSheet(club, now, clubOf(club), readsOf(club), remember(account) { Pickers(shelf, clubFinder, adding, backend) }) { choosing = null }
         }
     }
+    carding?.let { club -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ClubCardSheet(clubOf(club), studio, { inviting = it }) { carding = null } } }
     places.joining?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { JoinClubSheet(backend, clubs, actions.notes, it, clubDoors.club, places::joined) } }
     stepping?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { PageSteps(it, parts) { stepping = null } } }
     dressing?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ThemeSheet(dress, shelf, looks, actions.notes, atBook = it == Dressing.Book) { dressing = null } } }

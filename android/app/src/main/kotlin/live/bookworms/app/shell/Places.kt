@@ -224,7 +224,7 @@ data class ClubPeopleKey(val clubId: String) : OpenedPage
 /** What it's called and who runs it, and the way out of it. */
 @Serializable
 @SerialName("club settings")
-data class ClubSettingsKey(val clubId: String) : OpenedPage
+data class ClubSettingsKey(val clubId: String, /** It opens there. */ val atSwitches: Boolean = false) : OpenedPage
 
 /** What it reads now and next, and all it has read. */
 @Serializable

@@ -31,11 +31,12 @@ import live.bookworms.app.friends.PersonRow
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.Person
+import live.bookworms.rules.Superlatives
 import live.bookworms.rules.Words
 
-/** The first of its members, each with where they are in the club's book or what they've read, and the way to all of them (ClubMembersCard on the iPhone). */
+/** The first of its members, each with where they are in the club's book or what they've read and the title they hold, and the way to all of them (ClubMembersCard on the iPhone). */
 @Composable
-internal fun MembersCard(club: Club, places: List<ClubPlace>?, room: ClubRoom?, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth()) {
+internal fun MembersCard(club: Club, places: List<ClubPlace>?, room: ClubRoom?, titles: Superlatives?, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth()) {
     val all = { doors.people(club.id) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val name = @Composable { Row(
@@ -51,7 +52,7 @@ internal fun MembersCard(club: Club, places: List<ClubPlace>?, room: ClubRoom?, 
         }
         Lines(club.members.take(ClubRoom.MEMBER_ROWS), { it.userId }) { member ->
             val line = ClubRoom.memberLine(club.current?.book?.title, places?.find { it.userId == member.userId }, room?.members?.get(member.userId), member.joinedAt)
-            MemberRow(member, line, ClubRoom.memberBadge(member.userId, member.role, room?.founder, null), doors.person)
+            MemberRow(member, line, ClubRoom.memberBadge(member.userId, member.role, room?.founder, titles), doors.person)
         }
         if (club.members.size > ClubRoom.MEMBER_ROWS) CardAction("All ${Words.formatCount(club.members.size)} members", onClick = all)
     }

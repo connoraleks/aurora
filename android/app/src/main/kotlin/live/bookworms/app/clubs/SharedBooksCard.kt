@@ -65,7 +65,7 @@ private fun Faces(readers: List<ClubMember>) = BoxWithConstraints(Modifier.fillM
 
 /** The same in a line with something else, that [gap] apart. */
 @Composable
-internal fun Faces(people: List<ClubMember>, gap: Dp) = Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+internal fun Faces(people: List<ClubMember>, gap: Dp, size: Dp = FaceSize) = Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
     // An initial's tint is see-through: without this the next face shows in it.
-    for (one in people) Avatar(one.person?.avatarUrl, one.name, Modifier.size(FaceSize).background(Theme.card.surfaceRaised, CircleShape))
+    for (one in people) Avatar(one.person?.avatarUrl, one.name, Modifier.size(size).background(Theme.card.surfaceRaised, CircleShape))
 }

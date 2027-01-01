@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -44,10 +45,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import kotlin.math.floor
+import live.bookworms.app.R
 import live.bookworms.app.data.Club
 import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
+import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.bleeds
 import live.bookworms.app.design.board
@@ -87,7 +90,7 @@ private class RoomSizes(wide: Dp) {
 
 /**
  * A club's room (ClubRoomCard on the iPhone): on the top shelf the book it finished last with two
- * more beside it and a keepsake at each end, and under it two seals it earned and its members' portraits. Without the [room]
+ * more beside it and a keepsake at each end, and under it two seals it earned and its members' portraits, with what there is to do with it. Without the [room]
  * the shelf stands with what the club finished.
  */
 @Composable
@@ -130,6 +133,10 @@ internal fun ClubRoomCard(club: Club, room: ClubRoom?, quests: List<Quest>?, doo
                 }
             }
             club.description?.let { Hint(it) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (club.role.isAdmin) SmallPill("Decorate", { doors.decorate(club.id) }, icon = R.drawable.palette, says = "Decorate the club room")
+                SmallPill(TITLE, { doors.card(club.id) }, icon = R.drawable.library_card)
+            }
         }
     }
 }
