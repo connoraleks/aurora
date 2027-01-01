@@ -79,7 +79,12 @@ import live.bookworms.app.clubs.ChooseClubBookSheet
 import live.bookworms.app.clubs.ClubBooksPage
 import live.bookworms.app.clubs.ClubCare
 import live.bookworms.app.clubs.ClubDoors
+import live.bookworms.app.clubs.ClubGoalModel
+import live.bookworms.app.clubs.ClubGoalPage
+import live.bookworms.app.clubs.ClubGoalsModel
+import live.bookworms.app.clubs.ClubGoalsPage
 import live.bookworms.app.clubs.ClubInvites
+import live.bookworms.app.clubs.ClubLibraryModel
 import live.bookworms.app.clubs.ClubModel
 import live.bookworms.app.clubs.ClubPage
 import live.bookworms.app.clubs.ClubPeople
@@ -93,7 +98,6 @@ import live.bookworms.app.clubs.DiscussionModel
 import live.bookworms.app.clubs.DiscussionPage
 import live.bookworms.app.clubs.InvitePeopleSheet
 import live.bookworms.app.clubs.JoinClubSheet
-import live.bookworms.app.clubs.ClubLibraryModel
 import live.bookworms.app.clubs.LibraryPage
 import live.bookworms.app.clubs.MeetingPage
 import live.bookworms.app.clubs.MeetingsModel
@@ -382,6 +386,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     fun voteOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "vote of $id") { VoteModel(backend, club, friends, copies, id, account.userId, actions.notes) } }
     @Composable
     fun libraryOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "library of $id") { ClubLibraryModel(backend, club, friends, id, account.userId, actions.notes) } }
+    @Composable
+    fun goalOf(id: String, year: Int? = null) = clubOf(id).let { club -> viewModel(account, key = "goal of $id${year?.let { " in $it" }.orEmpty()}") { ClubGoalModel(backend, club, friends, id, year, actions.notes, instant) } }
     /** The club you're inviting people to. */
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
     /** The club you're choosing a book for, and whether it's the one it reads now. */
@@ -397,7 +403,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         ClubDoors(
             club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it }, settings = { places.open(ClubSettingsKey(it)) }, reports = { places.open(ClubReportsKey(it)) },
             books = { places.open(ClubBooksKey(it)) }, choose = { club, now -> choosing = club to now }, talk = { club, book -> places.open(DiscussionKey(club, book)) },
-            wishlists = { places.open(WishlistsKey(it)) }, polls = { places.open(PollsKey(it)) }, vote = { places.open(VoteKey(it)) }, library = { places.open(LibraryKey(it)) }, meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
+            wishlists = { places.open(WishlistsKey(it)) }, polls = { places.open(PollsKey(it)) }, vote = { places.open(VoteKey(it)) }, library = { places.open(LibraryKey(it)) }, goal = { places.open(ClubGoalKey(it)) }, meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
@@ -575,6 +581,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is WishlistsKey -> WishlistsPage(wishlistsOf(opened.clubId), clubOf(opened.clubId), voteOf(opened.clubId), clubDoors, suggested) { places.back() }
                     is LibraryKey -> LibraryPage(libraryOf(opened.clubId), clubOf(opened.clubId), shelf, account.userId, clubDoors, instant) { places.back() }
                     is VoteKey -> VotePage(voteOf(opened.clubId), clubOf(opened.clubId), readsOf(opened.clubId), shelf, account.userId, clubDoors, remember(account) { Pickers(shelf, voteFinder, adding, backend) }, instant) { places.back() }
+                    is ClubGoalKey -> ClubGoalPage(goalOf(opened.clubId, opened.year), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
+                    ClubGoalsKey -> ClubGoalsPage(viewModel { ClubGoalsModel(backend, clubs) }, { places.open(GoalsKey) }, clubDoors, instant, { places.back() }) { id, back -> ClubGoalPage(goalOf(id), clubOf(id), account.userId, clubDoors, back) }
                     is PollsKey -> PollsPage(pollsOf(opened.clubId), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is ClubSettingsKey -> {
                         val club = clubOf(opened.clubId)

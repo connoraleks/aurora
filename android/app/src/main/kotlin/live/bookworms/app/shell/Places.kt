@@ -256,6 +256,16 @@ data class VoteKey(val clubId: String) : OpenedPage
 @SerialName("club library")
 data class LibraryKey(val clubId: String) : OpenedPage
 
+/** What it wants to read in a [year], or in the one it's about now. */
+@Serializable
+@SerialName("club goal")
+data class ClubGoalKey(val clubId: String, val year: Int? = null) : OpenedPage
+
+/** Each of your clubs' goals. */
+@Serializable
+@SerialName("club goals")
+data object ClubGoalsKey : OpenedPage
+
 /** The lists its members bring. */
 @Serializable
 @SerialName("club wishlists")
@@ -314,6 +324,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is VoteKey -> Screen.ClubVote
         is WishlistsKey -> Screen.ClubWishlists
         is LibraryKey -> Screen.ClubLibrary
+        is ClubGoalKey, ClubGoalsKey -> Screen.ClubGoal
         is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey, is ClubReportsKey, is MeetingKey -> null
     }
     else -> null
@@ -403,19 +414,23 @@ class Places {
     /** To what a [link] from outside the app is about, on Home, or with your clubs. The other tabs stay as they are. */
     fun follow(link: WebLink) {
         led = true
-        if (link is WebLink.Join) {
+        if (link is WebLink.Join || link is WebLink.ClubGoal || link is WebLink.Goals) {
             clubs()
-            joining = link.code
-            return
+        } else {
+            tab = Tab.Home
+            from = null
         }
-        tab = Tab.Home
-        from = null
         open(
             when (link) {
                 is WebLink.Book -> BookKey(link.id)
                 is WebLink.Person -> PersonKey(link.username)
                 WebLink.Audible -> AudibleKey
-                is WebLink.Join, is WebLink.ClubGoal, WebLink.Goals -> return
+                is WebLink.ClubGoal -> ClubGoalKey(link.clubId, link.year)
+                WebLink.Goals -> ClubGoalsKey
+                is WebLink.Join -> {
+                    joining = link.code
+                    return
+                }
             },
         )
     }
@@ -535,6 +550,7 @@ class Places {
                 is VoteKey -> it.clubId == clubId
                 is WishlistsKey -> it.clubId == clubId
                 is LibraryKey -> it.clubId == clubId
+                is ClubGoalKey -> it.clubId == clubId
                 else -> false
             }
         }

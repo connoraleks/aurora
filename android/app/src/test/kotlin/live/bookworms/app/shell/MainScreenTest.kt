@@ -43,6 +43,7 @@ import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.clubs.withClubs
+import live.bookworms.app.clubs.withGoal
 import live.bookworms.app.clubs.withLibrary
 import live.bookworms.app.clubs.withReports
 import live.bookworms.app.clubs.withTalk
@@ -271,6 +272,34 @@ class MainScreenTest {
         appears("February pick: see nominations")
         button("February pick: see nominations").performSemanticsAction(SemanticsActions.OnClick)
         appears("Pick the next book")
+    }
+
+    @Test fun `a link to your clubs' goals leads to one of them`() {
+        service.withGoal()
+        show()
+        page.runOnIdle { places.follow(WebLink.Goals) }
+        appears("Pick a club to see its goal.")
+        button("Tidewater").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Who's adding to it")
+        assertEquals(ClubGoalKey("tide"), places.stack(Tab.Social).last())
+        page.runOnIdle { places.follow(WebLink.ClubGoal("quiet", 2027)) }
+        appears("No goal yet")
+        assertTrue("it was asked for that year", "clubGoal quiet 2027" in service.asked)
+    }
+
+    @Test fun `in no club that link leads to your own goal too`() {
+        service.withGoal().clubs = emptyList()
+        show()
+        page.runOnIdle { places.follow(WebLink.Goals) }
+        appears("Set my goal")
+        button("Set my goal").performSemanticsAction(SemanticsActions.OnClick)
+        page.waitForIdle()
+        assertEquals(GoalsKey, places.stack(Tab.Social).last())
+        page.runOnIdle { places.back() }
+        appears("Start or join a club")
+        button("Start or join a club").performSemanticsAction(SemanticsActions.OnClick)
+        page.waitForIdle()
+        assertEquals(1, places.stack(Tab.Social).size)
     }
 
     @Test fun `a club's library opens from its page, a book of it in a sheet and then its page`() {
