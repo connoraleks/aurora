@@ -211,6 +211,7 @@ fun EdgeLabel(label: ShelfLabel, face: ShelfFace, modifier: Modifier = Modifier,
             Text(end, color = quiet, maxLines = 1, softWrap = false, style = words)
         }
         Row(Modifier.fillMaxWidth().height(face.labelHeight * 0.42f), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            label.who?.let { Avatar(it.avatarUrl, it.displayName, Modifier.size(face.labelHeight * 0.42f)) }
             when (second) {
                 is SecondLine.Stars -> Stars(second.rating, Modifier.weight(1f, fill = false), size = 10.dp * face.text, on = star, off = quiet.copy(alpha = 0.7f))
                 is SecondLine.Progress -> {

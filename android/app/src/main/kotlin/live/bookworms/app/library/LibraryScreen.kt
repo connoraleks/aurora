@@ -95,7 +95,7 @@ fun LibraryScreen(
     var options by rememberSaveable { mutableStateOf(false) }
     var task by rememberSaveable { mutableStateOf<ShelfTask?>(null) }
     var placing by rememberSaveable { mutableStateOf<Placing?>(null) }
-    BackHandler(view?.shelf != null) { library.openShelf(null) }
+    BackHandler(view?.whole == false) { library.openShelf(null) }
     BackHandler(words != null, library::closeSearch)
     BackHandler(picking, library::done)
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
@@ -166,7 +166,7 @@ fun LibraryScreen(
                         state.old?.let { old -> line("old") { OutOfDate(old, Modifier.padding(top = 6.dp)) } }
                         line("note") { Narrowing(now, library) }
                         now.shelf?.let { shelf -> line("about") { Box(Modifier.padding(top = 10.dp, bottom = 10.dp)) { shelf.description?.let { Hint(it) } } } }
-                        if (now.sections.isEmpty() && (now.narrowed || now.shelf != null)) line("nothing") { NothingMatches(now, find) }
+                        if (now.sections.isEmpty() && (now.narrowed || !now.whole)) line("nothing") { NothingMatches(now, find) }
                         now.genreNote?.let { words -> line("genres") { Hint(words, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) } }
                         shelves(now, shelves, moves, ShelfDoors(open, { stack(it, now.kind) }, library::pick, library::fold, keepsakes) { section, row ->
                             if (drops != null && section.on.size > 1 && now.arranges(section)) Choice("Move in My order…", R.drawable.sort) { placing = Placing(section.key, row.id) } else null
@@ -206,11 +206,11 @@ fun LibraryScreen(
     problem?.let { Problem(it) { problem = null } }
 }
 
-/** Your books and keepsakes can be carried, but not while you're picking several. */
+/** Your books and keepsakes can be carried, but not while you're picking several, nor on a shelf that fills itself. */
 @Composable
 private fun carrying(shelf: ShelfModel, view: LibraryView?, look: ShelfLook, drops: Drops?, set: (Drop.Stand) -> Unit): Carrying? {
     val menu = LocalBookMenu.current
-    if (view == null || view.picked != null || drops == null || menu == null) return null
+    if (view == null || view.picked != null || view.loan != null || drops == null || menu == null) return null
     return Carrying(
         view.layout == Layout.List, view.shelves.filter { it.id != view.shelf?.id },
         stand = { keepsake, section, beside, after -> view.stand(keepsake, look, section, beside, after) }, set = set,

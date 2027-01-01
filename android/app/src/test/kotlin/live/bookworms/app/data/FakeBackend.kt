@@ -21,13 +21,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.clubs.SHARED
 import live.bookworms.app.friends.on
 import live.bookworms.app.library.label
-import live.bookworms.rules.Words
-import live.bookworms.rules.BuddyWeek
-import live.bookworms.rules.BuddySchedule
-import live.bookworms.rules.BuddyRole
-import live.bookworms.rules.BuddyReads
-import live.bookworms.rules.BuddyRead
-import live.bookworms.rules.BuddyMember
+import live.bookworms.app.search.authors
 import live.bookworms.rules.AppVersions
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookPerson
@@ -35,6 +29,13 @@ import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.BookVote
 import live.bookworms.rules.Bookplate
+import live.bookworms.rules.Borrowing
+import live.bookworms.rules.BuddyMember
+import live.bookworms.rules.BuddyRead
+import live.bookworms.rules.BuddyReads
+import live.bookworms.rules.BuddyRole
+import live.bookworms.rules.BuddySchedule
+import live.bookworms.rules.BuddyWeek
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.ClubGoal
 import live.bookworms.rules.ClubLibrary
@@ -47,6 +48,7 @@ import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Coming
 import live.bookworms.rules.Comment
+import live.bookworms.rules.CopyState
 import live.bookworms.rules.Days
 import live.bookworms.rules.Discussion
 import live.bookworms.rules.Dismissal
@@ -59,7 +61,9 @@ import live.bookworms.rules.FinishTime
 import live.bookworms.rules.FixState
 import live.bookworms.rules.FixWeek
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.FreeToSend
 import live.bookworms.rules.FriendBook
+import live.bookworms.rules.FriendCopy
 import live.bookworms.rules.FriendNotes
 import live.bookworms.rules.GetACopy
 import live.bookworms.rules.Given
@@ -74,9 +78,13 @@ import live.bookworms.rules.Keepsake
 import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.Keepsakes
 import live.bookworms.rules.LastHere
+import live.bookworms.rules.Lending
+import live.bookworms.rules.Loan
+import live.bookworms.rules.LoanRequest
 import live.bookworms.rules.MeetingTimes
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Moment
+import live.bookworms.rules.MyCopy
 import live.bookworms.rules.NoteKind
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.PaceGoal
@@ -111,6 +119,8 @@ import live.bookworms.rules.Unlock
 import live.bookworms.rules.UpcomingGoal
 import live.bookworms.rules.VoteStatus
 import live.bookworms.rules.VoteTurn
+import live.bookworms.rules.Waiter
+import live.bookworms.rules.Words
 import live.bookworms.rules.WrapMonth
 
 /** When something was changed in it. */
@@ -603,6 +613,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun setPrivate(shelfId: String, on: Boolean) {
         ask("setPrivate $shelfId $on")
         private = if (on) private + shelfId else private - shelfId
+        if (on) lendingBecomes(shelfId) { if (it.loan == null) null else it.copy(on = false, waiting = emptyList()) }
         after("setPrivate $shelfId")
     }
 
@@ -2187,6 +2198,111 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun dismissRecommendation(id: String) = changing("dismissRecommendation $id") { notesToYou = notesToYou.filter { it.id != id } }
 
     override suspend fun reportFriendNote(id: String, reason: ReportReason, details: String?) = ask("reportFriendNote $id ${reason.key} $details")
+
+    /** What you lend and borrow, what friends would lend, and what's free to send. It refuses as the database does. */
+    var lending = listOf<MyCopy>()
+    var borrowing = listOf<Borrowing>()
+    var friendsLend = listOf<FriendCopy>()
+    var freeToSend = listOf<FreeToSend>()
+
+    /** Whom you told not now, by their request, with its copy. */
+    private val notNow = mutableMapOf<String, Pair<String, LoanRequest>>()
+
+    private fun loanRefused(why: String, hint: String?, code: String = "P0001") = BackendError(if (code == "P0001") 400 else 403, code, why, forReader = Lending.says(why, hint))
+    private fun lendingBecomes(copyId: String, to: (MyCopy) -> MyCopy?) { lending = lending.mapNotNull { if (it.copyId == copyId) to(it) else it } }
+    private fun friendsCopyBecomes(copyId: String, to: (FriendCopy) -> FriendCopy) { friendsLend = friendsLend.map { if (it.copyId == copyId) to(it) else it } }
+    private fun asksFor(requestId: String): Pair<MyCopy, LoanRequest> = lending.firstNotNullOfOrNull { copy -> copy.waiting.find { it.id == requestId }?.let { copy to it } } ?: throw loanRefused("loan_no_request", "That request is no longer open.")
+
+    override suspend fun myLending(): List<MyCopy> {
+        ask("myLending")
+        return lending.map { copy ->
+            copy.copy(loan = copy.loan?.let { if (it.person?.id in blockedIds) it.copy(person = null, percent = null) else it }, waiting = copy.waiting.filter { it.person?.id !in blockedIds })
+        }.also { after("myLending") }
+    }
+
+    override suspend fun myBorrowing(): List<Borrowing> {
+        ask("myBorrowing")
+        return borrowing.filter { it.owner?.id !in blockedIds }.also { after("myBorrowing") }
+    }
+
+    override suspend fun friendsLending(bookId: String?): List<FriendCopy> {
+        ask("friendsLending $bookId")
+        return friendsLend.filter { it.owner.id !in blockedIds && (bookId == null || it.book.id == bookId) }.also { after("friendsLending") }
+    }
+
+    override suspend fun freeToShare(): List<FreeToSend> {
+        ask("freeToShare")
+        return freeToSend.also { after("freeToShare") }
+    }
+
+    override suspend fun setLending(copyId: String, on: Boolean, remindDays: Int?, note: String?) = changing("setLending $copyId $on $remindDays '${note.orEmpty()}'") {
+        val row = books.find { it.id == copyId } ?: throw loanRefused("loan_not_yours", null, "42501")
+        val now = lending.find { it.copyId == copyId }
+        when {
+            on && copyId in private -> throw loanRefused("loan_private", "A private book can't be lent. Turn off Private first.")
+            on && now == null -> lending += MyCopy(copyId, SpaceBook(row.bookId, row.book.title, row.book.authors, row.book.coverUrl), true, remindDays, note?.trim()?.ifEmpty { null })
+            on -> lendingBecomes(copyId) { it.copy(on = true, remindDays = remindDays, note = note?.trim()?.ifEmpty { null }) }
+            else -> lendingBecomes(copyId) { if (it.loan == null) null else it.copy(on = false, remindDays = null, note = null, kept = false, waiting = emptyList()) }
+        }
+    }
+
+    override suspend fun readyToLend(copyId: String) = changing("readyToLend $copyId") { lendingBecomes(copyId) { it.copy(kept = false) } }
+
+    override suspend fun answerLoan(requestId: String, lend: Boolean) = changing("answerLoan $requestId $lend") {
+        val (copy, request) = asksFor(requestId)
+        if (lend && copy.loan != null) throw loanRefused("loan_out", "Someone has it now. Mark it as back first.")
+        if (!lend) notNow[requestId] = copy.copyId to request
+        lendingBecomes(copy.copyId) {
+            it.copy(waiting = it.waiting - request, kept = it.kept && !lend, loan = if (lend) Loan(requestId, request.person, it.remindDays?.let { days -> Days.addDays(loanDay, days) }, false, null) else it.loan)
+        }
+    }
+
+    private val loanDay get() = Days.dayKey("$itIs", "UTC")
+
+    override suspend fun undoNotNow(requestId: String) = changing("undoNotNow $requestId") {
+        val (copyId, request) = notNow.remove(requestId) ?: throw loanRefused("loan_no_request", "That request is no longer open.")
+        lendingBecomes(copyId) { it.copy(waiting = listOf(request) + it.waiting) }
+    }
+
+    override suspend fun askForBack(loanId: String, note: String?) = changing("askForBack $loanId '${note.orEmpty()}'") {
+        val copy = lending.find { it.loan?.id == loanId && it.loan?.askedBack == false } ?: throw loanRefused("loan_not_out", "You've already asked, or it's back.")
+        lendingBecomes(copy.copyId) { it.copy(kept = it.on, loan = it.loan?.copy(askedBack = true)) }
+    }
+
+    override suspend fun returnLoan(loanId: String) = changing("returnLoan $loanId") {
+        val yours = lending.find { it.loan?.id == loanId }
+        val held = borrowing.find { it.id == loanId && it.lent }
+        if (yours == null && held == null) throw loanRefused("loan_not_out", "That one is already back.")
+        if (yours != null) lendingBecomes(yours.copyId) { if (it.on) it.copy(loan = null) else null }
+        if (held != null) {
+            borrowing -= held
+            friendsCopyBecomes(held.copyId) { it.copy(state = if (held.askedBack) CopyState.Kept else CopyState.Home, withMe = false, dueOn = null, holder = null, percent = null) }
+        }
+    }
+
+    override suspend fun keepLonger(loanId: String) = changing("keepLonger $loanId") {
+        val loan = borrowing.find { it.id == loanId && Lending.moreTime(it, loanDay) } ?: throw loanRefused("loan_no_more_time", "You can ask for more time in the last week, unless its owner needs it back.")
+        val due = Days.addDays(maxOf(loan.dueOn.orEmpty(), loanDay), 14)
+        borrowing = borrowing.map { if (it.id == loanId) it.copy(dueOn = due) else it }
+        friendsCopyBecomes(loan.copyId) { it.copy(dueOn = due) }
+    }
+
+    override suspend fun askToBorrow(copyId: String, message: String?): String {
+        val id = "asked-$copyId"
+        changing("askToBorrow $copyId '${message.orEmpty()}'") {
+            val copy = friendsLend.find { it.copyId == copyId && it.owner.id in friendIds && it.owner.id !in blockedIds } ?: throw loanRefused("loan_not_lending", "That book isn't on the lending shelf any more.", "42501")
+            if (copy.myRequest != null || copy.withMe) throw loanRefused("loan_already_asked", "You've already asked for this one.")
+            if (copy.notNow) throw loanRefused("loan_not_now", "They said not right now. Try again in a couple of weeks.")
+            friendsCopyBecomes(copyId) { it.copy(myRequest = id, waiting = it.waiting + Waiter(you, true, "$itIs")) }
+            borrowing += Borrowing(id, false, copyId, copy.owner, copy.book)
+        }
+        return id
+    }
+
+    override suspend fun cancelLoan(requestId: String) = changing("cancelLoan $requestId") {
+        borrowing = borrowing.filter { it.id != requestId || it.lent }
+        friendsLend = friendsLend.map { copy -> if (copy.myRequest == requestId) copy.copy(myRequest = null, waiting = copy.waiting.filter { !it.me }) else copy }
+    }
 
     /** Those you're in or invited to, with everything that's true of them: what you don't get to see of it is left out when you ask. */
     var buddyReads = listOf<BuddyRead>()

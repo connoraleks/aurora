@@ -29,6 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import live.bookworms.app.clubs.ClubCover
+import live.bookworms.app.clubs.ClubTitle
+import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.CardAction
 import live.bookworms.app.design.CoverTap
@@ -109,6 +112,24 @@ private fun BesideCover(cover: @Composable () -> Unit, words: @Composable () -> 
             cover()
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { words() }
         }
+    }
+}
+
+/** The [book] a page is about, with what stands [over] its name and the [lines] under that. Yours of it is [mine]. */
+@Composable
+internal fun BookHeading(book: SpaceBook, mine: ShelfRow?, over: @Composable () -> Unit, lines: List<String>, open: (bookId: String) -> Unit) {
+    val words = @Composable { room: Modifier ->
+        Column(room) {
+            over()
+            ClubTitle(book, open, authors = {}) { for (line in lines) Hint(line) }
+        }
+    }
+    if (Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ClubCover(book, mine, 84.dp, open)
+        words(Modifier)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        ClubCover(book, mine, 84.dp, open)
+        words(Modifier.weight(1f))
     }
 }
 

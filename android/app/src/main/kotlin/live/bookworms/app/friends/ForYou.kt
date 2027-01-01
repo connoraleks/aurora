@@ -44,13 +44,17 @@ import live.bookworms.app.search.addingChoices
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.BuddyRead
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Lending
+import live.bookworms.rules.LoanWaiting
 import live.bookworms.rules.Person
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.WordFilter
+import live.bookworms.rules.Words
 
 /** One thing that waits for you, or [Unheard] when [what] friends sent couldn't be asked. */
 internal sealed class Waits(val key: String) {
     class Request(val person: Person) : Waits("f${person.id}")
+    class Loaned(val what: LoanWaiting) : Waits("l${what.id}")
     class Together(val read: BuddyRead) : Waits("b${read.id}")
     class Recommended(val note: FriendNote, val book: SpaceBook) : Waits("r${note.id}")
     class Reached(val note: FriendNote) : Waits("n${note.id}")
@@ -59,32 +63,34 @@ internal sealed class Waits(val key: String) {
 }
 
 /** All that waits for you, in its order, or null when nothing does. When the last try failed that's among it, if this is where it [says] so. */
-internal fun waiting(asked: List<Person>, sent: KnownNotes, reads: KnownBuddies, says: Boolean): List<Waits>? = buildList {
+internal fun waiting(asked: List<Person>, sent: KnownNotes, reads: KnownBuddies, loans: KnownLoans, today: String, says: Boolean): List<Waits>? = buildList {
     asked.mapTo(this) { Waits.Request(it) }
+    Lending.inbox(loans.lending.orEmpty(), loans.borrowing.orEmpty(), today).mapTo(this) { Waits.Loaned(it) }
     reads.reads?.mapTo(this) { Waits.Together(it) }
     sent.forYou?.run {
         recommended.mapNotNullTo(this@buildList) { note -> note.book?.let { Waits.Recommended(note, it) } }
         reached.mapTo(this@buildList) { Waits.Reached(it) }
         waiting.mapTo(this@buildList) { Waits.Ahead(it) }
     }
-    val unheard = if (sent.old == null) "your buddy reads".takeIf { reads.old != null } else if (reads.old == null) "your friends' notes" else "your friends' notes and buddy reads"
-    if (unheard != null && says) add(Waits.Unheard(unheard))
+    val unheard = listOfNotNull("friends' notes".takeIf { sent.old != null }, "buddy reads".takeIf { reads.old != null }, "loans".takeIf { loans.old != null })
+    if (unheard.isNotEmpty() && says) add(Waits.Unheard("your ${Words.listed(unheard)}"))
 }.ifEmpty { null }
 
 /** What can be done with what friends sent you: [want] the book or [dismiss] it, and what any book offers. */
-internal class SentMoves(val me: String, val covers: Boolean, val notes: NoteMoves, val books: CatalogMoves, val want: (FriendNote, FoundBook) -> Unit, val dismiss: (FriendNote) -> Unit, val reads: BuddyMoves, val again: () -> Unit)
+internal class SentMoves(val me: String, val covers: Boolean, val notes: NoteMoves, val books: CatalogMoves, val want: (FriendNote, FoundBook) -> Unit, val dismiss: (FriendNote) -> Unit, val reads: BuddyMoves, val loans: LoanMoves, val again: () -> Unit)
 
 @Composable
-internal fun rememberSentMoves(store: NotesStore, buddies: BuddyStore, now: Instant, adding: Adding, me: String, covers: Boolean, doors: PeopleDoors): SentMoves {
+internal fun rememberSentMoves(store: NotesStore, buddies: BuddyStore, loans: LendingStore, today: String, now: Instant, adding: Adding, me: String, covers: Boolean, doors: PeopleDoors): SentMoves {
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val notes = rememberNoteMoves(store, me, doors.person)
     problem?.let { Problem(it) { problem = null } }
     return SentMoves(
-        me, covers, notes, missingMoves(adding, doors.book) { problem = it }, { note, book -> notes.run { store.want(note, book, adding) } }, { note -> notes.run { store.dismiss(note.id) } }, rememberBuddyMoves(buddies, me, now, doors.buddyRead),
+        me, covers, notes, missingMoves(adding, doors.book) { problem = it }, { note, book -> notes.run { store.want(note, book, adding) } }, { note -> notes.run { store.dismiss(note.id) } }, rememberBuddyMoves(buddies, me, now, doors.buddyRead), rememberLoanMoves(loans, today),
         {
             notes.run {
                 coroutineScope {
                     launch { buddies.load(force = true) }
+                    launch { loans.load(force = true) }
                     store.load(force = true)
                 }
                 Outcome.Saved
@@ -118,6 +124,7 @@ internal fun ForYou(rows: List<Waits>, now: Instant, moves: PeopleMoves, sent: S
                     PersonPill("Accept", row.person, strong = true, moves::accept)
                     PersonPill("Decline", row.person, act = moves::end)
                 }
+                is Waits.Loaned -> LoanRow(row.what, sent.loans, sent.books)
                 is Waits.Together -> BuddyRow(row.read, sent.reads, named = true, labelled = true)
                 is Waits.Recommended -> RecommendedRow(row.note, row.book, sent)
                 is Waits.Reached -> NoteRow(row.note, sent.me, named = true, sent.covers, now, sent.notes, row.note.book?.let { { moves.doors.book(it.id) } })
@@ -131,15 +138,23 @@ internal fun ForYou(rows: List<Waits>, now: Instant, moves: PeopleMoves, sent: S
     }
 }
 
+private val SpaceBook.found get() = FoundBook(title, authors = authors, coverUrl = coverUrl, bookId = id)
+
+/** Leads to the book, and held it offers what your copy of it does, or how to get one. */
+@Composable
+internal fun WaitingCover(book: SpaceBook, books: CatalogMoves) {
+    val found = book.found
+    val cover = @Composable { hold: Hold? ->
+        CoverTap(book.title, { books.open(found) }, hold = hold) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(48.dp)) }
+    }
+    val yours = books.copy(found)
+    if (yours != null) Held(yours, content = cover) else addingChoices(found, books).let { ways -> HeldFor({ ways }, content = cover) }
+}
+
 /** A book a friend thinks you'd like: to your library with it, or away (RecommendationRowView on the iPhone). */
 @Composable
 private fun RecommendedRow(note: FriendNote, book: SpaceBook, moves: SentMoves) = Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    val found = FoundBook(book.title, authors = book.authors, coverUrl = book.coverUrl, bookId = book.id)
-    val cover = @Composable { hold: Hold? ->
-        CoverTap(book.title, { moves.books.open(found) }, hold = hold) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(48.dp)) }
-    }
-    val yours = moves.books.copy(found)
-    if (yours != null) Held(yours, content = cover) else addingChoices(found, moves.books).let { ways -> HeldFor({ ways }, content = cover) }
+    WaitingCover(book, moves.books)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(book.title, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
@@ -148,7 +163,7 @@ private fun RecommendedRow(note: FriendNote, book: SpaceBook, moves: SentMoves) 
         }
         FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val free = !moves.notes.busy
-            SmallPill("Want to read", { moves.want(note, found) }, says = "Want to read, ${book.title}", enabled = free, strong = true)
+            SmallPill("Want to read", { moves.want(note, book.found) }, says = "Want to read, ${book.title}", enabled = free, strong = true)
             SmallPill("Not for me", { moves.dismiss(note) }, says = "Not for me, ${book.title}", enabled = free)
             if (note.body != null) SmallPill("Report", { moves.notes.report(note) }, says = "Report, ${book.title}")
         }

@@ -56,7 +56,7 @@ private fun LibraryView.own(section: SectionView): ShelfCount? = if (shelf != nu
 
 /** Its books stand where you put them, so they can be moved among each other. */
 internal fun LibraryView.arranges(section: SectionView): Boolean = when {
-    narrowed || picked != null -> false
+    narrowed || picked != null || loan != null -> false
     shelf != null -> shelf.order == ShelfOrder.Mine
     else -> arrangement.normalized.order == InsideOrder.Mine && (Stacks.standOn(section.key) || own(section) != null)
 }

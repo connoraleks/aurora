@@ -126,5 +126,5 @@ fun LibraryPage(model: ClubLibraryModel, club: ClubModel, shelf: ShelfModel, me:
 /** A shelf with its name over it, or what goes there [when it's empty][empty]. */
 private fun LazyGridScope.section(key: String, title: String, books: List<LabeledBook>, room: ShelfRoom, open: (bookId: String) -> Unit, empty: @Composable () -> Unit) {
     line("$key name") { ShelfName(SectionView(key, title, if (books.isEmpty()) "" else Words.counted(books.size, "book"), emptyList())) }
-    if (books.isEmpty()) line("$key empty", empty) else labeledCovers(key, books, room, open)
+    if (books.isEmpty()) line("$key empty", empty) else labeledCovers(key, books, room) { open(it.book.id) }
 }

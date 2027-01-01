@@ -1,0 +1,4 @@
+{"from": "src/domain/lending.ts", "cases": [
+  {"in":[{"id":"b1","title":"The Paper Comet","authors":["Bea Strand"],"cover_url":null,"ebook":true,"audiobook":true,"mine":true},{"id":"b1","title":"The Paper Comet","authors":["Bea Strand"],"cover_url":null,"ebook":false,"audiobook":true},{"id":"b1","title":"The Paper Comet","authors":["Bea Strand"],"cover_url":null},{"title":"No id"},null,"x",7,[],{}],"out":[["b1","Ebook and audiobook"],["b1","Audiobook"],["b1","Ebook"]]},
+  {"in":{},"out":[]}
+]}

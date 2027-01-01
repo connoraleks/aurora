@@ -27,7 +27,7 @@ class BuddyRowTest : OnPeople() {
         service.withNotes().withBuddies()
     }
 
-    private fun show() = shows { SocialPage(SocialPart.Friends, {}, activity, store, doors, true, clubs, league, {}, between, buddies, adding, now = { time }) }
+    private fun show() = shows { SocialPage(SocialPart.Friends, {}, activity, store, doors, true, clubs, league, {}, between, buddies, loans, adding, now = { time }) }
     private fun SemanticsNodeInteraction.press() = performSemanticsAction(SemanticsActions.OnClick)
     private fun later(work: suspend () -> Unit) = page.runOnIdle { page.activity.lifecycleScope.launch { work() } }
     private fun refuses(vararg parts: String) { service.before = { asked -> if (parts.any(asked::startsWith)) throw BackendError(500, "XX000", "no") } }

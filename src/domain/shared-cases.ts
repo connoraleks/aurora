@@ -28,6 +28,7 @@ import { FRIEND_NOTES_CASES } from "./shared-cases-friend-notes";
 import { FRIENDS_CASES } from "./shared-cases-friends";
 import { GOALS_CASES } from "./shared-cases-goals";
 import { KEEPSAKE_CASES } from "./shared-cases-keepsakes";
+import { LENDING_CASES } from "./shared-cases-lending";
 import { LIBRARY_CASES } from "./shared-cases-library";
 import { LOOK_CASES } from "./shared-cases-looks";
 import { NEWS_CASES } from "./shared-cases-news";
@@ -326,6 +327,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...NEWS_CASES,
   ...FRIEND_NOTES_CASES,
   ...BUDDY_READS_CASES,
+  ...LENDING_CASES,
   ...FRIENDS_CASES,
   ...USAGE_CASES,
   ...NUMBERS_CASES,

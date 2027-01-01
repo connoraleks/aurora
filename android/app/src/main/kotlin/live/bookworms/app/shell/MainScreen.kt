@@ -144,6 +144,7 @@ import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.AuthorPhotos
+import live.bookworms.app.friends.BorrowPage
 import live.bookworms.app.friends.BuddyPage
 import live.bookworms.app.friends.BuddyStore
 import live.bookworms.app.friends.ChallengeSheet
@@ -152,6 +153,10 @@ import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.LeagueDoors
 import live.bookworms.app.friends.LeaguePage
 import live.bookworms.app.friends.LeagueStore
+import live.bookworms.app.friends.LendingDoors
+import live.bookworms.app.friends.LendingHere
+import live.bookworms.app.friends.LendingPage
+import live.bookworms.app.friends.LendingStore
 import live.bookworms.app.friends.NotesStore
 import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.friends.OwnPage
@@ -274,6 +279,7 @@ import live.bookworms.rules.FoundBook
 import live.bookworms.rules.IconSize
 import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.Panel
+import live.bookworms.rules.Person
 import live.bookworms.rules.ProgressUnit
 import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.StackRef
@@ -329,17 +335,6 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val activity = viewModel(account) { ActivityStore(backend, friends, copies, account.userId, actions.notes, instant) }
     val photos = viewModel(account) { AuthorPhotos(backend) }
     val covers = settings.now.collectAsStateWithLifecycle().value?.profile?.filterProfanity ?: true
-    val people = remember(places) { PeopleDoors(
-        // Your own page is a tab.
-        person = { if (it == you.me.value?.username) places.select(Tab.You) else places.open(PersonKey(it)) },
-        book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { copy, shown -> places.open(ReviewKey(copy, shown)) }, guestbook = { places.land(it, Panel.Guestbook) },
-        trophy = { of, key -> places.open(TrophiesKey(of?.takeIf { it.id != account.userId }?.let { NumbersReader(it.id, Words.firstName(it.displayName)) }, key)) },
-        buddyRead = { places.open(BuddyReadKey(it)) },
-    ) }
-    fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
-        book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
-        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) },
-    )
     val here = places.stack(places.tab).last()
     val username = you.me.collectAsStateWithLifecycle().value?.username
     LaunchedEffect(here, username) { if (username != null && here == PersonKey(username)) places.mine(username) }
@@ -347,7 +342,23 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val newer = viewModel(account) { UpdateModel(backend, phone) }
     val update by newer.ready.collectAsStateWithLifecycle()
     val get = { update?.let { if (!context.openLink(it.url)) actions.notes.show(NO_BROWSER) } ?: Unit }
-    val library = viewModel(account) { LibraryModel(backend, shelf, tags, mine.all, stacks.names, copies, account.userId) }
+    val loans = viewModel(account) { LendingStore(backend, friends, actions.notes, merge(shelf.savedChanges, shelf.savedPrivates), { shelf.refresh() }, instant) }
+    val library = viewModel(account) { LibraryModel(backend, shelf, tags, mine.all, stacks.names, copies, account.userId, loans = loans.mine) { now().toLocalDate().toString() } }
+    val people = remember(places, library) { PeopleDoors(
+        // Your own page is a tab.
+        person = { if (it == you.me.value?.username) places.select(Tab.You) else places.open(PersonKey(it)) },
+        book = { places.open(BookKey(it)) }, people = { places.open(PeopleKey(it)) }, review = { copy, shown -> places.open(ReviewKey(copy, shown)) }, guestbook = { places.land(it, Panel.Guestbook) },
+        trophy = { of, key -> places.open(TrophiesKey(of?.takeIf { it.id != account.userId }?.let { NumbersReader(it.id, Words.firstName(it.displayName)) }, key)) },
+        buddyRead = { places.open(BuddyReadKey(it)) },
+        lending = LendingDoors(shelf = { places.open(LendingKey) }, copy = { places.open(BorrowKey(it)) }, yours = {
+            library.openLending()
+            places.tagged()
+        }, library = places::tagged),
+    ) }
+    fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
+        book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
+        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) },
+    )
     // What was searched for and picked there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
     // Your tags, your own shelves and your stacks' names come with your books.
@@ -391,6 +402,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val league = viewModel(account) { LeagueStore(backend, friends, account.userId, actions.notes, now = instant) }
     val between = viewModel(account) { NotesStore(backend, friends, actions.notes, shelf.savedChanges, instant) }
     val buddies = viewModel(account) { BuddyStore(backend, friends, account.userId, actions.notes, shelf.savedChanges, instant) }
+    LaunchedEffect(shelf, loans) { shelf.loads.collect { if (it > 0) loans.load() } }
+    val seenBy = settings.now.collectAsStateWithLifecycle().value?.let { WhoSees.of(it.settings.shelfVisibility) }
+    val onlyMe = seenBy == WhoSees.OnlyMe
+    val lending = remember(loans, onlyMe, now) { LendingHere(loans, onlyMe) { now().toLocalDate().toString() } }
     val clubs = viewModel(account) { ClubStore(backend, copies, account.userId, actions.notes, counts) }
     /** One for each club, so what's changed on one of its pages is on the others. */
     @Composable
@@ -507,7 +522,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val lit = rememberCurrentReads(shelf.books.collectAsStateWithLifecycle().value)
     Box(Modifier.page(lit.takeIf { places.tab == Tab.Home || places.tab == Tab.Library })) {
         CompositionLocalProvider(LocalPageRoom provides room, LocalShelfLook provides look, LocalSettingsDoor provides { places.open(SettingsKey) }) {
-            BookMenus(shelf, mine, stacks, adding, actions, timer, backend::chapters, { sharing = it }, account) { Pages(account, places, first = { tab ->
+            BookMenus(shelf, mine, stacks, adding, actions, timer, backend::chapters, { sharing = it }, lending, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
                         shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, league, { places.open(LeagueKey(lastWeek = true)) }, instant), ClubsHere(clubs, shelf, clubDoors), race, almost, { places.open(TrophiesKey(opensOn = it)) }, places.toTop, now,
@@ -521,10 +536,10 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             fill = { id, say, close -> FillShelf(id, shelf, mine, adding, filler, say, close) },
                             discover = { list, head -> DiscoverPage(discover, suggested, null, list, head, vote) { places.open(PickVoteKey) } },
                             stack = { ref, among -> places.open(stackOf(ref, among)) },
-                            drops = drops, palettes = palettes, isSeenBy = settings.now.collectAsStateWithLifecycle().value?.let { WhoSees.of(it.settings.shelfVisibility) },
+                            drops = drops, palettes = palettes, isSeenBy = seenBy,
                         ) { places.open(BookKey(it)) }
                     }
-                    Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, ClubsHere(clubs, shelf, clubDoors), league, { places.open(LeagueKey()) }, between, buddies, adding, places.toTop, instant, places.cheering, places::cheered)
+                    Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, ClubsHere(clubs, shelf, clubDoors), league, { places.open(LeagueKey()) }, between, buddies, loans, adding, places.toTop, instant, places.cheering, places::cheered)
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
                         SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(BookSeriesKey(it.name, it.author)) }, comic = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
@@ -563,7 +578,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                 }
             }) { opened ->
                 when (opened) {
-                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId, notes = actions.notes) }, actions, adding, timer, tags, goals, studio, BookCrowd(activity, friends, people, covers, clubs, clubDoors, you.me, between, buddies, { sharing = it }, instant), places::open, openTag = {
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId, notes = actions.notes) }, actions, adding, timer, tags, goals, studio, BookCrowd(activity, friends, people, covers, clubs, clubDoors, you.me, between, buddies, lending, { sharing = it }, instant), places::open, openTag = {
                         library.openTag(it)
                         places.tagged()
                     }, back = { places.back() }, leave = { places.leave(opened.bookId) }) { like ->
@@ -615,6 +630,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is LibraryKey -> LibraryPage(libraryOf(opened.clubId), clubOf(opened.clubId), shelf, account.userId, clubDoors, instant) { places.back() }
                     is VoteKey -> VotePage(voteOf(opened.clubId), clubOf(opened.clubId), showingOf(opened.clubId), readsOf(opened.clubId), shelf, studio, account.userId, clubDoors, remember(account) { Pickers(shelf, voteFinder, adding, backend) }, instant) { places.back() }
                     is BuddyReadKey -> BuddyPage(opened.id, buddies, between, friends, shelf, adding, account.userId, covers, people, { sharing = it }, backend::scheduleSource, instant) { places.back() }
+                    LendingKey -> LendingPage(loans, shelf, people, { now().toLocalDate().toString() }, { sharing = it }) { places.back() }
+                    is BorrowKey -> BorrowPage(opened.copyId, loans, shelf, you.me.collectAsStateWithLifecycle().value?.let { Person(account.userId, it.username, it.displayName, it.avatarUrl) }, people, { now().toLocalDate().toString() }) { places.back() }
                     is ClubGoalKey -> ClubGoalPage(goalOf(opened.clubId, opened.year), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is LeagueKey -> LeaguePage(league, viewModel { YourQuestsModel(backend, clubs) }, friends, account.userId, LeagueDoors(people.person, people.book, clubDoors.club, challenge = { challenging = "" }), opened.lastWeek, instant) { places.back() }
                     ClubGoalsKey -> ClubGoalsPage(viewModel { ClubGoalsModel(backend, clubs) }, { places.open(GoalsKey) }, clubDoors, instant, { places.back() }) { id, back -> ClubGoalPage(goalOf(id), clubOf(id), account.userId, clubDoors, back) }

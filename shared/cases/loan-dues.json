@@ -1,0 +1,13 @@
+{"from": "src/domain/lending.ts", "cases": [
+  {"in":{"day":null,"today":"2026-12-26"},"out":"No return date"},
+  {"in":{"day":"2026-12-20","today":"2026-12-26"},"out":"Was due Dec 20"},
+  {"in":{"day":"2026-12-25","today":"2026-12-26"},"out":"Was due Dec 25"},
+  {"in":{"day":"2026-12-26","today":"2026-12-26"},"out":"Due back Dec 26"},
+  {"in":{"day":"2026-12-29","today":"2026-12-26"},"out":"Due back Dec 29"},
+  {"in":{"day":"2026-12-30","today":"2026-12-26"},"out":"Due back Dec 30"},
+  {"in":{"day":"2027-01-02","today":"2026-12-26"},"out":"Due back Jan 2"},
+  {"in":{"day":"2027-01-03","today":"2026-12-26"},"out":"Due back Jan 3"},
+  {"in":{"day":"2027-06-23","today":"2026-12-26"},"out":"Due back Jun 23"},
+  {"in":{"day":"2027-06-24","today":"2026-12-26"},"out":"Due back Jun 24, 2027"},
+  {"in":{"day":"2028-01-01","today":"2026-12-26"},"out":"Due back Jan 1, 2028"}
+]}

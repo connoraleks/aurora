@@ -276,6 +276,16 @@ data class LeagueKey(val lastWeek: Boolean = false) : OpenedPage
 @SerialName("buddy read")
 data class BuddyReadKey(val id: String) : OpenedPage
 
+/** What your friends would lend you. */
+@Serializable
+@SerialName("lending")
+data object LendingKey : OpenedPage
+
+/** One friend's copy: who has it, who waits, and asking for it. */
+@Serializable
+@SerialName("borrow")
+data class BorrowKey(val copyId: String) : OpenedPage
+
 /** The lists its members bring. */
 @Serializable
 @SerialName("club wishlists")
@@ -337,6 +347,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is ClubGoalKey, ClubGoalsKey -> Screen.ClubGoal
         is LeagueKey -> Screen.League
         is BuddyReadKey -> Screen.BuddyRead
+        LendingKey, is BorrowKey -> Screen.LendingShelf
         is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey, is ClubReportsKey, is MeetingKey -> null
     }
     else -> null
@@ -540,7 +551,7 @@ class Places {
         discovering = true
     }
 
-    /** To the Library, at your own books, which the tag you tapped narrows. */
+    /** To the Library, at your own books: all of them, or those a tag or another way there picked out. */
     fun tagged() {
         discover()
         discovering = false

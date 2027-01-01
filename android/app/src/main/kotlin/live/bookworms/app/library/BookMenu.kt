@@ -34,6 +34,9 @@ import live.bookworms.app.design.NO_SHARING
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
 import live.bookworms.app.design.shareWords
+import live.bookworms.app.friends.KnownLoans
+import live.bookworms.app.friends.LendSheet
+import live.bookworms.app.friends.LendingHere
 import live.bookworms.app.friends.SharedBook
 import live.bookworms.app.friends.shared
 import live.bookworms.app.log.LogSheet
@@ -42,6 +45,7 @@ import live.bookworms.app.search.yours
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Lending
 import live.bookworms.rules.WebLinks
 
 /** What a book of yours offers wherever it stands: when it's held, and behind its ⋯. Null where there's nobody to do it. */
@@ -56,7 +60,7 @@ class Theirs(val own: (bookId: String) -> ShelfRow?)
 private fun Theirs?.menuOf(row: ShelfRow?) = if (this == null || row == null) row else own(row.bookId)
 
 /** What a menu asks before anything is changed. */
-private enum class Asks { Log, FinishDate, Cover, NewShelf, Remove, RenameStack, Unstack }
+private enum class Asks { Log, FinishDate, Cover, NewShelf, Lend, Remove, RenameStack, Unstack }
 
 /** [id] is the copy's, or the stack's. */
 private data class Asking(val what: Asks, val id: String, /** To start from. */ val day: String? = null) : Serializable
@@ -64,7 +68,7 @@ private data class Asking(val what: Asks, val id: String, /** To start from. */ 
 /** The choices for a book of yours (BookMenuItems on the iPhone). */
 class BookMenu internal constructor(
     private val log: (ShelfRow) -> Unit, private val finishToday: (ShelfRow) -> Unit, private val finishEarlier: (ShelfRow, day: String?) -> Unit,
-    private val move: (ShelfRow, status: String) -> Unit, private val cover: (ShelfRow) -> Unit, private val recommend: (ShelfRow) -> Unit,
+    private val move: (ShelfRow, status: String) -> Unit, private val cover: (ShelfRow) -> Unit, private val recommend: (ShelfRow) -> Unit, private val lend: (ShelfRow) -> Choice?,
     /** The same for one that isn't in your library. */ internal val recommendFound: (FoundBook) -> Unit, private val share: (ShelfRow) -> Unit, private val takeOut: (ShelfRow) -> Unit,
     internal val shelves: ShelfMoves, private val stacks: StackMoves, /** Does it, and says when it didn't save. */ internal val does: (suspend () -> Outcome) -> Unit,
 ) {
@@ -86,6 +90,7 @@ class BookMenu internal constructor(
         leaveStack(row)?.let(::add)
         add(Choice("Choose cover art", R.drawable.picture, apart = true) { cover(row) })
         add(recommending { recommend(row) })
+        lend(row)?.let(::add)
         add(Choice("Share", R.drawable.share) { share(row) })
         add(Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { takeOut(row) })
     }
@@ -110,6 +115,13 @@ class BookMenu internal constructor(
 /** Sends a book to friends, whether it's yours or not. */
 internal fun recommending(apart: Boolean = false, go: () -> Unit) = Choice("Recommend to a friend", R.drawable.send, apart = apart, pick = go)
 
+/** One tap lends it. Once it's on the shelf or out it says so, and [opens] how it's lent, as it does when nobody could say. */
+private fun lending(row: ShelfRow, known: KnownLoans, opens: () -> Unit, lend: () -> Unit): Choice? {
+    val now = Lending.menu(row.id, row.bookId, row.status, row.format, known.lending.orEmpty(), known.borrowing.orEmpty()) ?: return null
+    val sure = now.on || known.lending != null && known.borrowing != null
+    return Choice("Lend this copy", R.drawable.swap, note = now.value.takeIf { now.on }, pick = if (sure && !now.on) lend else opens)
+}
+
 /** What can be done with your stacks from a menu. */
 internal class StackMoves(private val names: State<Map<String, String>?>, private val takeOut: (ShelfRow) -> Unit, private val rename: (stackId: String) -> Unit, private val takeApart: (stackId: String) -> Unit) {
     /** For a book in one. */
@@ -124,10 +136,10 @@ internal class StackMoves(private val names: State<Map<String, String>?>, privat
 /**
  * Gives every book and every stack of yours in [content] its menu, and shows what that asks over all of it, so a
  * sheet stays when its book moves to another shelf or the page goes away. [owner] keeps what a sheet
- * knows when the phone turns. [recommend] opens what sends a book to friends.
+ * knows when the phone turns. [recommend] opens what sends a book to friends, and [lending] is what lends it to one.
  */
 @Composable
-fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, adding: Adding, actions: BookActions, timer: TimerModel, chapters: suspend (bookId: String) -> ChapterLists, recommend: (SharedBook) -> Unit, owner: ViewModelStoreOwner, content: @Composable () -> Unit) {
+fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, adding: Adding, actions: BookActions, timer: TimerModel, chapters: suspend (bookId: String) -> ChapterLists, recommend: (SharedBook) -> Unit, lending: LendingHere, owner: ViewModelStoreOwner, content: @Composable () -> Unit) {
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -135,7 +147,9 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, adding: Ad
     val shelves = mine.all.collectAsStateWithLifecycle()
     val names = stacks.names.collectAsStateWithLifecycle()
     val recommends by rememberUpdatedState(recommend)
-    val menu = remember(actions, scope, context, shelves, names) {
+    val loans = lending.store.mine.collectAsStateWithLifecycle()
+    val hidden by rememberUpdatedState(lending.hidden)
+    val menu = remember(actions, scope, context, shelves, names, lending.store, loans) {
         fun run(change: suspend () -> Outcome) {
             scope.launch { (change() as? Outcome.Failed)?.let { problem = it.words } }
         }
@@ -146,6 +160,15 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, adding: Ad
             move = { row, status -> run { actions.setStatus(row, status) } },
             cover = { asking = Asking(Asks.Cover, it.id) },
             recommend = { recommends(it.shared()) },
+            lend = { row ->
+                lending(row, loans.value, { asking = Asking(Asks.Lend, row.id) }) {
+                    run {
+                        lending.store.lend(row.id, true, Lending.REMIND_FIRST, null).also {
+                            if (it == Outcome.Saved) actions.notes.show(if (hidden) Lending.LENT_HIDDEN else Lending.LENT_NOW) { run { lending.store.lend(row.id, false, null, null) } }
+                        }
+                    }
+                }
+            },
             recommendFound = { book -> scope.launch { adding.idTo("recommend", book) { problem = it }?.let { recommends(SharedBook(it, book.title)) } } },
             share = { if (!context.shareWords(WebLinks.book(it.bookId))) problem = NO_SHARING },
             takeOut = { asking = Asking(Asks.Remove, it.id) },
@@ -194,6 +217,7 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, adding: Ad
             Asks.NewShelf -> CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                 ShelfNameSheet(null, shelves.value.orEmpty().map { it.name }, mine.notes, close) { name, _ -> mine.make(name, with = listOf(id), tell = true) }
             }
+            Asks.Lend -> CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { LendSheet(row, lending, shelf.private.collectAsStateWithLifecycle().value?.contains(id) == true, close) }
             Asks.Remove -> Question(
                 "Remove “${row.book.title}” from your library?", "Remove",
                 {

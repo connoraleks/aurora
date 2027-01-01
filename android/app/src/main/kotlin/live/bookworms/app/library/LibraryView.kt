@@ -3,13 +3,16 @@ package live.bookworms.app.library
 import androidx.compose.ui.state.ToggleableState
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.friends.KnownLoans
 import live.bookworms.rules.Arrangement
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.BookTags
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.Keepsake
+import live.bookworms.rules.Lending
 import live.bookworms.rules.LibraryArrangement
+import live.bookworms.rules.LoanKind
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.OnShelf
 import live.bookworms.rules.OrderOffer
@@ -19,6 +22,7 @@ import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.Series
 import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.ShelfBook
+import live.bookworms.rules.ShelfLabel
 import live.bookworms.rules.ShelfOrder
 import live.bookworms.rules.ShelfSection
 import live.bookworms.rules.SpineLayout
@@ -33,7 +37,7 @@ import live.bookworms.rules.Words
 enum class Layout(val key: String, val label: String) { Covers("covers", "Covers"), Spines("spines", "Spines"), List("list", "List") }
 
 /** A book on its shelf. [place] is its number in its series there, "#2.5", and [year] when it was read, in a stack that reaches over several. */
-data class Standing(val row: ShelfRow, val place: String? = null, val year: String? = null)
+data class Standing(val row: ShelfRow, val place: String? = null, val year: String? = null, /** For a copy that's lent or borrowed: who has it, in place of your stars or your place in it. */ val loan: ShelfLabel? = null)
 
 /** Books stacked under one name, on a shelf. [rows] are in the stack's order. */
 data class StackView(val ref: StackRef, val name: String, val rows: List<ShelfRow>, /** "2024–26", when they were read over more than one year. */ val years: String?) {
@@ -96,6 +100,9 @@ data class ShelfCount(val id: String, val name: String, val books: Int)
 /** The shelf of your own that's open. */
 data class OpenShelf(val id: String, val name: String, val description: String?, val order: ShelfOrder, val audience: ShelfAudience)
 
+/** The shelf of what you lend, or of what you have from friends, to open, and how many are on it. */
+data class LoanCount(val kind: LoanKind, val books: Int)
+
 /** What the Library shows: your books on their shelves, what narrows them, and what you picked. */
 data class LibraryView(
     val sections: List<SectionView>,
@@ -125,9 +132,19 @@ data class LibraryView(
     val shelves: List<ShelfCount> = emptyList(),
     /** Then it's all that shows, and [total] counts its books. */
     val shelf: OpenShelf? = null,
+    /** The two that fill themselves, while there's something on them. */
+    val loans: List<LoanCount> = emptyList(),
+    /** The open one of those. Then no [shelf] of your own is. */
+    val loan: LoanKind? = null,
     /** While the layout is [Layout.Spines]. */
     val bindery: Bindery? = null,
 ) {
+    /** Your whole library, and not one shelf of it. */
+    val whole: Boolean get() = shelf == null && loan == null
+
+    /** The open shelf's name. */
+    val openName: String? get() = shelf?.name ?: loan?.label
+
     /** Only some of your books show. */
     val narrowed: Boolean get() = query.isNotEmpty() || status != null || kind != null || tag != null
     val allPicked: Boolean get() = picked?.size == shown
@@ -164,6 +181,9 @@ internal data class Asked(
     val shelves: List<MyShelf>? = null,
     /** The open one. */
     val shelf: String? = null,
+    val loans: KnownLoans = KnownLoans(),
+    /** Of these one is open. */
+    val loan: LoanKind? = null,
     val shelfOrder: ShelfOrder = ShelfOrder.Mine,
     /** Your stacks' names, by their ids. */
     val stacks: Map<String, String> = emptyMap(),
@@ -184,7 +204,7 @@ internal class Layouter {
 
     private var library: Library? = null
 
-    fun view(asked: Asked, rows: List<ShelfRow>): LibraryView {
+    fun view(asked: Asked, rows: List<ShelfRow>, today: String = ""): LibraryView {
         val library = library?.takeIf { it.rows === rows } ?: Library(rows).also { library = it }
         val query = asked.query.trim().takeIf { Bookcase.searchKey(it).isNotEmpty() }.orEmpty()
         // Until your tags are known, none can say which books to leave out.
@@ -194,25 +214,30 @@ internal class Layouter {
 
         val tagged = tag?.let { asked.tags?.books(it) }
         val open = asked.shelf?.let { id -> asked.shelves?.find { it.id == id } }
-        val from = open?.books?.mapNotNull(library.bookById::get) ?: library.books
+        val loans = Lending.ownShelves(asked.loans.lending.orEmpty(), asked.loans.borrowing.orEmpty(), rows.map { it.id to it.bookId }, today)
+        val loan = loans.find { it.kind == asked.loan }
+        val whole = open == null && loan == null
+        val from = (open?.books ?: loan?.groups?.flatMap { it.labels.keys })?.mapNotNull(library.bookById::get) ?: library.books
         val shown = Bookcase.matches(from, query, asked.status, asked.kind).filter { Bookcase.knows(it.status) && (tagged == null || it.id in tagged) }
-        val missing = if (narrowed || open != null) emptyMap() else asked.inSeries.mapValues { (_, books) -> books.filter { it.id !in library.bookIds } }
-        val folds = !searching && open == null && asked.picked == null
+        val missing = if (narrowed || !whole) emptyMap() else asked.inSeries.mapValues { (_, books) -> books.filter { it.id !in library.bookIds } }
+        val folds = !searching && whole && asked.picked == null
         val thing = if (asked.kind == BookKind.Comics) "comic" else "book"
         val ids = asked.picked?.let { shown.mapTo(HashSet()) { book -> book.id } }
         val sections = when {
+            loan != null -> shown.mapTo(HashSet()) { it.id }.let { left -> loan.groups.map { group -> ShelfSection("loans ${group.title}", group.title, group.labels.keys.filter { it in left }) }.filter { it.ids.isNotEmpty() } }
             open == null -> Arrangement.sections(shown, asked.arrangement, missing, asked.shelves.orEmpty().map { OwnShelf(it.id, it.name, it.books) }).let(ProfileBookcase(pinned = asked.pinned)::pinnedFirst).eachItsOwnKey()
             shown.isEmpty() -> emptyList()
             else -> listOf(ShelfSection("shelf-${open.id}", open.name, OwnShelves.sorted(shown, asked.shelfOrder).map { it.id }))
         }
         // Your own stacks stand in your whole library alone, and a series' also among its comics or its books.
-        val names = if (narrowed || open != null) emptyMap() else asked.stacks
-        val bySeries = asked.arrangement.stackSeries && !searching && open == null
+        val names = if (narrowed || !whole) emptyMap() else asked.stacks
+        val bySeries = asked.arrangement.stackSeries && !searching && whole
         val stacked = if (names.isEmpty() && !bySeries) null else Stacks.layout(sections, library.books, names, bySeries)
+        val labels = loan?.groups.orEmpty().flatMap { it.labels.entries }.associate { it.key to it.value }
         val bindery = if (asked.layout == Layout.Spines) library.bindery else null
         return LibraryView(
             sections = sections.mapIndexed { i, it ->
-                val section = section(it, library, thing, folded = folds && it.key in asked.folded)
+                val section = section(it, library, thing, folded = folds && it.key in asked.folded, labels)
                 stacked?.get(i)?.let { there -> section.stacked(there, library, asked.kind) { key -> sections.find { it.key == key }?.title } } ?: section
             }.map { bindery?.bind(it) ?: it },
             query = query,
@@ -224,14 +249,16 @@ internal class Layouter {
             arrangement = asked.arrangement,
             layout = asked.layout,
             folds = folds,
-            total = if (open == null) rows.size else from.size,
+            total = from.size,
             shown = shown.size,
             books = rows.size,
             picked = asked.picked?.filterTo(LinkedHashSet()) { it in ids!! },
-            findingGenres = if (asked.findingGenres && !narrowed && open == null && asked.arrangement.by == GroupBy.Genre) rows.count { it.book.needsGenre }.takeIf { it > 0 } else null,
-            offer = asked.arrangement.offer()?.takeIf { it.places && !narrowed && open == null && rows.size > 1 },
+            findingGenres = if (asked.findingGenres && !narrowed && whole && asked.arrangement.by == GroupBy.Genre) rows.count { it.book.needsGenre }.takeIf { it > 0 } else null,
+            offer = asked.arrangement.offer()?.takeIf { it.places && !narrowed && whole && rows.size > 1 },
             shelves = asked.shelves.orEmpty().map { shelf -> ShelfCount(shelf.id, shelf.name, shelf.books.count { it in library.byId }) },
             shelf = open?.run { OpenShelf(id, name, description, asked.shelfOrder, ShelfAudience.of(audience)) },
+            loans = loans.map { LoanCount(it.kind, it.count) },
+            loan = loan?.kind,
             bindery = bindery,
         )
     }
@@ -259,11 +286,11 @@ internal class Layouter {
         )
     }
 
-    private fun section(section: ShelfSection, library: Library, thing: String, folded: Boolean) = SectionView(
+    private fun section(section: ShelfSection, library: Library, thing: String, folded: Boolean, loans: Map<String, ShelfLabel>) = SectionView(
         section.key,
         section.title,
         section.count ?: Words.counted(section.ids.size, thing),
-        section.ids.map { Standing(library.byId.getValue(it), if (section.series != null) library.places[it] else null) },
+        section.ids.map { Standing(library.byId.getValue(it), if (section.series != null) library.places[it] else null, loan = loans[it]) },
         section.series?.summary,
         section.series?.missing.orEmpty(),
         folded,

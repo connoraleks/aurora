@@ -1,0 +1,6 @@
+{"from": "src/domain/lending.ts", "cases": [
+  {"in":{"message":"loan_out","hint":"Someone has it now. Mark it as back first."},"out":"Someone has it now. Mark it as back first."},
+  {"in":{"message":"loan_not_yours","hint":null},"out":"That didn't go through. Try again."},
+  {"in":{"message":"duplicate key","hint":"secret"},"out":"That didn't go through. Try again."},
+  {"in":{"message":"loan_out","hint":""},"out":"That didn't go through. Try again."}
+]}

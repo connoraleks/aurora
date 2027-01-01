@@ -1,0 +1,5 @@
+{"from": "src/domain/lending.ts", "cases": [
+  {"in":14,"out":"2 weeks each"},
+  {"in":28,"out":"4 weeks each"},
+  {"in":null,"out":"No return date"}
+]}

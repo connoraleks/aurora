@@ -2,6 +2,7 @@ package live.bookworms.app.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.LocalDate
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,11 +21,13 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.friends.KnownLoans
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.GroupBy
 import live.bookworms.rules.InsideOrder
 import live.bookworms.rules.LibraryArrangement
+import live.bookworms.rules.LoanKind
 import live.bookworms.rules.ShelfOrder
 
 /**
@@ -45,6 +48,9 @@ class LibraryModel(
     private val copies: SavedCopies,
     private val userId: String,
     private val aside: CoroutineContext = Dispatchers.Default,
+    /** What you lend and borrow fills two shelves of its own. */
+    private val loans: StateFlow<KnownLoans> = MutableStateFlow(KnownLoans()),
+    private val today: () -> String = { LocalDate.now().toString() },
 ) : ViewModel() {
     /** How you left it. */
     @Serializable
@@ -52,7 +58,7 @@ class LibraryModel(
 
     /** What's open. */
     @Serializable
-    private data class Left(val words: String? = null, val status: String? = null, val kind: String? = null, val tag: String? = null, val picked: Set<String>? = null, val shelf: String? = null)
+    private data class Left(val words: String? = null, val status: String? = null, val kind: String? = null, val tag: String? = null, val picked: Set<String>? = null, val shelf: String? = null, val loan: LoanKind? = null)
 
     private val typed = MutableStateFlow<String?>(null)
 
@@ -91,22 +97,25 @@ class LibraryModel(
                     asked.update { it.copy(shelves = shelves, shelf = it.shelf?.takeIf { id -> shelves == null || shelves.any { shelf -> shelf.id == id } }) }
                 }
             }
+            launch { loans.collect { known -> asked.update { it.copy(loans = known) } } }
             val layouter = Layouter()
             asked.collect { all ->
-                val view = all.rows?.let { rows -> withContext(aside) { layouter.view(all, rows) } }
+                val view = all.rows?.let { rows -> withContext(aside) { layouter.view(all, rows, today()) } }
                 now.value = view
                 // No book has that tag anymore, and it doesn't come back with the next one that does.
                 if (view != null && all.tags != null && all.tag != null && view.tag == null) tag(null)
+                // Its last book left it, so the shelf is gone. Until it's known what's on it, it may come.
+                if (view != null && all.loan != null && view.loan == null && all.loans.knows(all.loan)) asked.update { if (it.loan == all.loan) it.copy(loan = null) else it }
             }
         }
     }
 
-    fun left(): String = asked.value.run { Json.encodeToString(Left(typed.value, status, kind?.key, tag, picked, shelf)) }
+    fun left(): String = asked.value.run { Json.encodeToString(Left(typed.value, status, kind?.key, tag, picked, shelf, loan)) }
 
     fun back(left: String) {
         val was = Json.decodeFromString<Left>(left)
         type(was.words)
-        asked.update { it.copy(status = was.status, kind = BookKind.entries.find { kind -> kind.key == was.kind }, tag = was.tag, picked = was.picked, shelf = was.shelf) }
+        asked.update { it.copy(status = was.status, kind = BookKind.entries.find { kind -> kind.key == was.kind }, tag = was.tag, picked = was.picked, shelf = was.shelf, loan = was.loan) }
     }
 
     // Searching and narrowing
@@ -133,10 +142,13 @@ class LibraryModel(
     }
 
     /** One of your own shelves alone, or your whole library again. */
-    fun openShelf(id: String?) = asked.update { it.copy(shelf = id) }
+    fun openShelf(id: String?) = asked.update { it.copy(shelf = id, loan = null) }
+
+    /** One of the two that fill themselves. */
+    fun openLoans(kind: LoanKind) = asked.update { it.copy(shelf = null, loan = kind) }
 
     /** The one that was open before, unless you went on to another. */
-    fun reopenShelf(id: String) = asked.update { if (it.shelf == null) it.copy(shelf = id) else it }
+    fun reopenShelf(id: String) = asked.update { if (it.shelf == null && it.loan == null) it.copy(shelf = id) else it }
 
     /** Every book of yours with this tag, and nothing else in the way. */
     fun openTag(tag: String) {
@@ -144,6 +156,13 @@ class LibraryModel(
         openShelf(null)
         clear()
         tag(tag)
+    }
+
+    /** Every book you lend, and nothing else in the way. */
+    fun openLending() {
+        done()
+        clear()
+        openLoans(LoanKind.Lending)
     }
 
     // How it's laid out

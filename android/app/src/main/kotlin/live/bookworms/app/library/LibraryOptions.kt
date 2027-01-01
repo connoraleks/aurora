@@ -90,9 +90,11 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, looks: ShelfL
                 ActionRow(R.drawable.shelves, "Bookcase look", if (boards && style != ShelfStyle.None) "Shelf edge, back and keepsakes" else "Shelf style and keepsakes", onClick = bookcase)
                 RowDivider()
                 val shelf = now.shelf
-                if (shelf == null) Group("Group by", beside) { for (by in GroupBy.entries) PickChip(by.label, by == now.arrangement.by, { model.group(by) }) }
+                if (now.whole) Group("Group by", beside) { for (by in GroupBy.entries) PickChip(by.label, by == now.arrangement.by, { model.group(by) }) }
                 val orders = now.arrangement.by.orders
-                if (shelf != null) {
+                if (now.loan != null) {
+                    // It has one order: who has them first, then what's home.
+                } else if (shelf != null) {
                     Group("Sort by", beside) { for (order in ShelfOrder.entries) PickChip(order.label, order == shelf.order, { model.sortShelf(order) }) }
                 } else if (orders.isEmpty()) {
                     Named("Sort by", beside) { Hint("Each series is in reading order.", Modifier.heightIn(min = 48.dp).wrapContentHeight()) }
@@ -100,8 +102,8 @@ internal fun LibraryOptions(now: LibraryView, model: LibraryModel, looks: ShelfL
                     Group("Sort by", beside) { for (order in orders) PickChip(order.label, order == now.arrangement.order, { model.sort(order) }) }
                 }
                 if (now.sections.any { now.arranges(it) && it.on.size > 1 }) Hint("Hold a book and drag it to its place, or pick “Move in My order…” in its menu.")
-                if (shelf == null || now.picked == null) RowDivider()
-                if (shelf == null) SwitchRow("Stack series", "Each series shows as one stack", now.arrangement.stackSeries, model::stackSeries)
+                if (now.loan == null && (shelf == null || now.picked == null)) RowDivider()
+                if (now.whole) SwitchRow("Stack series", "Each series shows as one stack", now.arrangement.stackSeries, model::stackSeries)
                 if (now.picked == null) {
                     ActionRow(R.drawable.select, "Select books", "Move, shelve or stack several at once") {
                         close()

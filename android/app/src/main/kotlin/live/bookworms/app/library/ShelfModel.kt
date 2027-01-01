@@ -142,6 +142,11 @@ class ShelfModel(
     /** Each time the database has other books of yours than before. */
     val savedChanges: Flow<Unit> = said.filterNotNull().drop(1).map {}
 
+    private val saidPrivate = MutableStateFlow<Set<String>?>(null)
+
+    /** Each time it has others of yours private. */
+    val savedPrivates: Flow<Unit> = saidPrivate.filterNotNull().drop(1).map {}
+
     fun byBook(bookId: String): ShelfRow? = mine.value?.find { it.bookId == bookId }
 
     /** Unless [force]d it joins a load that's under way, and leaves books from the last minute alone. */
@@ -277,6 +282,7 @@ class ShelfModel(
 
     private fun nowPrivate(known: Set<String>?) {
         privates = known
+        saidPrivate.value = known
         drawPrivate()
         writingPrivate?.cancel()
         writingPrivate = viewModelScope.launch { if (known == null) copies.remove(userId, PRIVATE) else copies.write(userId, PRIVATE, ids, known) }

@@ -40,6 +40,7 @@ import live.bookworms.app.design.Question
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.floating
+import live.bookworms.rules.LoanKind
 import live.bookworms.rules.WhoSees
 import live.bookworms.rules.Words
 
@@ -51,7 +52,7 @@ internal enum class ShelfTask { New, Order, Audience, Rename, Delete }
  * shelves, and to making, ordering, showing, renaming and deleting them (ShelfNameMenu on the iPhone).
  */
 @Composable
-internal fun ShelfMenu(now: LibraryView, show: (shelfId: String?) -> Unit, start: (ShelfTask) -> Unit, modifier: Modifier = Modifier) {
+internal fun ShelfMenu(now: LibraryView, show: (shelfId: String?) -> Unit, lent: (LoanKind) -> Unit, start: (ShelfTask) -> Unit, modifier: Modifier = Modifier) {
     val ways = listOfNotNull(
         Choice("New shelf", R.drawable.plus, apart = true) { start(ShelfTask.New) },
         if (now.shelves.size > 1) Choice("Reorder shelves", R.drawable.sort) { start(ShelfTask.Order) } else null,
@@ -59,16 +60,17 @@ internal fun ShelfMenu(now: LibraryView, show: (shelfId: String?) -> Unit, start
         if (now.shelf != null) Choice("Rename this shelf", R.drawable.edit) { start(ShelfTask.Rename) } else null,
         if (now.shelf != null) Choice("Delete this shelf", R.drawable.remove, danger = true) { start(ShelfTask.Delete) } else null,
     )
-    ShelfPill(now.shelf?.name ?: "All books", now.total, now.shelfChoices("All books", show) + ways, modifier, enabled = now.picked == null)
+    val loans = now.loans.mapIndexed { i, one -> Choice("${one.kind.label} (${Words.formatCount(one.books)})", picked = one.kind == now.loan, apart = i == 0, under = "With friends".takeIf { i == 0 }) { lent(one.kind) } }
+    ShelfPill(now.openName ?: "All books", now.total, now.shelfChoices("All books", show) + loans + ways, modifier, enabled = now.picked == null)
 }
 
 /** [all] of the books, or one of the shelves. */
 internal fun LibraryView.shelfChoices(all: String, show: (shelfId: String?) -> Unit): List<Choice> =
-    listOf(Choice("$all (${Words.formatCount(books)})", picked = shelf == null) { show(null) }) + shelves.map { one -> Choice("${one.name} (${Words.formatCount(one.books)})", picked = one.id == shelf?.id) { show(one.id) } }
+    listOf(Choice("$all (${Words.formatCount(books)})", picked = whole) { show(null) }) + shelves.map { one -> Choice("${one.name} (${Words.formatCount(one.books)})", picked = one.id == shelf?.id) { show(one.id) } }
 
 /** Which shelf is open and how many [books] it holds, over a menu of [choices]. Without any it only says so. */
 @Composable
-internal fun ShelfPill(name: String, books: Int, choices: List<Choice>, modifier: Modifier = Modifier, enabled: Boolean = true) = OnCard {
+internal fun ShelfPill(name: String, books: Int, choices: List<Choice>, modifier: Modifier = Modifier, enabled: Boolean = true, /** What's picked there. */ what: String = "Shelf") = OnCard {
     var open by remember { mutableStateOf(false) }
     val count = Words.counted(books, "book")
     val shape = RoundedCornerShape(24.dp)
@@ -76,7 +78,7 @@ internal fun ShelfPill(name: String, books: Int, choices: List<Choice>, modifier
         Row(
             Modifier.floating(shape).clip(shape).then(if (choices.isEmpty()) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button) { open = true })
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "Shelf"
+                    contentDescription = what
                     stateDescription = "$name, $count"
                 }
                 .alpha(if (enabled) 1f else 0.6f).heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),

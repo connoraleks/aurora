@@ -75,9 +75,13 @@ import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
 import live.bookworms.app.design.shareWords
 import live.bookworms.app.friends.KnownBookNotes
+import live.bookworms.app.friends.LendRow
+import live.bookworms.app.friends.LoanMoves
+import live.bookworms.app.friends.Offers
 import live.bookworms.app.friends.ReviewMoves
 import live.bookworms.app.friends.SharedBook
 import live.bookworms.app.friends.rememberBuddyMoves
+import live.bookworms.app.friends.rememberLoanMoves
 import live.bookworms.app.friends.rememberNoteMoves
 import live.bookworms.app.friends.shared
 import live.bookworms.app.goals.FinishBySheet
@@ -99,8 +103,10 @@ import live.bookworms.app.shell.DiscoverKey
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.timer.TimerModel
+import live.bookworms.rules.Borrowing
 import live.bookworms.rules.FinishTimes
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.Lending
 import live.bookworms.rules.Moment
 import live.bookworms.rules.WebLinks
 
@@ -165,6 +171,16 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     LaunchedEffect(crowd.notes, model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { crowd.notes.loadBook(model.bookId) } }
     val reads by crowd.buddies.mine.collectAsStateWithLifecycle()
     LaunchedEffect(crowd.buddies, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { crowd.buddies.load() } }
+    val yours by crowd.lending.store.mine.collectAsStateWithLifecycle()
+    LaunchedEffect(crowd.lending.store, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { crowd.lending.store.load() } }
+    val theirs by crowd.lending.store.offers.collectAsStateWithLifecycle()
+    LaunchedEffect(crowd.lending.store, model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { crowd.lending.store.loadOffers(model.bookId) } }
+    val loans = Loans(
+        yours.borrowing?.let { Lending.onPage(model.bookId, it) },
+        // With one of them here, the others aren't offered.
+        theirs[model.bookId]?.copies?.takeIf { all -> all.isNotEmpty() && all.none { it.withMe } }?.let { Offers(it, crowd.lending.today(), crowd.doors.lending.copy) },
+        unheard = yours.borrowing == null && yours.old != null, rememberLoanMoves(crowd.lending.store, crowd.lending.today()),
+    )
     val noteMoves = rememberNoteMoves(crowd.notes, crowd.activity.userId, crowd.doors.person)
     val buddyMoves = rememberBuddyMoves(crowd.buddies, crowd.activity.userId, crowd.now(), crowd.doors.buddyRead)
     val shareIt = { crowd.share(state.copy?.shared() ?: SharedBook(model.bookId, state.title)) }
@@ -221,6 +237,8 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                         crowd.clubs.load(force = true)
                         crowd.notes.loadBook(model.bookId)
                         crowd.buddies.load(force = true)
+                        crowd.lending.store.load(force = true)
+                        crowd.lending.store.loadOffers(model.bookId, force = true)
                         model.reload()
                     } finally {
                         asked = false
@@ -246,7 +264,10 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                             BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
                             BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
                             BookState.Page.Shown -> Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, adding, timer, doing, tagged, said, yourPeople, add, { over = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) { scope.launch { model.reload() } }
+                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, adding, timer, doing, tagged, said, { LendRow(it, crowd.lending, state.private == true) }, loans, yourPeople, add, { over = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) {
+                                    scope.launch { model.reload() }
+                                    if (loans.unheard) scope.launch { crowd.lending.store.load(force = true) }
+                                }
                                 // Comics have their series.
                                 if (state.title.isNotEmpty() && state.comicKind == null) alike(MoreLike(state.title, state.authors, model.bookId))
                             }
@@ -291,11 +312,14 @@ private val BAR = 56.dp
 /** Your people and the book, null until they're known, and what can be done with them. */
 private class YourPeople(val rows: PeopleRows?, val moves: ReviewMoves, val report: (userId: String) -> Unit, val share: () -> Unit, val recommend: () -> Unit, val ways: ClubWays)
 
+/** The friend's copy you have of the book, the ones you could ask for, whether that couldn't be asked, and what can be done. */
+private class Loans(val here: Borrowing?, val offers: Offers?, val unheard: Boolean, val moves: LoanMoves)
+
 /** The cards, one under the other or beside each other. */
 @Composable
 private fun Cards(
     state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
-    actions: BookActions, adding: Adding, timer: TimerModel, doing: Doing, tags: TagMoves?, said: @Composable () -> Unit, yours: YourPeople?, add: @Composable () -> Unit, open: (Over) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
+    actions: BookActions, adding: Adding, timer: TimerModel, doing: Doing, tags: TagMoves?, said: @Composable () -> Unit, lend: @Composable (ShelfRow) -> Unit, loans: Loans, yours: YourPeople?, add: @Composable () -> Unit, open: (Over) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
 ) {
     var summary by rememberSaveable { mutableStateOf(false) }
     var readers by rememberSaveable { mutableStateOf(false) }
@@ -346,19 +370,20 @@ private fun Cards(
                 pace = yours?.rows?.let { FinishTimes.pace(it.times, yours.moves.me) },
             )
         } ?: add()
-        if (state.failed) Unloaded(state.loading, again)
+        loans.here?.let { BorrowedCard(it, loans.moves) }
+        if (state.failed || loans.unheard) Unloaded(state.loading, again)
     }
     // Once you've begun it, that's a row of "More".
-    val copies = state.copies.takeIf { state.copy == null || state.copy.status == "want_to_read" }
+    val getting = (state.copies != null || loans.offers != null) && (state.copy == null || state.copy.status == "want_to_read")
     val about = @Composable { modifier: Modifier ->
         val it = @Composable { within: Modifier -> AboutBook(state, folds, award, within, Modifier.onGloballyPositioned { at -> readersAt = at.positionInRoot().y }) }
-        if (copies == null) it(modifier) else Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (!getting) it(modifier) else Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             it(Modifier)
-            GetACopyCard(copies, doing.say)
+            GetACopyCard(state.copies, loans.offers, doing.say)
         }
     }
     val more = @Composable { modifier: Modifier ->
-        state.copy?.let { copy -> MoreCard(state, copy, said, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, { open(Over.FinishBy) }, tags, doing.say, modifier) } ?: MoreCard(said, modifier)
+        state.copy?.let { copy -> MoreCard(state, copy, loans.offers, said, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, { open(Over.FinishBy) }, tags, { lend(copy) }, doing.say, modifier) } ?: MoreCard(said, modifier)
     }
     val run = state.run
     // Your people, and an issue's series.

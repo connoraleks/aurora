@@ -3,7 +3,6 @@ package live.bookworms.app.friends
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,8 +28,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.add
 import live.bookworms.app.R
 import live.bookworms.app.clubs.BookMoves
-import live.bookworms.app.clubs.ClubCover
-import live.bookworms.app.clubs.ClubTitle
 import live.bookworms.app.clubs.NextMove
 import live.bookworms.app.data.BookNotes
 import live.bookworms.app.data.GlowBook
@@ -118,7 +115,7 @@ fun BuddyPage(
                 known.old?.let { OutOfDate(it, what = "buddy read", whose = "this") }
                 val books by shelf.books.collectAsStateWithLifecycle()
                 val mine = remember(books, read.book) { books?.copyOf(read.book) }
-                BuddyHeading(read, me, mine, doors.book)
+                BookHeading(read.book, mine, { Overline("Buddy read") }, listOfNotNull(BuddyReads.with(read, me), BuddySchedule.dates(read.starts, read.ends)), doors.book)
                 if (!read.joined) Invitation(read, free, { saving.run { buddies.answer(id, true) } }) { leaving.run { buddies.answer(id, false) } }
                 val at = read.members.find { it.person.id == me }?.percent
                 val today = now().atZone(ZoneId.systemDefault()).toLocalDate().toString()
@@ -169,32 +166,12 @@ fun BuddyPage(
 }
 
 /** Yours of it, in whichever edition. */
-private fun List<ShelfRow>.copyOf(book: SpaceBook): ShelfRow? {
+internal fun List<ShelfRow>.copyOf(book: SpaceBook): ShelfRow? {
     val key = SearchMatch.bookKey(book.title, book.authors.firstOrNull())
     return find { it.bookId == book.id } ?: find { SearchMatch.bookKey(it.book.title, it.book.authors.firstOrNull()) == key }
 }
 
 private fun SpaceBook.found() = FoundBook(title, authors = authors, coverUrl = coverUrl, bookId = id)
-
-/** Which book, who with and when. */
-@Composable
-private fun BuddyHeading(read: BuddyRead, me: String, mine: ShelfRow?, open: (bookId: String) -> Unit) {
-    val words = @Composable { room: Modifier ->
-        Column(room) {
-            Overline("Buddy read")
-            ClubTitle(read.book, open, authors = {}) {
-                for (line in listOfNotNull(BuddyReads.with(read, me), BuddySchedule.dates(read.starts, read.ends))) Text(line, color = Theme.colors.inkMuted, style = Theme.callout)
-            }
-        }
-    }
-    if (Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ClubCover(read.book, mine, 84.dp, open)
-        words(Modifier)
-    } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        ClubCover(read.book, mine, 84.dp, open)
-        words(Modifier.weight(1f))
-    }
-}
 
 @Composable
 private fun Invitation(read: BuddyRead, free: Boolean, join: () -> Unit, decline: () -> Unit) = TitledCard("You're invited") {

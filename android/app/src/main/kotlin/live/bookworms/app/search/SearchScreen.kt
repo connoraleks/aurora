@@ -268,7 +268,7 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
                     }
                 } else {
                     val kept = now.books.filter { it.key in added }.mapNotNull(known::idOf).toSet()
-                    WithPeople(friends, PeopleDoors({ leave { people.person(it) } }, people.book, people.people, people.review, people.guestbook, people.trophy, people.buddyRead)) { with ->
+                    WithPeople(friends, PeopleDoors({ leave { people.person(it) } }, people.book, people.people, people.review, people.guestbook, people.trophy, people.buddyRead, people.lending)) { with ->
                         Results(typed, scope, now, books.orEmpty(), kept, known, moves, doors, ::leave, hand, lists, with, { FoundClubs(typed, yourClubs?.clubs, clubsLost, { clubs.load(force = true) }) { leave { doors.club(it) } } }, yourClubs?.clubs.orEmpty(), me, model::again)
                     }
                 }
