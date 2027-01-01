@@ -172,6 +172,11 @@ class ClubsTest {
     @Serializable
     private data class Lined(val next: String?, val finished: Int)
 
+    @Serializable
+    private data class Wished(val inCommon: Int, val lists: Int)
+
+    @Test fun `says how many polls are open like the website`() = replay<Int, String>("club-polls-status") { ClubWords.polls(it) }
+    @Test fun `says what the wishlists have in common like the website`() = replay<Wished, String>("club-wishlists-status") { ClubWords.wishlists(it.inCommon, it.lists) }
     @Test fun `says what a club's books are like the website`() = replay<Lined, String>("club-books-status") { ClubBooks.status(it.next, it.finished) }
 
     @Serializable

@@ -70,6 +70,15 @@ object ClubWords {
     /** For who runs it, while a report is open. */
     fun reports(open: Int): String = "$open ${if (open == 1) "report" else "reports"} to look at"
 
+    fun polls(open: Int): String = if (open > 0) "$open open" else "None open"
+
+    /** How many books several want. With none yet, how many brought a [list][lists]. */
+    fun wishlists(inCommon: Int, lists: Int): String = when {
+        inCommon > 0 -> "$inCommon in common"
+        lists > 0 -> Words.counted(lists, "list")
+        else -> "Bring yours"
+    }
+
     /** "You're at 42% · Ana leads at 71%" */
     fun standing(places: List<ClubPlace>, me: String?, name: (userId: String) -> String): String {
         val leader = places.maxByOrNull { it.percent } ?: return "Nobody has logged progress yet"

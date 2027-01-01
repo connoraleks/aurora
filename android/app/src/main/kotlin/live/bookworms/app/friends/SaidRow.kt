@@ -95,6 +95,19 @@ internal fun SaidRow(
     }
 }
 
+/** Holding it does this, where a button for the same is at hand: TalkBack isn't told of it. */
+@Composable
+internal fun Modifier.holding(hold: (() -> Unit)?): Modifier {
+    val touch = LocalHapticFeedback.current
+    val act by rememberUpdatedState(hold)
+    return if (hold == null) this else pointerInput(Unit) {
+        detectTapGestures(onLongPress = {
+            touch.performHapticFeedback(HapticFeedbackType.LongPress)
+            act?.invoke()
+        })
+    }
+}
+
 /** Who said it. */
 @Composable
 internal fun SaidBy(name: String, modifier: Modifier = Modifier) = Text(name, modifier, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
@@ -106,15 +119,7 @@ internal fun SaidBy(name: String, modifier: Modifier = Modifier) = Text(name, mo
  */
 @Composable
 internal fun SaidLine(name: String, open: (() -> Unit)?, modifier: Modifier = Modifier, hold: (() -> Unit)? = null, does: @Composable () -> Unit, picture: @Composable () -> Unit, under: @Composable () -> Unit = {}, words: @Composable () -> Unit) {
-    val touch = LocalHapticFeedback.current
-    val act by rememberUpdatedState(hold)
-    val held = if (hold == null) Modifier else Modifier.pointerInput(Unit) {
-        detectTapGestures(onLongPress = {
-            touch.performHapticFeedback(HapticFeedbackType.LongPress)
-            act?.invoke()
-        })
-    }
-    Row(held.then(modifier).fillMaxWidth()) {
+    Row(Modifier.holding(hold).then(modifier).fillMaxWidth()) {
         val leads = if (open == null) Modifier else Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = open).semantics { contentDescription = "${Words.possessive(name)} page" }
         Box(Modifier.reaching().size(48.dp).then(leads), contentAlignment = Alignment.CenterStart) { Box(Modifier.seen()) { picture() } }
         Column(Modifier.weight(1f).padding(end = if (Theme.largeText) 0.dp else 10.dp)) {

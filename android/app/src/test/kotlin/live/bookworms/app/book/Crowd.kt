@@ -19,6 +19,6 @@ fun crowdOf(service: FakeBackend, notes: Notes, opened: MutableList<Any> = mutab
     val friends = FriendStore(service, copies, ME, notes)
     val doors = PeopleDoors({ opened += "person $it" }, { opened += "book $it" }, { opened += "people $it" }, { id, shown -> opened += "review $id $shown" }, { opened += "guestbook $it" }, { who, key -> opened += "trophy ${who?.id} $key" })
     val none: (String) -> Unit = { opened += "club's $it" }
-    val clubs = ClubDoors({ opened += "club $it" }, none, none, none, {}, {}, {}, none, none, none, none, { _, _ -> }, { club, book -> opened += "talk of $club about $book" }, none, { _, _ -> }) { Outcome.Saved }
+    val clubs = ClubDoors({ opened += "club $it" }, none, none, none, {}, {}, {}, none, none, none, none, { _, _ -> }, { club, book -> opened += "talk of $club about $book" }, none, { _, _ -> }, none, none) { Outcome.Saved }
     return BookCrowd(ActivityStore(service, friends, copies, ME, notes), friends, doors, covers, ClubStore(service, copies, ME, notes), clubs, MutableStateFlow(service.you.let { Me(it.displayName, it.username) }))
 }

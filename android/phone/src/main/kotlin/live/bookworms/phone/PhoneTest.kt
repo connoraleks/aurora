@@ -76,6 +76,13 @@ abstract class PhoneTest {
         phone.sees("Welcome in")
     }
 
+    /** Signs out from a page that's so many [pages] away from Home. */
+    protected fun leave(pages: Int = 2) {
+        repeat(pages) { phone.tap(By.desc("Back")) }
+        phone.reaches(By.text("Arrange Home"))
+        signOut()
+    }
+
     /** What the service has of their copy. */
     protected fun copy(reader: Reader, title: String): JSONObject =
         JSONArray(asks("GET", "rest/v1/user_books?select=*,book:books!inner(title)&book.title=eq.${title.replace(" ", "%20")}&user_id=eq.${reader.id}", reader = reader)).getJSONObject(0)

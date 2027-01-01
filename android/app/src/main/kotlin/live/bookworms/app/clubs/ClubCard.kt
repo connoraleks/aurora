@@ -54,12 +54,13 @@ import live.bookworms.rules.ClubWords
 import live.bookworms.rules.MeetingTimes
 import live.bookworms.rules.SpaceBook
 
-/** Where what's about a club leads. [club] and [people] take its id, [person] a username. [all] is every club of yours. [start] and [join] get you into one, [invite] others into this one, and [settings] look after it, or get you out. [reports] is what its members reported. [books] are all of its books, and [choose] picks one to read now or next. [talk] is what the club says about one of them, by its id there. [meetings] are all the times it meets, and [meeting] is one of them. [read] puts a book in your library, as one you're reading. */
+/** Where what's about a club leads. [club] and [people] take its id, [person] a username. [all] is every club of yours. [start] and [join] get you into one, [invite] others into this one, and [settings] look after it, or get you out. [reports] is what its members reported. [books] are all of its books, and [choose] picks one to read now or next. [talk] is what the club says about one of them, by its id there. [meetings] are all the times it meets, and [meeting] is one of them. [polls] is what it asks itself. [read] puts a book in your library, as one you're reading. */
 class ClubDoors(
     val club: (String) -> Unit, val people: (String) -> Unit, val book: (String) -> Unit, val person: (String) -> Unit,
     val all: () -> Unit, val start: () -> Unit, val join: () -> Unit, val invite: (String) -> Unit, val settings: (String) -> Unit, val reports: (String) -> Unit,
     val books: (String) -> Unit, val choose: (clubId: String, now: Boolean) -> Unit, val talk: (clubId: String, clubBookId: String) -> Unit,
-    val meetings: (String) -> Unit, val meeting: (clubId: String, meetingId: String) -> Unit, val read: suspend (SpaceBook) -> Outcome,
+    val meetings: (String) -> Unit, val meeting: (clubId: String, meetingId: String) -> Unit,
+    val wishlists: (String) -> Unit, val polls: (String) -> Unit, val read: suspend (SpaceBook) -> Outcome,
 )
 
 /** Your copy of the club's book, and how far you are in it: your library says it once [books] is in, so a log moves the card at once. */

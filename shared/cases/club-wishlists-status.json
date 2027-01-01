@@ -1,0 +1,11 @@
+{"from": "src/domain/club-hub.ts", "cases": [
+  {"in":{"inCommon":0,"lists":0},"out":"Bring yours"},
+  {"in":{"inCommon":0,"lists":1},"out":"1 list"},
+  {"in":{"inCommon":0,"lists":4},"out":"4 lists"},
+  {"in":{"inCommon":1,"lists":0},"out":"1 in common"},
+  {"in":{"inCommon":1,"lists":1},"out":"1 in common"},
+  {"in":{"inCommon":1,"lists":4},"out":"1 in common"},
+  {"in":{"inCommon":12,"lists":0},"out":"12 in common"},
+  {"in":{"inCommon":12,"lists":1},"out":"12 in common"},
+  {"in":{"inCommon":12,"lists":4},"out":"12 in common"}
+]}

@@ -87,7 +87,7 @@ import live.bookworms.rules.UpcomingGoal
 import live.bookworms.rules.WrapMonth
 
 /** When something was changed in it. */
-private const val LATELY = "2026-12-31T12:00:00+00:00"
+internal const val LATELY = "2026-12-31T12:00:00+00:00"
 
 /** The service for tests of screens and models: set what it answers, then look at [asked]. */
 class FakeBackend(start: Session = Session.SignedOut()) : Backend {
@@ -1963,6 +1963,83 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun changeMeeting(clubId: String, id: String, plan: MeetingPlan) = changing("changeMeeting $clubId $id $plan") { plans(clubId) { there(clubId, id).let { meetings = meetings - it + it.by(plan) } } }
     override suspend fun callOffMeeting(clubId: String, id: String) = changing("callOffMeeting $clubId $id") { plans(clubId) { meetings = meetings - there(clubId, id) } }
     override suspend fun reportMeeting(id: String, reason: ReportReason, details: String?) = ask("reportMeeting $id ${reason.key} $details")
+
+    /** Every club's polls, the latest first. The database's clock says [itIs]. */
+    var polls = mapOf<String, List<Poll>>()
+
+    private fun pollsIn(clubId: String) = if (clubs.any { it.id == clubId }) polls[clubId].orEmpty() else emptyList()
+    private val closed = BackendError(403, ClubCareBackend.NOT_YOURS, "this poll is closed")
+
+    /** Changes the poll [which] means, when it may be: a club you aren't in has none for you. */
+    private fun polled(which: (Poll) -> Boolean, no: BackendError, may: (Poll, ClubRole) -> Boolean, change: (Poll) -> Poll?) {
+        val (clubId, poll) = polls.firstNotNullOfOrNull { (club, all) -> all.find(which)?.let { club to it } } ?: throw no
+        val role = clubs.find { it.id == clubId }?.role ?: throw yours
+        if (!may(poll, role)) throw closed
+        polls = polls + (clubId to polls.getValue(clubId).mapNotNull { if (it.id == poll.id) change(it) else it })
+    }
+
+    private val gone = BackendError(409, PollsBackend.NO_SUCH_OPTION, "unknown option")
+    private fun Poll.without(which: (PollVote) -> Boolean) = copy(votes = votes.filterNot { it.userId == ME && which(it) }).also { if (it == this) throw yours }
+
+    override suspend fun polls(clubId: String): List<Poll> {
+        ask("polls $clubId")
+        return pollsIn(clubId).also { after("polls $clubId") }
+    }
+
+    override suspend fun openPolls(clubId: String): Int {
+        ask("openPolls $clubId")
+        return pollsIn(clubId).count { it.isOpen(itIs) }
+    }
+
+    override suspend fun createPoll(clubId: String, question: String, options: List<String>, many: Boolean) = changing("createPoll $clubId $question $options $many") {
+        if (clubs.none { it.id == clubId }) throw yours
+        val id = "poll-${polls.values.sumOf { it.size } + 1}"
+        polls = polls + (clubId to listOf(Poll(id, question, many, options.mapIndexed { at, label -> PollOption("$id-$at", label) }, by = Person(ME, "sam", "Sam"), byId = ME)) + polls[clubId].orEmpty())
+    }
+
+    override suspend fun pickOne(pollId: String, optionId: String?) = changing("pickOne $pollId $optionId") {
+        polled({ it.id == pollId }, if (optionId == null) yours else gone, { poll, _ -> poll.isOpen(itIs) }) { poll ->
+            if (optionId == null) poll.without { true } else poll.copy(votes = poll.votes.filter { it.userId != ME } + PollVote(optionId, ME))
+        }
+    }
+
+    override suspend fun pickAny(optionId: String, on: Boolean) = changing("pickAny $optionId $on") {
+        polled({ poll -> poll.options.any { it.id == optionId } }, if (on) gone else yours, { poll, _ -> poll.isOpen(itIs) }) { poll ->
+            if (on) poll.copy(votes = poll.votes - PollVote(optionId, ME) + PollVote(optionId, ME)) else poll.without { it.optionId == optionId }
+        }
+    }
+
+    override suspend fun closePoll(id: String) = changing("closePoll $id") { polled({ it.id == id }, yours, { poll, role -> poll.byId == ME || role.isAdmin }) { it.copy(closedAt = LATELY) } }
+    override suspend fun deletePoll(id: String) = changing("deletePoll $id") { polled({ it.id == id }, yours, { poll, role -> poll.byId == ME || role.isAdmin }) { null } }
+
+    /** The lists brought to each club, what they have in common, and what the website makes of them. */
+    var brought = mapOf<String, List<BroughtList>>()
+    var wishes = mapOf<String, List<Wish>>()
+    var othersWishes = OthersWishes()
+
+    override suspend fun broughtLists(clubId: String): List<BroughtList> {
+        ask("broughtLists $clubId")
+        return brought[clubId].orEmpty().also { after("broughtLists $clubId") }
+    }
+
+    override suspend fun wishesInCommon(clubId: String): List<Wish> {
+        ask("wishesInCommon $clubId")
+        return wishes[clubId].orEmpty().also { after("wishesInCommon $clubId") }
+    }
+
+    override suspend fun othersWishes(clubId: String): OthersWishes {
+        ask("othersWishes $clubId")
+        return othersWishes
+    }
+
+    private fun brings(clubId: String, list: BroughtList?) {
+        if (clubs.none { it.id == clubId }) throw yours
+        brought = brought + (clubId to brought[clubId].orEmpty().filter { it.userId != ME } + listOfNotNull(list))
+    }
+
+    override suspend fun bringList(clubId: String, collectionId: String?) = changing("bringList $clubId $collectionId") { brings(clubId, BroughtList(ME, collectionId)) }
+    override suspend fun stopBringing(clubId: String) = changing("stopBringing $clubId") { brings(clubId, null) }
+    override suspend fun putOnClubWishlist(clubId: String, bookId: String) = changing("putOnClubWishlist $clubId $bookId") {}
 
     override suspend fun newComments(clubId: String): Map<String, Int> {
         ask("newComments $clubId")

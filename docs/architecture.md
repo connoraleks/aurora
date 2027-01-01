@@ -182,6 +182,11 @@ lists that and says how far it is. The design is
   meeting is told to everyone in the club, so after an answer that got lost the one you planned is looked for before it's
   sent again (`MeetingsModel.save`). Times are shown on the phone's clock, and on the club's too where that's another
   (`MeetingTimes`, rules). It goes into the phone's calendar through Android's own page for a new event, which needs no permission.
+- **A club's polls** are one `PollsModel`, and its wishlists one `WishlistsModel`. Neither is kept on the phone, only the
+  three numbers its page says of them (`ClubNumbers`). A vote shows at once and goes back after a no, and what somebody
+  you blocked asked, voted or brought is left out from that moment on. The club is told of a poll, so after an answer that got lost the one
+  you started is looked for before it's sent again. The books several want are the database's answer, and the rows of
+  what the others want are the website's (`/api/v1/clubs/<id>/wishlists`), in the same cards as Discover.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 - **A link to bookworms.live** comes in through `AppModel.follow`, which waits until you're signed in and set up. `WebLink`
   (rules) says which addresses have a page here; the manifest claims only those, and anything else goes on to the browser.

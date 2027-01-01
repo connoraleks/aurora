@@ -110,13 +110,6 @@ class MeetingsPathTest : PhoneTest() {
         phone.sees("Meeting not found")
     }
 
-    /** From a page that many away from Home, and out. */
-    private fun leave(pages: Int = 2) {
-        repeat(pages) { phone.tap(By.desc("Back")) }
-        phone.reaches(By.text("Arrange Home"))
-        signOut()
-    }
-
     private fun meetings(club: String, seenBy: Reader) = all("meetings?select=id,starts_at,location,about:club_books(book:books(title))&club_id=eq.$club", seenBy)
     private fun answers(club: String, seenBy: Reader) = all("meeting_rsvps?select=user_id,response,meeting:meetings!inner(club_id)&meeting.club_id=eq.$club", seenBy).map { it.getString("user_id") to it.getString("response") }
 
