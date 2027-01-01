@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
@@ -69,7 +70,7 @@ abstract class PhoneTest {
 
     /** From a tab's first page. */
     protected fun signOut() {
-        phone.tap(By.desc("Settings"))
+        phone.tap(By.desc("Settings"), Direction.UP)
         phone.sees("Profile")
         phone.tap("Sign out")
         phone.sees("Sign out of Book Worms?")
@@ -77,11 +78,15 @@ abstract class PhoneTest {
         phone.sees("Welcome in")
     }
 
-    /** Signs out from a page that's so many [pages] away from Home. */
+    /**
+     * Done, on a page that's so many [pages] away from Home, and the next one picks up a phone of their own.
+     * Signing out has its own tests, and took a slow phone most of a minute each time.
+     */
     protected fun leave(pages: Int = 2) {
         repeat(pages) { phone.tap(By.desc("Back")) }
         phone.reaches(By.text("Arrange Home"))
-        signOut()
+        phone.asInstalled()
+        phone.open()
     }
 
     /** What the service has of their copy. */
