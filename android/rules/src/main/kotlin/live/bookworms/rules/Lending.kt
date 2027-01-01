@@ -217,6 +217,9 @@ object Lending {
     /** The friend's copy behind a book of your library. */
     fun borrowed(bookId: String, borrowing: List<Borrowing>): Borrowing? = borrowing.find { it.lent && it.myBookId == bookId }
 
+    /** The friend's copy behind a book's page: also on the page of their own edition, when yours is another or you have none. */
+    fun onPage(bookId: String, borrowing: List<Borrowing>): Borrowing? = borrowed(bookId, borrowing) ?: borrowing.find { it.lent && it.book.id == bookId }
+
     fun label(copy: MyCopy, today: String): ShelfLabel {
         val loan = copy.loan
         val second = when {

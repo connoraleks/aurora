@@ -176,7 +176,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     val theirs by crowd.lending.store.offers.collectAsStateWithLifecycle()
     LaunchedEffect(crowd.lending.store, model, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { crowd.lending.store.loadOffers(model.bookId) } }
     val loans = Loans(
-        yours.borrowing?.let { Lending.borrowed(model.bookId, it) },
+        yours.borrowing?.let { Lending.onPage(model.bookId, it) },
         // With one of them here, the others aren't offered.
         theirs[model.bookId]?.copies?.takeIf { all -> all.isNotEmpty() && all.none { it.withMe } }?.let { Offers(it, crowd.lending.today(), crowd.doors.lending.copy) },
         unheard = yours.borrowing == null && yours.old != null, rememberLoanMoves(crowd.lending.store, crowd.lending.today()),

@@ -693,6 +693,27 @@ class BookPageTest {
         says("Borrowed from Leo")
     }
 
+    @Test fun `a borrowed book says so on the page of their edition too, whichever one is in your library`() {
+        borrowed()
+        service.borrowing = service.borrowing.map { it.copy(myBookId = "another-edition") }
+        show()
+        appears("Borrowed from Leo")
+        named("I gave it back: Piranesi").inView().performClick()
+        goes("Borrowed from Leo")
+        assertTrue("returnLoan l1" in service.asked)
+    }
+
+    @Test fun `a borrowed book you took off your library can still be given back`() {
+        borrowed()
+        service.borrowing = service.borrowing.map { it.copy(myBookId = null) }
+        have(null)
+        show()
+        appears("Borrowed from Leo")
+        named("I gave it back: Piranesi").inView().performClick()
+        goes("Borrowed from Leo")
+        assertTrue("returnLoan l1" in service.asked)
+    }
+
     @Test fun `not knowing whose it is says so`() {
         borrowed()
         service.before = { if (it == "myBorrowing") throw BackendError(500, "", "") }
