@@ -82,6 +82,9 @@ object ClubWords {
 
     fun polls(open: Int): String = if (open > 0) "$open open" else "None open"
 
+    /** How many free books everyone in the club can open. */
+    fun library(free: Int): String = if (free > 0) Words.counted(free, "free book") else "Free books"
+
     /** How many books several want. With none yet, how many brought a [list][lists]. */
     fun wishlists(inCommon: Int, lists: Int): String = when {
         inCommon > 0 -> "$inCommon in common"

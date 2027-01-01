@@ -1,0 +1,3 @@
+{"from": "src/domain/get-a-copy.ts", "cases": [
+  {"in":{"ebook":"jane-austen/emma","audiobook":"271"},"out":{"ebook":"https://standardebooks.org/ebooks/jane-austen/emma","audiobook":"https://librivox.org/271"}}
+]}

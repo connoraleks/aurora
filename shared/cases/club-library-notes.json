@@ -1,0 +1,4 @@
+{"from": "src/domain/club-library.ts", "cases": [
+  {"in":"free","out":"Out of copyright in the US. If you live somewhere else, check your country's rules."},
+  {"in":"add","out":"Any member can add one. Only books that are out of copyright in the US show up here, because everyone in the club can open them."}
+]}

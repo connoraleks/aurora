@@ -1,0 +1,5 @@
+{"from": "src/domain/club-library.ts", "cases": [
+  {"in":{"ebook":true,"audiobook":true},"out":{"text":"Ebook and audiobook","open":"Read or listen"}},
+  {"in":{"ebook":true,"audiobook":false},"out":{"text":"Ebook","open":"Read"}},
+  {"in":{"ebook":false,"audiobook":true},"out":{"text":"Audiobook","open":"Listen"}}
+]}

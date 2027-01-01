@@ -1,0 +1,4 @@
+{"from": "src/domain/club-library.ts", "cases": [
+  {"in":[],"out":[]},
+  {"in":[{"user_id":"leo","book_id":"b","status":"reading","progress_percent":12.6,"rating":null},{"user_id":"ana","book_id":"b","status":"finished","progress_percent":100,"rating":null},{"user_id":"priya","book_id":"b","status":"reading","progress_percent":99.9,"rating":null},{"user_id":"tie","book_id":"b","status":"reading","progress_percent":12.6,"rating":null},{"user_id":"maya","book_id":"b","status":"want_to_read","progress_percent":0,"rating":null},{"user_id":"gone","book_id":"b","status":"did_not_finish","progress_percent":60,"rating":null},{"user_id":"early","book_id":"b","status":"finished","progress_percent":80,"rating":null},{"user_id":"leo","book_id":"other","status":"reading","progress_percent":80,"rating":null}],"out":[{"who":"ana","place":"Finished"},{"who":"early","place":"Finished"},{"who":"priya","place":"99%"},{"who":"leo","place":"12%"},{"who":"tie","place":"12%"}]}
+]}
