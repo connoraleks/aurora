@@ -94,7 +94,7 @@ class BuddyPictures {
         onAllNodes(isToggleable())[0].performSemanticsAction(SemanticsActions.OnClick)
     }
 
-    @Test fun `where they are on a book`() = app("buddies-book", "Buddy read", Places().apply { open(BookKey("salt")) }) {
+    @Test fun `where they are on a book`() = app("buddies-book", "1 note waiting", Places().apply { open(BookKey("salt")) }) {
         press("Friends")
         comes("Share with friends")
         onNode(hasText("Share with friends") and hasClickAction()).performScrollTo()

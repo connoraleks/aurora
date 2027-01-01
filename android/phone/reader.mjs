@@ -1,11 +1,11 @@
-// Makes thirty-eight readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes forty readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
 // stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, one has no books yet,
 // one asks another to be friends, one is that one's friend and a stranger to the first, one makes a page of
 // their own that a friend looks at, one is about to earn their first achievement, one starts a club and one
 // joins it, two talk about a book one is further along in, two meet about one, two vote and want to read the same, two pick their club's next book, two share its library, two read toward its goal, one shares what their
-// club votes on with another, two compete, and one sends another a book and a note. Prints what the tests are told, as Gradle properties.
+// club votes on with another, two compete, one sends another a book and a note, and two read a book together. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -299,12 +299,19 @@ await addCopies(sending.id, passedOn, { "The Night Archive": { ...midway, progre
 await addCopies(receiving.id, passedOn, { "The Night Archive": midway });
 await add("friendships", { requester_id: sending.id, addressee_id: receiving.id, status: "accepted", responded_at: new Date().toISOString() });
 
+// The names BuddyReadPathTest looks for: friends who are as far as each other in one book.
+const pacing = await signUp("Ottilie Brandt");
+const keeping = await signUp("Silas Merrow");
+const together = await addBooks(pacing.id, [{ title: "The Glass Orchard", authors: ["Ida Renn"], page_count: 200 }]);
+for (const who of [pacing, keeping]) await addCopies(who.id, together, { "The Glass Orchard": midway });
+await add("friendships", { requester_id: pacing.id, addressee_id: keeping.id, status: "accepted", responded_at: new Date().toISOString() });
+
 // Everybody has every achievement already and has seen it, or the card for a new one would lie over what a test
 // looks at. Two have yet to get their first: it's what their tests are about.
 const stamps = await ask("/rest/v1/achievements?select=key,thresholds,yearly", "GET");
 const year = new Date().getFullYear();
 const seen_at = "2026-01-01T12:00:00Z";
-for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting, running, ranking, adding, opening, counting, helping, furnishing, calling, sharing, following, racing, chasing, sending, receiving]) {
+for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting, running, ranking, adding, opening, counting, helping, furnishing, calling, sharing, following, racing, chasing, sending, receiving, pacing, keeping]) {
   const has = [stacking, earning].includes(who) ? stamps.filter((stamp) => stamp.key !== "bookworm") : stamps;
   await add("user_achievements", has.flatMap(({ key, thresholds, yearly }) =>
     (yearly ? [year - 1, year, year + 1] : thresholds.map((_, i) => i + 1)).map((level) => ({ user_id: who.id, key, level, earned_at: seen_at, seen_at, backfilled: true }))));
@@ -349,5 +356,7 @@ const args = {
   chasingEmail: chasing.email, chasingPassword: chasing.password, chasingUserId: chasing.id,
   sendingEmail: sending.email, sendingPassword: sending.password, sendingUserId: sending.id,
   receivingEmail: receiving.email, receivingPassword: receiving.password, receivingUserId: receiving.id,
+  pacingEmail: pacing.email, pacingPassword: pacing.password, pacingUserId: pacing.id,
+  keepingEmail: keeping.email, keepingPassword: keeping.password, keepingUserId: keeping.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

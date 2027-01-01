@@ -198,7 +198,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "guestbook", name: "Sign a friend's guestbook", android: true },
     { id: "recommend", name: "Recommend a book to a friend, with a note", android: true },
     { id: "spot-notes", name: "Leave a friend a note that waits at a place in a book", android: true },
-    { id: "buddy-reads", name: "Read a book with friends on a schedule", screens: ["Buddy read"] },
+    { id: "buddy-reads", name: "Read a book with friends on a schedule", screens: ["Buddy read"], android: true },
     { id: "league", name: "Join the weekly league with your friends", screens: ["League"], android: true },
     { id: "duels", name: "Challenge a friend to a reading duel", android: true },
     { id: "lending-shelf", name: "Borrow a paper book from a friend, or join its waitlist", screens: ["Lending shelf"] },
