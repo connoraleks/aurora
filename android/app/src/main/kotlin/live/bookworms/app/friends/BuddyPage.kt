@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.add
@@ -68,7 +69,7 @@ import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Words
 
 /** What lies over the page. Who's being taken out is kept apart, by their id. */
-private enum class OnRead { Invite, Leave }
+private enum class OnRead { Schedule, Invite, Leave }
 
 /**
  * A book you read together with friends (BuddyReadView on the iPhone): where everyone is, side by side, and the notes you leave
@@ -77,7 +78,7 @@ private enum class OnRead { Invite, Leave }
 @Composable
 fun BuddyPage(
     id: String, buddies: BuddyStore, notes: NotesStore, friends: FriendStore, shelf: ShelfModel, adding: Adding, me: String, covers: Boolean,
-    doors: PeopleDoors, share: (SharedBook) -> Unit, now: () -> Instant = Instant::now, back: () -> Unit,
+    doors: PeopleDoors, share: (SharedBook) -> Unit, source: suspend (bookId: String) -> ScheduleSource, now: () -> Instant = Instant::now, back: () -> Unit,
 ) {
     val known = buddies.opened.collectAsStateWithLifecycle().value[id] ?: KnownBuddyRead()
     val bookId = known.read?.book?.id
@@ -119,6 +120,9 @@ fun BuddyPage(
                 val mine = remember(books, read.book) { books?.copyOf(read.book) }
                 BuddyHeading(read, me, mine, doors.book)
                 if (!read.joined) Invitation(read, free, { saving.run { buddies.answer(id, true) } }) { leaving.run { buddies.answer(id, false) } }
+                val at = read.members.find { it.person.id == me }?.percent
+                val today = now().atZone(ZoneId.systemDefault()).toLocalDate().toString()
+                if (read.joined && (read.hosting || read.starts != null || read.ends != null || read.weeks.isNotEmpty())) ScheduleCard(read, at, today, if (read.hosting) ({ over = OnRead.Schedule }) else null)
                 TitledCard("Where everyone is") {
                     BuddyStandings(read, me, doors.person, if (!read.hosting) null else ({ member ->
                         if (member.person.id == me || member.role == BuddyRole.Host) emptyList() else listOfNotNull(
@@ -131,7 +135,7 @@ fun BuddyPage(
                 }
                 if (read.joined) {
                     Along(read, me, covers, now(), notes, doors.person) {
-                        share(SharedBook(read.book.id, read.book.title, read.members.find { it.person.id == me }?.percent, read.members.filter { it.joined && it.person.id != me }.map { it.person }))
+                        share(SharedBook(read.book.id, read.book.title, at, read.members.filter { it.joined && it.person.id != me }.map { it.person }))
                     }
                     MoreFriends(others, room, friends) { over = OnRead.Invite }
                     SmallPill("Leave this buddy read", { over = OnRead.Leave }, Modifier.align(Alignment.CenterHorizontally), enabled = free)
@@ -149,6 +153,10 @@ fun BuddyPage(
     LaunchedEffect(leaves, known.closed) { if (known.closed || known.read != null && !leaves) over = null }
     LaunchedEffect(out == null, known.read == null) { if (out == null && (known.closed || known.read != null)) removing = null }
     if (leaves) when (over) {
+        OnRead.Schedule -> if (known.read.hosting) ScheduleSheet(known.read, { source(known.read.book.id) }, buddies, now().atZone(ZoneId.systemDefault()).toLocalDate().toString()) { over = null } else LaunchedEffect(Unit) {
+            over = null
+            buddies.notes.show("Only the hosts can change that.")
+        }
         OnRead.Invite -> InviteBuddiesSheet(id, known.read.book.title, others.orEmpty(), room, buddies) { over = null }
         OnRead.Leave -> Question("Leave this buddy read?", "Leave", { leaving.run { buddies.leave(id) } }, "Your buddies stop seeing your progress in this book here.") { over = null }
         null -> {}

@@ -46,7 +46,7 @@ class BuddyPageTest : OnPeople() {
         runBlocking { yourBooks.load() }
         shows {
             CompositionLocalProvider(LocalBookMenu provides menu) {
-                BuddyPage(id, buddies, between, store, yourBooks, adding, ME, true, doors, { opened += "share ${it.title} at ${it.start} with ${it.with?.map { one -> one.id }}" }, { time }) { opened += "back" }
+                BuddyPage(id, buddies, between, store, yourBooks, adding, ME, true, doors, { opened += "share ${it.title} at ${it.start} with ${it.with?.map { one -> one.id }}" }, service::scheduleSource, { time }) { opened += "back" }
             }
         }
     }

@@ -13,6 +13,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
@@ -27,6 +28,7 @@ import live.bookworms.app.shell.BuddyReadKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.rules.Person
+import live.bookworms.rules.TextChapter
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,6 +44,7 @@ class BuddyPictures {
         friendIds = friendIds + priya.id
         book = BookRow("salt", "The Salt Road", authors = listOf("Ines Duarte"))
         details = BookDetails(pageCount = 272)
+        chapters = ChapterLists(text = List(20) { TextChapter("Chapter ${it + 1}", it * 5.0) })
         books = listOf(row("The Salt Road", "reading", 41.6, "Ines Duarte", id = "c1").let { it.copy(book = it.book.copy(id = "salt")) })
     }
 
@@ -75,6 +78,11 @@ class BuddyPictures {
     @Test fun `the rest of its page`() = app("buddies-page-end", "Where everyone is", Places().apply { open(BuddyReadKey("b-salt")) }) {
         comes("Invite friends")
         onNode(hasText("Leave this buddy read") and hasClickAction()).performScrollTo()
+    }
+
+    @Test fun `its weeks`() = app("buddies-weeks", "Where everyone is", Places().apply { open(BuddyReadKey("b-salt")) }) {
+        press("Change the schedule")
+        comes("Clear the schedule")
     }
 
     @Test fun `asked into one`() = app("buddies-invited", "You're invited", Places().apply { open(BuddyReadKey("b-emma")) }) {}
