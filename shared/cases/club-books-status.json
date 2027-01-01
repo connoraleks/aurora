@@ -2,11 +2,11 @@
   {"in":{"next":"Emma","finished":0},"out":"Up next: Emma"},
   {"in":{"next":"Emma","finished":1},"out":"Up next: Emma · 1 finished"},
   {"in":{"next":"Emma","finished":19},"out":"Up next: Emma · 19 finished"},
-  {"in":{"next":"Emma","finished":20},"out":"Up next: Emma · 20+ finished"},
-  {"in":{"next":"Emma","finished":21},"out":"Up next: Emma · 20+ finished"},
+  {"in":{"next":"Emma","finished":20},"out":"Up next: Emma · 20 finished"},
+  {"in":{"next":"Emma","finished":21},"out":"Up next: Emma · 21 finished"},
   {"in":{"next":null,"finished":0},"out":"Up next and past books"},
   {"in":{"next":null,"finished":1},"out":"1 finished"},
   {"in":{"next":null,"finished":19},"out":"19 finished"},
-  {"in":{"next":null,"finished":20},"out":"20+ finished"},
-  {"in":{"next":null,"finished":21},"out":"20+ finished"}
+  {"in":{"next":null,"finished":20},"out":"20 finished"},
+  {"in":{"next":null,"finished":21},"out":"21 finished"}
 ]}

@@ -125,3 +125,12 @@ export function ShareIcon({ className = "size-5" }: { className?: string }) {
     </svg>
   );
 }
+
+/** To change what it stands beside. */
+export function PencilIcon({ className = "size-[18px]" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1zM14.5 6.5l3 3" />
+    </svg>
+  );
+}

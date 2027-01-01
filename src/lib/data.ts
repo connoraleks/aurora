@@ -215,6 +215,11 @@ export interface ClubDetail {
     /** When the club made it the current book; null until then. */
     started_at: string | null;
     finish_by: string | null;
+    /** When the club finished it, as far as anyone remembers. */
+    read_year: number | null;
+    read_month: number | null;
+    /** The club's favorite of the ones it finished: one at most. */
+    is_favorite: boolean;
     book: { id: string; title: string; authors: string[]; cover_url: string | null };
   }[];
 }
@@ -339,15 +344,18 @@ export interface ShelfEntry {
   last_active_at?: string | null;
 }
 
-/** A club's finished books, the last one read first, so their discussions stay reachable from the club page. */
-export async function getFinishedClubBooks(clubId: string, limit = 20): Promise<ClubDetail["currentBooks"]> {
+/** A club's finished books, the last one read first, for its shelf and so their discussions stay reachable. */
+export async function getFinishedClubBooks(clubId: string, limit = 200): Promise<ClubDetail["currentBooks"]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("club_books")
     .select(CLUB_BOOK_COLUMNS)
     .eq("club_id", clubId)
     .eq("status", "finished")
-    // The last one read, not the last one added: a book can wait in Up next for months.
+    // The last one read, not the last one added: a book can wait in Up next for months, and one
+    // the club read years ago may be added today.
+    .order("read_year", { ascending: false, nullsFirst: false })
+    .order("read_month", { ascending: false, nullsFirst: false })
     .order("started_at", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false })
     .limit(limit);

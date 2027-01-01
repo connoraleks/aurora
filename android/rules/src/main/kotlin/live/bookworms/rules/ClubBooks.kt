@@ -19,8 +19,8 @@ object ClubBooks {
     /** So many days from now a day is picked from, when there's none yet or it has passed. */
     const val FINISH_DAYS = 28
 
-    /** From here on it's "20+ finished". */
-    private const val MANY = 20
+    /** From here on it's "200+ finished". */
+    private const val MANY = 200
 
     /** [current] is what the club is on, which ends. */
     fun startQuestion(next: String, current: String?): StartQuestion =

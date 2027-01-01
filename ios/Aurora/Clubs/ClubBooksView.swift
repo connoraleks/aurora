@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A club's books, one tap from the club page's "Books" row (the website's /clubs/[id]/books):
 /// the book it is reading now with where everyone is, what is up next, and every finished book
-/// with its discussion. Admins choose, start, finish and remove books here too.
+/// with its discussion. Admins choose, start, finish and remove books here too, and add the ones
+/// the club read before Book Worms.
 struct ClubBooksView: View {
     let api: AuroraAPI
     let clubId: UUID
@@ -28,6 +29,9 @@ struct ClubBooksView: View {
     @State private var starting: ClubBook?
     /// The current book, while its finish date is being picked.
     @State private var datingBook: ClubBook?
+    /// A finished book, while when the club read it is being changed.
+    @State private var detailing: ClubBook?
+    @State private var addingPast = false
     @State private var logging: ShelfEntry?
     @State private var picture: ShareCard.Request?
     /// What the club shows people who aren't in it, to share from Up next while no round is open.
@@ -42,7 +46,7 @@ struct ClubBooksView: View {
                 } trailing: {
                     VStack(alignment: .leading, spacing: 20) {
                         upNext(club)
-                        if !pastBooks.isEmpty { finished(club) }
+                        if !pastBooks.isEmpty || club.myRole.isAdmin { finished(club) }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -93,6 +97,12 @@ struct ClubBooksView: View {
         }
         .sheet(item: $datingBook) { book in
             ClubFinishBySheet(api: api, clubId: clubId, book: book) { await load() }
+        }
+        .sheet(item: $detailing) { book in
+            ClubBookDetailsSheet(api: api, clubId: clubId, book: book) { await load() }
+        }
+        .sheet(isPresented: $addingPast) {
+            if let club { PastBooksSheet(api: api, club: club, finished: pastBooks) { await load() } }
         }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .errorAlert($error)
@@ -243,6 +253,7 @@ struct ClubBooksView: View {
                     Text(cb.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
                         .multilineTextAlignment(.leading)
                     Text(cb.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                    ClubBookWhen(book: cb)
                 }
                 Spacer(minLength: 0)
             }
@@ -320,17 +331,24 @@ struct ClubBooksView: View {
     private func finished(_ club: AuroraAPI.ClubDetail) -> some View {
         let hasNew: (ClubBook) -> Bool = { (unread[$0.id] ?? 0) > 0 }
         let shown = pastBooks.filter(hasNew) + pastBooks.filter { !hasNew($0) }
-        return SectionCard(title: "Finished", subtitle: "\(pastBooks.count) \(pastBooks.count == 1 ? "book" : "books")") {
+        return SectionCard(title: "Finished", subtitle: pastBooks.isEmpty ? nil : Words.counted(pastBooks.count, "book")) {
+            if club.myRole.isAdmin { CardAction(ClubPastBooks.title) { addingPast = true } }
+        } content: {
             VStack(alignment: .leading, spacing: 10) {
+                if pastBooks.isEmpty { EmptyNote(ClubPastBooks.none) }
                 ForEach(shown) { cb in
                     // The button goes under a title it would squeeze, lined up with it.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 12) {
                             bookLink(cb)
                             discussionLink(cb, club: club)
+                            changeButton(cb, club: club)
                         }
                         VStack(alignment: .leading, spacing: 8) {
-                            bookLink(cb)
+                            HStack(spacing: 12) {
+                                bookLink(cb)
+                                changeButton(cb, club: club)
+                            }
                             discussionLink(cb, club: club).padding(.leading, 48)
                         }
                     }
@@ -346,6 +364,16 @@ struct ClubBooksView: View {
                     .padding(.top, 6)
                 }
             }
+        }
+    }
+
+    /// Admins: when the club read it, whether it's the favorite, or that it isn't the club's.
+    @ViewBuilder private func changeButton(_ cb: ClubBook, club: AuroraAPI.ClubDetail) -> some View {
+        if club.myRole.isAdmin {
+            Button { detailing = cb } label: { upNextMark("pencil") }
+                .buttonStyle(.plain)
+                .padding(-6)
+                .accessibilityLabel("\(ClubPastBooks.edit) \(cb.book.title)")
         }
     }
 

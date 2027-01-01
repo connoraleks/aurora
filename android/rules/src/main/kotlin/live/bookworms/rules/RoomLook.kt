@@ -43,8 +43,11 @@ data class RoomBooks(val last: SpaceBook?, val others: List<SpaceBook>) {
     companion object {
         private const val PLACES = 3
 
-        /** Of what it [finished], the latest first, and what its members have in common ([shared]). The [current] one is at the top of the page already. */
-        fun of(current: SpaceBook?, shared: List<SpaceBook>, finished: List<SpaceBook>): RoomBooks {
+        /**
+         * Only books the club read together: of what it [finished], the latest first. Its [favorite] always has a place.
+         * The [current] one is at the top of the page already.
+         */
+        fun of(current: SpaceBook?, finished: List<SpaceBook>, favorite: String? = null): RoomBooks {
             val taken = HashSet<String>()
             // Another edition of a book is the same one to look at.
             fun fresh(book: SpaceBook): Boolean {
@@ -52,8 +55,10 @@ data class RoomBooks(val last: SpaceBook?, val others: List<SpaceBook>) {
                 return (book.id !in taken && title !in taken).also { if (it) taken += listOf(book.id, title) }
             }
             current?.let(::fresh)
-            val done = finished.filter(::fresh)
-            return RoomBooks(done.firstOrNull(), (done.drop(1) + shared.filter(::fresh)).take(if (done.isEmpty()) PLACES else PLACES - 1))
+            val own = finished.filter(::fresh)
+            val star = own.drop(PLACES).find { it.id == favorite }
+            val shown = if (star == null) own.take(PLACES) else own.take(PLACES - 1) + star
+            return RoomBooks(shown.firstOrNull(), shown.drop(1))
         }
     }
 }

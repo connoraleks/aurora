@@ -130,7 +130,7 @@ export function meetingsStatus(next: { starts_at: string; timezone: string } | n
 }
 
 /** The line to the club's Books page: the next pick and how many the club has finished. `finished` counts up to `limit`. */
-export function booksStatus(upNextTitle: string | null, finished: number, limit = 20): string {
+export function booksStatus(upNextTitle: string | null, finished: number, limit = 200): string {
   const parts: string[] = [];
   if (upNextTitle) parts.push(`Up next: ${upNextTitle}`);
   if (finished > 0) parts.push(`${finished >= limit ? `${limit}+` : finished} finished`);

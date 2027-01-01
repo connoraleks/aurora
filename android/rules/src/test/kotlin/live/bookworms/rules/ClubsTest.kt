@@ -222,13 +222,13 @@ class ClubsTest {
     }
 
     @Serializable
-    private data class Shelves(val current: Book?, val shared: List<Book>, val finished: List<Book>)
+    private data class Shelves(val current: Book?, val finished: List<Book>, val favorite: String?)
 
     @Serializable
     private data class OnShelf(val last: String?, val others: List<String>)
 
     @Test fun `puts the same books on a room's shelf as the website`() = replay<Shelves, OnShelf>("room-shelf") { asked ->
-        RoomBooks.of(asked.current?.known(), asked.shared.map(Book::known), asked.finished.map(Book::known)).run { OnShelf(last?.id, others.map { it.id }) }
+        RoomBooks.of(asked.current?.known(), asked.finished.map(Book::known), asked.favorite).run { OnShelf(last?.id, others.map { it.id }) }
     }
 
     @Serializable

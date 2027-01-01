@@ -61,7 +61,6 @@ import live.bookworms.app.design.seen
 import live.bookworms.app.friends.Lit
 import live.bookworms.app.friends.PageCover
 import live.bookworms.app.library.KeepsakeStanding
-import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.Mode
 import live.bookworms.rules.Portraits
 import live.bookworms.rules.Quest
@@ -91,14 +90,13 @@ private class RoomSizes(wide: Dp) {
 
 /**
  * A club's room (ClubRoomCard on the iPhone): on the top shelf the book it finished last with two
- * more beside it and a keepsake at each end, and under it two seals it earned and its members' portraits, with what there is to do with it. Without the [room]
- * the shelf stands with what the club finished.
+ * more beside it and a keepsake at each end, and under it two seals it earned and its members' portraits, with what there is to do with it.
  */
 @Composable
-internal fun ClubRoomCard(club: Club, room: ClubRoom?, quests: List<Quest>?, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth(), padding = Inside) {
+internal fun ClubRoomCard(club: Club, quests: List<Quest>?, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth(), padding = Inside) {
     BoxWithConstraints {
         val sizes = RoomSizes(maxWidth + Inside * 2)
-        val books = club.onShelf(room)
+        val books = club.onShelf()
         val seals = quests.orEmpty().filter { it.earned }.take(Portraits.SEALS)
         val hang = Portraits.of(club.members, seals.size)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -131,12 +129,12 @@ internal fun ClubRoomCard(club: Club, room: ClubRoom?, quests: List<Quest>?, doo
     }
 }
 
-private fun Club.onShelf(room: ClubRoom?) = RoomBooks.of(current?.book, room?.shared.orEmpty().map { it.book }, finished.map { it.book })
+private fun Club.onShelf() = RoomBooks.of(current?.book, finished.map { it.book }, finished.find { it.favorite }?.book?.id)
 
 /** The room's first shelf as it would be with this [look], to be looked at. */
 @Composable
-internal fun RoomSample(club: Club, room: ClubRoom?, look: RoomLook) = GlassPanel(Modifier.fillMaxWidth().clearAndSetSemantics {}, padding = Inside) {
-    BoxWithConstraints { TopShelf(look, club.onShelf(room), RoomSizes(maxWidth + Inside * 2), null) }
+internal fun RoomSample(club: Club, look: RoomLook) = GlassPanel(Modifier.fillMaxWidth().clearAndSetSemantics {}, padding = Inside) {
+    BoxWithConstraints { TopShelf(look, club.onShelf(), RoomSizes(maxWidth + Inside * 2), null) }
 }
 
 @Composable

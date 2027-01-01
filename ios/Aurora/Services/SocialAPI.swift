@@ -531,13 +531,23 @@ struct ClubBook: Decodable, Identifiable, Hashable {
     /// When the club made it the current book; nil until then, and where it isn't asked for.
     var startedAt: String?
     let finishBy: String?
+    /// When the club read a finished book, as far as anyone remembers.
+    var readYear: Int?
+    var readMonth: Int?
+    /// The one the club picked as its favorite.
+    var isFavorite: Bool?
     let book: BookSummary
+
+    var when: ClubPastBooks.When { ClubPastBooks.When(year: readYear, month: readMonth) }
 
     enum CodingKeys: String, CodingKey {
         case id, status, book
         case bookId = "book_id"
         case startedAt = "started_at"
         case finishBy = "finish_by"
+        case readYear = "read_year"
+        case readMonth = "read_month"
+        case isFavorite = "is_favorite"
     }
 }
 
@@ -1772,18 +1782,80 @@ extension AuroraAPI {
     }
 
     /// A club's finished books, the last one read first, so their discussions stay reachable from the club page.
-    func finishedClubBooks(clubId: UUID, limit: Int = 20) async throws -> [ClubBook] {
+    func finishedClubBooks(clubId: UUID, limit: Int = 200) async throws -> [ClubBook] {
         try await client
             .from("club_books")
             .select(Reads.clubBookColumns)
             .eq("club_id", value: clubId.uuidString)
             .eq("status", value: "finished")
-            // The last one read, not the last one added: a book can wait in Up next for months.
+            // The last one the club read, not the last one added: a book from years ago can arrive
+            // today. Ones nobody remembers the date of come last.
+            .order("read_year", ascending: false, nullsFirst: false)
+            .order("read_month", ascending: false, nullsFirst: false)
             .order("started_at", ascending: false, nullsFirst: false)
             .order("created_at", ascending: false)
             .limit(limit)
             .execute()
             .value
+    }
+
+    /// Admins put books the club read before Book Worms, or outside it, on its shelf. They arrive
+    /// finished, so nobody gets an alert, and ones the club has already are left alone.
+    func addPastClubBooks(clubId: UUID, books: [(book: BookCandidate, when: ClubPastBooks.When)]) async throws {
+        struct Past: Encodable {
+            let book_id: UUID
+            let year: Int?
+            let month: Int?
+        }
+        struct Params: Encodable {
+            let p_club: UUID
+            let p_books: [Past]
+        }
+        var past: [Past] = []
+        for (book, when) in books {
+            past.append(Past(book_id: try await bookId(of: book), year: when.year, month: when.month))
+        }
+        try await client.rpc("add_past_club_books", params: Params(p_club: clubId, p_books: past)).execute()
+    }
+
+    /// The book's id, added to the catalog first when a search brought it from outside.
+    private func bookId(of candidate: BookCandidate) async throws -> UUID {
+        if let id = candidate.bookId { return id }
+        return try await upsertBook(candidate)
+    }
+
+    /// Admins say when the club read a finished book, and whether it's the club's favorite: there is one at most.
+    func setClubBookDetails(clubId: UUID, book: ClubBook, when: ClubPastBooks.When, favorite: Bool) async throws {
+        struct Dates: Encodable {
+            let read_year: Int?
+            let read_month: Int?
+            enum CodingKeys: CodingKey { case read_year, read_month }
+            // Written out so that "not sure" is sent as null: left out, it would change nothing.
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(read_year, forKey: .read_year)
+                try c.encode(read_month, forKey: .read_month)
+            }
+        }
+        if when != book.when {
+            struct Row: Decodable { let id: UUID }
+            let rows: [Row] = try await client
+                .from("club_books")
+                .update(Dates(read_year: when.year, read_month: when.month))
+                .eq("id", value: book.id.uuidString)
+                .eq("club_id", value: clubId.uuidString)
+                .select("id")
+                .execute()
+                .value
+            if rows.isEmpty { throw SocialError.message("Only the owner and admins can change the club's shelf.") }
+        }
+        if favorite != (book.isFavorite == true) {
+            struct Params: Encodable {
+                let p_club_book: UUID
+                let p_on: Bool
+            }
+            try await client.rpc("set_club_favorite", params: Params(p_club_book: book.id, p_on: favorite)).execute()
+        }
     }
 
     /// Admins start a book from Up next: the one being read ends and this one starts, with the day

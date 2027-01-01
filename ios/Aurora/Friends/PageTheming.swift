@@ -334,7 +334,9 @@ private struct PageThemed: ViewModifier {
             .environment(\.pageTheme, space.theme)
             .tint(space.theme.tint)
         let books = GlowBook.list(ProfileSpaceRules.backdropBooks(space))
-        if !books.isEmpty {
+        // A club's books arrive after its color does, and starting over then would move the page: a
+        // colored page is the same one with books and without.
+        if !books.isEmpty || space.theme.wash != nil {
             // The cover glow from the theme book (or the first Top 8 book) over the page's color,
             // with the rest of the Top 8 as the shelf glow.
             themed

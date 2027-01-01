@@ -4,13 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { INVITE_GONE, declinedNote, inviteErrorMessage, type ClubInviteOption } from "@/domain/club-invites";
+import { PAST_AT_ONCE, PAST_WORDS } from "@/domain/club-past-books";
 import { latestFinishBy } from "@/domain/finish-by";
 import { isWellFormedInviteCode, normalizeInviteCode } from "@/domain/invites";
 import type { Saved } from "@/components/ui/save-form";
 import { DIDNT_SAVE } from "@/domain/shelve";
 import { dayKey } from "@/domain/stats";
+import { candidateSchema, upsertCandidate } from "@/lib/catalog-add";
 import { getClubInviteOptions } from "@/lib/club-invites";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { trackUsage } from "@/lib/usage-stats";
 
@@ -146,6 +148,60 @@ export async function setClubBookStatusAction(formData: FormData): Promise<{ err
   // The club page and its Books page both show these.
   revalidatePath(`/clubs/${clubId}`, "layout");
   return error ? { error: DIDNT_SAVE } : {};
+}
+
+/** A month without its year says nothing. */
+const readWhenSchema = z
+  .object({ year: z.number().int().min(1900).max(2200).nullable(), month: z.number().int().min(1).max(12).nullable() })
+  .transform((when) => (when.year ? when : { year: null, month: null }));
+
+const pastBooksSchema = z
+  .array(z.object({ book: z.union([z.object({ id: z.uuid() }), candidateSchema]), when: readWhenSchema }))
+  .min(1)
+  .max(PAST_AT_ONCE);
+
+/** Admins put books the club read before Book Worms, or outside it, on its shelf. Nobody gets an alert. */
+export async function addPastClubBooksAction(clubId: string, books: z.input<typeof pastBooksSchema>): Promise<{ error?: string }> {
+  const club = z.uuid().safeParse(clubId);
+  const picked = pastBooksSchema.safeParse(books);
+  if (!club.success || !picked.success || !(await getViewer())) return { error: PAST_WORDS.notAdded };
+  const supabase = await createClient();
+  const rows: { book_id: string; year: number | null; month: number | null }[] = [];
+  // A few at a time, so a long list doesn't crowd out everyone else's requests.
+  for (let from = 0; from < picked.data.length; from += 8) {
+    const some = await Promise.all(
+      picked.data.slice(from, from + 8).map(async ({ book, when }) => ({ id: "id" in book ? book.id : await upsertCandidate(supabase, book), when })),
+    );
+    for (const { id, when } of some) {
+      if (!id) return { error: PAST_WORDS.notAdded };
+      rows.push({ book_id: id, ...when });
+    }
+  }
+  const { error } = await supabase.rpc("add_past_club_books", { p_club: club.data, p_books: rows });
+  if (error) return { error: PAST_WORDS.notAdded };
+  revalidatePath(`/clubs/${club.data}`, "layout");
+  return {};
+}
+
+const clubBookDetailsSchema = z.object({ clubId: z.uuid(), clubBookId: z.uuid(), when: readWhenSchema, favorite: z.boolean() });
+
+/** Admins say when the club read one of its finished books, and whether it's the favorite. */
+export async function setClubBookDetailsAction(input: z.input<typeof clubBookDetailsSchema>): Promise<{ error?: string }> {
+  const parsed = clubBookDetailsSchema.safeParse(input);
+  if (!parsed.success) return { error: DIDNT_SAVE };
+  const { clubId, clubBookId, when, favorite } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("club_books")
+    .update({ read_year: when.year, read_month: when.month })
+    .eq("id", clubBookId)
+    .eq("club_id", clubId)
+    .eq("status", "finished")
+    .select("is_favorite")
+    .maybeSingle();
+  const star = error || !data ? null : data.is_favorite === favorite ? {} : await supabase.rpc("set_club_favorite", { p_club_book: clubBookId, p_on: favorite });
+  revalidatePath(`/clubs/${clubId}`, "layout");
+  return !star || ("error" in star && star.error) ? { error: DIDNT_SAVE } : {};
 }
 
 const startBookSchema = z.object({

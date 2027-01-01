@@ -115,13 +115,15 @@ function left(spots: ReturnType<typeof raceSpots>, index: number, gap: number): 
 const spaceBook = (id: string, title = id) => ({ id, title, authors: [], cover_url: null });
 const [HOLLOW, SALT, MAP, GLASS, EMMA] = [["h", "Hollow Pines"], ["s", "Salt and Starlight"], ["m", "A Map of Quiet Rivers"], ["g", "The Glass Orchard"], ["e", "Emma"]].map(([id, title]) => spaceBook(id, title));
 const SHELVES = [
-  { current: null, shared: [], finished: [] },
-  { current: null, shared: [HOLLOW, SALT, MAP, GLASS], finished: [] },
-  { current: EMMA, shared: [EMMA, HOLLOW, SALT, MAP, GLASS], finished: [HOLLOW] },
+  { current: null, finished: [], favorite: null },
+  { current: EMMA, finished: [HOLLOW], favorite: null },
   // Another edition of what it reads now, or of one that stands there, is the same book.
-  { current: EMMA, shared: [spaceBook("e2", "Emma!"), spaceBook("h2", "HOLLOW  Pines"), SALT], finished: [spaceBook("e3", "Émma"), HOLLOW] },
-  { current: null, shared: [EMMA], finished: [HOLLOW, SALT, MAP, GLASS] },
-  { current: EMMA, shared: [], finished: [EMMA] },
+  { current: EMMA, finished: [spaceBook("e3", "Émma"), HOLLOW, spaceBook("h2", "HOLLOW  Pines"), SALT], favorite: null },
+  { current: null, finished: [HOLLOW, SALT, MAP, GLASS], favorite: null },
+  // The favorite keeps a place.
+  { current: null, finished: [HOLLOW, SALT, MAP, GLASS], favorite: GLASS.id },
+  { current: null, finished: [HOLLOW, SALT, MAP, GLASS], favorite: HOLLOW.id },
+  { current: EMMA, finished: [EMMA, HOLLOW], favorite: EMMA.id },
 ];
 const TITLES = ["Carl’s Doomsday Scenario", "Carl's  Doomsday Scenario", "Пикник на обочине", "Les Misérables", "7½ Deaths", "7 1/2 Deaths", "7 ½ Deaths", "ﬁn", "!!!", "百年の孤独", "Straße", "İstanbul"];
 
@@ -308,8 +310,8 @@ export const CLUBS_CASES: Record<string, SharedCases> = {
 
   "title-keys": ask("src/domain/covers.ts", TITLES, titleKey),
 
-  "room-shelf": ask("src/domain/club-room.ts", SHELVES, ({ current, shared, finished }) => {
-    const { last, others } = roomShelf(current, { shared, finished });
+  "room-shelf": ask("src/domain/club-room.ts", SHELVES, ({ current, finished, favorite }) => {
+    const { last, others } = roomShelf(current, finished, favorite);
     return { last: last?.id ?? null, others: others.map((b) => b.id) };
   }),
 

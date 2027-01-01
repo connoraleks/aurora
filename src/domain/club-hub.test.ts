@@ -124,7 +124,8 @@ describe("tile statuses", () => {
   });
   it("books", () => {
     expect(booksStatus("Rivers", 1)).toBe("Up next: Rivers · 1 finished");
-    expect(booksStatus(null, 25)).toBe("20+ finished");
+    expect(booksStatus(null, 25)).toBe("25 finished");
+    expect(booksStatus(null, 200)).toBe("200+ finished");
     expect(booksStatus(null, 0)).toBe("Up next and past books");
   });
   it("Chat says the latest message, or invites the first one", () => {
