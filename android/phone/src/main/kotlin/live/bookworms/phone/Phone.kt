@@ -62,6 +62,11 @@ class Phone {
         airplaneMode(false)
         // One network that stays. With both, the phone moves from Wi-Fi to 5G when it likes, and what's being asked is cut off.
         shell("svc wifi disable")
+        asInstalled()
+    }
+
+    /** Closes the app, and nothing of it is left on the phone. */
+    fun asInstalled() {
         shell("pm clear $APP")
     }
 
