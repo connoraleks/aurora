@@ -75,6 +75,7 @@ export const PICTURE_CASES: Record<string, SharedCases> = {
       ["club_pick", "!!!"],
       ["club_finish", "The Night Owls"],
       ["club_finish", "百"],
+      ["club_card", "The Night Owls"],
     ] satisfies [ShareCardKind, string | number][],
     ([kind, name]) => shareCardFileName(kind, name),
   ),

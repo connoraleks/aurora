@@ -17,11 +17,13 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.InviteState
 import live.bookworms.rules.Person
 import live.bookworms.rules.Reads
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.RoomLook
 
 /** Looking after a club, at the database: the same questions and changes as the iPhone app's. What you may change is decided there. */
 internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBackend {
@@ -99,12 +101,21 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
         put("description", description?.trim()?.ifEmpty { null })
     }) { eq("id", clubId) }
 
-    override suspend fun clubChat(clubId: String): Boolean = door.signedIn {
-        val rows = door.rows(client.from("clubs").select(Columns.list("chat_on")) { filter { eq("id", clubId) } }.data)
-        (rows.firstOrNull() ?: throw door.notYours()).jsonObject.getValue("chat_on").jsonPrimitive.boolean
+    override suspend fun saveClubLook(clubId: String, look: ClubLook, was: ClubLook) = dress(clubId, look.stored, was.stored)
+    override suspend fun saveClubRoom(clubId: String, look: RoomLook, was: RoomLook) = dress(clubId, look.stored, was.stored)
+
+    private suspend fun dress(clubId: String, now: JsonObject, was: JsonObject) {
+        val changes = now.filter { (column, value) -> was[column] != value }
+        if (changes.isNotEmpty()) change("clubs", JsonObject(changes)) { eq("id", clubId) }
     }
 
-    override suspend fun setClubChat(clubId: String, on: Boolean) = change("clubs", buildJsonObject { put("chat_on", on) }) { eq("id", clubId) }
+    override suspend fun clubSwitches(clubId: String): Set<ClubSwitch> = door.signedIn {
+        val rows = door.rows(client.from("clubs").select(Columns.list(ClubSwitch.entries.map { it.column })) { filter { eq("id", clubId) } }.data)
+        val club = (rows.firstOrNull() ?: throw door.notYours()).jsonObject
+        ClubSwitch.entries.filter { club.getValue(it.column).jsonPrimitive.boolean }.toSet()
+    }
+
+    override suspend fun setClubSwitch(clubId: String, which: ClubSwitch, on: Boolean) = change("clubs", buildJsonObject { put(which.column, on) }) { eq("id", clubId) }
     override suspend fun setClubRole(clubId: String, userId: String, role: ClubRole) = does("set_club_member_role", club(clubId), user(userId), "p_role" to JsonPrimitive(role.key))
     override suspend fun handOverClub(clubId: String, userId: String) = does("transfer_club_ownership", club(clubId), "p_new_owner" to JsonPrimitive(userId))
 
@@ -197,6 +208,12 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
         const val SOMEBODY_GONE = "Former member"
 
         val ClubRole.key: String get() = name.lowercase()
+
+        val ClubSwitch.column: String
+            get() = when (this) {
+                ClubSwitch.Chat -> "chat_on"
+                ClubSwitch.Superlatives -> "superlatives"
+            }
 
         val ReportStatus.key: String
             get() = when (this) {

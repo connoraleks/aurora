@@ -1,0 +1,10 @@
+{"from": "src/domain/club-look.ts", "cases": [
+  {"in":{"emblem":null,"motto":"","color":null},"out":{"emblem":null,"motto":null,"color":null}},
+  {"in":{"emblem":{"frame":"round","ink":"oxblood","motif":"book","initials":"TC"},"motto":"One more chapter","color":"#33415c"},"out":{"emblem":{"frame":"round","ink":"oxblood","motif":"book","initials":"TC"},"motto":"One more chapter","color":"#33415c"}},
+  {"in":{"emblem":{"frame":"seal","ink":"forest","motif":null,"initials":"é b"},"motto":"","color":"#AABBCC"},"out":{"emblem":{"frame":"seal","ink":"forest","initials":"EB"},"motto":null,"color":"#aabbcc"}},
+  {"in":{"emblem":{"frame":"seal","ink":"forest","motif":null,"initials":""},"motto":"  Two\nlines   and gaps  ","color":null},"out":{"emblem":null,"motto":"Two lines and gaps","color":null}},
+  {"in":{"emblem":null,"motto":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","color":null},"out":{"emblem":null,"motto":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","color":null}},
+  {"in":{"emblem":null,"motto":"📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚","color":null},"out":{"emblem":null,"motto":"📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚📚","color":null}},
+  {"in":{"emblem":null,"motto":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y","color":null},"out":{"emblem":null,"motto":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","color":null}},
+  {"in":{"emblem":null,"motto":"   ","color":null},"out":{"emblem":null,"motto":null,"color":null}}
+]}

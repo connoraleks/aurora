@@ -64,7 +64,7 @@ import live.bookworms.rules.ClubWords
 import live.bookworms.rules.Race
 import live.bookworms.rules.Words
 
-/** Everyone in a club, and who of them read most this week (ClubPeopleView on the iPhone). */
+/** Everyone in a club, the titles they hold, and who of them read most this week (ClubPeopleView on the iPhone). */
 @Composable
 fun ClubPeople(model: ClubModel, me: String, doors: ClubDoors, back: () -> Unit) {
     val known by model.page.collectAsStateWithLifecycle()
@@ -81,6 +81,7 @@ fun ClubPeople(model: ClubModel, me: String, doors: ClubDoors, back: () -> Unit)
         if (club == null) NoClub(known) { scope.launch { load() } } else {
             known.old?.let { OutOfDate(it, what = "club", whose = "this") }
             Members(club, doors)
+            known.titles?.let { SuperlativesPart(club, it, me, doors) }
             Leaderboard(club, if (known.old == null) board else board.copy(old = board.old.takeIf { board.weeks == null }), me, doors) { scope.launch { model.loadBoard() } }
         }
     }
@@ -88,7 +89,7 @@ fun ClubPeople(model: ClubModel, me: String, doors: ClubDoors, back: () -> Unit)
 
 /** A card with its [title] and a word [under] it, and what can be done at the [end]. */
 @Composable
-private fun Part(title: String, under: String, end: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
+internal fun Part(title: String, under: String, end: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val name = @Composable {
             Column {

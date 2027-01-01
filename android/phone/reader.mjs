@@ -1,4 +1,4 @@
-// Makes thirty readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes thirty-two readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
 // stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, one has no books yet,
@@ -260,12 +260,18 @@ const today = new Date().toISOString().slice(0, 10);
 await addCopies(counting.id, together, { "The Tin Observatory": midway });
 await addCopies(helping.id, together, { "The Tin Observatory": midway, "Forty Winters": { status: "finished", progress_percent: 100, started_on: "2026-12-01", finished_on: today } });
 
+// The one that reads in the club that ClubRoomPathTest decorates.
+const furnishing = await signUp("Hester Vale");
+const calling = await signUp("Osric Penn");
+const lit = await addBooks(furnishing.id, [{ title: "The Lantern Keepers", authors: ["Mara Teel"], page_count: 200 }]);
+for (const who of [furnishing, calling]) await addCopies(who.id, lit, { "The Lantern Keepers": midway });
+
 // Everybody has every achievement already and has seen it, or the card for a new one would lie over what a test
 // looks at. Two have yet to get their first: it's what their tests are about.
 const stamps = await ask("/rest/v1/achievements?select=key,thresholds,yearly", "GET");
 const year = new Date().getFullYear();
 const seen_at = "2026-01-01T12:00:00Z";
-for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting, running, ranking, adding, opening, counting, helping]) {
+for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting, running, ranking, adding, opening, counting, helping, furnishing, calling]) {
   const has = [stacking, earning].includes(who) ? stamps.filter((stamp) => stamp.key !== "bookworm") : stamps;
   await add("user_achievements", has.flatMap(({ key, thresholds, yearly }) =>
     (yearly ? [year - 1, year, year + 1] : thresholds.map((_, i) => i + 1)).map((level) => ({ user_id: who.id, key, level, earned_at: seen_at, seen_at, backfilled: true }))));
@@ -302,5 +308,7 @@ const args = {
   openingEmail: opening.email, openingPassword: opening.password, openingUserId: opening.id,
   countingEmail: counting.email, countingPassword: counting.password, countingUserId: counting.id,
   helpingEmail: helping.email, helpingPassword: helping.password, helpingUserId: helping.id,
+  furnishingEmail: furnishing.email, furnishingPassword: furnishing.password, furnishingUserId: furnishing.id,
+  callingEmail: calling.email, callingPassword: calling.password, callingUserId: calling.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

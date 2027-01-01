@@ -11,31 +11,33 @@ import live.bookworms.app.book.reported
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubCareBackend
+import live.bookworms.app.data.ClubCareBackend.Companion.notEarned
 import live.bookworms.app.data.ClubMember
+import live.bookworms.app.data.ClubSwitch
+import live.bookworms.app.friends.on
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.outlasting
-import live.bookworms.app.library.unlessOffline
+import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ReportReason
+import live.bookworms.rules.RoomLook
 import live.bookworms.rules.Words
 
 /**
- * Looks after a club: its name, its chat and who is in it, and gets you out of it. What it is now is
+ * Looks after a club: its name, what's switched on in it and who is in it, and gets you out of it. What it is now is
  * on its [page], which every change is on once the database said yes. After a no, or no answer at
  * all, the club is asked again first: somebody else may have changed it, or what you are in it.
  */
 class ClubCare(private val backend: ClubCareBackend, private val clubs: ClubStore, val page: ClubModel, private val clubId: String, private val me: String, val notes: Notes) : ViewModel() {
-    private val switched = MutableStateFlow<Boolean?>(null)
+    private val switches = ClubSwitches(backend, clubId)
 
-    /** Whether it has its chat. Null until that's known, and for who doesn't run it. */
-    val chat: StateFlow<Boolean?> = switched.asStateFlow()
+    /** What's switched on in it. One isn't in it until that's known, and none for who doesn't run it. */
+    val switched: StateFlow<Map<ClubSwitch, Boolean>> = switches.on
 
-    private val couldnt = MutableStateFlow<Old?>(null)
-
-    /** The chat couldn't be asked about. */
-    val trouble: StateFlow<Old?> = couldnt.asStateFlow()
+    /** The switches couldn't be asked about. */
+    val trouble: StateFlow<Old?> = switches.trouble
 
     private val going = MutableStateFlow<Set<String>>(emptySet())
 
@@ -44,24 +46,8 @@ class ClubCare(private val backend: ClubCareBackend, private val clubs: ClubStor
 
     suspend fun load() = viewModelScope.launch {
         page.load()
-        if (page.page.value.club?.role?.isAdmin == true && !switching) askChat()
+        if (page.page.value.club?.role?.isAdmin == true) switches.ask()
     }.join()
-
-    /** False when it can't be asked. */
-    private suspend fun askChat(): Boolean = try {
-        val before = switches
-        val on = backend.clubChat(clubId)
-        // Unless you switched it since.
-        if (switches == before) {
-            had = on
-            if (!switching) switched.value = on
-        }
-        couldnt.value = null
-        true
-    } catch (e: BackendError) {
-        couldnt.value = if (e.isOffline) Old.Offline else Old.Failed
-        false
-    }
 
     // What it's called
 
@@ -76,44 +62,32 @@ class ClubCare(private val backend: ClubCareBackend, private val clubs: ClubStor
         }
     }
 
-    // Its chat
+    // How it looks
 
-    /** As the club has it. */
-    private var had: Boolean? = null
-
-    /** How often you did. */
-    private var switches = 0
-    private var switching = false
-
-    /** Moves the switch at once. Of quick taps the last one counts. */
-    suspend fun setChat(on: Boolean): Outcome {
-        switched.value = on
-        switches++
-        if (switching) return Outcome.Busy
-        switching = true
-        return viewModelScope.outlasting(notes) {
+    /** Decorates its room, which [was] otherwise. What somebody else changed of it meanwhile stays. */
+    suspend fun decorate(look: RoomLook, was: RoomLook): Outcome = viewModelScope.outlasting(notes) {
+        var refused = ROOM_NOT_YOURS
+        page.saved(clubs, NOT_SAVED, { refused }, { look.on(it.room, was) == it.room }, { it.copy(room = look.on(it.room, was)) }) {
             try {
-                while (switched.value != had) {
-                    val to = checkNotNull(switched.value)
-                    try {
-                        backend.setClubChat(clubId, to)
-                        had = to
-                    } catch (e: BackendError) {
-                        val before = switches
-                        if (e.isUnsure && askChat()) {
-                            // Switched again meanwhile: that's sent whatever became of this one.
-                            if (switches != before) had = null
-                            if (had == null || had == to) continue
-                        }
-                        switched.value = had
-                        if (e.code == ClubCareBackend.NOT_YOURS) page.load()
-                        return@outlasting Outcome.Failed((if (e.code == ClubCareBackend.NOT_YOURS) "Only the owner and admins can switch the chat on or off." else NOT_SAVED).unlessOffline(e))
-                    }
-                }
-                Outcome.Saved
-            } finally {
-                switching = false
+                backend.saveClubRoom(clubId, look, was)
+            } catch (e: BackendError) {
+                if (e.notEarned) refused = NOT_EARNED
+                throw e
             }
+        }
+    }
+
+    /** Its color, its emblem and its motto. */
+    suspend fun dress(look: ClubLook, was: ClubLook): Outcome = viewModelScope.outlasting(notes) {
+        change(NOT_SAVED, LOOK_NOT_YOURS, { look.on(it.look, was) == it.look }, { it.copy(look = look.on(it.look, was)) }) { backend.saveClubLook(clubId, look, was) }
+    }
+
+    // What's switched on
+
+    suspend fun switch(which: ClubSwitch, on: Boolean): Outcome = viewModelScope.outlasting(notes) {
+        switches.set(which, on) { page.load() }.also {
+            // Who holds them is the database's to say.
+            if (it == Outcome.Saved && which == ClubSwitch.Superlatives) page.load()
         }
     }
 
@@ -171,6 +145,9 @@ class ClubCare(private val backend: ClubCareBackend, private val clubs: ClubStor
 
     companion object {
         private const val NOT_SAVED = "Couldn't save. Try again."
+        const val ROOM_NOT_YOURS = "Only the owner and admins can decorate the club's room."
+        const val LOOK_NOT_YOURS = "Only the owner and admins can change how the club looks."
+        private const val NOT_EARNED = "You can only set out keepsakes you've earned."
 
         /** As long as the database keeps them. */
         const val LONGEST_NAME = 80

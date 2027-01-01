@@ -136,7 +136,7 @@ fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf:
                     if (known.reports > 0) GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Reports", listOf(ClubWords.reports(known.reports)), { doors.reports(club.id) }, Modifier.padding(horizontal = 6.dp)) }
                     ClubRoomCard(club, known.room, known.quests, doors)
                     known.room?.let { SharedBooksCard(club, it, me, doors) }
-                    MembersCard(club, at.places, known.room, doors)
+                    MembersCard(club, at.places, known.room, known.titles, doors)
                     TrophiesCard(club, known.quests, known.goal, doors)
                 }
                 else -> NoClub(known, model::again)

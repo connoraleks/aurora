@@ -1,0 +1,4 @@
+{"from": "src/domain/club-room.ts", "cases": [
+  {"in":{"shelf":"glass","keepsakes":[]},"out":{"room_shelf":"glass","room_keepsakes":[]}},
+  {"in":{"shelf":"walnut","keepsakes":["cat","mug"]},"out":{"room_shelf":"walnut","room_keepsakes":["cat","mug"]}}
+]}

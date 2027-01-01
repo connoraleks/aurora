@@ -10,6 +10,7 @@ import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.HeldTitle
 import live.bookworms.rules.Keepsake
 import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
@@ -20,6 +21,8 @@ import live.bookworms.rules.Reads
 import live.bookworms.rules.RoomLook
 import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SpaceBook
+import live.bookworms.rules.Superlative
+import live.bookworms.rules.Superlatives
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
@@ -251,5 +254,14 @@ class SupabaseClubsTest {
         for (question in listOf("club_room", "club_leaderboard")) assertEquals(json("""{"p_club":"c1","p_tz":"America/New_York"}"""), json(one("rpc/$question").body))
         service.answer("rpc/club_room", "null")
         assertNull("the database tells a stranger nothing", backend.clubRoom("c1", zone))
+    }
+
+    @Test fun `the titles it hands out`() = runBlocking {
+        val backend = signedIn()
+        service.answer("rpc/club_superlatives", """{"enabled":true,"can_edit":false,"members":4,"since":"2026-10-03T00:00:00+00:00","titles":[{"key":"talker","amount":12,"holders":["ana","leo"]},{"key":"night_owl","amount":3,"holders":["ana"]}]}""")
+        assertEquals(Superlatives(true, 4, listOf(HeldTitle(Superlative.Talker, 12, listOf("ana", "leo")))), backend.clubSuperlatives("c1"))
+        assertEquals(json("""{"p_club":"c1"}"""), json(one("rpc/club_superlatives").body))
+        service.answer("rpc/club_superlatives", "null")
+        assertNull("the database tells a stranger nothing", backend.clubSuperlatives("c1"))
     }
 }

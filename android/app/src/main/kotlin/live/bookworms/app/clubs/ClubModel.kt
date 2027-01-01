@@ -30,6 +30,7 @@ import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.Quest
 import live.bookworms.rules.Race
+import live.bookworms.rules.Superlatives
 import live.bookworms.rules.VoteTurn
 
 /**
@@ -38,9 +39,9 @@ import live.bookworms.rules.VoteTurn
  * club has read. They're null while nobody could be asked. [reports] is how many wait, as far as
  * that's known, and none for who doesn't run it. [fresh] is how many comments are new to you, by the club's books.
  * The [meetings] still to come are as they were asked for at [meetingsAt] (Ticks), and null while they couldn't be.
- * The [numbers] are of what it decides and has together, [pick] is what won its last vote, [quests] what it does and did together, and [goal] how far it is with what it wants to read, as far as that's known.
+ * The [numbers] are of what it decides and has together, [pick] is what won its last vote, [quests] what it does and did together, and [goal] how far it is with what it wants to read, as far as that's known. The [titles] its members hold are never kept on the phone.
  */
-data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val gone: Boolean = false, val old: Old? = null, val reports: Int = 0, val fresh: Map<String, Int> = emptyMap(), val meetings: List<Meeting>? = null, val meetingsAt: Long = 0, val numbers: ClubNumbers = ClubNumbers(), val pick: LastPick? = null, val quests: List<Quest>? = null, val goal: GoalLine? = null)
+data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val gone: Boolean = false, val old: Old? = null, val reports: Int = 0, val fresh: Map<String, Int> = emptyMap(), val meetings: List<Meeting>? = null, val meetingsAt: Long = 0, val numbers: ClubNumbers = ClubNumbers(), val pick: LastPick? = null, val quests: List<Quest>? = null, val goal: GoalLine? = null, val titles: Superlatives? = null)
 
 /** A club's goal for a [year], and how far all of it is. Without one there's none set. Who added what isn't in it. */
 @Serializable
@@ -180,10 +181,11 @@ class ClubModel(
             val pick = async { beside(was.pick) { backend.lastPick(clubId) } }
             val quests = async { beside(was.quests) { backend.clubQuests(clubId) } }
             val goal = async { beside(was.goal) { backend.clubGoal(clubId)?.let { GoalLine(it.year, it.goal) } } }
+            val titles = async { beside(was.titles) { backend.clubSuperlatives(clubId) } }
             val news = async { beside(was.fresh) { backend.newComments(clubId) } }
             val places = tried(was.places) { club.current?.let { backend.clubPlaces(it.id) }.orEmpty() }
             val (coming, askedAt) = meetings.await()
-            val fresh = KnownClub(club, places, room.await(), meetings = coming, meetingsAt = askedAt, reports = reports.await(), fresh = news.await().filterKeys { (visits[it] ?: 0) < at }, numbers = ClubNumbers(polls.await(), wishes.await(), lists.await(), vote.await(), free.await()), pick = pick.await(), quests = quests.await(), goal = goal.await())
+            val fresh = KnownClub(club, places, room.await(), meetings = coming, meetingsAt = askedAt, reports = reports.await(), fresh = news.await().filterKeys { (visits[it] ?: 0) < at }, numbers = ClubNumbers(polls.await(), wishes.await(), lists.await(), vote.await(), free.await()), pick = pick.await(), quests = quests.await(), goal = goal.await(), titles = titles.await())
             if (outs == before) stands(fresh.copy(old = failed?.old))
         }
     }
@@ -199,7 +201,7 @@ class ClubModel(
     private fun KnownClub.of(club: Club): KnownClub {
         val here = club.members.mapTo(HashSet()) { it.userId }
         val same = this.club?.current?.book?.id == club.current?.book?.id
-        return KnownClub(club, places?.filter { it.userId in here }.takeIf { same }, room?.let { room -> room.copy(members = room.members.filterKeys(here::contains)) }, reports = if (club.role.isAdmin) reports else 0, fresh = fresh, meetings = meetings, meetingsAt = meetingsAt, numbers = numbers, pick = pick, quests = quests, goal = goal)
+        return KnownClub(club, places?.filter { it.userId in here }.takeIf { same }, room?.let { room -> room.copy(members = room.members.filterKeys(here::contains)) }, reports = if (club.role.isAdmin) reports else 0, fresh = fresh, meetings = meetings, meetingsAt = meetingsAt, numbers = numbers, pick = pick, quests = quests, goal = goal, titles = titles)
     }
 
     private suspend fun stands(known: KnownClub) {

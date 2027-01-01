@@ -10,6 +10,7 @@ import live.bookworms.rules.Person
 import live.bookworms.rules.Race
 import live.bookworms.rules.RoomLook
 import live.bookworms.rules.SpaceBook
+import live.bookworms.rules.Superlatives
 
 /** A club you're in, and what you are to it. */
 @Serializable
@@ -119,6 +120,9 @@ interface ClubsBackend {
 
     /** Its members' weeks, as far as they let you know. */
     suspend fun clubWeeks(id: String, zone: ZoneId): List<Race.Week>
+
+    /** The titles it hands out, without one you may not see who holds. Null when you aren't in it. */
+    suspend fun clubSuperlatives(id: String): Superlatives?
 
     companion object {
         /** The database's own word for it. */

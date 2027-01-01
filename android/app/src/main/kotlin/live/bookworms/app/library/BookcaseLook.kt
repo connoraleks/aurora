@@ -143,7 +143,7 @@ internal val ShelfLook.sampleLabel: ShelfLabel? get() = if (edge == ShelfEdge.La
 
 /** Until your account says which stamps you have, there's nothing to choose from, or one you just got can be missing. */
 @Composable
-private fun Unasked(words: String, enabled: Boolean, again: () -> Unit) {
+internal fun Unasked(words: String, enabled: Boolean, again: () -> Unit) {
     Beside(Modifier.fillMaxWidth()) {
         Text(words, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
         TextButton("Try again", again, enabled = enabled, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))

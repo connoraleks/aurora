@@ -45,16 +45,6 @@ class SharePictures {
         )
     }
 
-    private fun card(width: Int, height: Int, page: Int, mark: Int): ByteArray = ByteArrayOutputStream().also { out ->
-        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
-            Canvas(this).run {
-                drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), 40f, 40f, Paint().apply { color = page })
-                drawCircle(width / 2f, height * 0.4f, width / 5f, Paint().apply { color = mark })
-                drawRect(width * 0.2f, height * 0.75f, width * 0.8f, height * 0.8f, Paint().apply { color = mark })
-            }
-        }.compress(Bitmap.CompressFormat.PNG, 100, out)
-    }.toByteArray()
-
     private fun studio() = PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copiesHere(), ME)
 
     private fun draw(name: String, shown: SemanticsMatcher, then: ComposeUiTest.() -> Unit = {}, content: @Composable () -> Unit) = picture(name, until = shown, then = then, content = content)
@@ -81,3 +71,14 @@ class SharePictures {
 
     @Test fun `the month in books`() = draw("share-month", hasText("4 books finished")) { MonthWrapSheet(remember { MonthWrapModel(service) { "2026-12-03" } }, remember { studio() }) {} }
 }
+
+/** Something like a picture the website draws. */
+internal fun card(width: Int, height: Int, page: Int, mark: Int): ByteArray = ByteArrayOutputStream().also { out ->
+    Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+        Canvas(this).run {
+            drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), 40f, 40f, Paint().apply { color = page })
+            drawCircle(width / 2f, height * 0.4f, width / 5f, Paint().apply { color = mark })
+            drawRect(width * 0.2f, height * 0.75f, width * 0.8f, height * 0.8f, Paint().apply { color = mark })
+        }
+    }.compress(Bitmap.CompressFormat.PNG, 100, out)
+}.toByteArray()

@@ -62,6 +62,11 @@ class Phone {
         airplaneMode(false)
         // One network that stays. With both, the phone moves from Wi-Fi to 5G when it likes, and what's being asked is cut off.
         shell("svc wifi disable")
+        asInstalled()
+    }
+
+    /** Closes the app, and nothing of it is left on the phone. */
+    fun asInstalled() {
         shell("pm clear $APP")
     }
 
@@ -340,11 +345,21 @@ class Phone {
         if (keyboard() == null) return
         Log.i("phone", "Presses Back to close the keyboard")
         device.pressBack()
-        keyboardGoes()
+        until("the keyboard stayed") { keyboard() == null }
     }
 
-    /** By itself, as when what was written is sent. Pressing Back while it goes would leave the page instead. */
-    fun keyboardGoes() = until("the keyboard stayed") { keyboard() == null }
+    /**
+     * By itself, as when what was written is sent, and for long enough to press Back: the phone takes that for
+     * the keyboard's until a moment after it's gone, or when it was about to come, and then the page stays.
+     */
+    fun keyboardGoes() {
+        var since = SystemClock.uptimeMillis()
+        until("the keyboard stayed") {
+            val now = SystemClock.uptimeMillis()
+            if (keyboard() != null) since = now
+            now - since > GONE
+        }
+    }
 
     /** All of what can be pressed stands above the keyboard, which is up. */
     fun seesAboveKeyboard(words: String) = until("\"$words\" isn't above the keyboard") {
@@ -407,6 +422,9 @@ class Phone {
 
         /** So many times it's looked at before it never stood still. */
         private const val STILL = 5
+
+        /** Since when the keyboard is gone for good. */
+        private const val GONE = 2_000
     }
 }
 

@@ -201,6 +201,11 @@ lists that and says how far it is. The design is
   December. The database counts. Who added what is asked each time and never kept on the phone. Its words come from the
   rules (`ClubGoal`). `/clubs/<id>/goal` and `/goal` (every club you're in, `ClubGoalsModel`) open from their links. What
   a club earned together (`Trophies`, rules) is on its page and, two of them, in its room.
+- **How a club looks** is saved by `ClubCare`: its room (`DecorateSheet`) and its color, emblem and motto (`ClubLookSheet`),
+  each in one go and only the columns that changed, on top of what somebody else picked meanwhile (`RoomLook.on`,
+  `ClubLook.on`, rules). The emblem is made in the same `PlateEditor` as a bookplate. Its switches are `ClubSwitches`. Who
+  holds a title is the database's answer for you each time (`club_superlatives`) and never kept on the phone. The club's
+  card is one more picture of the website's (`Moment.ClubCard`).
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 - **A link to bookworms.live** comes in through `AppModel.follow`, which waits until you're signed in and set up. `WebLink`
   (rules) says which addresses have a page here; the manifest claims only those, and anything else goes on to the browser.

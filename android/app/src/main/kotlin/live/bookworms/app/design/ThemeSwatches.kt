@@ -139,6 +139,13 @@ fun ThemeSample(theme: PageTheme, status: String, look: Look, cover: GlowArt?) =
     }
 }
 
+/** A piece of a page in [theme], or in the app's own look without one, with whatever is to be seen on it. */
+@Composable
+fun OnTheme(theme: PageTheme?, content: @Composable () -> Unit) = Dressed(Theme.look, theme) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(Modifier.fillMaxWidth().clip(shape).page(theme ?: PageTheme(), Theme.dress, lit = true).border(1.dp, Theme.card.line, shape).padding(16.dp)) { content() }
+}
+
 /** What [theme] makes of Night or Paper, whichever this is in. */
 @Composable
 private fun worn(theme: PageTheme): Dress {

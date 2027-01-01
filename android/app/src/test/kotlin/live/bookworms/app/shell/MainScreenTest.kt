@@ -26,6 +26,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -38,6 +39,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.navigation3.runtime.NavKey
 import java.time.Duration
 import java.time.LocalDateTime
@@ -232,6 +234,43 @@ class MainScreenTest {
         page.onNodeWithContentDescription("Invite Priya Nair").performSemanticsAction(SemanticsActions.OnClick)
         appears("You're not in Tidewater anymore.")
         page.onAllNodesWithText("Create invite link").assertCountEquals(0)
+    }
+
+    @Test fun `a club's room is decorated from its page and its settings, and that ends when you aren't in it anymore`() {
+        service.withClubs()
+        show()
+        page.runOnIdle { places.open(ClubKey("tide")) }
+        appears("Club card")
+        page.onNodeWithContentDescription("Decorate the club room").performSemanticsAction(SemanticsActions.OnClick)
+        appears("2 of 2 set out")
+        page.onNodeWithContentDescription("Cancel").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodesWithText("2 of 2 set out").fetchSemanticsNodes().isEmpty() }
+        page.runOnIdle { places.open(ClubSettingsKey("tide")) }
+        appears("Glass, 2 keepsakes")
+        page.onNode(hasClickAction() and hasText("Club room")).performSemanticsAction(SemanticsActions.OnClick)
+        appears("2 of 2 set out")
+        button("Oak").performSemanticsAction(SemanticsActions.OnClick)
+        service.clubs = service.clubs.filter { it.id != "tide" }
+        service.clubPages = emptyMap()
+        service.before = { if (it.startsWith("saveClubRoom")) throw BackendError(403, ClubCareBackend.NOT_YOURS, "no") }
+        // The page under it has one too.
+        page.onNode(hasClickAction() and hasText("Save") and hasAnyAncestor(isDialog())).performSemanticsAction(SemanticsActions.OnClick)
+        appears("You're not in Tidewater anymore.")
+        page.onAllNodesWithText("2 of 2 set out").assertCountEquals(0)
+    }
+
+    @Test fun `a club's card opens from its page, and goes with the club`() {
+        service.withClubs()
+        show()
+        page.runOnIdle { places.open(ClubKey("tide")) }
+        appears("Club card")
+        button("Club card").performSemanticsAction(SemanticsActions.OnClick)
+        appears("The picture has the club's name, what it has read, and books you have in common. It names nobody.")
+        service.clubs = service.clubs.filter { it.id != "tide" }
+        service.clubPages = emptyMap()
+        for (state in listOf(Lifecycle.State.STARTED, Lifecycle.State.RESUMED)) page.activityRule.scenario.moveToState(state)
+        appears("You're not in Tidewater anymore.")
+        page.onAllNodesWithContentDescription("Close").assertCountEquals(0)
     }
 
     @Test fun `a club's next book is chosen from its Books page, and that ends when you aren't in it anymore`() {

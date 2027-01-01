@@ -18,6 +18,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import live.bookworms.app.friends.on
 import live.bookworms.app.library.label
 import live.bookworms.rules.AppVersions
 import live.bookworms.rules.Author
@@ -29,6 +30,7 @@ import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.ClubGoal
 import live.bookworms.rules.ClubLibrary
+import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubRoom
@@ -78,6 +80,7 @@ import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.Reviews
+import live.bookworms.rules.RoomLook
 import live.bookworms.rules.ShelfGoal
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
@@ -85,6 +88,7 @@ import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Spot
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
+import live.bookworms.rules.Superlatives
 import live.bookworms.rules.ThemeBook
 import live.bookworms.rules.Trophy
 import live.bookworms.rules.Unlock
@@ -1673,6 +1677,14 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return rooms[id]
     }
 
+    var superlatives = mapOf<String, Superlatives>()
+
+    override suspend fun clubSuperlatives(id: String): Superlatives? {
+        ask("clubSuperlatives $id")
+        if (clubs.none { it.id == id }) return null
+        return superlatives[id]?.let { it.copy(titles = it.titles.filter { title -> title.holders.none(blockedIds::contains) }) } ?: Superlatives(members = clubPages[id]?.members?.size ?: 0)
+    }
+
     override suspend fun clubWeeks(id: String, zone: ZoneId): List<Race.Week> {
         ask("clubWeeks $id $zone")
         return weeks[id].orEmpty()
@@ -1691,7 +1703,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     private fun changesClub(id: String, change: (Club) -> Club) {
         val now = clubPages[id] ?: throw yours
-        clubPages = clubPages + (id to change(now).also { next -> clubs = clubs.map { if (it.id == id) it.copy(name = next.name, role = next.role, members = next.members.size, description = next.description) else it } })
+        clubPages = clubPages + (id to change(now).also { next -> clubs = clubs.map { if (it.id == id) it.copy(name = next.name, role = next.role, members = next.members.size, description = next.description, look = next.look) else it } })
     }
 
     /** An admin's change to what the club reads. */
@@ -1784,12 +1796,27 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun describeClub(clubId: String, name: String, description: String?) = changing("describeClub $clubId $name, $description") { changesClub(clubId) { it.copy(name = name, description = description) } }
 
-    override suspend fun clubChat(clubId: String): Boolean {
-        ask("clubChat $clubId")
-        return clubId !in quietClubs
+    override suspend fun saveClubLook(clubId: String, look: ClubLook, was: ClubLook) = changing("saveClubLook $clubId ${look.stored}") { changesClub(clubId) { it.copy(look = look) } }
+
+    /** What you've earned is [earned], or it's out already. */
+    override suspend fun saveClubRoom(clubId: String, look: RoomLook, was: RoomLook) = changing("saveClubRoom $clubId ${look.stored}") {
+        changesClub(clubId) {
+            if (look.keepsakes.any { one -> one !in RoomLook.choices(earned, it.room.keepsakes) }) throw BackendError(403, ClubCareBackend.NOT_YOURS, "keepsake not earned")
+            it.copy(room = look)
+        }
     }
 
-    override suspend fun setClubChat(clubId: String, on: Boolean) = changing("setClubChat $clubId $on") { quietClubs = if (on) quietClubs - clubId else quietClubs + clubId }
+    override suspend fun clubSwitches(clubId: String): Set<ClubSwitch> {
+        ask("clubSwitches $clubId")
+        return setOfNotNull(ClubSwitch.Chat.takeIf { clubId !in quietClubs }, ClubSwitch.Superlatives.takeIf { superlatives[clubId]?.on == true }).also { after("clubSwitches") }
+    }
+
+    override suspend fun setClubSwitch(clubId: String, which: ClubSwitch, on: Boolean) = changing("setClubSwitch $clubId $which $on") {
+        when (which) {
+            ClubSwitch.Chat -> quietClubs = if (on) quietClubs - clubId else quietClubs + clubId
+            ClubSwitch.Superlatives -> superlatives += clubId to (superlatives[clubId] ?: Superlatives(members = clubPages[clubId]?.members?.size ?: 0)).copy(on = on)
+        }
+    }
 
     override suspend fun setClubRole(clubId: String, userId: String, role: ClubRole) = changing("setClubRole $clubId $userId ${role.name}") {
         changesClub(clubId) { club -> club.copy(members = club.members.map { if (it.userId == userId) it.copy(role = role) else it }) }

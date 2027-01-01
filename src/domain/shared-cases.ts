@@ -16,6 +16,7 @@ import { BOOK_PEOPLE_CASES } from "./shared-cases-book-people";
 import { BOOKPLATE_CASES } from "./shared-cases-bookplate";
 import { CLUB_GOAL_CASES } from "./shared-cases-club-goals";
 import { CLUB_LIBRARY_CASES } from "./shared-cases-club-library";
+import { CLUB_LOOKS_CASES } from "./shared-cases-club-looks";
 import { CLUBS_CASES } from "./shared-cases-clubs";
 import { CUSTOMIZE_CASES } from "./shared-cases-customize";
 import { DISCUSSION_CASES } from "./shared-cases-discussion";
@@ -328,6 +329,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...CLUBS_CASES,
   ...CLUB_GOAL_CASES,
   ...CLUB_LIBRARY_CASES,
+  ...CLUB_LOOKS_CASES,
   ...VOTE_CASES,
   ...DISCUSSION_CASES,
   ...CUSTOMIZE_CASES,

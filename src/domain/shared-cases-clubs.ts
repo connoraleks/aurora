@@ -4,7 +4,7 @@ import { booksStatus, CLUB_FINISH_DAYS, clubStanding, finishByShort, finishBySta
 import { declinedNote, inviteErrorMessage, inviteStateLabel, inviteSummary, type ClubInviteState } from "./club-invites";
 import { clubColor, clubInk, emblemLabel, parseClubLook } from "./club-look";
 import { canChangeRole, canEditClub, canLeave, canRemove, type Role } from "./club-roles";
-import { clubTheme, memberBadge, memberLine, parseClubRoom, parseRoomLook, roomPortraits, roomShelf, roomStats } from "./club-room";
+import { clubTheme, memberLine, parseClubRoom, parseRoomLook, roomPortraits, roomShelf, roomStats } from "./club-room";
 import { sharedEmpty, sharedLine, sharedReaders } from "./club-shared-books";
 import { titleKey } from "./covers";
 import { formatInviteCode, isWellFormedInviteCode, normalizeInviteCode } from "./invites";
@@ -288,12 +288,6 @@ export const CLUBS_CASES: Record<string, SharedCases> = {
       reading: thisYear == null || allTime == null ? null : { thisYear, allTime },
       joinedAt: "2026-12-05T01:30:00.123+00:00",
     }),
-  ),
-
-  "club-member-badge": ask(
-    "src/domain/club-room.ts",
-    (["owner", "admin", "member"] as const).flatMap((role) => ["me", "ana", null].map((founder) => ({ role, founder }))),
-    ({ role, founder }) => memberBadge({ user_id: "me", role }, founder, { enabled: false, canEdit: false, titles: [] } as unknown as Parameters<typeof memberBadge>[2]),
   ),
 
   "room-look": ask(

@@ -52,7 +52,7 @@ class SharePicturesTest {
     @Test fun `each side of the library card says what's on it and where its link leads`() = replay<CardAsked, CardWords>("library-card-words") { (key, named) ->
         val side = CardSide.entries.first { it.name.lowercase() == key }
         val card = side.moment("sam", named)
-        CardWords(CardSide.NAME, side.label, card.note, card.link("https://bookworms.live").let { if (it.endsWith(".live")) "$it/" else it }, CardSide.LINK_PROMPT, CardSide.LINK)
+        CardWords(CardSide.NAME, side.label, card.note, card.link("https://bookworms.live")!!.let { if (it.endsWith(".live")) "$it/" else it }, CardSide.LINK_PROMPT, CardSide.LINK)
     }
 
     @Test fun `while one side is drawn the other stays, and it's said which names you`() {
@@ -93,6 +93,7 @@ class SharePicturesTest {
             "checkout_card" -> Moment.CheckoutCard("sam")
             "club_pick" -> Moment.ClubPick("cb", "e", said, "Emma")
             "club_finish" -> Moment.ClubFinish("cb", "e", said)
+            "club_card" -> Moment.ClubCard("c", said)
             else -> Moment.Reading(ReadingPicture.entries.first { it.key == kind.jsonPrimitive.content })
         }.fileName
     }
