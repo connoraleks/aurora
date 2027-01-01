@@ -354,6 +354,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             library.openLending()
             places.tagged()
         }, library = places::tagged),
+        shelf = { _, _ -> },
     ) }
     fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
         book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },

@@ -6,11 +6,12 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -164,7 +165,7 @@ class ReviewPageTest : OnPeople() {
         assertTrue(has(hasSetTextAction() and hasText("Same here.")))
     }
 
-    @Test fun `it stops at a thousand letters, and counts near the end`() {
+    @Test fun `it counts near the end, and points out more than a thousand letters without cutting any`() {
         show()
         appears("First!")
         box.performTextInput("a".repeat(800))
@@ -173,7 +174,12 @@ class ReviewPageTest : OnPeople() {
         box.performTextInput("b")
         appears("801/1000")
         box.performTextInput("c".repeat(300))
-        appears("1000/1000")
+        appears("1101/1000")
+        assertTrue(has(hasText("That's 1,101 characters. This can have 1,000.")))
+        button("Reply").assertIsNotEnabled()
+        box.performTextReplacement("Same here.")
+        goes("This can have")
+        button("Reply").assertIsEnabled()
     }
 
     @Test fun `Back asks first when something is typed`() {

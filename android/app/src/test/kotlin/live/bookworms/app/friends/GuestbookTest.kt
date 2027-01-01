@@ -117,10 +117,12 @@ class GuestbookTest : OnPeople() {
         nowhere(hasText("No notes yet. Be the first."))
     }
 
-    @Test fun `it stops at 280 letters`() {
+    @Test fun `more than 280 letters are pointed out, and none is cut`() {
         show()
         write("a".repeat(300))
-        to("280/280")
+        to("300/280")
+        assertTrue(has(hasText("That's 300 characters. This can have 280.")))
+        to("Post note").assertIsNotEnabled()
     }
 
     @Test fun `without a connection the words stay, and twice at once is one note`() {

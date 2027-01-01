@@ -56,8 +56,8 @@ class ShelfPageModel(
     private val moves: Flow<Unit>,
     /** Asks for your library once more. */
     private val refresh: suspend () -> Unit,
-    private val notes: Notes,
-    private val id: String,
+    val notes: Notes,
+    val id: String,
 ) : ViewModel() {
     /** [at]: when it was asked for (Ticks). [gone]: there is no such shelf for you. [old]: the last try to ask failed. */
     data class Page(val shelf: SharedShelf? = null, val at: Long = 0, val gone: Boolean = false, val old: Old? = null)
