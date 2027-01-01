@@ -315,7 +315,7 @@ private fun Books(
                 HomeCard.Also -> others(modifier)
                 HomeCard.Clubs -> clubs?.invoke(modifier)
                 HomeCard.Next -> UpNext(next, sides, open)
-                HomeCard.League -> league?.invoke(modifier.widthIn(max = 640.dp))
+                HomeCard.League -> league?.invoke(modifier)
                 HomeCard.Friends -> readers(sides)
                 else -> if (book != null) lead(modifier) else {
                     if (!asks) between(modifier)
@@ -380,7 +380,7 @@ private fun Books(
     val anyoneReads = news.reading.isNotEmpty() && HomeCard.Friends !in order.hidden
     val under = @Composable {
         cheers?.invoke(narrow)
-        league?.invoke(narrow)
+        league?.invoke(inner)
         if (anyoneReads) readers(sides)
         if (book != null) first?.invoke(narrow)
     }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,7 +41,7 @@ internal fun endedLeague(league: LeagueStore, today: LocalDate): List<LeaguePlac
 
 /** Who came first, second and third in the league last week (LastWeekLeagueCard on the iPhone). All of it is one way to the full [board]. */
 @Composable
-internal fun LastWeekCard(places: List<LeaguePlace>, me: String, board: () -> Unit, modifier: Modifier = Modifier) = GlassPanel(modifier.fillMaxWidth().clip(PanelShape).clickable(role = Role.Button, onClick = board)) {
+internal fun LastWeekCard(places: List<LeaguePlace>, me: String, board: () -> Unit, modifier: Modifier = Modifier) = GlassPanel(modifier.widthIn(max = 760.dp).fillMaxWidth().clip(PanelShape).clickable(role = Role.Button, onClick = board)) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Beside(Modifier.fillMaxWidth()) {
             Text("Last week's league", style = Theme.display(22))

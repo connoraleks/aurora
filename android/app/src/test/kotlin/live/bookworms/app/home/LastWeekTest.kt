@@ -129,7 +129,7 @@ class LastWeekTest : OnHome() {
         val week = page.onNode(hasClickAction() and hasText("This week")).place()
         val book = page.onNode(hasClickAction() and hasText("CONTINUE READING")).place()
         assertTrue(week.left >= book.right)
-        assertTrue(card.place().top >= week.bottom && card.place().left == book.left && card.place().right > week.left)
+        assertTrue(card.place().top >= week.bottom && card.place().left == book.left && card.place().right == week.right)
         assertTrue(heading("Your clubs").place().top >= card.place().bottom)
     }
 

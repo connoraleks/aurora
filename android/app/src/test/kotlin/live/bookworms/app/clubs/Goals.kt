@@ -20,6 +20,12 @@ internal fun FakeBackend.withGoal(vararg rows: GoalRow = arrayOf(SIXTY)) = apply
     goals = mapOf("tide" to rows.toList())
 }
 
+/** Two a club is in the middle of. */
+internal val UNDERWAY = listOf(
+    Quest("q-dec", pages = true, month = "2026-12-01", bookTitle = null, target = 1_200, earned = false, progress = 640, readers = 3, mine = 27),
+    Quest("q-road", pages = false, month = null, bookTitle = "The Salt Road", target = 50, earned = false, progress = 1, readers = 3),
+)
+
 /** It's on December's, and did November's and the one about Persuasion. */
 internal fun FakeBackend.withQuests() = apply {
     quests = mapOf("tide" to listOf(

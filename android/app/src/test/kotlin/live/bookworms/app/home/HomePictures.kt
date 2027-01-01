@@ -25,16 +25,17 @@ import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.friends.reader
 import live.bookworms.app.friends.stamps
+import live.bookworms.app.friends.week
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.stats.someStats
+import live.bookworms.rules.BookPerson
 import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.CheeredCopy
 import live.bookworms.rules.CheeredLog
-import live.bookworms.rules.BookPerson
 import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
@@ -75,8 +76,8 @@ class HomePictures {
     private val evening = LocalDateTime.of(2026, 12, 29, 19, 0)
     private fun ago(minutes: Long) = evening.minusMinutes(minutes).atZone(ZoneId.systemDefault()).toInstant().toString()
 
-    private fun draw(name: String, shown: SemanticsMatcher, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = shown, then = { waitUntilAtLeastOneExists(hasText("Good evening, Sam."), 5_000); then() }) {
-        MainScreen(service, copies, remember { Account(ME, "sam@example.com") }, remember { Places() }, { evening }) {}
+    private fun draw(name: String, shown: SemanticsMatcher, now: () -> LocalDateTime = { evening }, then: ComposeUiTest.() -> Unit = {}) = picture(name, until = shown, then = { waitUntilAtLeastOneExists(hasText("Good evening, Sam."), 5_000); then() }) {
+        MainScreen(service, copies, remember { Account(ME, "sam@example.com") }, remember { Places() }, now) {}
     }
 
     private fun reading() {
@@ -127,6 +128,15 @@ class HomePictures {
     @Test fun `home, with friends reading and cheering`() {
         friends()
         draw("home-friends", hasText("READING NOW"))
+    }
+
+    @Test fun `home on a Monday, with how the league ended`() {
+        friends()
+        val monday = LocalDateTime.of(2026, 12, 28, 19, 0)
+        service.itIs = monday.atZone(ZoneId.systemDefault()).toInstant()
+        service.leagueJoined = true
+        service.leagues = mapOf(1 to listOf("ana" to 640, "priya" to 410, "leo" to 200, ME to 35).mapIndexed { i, (who, points) -> service.week(who, points, i + 1, start = "2026-12-21") })
+        draw("home-monday", hasText("Last week's league"), { monday })
     }
 
     @Test fun `home, with friends, in your own order`() {
