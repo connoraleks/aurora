@@ -20,6 +20,7 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.ShelfPlace
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.rules.SharedShelves
 import live.bookworms.rules.ShelfAudience
@@ -211,8 +212,8 @@ class MyShelves(
     }
 
     /** One that left your library on another device keeps the others off, and the answer doesn't tell it from a shelf that's gone. */
-    private suspend fun putting(id: String, shelfIds: List<String>): List<String> = try {
-        backend.putOnShelf(id, shelfIds)
+    private suspend fun putting(id: String, shelfIds: List<String>, put: suspend (List<String>) -> List<String> = { backend.putOnShelf(id, it) }): List<String> = try {
+        put(shelfIds)
     } catch (e: BackendError) {
         if (e.code != BackendError.GONE || !ask() || saved.orEmpty().none { it.id == id }) throw e
         reload()
@@ -221,25 +222,33 @@ class MyShelves(
         when (left.size) {
             0 -> throw BackendError(e.status, NO_BOOK, "No such copy")
             shelfIds.size -> throw BackendError(e.status, REFUSED, "Neither the shelf nor a copy is gone")
-            else -> backend.putOnShelf(id, left)
+            else -> put(left)
         }
     }
 
-    /** Takes these copies off it. */
-    suspend fun take(shelf: MyShelf, shelfIds: List<String>, tell: Boolean): Outcome {
+    /** Takes these copies off it. A note can [tell] it, in the words [said]. */
+    suspend fun take(shelf: MyShelf, shelfIds: List<String>, tell: Boolean, said: String? = null): Outcome {
         val what = Triple("take", shelf.id, shelfIds.toSet())
         val stood = drawn.value?.find { it.id == shelf.id }?.books.orEmpty()
         val there = shelfIds.filter { it in stood }
         if (there.isEmpty()) return if (waiting.any { it.what == what }) Outcome.Busy else Outcome.Saved
+        /** Unknown when the answer got lost. */
+        var places: List<ShelfPlace>? = null
+        val words = said ?: if (there.size == 1) "Taken off ${shelf.name}" else "Took ${Words.counted(there.size, "book")} off ${shelf.name}"
         return saving(
             Change(what) { all -> all.map { if (it.id == shelf.id) it.copy(books = it.books - there.toSet()) else it } },
             { all -> all.none { it.id == shelf.id && it.books.any(there::contains) } },
-            told = { if (tell) notes.show(if (there.size == 1) "Taken off ${shelf.name}" else "Took ${Words.counted(there.size, "book")} off ${shelf.name}") { back { putBack(shelf, there, stood) } } },
-        ) { backend.takeOffShelf(shelf.id, there) }
+            told = { if (tell) notes.show(words) { back { putBack(shelf, there, stood, places) } } },
+        ) { places = backend.takeOffShelf(shelf.id, there) }
     }
 
-    /** Back where they stood among the others. */
-    private suspend fun putBack(shelf: MyShelf, shelfIds: List<String>, stood: List<String>): Outcome {
+    /** Back where they stood among the others, each with its note when its place is known. */
+    private suspend fun putBack(shelf: MyShelf, shelfIds: List<String>, stood: List<String>, places: List<ShelfPlace>?): Outcome {
+        if (places != null) return saving(
+            Change(Triple("back", shelf.id, shelfIds.toSet())) { all -> all.map { if (it.id == shelf.id) it.copy(books = it.books - stood.toSet() + stood.filter { id -> id in it.books || id in shelfIds }) else it } },
+            { all -> all.any { it.id == shelf.id && it.books.containsAll(shelfIds) } },
+            told = { viewModelScope.launch { load() } },
+        ) { putting(shelf.id, shelfIds) { ids -> backend.putBackOnShelf(shelf.id, places.filter { it.shelfId in ids }) } }
         val back = put(shelf, shelfIds, tell = false)
         if (back != Outcome.Saved) return back
         val now = drawn.value?.find { it.id == shelf.id }?.books.orEmpty()

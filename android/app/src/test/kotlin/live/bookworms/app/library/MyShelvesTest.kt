@@ -108,6 +108,41 @@ class MyShelvesTest {
         until { store.on("Cozy") == listOf("a", "b", "c") && service.mine.single().books == listOf("a", "b", "c") }
     }
 
+    @Test fun `it goes back with its note, also among books that moved since`() = opened { store ->
+        service.mine = listOf(MyShelf("s1", "Cozy", null, listOf("a", "b", "c")))
+        service.shelfPages = listOf(SharedShelf("s1", "Cozy", owner = service.you, viewer = ShelfViewer.Owner, count = 3))
+        service.noteOnShelf("s1", "b", "So warm.")
+        store.load()
+        store.take(store.named("Cozy"), listOf("b"), tell = true, said = "Mort is off this shelf.")
+        assertEquals("Mort is off this shelf.", notes.now.value?.text)
+        store.arrange(store.named("Cozy"), listOf("c", "a"))
+        service.asked.clear()
+        notes.undo()
+        until { service.asked.isNotEmpty() && service.mine.single().books.size == 3 }
+        assertEquals("putBackOnShelf s1 b", service.asked.first())
+        assertEquals("So warm.", service.sharedShelf("s1")!!.books.first { it.copyId == "b" }.note)
+        until { store.on("Cozy") == service.mine.single().books }
+    }
+
+    @Test fun `without an answer to where they stood they go back all the same`() = opened { store ->
+        service.mine = listOf(MyShelf("s1", "Cozy", null, listOf("a", "b", "c")))
+        store.load()
+        loses("take")
+        store.take(store.named("Cozy"), listOf("b"), tell = true)
+        service.after = {}
+        notes.undo()
+        until { store.on("Cozy") == listOf("a", "b", "c") && service.mine.single().books == listOf("a", "b", "c") }
+    }
+
+    @Test fun `those that left your library meanwhile don't keep the others off it`() = opened { store ->
+        service.mine = listOf(MyShelf("s1", "Cozy", null, listOf("a", "b", "c")))
+        store.load()
+        store.take(store.named("Cozy"), listOf("a", "b"), tell = true)
+        service.books = service.books.filter { it.id != "a" }
+        notes.undo()
+        until { service.mine.single().books.toSet() == setOf("b", "c") && store.on("Cozy").toSet() == setOf("b", "c") }
+    }
+
     @Test fun `who sees a shelf shows at once, and goes back when it didn't save`() = opened { store ->
         val answer = CompletableDeferred<Unit>()
         service.before = {

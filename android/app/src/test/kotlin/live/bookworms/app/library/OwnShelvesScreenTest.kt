@@ -246,7 +246,7 @@ class OwnShelvesScreenTest {
         open("Cozy (2)", "Cozy, 2 books")
         audience()
         answer("Same as my library (friends and clubmates)").assert(isSelected())
-        page.onAllNodes(hasText("Anyone with the link")).assertCountEquals(0)
+        answer("Anyone with the link").assert(!isSelected())
         page.everyTargetIsBigEnough()
         answer("Only me").assert(hasText("Nobody else can open it, and it can't be shared.")).performClick()
         told("changeAudience s1 private")

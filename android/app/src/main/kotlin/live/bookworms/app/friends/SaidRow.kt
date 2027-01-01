@@ -153,7 +153,7 @@ internal fun WriteBox(draft: Draft, label: String, most: Int, near: Int, button:
 
 /** Keeps all of it on the screen while something in it is written in, as the keyboard comes up and as it grows. */
 @Composable
-private fun Modifier.staysWhileWriting(): Modifier {
+internal fun Modifier.staysWhileWriting(): Modifier {
     val view = remember { BringIntoViewRequester() }
     var writing by remember { mutableStateOf(false) }
     var high by remember { mutableIntStateOf(0) }

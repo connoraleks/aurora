@@ -129,11 +129,22 @@ class SupabaseShelvesTest {
 
     @Test fun `books come off, 200 at a time`() = runBlocking {
         val backend = signedIn()
-        service.answer("DELETE /rest/v1/collection_books", "")
-        backend.takeOffShelf("s1", ids(1..250))
+        service.answer("DELETE /rest/v1/collection_books", """[{"user_book_id":"c2","note":"So warm.","suggested_by":"leo","position":3,"added_at":"2026-12-01T10:00:00Z"},{"user_book_id":"c3","note":null,"suggested_by":null,"position":0,"added_at":"2026-12-02T10:00:00Z"}]""")
+        val places = backend.takeOffShelf("s1", ids(1..250))
+        assertEquals(listOf(ShelfPlace("c2", "So warm.", "leo", 3, "2026-12-01T10:00:00Z"), ShelfPlace("c3", addedAt = "2026-12-02T10:00:00Z")), places.take(2))
         val asked = service.asked("DELETE /rest/v1/collection_books")
         assertEquals(listOf("eq.s1", "eq.s1"), asked.map { it.param("collection_id") })
         assertEquals(listOf(200, 50), asked.map { it.param("user_book_id")!!.split(",").size })
+    }
+
+    @Test fun `what came off goes back where it stood, with its note`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /rest/v1/collection_books", """[{"user_book_id":"c2"}]""", 201)
+        assertEquals(listOf("c2"), backend.putBackOnShelf("s1", listOf(ShelfPlace("c2", "So warm.", "leo", 3, "2026-12-01T10:00:00Z"))))
+        val asked = one("POST /rest/v1/collection_books")
+        assertEquals("collection_id,user_book_id", asked.param("on_conflict"))
+        assertEquals(json("""[{"collection_id":"s1","user_book_id":"c2","note":"So warm.","suggested_by":"leo","position":3,"added_at":"2026-12-01T10:00:00Z"}]"""), json(asked.body))
+        assertTrue(asked.request.headers["Prefer"]!!.contains("resolution=ignore-duplicates"))
     }
 
     @Test fun `the shelves' order`() = runBlocking {

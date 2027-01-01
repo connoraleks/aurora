@@ -122,10 +122,7 @@ private fun About(shelf: SharedShelf, model: ShelfPageModel, activity: ActivityS
             Ending({ TextButton("Report", { reporting = true }, Modifier.semantics { contentDescription = "Report this shelf" }, style = Theme.footnote.copy(fontWeight = FontWeight.Medium)) }) { Text(shelf.name, it.semantics { heading() }, style = Theme.display(28)) }
             Whose(shelf, doors)
             shelf.description?.let { Hint(WordFilter.shown(it, covers)) }
-            shelf.copiedFrom?.let { from ->
-                val words = SharedShelves.copiedFrom(from)
-                from.shelfId?.let { LinkText("", words) { doors.shelf(it, false) } } ?: Text(words, color = Theme.colors.inkMuted, style = Theme.footnote)
-            }
+            shelf.copiedFrom?.let { CopiedFrom(it, doors) }
             SharedShelves.progress(shelf)?.let { words ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(words, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
@@ -158,6 +155,13 @@ private fun About(shelf: SharedShelf, model: ShelfPageModel, activity: ActivityS
     if (suggesting) SuggestBookSheet(shelf, model, pickers, { said = "Sent. $first decides whether it goes on." }) { suggesting = false }
     if (reporting) ReportSheet("Report shelf", model::report) { reporting = false }
     (saving.answer as? Outcome.Failed)?.let { Problem(it.words) { saving.told() } }
+}
+
+/** Whose shelf a saved copy was made from, which leads there while it's there. */
+@Composable
+internal fun CopiedFrom(from: SharedShelf.CopiedFrom, doors: PeopleDoors) {
+    val words = SharedShelves.copiedFrom(from)
+    from.shelfId?.let { LinkText("", words) { doors.shelf(it, false) } } ?: Text(words, color = Theme.colors.inkMuted, style = Theme.footnote)
 }
 
 /** Whose it is, who leads to their page, and how much is on it. */

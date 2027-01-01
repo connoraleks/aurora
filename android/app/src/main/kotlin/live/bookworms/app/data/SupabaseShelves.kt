@@ -7,6 +7,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -52,14 +53,26 @@ internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend 
         Unit
     }
 
-    override suspend fun putOnShelf(id: String, shelfIds: List<String>): List<String> {
-        if (shelfIds.isEmpty()) return emptyList()
-        val rows = shelfIds.map { shelfId ->
-            buildJsonObject {
-                put("collection_id", id)
-                put("user_book_id", shelfId)
-            }
+    override suspend fun putOnShelf(id: String, shelfIds: List<String>): List<String> = put(shelfIds.map { shelfId ->
+        buildJsonObject {
+            put("collection_id", id)
+            put("user_book_id", shelfId)
         }
+    })
+
+    override suspend fun putBackOnShelf(id: String, places: List<ShelfPlace>): List<String> = put(places.map { place ->
+        buildJsonObject {
+            put("collection_id", id)
+            put("user_book_id", place.shelfId)
+            put("note", place.note)
+            put("suggested_by", place.suggestedBy)
+            put("position", place.position)
+            put("added_at", place.addedAt)
+        }
+    })
+
+    private suspend fun put(rows: List<JsonObject>): List<String> {
+        if (rows.isEmpty()) return emptyList()
         return door.signedIn {
             val added = try {
                 client.from("collection_books").upsert(rows) {
@@ -75,12 +88,16 @@ internal class SupabaseShelves(private val door: SupabaseDoor) : ShelvesBackend 
         }
     }
 
-    override suspend fun takeOffShelf(id: String, shelfIds: List<String>) = door.signedIn {
-        for (part in shelfIds.chunked(IN_AN_ADDRESS)) client.from("collection_books").delete {
-            filter {
-                eq("collection_id", id)
-                isIn("user_book_id", part)
+    override suspend fun takeOffShelf(id: String, shelfIds: List<String>): List<ShelfPlace> = door.signedIn {
+        shelfIds.chunked(IN_AN_ADDRESS).flatMap { part ->
+            val took = client.from("collection_books").delete {
+                filter {
+                    eq("collection_id", id)
+                    isIn("user_book_id", part)
+                }
+                select(Columns.raw("user_book_id,note,suggested_by,position,added_at"))
             }
+            door.readable<ShelfPlace>(door.rows(took.data))
         }
     }
 

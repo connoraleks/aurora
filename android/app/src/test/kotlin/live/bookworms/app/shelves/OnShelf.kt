@@ -23,6 +23,7 @@ import live.bookworms.app.library.pretendMenu
 import live.bookworms.app.search.SearchModel
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.SharedShelf
+import live.bookworms.rules.WhoSees
 import org.junit.Before
 
 /** A shelf's own page. */
@@ -42,7 +43,7 @@ abstract class OnShelf : OnPeople() {
     protected fun there(id: String = "cozy") = service.shelfPages.first { it.id == id }
     protected fun becomes(id: String = "cozy", change: (SharedShelf) -> SharedShelf) { service.shelfPages = service.shelfPages.map { if (it.id == id) change(it) else it } }
 
-    protected fun open(id: String = "cozy", atReplies: Boolean = false, covers: Boolean = true) {
+    protected fun open(id: String = "cozy", atReplies: Boolean = false, covers: Boolean = true, library: WhoSees? = WhoSees.FriendsAndClubs) {
         later {
             store.load()
             yourBooks.refresh()
@@ -50,7 +51,7 @@ abstract class OnShelf : OnPeople() {
         }
         shows {
             CompositionLocalProvider(LocalBookMenu provides menu, LocalPageRoom provides PaddingValues(start = 20.dp, end = 20.dp, bottom = 100.dp)) {
-                ShelfPage(model(id), activity, Pickers(yourBooks, finder, adding, service), covers, doors, atReplies, { time }) { opened += "back" }
+                ShelfPage(model(id), activity, mine, library, Pickers(yourBooks, finder, adding, service), covers, doors, atReplies, { time }) { opened += "back" }
             }
         }
     }

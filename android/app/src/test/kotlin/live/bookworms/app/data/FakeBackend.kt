@@ -1197,10 +1197,27 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return added
     }
 
-    override suspend fun takeOffShelf(id: String, shelfIds: List<String>) {
+    override suspend fun takeOffShelf(id: String, shelfIds: List<String>): List<ShelfPlace> {
         ask("takeOffShelf $id ${shelfIds.joinToString(",")}")
+        val entries = shelfPages.find { it.id == id }?.books.orEmpty().associateBy { it.copyId }
+        val places = mine.find { it.id == id }?.books.orEmpty().withIndex().filter { it.value in shelfIds }.map { (at, copy) -> ShelfPlace(copy, entries[copy]?.note, entries[copy]?.suggestedBy?.id, at, "$itIs") }
         mine = mine.map { if (it.id == id) it.copy(books = it.books - shelfIds.toSet()) else it }
+        shelfPages = shelfPages.map { page -> if (page.id == id) page.copy(books = page.books.filter { it.copyId !in shelfIds }) else page }
         after("takeOffShelf")
+        return places
+    }
+
+    override suspend fun putBackOnShelf(id: String, places: List<ShelfPlace>): List<String> {
+        ask("putBackOnShelf $id ${places.joinToString(",") { it.shelfId }}")
+        var added = emptyList<String>()
+        shelf(id) { shelf ->
+            if (places.any { place -> books.none { it.id == place.shelfId } }) throw BackendError(404, BackendError.GONE, "No such copy")
+            added = places.map { it.shelfId } - shelf.books.toSet()
+            shelf.copy(books = shelf.books.toMutableList().apply { for (place in places) if (place.shelfId in added) add(place.position.coerceAtMost(size), place.shelfId) })
+        }
+        shelfPages = shelfPages.map { page -> if (page.id != id) page else page.copy(books = page.books + places.filter { it.shelfId in added }.map { place -> SharedShelf.Entry(place.shelfId, books.first { it.id == place.shelfId }.space(), place.note, place.suggestedBy?.let(::somebody)) }) }
+        after("putBackOnShelf")
+        return added
     }
 
     override suspend fun orderShelves(ids: List<String>) {

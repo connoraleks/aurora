@@ -2,6 +2,7 @@ package live.bookworms.app.shelves
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -99,12 +101,13 @@ class ShelfPageModel(
     // Your own
 
     /** Puts it in friends' Activity, once. */
-    suspend fun share(): Outcome = change(SharedShelves.shareError(null), { it.sharedAt != null }) { backend.shareShelf(id) }
+    suspend fun share(): Outcome = change(SharedShelves.shareError(null), { it.sharedAt != null }, { it.copy(sharedAt = it.sharedAt ?: "${Instant.now()}") }) { backend.shareShelf(id) }
 
     /** Why that book is on it. Nothing takes the note off. */
     suspend fun note(copyId: String, words: String): Outcome {
         val note = words.trim().ifEmpty { null }
-        return change("Couldn't save the note. Try again.", { shelf -> shelf.books.any { it.copyId == copyId && it.note == note } }) { backend.noteOnShelf(id, copyId, note) }
+        val noted = { shelf: SharedShelf -> shelf.copy(books = shelf.books.map { if (it.copyId == copyId) it.copy(note = note) else it }) }
+        return change("Couldn't save the note. Try again.", { shelf -> shelf.books.any { it.copyId == copyId && it.note == note } }, noted) { backend.noteOnShelf(id, copyId, note) }
     }
 
     /** Yes puts the book at the end, and in your library when it's new there. */
@@ -119,6 +122,7 @@ class ShelfPageModel(
             val done = answered && (!add || now.books.any { it.book.sameAs(book) })
             if (!done) return@outlasting Outcome.Failed(if (answered || e.code == BackendError.GONE) TAKEN_BACK else "Couldn't save that. Try again.".unlessOffline(e))
         }
+        becomes { it.answered(suggestion) }
         if (add) {
             refresh()
             mine.load()
@@ -152,7 +156,7 @@ class ShelfPageModel(
     }
 
     suspend fun takeBack(suggestion: String): Outcome =
-        change("Couldn't take it back. It may have been answered already.", { shelf -> shelf.suggestions.none { it.id == suggestion } }) { backend.takeBackSuggestion(suggestion) }
+        change("Couldn't take it back. It may have been answered already.", { shelf -> shelf.suggestions.none { it.id == suggestion } }, { it.answered(suggestion) }) { backend.takeBackSuggestion(suggestion) }
 
     /** What you don't have of it goes on your Want to read. [said] gets what came of it. */
     suspend fun addMissing(said: (String) -> Unit): Outcome = viewModelScope.outlasting(notes) {
@@ -190,9 +194,14 @@ class ShelfPageModel(
     /** What the database just said, when it did. */
     private fun asked(): SharedShelf? = known.value.takeIf { it.old == null }?.shelf
 
-    private suspend fun change(failed: String, arrived: (SharedShelf) -> Boolean, save: suspend () -> Unit): Outcome = viewModelScope.outlasting(notes) {
+    private fun becomes(change: (SharedShelf) -> SharedShelf) = known.update { it.copy(shelf = it.shelf?.let(change)) }
+    private fun SharedShelf.answered(suggestion: String) = copy(suggestions = suggestions.filter { it.id != suggestion })
+
+    /** What's saved shows as it was [changed], also when the page can't be asked again. */
+    private suspend fun change(failed: String, arrived: (SharedShelf) -> Boolean, changed: (SharedShelf) -> SharedShelf, save: suspend () -> Unit): Outcome = viewModelScope.outlasting(notes) {
         val error = try {
             save()
+            becomes(changed)
             null
         } catch (e: BackendError) {
             e
