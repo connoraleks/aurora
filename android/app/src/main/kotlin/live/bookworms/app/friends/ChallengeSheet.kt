@@ -46,6 +46,7 @@ import live.bookworms.rules.Duels
 @Composable
 internal fun ChallengeSheet(league: LeagueStore, store: FriendStore, shelf: ShelfModel, first: String?, close: () -> Unit) {
     val lists by store.lists.collectAsStateWithLifecycle()
+    val trouble by store.trouble.collectAsStateWithLifecycle()
     val rows by shelf.books.collectAsStateWithLifecycle()
     val state by shelf.state.collectAsStateWithLifecycle()
     LaunchedEffect(store) { store.load() }
@@ -70,7 +71,7 @@ internal fun ChallengeSheet(league: LeagueStore, store: FriendStore, shelf: Shel
                 Text("Challenge sent", style = Theme.display(24))
                 Hint("The clock starts when they accept.")
             }
-            friends == null -> WhenSlow { Waiting("Loading your friends") }
+            friends == null -> trouble.let { if (it == null) WhenSlow { Waiting("Loading your friends") } else NotLoaded(it, "your friends") { store.load(force = true) } }
             friends.isEmpty() -> Hint("Add a friend first, then you can challenge them here.")
             else -> {
                 val picked = friends.indexOfFirst { it.id == who }.takeIf { it >= 0 }

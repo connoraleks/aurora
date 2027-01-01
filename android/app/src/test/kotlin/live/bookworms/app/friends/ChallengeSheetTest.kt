@@ -158,6 +158,16 @@ class ChallengeSheetTest : OnPeople() {
         button("Send challenge").assertIsEnabled()
     }
 
+    @Test fun `friends that couldn't be asked aren't waited for forever`() {
+        service.before = { if (it == "friendships") throw lost }
+        open()
+        appears("You're not connected. Connect to see your friends.")
+        assertFalse(has(hasText("Send challenge")))
+        service.before = {}
+        button("Try again").press()
+        appears("Send challenge")
+    }
+
     @Test fun `without a friend it says so`() {
         service.friendIds = emptyList()
         open()

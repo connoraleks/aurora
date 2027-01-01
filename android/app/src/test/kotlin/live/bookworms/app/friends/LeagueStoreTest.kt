@@ -69,7 +69,18 @@ class LeagueStoreTest {
     @Test fun `the line says where you are, once that's known`() = runBlocking {
         refuses("duels", broken)
         assertNull(known.line(ME))
+        refuses("", offline)
         league.load()
+        assertEquals("there's a way in also when it can't be asked", "League and duels" to "Connect to see the league", known.line(ME)?.let { it.title to it.detail })
+        refuses("league", broken)
+        league.load(force = true)
+        assertEquals("with what is known", "A friend challenged you to a duel" to true, known.line(ME)?.let { it.detail to it.answer })
+        service.duels = emptyList()
+        league.load(force = true)
+        assertEquals("Couldn't load the league" to false, known.line(ME)?.let { it.detail to it.answer })
+        service.withLeague()
+        refuses("duels", broken)
+        league.load(force = true)
         assertEquals("120 points · Challenge a friend to a duel", known.line(ME)?.detail)
         service.before = {}
         league.load(force = true)
@@ -209,6 +220,23 @@ class LeagueStoreTest {
         service.after = {}
         assertEquals(Outcome.Saved, challenge())
         assertEquals(1, service.duels.size)
+    }
+
+    @Test fun `a no is never taken for one that was sent, whatever is there already`() = runBlocking {
+        service.duels = listOf(service.duel("d", "ana", status = DuelStatus.Active))
+        assertEquals("before the duels were ever asked", Outcome.Failed("You already have a duel going with them."), challenge())
+        service.duels = emptyList()
+        league.load(force = true)
+        service.duels = listOf(service.duel("d", "ana", status = DuelStatus.Active))
+        assertEquals("started on another phone since", Outcome.Failed("You already have a duel going with them."), challenge())
+    }
+
+    @Test fun `an answer that got lost isn't one that was there before`() = runBlocking {
+        service.duels = listOf(service.duel("d", "ana", status = DuelStatus.Active))
+        refuses("createDuel", lost)
+        assertEquals(Outcome.Failed("Couldn't send the challenge. Try again."), challenge())
+        service.before = {}
+        assertEquals("nor the time after", Outcome.Failed("You already have a duel going with them."), challenge())
     }
 
     @Test fun `a no says why`() = runBlocking {

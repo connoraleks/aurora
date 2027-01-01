@@ -49,10 +49,13 @@ data class KnownLeague(
 
     val results: List<DuelWith> get() = duels.orEmpty().filter { it.duel.status == DuelStatus.Finished }
 
-    /** Null until it's known where you are. */
+    /** Null while it's asked where you are. When that can't be asked, it still leads to the page. */
     fun line(me: String): LeagueLine? {
-        if (joined == null || places == null) return null
-        return LeagueLine.of(joined, places.find { it.person.id == me }?.row, places.size, invitations(me).size, duels.orEmpty().count { it.duel.status == DuelStatus.Active })
+        val asked = invitations(me).size
+        val on = duels.orEmpty().count { it.duel.status == DuelStatus.Active }
+        if (joined != null && places != null) return LeagueLine.of(joined, places.find { it.person.id == me }?.row, places.size, asked, on)
+        if (old == null) return null
+        return LeagueLine.of(false, null, 0, asked, on).let { if (asked + on > 0) it else it.copy(detail = if (old == Old.Offline) "Connect to see the league" else "Couldn't load the league") }
     }
 }
 
@@ -157,15 +160,25 @@ class LeagueStore(
         saved { it.copy(joined = joined, places = if (joined) null else emptyList(), last = null) }
     }
 
+    private data class Challenge(val opponent: String, val metric: DuelMetric, val days: Int?, val bookId: String?)
+
+    /** Those whose answer got lost, each with the duels there were before it. */
+    private val unheard = HashMap<Challenge, Set<String>>()
+
     /** For so many [days], or through a book. They're told. */
     suspend fun challenge(opponent: String, metric: DuelMetric, days: Int?, bookId: String?): Outcome = one {
-        val before = said.value.duels.orEmpty().mapTo(HashSet()) { it.duel.id }
+        val ask = Challenge(opponent, metric, days, bookId)
+        if (said.value.duels == null) turn.withLock { askDuels() }
+        val earlier = unheard.remove(ask)
+        val before = earlier ?: said.value.duels.orEmpty().mapTo(HashSet()) { it.duel.id }
         try {
             backend.createDuel(opponent, metric, days, bookId, zone())
         } catch (e: BackendError) {
-            fun Duel.isIt() = id !in before && challengerId == me && opponentId == opponent && this.metric == metric && this.days == days && this.bookId == bookId && status != DuelStatus.Finished
-            // It may be there: its answer got lost, now or the time before.
-            if (looked { all -> all.any { it.duel.isIt() } }) return@one Outcome.Saved
+            fun Duel.isIt() = id !in before && challengerId == me && ask == Challenge(opponentId, this.metric, this.days, this.bookId) && status != DuelStatus.Finished
+            val isThere = looked { all -> all.any { it.duel.isIt() } }
+            // Only one whose answer got lost, now or the time before, can be there. After a plain no it's another one.
+            if (isThere && (e.isUnsure || earlier != null)) return@one Outcome.Saved
+            if (e.isUnsure) unheard[ask] = before
             return@one failed(e, "That duel can't be started.", "Couldn't send the challenge. Try again.")
         }
         saved { it }

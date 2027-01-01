@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -137,13 +138,23 @@ class SocialPageTest : OnPeople() {
         league("League and duels").assertIsDisplayed()
     }
 
-    @Test fun `it isn't there until it's known, and a pull asks again`() {
-        service.withLeague()
-        service.before = { if (it.startsWith("league")) throw lost }
+    @Test fun `it isn't there while it's asked, leads there also when it can't be, and a pull asks again`() {
+        service.withLeague().duels = emptyList()
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("league")) {
+                answer.await()
+                throw lost
+            }
+        }
         show()
         appears("See all 2")
         appears("Activity")
         assertFalse(has(says("League")))
+        answer.complete(Unit)
+        appears("Connect to see the league")
+        league("League and duels").performSemanticsAction(SemanticsActions.OnClick)
+        until { opened == listOf("league") }
         service.before = {}
         page.onNode(hasScrollToNodeAction() and hasAnyAncestor(hasScrollToNodeAction()).not()).performTouchInput { swipeDown() }
         appears("League · 2nd of 3 this week")
