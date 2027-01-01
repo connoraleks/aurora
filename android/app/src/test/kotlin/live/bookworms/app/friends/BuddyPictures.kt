@@ -23,6 +23,7 @@ import live.bookworms.app.design.picture
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.BookKey
+import live.bookworms.app.shell.BuddyReadKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.rules.Person
@@ -34,7 +35,7 @@ import org.robolectric.RobolectricTestRunner
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 class BuddyPictures {
-    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withBuddies().apply {
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withNotes().withBuddies().apply {
         me = Me("Sam Reed", "sam")
         val priya = Person("priya", "priya_reads", "Priyadarshini Venkataraghavan-Montgomery")
         people = people.filter { it.person.id != priya.id } + Someone(priya)
@@ -65,6 +66,24 @@ class BuddyPictures {
 
     @Test fun `where they wait on Social`() = app("buddies-social", "For you", Places().apply { friends() }) {
         waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(hasText("With Ana and Leo", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `its page`() = app("buddies-page", "Where everyone is", Places().apply { open(BuddyReadKey("b-salt")) }) {
+        comes("Notes along the way")
+    }
+
+    @Test fun `the rest of its page`() = app("buddies-page-end", "Where everyone is", Places().apply { open(BuddyReadKey("b-salt")) }) {
+        comes("Invite friends")
+        onNode(hasText("Leave this buddy read") and hasClickAction()).performScrollTo()
+    }
+
+    @Test fun `asked into one`() = app("buddies-invited", "You're invited", Places().apply { open(BuddyReadKey("b-emma")) }) {}
+
+    @Test fun `asking more in`() = app("buddies-invite", "Where everyone is", Places().apply { open(BuddyReadKey("b-salt")) }) {
+        comes("Invite friends")
+        press("Invite friends")
+        comes("Send invitations")
+        onAllNodes(isToggleable())[0].performSemanticsAction(SemanticsActions.OnClick)
     }
 
     @Test fun `where they are on a book`() = app("buddies-book", "Buddy read", Places().apply { open(BookKey("salt")) }) {

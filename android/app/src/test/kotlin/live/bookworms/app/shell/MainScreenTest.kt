@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -73,6 +74,7 @@ import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.friends.anaShows
 import live.bookworms.app.friends.before
 import live.bookworms.app.friends.withActivity
+import live.bookworms.app.friends.withBuddies
 import live.bookworms.app.friends.withLeague
 import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.Layout
@@ -526,6 +528,23 @@ class MainScreenTest {
         appears("Challenge to a duel")
         page.onNode(hasClickAction() and hasContentDescription("Challenge to a duel")).performSemanticsAction(SemanticsActions.OnClick)
         appears("Friend: Leo Park")
+    }
+
+    @Test fun `a buddy read leads to its book, and a note from there is for who reads along`() {
+        service.withBuddies()
+        places.open(BuddyReadKey("b-salt"))
+        show()
+        appears("Where everyone is")
+        val leave = hasClickAction() and hasText("Leave a note")
+        page.onNode(leave).performSemanticsAction(SemanticsActions.OnClick)
+        appears("Leave the note")
+        page.onNode(isToggleable() and hasText("Ana Reyes")).assertExists()
+        page.onAllNodes(isToggleable()).assertCountEquals(1)
+        page.onNode(hasClickAction() and hasContentDescription("Cancel")).performSemanticsAction(SemanticsActions.OnClick)
+        page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(hasText("Leave the note")).fetchSemanticsNodes().isEmpty() }
+        page.onNode(hasClickAction() and hasText("Leave this buddy read")).performSemanticsAction(SemanticsActions.OnClick)
+        page.onNode(hasText("Leave") and hasAnyAncestor(isDialog())).performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); places.stack(Tab.Home).size == 1 }
     }
 
     private fun openPiranesi() {
