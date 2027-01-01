@@ -13,9 +13,9 @@ import live.bookworms.app.design.TitledCard
 import live.bookworms.app.library.LocalBookMenu
 import live.bookworms.rules.FinishPlans
 
-/** Everything else about your copy, a row each. What was [saved] from it, and sent with it, comes first. */
+/** Everything else about your copy, a row each. What was [saved] from it, and sent with it, comes first. Whether friends can borrow it is under [lend]. */
 @Composable
-internal fun MoreCard(state: BookState, copy: ShelfRow, saved: @Composable () -> Unit, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, finishBy: () -> Unit, tags: TagMoves?, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
+internal fun MoreCard(state: BookState, copy: ShelfRow, saved: @Composable () -> Unit, setPrivate: (Boolean) -> Unit, setShield: (Boolean) -> Unit, deleteLog: (LogEvent) -> Unit, openChapters: () -> Unit, finishBy: () -> Unit, tags: TagMoves?, lend: @Composable () -> Unit, say: (String) -> Unit, modifier: Modifier = Modifier) = TitledCard("More", modifier) {
     Column {
         RowDivider()
         saved()
@@ -47,6 +47,7 @@ internal fun MoreCard(state: BookState, copy: ShelfRow, saved: @Composable () ->
             state.private == true, setPrivate, icon = R.drawable.lock, enabled = state.private != null,
         )
         RowDivider()
+        lend()
         SwitchRow(
             "Spoiler shield",
             if (copy.spoilerShield) "On. Club discussion past your place stays hidden." else "Off. You see all club discussion, even what's ahead.",

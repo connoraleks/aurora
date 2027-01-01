@@ -38,6 +38,7 @@ import androidx.test.espresso.Espresso
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.clubs.ClubStore
+import live.bookworms.app.data.AccountSettings
 import live.bookworms.app.data.AuthorAnswer
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CoverOption
@@ -50,6 +51,7 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.NOON
+import live.bookworms.app.friends.withLending
 import live.bookworms.app.friends.withPeople
 import live.bookworms.app.home.GettingStarted
 import live.bookworms.app.search.authors
@@ -112,12 +114,12 @@ class BookMenuTest {
     @Test fun `each status has its own choices`() {
         inLibrary(row("Reading", "reading", 20.0), row("Wanted", "want_to_read"), row("Done", "finished", 100.0, finished = "2026-11-02"), row("Left", "did_not_finish", 12.0))
         val log = listOf("Log progress", "Finished it today")
-        val end = listOf("Add to shelf…", "Choose cover art", "Recommend to a friend", "Share", "Remove from library")
+        fun end(lend: Boolean = true) = listOfNotNull("Add to shelf…", "Choose cover art", "Recommend to a friend", "Lend this copy".takeIf { lend }, "Share", "Remove from library")
         for ((title, offers) in listOf(
-            "Reading" to log + listOf("Want to read", "Read…", "Didn't finish") + end,
-            "Wanted" to log + listOf("Reading now", "Read…", "Didn't finish") + end,
-            "Done" to listOf("Change finish date…", "Reading now", "Want to read", "Didn't finish") + end,
-            "Left" to log + listOf("Reading now", "Want to read", "Read…") + end,
+            "Reading" to log + listOf("Want to read", "Read…", "Didn't finish") + end(),
+            "Wanted" to log + listOf("Reading now", "Read…", "Didn't finish") + end(lend = false),
+            "Done" to listOf("Change finish date…", "Reading now", "Want to read", "Didn't finish") + end(),
+            "Left" to log + listOf("Reading now", "Want to read", "Read…") + end(),
         )) {
             page.waitForIdle()
             there(hasScrollToNodeAction())
@@ -140,6 +142,88 @@ class BookMenuTest {
         assertEquals("reading", service.books.single().status)
         page.onNodeWithText("Undo").performClick()
         page.waitUntil(5_000) { page.waitForIdle(); service.books.single().status == "want_to_read" }
+    }
+
+    // Lending your copy
+
+    /** What stands under [choice] in an open menu. */
+    private fun under(choice: String) = page.onNode(hasText(choice) and hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNode().config[SemanticsProperties.Text].drop(1).map { it.text }
+    private fun lent(id: String) = service.lending.find { it.copyId == id }
+    private fun lending(sees: String = "friends") {
+        service.withLending()
+        service.settings = AccountSettings(shelfVisibility = sees)
+        inLibrary(*service.books.toTypedArray())
+    }
+
+    @Test fun `one tap lends a copy for four weeks, with Undo`() {
+        lending()
+        hold(cover("Tide Charts by"))
+        assertEquals(emptyList<String>(), under("Lend this copy"))
+        choose("Lend this copy")
+        appears("Friends can now borrow your paper copy")
+        assertEquals(28, lent("tide")!!.remindDays)
+        page.onNodeWithText("Undo").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); lent("tide") == null }
+    }
+
+    @Test fun `while only you see your library, lending says friends don't yet`() {
+        lending(sees = "only_me")
+        hold(cover("Tide Charts by"))
+        choose("Lend this copy")
+        appears("On your lending shelf. Friends will see it once you share your library.")
+    }
+
+    @Test fun `a copy that couldn't be lent says so, and isn't`() {
+        lending()
+        service.before = { if (it.startsWith("setLending")) throw BackendError(500, "XX000", "no") }
+        hold(cover("Tide Charts by"))
+        choose("Lend this copy")
+        there(isDialog())
+        gone(hasText("Friends can now borrow your paper copy"))
+        assertEquals(null, lent("tide"))
+    }
+
+    @Test fun `one on the shelf says how it stands, and opens how it's lent`() {
+        lending()
+        hold(cover("Lantern Season by"))
+        assertEquals(listOf("With Leo"), under("Lend this copy"))
+        choose("Lend this copy")
+        appears("Leo is 34% in")
+        assertTrue(service.asked.none { it.startsWith("setLending") })
+    }
+
+    @Test fun `when nobody could say how it stands, it isn't lent by a tap`() {
+        service.before = { if (it.startsWith("myLending")) throw BackendError(500, "XX000", "no") }
+        lending()
+        hold(cover("Tide Charts by"))
+        choose("Lend this copy")
+        appears("Couldn't load how you lend it.")
+        assertTrue(service.asked.none { it.startsWith("setLending") })
+    }
+
+    @Test fun `a friend's copy, an ebook and an audiobook can't be lent`() {
+        service.withLending().lending = emptyList()
+        inLibrary(*service.books.map { when (it.id) { "tide" -> it.copy(format = "ebook"); "comet" -> it.copy(format = "audiobook"); else -> it } }.toTypedArray())
+        for (title in listOf("The Clockwork Pear", "Tide Charts", "The Paper Comet")) {
+            page.waitForIdle()
+            there(hasScrollToNodeAction())
+            there(hasText("4 books"))
+            page.onNode(hasScrollToNodeAction()).performScrollToNode(cover("$title by"))
+            hold(cover("$title by"))
+            assertTrue(title, "Lend this copy" !in choices())
+            back()
+            gone(isPopup())
+        }
+    }
+
+    @Test fun `making a book private takes it off the lending shelf everywhere`() {
+        lending()
+        there(cover("The Paper Comet by"))
+        page.onNode(cover("The Paper Comet by")).performClick()
+        appears("Ana asked")
+        page.onNode(isToggleable() and hasText("Private")).performSemanticsAction(SemanticsActions.OnClick)
+        gone(hasText("Ana asked"))
+        assertEquals(null, lent("comet"))
     }
 
     @Test fun `its cover can be chosen, and what can't be saved is said`() {

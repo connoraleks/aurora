@@ -635,6 +635,15 @@ class BookPageTest {
         switch("Private").assertIsOff()
     }
 
+    @Test fun `a paper copy of yours can be lent from More`() {
+        service.lending = emptyList()
+        show()
+        appears("Lend this copy")
+        button("Lend this copy").inView().performClick()
+        page.onNode(isToggleable() and hasText("Friends can borrow it")).inView().performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); service.lending.any { it.copyId == "c1" } }
+    }
+
     // When something is missing
 
     @Test fun `without a connection it shows what the phone knows, and tries again`() {

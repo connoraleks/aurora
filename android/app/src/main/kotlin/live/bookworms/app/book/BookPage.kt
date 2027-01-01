@@ -75,6 +75,7 @@ import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
 import live.bookworms.app.design.shareWords
 import live.bookworms.app.friends.KnownBookNotes
+import live.bookworms.app.friends.LendRow
 import live.bookworms.app.friends.ReviewMoves
 import live.bookworms.app.friends.SharedBook
 import live.bookworms.app.friends.rememberBuddyMoves
@@ -221,6 +222,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                         crowd.clubs.load(force = true)
                         crowd.notes.loadBook(model.bookId)
                         crowd.buddies.load(force = true)
+                        crowd.lending.store.load(force = true)
                         model.reload()
                     } finally {
                         asked = false
@@ -246,7 +248,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                             BookState.Page.NotFound -> Text("Book not found", Modifier.padding(top = 60.dp), textAlign = TextAlign.Center, style = Theme.display(22))
                             BookState.Page.Failed -> Failed(Modifier.padding(top = 60.dp)) { scope.launch { model.reload() } }
                             BookState.Page.Shown -> Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, adding, timer, doing, tagged, said, yourPeople, add, { over = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) { scope.launch { model.reload() } }
+                                Cards(state, BookPageLayout.of(width, Theme.largeText), scroll::animateScrollTo, { scroll.value }, top + BAR, actions, adding, timer, doing, tagged, said, { LendRow(it, crowd.lending, state.private == true) }, yourPeople, add, { over = it }, { open(ChaptersKey(model.bookId)) }, { open(AuthorKey(it)) }, { open(DiscoverKey(it)) }, { open(AwardKey(it)) }) { scope.launch { model.reload() } }
                                 // Comics have their series.
                                 if (state.title.isNotEmpty() && state.comicKind == null) alike(MoreLike(state.title, state.authors, model.bookId))
                             }
@@ -295,7 +297,7 @@ private class YourPeople(val rows: PeopleRows?, val moves: ReviewMoves, val repo
 @Composable
 private fun Cards(
     state: BookState, layout: BookPageLayout, scrollTo: suspend (Int) -> Unit, scrolled: () -> Int, bar: Dp,
-    actions: BookActions, adding: Adding, timer: TimerModel, doing: Doing, tags: TagMoves?, said: @Composable () -> Unit, yours: YourPeople?, add: @Composable () -> Unit, open: (Over) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
+    actions: BookActions, adding: Adding, timer: TimerModel, doing: Doing, tags: TagMoves?, said: @Composable () -> Unit, lend: @Composable (ShelfRow) -> Unit, yours: YourPeople?, add: @Composable () -> Unit, open: (Over) -> Unit, chapters: () -> Unit, author: (name: String) -> Unit, genre: (slug: String) -> Unit, award: (BookDetails.Award) -> Unit, again: () -> Unit,
 ) {
     var summary by rememberSaveable { mutableStateOf(false) }
     var readers by rememberSaveable { mutableStateOf(false) }
@@ -358,7 +360,7 @@ private fun Cards(
         }
     }
     val more = @Composable { modifier: Modifier ->
-        state.copy?.let { copy -> MoreCard(state, copy, said, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, { open(Over.FinishBy) }, tags, doing.say, modifier) } ?: MoreCard(said, modifier)
+        state.copy?.let { copy -> MoreCard(state, copy, said, { on -> doing.run { actions.setPrivate(copy, on) } }, { on -> doing.run { actions.setSpoilerShield(copy, on) } }, { entry -> doing.run { actions.deleteLog(copy, entry.id) } }, chapters, { open(Over.FinishBy) }, tags, { lend(copy) }, doing.say, modifier) } ?: MoreCard(said, modifier)
     }
     val run = state.run
     // Your people, and an issue's series.
