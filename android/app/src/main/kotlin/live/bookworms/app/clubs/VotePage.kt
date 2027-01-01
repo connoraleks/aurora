@@ -97,7 +97,6 @@ internal fun VotePage(model: VoteModel, club: ClubModel, reads: ClubReads, shelf
     val vote by model.page.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val saving = rememberSaving("vote")
-    var asks by rememberSaveable { mutableStateOf<RoundAsks?>(null) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     /** The round a book is being found for. */
     var nominating by rememberSaveable { mutableStateOf<String?>(null) }
@@ -105,6 +104,8 @@ internal fun VotePage(model: VoteModel, club: ClubModel, reads: ClubReads, shelf
     /** The books to start one with, once somebody changed what's ticked. */
     var ticked by rememberSaveable { mutableStateOf<Set<String>?>(null) }
     val open = vote.open
+    /** About the round as it is now: another step, or another round, is another question. */
+    var asks by rememberSaveable(open?.round?.id, open?.round?.status) { mutableStateOf<RoundAsks?>(null) }
     LaunchedEffect(open?.round?.id) { if (open != null) ticked = null }
     val adding = rememberSaving("start the club's book")
     val own = bookMoves(doors, adding)

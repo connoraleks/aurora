@@ -16,6 +16,8 @@ import androidx.test.espresso.Espresso
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BroughtList
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.RoundDetail
+import live.bookworms.app.data.VoteRound
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.FoundBook
@@ -239,6 +241,27 @@ class VotePageTest : OnVote() {
         appears("Close voting")
         button("Close voting").press()
         appears("2 of 4 have voted.")
+    }
+
+    @Test fun `a question goes when the round moved on under it`() {
+        nominating()
+        button("Open voting").press()
+        appears("Open voting on these 3 books?")
+        // Another admin was first.
+        change { it.copy(round = it.round.copy(status = VoteStatus.Voting)) }
+        later { model.load() }
+        appears("Close voting")
+        goes("Open voting on these 3 books?")
+        assertEquals(emptyList<String>(), asked("advance"))
+        more("Cancel round")
+        appears("Cancel this round?")
+        change { null }
+        later { model.load() }
+        goes("Cancel this round?")
+        service.votes += "tide" to listOf(RoundDetail(VoteRound("r-new", "March pick", VoteStatus.Nominating, 2), emptyList())) + service.votes.getValue("tide")
+        later { model.load() }
+        appears("No nominations yet")
+        assertFalse("it was about another round", has(hasText("Cancel this round?")))
     }
 
     @Test fun `canceling it asks`() {

@@ -45,7 +45,9 @@ class VotePathTest : PhoneTest() {
         phone.tap(FOUND)
         phone.fill("Why this one? (optional)", WHY)
         phone.closeKeyboard()
-        phone.close("Nominate")
+        // The page under the sheet has a button of that name too.
+        phone.tap(By.clickable(true).hasDescendant(By.text("Nominate")).hasAncestor(By.hasDescendant(By.text("Why this one? (optional)"))))
+        phone.doesNotSee(By.text("Why this one? (optional)"))
         phone.until("it isn't in the vote") { nominated(club, runner) == listOf(SHARED, THEIRS, FOUND) }
         phone.reaches(By.text("Everyone has nominated."))
         leave()

@@ -75,5 +75,6 @@ interface RoundsBackend {
         const val LONGEST_TITLE = 120
         const val LONGEST_PITCH = 500
         const val MOST_EACH = 10
+        const val MOST_RANKED = 50
     }
 }

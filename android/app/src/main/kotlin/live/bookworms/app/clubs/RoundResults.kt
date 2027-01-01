@@ -44,7 +44,8 @@ internal fun RoundResults(detail: RoundDetail, doors: ClubDoors, named: Boolean 
     val books = detail.nominations.associate { it.id to it.book }
     val top = detail.results.maxOfOrNull { it.points }?.coerceAtLeast(1) ?: return@Column
     detail.results.forEachIndexed { at, its -> books[its.nominationId]?.let { book -> key(its.nominationId) { Counted(at, book, its, its.points * 100.0 / top, at == 0 && !named, doors) } } }
-    BookVote.tieLine(detail.results.map { TiedBook(books[it.nominationId]?.title.orEmpty(), it.points, it.lowest, it.firsts) })?.let { Hint(it) }
+    // The database doesn't show everybody every book.
+    if (detail.results.take(2).all { it.nominationId in books }) BookVote.tieLine(detail.results.map { TiedBook(books[it.nominationId]?.title.orEmpty(), it.points, it.lowest, it.firsts) })?.let { Hint(it) }
     SmallPrint("${Words.counted(detail.results.first().ballots, "ballot")}. Ranked choice: with N books, a 1st place is worth N points, 2nd N−1, and so on.")
 }
 

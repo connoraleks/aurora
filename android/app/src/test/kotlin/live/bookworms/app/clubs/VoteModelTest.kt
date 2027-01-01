@@ -305,6 +305,12 @@ class VoteModelTest {
         assertEquals(failed("That round was canceled."), model.goBack("r-feb"))
     }
 
+    @Test fun `one that closed meanwhile isn't canceled`() = opened(VoteStatus.Voting, ballot = listOf("n-hild")) { model ->
+        service.advanceRound("r-feb", VoteStatus.Voting)
+        assertEquals(failed("Voting is closed already, so this round stays."), model.cancel("r-feb"))
+        assertEquals(HILD.id, model.now.last?.round?.winner)
+    }
+
     @Test fun `a step shows also when nothing can be asked after it`() = opened { model ->
         fails("round", lost)
         model.advance(model.open!!.round)

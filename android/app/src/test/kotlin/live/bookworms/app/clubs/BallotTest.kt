@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Nomination
+import live.bookworms.app.data.RoundDetail
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.rules.BookVote
 import live.bookworms.rules.VoteStatus
@@ -196,6 +197,29 @@ class BallotTest : OnVote() {
         button("Cast my vote").performScrollTo().press()
         appears("Your vote is in")
         assertTrue(has(hasText("4. Book 4")))
+    }
+
+    @Test fun `a vote holds fifty, and then one has to go for another`() {
+        fun books(count: Int): (RoundDetail) -> RoundDetail = { it.copy(nominations = List(count) { at -> it.nominations.first().let { one -> one.copy(id = "n-$at", book = one.book.copy(id = "b-$at", title = "Book ${at + 1}")) } }) }
+        more = books(51)
+        voting()
+        later { model.arrange(List(50) { "n-$it" }) }
+        appears("A vote holds 50 books. Leave one out to add another.")
+        assertFalse(has(hasText("Your next one")))
+        called("Put Book 51 in place 51").assertIsNotEnabled()
+        called("Leave out Book 1").performScrollTo().press()
+        put("Book 51", 50)
+        button("Cast my vote").performScrollTo().press()
+        appears("Your vote is in")
+    }
+
+    @Test @Config(fontScale = 2f, qualifiers = "w320dp-h600dp-xhdpi") fun `at the largest text a title has room on a small phone`() {
+        val long = "The Wonderful Adventures of Nils Holgersson"
+        more = { it.copy(nominations = it.nominations.map { one -> one.copy(book = one.book.copy(title = long)) }.take(1)) }
+        voting()
+        put(long, 1)
+        val title = page.onNode(hasText(long), useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue("${title.size}", title.size.width >= with(page.density) { 120.dp.toPx() })
     }
 
     @Test fun `what only TalkBack hears leaves no gap`() {

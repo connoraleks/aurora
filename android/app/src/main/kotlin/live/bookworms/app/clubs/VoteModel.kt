@@ -241,7 +241,13 @@ class VoteModel(
     }
 
     suspend fun cancel(roundId: String): Outcome = one {
-        settle(null, { it.round(roundId) == null }, { it.with(roundId) { null } }, { if (it.code == ClubCareBackend.NOT_YOURS) NOT_YOURS else "Couldn't cancel the round. Try again." }) { backend.cancelRound(roundId) }
+        settle(null, { it.round(roundId) == null }, { it.with(roundId) { null } }, { e, now ->
+            when {
+                now?.round(roundId)?.round?.status == VoteStatus.Closed -> "Voting is closed already, so this round stays."
+                e.code == ClubCareBackend.NOT_YOURS -> NOT_YOURS
+                else -> "Couldn't cancel the round. Try again."
+            }
+        }) { backend.cancelRound(roundId) }
     }
 
     /** The [count] books most of you want, into the open round or a new one. */

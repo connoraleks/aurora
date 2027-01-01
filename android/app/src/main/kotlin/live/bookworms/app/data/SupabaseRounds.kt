@@ -170,7 +170,11 @@ internal class SupabaseRounds(private val door: SupabaseDoor) : RoundsBackend {
 
     override suspend fun cancelRound(id: String) = door.signedIn {
         door.found(rounds.delete {
-            filter { eq("id", id) }
+            filter {
+                eq("id", id)
+                // What a vote decided stays.
+                neq("status", VoteStatus.Closed.key)
+            }
             select(Columns.list("id"))
         }.data)
     }

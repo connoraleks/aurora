@@ -2130,7 +2130,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         round(id, may = { it.isAdmin }) { its, _ -> if (its.round.status == VoteStatus.Voting) its.copy(round = its.round.copy(status = VoteStatus.Nominating), ballot = emptyList(), votesIn = 0) else its }
     }
 
-    override suspend fun cancelRound(id: String) = changing("cancelRound $id") { round(id, may = { it.isAdmin }) { _, _ -> null } }
+    override suspend fun cancelRound(id: String) = changing("cancelRound $id") { round(id, may = { it.isAdmin }) { its, _ -> if (its.round.status == VoteStatus.Closed) throw yours else null } }
 
     override suspend fun nominate(roundId: String, bookId: String, pitch: String?) = changing("nominate $roundId $bookId $pitch") {
         round(roundId, refused("nominations are closed")) { its, clubId ->

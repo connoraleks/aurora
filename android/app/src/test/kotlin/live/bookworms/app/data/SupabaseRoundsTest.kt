@@ -148,7 +148,7 @@ class SupabaseRoundsTest {
         assertEquals(json("""{"p_round":"r1","p_from":"nominating"}"""), sent("advance_round"))
         assertEquals(json("""{"p_round":"r1"}"""), sent("reopen_nominations"))
         assertEquals(json("""{"p_club":"c1","p_count":5}"""), sent("nominate_wishlist_overlaps"))
-        assertEquals("eq.r1", service.asked("DELETE /rest/v1/book_rounds").single().param("id"))
+        assertEquals("eq.r1" to "neq.closed", service.asked("DELETE /rest/v1/book_rounds").single().let { it.param("id") to it.param("status") })
         service.answer("DELETE /rest/v1/book_rounds", "[]")
         assertEquals(ClubCareBackend.NOT_YOURS, failure { backend.cancelRound("r1") }.code)
         service.answer("POST /rest/v1/rpc/advance_round", """{"code":"22023","message":"nobody has voted yet"}""", 400)

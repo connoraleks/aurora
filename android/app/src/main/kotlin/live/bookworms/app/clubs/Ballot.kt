@@ -47,9 +47,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import live.bookworms.app.R
 import live.bookworms.app.data.RoundDetail
+import live.bookworms.app.data.RoundsBackend
 import live.bookworms.app.design.Arranged
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.EvenGrid
+import live.bookworms.app.design.Hint
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.PillKind
 import live.bookworms.app.design.Theme
@@ -73,6 +75,7 @@ internal fun Ballot(
     val byId = open.nominations.associateBy { it.id }
     val order by rememberUpdatedState(vote.order)
     val left = open.nominations.filter { it.id !in vote.order }
+    val full = vote.order.size >= RoundsBackend.MOST_RANKED
     val feel = LocalHapticFeedback.current
     fun title(id: String) = byId[id]?.book?.title.orEmpty()
     fun placed(id: String, at: Int) = said("${title(id)}, place ${at + 1}")
@@ -89,14 +92,15 @@ internal fun Ballot(
     }
     if (left.isNotEmpty()) {
         // What the next tap fills.
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp).clearAndSetSemantics { text = AnnotatedString(BookVote.nextPlace(order.size)) }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (full) Hint("A vote holds ${RoundsBackend.MOST_RANKED} books. Leave one out to add another.")
+        else Row(Modifier.fillMaxWidth().padding(start = 16.dp).clearAndSetSemantics { text = AnnotatedString(BookVote.nextPlace(order.size)) }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             PlaceNumber(order.size)
             Box(Modifier.weight(1f).heightIn(min = 88.dp).emptyPlace(14.dp).padding(8.dp), contentAlignment = Alignment.Center) { Text(BookVote.nextPlace(order.size), color = Theme.colors.inkMuted, textAlign = TextAlign.Center, style = Theme.footnote) }
         }
         Text(BookVote.trayTitle(order.size), Modifier.semantics { heading() }, color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
         val least = if (Theme.largeText) 130.dp else 84.dp
         EvenGrid(left, { ((it + 14.dp) / (least + 14.dp)).toInt().coerceAtLeast(1) }, { it.id }, gap = 14.dp, under = 16.dp, most = least + 28.dp) { one ->
-            Waits(one.book, order.size + 1, !busy) {
+            Waits(one.book, order.size + 1, !busy && !full) {
                 feel.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 placed(one.id, order.size)
                 arrange(order + one.id)
@@ -115,10 +119,19 @@ internal fun Ballot(
 private fun PlaceNumber(at: Int) = Text("${at + 1}", Modifier.widthIn(min = with(LocalDensity.current) { 16.sp.toDp() }), color = if (at == 0) Theme.colors.accent else Theme.colors.inkMuted, style = Theme.display(22))
 
 @Composable
-private fun Ranked(at: Int, book: SpaceBook) = Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-    PlaceNumber(at)
-    Box(Modifier.clearAndSetSemantics {}) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(48.dp)) }
-    TitleAndAuthor(book, Modifier.weight(1f))
+private fun Ranked(at: Int, book: SpaceBook) {
+    val which = @Composable {
+        PlaceNumber(at)
+        Box(Modifier.clearAndSetSemantics {}) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(48.dp)) }
+    }
+    // Large words get the row's whole width.
+    if (Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { which() }
+        TitleAndAuthor(book)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        which()
+        TitleAndAuthor(book, Modifier.weight(1f))
+    }
 }
 
 /** A book that isn't in the order. A tap puts it in this [place], and holding it is for a copy of yours. */
@@ -135,7 +148,7 @@ private fun Waits(book: SpaceBook, place: Int, enabled: Boolean, put: () -> Unit
 
 @Composable
 private fun TitleAndAuthor(book: SpaceBook, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+    Text(book.title, maxLines = if (Theme.largeText) 4 else 2, overflow = TextOverflow.Ellipsis, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
     if (book.authors.isNotEmpty()) Text(book.authors.joinToString(), color = Theme.colors.inkMuted, maxLines = if (Theme.largeText) 2 else 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
 }
 

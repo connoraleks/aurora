@@ -143,6 +143,12 @@ class VoteWinnerTest : OnVote() {
         appears("Hild and Circe tied on points. Hild won because nobody ranked it lower than 2nd.")
     }
 
+    @Test fun `a tie with a book that doesn't show isn't explained`() {
+        won { it.copy(nominations = it.nominations.filter { one -> one.id != "n-circe" }, results = listOf(RoundResult("n-hild", 7, 1, 3, 2), RoundResult("n-circe", 7, 1, 3, 3), RoundResult("n-matrix", 4, 1, 3, 3))) }
+        appears("7 points")
+        assertFalse(has(says("tied on points")))
+    }
+
     @Test fun `the only book was chosen without a vote`() {
         won { it.copy(nominations = it.nominations.take(1), results = emptyList()) }
         appears("Hild is next")
