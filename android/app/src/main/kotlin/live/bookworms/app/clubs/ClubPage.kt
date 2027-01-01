@@ -74,16 +74,16 @@ internal fun InItsColor(club: Club?, page: @Composable () -> Unit) = PageDress(c
 @Composable
 internal fun clubLight(club: Club?): GlowArt? = club?.takeIf { it.look.theme == null }?.current?.book?.let { one -> one.coverUrl?.let { rememberGlow(remember(one) { listOf(GlowBook(one.id, one.title, it)) }) } }
 
-/** A page about a club: asked for whenever it's come back to, in the club's own color, and with your own copies' menus on its books. */
+/** A page about a club: [asked][ask] for whenever it's come back to, in the club's own color, and with your own copies' menus on its books. */
 @Composable
-internal fun InTheClub(model: ClubModel, shelf: ShelfModel, me: String, page: @Composable (AtClub) -> Unit) {
+internal fun InTheClub(model: ClubModel, shelf: ShelfModel, me: String, ask: suspend () -> Unit = model::load, page: @Composable (AtClub) -> Unit) {
     val known by model.page.collectAsStateWithLifecycle()
     val books by shelf.books.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, shelf, life) {
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             launch { shelf.load() }
-            model.load()
+            ask()
         }
     }
     val book = known.club?.current?.book

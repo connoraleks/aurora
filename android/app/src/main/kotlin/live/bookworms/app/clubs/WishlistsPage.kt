@@ -116,7 +116,7 @@ private fun InCommon(known: KnownWishlists, club: Club, lists: Int, open: (bookI
                 wishes.forEachIndexed { at, wish ->
                     key(wish.key) {
                         if (at > 0) RowDivider()
-                        WishedBook(wish, club, lists, at + 1, open)
+                        WishedBook(wish, club, lists, place = at + 1, open = open)
                     }
                 }
             }

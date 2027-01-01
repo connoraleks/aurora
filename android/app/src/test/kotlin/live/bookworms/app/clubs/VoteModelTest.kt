@@ -5,6 +5,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BroughtList
 import live.bookworms.app.data.ClubCareBackend
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -134,6 +135,17 @@ class VoteModelTest {
         service.clubPages = emptyMap()
         model.load()
         assertEquals(KnownVote(), model.now)
+    }
+
+    @Test fun `who's in it, and who of them brought a list`() = opened { model ->
+        service.withWishes(BroughtList(ME))
+        model.load()
+        assertEquals(listOf(ME, "ana", "leo", "left"), model.now.here.map { it.userId })
+        assertEquals("not who left", listOf("ana", "leo", ME), model.now.lists.map { it.userId })
+        friends.load()
+        service.blockedIds += "ana"
+        friends.load(force = true)
+        assertEquals(listOf(ME, "leo", "left") to listOf("leo", ME), model.now.here.map { it.userId } to model.now.lists.map { it.userId })
     }
 
     // Starting one

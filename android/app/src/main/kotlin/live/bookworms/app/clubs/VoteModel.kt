@@ -16,7 +16,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BroughtList
 import live.bookworms.app.data.ClubCareBackend
+import live.bookworms.app.data.ClubMember
 import live.bookworms.app.data.RoundDetail
 import live.bookworms.app.data.RoundsBackend
 import live.bookworms.app.data.SavedCopies
@@ -35,12 +37,14 @@ import live.bookworms.rules.VoteStatus
 
 /**
  * A club's vote: the [open] round, the [last] one that ended, and what of its [wishes] could go into the
- * next. [order] is your ballot as it shows, [unsent] when the database doesn't have it like that. It's
+ * next. [here] is who's in the club and not blocked, and [lists] are the wishlists they brought. [order] is your ballot as it shows, [unsent] when the database doesn't have it like that. It's
  * [known] once the database said so. [old] when the last try to ask failed.
  */
 data class KnownVote(
     val open: RoundDetail? = null, val last: RoundDetail? = null, val wishes: List<Wish> = emptyList(), val known: Boolean = false, val old: Old? = null,
-    val order: List<String> = emptyList(), val unsent: Boolean = false,
+    val order: List<String> = emptyList(), val unsent: Boolean = false, val here: List<ClubMember> = emptyList(), val lists: List<BroughtList> = emptyList(),
+    /** How many could vote: whoever you blocked as well, as the count has theirs. */
+    val everyone: Int = 0,
 )
 
 /** The order of somebody who hasn't sent it. A club has one round open at a time, so there's one for each club. */
@@ -55,7 +59,7 @@ class VoteModel(
     private val backend: Backend, private val club: ClubModel, private val friends: FriendStore, private val copies: SavedCopies, private val clubId: String, private val me: String, val notes: Notes,
 ) : ViewModel() {
     /** What the database said, asked for [at] that time (Ticks). */
-    private data class Said(val open: RoundDetail? = null, val last: RoundDetail? = null, val wishes: List<Wish> = emptyList(), val at: Long = 0, val old: Old? = null) {
+    private data class Said(val open: RoundDetail? = null, val last: RoundDetail? = null, val wishes: List<Wish> = emptyList(), val lists: List<BroughtList> = emptyList(), val at: Long = 0, val old: Old? = null) {
         fun round(id: String) = listOfNotNull(open, last).find { it.round.id == id }
 
         /** With the open round as [change] leaves it. */
@@ -72,11 +76,12 @@ class VoteModel(
         // What a club says to who isn't in it.
         if (club.gone) return KnownVote()
         val blocked = lists?.blocked.orEmpty().mapTo(HashSet()) { it.id }
-        val here = club.club?.members.orEmpty().map { it.userId }.filterTo(HashSet()) { it !in blocked }
+        val here = club.club?.members.orEmpty().filter { it.userId !in blocked }
+        val ids = here.mapTo(HashSet()) { it.userId }
         val books = said.open?.nominations.orEmpty().map { it.id }
         val sent = BookVote.ballotOrder(null, said.open?.ballot.orEmpty(), books)
         val order = BookVote.ballotOrder(kept?.takeIf { it.roundId == said.open?.round?.id }?.order, sent, books)
-        return KnownVote(said.open?.without(blocked), said.last?.without(blocked), said.wishes.sharedBy(here, least = 1), said.at > 0, said.old, order, order != sent)
+        return KnownVote(said.open?.without(blocked), said.last?.without(blocked), said.wishes.sharedBy(ids, least = 1), said.at > 0, said.old, order, order != sent, here, said.lists.filter { it.userId in ids }, club.club?.members.orEmpty().size)
     }
 
     /** The books stay. Nobody reads who put one in and why, if it's somebody you blocked or the database doesn't name. */
@@ -114,12 +119,11 @@ class VoteModel(
                 val books = async { open?.let { backend.roundDetail(it) } }
                 val last = async { rounds.find { it.status == VoteStatus.Closed }?.let { backend.roundDetail(it) } }
                 // Nobody can add any while you vote.
-                val wishes = if (open?.status == VoteStatus.Voting) emptyList() else try {
-                    backend.voteBooks(clubId)
-                } catch (_: BackendError) {
-                    said.value.wishes
+                val (wishes, lists) = if (open?.status == VoteStatus.Voting) emptyList<Wish>() to emptyList() else {
+                    val lists = async { beside(said.value.lists) { backend.broughtLists(clubId) } }
+                    beside(said.value.wishes) { backend.voteBooks(clubId) } to lists.await()
                 }
-                Said(books.await(), last.await(), wishes, at)
+                Said(books.await(), last.await(), wishes, lists, at)
             }.also { answer ->
                 said.update { if (at < it.at) it else answer }
                 kept.value?.let { arrange(it.roundId, it.order) }
@@ -128,6 +132,13 @@ class VoteModel(
             said.update { it.copy(old = if (e.isOffline) Old.Offline else Old.Failed) }
             null
         }
+    }
+
+    /** What the round can do without stays as it was [before]. */
+    private suspend fun <T> beside(before: T, ask: suspend () -> T): T = try {
+        ask()
+    } catch (_: BackendError) {
+        before
     }
 
     // Your order

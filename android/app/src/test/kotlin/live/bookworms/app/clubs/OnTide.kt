@@ -20,7 +20,7 @@ abstract class OnTide : OnClubs() {
     protected fun inRoom(content: @Composable () -> Unit) = onClubs { CompositionLocalProvider(LocalPageRoom provides PaddingValues(start = 20.dp, end = 20.dp, bottom = 100.dp), content = content) }
 
     protected fun role(role: ClubRole) {
-        service.clubPages += "tide" to service.clubPages.getValue("tide").copy(role = role)
+        service.clubPages += "tide" to service.clubPages.getValue("tide").let { its -> its.copy(role = role, members = its.members.map { if (it.userId == ME) it.copy(role = role) else it }) }
         service.clubs = service.clubs.map { if (it.id == "tide") it.copy(role = role) else it }
     }
 

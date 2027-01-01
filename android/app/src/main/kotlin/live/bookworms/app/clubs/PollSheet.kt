@@ -75,4 +75,5 @@ internal fun PollSheet(model: PollsModel, close: () -> Unit) {
     }
 }
 
-private fun TextFieldState.tooLong(most: Int) = Meetings.tooLong("${text.trim()}", most)
+/** What to say about more than it takes. */
+internal fun TextFieldState.tooLong(most: Int) = Meetings.tooLong("${text.trim()}", most)
