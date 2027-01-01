@@ -167,7 +167,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     val cheering by crowd.activity.cheering.collectAsStateWithLifecycle()
     val clubs by crowd.clubs.lists.collectAsStateWithLifecycle()
     val cards = clubs?.cards.orEmpty()
-    val people = state.readers?.let { readers -> remember(readers, cheering, blocked, state.copy, clubs) { PeopleRows.of(readers, crowd.activity.userId, blocked, cheering, state.copy, cards, clubs?.clubs?.mapTo(HashSet()) { it.id }) } }
+    val people = state.readers?.let { readers -> remember(readers, cheering, blocked, state.copy, clubs, state.estimate, state.today) { PeopleRows.of(readers, crowd.activity.userId, blocked, cheering, state.copy, cards, clubs?.clubs?.mapTo(HashSet()) { it.id }, state.estimate, state.today) } }
     // How much is new in their discussions comes with your clubs.
     LaunchedEffect(crowd.clubs, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { crowd.clubs.load() } }
     val you by crowd.you.collectAsStateWithLifecycle()

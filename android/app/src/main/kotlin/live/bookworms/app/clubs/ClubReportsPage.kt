@@ -77,7 +77,7 @@ fun ClubReportsPage(reports: ClubReports, doors: ClubDoors, back: () -> Unit) {
                         all == null && here.old != null -> NotLoaded(here.old, "what was reported") { reports.load() }
                         all == null -> WhenSlow { Waiting("Loading what was reported") }
                         all.isEmpty() -> EmptyNote("Nothing reported", "When a member reports something here, it shows up for admins.")
-                        else -> for (report in all) key(report.id) { ReportCard(report, report.id in settling, { doors.talk(club.id, it) }, { does { reports.hide(report) } }) { does { reports.settle(report, it) } } }
+                        else -> for (report in all) key(report.id) { ReportCard(report, report.id in settling, { doors.talk(club.id, it) }, { doors.meeting(club.id, it) }, { does { reports.hide(report) } }) { does { reports.settle(report, it) } } }
                     }
                 }
             }
@@ -87,7 +87,7 @@ fun ClubReportsPage(reports: ClubReports, doors: ClubDoors, back: () -> Unit) {
 }
 
 @Composable
-private fun ReportCard(report: ClubReport, busy: Boolean, talk: (clubBookId: String) -> Unit, hide: () -> Unit, settle: (ReportStatus) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), padding = 16.dp) {
+private fun ReportCard(report: ClubReport, busy: Boolean, talk: (clubBookId: String) -> Unit, meeting: (id: String) -> Unit, hide: () -> Unit, settle: (ReportStatus) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), padding = 16.dp) {
     val open = report.status == ReportStatus.Open
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Beside(Modifier.fillMaxWidth()) {
@@ -99,6 +99,7 @@ private fun ReportCard(report: ClubReport, busy: Boolean, talk: (clubBookId: Str
         val what = report.what
         if (what != null) Said(what) else if (report.isComment) Text("The comment is past where you've read, or was deleted.", color = Theme.colors.inkMuted, style = Theme.footnote)
         what?.clubBookId?.let { SmallPill("Open discussion", { talk(it) }, says = "Open the discussion with the comment by ${what.author}") }
+        report.meetingId?.let { SmallPill("Open meeting", { meeting(it) }, says = "Open the meeting ${report.reporter ?: "someone"} reported") }
         if (open) Settling(report, busy, hide, settle)
     }
 }

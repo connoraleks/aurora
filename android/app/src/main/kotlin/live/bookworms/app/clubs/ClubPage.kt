@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import live.bookworms.app.R
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.GlowBook
+import live.bookworms.app.data.Meeting
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.GlassPanel
@@ -37,8 +38,10 @@ import live.bookworms.app.design.OpenRow
 import live.bookworms.app.design.PageDress
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.RoundButton
+import live.bookworms.app.design.RowDivider
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.dressOf
 import live.bookworms.app.design.rememberGlow
@@ -58,6 +61,8 @@ import live.bookworms.rules.ClubBooks
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.ClubWords
+import live.bookworms.rules.Coming
+import live.bookworms.rules.MeetingTimes
 
 /** What a page about a club has to go by. [mine] is your copy of the book it's on, and [places] is where everyone is in that, you as your library says it. */
 internal class AtClub(val known: KnownClub, val books: List<ShelfRow>?, val mine: ShelfRow?, val places: List<ClubPlace>?, /** The color of the book, for a club without one. */ val light: GlowArt?)
@@ -98,13 +103,14 @@ internal fun InTheClub(model: ClubModel, shelf: ShelfModel, me: String, page: @C
  * or without one lit by the book. Your own place is your library's to say.
  */
 @Composable
-fun ClubPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
+fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf: ShelfModel, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
     val starting = rememberSaving("start the club's book")
     val zone = ZoneId.systemDefault()
     val today = now().atZone(zone).toLocalDate().toString()
     /** The book whose day to finish by is being picked. */
     var dating by rememberSaveable { mutableStateOf<String?>(null) }
     val menu = LocalBookMenu.current
+    val coming = meetings.page.collectAsStateWithLifecycle().value.coming
     InTheClub(model, shelf, me) { at ->
         val known = at.known
         val club = known.club
@@ -117,8 +123,16 @@ fun ClubPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, me: String, 
                     known.old?.let { OutOfDate(it, what = "club", whose = "this") }
                     ClubHeading(club)
                     ClubBookCard(club, at.places, me, at.mine, at.books != null, known.fresh[club.current?.id] ?: 0, today, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy), doors) { dating = it.id }
-                    GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Books", listOf(ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size)), { doors.books(club.id) }, Modifier.padding(horizontal = 6.dp), fresh = club.finished.sumOf { known.fresh[it.id] ?: 0 }) }
+                    GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) {
+                        Column {
+                            OpenRow("Books", listOf(ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size)), { doors.books(club.id) }, Modifier.padding(horizontal = 6.dp), fresh = club.finished.sumOf { known.fresh[it.id] ?: 0 })
+                            RowDivider()
+                            // Nothing while nobody can say.
+                            OpenRow("Meetings", listOfNotNull(coming?.let { all -> all.firstOrNull()?.let { MeetingTimes.short(it.at, it.zone) } ?: "None yet" }), { doors.meetings(club.id) }, Modifier.padding(horizontal = 6.dp))
+                        }
+                    }
                     known.room?.let { RoomNumbers(it, club, today, zone) }
+                    coming?.firstOrNull()?.let { next -> NextMeetingCard(next, me, { meetings.answer(next.id, it) }) { doors.meeting(club.id, next.id) } }
                     if (known.reports > 0) GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Reports", listOf(ClubWords.reports(known.reports)), { doors.reports(club.id) }, Modifier.padding(horizontal = 6.dp)) }
                     ClubRoomCard(club, known.room, doors)
                     known.room?.let { SharedBooksCard(club, it, me, doors) }
@@ -156,6 +170,14 @@ private fun ClubHeading(club: Club) {
     } else Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         emblem()
         words(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun NextMeetingCard(meeting: Meeting, me: String, answer: (Coming?) -> Unit, open: () -> Unit) = TitledCard("Next meeting") {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        MeetingRow(meeting, open = open)
+        ComingPills(meeting, me, answer)
     }
 }
 

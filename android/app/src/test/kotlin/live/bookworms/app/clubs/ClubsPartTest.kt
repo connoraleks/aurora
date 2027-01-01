@@ -89,13 +89,13 @@ class ClubsPartTest : OnClubs() {
         show()
         appears("You 41%")
         to("Tidewater").performSemanticsAction(SemanticsActions.OnLongClick)
-        for (choice in listOf("View club", "View book", "Discussion", "Log progress")) assertTrue(choice, has(hasText(choice)))
+        for (choice in listOf("View club", "View book", "Discussion", "Next meeting", "Log progress")) assertTrue(choice, has(hasText(choice)))
         pick("View book")
-        for (choice in listOf("View club", "Discussion", "Log progress")) {
+        for (choice in listOf("View club", "Discussion", "Next meeting", "Log progress")) {
             to("More options for Tidewater").performClick()
             pick(choice)
         }
-        assertEquals(listOf("book salt", "club tide", "talk of tide about cb-salt", "log salt"), opened)
+        assertEquals(listOf("book salt", "club tide", "talk of tide about cb-salt", "meeting m-1 of tide", "log salt"), opened)
     }
 
     @Test fun `what's new is one tap away`() {
@@ -138,7 +138,7 @@ class ClubsPartTest : OnClubs() {
         assertFalse(has(hasText("Log progress")) || has(hasText("Start reading")))
         pick("View club")
         to("More options for Quiet Pages").performClick()
-        assertFalse(has(hasText("View book")) || has(hasText("Discussion") and hasAnyAncestor(isPopup())))
+        assertFalse(has(hasText("View book")) || has(hasText("Discussion") and hasAnyAncestor(isPopup())) || has(hasText("Next meeting")))
         pick("View club")
         assertEquals(listOf("club tide", "club quiet"), opened)
     }

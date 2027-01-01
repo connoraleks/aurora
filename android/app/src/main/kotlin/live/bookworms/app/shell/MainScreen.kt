@@ -542,7 +542,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         places.leave(it)
                         numbers.forget(it.id)
                     }, land = places.landing?.takeIf { it.username == opened.username }?.panel, landed = places::landed) { places.back() }
-                    is ClubKey -> ClubPage(clubOf(opened.clubId), readsOf(opened.clubId), shelf, account.userId, clubDoors, instant) { places.back() }
+                    is ClubKey -> ClubPage(clubOf(opened.clubId), readsOf(opened.clubId), meetingsOf(opened.clubId), shelf, account.userId, clubDoors, instant) { places.back() }
                     is ClubPeopleKey -> ClubPeople(clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is ClubBooksKey -> ClubBooksPage(clubOf(opened.clubId), readsOf(opened.clubId), shelf, studio, account.userId, clubDoors, instant) { places.back() }
                     is DiscussionKey -> {

@@ -18,6 +18,7 @@ import live.bookworms.app.data.ClubRead
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.Meeting
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.data.SavedQuote
@@ -134,6 +135,26 @@ class BookModelTest {
         assertEquals("only one that's being read has places, and not knowing them is no reason to say nothing", listOf("Leaves" to 1, "Ferns" to 0, "Later" to 0, "Night Owls" to 0), model.state.value.readers!!.clubs.map { it.read.clubName to it.places.size })
         assertFalse(model.state.value.failed)
         assertEquals(listOf("clubPlaces cb2", "clubPlaces cb3"), service.asked.filter { it.startsWith("clubPlaces") }.sorted())
+    }
+
+    @Test fun `the first meeting about it, of each club`() = test {
+        service.clubsReading = listOf(ClubRead("cb1", "Night Owls", "current", "c1"), ClubRead("cb2", "Leaves", "finished", "c2"), ClubRead("cb3", "Ferns", "upcoming", "c3"))
+        fun at(id: String, about: String, day: String) = Meeting(id, "c", "Book club", "${day}T19:00:00+00:00", zone = "UTC", clubBookId = about)
+        service.meetings = listOf(at("m1", "cb1", "2027-02-04"), at("m2", "cb1", "2027-01-07"), at("m3", "cb3", "2027-01-20"), at("m4", "cb9", "2027-01-02"))
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { model.state.value.readers != null }
+        assertEquals(mapOf("cb1" to "m2", "cb2" to null, "cb3" to "m3"), model.state.value.readers!!.clubs.associate { it.read.clubBookId to it.meeting?.id })
+        assertEquals("one question for all", 1, service.asked.count { it.startsWith("meetingsAbout") })
+    }
+
+    @Test fun `not knowing when they meet says nothing of it`() = test {
+        service.clubsReading = listOf(ClubRead("cb1", "Night Owls", "current", "c1"))
+        service.before = { if (it.startsWith("meetingsAbout")) throw lost }
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { model.state.value.readers != null }
+        assertEquals(listOf(null), model.state.value.readers!!.clubs.map { it.meeting })
     }
 
     @Test fun `not knowing your clubs isn't having none`() = test {

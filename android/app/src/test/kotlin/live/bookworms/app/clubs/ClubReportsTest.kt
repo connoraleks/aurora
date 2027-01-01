@@ -80,6 +80,13 @@ class ClubReportsTest : OnClubs() {
         assertEquals(listOf("talk of tide about cb-salt", "talk of tide about cb-Emma"), opened)
     }
 
+    @Test fun `a meeting leads to where it is`() {
+        service.clubReports = service.clubReports.mapValues { (_, all) -> all.map { if (it.kind == "meeting") it.copy(meetingId = "m-1") else it } }
+        show()
+        press("Open the meeting Leo Park reported")
+        assertEquals(listOf("meeting m-1 of tide"), opened)
+    }
+
     @Test fun `hiding hides first, then the report is handled`() {
         show()
         press("Hide the comment by Leo Park")

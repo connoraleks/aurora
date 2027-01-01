@@ -1,5 +1,6 @@
 package live.bookworms.app.book
 
+import live.bookworms.app.data.BookMeeting
 import live.bookworms.app.data.Cheered
 import live.bookworms.app.data.ClubCard
 import live.bookworms.app.data.ClubRead
@@ -14,6 +15,7 @@ import live.bookworms.app.library.row
 import live.bookworms.rules.BookPerson
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.ClubPlace
+import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FinishTime
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
@@ -48,6 +50,30 @@ class PeopleRowsTest {
         val both = listOf(on("current"), on("current", id = "b"))
         assertEquals(listOf("b"), rows(clubs = both, yours = setOf("b", "c")).clubs.map { it.id })
         assertEquals("until your clubs are known all stay", 2, rows(clubs = both).clubs.size)
+    }
+
+    private fun meets(vararg clubs: ClubOnBook, mine: ShelfRow? = row("Emma", "reading", 41.0), pace: Double? = 2.0) =
+        PeopleRows.of(BookReaders(emptyList(), emptyList(), emptyList(), clubs.toList(), at = 5), ME, emptySet(), Cheering(ME), mine, emptyMap(), null, FinishEstimate("", pace), "2026-12-31", "UTC").clubs.map { it.meets?.line }
+
+    private fun ClubOnBook.at(moment: String) = copy(meeting = BookMeeting("m-${read.clubId}", read.clubBookId, moment))
+
+    @Test fun `when a club meets about it, and how far you'll be by then`() {
+        assertEquals(listOf("Meets Thu, Jan 7 · you'll be about 55% in"), meets(on("current").at("2027-01-07T19:00:00+00:00")))
+        assertEquals(listOf("Meets Mon, Feb 1 · you'll have finished by then"), meets(on("current").at("2027-02-01T19:00:00+00:00")))
+        assertEquals("it has no meeting", listOf(null), meets(on("current")))
+        val both = arrayOf(on("current").at("2027-01-21T19:00:00+00:00"), on("upcoming", id = "b").at("2027-01-07T19:00:00+00:00"))
+        assertEquals("the pace goes with the first of them", listOf("Meets Thu, Jan 21", "Meets Thu, Jan 7 · you'll be about 55% in"), meets(*both))
+    }
+
+    @Test fun `how far you'll be is for who reads it, and has a pace`() {
+        val one = on("current").at("2027-01-07T19:00:00+00:00")
+        for (mine in listOf(null, row("Emma", "finished", 100.0), row("Emma", "want_to_read", 0.0), row("Emma", "paused", 30.0))) assertEquals(listOf("Meets Thu, Jan 7"), meets(one, mine = mine))
+        assertEquals(listOf("Meets Thu, Jan 7"), meets(one, pace = null))
+    }
+
+    @Test fun `a meeting is on your own day`() {
+        val club = on("current").at("2027-01-08T01:30:00+00:00")
+        assertEquals("Meets Thu, Jan 7", PeopleRows.of(BookReaders(emptyList(), emptyList(), emptyList(), listOf(club), at = 5), ME, emptySet(), Cheering(ME), null, emptyMap(), null, null, "2026-12-31", "America/New_York").clubs.single().meets?.line)
     }
 
     @Test fun `a club alone isn't nobody`() {

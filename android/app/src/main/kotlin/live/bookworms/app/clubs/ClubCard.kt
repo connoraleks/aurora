@@ -100,6 +100,7 @@ private fun BookMenu.about(club: MyClub, card: ClubCard?, yours: Yours, doors: C
     add(Choice("View club", R.drawable.groups) { doors.club(club.id) })
     if (book != null) add(Choice("View book", R.drawable.book) { doors.book(book.id) })
     card?.talk?.let { add(Choice("Discussion", R.drawable.comment) { doors.talk(club.id, it) }) }
+    card?.meeting?.let { add(Choice("Next meeting", R.drawable.calendar) { doors.meeting(club.id, it.id) }) }
     if (club.role.isAdmin) add(Choice("Invite people", R.drawable.person_add) { doors.invite(club.id) })
     if (book == null) return@buildList
     if (yours.percent == null) {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +32,7 @@ import live.bookworms.app.clubs.RaceLine
 import live.bookworms.app.clubs.RacingFace
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
+import live.bookworms.app.data.BookMeeting
 import live.bookworms.app.data.ClubRead
 import live.bookworms.app.data.Me
 import live.bookworms.app.design.SmallPill
@@ -42,22 +44,24 @@ import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.Race
 import live.bookworms.rules.Words
 
-/** A club of yours that has the book. The [places] are where everyone is in it while it's being read, and none when they couldn't be asked. */
-data class ClubOnBook(val read: ClubRead, val places: List<ClubPlace> = emptyList())
+/** A club of yours that has the book. The [places] are where everyone is in it while it's being read, and none when they couldn't be asked. The [meeting] is the next one about it. */
+data class ClubOnBook(val read: ClubRead, val places: List<ClubPlace> = emptyList(), val meeting: BookMeeting? = null)
 
 private val ORDER = listOf("current", "upcoming", "finished")
 
 /** Those on it now come first. */
 internal suspend fun Backend.clubsOn(bookId: String): List<ClubOnBook> = coroutineScope {
-    clubsReading(bookId).sortedBy { read -> ORDER.indexOf(read.status).takeIf { it >= 0 } ?: ORDER.size }.map { read ->
-        async {
-            ClubOnBook(read, if (read.status != "current") emptyList() else try {
-                clubPlaces(read.clubBookId)
-            } catch (_: BackendError) {
-                emptyList()
-            })
-        }
-    }.awaitAll()
+    val reads = clubsReading(bookId).sortedBy { read -> ORDER.indexOf(read.status).takeIf { it >= 0 } ?: ORDER.size }
+    val meetings = async { if (reads.isEmpty()) emptyList() else orNone { meetingsAbout(reads.map { it.clubBookId }) } }
+    val places = reads.map { read -> async { if (read.status != "current") emptyList() else orNone { clubPlaces(read.clubBookId) } } }.awaitAll()
+    reads.mapIndexed { i, read -> ClubOnBook(read, places[i], meetings.await().find { it.clubBookId == read.clubBookId }) }
+}
+
+/** What isn't known of a club is left out of it. */
+private suspend fun <T> orNone(ask: suspend () -> List<T>): List<T> = try {
+    ask()
+} catch (_: BackendError) {
+    emptyList()
 }
 
 /** Where a club on a book's page leads, and [you] for your own face on its line. */
@@ -69,10 +73,13 @@ internal fun ClubOnIt(club: PeopleRows.Club, me: String, ways: ClubWays) = Colum
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.background(Theme.colors.accentSoft, RoundedCornerShape(12.dp)).padding(8.dp)) { TextIcon(R.drawable.groups, 20.dp, Theme.colors.accent) }
         Box(Modifier.weight(1f).reaching().clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Open club", role = Role.Button) { ways.doors.club(club.id) }.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-            Text(buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(club.name) }
-                append(" ${club.line}")
-            }, Modifier.seen(), style = Theme.callout)
+            Column(Modifier.seen(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(club.name) }
+                    append(" ${club.line}")
+                }, style = Theme.callout)
+                club.meets?.let { Text(it.line, color = Theme.colors.inkMuted, style = Theme.footnote) }
+            }
         }
     }
     if (club.race.isNotEmpty()) {
@@ -81,5 +88,8 @@ internal fun ClubOnIt(club: PeopleRows.Club, me: String, ways: ClubWays) = Colum
         })
         PassedYou(club.race, me) { club.people[it]?.displayName }
     }
-    SmallPill(if (club.fresh > 0) "Discussion · ${Words.fresh(club.fresh)}" else "Discussion", { ways.doors.talk(club.id, club.clubBookId) }, icon = R.drawable.comment, strong = club.fresh > 0)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SmallPill(if (club.fresh > 0) "Discussion · ${Words.fresh(club.fresh)}" else "Discussion", { ways.doors.talk(club.id, club.clubBookId) }, icon = R.drawable.comment, strong = club.fresh > 0)
+        club.meets?.let { SmallPill("Meeting", { ways.doors.meeting(club.id, it.id) }, icon = R.drawable.calendar) }
+    }
 }
