@@ -63,6 +63,14 @@ class PeopleCardTest : OnPeople() {
 
     private val tide = PeopleRows.Club("tide", "cb-salt", "Tidewater", "is reading this", listOf(Race.Row("ana", 71.4, 10.0), Race.Row(ME, 41.0), Race.Row("zoe", 12.0)), 3, mapOf("ana" to ana))
 
+    @Test fun `a club that meets about it leads there`() {
+        show(clubs = listOf(tide.copy(meets = PeopleRows.Meets("m-1", "Meets Thu, Jan 7 · you'll be about 55% in"))))
+        isThere("Meets Thu, Jan 7 · you'll be about 55% in")
+        page.onNodeWithText("Meeting").performScrollTo().performClick()
+        assertEquals(listOf("meeting m-1 of tide"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
     @Test fun `a club comes first, with where everyone is and its discussion`() {
         show(shown = listOf(row(leo)), clubs = listOf(tide, PeopleRows.Club("quiet", "cb-q", "Quiet Pages", "read this", emptyList(), 0, emptyMap())))
         page.onNodeWithContentDescription("Ana Reyes 71%, You 41%, A clubmate 12%").assertIsDisplayed()

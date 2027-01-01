@@ -17,6 +17,7 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubCareBackend
+import live.bookworms.app.data.Meeting
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.friends.Ticks
@@ -32,15 +33,16 @@ import live.bookworms.rules.Race
  * it. The [places] are where everybody is in its book who lets you know, and [room] is what the
  * club has read. They're null while nobody could be asked. [reports] is how many wait, as far as
  * that's known, and none for who doesn't run it. [fresh] is how many comments are new to you, by the club's books.
+ * The [meetings] still to come are as they were asked for at [meetingsAt] (Ticks), and null while they couldn't be.
  */
-data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val gone: Boolean = false, val old: Old? = null, val reports: Int = 0, val fresh: Map<String, Int> = emptyMap())
+data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val gone: Boolean = false, val old: Old? = null, val reports: Int = 0, val fresh: Map<String, Int> = emptyMap(), val meetings: List<Meeting>? = null, val meetingsAt: Long = 0)
 
 /** Who read how much this week, most first. Null until it has been asked once. [old] when the last try failed. */
 data class Board(val weeks: List<Race.Week>? = null, val old: Old? = null)
 
 /** What's kept on the phone of it, all in one place so that all of it goes at once. */
 @Serializable
-internal data class ClubCopy(val club: Club, val places: List<ClubPlace>? = null, val room: ClubRoom? = null)
+internal data class ClubCopy(val club: Club, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val meetings: List<Meeting>? = null)
 
 /** A club, the same one for every page and sheet that's about it. It opens with what this phone last saw of it, and with nothing once you were out of it. */
 class ClubModel(
@@ -79,7 +81,7 @@ class ClubModel(
     suspend fun load() = viewModelScope.launch {
         turn.withLock {
             if (now.value.gone) now.value = KnownClub()
-            if (now.value == KnownClub()) copies.read(userId, copy, ClubCopy.serializer())?.let { now.value = KnownClub(it.club, it.places, it.room) }
+            if (now.value == KnownClub()) copies.read(userId, copy, ClubCopy.serializer())?.let { now.value = KnownClub(it.club, it.places, it.room, meetings = it.meetings) }
             ask()
         }
         // Your clubs close what's open of one you aren't in anymore, and say so.
@@ -110,6 +112,11 @@ class ClubModel(
 
     /** When you were in the discussions of its books (Ticks). What was asked before that doesn't know of it. */
     private val visits = HashMap<String, Long>()
+
+    /** You changed when it meets, and the database said yes. Who comes is still as it was asked for. */
+    internal suspend fun meets(change: (List<Meeting>) -> List<Meeting>) = viewModelScope.launch {
+        turn.withLock { now.value.let { known -> known.meetings?.let { stands(known.copy(meetings = change(it))) } } }
+    }.join()
 
     /** You were in the discussion of one of its books, so nothing there is new. */
     fun seen(clubBookId: String) {
@@ -145,9 +152,11 @@ class ClubModel(
             }
             val room = async { tried(was.room) { backend.clubRoom(clubId, zone()) } }
             val reports = async { if (club.role.isAdmin) beside(was.reports) { backend.openReports(clubId) } else 0 }
+            val meetings = async { tried(was.meetings to was.meetingsAt) { backend.comingMeetings(clubId) to at } }
             val news = async { beside(was.fresh) { backend.newComments(clubId) } }
             val places = tried(was.places) { club.current?.let { backend.clubPlaces(it.id) }.orEmpty() }
-            val fresh = KnownClub(club, places, room.await(), reports = reports.await(), fresh = news.await().filterKeys { (visits[it] ?: 0) < at })
+            val (coming, askedAt) = meetings.await()
+            val fresh = KnownClub(club, places, room.await(), meetings = coming, meetingsAt = askedAt, reports = reports.await(), fresh = news.await().filterKeys { (visits[it] ?: 0) < at })
             if (outs == before) stands(fresh.copy(old = failed?.old))
         }
     }
@@ -163,12 +172,12 @@ class ClubModel(
     private fun KnownClub.of(club: Club): KnownClub {
         val here = club.members.mapTo(HashSet()) { it.userId }
         val same = this.club?.current?.book?.id == club.current?.book?.id
-        return KnownClub(club, places?.filter { it.userId in here }.takeIf { same }, room?.let { room -> room.copy(members = room.members.filterKeys(here::contains)) }, reports = if (club.role.isAdmin) reports else 0, fresh = fresh)
+        return KnownClub(club, places?.filter { it.userId in here }.takeIf { same }, room?.let { room -> room.copy(members = room.members.filterKeys(here::contains)) }, reports = if (club.role.isAdmin) reports else 0, fresh = fresh, meetings = meetings, meetingsAt = meetingsAt)
     }
 
     private suspend fun stands(known: KnownClub) {
         now.value = known
-        copies.write(userId, copy, ClubCopy.serializer(), ClubCopy(known.club ?: return, known.places, known.room))
+        copies.write(userId, copy, ClubCopy.serializer(), ClubCopy(known.club ?: return, known.places, known.room, known.meetings))
     }
 
     private val BackendError.old get() = if (isOffline) Old.Offline else Old.Failed

@@ -127,10 +127,10 @@ class NewsScreensTest {
     }
 
     @Test fun `what Android doesn't have or doesn't know has no button`() {
-        comes(tags.copy(action = NewsAction("Open Clubs", "clubs"), icon = "hologram"), tags.copy(title = "From next year", action = NewsAction("Open the moon", "moon")))
+        comes(tags.copy(action = NewsAction("Open League", "league"), icon = "hologram"), tags.copy(title = "From next year", action = NewsAction("Open the moon", "moon")))
         show()
         appears("From next year")
-        isGone("Open Clubs ›")
+        isGone("Open League ›")
         isGone("Open the moon ›")
     }
 

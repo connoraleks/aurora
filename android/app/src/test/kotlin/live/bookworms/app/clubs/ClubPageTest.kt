@@ -24,6 +24,7 @@ import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.Coming
 import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
@@ -44,7 +45,16 @@ class ClubPageTest : OnClubs() {
 
     private fun show(club: String = "tide") {
         id = club
-        onClubs { ClubPage(model, reads, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
+        onClubs { ClubPage(model, reads, meetings, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
+    }
+
+    private val meetings by lazy { MeetingsModel(service, model, yourClubs, store, id, ME, notes) { time } }
+
+    @Test fun `the day it meets is the phone's, as on the card below`() {
+        service.withMeetings()
+        service.meetings = service.meetings.map { if (it.id == "m-1") it.copy(at = "2027-01-08T04:00:00+00:00", ends = null) else it }
+        show()
+        until { has(hasText("Meetings") and hasText("Jan 8")) }
     }
 
     private fun finishBy(day: String?) = tide { club -> club.copy(books = club.books.map { it.copy(finishBy = day) }) }
@@ -64,6 +74,39 @@ class ClubPageTest : OnClubs() {
         assertTrue(has(hasText("You're at 41% · Ana Reyes leads at 71%")))
         for (number in listOf("3 club books done", "124 books read", "21 in common", "17 days together")) assertTrue(number, has(hasContentDescription(number)))
         page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `the next meeting is under its numbers, and you say there whether you come`() {
+        service.withMeetings()
+        show()
+        appears("Next meeting")
+        fun top(words: String) = page.onNode(hasText(words)).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Next meeting") < top("Club room"))
+        assertFalse("only the next one", has(hasText("Book club")))
+        page.onNode(hasText("Going") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        until { service.meetings.first { it.id == "m-1" }.answerOf(ME) == Coming.Going }
+        appears("2 going · 1 maybe")
+        page.onNode(hasText("Chapters 1 to 9") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        page.onNode(hasText("Meetings") and hasText("Jan 7")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("meeting m-1 of tide", "meetings of tide"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `without a meeting only the way to them is there`() {
+        service.meetings = emptyList()
+        show()
+        appears("None yet")
+        assertFalse(has(hasText("Next meeting")))
+        page.onNode(hasText("Meetings") and hasText("None yet")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("meetings of tide"), opened)
+    }
+
+    @Test fun `meetings that couldn't be asked aren't none`() {
+        service.before = { if (it.startsWith("comingMeetings")) throw BackendError(500, "XX000", "no") }
+        show()
+        appears("Meetings")
+        until { service.asked.any { it.startsWith("comingMeetings") } }
+        assertFalse(has(hasText("None yet")) || has(hasText("Next meeting")))
     }
 
     @Test fun `its members with where they are, and what they are in it`() {

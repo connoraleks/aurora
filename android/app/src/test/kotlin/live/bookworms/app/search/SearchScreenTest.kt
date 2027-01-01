@@ -38,13 +38,17 @@ import live.bookworms.app.clubs.withClubs
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
+import live.bookworms.app.data.FriendLog
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.friends.EMMA
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.NOON
 import live.bookworms.app.friends.PeopleDoors
+import live.bookworms.app.friends.SALT
+import live.bookworms.app.friends.before
 import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
@@ -59,6 +63,7 @@ import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.FriendBook
 import live.bookworms.rules.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -192,6 +197,32 @@ class SearchScreenTest {
         page.everyTargetIsBigEnough()
         button("ana Vale").inView().performClick()
         assertEquals("person ana_reads", opened.last())
+    }
+
+    @Test fun `before you type it shows what your friends are reading, each book once`() {
+        service.withPeople()
+        service.friendsLogs = listOf(
+            FriendLog("leo", SALT, 20.0, before(60), 9), FriendLog("ana", SALT, 62.5, before(120), 8), FriendLog("ana", EMMA, 100.0, before(130), 7), FriendLog("ana", EMMA, 90.0, before(140), 6),
+            FriendLog("zed", FriendBook("low", "Low Tide", "Tom Hale"), 10.0, before(150), 5),
+        )
+        show()
+        appears("Your friends are reading")
+        page.everyTargetIsBigEnough()
+        for (gone in listOf("Emma", "Low Tide")) page.onNode(hasContentDescription(gone, substring = true)).assertDoesNotExist()
+        named("The Salt Road, Leo Park").inView().performClick()
+        assertEquals("salt", opened.last())
+        scope("Books")
+        goes("Your friends are reading")
+    }
+
+    @Test fun `and nothing of it when they're in no book`() {
+        service.withPeople()
+        service.friendsLogs = emptyList()
+        show()
+        appears("Add another way")
+        page.waitUntil(5_000) { page.waitForIdle(); service.asked.any { it.startsWith("friendLogs") } }
+        page.waitForIdle()
+        page.onNode(hasText("Your friends are reading")).assertDoesNotExist()
     }
 
     @Test fun `people have a list of their own`() {

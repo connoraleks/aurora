@@ -2,6 +2,7 @@ package live.bookworms.app.data
 
 import android.net.Uri
 import io.github.jan.supabase.postgrest.from
+import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -29,6 +30,7 @@ import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
+import live.bookworms.rules.Coming
 import live.bookworms.rules.Comment
 import live.bookworms.rules.Discussion
 import live.bookworms.rules.Dismissal
@@ -51,6 +53,7 @@ import live.bookworms.rules.Keepsake
 import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.Keepsakes
 import live.bookworms.rules.LastHere
+import live.bookworms.rules.MeetingTimes
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Moment
 import live.bookworms.rules.NumbersTeaser
@@ -1906,6 +1909,60 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     }
 
     override suspend fun reportComment(id: String, reason: ReportReason, details: String?) = ask("reportComment $id ${reason.key} $details")
+
+    /** All clubs' meetings. The database's clock says [itIs]. */
+    var meetings = listOf<Meeting>()
+    var itIs: Instant = Instant.parse(LATELY.replace("+00:00", "Z"))
+
+    private fun Meeting.start() = MeetingTimes.moment(at)!!
+    private fun meetsIn(clubId: String) = meetings.filter { it.clubId == clubId && clubs.any { club -> club.id == clubId } }.sortedBy { it.start() }
+    private fun Meeting.isOver() = start() < itIs.minus(Duration.ofHours(6))
+
+    override suspend fun comingMeetings(clubId: String): List<Meeting> {
+        ask("comingMeetings $clubId")
+        return meetsIn(clubId).filterNot { it.isOver() }.also { after("comingMeetings $clubId") }
+    }
+
+    override suspend fun pastMeetings(clubId: String): List<Meeting> {
+        ask("pastMeetings $clubId")
+        return meetsIn(clubId).filter { it.isOver() }.reversed()
+    }
+
+    override suspend fun meeting(id: String): Meeting? {
+        ask("meeting $id")
+        return meetings.find { meeting -> meeting.id == id && clubs.any { it.id == meeting.clubId } }
+    }
+
+    override suspend fun meetingsAbout(clubBookIds: List<String>): List<BookMeeting> {
+        ask("meetingsAbout ${clubBookIds.joinToString()}")
+        return meetings.filter { it.clubBookId in clubBookIds && it.start() > itIs }.sortedBy { it.start() }.map { BookMeeting(it.id, it.clubBookId!!, it.at) }
+    }
+
+    override suspend fun answerMeeting(id: String, coming: Coming?) = changing("answerMeeting $id ${coming?.name}") {
+        if (meetings.none { meeting -> meeting.id == id && clubs.any { it.id == meeting.clubId } }) throw yours
+        meetings = meetings.map { meeting -> if (meeting.id == id) meeting.copy(rsvps = meeting.rsvps.filter { it.userId != ME } + listOfNotNull(coming?.let { Rsvp(ME, it, Person(ME, "sam", "Sam")) })) else meeting }
+    }
+
+    /** What isn't an admin's the database turns down, and the clubs' cards say when the next one is. */
+    private fun plans(clubId: String, change: () -> Unit) {
+        if (clubs.none { it.id == clubId && it.role.isAdmin }) throw yours
+        change()
+        val next = meetsIn(clubId).firstOrNull { it.start() > itIs }
+        clubCards[clubId]?.let { card -> clubCards = clubCards + (clubId to card.copy(meeting = next?.let { NextMeeting(it.id, it.at, it.zone) })) }
+    }
+
+    private fun Meeting.by(plan: MeetingPlan) = copy(
+        title = plan.title, at = "${plan.at}".replace("Z", "+00:00"), ends = "${plan.ends}".replace("Z", "+00:00"), zone = plan.zone, place = plan.place, video = plan.video, notes = plan.notes, clubBookId = plan.clubBookId,
+        book = plan.clubBookId?.let { id -> clubPages[clubId]?.let { club -> (club.books + club.finished).find { it.id == id } }?.book?.let { SpaceBook(it.id, it.title) } },
+    )
+
+    override suspend fun scheduleMeeting(clubId: String, plan: MeetingPlan) = changing("scheduleMeeting $clubId $plan") { plans(clubId) { meetings = meetings + Meeting("planned-${meetings.size + 1}", clubId, "", "", zone = "").by(plan) } }
+
+    private fun there(clubId: String, id: String) = meetings.find { it.id == id && it.clubId == clubId } ?: throw yours
+
+    override suspend fun changeMeeting(clubId: String, id: String, plan: MeetingPlan) = changing("changeMeeting $clubId $id $plan") { plans(clubId) { there(clubId, id).let { meetings = meetings - it + it.by(plan) } } }
+    override suspend fun callOffMeeting(clubId: String, id: String) = changing("callOffMeeting $clubId $id") { plans(clubId) { meetings = meetings - there(clubId, id) } }
+    override suspend fun reportMeeting(id: String, reason: ReportReason, details: String?) = ask("reportMeeting $id ${reason.key} $details")
 
     override suspend fun newComments(clubId: String): Map<String, Int> {
         ask("newComments $clubId")

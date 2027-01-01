@@ -161,8 +161,6 @@ class ClubsPathTest : PhoneTest() {
         phone.doesNotSee(By.text(CLUB))
     }
 
-    private fun all(question: String, seenBy: Reader) = JSONArray(asks("GET", "rest/v1/$question", reader = seenBy)).let { found -> List(found.length(), found::getJSONObject) }
-
     private fun books(club: String) = all("club_books?select=status,finish_by,book:books(title)&club_id=eq.$club", starter)
 
     /** Of the only club of [seenBy]. */

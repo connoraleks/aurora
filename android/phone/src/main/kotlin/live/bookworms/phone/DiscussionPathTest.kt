@@ -3,8 +3,6 @@ package live.bookworms.phone
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +20,7 @@ class DiscussionPathTest : PhoneTest() {
     private val stranger = reader("stranger")
 
     @Test fun whatIsSaidWaitsUntilYouHaveReadThatFar() {
-        val club = club()
+        val club = clubOfTwo(CLUB, BOOK, ahead, behind)
 
         signIn(ahead)
         phone.tap(By.text("Reading $BOOK"))
@@ -91,19 +89,7 @@ class DiscussionPathTest : PhoneTest() {
         phone.doesNotSee(By.text("1 new"))
     }
 
-    /** A club of the two that reads the book both are in. */
-    private fun club(): String {
-        val club = asks("POST", "rest/v1/rpc/create_club", JSONObject(mapOf("p_name" to CLUB)), ahead).trim().trim('"')
-        asks("POST", "rest/v1/club_invites", JSONObject(mapOf("club_id" to club)), ahead)
-        val code = all("club_invites?select=code&club_id=eq.$club", ahead).single().getString("code")
-        asks("POST", "rest/v1/rpc/redeem_club_invite", JSONObject(mapOf("p_code" to code)), behind)
-        asks("POST", "rest/v1/club_books", JSONObject(mapOf("club_id" to club, "book_id" to copy(ahead, BOOK).getString("book_id"), "status" to "current")), ahead)
-        return club
-    }
-
     private fun comments(club: String, seenBy: Reader) = all("comments?select=id,author_id,parent_id,anchor_percent,body&club_id=eq.$club", seenBy)
-
-    private fun all(question: String, seenBy: Reader) = JSONArray(asks("GET", "rest/v1/$question", reader = seenBy)).let { found -> List(found.length(), found::getJSONObject) }
 
     private companion object {
         /** As reader.mjs named them. */

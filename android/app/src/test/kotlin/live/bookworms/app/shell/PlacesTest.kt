@@ -3,6 +3,7 @@ package live.bookworms.app.shell
 import androidx.navigation3.runtime.NavKey
 import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.library.Layout
+import live.bookworms.app.news.newsDoor
 import live.bookworms.app.shell.Tab.Home
 import live.bookworms.app.shell.Tab.Library
 import live.bookworms.app.shell.Tab.Search
@@ -41,6 +42,18 @@ class PlacesTest {
         assertEquals(first(Social), places.stack(Social).toList())
         places.select(Library)
         assertEquals(first(Library) + Book("Piranesi"), places.stack(Library).toList())
+    }
+
+    @Test fun `What's new leads to your friends and to your clubs, whatever was open there`() {
+        for ((to, part) in listOf("clubs" to SocialPart.Clubs, "friends" to SocialPart.Friends)) {
+            places.select(Social)
+            places.open(ClubKey("tide"))
+            places.select(Home)
+            places.newsDoor(to) {}!!.invoke()
+            assertEquals(to, Social to part, places.tab to places.social)
+            assertEquals(first(Social), places.stack(Social).toList())
+        }
+        assertNull(places.newsDoor("league") {})
     }
 
     @Test fun `tapping the open tab goes to its first page`() {

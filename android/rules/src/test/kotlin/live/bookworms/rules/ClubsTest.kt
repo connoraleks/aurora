@@ -140,6 +140,11 @@ class ClubsTest {
 
     @Test fun `says when a club meets like the website`() = replay<Meeting, String>("meeting-time") { MeetingTimes.text(it.at, it.zone, it.named).replace('\u00A0', ' ') }
 
+    @Serializable
+    private data class ByThen(val perDay: Double?, val percent: Double, val day: String)
+
+    @Test fun `says how far you'll be by then like the website`() = replay<ByThen, Int?>("meeting-by-then") { Estimates.percentBy(FinishEstimate("", it.perDay), it.percent, "2027-01-04", it.day) }
+
     @Test fun `a meeting's day and time stay whole when the line breaks`() {
         assertEquals("Mon, Jan\u00A04, 7:30\u00A0PM\u00A0EST", MeetingTimes.text("2027-01-05T00:30:00Z", "America/New_York", withZone = true))
     }

@@ -307,12 +307,12 @@ class ActivityStore(
 
     // Cheering
 
-    private val taps = Taps<CheerSpot>(viewModelScope, notes, NOT_SENT, ::lay) { spot, give -> backend.cheer(spot.on, spot.cheer, give) }
+    private val taps = Taps<CheerSpot, Boolean>(viewModelScope, notes, NOT_SENT, ::lay) { spot, give -> backend.cheer(spot.on, spot.cheer, give) }
 
     /** Gives one or takes it back. */
     fun cheer(on: Cheered, cheer: Cheer, give: Boolean) = taps.tap(CheerSpot(on, cheer), give)
 
-    private fun lay(spot: CheerSpot, what: Tapped?) {
+    private fun lay(spot: CheerSpot, what: Tapped<Boolean>?) {
         laid.value = laid.value.with(spot, what)
         draw()
     }

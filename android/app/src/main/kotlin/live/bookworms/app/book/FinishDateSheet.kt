@@ -1,5 +1,6 @@
 package live.bookworms.app.book
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,12 +40,12 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.OnCard
-import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.SwitchRow
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Outcome
 import live.bookworms.rules.Days
@@ -90,17 +91,20 @@ fun FinishDateSheet(row: ShelfRow, actions: BookActions, from: String? = null, c
 
 /** A day that's picked, and opens the phone's calendar. */
 @Composable
-internal fun Day(name: String, day: String, open: () -> Unit) {
-    val words = Days.text(day, "MMM d, yyyy")
+internal fun Day(name: String, day: String, open: () -> Unit) = PickedField(name, Days.text(day, "MMM d, yyyy"), R.drawable.calendar, "Pick a day", open = open)
+
+/** A day or a time as it's picked. TalkBack [says] what it opens. */
+@Composable
+internal fun PickedField(name: String, words: String, @DrawableRes icon: Int, says: String, modifier: Modifier = Modifier, shown: String = "$name $words", open: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(Theme.colors.surfaceSunken).border(1.dp, Theme.colors.fieldEdge, shape)
-            .clickable(onClickLabel = "Pick a day", role = Role.Button, onClick = open).semantics(mergeDescendants = true) { contentDescription = "$name: $words" }
+        modifier.fillMaxWidth().clip(shape).background(Theme.colors.surfaceSunken).border(1.dp, Theme.colors.fieldEdge, shape)
+            .clickable(onClickLabel = says, role = Role.Button, onClick = open).semantics(mergeDescendants = true) { contentDescription = "$name: $words" }
             .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("$name $words", Modifier.weight(1f), color = Theme.colors.ink)
-        TextIcon(R.drawable.calendar, 20.dp, Theme.colors.inkMuted)
+        Text(shown, Modifier.weight(1f), color = Theme.colors.ink)
+        TextIcon(icon, 20.dp, Theme.colors.inkMuted)
     }
 }
 

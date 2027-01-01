@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
 class ClubRoomTest : OnClubs() {
     private val model by lazy { ClubModel(service, yourClubs, copies, ME, "tide") { ZoneOffset.UTC } }
 
-    private fun show() = onClubs { ClubPage(model, ClubReads(service, yourClubs, model, "tide", notes) { "2026-12-31" }, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
+    private fun show() = onClubs { ClubPage(model, ClubReads(service, yourClubs, model, "tide", notes) { "2026-12-31" }, MeetingsModel(service, model, yourClubs, store, "tide", ME, notes) { time }, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
 
     private fun tide(change: (Club) -> Club) {
         service.clubPages += "tide" to change(service.clubPages.getValue("tide"))
@@ -37,7 +37,7 @@ class ClubRoomTest : OnClubs() {
 
     private fun crowd(size: Int) = tide { club -> club.copy(members = club.members + (1..size - club.members.size).map { ClubMember("m$it", ClubRole.Member, "2026-12-20T10:00:00+00:00", Person("m$it", "m$it", "Reader $it")) }) }
 
-    private fun wide(says: String) = called(says).fetchSemanticsNode().boundsInRoot.width
+    private fun wide(says: String) = called(says).fetchSemanticsNode().size.width.toFloat()
     private fun open(says: String) = called(says).performSemanticsAction(SemanticsActions.OnClick)
 
     @Test fun `the last book it finished stands there largest, with two more beside it`() {
@@ -61,8 +61,8 @@ class ClubRoomTest : OnClubs() {
         assertTrue(has(hasContentDescription(Keepsake.Cat.says)))
         assertFalse(has(hasContentDescription(Keepsake.Plant.says)))
         // The empty end still takes its room, so the books stay in the middle.
-        val books = listOf("Persuasion", "Ulysses", "Emma").map { called(it).fetchSemanticsNode().boundsInRoot }
-        assertEquals(with(page.density) { 411.dp.toPx() } / 2, (books.minOf { it.left } + books.maxOf { it.right }) / 2, 3f)
+        val books = listOf("Persuasion", "Ulysses", "Emma").map { called(it).fetchSemanticsNode() }
+        assertEquals(with(page.density) { 411.dp.toPx() } / 2, (books.minOf { it.positionInRoot.x } + books.maxOf { it.positionInRoot.x + it.size.width }) / 2, 3f)
     }
 
     @Test fun `before the first one there's a place for it`() {

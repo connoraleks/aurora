@@ -236,6 +236,16 @@ data class ClubBooksKey(val clubId: String) : OpenedPage
 @SerialName("club discussion")
 data class DiscussionKey(val clubId: String, val clubBookId: String) : OpenedPage
 
+/** When it meets, and when it did. */
+@Serializable
+@SerialName("club meetings")
+data class ClubMeetingsKey(val clubId: String) : OpenedPage
+
+/** One of those times. */
+@Serializable
+@SerialName("club meeting")
+data class MeetingKey(val clubId: String, val meetingId: String) : OpenedPage
+
 /** What its members reported, for who runs it. */
 @Serializable
 @SerialName("club reports")
@@ -279,7 +289,8 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is ClubSettingsKey -> Screen.ClubSettings
         is ClubBooksKey -> Screen.ClubBooks
         is DiscussionKey -> Screen.ClubDiscussion
-        is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey, is ClubReportsKey -> null
+        is ClubMeetingsKey -> Screen.ClubMeetings
+        is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey, is ClubReportsKey, is MeetingKey -> null
     }
     else -> null
 }
@@ -421,11 +432,7 @@ class Places {
 
     /** To the cheers you got, among what your friends do. */
     fun cheers() {
-        landing = null
-        tab = Tab.Social
-        from = null
-        toFirstPage(tab)
-        social = SocialPart.Friends
+        friends()
         cheering = true
     }
 
@@ -433,13 +440,18 @@ class Places {
         cheering = false
     }
 
+    /** To what your friends do. */
+    fun friends() = to(SocialPart.Friends)
+
     /** To your clubs. */
-    fun clubs() {
+    fun clubs() = to(SocialPart.Clubs)
+
+    private fun to(part: SocialPart) {
         landing = null
         tab = Tab.Social
         from = null
         toFirstPage(tab)
-        social = SocialPart.Clubs
+        social = part
     }
 
     /** To join a club, with a code you still have to type. */
@@ -493,6 +505,8 @@ class Places {
                 is ClubReportsKey -> it.clubId == clubId
                 is ClubBooksKey -> it.clubId == clubId
                 is DiscussionKey -> it.clubId == clubId
+                is ClubMeetingsKey -> it.clubId == clubId
+                is MeetingKey -> it.clubId == clubId
                 else -> false
             }
         }
