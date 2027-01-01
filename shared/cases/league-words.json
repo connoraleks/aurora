@@ -1,0 +1,3 @@
+{"from": "src/domain/competition.ts", "cases": [
+  {"in":null,"out":{"rules":"Pages read in any format, up to 400 from one book in a day, plus 50 for each book you finish. Imported history doesn't count. A new week starts every Monday.","lengths":[7,14],"ways":[{"key":"pages","label":"Most pages","hint":"Whoever reads the most pages, in any format."},{"key":"days","label":"Most days read","hint":"Whoever reads on the most days. Good for steady readers."},{"key":"finish","label":"First to finish a book","hint":"Pick a book you both want to read. First to finish it wins."}]}}
+]}

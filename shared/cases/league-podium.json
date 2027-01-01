@@ -1,0 +1,8 @@
+{"from": "src/domain/competition.ts", "cases": [
+  {"in":[],"out":[]},
+  {"in":[{"user_id":"ana","points":340,"rank":1}],"out":[]},
+  {"in":[{"user_id":"ana","points":0,"rank":1},{"user_id":"leo","points":0,"rank":1}],"out":[]},
+  {"in":[{"user_id":"ana","points":340,"rank":1},{"user_id":"leo","points":0,"rank":2}],"out":["ana"]},
+  {"in":[{"user_id":"ana","points":340,"rank":1},{"user_id":"leo","points":340,"rank":1},{"user_id":"sam","points":20,"rank":3},{"user_id":"joss","points":20,"rank":3}],"out":["ana","leo","sam"]},
+  {"in":[{"user_id":"ana","points":340,"rank":1},{"user_id":"leo","points":200,"rank":2},{"user_id":"sam","points":90,"rank":3},{"user_id":"joss","points":20,"rank":4},{"user_id":"maren","points":1,"rank":5}],"out":["ana","leo","sam"]}
+]}

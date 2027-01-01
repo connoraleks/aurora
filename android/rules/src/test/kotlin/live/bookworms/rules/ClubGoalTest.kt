@@ -3,6 +3,7 @@ package live.bookworms.rules
 import java.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -69,6 +70,25 @@ class ClubGoalTest {
         assertEquals("December 2026: 900 pages together", quest("q", earned = true).says)
         assertEquals("Not yet: Read 900 pages together in December", quest("q", earned = false).says)
     }
+
+    @Serializable
+    private data class Far(val kind: String, val target: Int, val progress: Int, val participants: Int)
+
+    @Serializable
+    private data class Shown(val title: String, val progress: String, val share: Float)
+
+    @Test fun `how far a quest is`() = replay<Far, Shown>("club-quests") { one -> Quest("q", one.kind == "pages", null, null, one.target, earned = false, progress = one.progress, readers = one.participants).let { Shown(it.title, it.progressText, it.share) } }
+
+    @Test fun `what came from you, for pages alone`() {
+        val pages = quest("q", earned = false)
+        assertNull(pages.yours)
+        assertNull(pages.copy(mine = 0).yours)
+        assertEquals("1,227 from you", pages.copy(mine = 1_227).yours)
+        assertNull(pages.copy(pages = false, mine = 27).yours)
+    }
+
+    /** A club's page is kept on the phone, and was before this was known. */
+    @Test fun `one from before`() = assertEquals(quest("q", earned = false).copy(progress = 0, readers = 0), Json.decodeFromString<Quest>("""{"id":"q","pages":true,"month":"2026-12-01","bookTitle":null,"target":900,"earned":false}"""))
 
     @Test fun `as many seals as there's room for, and always one to earn`() {
         fun shown(earned: Int, open: Int) = Trophies.of(List(open) { quest("open $it", false) } + List(earned) { quest("earned $it", true) }).let { it.seals.count(Quest::earned) to it.seals.count { one -> !one.earned } }

@@ -1,0 +1,15 @@
+{"from": "src/domain/competition.ts", "cases": [
+  {"in":{"kind":"pages","target":900,"progress":0,"participants":3},"out":{"title":"Read 900 pages together","progress":"0 of 900 pages","share":0}},
+  {"in":{"kind":"pages","target":900,"progress":1,"participants":3},"out":{"title":"Read 900 pages together","progress":"1 of 900 pages","share":0.0011111111111111111}},
+  {"in":{"kind":"pages","target":900,"progress":640,"participants":3},"out":{"title":"Read 900 pages together","progress":"640 of 900 pages","share":0.7111111111111111}},
+  {"in":{"kind":"pages","target":900,"progress":899,"participants":3},"out":{"title":"Read 900 pages together","progress":"899 of 900 pages","share":0.9988888888888889}},
+  {"in":{"kind":"pages","target":900,"progress":900,"participants":3},"out":{"title":"Read 900 pages together","progress":"900 of 900 pages","share":1}},
+  {"in":{"kind":"pages","target":900,"progress":1240,"participants":3},"out":{"title":"Read 900 pages together","progress":"900 of 900 pages","share":1}},
+  {"in":{"kind":"pages","target":0,"progress":0,"participants":0},"out":{"title":"Read 0 pages together","progress":"0 of 0 pages","share":0}},
+  {"in":{"kind":"pages","target":12500,"progress":1234,"participants":1},"out":{"title":"Read 12,500 pages together","progress":"1,234 of 12,500 pages","share":0.09872}},
+  {"in":{"kind":"halfway","target":50,"progress":0,"participants":0},"out":{"title":"Everyone past halfway in the club read by the meeting","progress":"Nobody has started it yet","share":0}},
+  {"in":{"kind":"halfway","target":50,"progress":0,"participants":1},"out":{"title":"Everyone past halfway in the club read by the meeting","progress":"0 of 1 reader past halfway","share":0}},
+  {"in":{"kind":"halfway","target":50,"progress":1,"participants":1},"out":{"title":"Everyone past halfway in the club read by the meeting","progress":"1 of 1 reader past halfway","share":1}},
+  {"in":{"kind":"halfway","target":50,"progress":3,"participants":4},"out":{"title":"Everyone past halfway in the club read by the meeting","progress":"3 of 4 readers past halfway","share":0.75}},
+  {"in":{"kind":"halfway","target":50,"progress":5,"participants":4},"out":{"title":"Everyone past halfway in the club read by the meeting","progress":"5 of 4 readers past halfway","share":1}}
+]}

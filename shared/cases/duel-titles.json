@@ -1,0 +1,12 @@
+{"from": "src/domain/competition.ts", "cases": [
+  {"in":{"metric":"pages","length_days":7,"book":null},"out":"Most pages in a week"},
+  {"in":{"metric":"pages","length_days":14,"book":null},"out":"Most pages in two weeks"},
+  {"in":{"metric":"pages","length_days":null,"book":null},"out":"Most pages in a week"},
+  {"in":{"metric":"days","length_days":7,"book":null},"out":"Most days read in a week"},
+  {"in":{"metric":"days","length_days":14,"book":null},"out":"Most days read in two weeks"},
+  {"in":{"metric":"days","length_days":null,"book":null},"out":"Most days read in a week"},
+  {"in":{"metric":"finish","length_days":7,"book":null},"out":"First to finish the book"},
+  {"in":{"metric":"finish","length_days":14,"book":null},"out":"First to finish the book"},
+  {"in":{"metric":"finish","length_days":null,"book":null},"out":"First to finish the book"},
+  {"in":{"metric":"finish","length_days":null,"book":"The Salt Road"},"out":"First to finish The Salt Road"}
+]}
