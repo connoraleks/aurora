@@ -14,12 +14,16 @@ import androidx.compose.ui.test.performTextInput
 import java.time.LocalDateTime
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
+import live.bookworms.app.data.FriendLog
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.SeriesAnswer
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
+import live.bookworms.app.friends.COPPER
+import live.bookworms.app.friends.before
+import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.row
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
@@ -29,6 +33,7 @@ import live.bookworms.rules.Author
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.FriendBook
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -68,7 +73,11 @@ class SearchPictures {
         for (words in listOf("Ada Lantern", "Lanterns Over the Harbor", "Lantern Keepers", "Lantern City (2015)")) shows(hasText(words))
     }
 
-    @Test fun `before you type`() = draw("search-start") { shows(hasText("Add another way")) }
+    @Test fun `before you type`() {
+        service.withPeople()
+        service.friendsLogs += listOf(FriendLog("leo", COPPER, 20.0, before(180), 2), FriendLog("ana", FriendBook("low", "Low Tide", "Tom Hale"), 10.0, before(190), 3))
+        draw("search-start") { shows(hasText("Your friends are reading")) }
+    }
 
     @Test fun `what's found`() = draw("search") { type() }
 

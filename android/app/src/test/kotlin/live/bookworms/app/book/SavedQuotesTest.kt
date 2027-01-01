@@ -79,7 +79,7 @@ class SavedQuotesTest {
     @Test fun `only somebody else's words can need covering`() = test {
         service.quotes = BookQuotes(listOf(mine))
         quotes()
-        assertEquals(0, asked("me"))
+        assertFalse("me" in service.asked)
     }
 
     @Test fun `not loading says so, and what was there stays`() = test {

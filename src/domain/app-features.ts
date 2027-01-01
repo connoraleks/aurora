@@ -210,11 +210,11 @@ export const APP_FEATURES: readonly AppFeature[] = [
   ...area("Clubs", "people", [
     { id: "clubs-list", name: "See your clubs, and start one", screens: ["Clubs"], android: true },
     { id: "join-club", name: "Join a club from a link or a code", screens: ["Join a club"], android: true },
-    { id: "club-page", name: "Open a club's page: its book, its room, its next meeting and its people", screens: ["Club"] },
+    { id: "club-page", name: "Open a club's page: its book, its room, its next meeting and its people", screens: ["Club"], android: true },
     { id: "club-invite", name: "Invite people to a club, by link or in the app", android: true },
     { id: "club-discussion", name: "Discuss the book without spoilers, with replies and reactions", screens: ["Club discussion"], android: true },
     { id: "club-comment-place", name: "Say which page, pages or chapter a comment is about", android: true },
-    { id: "club-meetings", name: "Plan meetings, say if you're coming and add them to your calendar", screens: ["Club meetings"] },
+    { id: "club-meetings", name: "Plan meetings, say if you're coming and add them to your calendar", screens: ["Club meetings"], android: true },
     { id: "club-vote", name: "Nominate books and vote on the next one", screens: ["Club vote"] },
     { id: "club-polls", name: "Ask the club a question with a poll", screens: ["Club polls"] },
     { id: "club-books", name: "See a club's books, start the next one and mark one finished", screens: ["Club books"], android: true },
@@ -232,7 +232,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "club-card", name: "Share your club card as a picture" },
     { id: "club-settings", name: "Run a club: its details, cover art, admins, owner and reports", screens: ["Club settings"], android: true },
     { id: "club-leave", name: "Leave a club, or delete one you own", android: true },
-    { id: "club-report", name: "Report a club, a comment or a meeting" },
+    { id: "club-report", name: "Report a club, a comment or a meeting", android: true },
   ]),
 
   ...area("Messages", "people", [

@@ -177,6 +177,11 @@ lists that and says how far it is. The design is
   blocking somebody, takes off at once what you'd no longer be given, before the new answer is there. What a comment is
   about is a `Spot` (`Passages`, rules), and a page, a chapter or a line that several talked about is one passage.
   Your visit is saved once you've seen the comments, and then they're no longer new anywhere (`ClubStore.seen`).
+- **A club's meetings** are one `MeetingsModel`: what's coming is asked and kept with the club's page (`ClubModel`), what's
+  over and a meeting opened by itself are asked when they're shown. Your answer shows at once and goes back after a no. A
+  meeting is told to everyone in the club, so after an answer that got lost the one you planned is looked for before it's
+  sent again (`MeetingsModel.save`). Times are shown on the phone's clock, and on the club's too where that's another
+  (`MeetingTimes`, rules). It goes into the phone's calendar through Android's own page for a new event, which needs no permission.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 - **A link to bookworms.live** comes in through `AppModel.follow`, which waits until you're signed in and set up. `WebLink`
   (rules) says which addresses have a page here; the manifest claims only those, and anything else goes on to the browser.

@@ -432,11 +432,7 @@ class Places {
 
     /** To the cheers you got, among what your friends do. */
     fun cheers() {
-        landing = null
-        tab = Tab.Social
-        from = null
-        toFirstPage(tab)
-        social = SocialPart.Friends
+        friends()
         cheering = true
     }
 
@@ -444,13 +440,18 @@ class Places {
         cheering = false
     }
 
+    /** To what your friends do. */
+    fun friends() = to(SocialPart.Friends)
+
     /** To your clubs. */
-    fun clubs() {
+    fun clubs() = to(SocialPart.Clubs)
+
+    private fun to(part: SocialPart) {
         landing = null
         tab = Tab.Social
         from = null
         toFirstPage(tab)
-        social = SocialPart.Clubs
+        social = part
     }
 
     /** To join a club, with a code you still have to type. */

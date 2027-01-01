@@ -80,6 +80,19 @@ abstract class PhoneTest {
     protected fun copy(reader: Reader, title: String): JSONObject =
         JSONArray(asks("GET", "rest/v1/user_books?select=*,book:books!inner(title)&book.title=eq.${title.replace(" ", "%20")}&user_id=eq.${reader.id}", reader = reader)).getJSONObject(0)
 
+    /** The rows [seenBy] is handed. */
+    protected fun all(question: String, seenBy: Reader) = JSONArray(asks("GET", "rest/v1/$question", reader = seenBy)).let { found -> List(found.length(), found::getJSONObject) }
+
+    /** A club one starts and another joins. It reads the [book] both are in. */
+    protected fun clubOfTwo(name: String, book: String, owner: Reader, member: Reader): String {
+        val club = asks("POST", "rest/v1/rpc/create_club", JSONObject(mapOf("p_name" to name)), owner).trim().trim('"')
+        asks("POST", "rest/v1/club_invites", JSONObject(mapOf("club_id" to club)), owner)
+        val code = all("club_invites?select=code&club_id=eq.$club", owner).single().getString("code")
+        asks("POST", "rest/v1/rpc/redeem_club_invite", JSONObject(mapOf("p_code" to code)), member)
+        asks("POST", "rest/v1/club_books", JSONObject(mapOf("club_id" to club, "book_id" to copy(owner, book).getString("book_id"), "status" to "current")), owner)
+        return club
+    }
+
     /** Asks the local Supabase as [reader], past the app. */
     protected fun asks(method: String, path: String, body: JSONObject? = null, reader: Reader): String {
         val session = JSONObject(send("POST", "auth/v1/token?grant_type=password", JSONObject(mapOf("email" to reader.email, "password" to reader.password)), null))

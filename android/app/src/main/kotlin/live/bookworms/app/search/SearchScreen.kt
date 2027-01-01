@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -25,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +47,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -58,8 +62,10 @@ import live.bookworms.app.clubs.ClubStore
 import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.ActionRow
+import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.CardAction
 import live.bookworms.app.design.ClearButton
+import live.bookworms.app.design.CoverTap
 import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
@@ -72,6 +78,7 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
+import live.bookworms.app.design.bleeds
 import live.bookworms.app.friends.FriendLists
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.Invite
@@ -87,6 +94,7 @@ import live.bookworms.app.friends.WithPeople
 import live.bookworms.app.friends.noteOn
 import live.bookworms.app.library.AddByHand
 import live.bookworms.app.library.Adding
+import live.bookworms.app.library.Held
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
@@ -106,6 +114,7 @@ import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.FriendBook
 import live.bookworms.rules.Person
 import live.bookworms.rules.SearchKind
 import live.bookworms.rules.SearchMatch
@@ -253,7 +262,10 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
             Column(Modifier.widthIn(max = COLUMN).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 val hand = { byHand = typed }
                 if (!searching) {
-                    BeforeTyping(scope, recent, model::forgetRecent, { text.setTextAndPlaceCursorAtEnd(it) }, { doors.place(SearchPlace.Import) }, hand)
+                    BeforeTyping(scope, recent, model::forgetRecent, { text.setTextAndPlaceCursorAtEnd(it) }, { doors.place(SearchPlace.Import) }, hand) {
+                        val theirs = remember(lists) { lists?.booksTheyreIn(FRIENDS_BOOKS).orEmpty() }
+                        if (theirs.isNotEmpty()) FriendsBooks(theirs, books.orEmpty(), doors.book)
+                    }
                 } else {
                     val kept = now.books.filter { it.key in added }.mapNotNull(known::idOf).toSet()
                     WithPeople(friends, PeopleDoors({ leave { people.person(it) } }, people.book, people.people, people.review, people.guestbook, people.trophy)) { with ->
@@ -271,7 +283,7 @@ fun SearchScreen(model: SearchModel, shelf: ShelfModel, adding: Adding, notes: N
 private val COLUMN = 720.dp
 
 @Composable
-private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () -> Unit, pick: (String) -> Unit, import: () -> Unit, byHand: () -> Unit) = when (scope) {
+private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () -> Unit, pick: (String) -> Unit, import: () -> Unit, byHand: () -> Unit, friends: @Composable () -> Unit) = when (scope) {
     SearchScope.Books -> {
         Hint("Search by title, author or ISBN. Tap a book to see its page before you add it.")
         ByHand(byHand)
@@ -292,6 +304,26 @@ private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () ->
                 ActionRow(R.drawable.download, "Import from Goodreads and more", "StoryGraph, Hardcover, Audible", onClick = import)
                 RowDivider()
                 ActionRow(R.drawable.edit, "Add a book by hand", onClick = byHand)
+            }
+        }
+        friends()
+    }
+}
+
+/** So many of your friends' books show before you type. */
+private const val FRIENDS_BOOKS = 8
+
+/** What your friends are in, to have a look at. Held, one of [yours] has its menu. */
+@Composable
+private fun FriendsBooks(theirs: List<Pair<FriendBook, Person>>, yours: List<ShelfRow>, open: (bookId: String) -> Unit) = TitledCard("Your friends are reading") {
+    Row(Modifier.bleeds(20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for ((book, who) in theirs) key(book.id) {
+            Held(yours.find { it.bookId == book.id }, Modifier.width(if (Theme.largeText) 132.dp else 84.dp)) { hold ->
+                CoverTap("${book.title}, ${who.displayName}", { open(book.id) }, hold = hold) {
+                    BookCover(book.title, book.author, book.coverUrl, Modifier.fillMaxWidth())
+                    Text(book.title, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.footnote.copy(fontWeight = FontWeight.Medium))
+                    Text(who.displayName, color = Theme.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
+                }
             }
         }
     }

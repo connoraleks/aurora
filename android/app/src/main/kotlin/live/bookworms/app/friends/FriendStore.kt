@@ -33,6 +33,7 @@ import live.bookworms.app.library.outlasting
 import live.bookworms.app.usage.Counts
 import live.bookworms.app.usage.NoCounts
 import live.bookworms.rules.Days
+import live.bookworms.rules.FriendBook
 import live.bookworms.rules.FriendStatus
 import live.bookworms.rules.Friends
 import live.bookworms.rules.Person
@@ -70,6 +71,12 @@ class FriendLists(
     private val standings: Map<String, Standing>,
 ) {
     fun standing(personId: String): Standing = standings[personId] ?: Standing.None
+
+    /** The books your friends are in, the one logged last first, each with who said so last. */
+    fun booksTheyreIn(most: Int): List<Pair<FriendBook, Person>> {
+        val who = friends.associateBy { it.id }
+        return logs.distinctBy { it.userId to it.book.id }.filter { it.percent < 100 && it.userId in who }.distinctBy { it.book.id }.take(most).map { it.book to who.getValue(it.userId) }
+    }
 
     /** Your friends and what they're up to at that moment: a book that nobody turned a page of for a while isn't being read. */
     class Moment(val friends: List<Person>, val statuses: Map<String, FriendStatus>)

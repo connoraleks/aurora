@@ -27,6 +27,7 @@ import live.bookworms.app.data.ClubRead
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.Meeting
 import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.Reply
@@ -226,6 +227,7 @@ class BookPagePictures {
             BookPerson("u2", "ana", "Ana Lopez", null, "reading", 71.4, "ebook", null, isFriend = true),
             BookPerson("u3", "leo", "Leo Park", null, "reading", 12.0, "physical", null, isFriend = false),
         )
+        service.meetings = listOf(Meeting("m-1", "tide", "Chapters 1 to 9", "2027-01-07T19:00:00+00:00", zone = "America/New_York", clubBookId = "cb-1"))
         draw("book-clubs", "With your people") { onNode(hasText("Quotes")).performScrollTo() }
     }
 

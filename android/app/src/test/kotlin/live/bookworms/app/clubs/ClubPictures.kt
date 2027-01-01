@@ -47,7 +47,7 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ClubPictures {
-    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withClubs().apply {
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withMeetings().apply {
         me = Me("Sam Reed", "sam")
         fresh = mapOf("cb-salt" to 3, "cb-Emma" to 2)
         clubs = clubs.map { if (it.id == "tide") it.copy(look = ClubLook(Bookplate(PlateFrame.entries.first(), PlateInk.entries.first(), PlateMotif.Feather, "TW"))) else it }
@@ -86,6 +86,8 @@ class ClubPictures {
         service.places = service.places.mapValues { (_, all) -> all + more.map { ClubPlace(it.id, 12.0) } + ClubPlace("left", 40.0) }
         club("club-color")
     }
+
+    @Test fun `when it meets next`() = club("club-meets", to = "Club room")
 
     @Test fun `its room, and the books they have in common`() = club("club-room", to = "The club finished Persuasion")
 
