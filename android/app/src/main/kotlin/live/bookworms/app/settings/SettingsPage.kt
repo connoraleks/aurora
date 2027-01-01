@@ -155,7 +155,7 @@ private fun SettingsModel.set(setting: Setting, choice: AccountChoice) = set(set
 internal fun SettingsModel.set(setting: Setting, on: Boolean) = set(setting, JsonPrimitive(on))
 
 @Composable
-internal fun SettingSwitch(label: String, note: String?, on: Boolean, wrong: String?, change: (Boolean) -> Unit) {
+internal fun SettingSwitch(label: String, note: String?, on: Boolean?, wrong: String?, change: (Boolean) -> Unit) {
     SwitchRow(label, note, on, change)
     Under(null, wrong)
 }
