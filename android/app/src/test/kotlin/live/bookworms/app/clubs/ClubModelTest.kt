@@ -126,6 +126,36 @@ class ClubModelTest {
         assertEquals("Tidewater", model.page.value.club?.name)
     }
 
+    @Test fun `when your clubs say you're out, its page starts from nothing the next time`() {
+        runBlocking { store.load() }
+        val model = model().asks()
+        val was = service.clubs
+        service.clubs = emptyList()
+        runBlocking { store.load(force = true) }
+        assertTrue("without asking itself", model.page.value.gone)
+        assertNull(model.page.value.club)
+        service.clubs = was
+        val hold = CompletableDeferred<Unit>()
+        service.before = { hold.await() }
+        main.launch { model.load() }
+        assertEquals("nothing of before is shown while it asks", KnownClub(), model.page.value)
+        hold.complete(Unit)
+        assertEquals("Tidewater", model.page.value.club?.name)
+    }
+
+    @Test fun `an answer from before you were out isn't shown or kept`() {
+        runBlocking { store.load() }
+        val model = model().asks()
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("clubRoom")) hold.await() }
+        main.launch { model.load() }
+        service.clubs = emptyList()
+        runBlocking { store.load(force = true) }
+        hold.complete(Unit)
+        assertEquals(KnownClub(gone = true), model.page.value)
+        assertNull(kept())
+    }
+
     @Test fun `who left is off the line before anything else is asked`() {
         val model = model().asks()
         members { it - "ana" }

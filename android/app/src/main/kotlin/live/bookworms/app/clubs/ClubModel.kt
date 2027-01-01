@@ -8,6 +8,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -15,9 +16,12 @@ import kotlinx.serialization.Serializable
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Club
+import live.bookworms.app.data.ClubCareBackend
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.library.Old
+import live.bookworms.app.library.Outcome
+import live.bookworms.app.library.unlessOffline
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.Race
@@ -37,7 +41,7 @@ data class Board(val weeks: List<Race.Week>? = null, val old: Old? = null)
 @Serializable
 internal data class ClubCopy(val club: Club, val places: List<ClubPlace>? = null, val room: ClubRoom? = null)
 
-/** A club's page. It opens with what this phone last saw of it. */
+/** A club, the same one for every page and sheet that's about it. It opens with what this phone last saw of it, and with nothing once you were out of it. */
 class ClubModel(
     private val backend: Backend, private val store: ClubStore, private val copies: SavedCopies, private val userId: String, private val clubId: String, private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : ViewModel() {
@@ -52,9 +56,28 @@ class ClubModel(
     /** One question at a time, so what you may see is never what you could see before. */
     private val turn = Mutex()
 
+    /** How often your clubs said you're out of it. What was asked before that isn't yours to see. */
+    private var outs = 0
+
+    init {
+        viewModelScope.launch {
+            var inIt = false
+            store.lists.filterNotNull().collect { yours ->
+                val was = inIt
+                inIt = yours.clubs.any { it.id == clubId }
+                if (was && !inIt) {
+                    outs++
+                    now.value = KnownClub(gone = true)
+                    weeks.value = Board()
+                }
+            }
+        }
+    }
+
     /** Each time the page comes up. */
     suspend fun load() = viewModelScope.launch {
         turn.withLock {
+            if (now.value.gone) now.value = KnownClub()
             if (now.value == KnownClub()) copies.read(userId, copy, ClubCopy.serializer())?.let { now.value = KnownClub(it.club, it.places, it.room) }
             ask()
         }
@@ -85,12 +108,14 @@ class ClubModel(
     }.join()
 
     private suspend fun ask() {
+        val before = outs
         val club = try {
             backend.club(clubId)
         } catch (e: BackendError) {
-            now.value = now.value.copy(old = e.old)
+            if (outs == before) now.value = now.value.copy(old = e.old)
             return
         }
+        if (outs != before) return
         if (club == null) {
             now.value = KnownClub(gone = true)
             copies.remove(userId, copy)
@@ -111,7 +136,7 @@ class ClubModel(
             val reports = async { if (club.role.isAdmin) waiting(was.reports) else 0 }
             val places = tried(was.places) { club.current?.let { backend.clubPlaces(it.id) }.orEmpty() }
             val fresh = KnownClub(club, places, room.await(), reports = reports.await())
-            stands(fresh.copy(old = failed?.old))
+            if (outs == before) stands(fresh.copy(old = failed?.old))
         }
     }
 
@@ -135,6 +160,22 @@ class ClubModel(
     }
 
     private val BackendError.old get() = if (isOffline) Old.Offline else Old.Failed
+}
+
+/** Saves a change to it. [done] is whether the club is that way already. [becomes] is what it is once it's saved, whether or not it can be asked. [refused] is the database's no, for what the club is now. */
+internal suspend fun ClubModel.saved(clubs: ClubStore, failed: String, refused: (Club) -> String, done: (Club) -> Boolean, becomes: (Club) -> Club, save: suspend () -> Unit): Outcome {
+    try {
+        save()
+        changed(becomes)
+    } catch (e: BackendError) {
+        load()
+        val now = page.value
+        // You aren't in it anymore, which is said already.
+        if (now.gone) return Outcome.Busy
+        if (now.old != null || now.club?.let(done) != true) return Outcome.Failed((if (e.code == ClubCareBackend.NOT_YOURS && now.club != null) refused(now.club) else failed).unlessOffline(e))
+    }
+    clubs.load(force = true)
+    return Outcome.Saved
 }
 
 /** The same with your own place as your library has it ([row] is your copy), which knows it first. */

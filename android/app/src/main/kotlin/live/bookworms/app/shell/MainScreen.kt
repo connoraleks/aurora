@@ -348,6 +348,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val palettes by spines.palettes.collectAsStateWithLifecycle()
     val adding = viewModel(account) { Adding(backend, shelf, actions, counts) }
     val clubs = viewModel(account) { ClubStore(backend, copies, account.userId, actions.notes, counts) }
+    /** One for each club, so what's changed on one of its pages is on the others. */
+    @Composable
+    fun clubOf(id: String) = viewModel(account, key = "club $id") { ClubModel(backend, clubs, copies, account.userId, id) }
     /** The club you're inviting people to. */
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(clubs, places) { clubs.gone.collect {
@@ -518,14 +521,14 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         places.leave(it)
                         numbers.forget(it.id)
                     }, land = places.landing?.takeIf { it.username == opened.username }?.panel, landed = places::landed) { places.back() }
-                    is ClubKey -> ClubPage(viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }, shelf, account.userId, clubDoors, instant) { places.back() }
-                    is ClubPeopleKey -> ClubPeople(viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }, account.userId, clubDoors) { places.back() }
+                    is ClubKey -> ClubPage(clubOf(opened.clubId), shelf, account.userId, clubDoors, instant) { places.back() }
+                    is ClubPeopleKey -> ClubPeople(clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is ClubSettingsKey -> {
-                        val club = viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }
+                        val club = clubOf(opened.clubId)
                         ClubSettingsPage(viewModel { ClubCare(backend, clubs, club, opened.clubId, account.userId, actions.notes) }, account.userId, clubDoors) { places.back() }
                     }
                     is ClubReportsKey -> {
-                        val club = viewModel { ClubModel(backend, clubs, copies, account.userId, opened.clubId) }
+                        val club = clubOf(opened.clubId)
                         ClubReportsPage(viewModel { ClubReports(backend, club, opened.clubId, actions.notes) }) { places.back() }
                     }
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
