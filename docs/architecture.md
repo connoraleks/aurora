@@ -206,6 +206,10 @@ lists that and says how far it is. The design is
   `ClubLook.on`, rules). The emblem is made in the same `PlateEditor` as a bookplate. Its switches are `ClubSwitches`. Who
   holds a title is the database's answer for you each time (`club_superlatives`) and never kept on the phone. The club's
   card is one more picture of the website's (`Moment.ClubCard`).
+- **What a club shows outsiders** (`ClubShowing`, rules) is asked each time and never kept: `ShowingModel` knows whether
+  Share is there, and `sharing(…)` is the button with the link's sheet for the vote's page and the club's books. A link
+  that comes once you left the page opens nothing. The same link, followed, shows the books in `JoinClubSheet`, and a
+  book's page opens in its place (`Places.peek`), which brings the invite back once it's closed.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 - **A link to bookworms.live** comes in through `AppModel.follow`, which waits until you're signed in and set up. `WebLink`
   (rules) says which addresses have a page here; the manifest claims only those, and anything else goes on to the browser.
