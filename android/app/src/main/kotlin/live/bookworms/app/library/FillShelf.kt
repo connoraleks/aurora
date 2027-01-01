@@ -143,10 +143,16 @@ private const val SHELF = "this shelf"
 @Composable
 internal fun FinderField(text: TextFieldState, label: String, name: String, finder: SearchModel, scroll: ScrollState, scope: SearchScope = SearchScope.Books) {
     val typed = text.text.trim().toString()
+    LaunchedEffect(typed, scope) { finder.look(typed, scope) }
+    FinderField(text, label, name, scroll, finder::again)
+}
+
+/** The same for whoever looks for what's typed by itself. [again] is for the keyboard's own button. */
+@Composable
+internal fun FinderField(text: TextFieldState, label: String, name: String, scroll: ScrollState, again: () -> Unit) {
     val keys = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     var began by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(typed, scope) { finder.look(typed, scope) }
     LaunchedEffect(Unit) {
         if (!began) focus.requestFocus()
         began = true
@@ -158,7 +164,7 @@ internal fun FinderField(text: TextFieldState, label: String, name: String, find
         text, label, Modifier.focusRequester(focus), name = name,
         keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
         onSubmit = {
-            finder.again()
+            again()
             keys?.hide()
         },
         start = { TextIcon(R.drawable.tab_search, 22.dp, Theme.colors.inkMuted, Modifier.padding(end = 2.dp)) },
@@ -186,29 +192,32 @@ internal fun FinderSays(found: FoundNow, others: Boolean, any: Boolean) = when (
 
 /** One book to put [among] others, or to take off again. */
 @Composable
-internal fun FillRow(title: String, authors: List<String>, coverUrl: String?, facts: List<String>, note: String?, on: Boolean, among: String, busy: Boolean = false, tap: () -> Unit) {
+internal fun FillRow(title: String, authors: List<String>, coverUrl: String?, facts: List<String>, note: String?, on: Boolean, among: String, busy: Boolean = false, tap: () -> Unit) = FoundRow(title, authors, coverUrl, facts, note) {
+    SmallPill(
+        if (busy) "Adding…" else if (on) "Added" else "Add", tap, icon = if (on && !busy) R.drawable.check else null,
+        says = if (busy) "Adding $title" else if (on) "Added. Take $title off $among" else "Add $title", enabled = !busy, strong = on,
+    )
+}
+
+/** A book that was looked for, with what can be done about it at the [end]. */
+@Composable
+internal fun FoundRow(title: String, authors: List<String>, coverUrl: String?, facts: List<String>, note: String?, end: @Composable () -> Unit) {
     val words = @Composable { modifier: Modifier ->
         Row(modifier.semantics(mergeDescendants = true) {}.heightIn(min = 48.dp).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(title, authors, coverUrl)
             RowWords(title, facts, note, Modifier.weight(1f))
         }
     }
-    val button = @Composable {
-        SmallPill(
-            if (busy) "Adding…" else if (on) "Added" else "Add", tap, icon = if (on && !busy) R.drawable.check else null,
-            says = if (busy) "Adding $title" else if (on) "Added. Take $title off $among" else "Add $title", enabled = !busy, strong = on,
-        )
-    }
     // The largest text needs the whole width for the title.
     if (Theme.largeText) {
         Column(Modifier.padding(bottom = 10.dp)) {
             words(Modifier.fillMaxWidth())
-            button()
+            end()
         }
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             words(Modifier.weight(1f))
-            button()
+            end()
         }
     }
 }

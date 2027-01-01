@@ -49,7 +49,7 @@ data class KnownLibrary(val free: List<LibraryBook>? = null, val copies: List<Cl
  * count, without those you blocked. Your own place is your library's, so yours isn't asked for.
  */
 class LibraryModel(
-    private val backend: Backend, private val club: ClubModel, friends: FriendStore, private val clubId: String, private val me: String, private val notes: Notes,
+    private val backend: Backend, private val club: ClubModel, friends: FriendStore, internal val clubId: String, private val me: String, private val notes: Notes,
 ) : ViewModel() {
     /** What the database said, asked for [at] that time (Ticks). */
     private data class Said(val free: List<LibraryBook>? = null, val at: Long = 0, val old: Old? = null)

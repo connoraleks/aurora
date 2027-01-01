@@ -19,11 +19,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.time.Instant
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import live.bookworms.app.R
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.LibraryBook
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.LocalShelfLook
+import live.bookworms.app.design.RoundButton
+import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.discover.SmallPrint
 import live.bookworms.app.friends.NotLoaded
@@ -72,6 +75,7 @@ fun LibraryPage(model: LibraryModel, club: ClubModel, shelf: ShelfModel, me: Str
     val known by model.page.collectAsStateWithLifecycle()
     val books by shelf.books.collectAsStateWithLifecycle()
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, shelf, life) {
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -90,7 +94,7 @@ fun LibraryPage(model: LibraryModel, club: ClubModel, shelf: ShelfModel, me: Str
                         launch { shelf.load(force = true) }
                         model.load()
                     }
-                }) { width ->
+                }, end = if (its == null) null else ({ RoundButton(R.drawable.plus, "Add a free book", { adding = true }) })) { width ->
                     val free = known.free
                     when {
                         its == null -> line("no club") { NoClub(about, club::again) }
@@ -105,7 +109,7 @@ fun LibraryPage(model: LibraryModel, club: ClubModel, shelf: ShelfModel, me: Str
                                 EmptyNote("No book picked yet", "The club's next read stands here once an admin chooses it.")
                             }
                             section("free", "Free for everyone", free.map { one -> labeled(one.book) { ClubLibrary.freeBookLabel(one.book.title, it, known.readers(one.book.id), one.editions) } }, room(width), { opened = it }) {
-                                EmptyNote("Nothing here yet", "Classics with a free ebook or audiobook that everyone in the club can open.")
+                                EmptyNote("Nothing here yet", "Classics with a free ebook or audiobook that everyone in the club can open.") { SmallPill("Add a free book", { adding = true }, strong = true) }
                             }
                             line("note") { SmallPrint("The club never sees which books you have.") }
                         }
@@ -113,6 +117,7 @@ fun LibraryPage(model: LibraryModel, club: ClubModel, shelf: ShelfModel, me: Str
                 }
             }
             opened?.let { id -> OpenedInLibrary(id, model, known, its, books, me, doors, now) { opened = null } }
+            if (adding && its != null) AddFreeBookSheet(model, known) { adding = false }
         }
     }
 }
