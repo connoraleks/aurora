@@ -107,12 +107,13 @@ import live.bookworms.app.clubs.MeetingsPage
 import live.bookworms.app.clubs.OpenVotes
 import live.bookworms.app.clubs.PollsModel
 import live.bookworms.app.clubs.PollsPage
-import live.bookworms.app.clubs.StartClubSheet
 import live.bookworms.app.clubs.ShowingModel
+import live.bookworms.app.clubs.StartClubSheet
 import live.bookworms.app.clubs.VoteModel
 import live.bookworms.app.clubs.VotePage
 import live.bookworms.app.clubs.WishlistsModel
 import live.bookworms.app.clubs.WishlistsPage
+import live.bookworms.app.clubs.YourQuestsModel
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.ProfileChanges
 import live.bookworms.app.data.SavedCopies
@@ -144,6 +145,9 @@ import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.AuthorPhotos
 import live.bookworms.app.friends.CustomizePage
 import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.LeagueDoors
+import live.bookworms.app.friends.LeaguePage
+import live.bookworms.app.friends.LeagueStore
 import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.friends.OwnPage
 import live.bookworms.app.friends.PageParts
@@ -375,6 +379,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     LaunchedEffect(shelf, almost) { merge(shelf.loads.filter { it > 0 }, shelf.savedChanges, trophies.changed.drop(1)).conflate().collect { almost.load() } }
     val palettes by spines.palettes.collectAsStateWithLifecycle()
     val adding = viewModel(account) { Adding(backend, shelf, actions, counts) }
+    val league = viewModel(account) { LeagueStore(backend, friends, account.userId, actions.notes, now = instant) }
     val clubs = viewModel(account) { ClubStore(backend, copies, account.userId, actions.notes, counts) }
     /** One for each club, so what's changed on one of its pages is on the others. */
     @Composable
@@ -595,6 +600,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is LibraryKey -> LibraryPage(libraryOf(opened.clubId), clubOf(opened.clubId), shelf, account.userId, clubDoors, instant) { places.back() }
                     is VoteKey -> VotePage(voteOf(opened.clubId), clubOf(opened.clubId), showingOf(opened.clubId), readsOf(opened.clubId), shelf, studio, account.userId, clubDoors, remember(account) { Pickers(shelf, voteFinder, adding, backend) }, instant) { places.back() }
                     is ClubGoalKey -> ClubGoalPage(goalOf(opened.clubId, opened.year), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
+                    is LeagueKey -> LeaguePage(league, viewModel { YourQuestsModel(backend, clubs) }, friends, account.userId, LeagueDoors(people.person, people.book, clubDoors.club, challenge = {}), opened.lastWeek, instant) { places.back() }
                     ClubGoalsKey -> ClubGoalsPage(viewModel { ClubGoalsModel(backend, clubs) }, { places.open(GoalsKey) }, clubDoors, instant, { places.back() }) { id, back -> ClubGoalPage(goalOf(id), clubOf(id), account.userId, clubDoors, back) }
                     is PollsKey -> PollsPage(pollsOf(opened.clubId), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is ClubSettingsKey -> {
