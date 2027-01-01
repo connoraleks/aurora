@@ -36,6 +36,7 @@ class PeopleCardTest : OnPeople() {
     private val reported = mutableListOf<String>()
     private val cheered = mutableListOf<String>()
     private var shares = 0
+    private var recommended = 0
     private var open by mutableStateOf(false)
 
     private fun who(id: String, name: String) = Person(id, "${id}_reads", name)
@@ -48,7 +49,7 @@ class PeopleCardTest : OnPeople() {
 
     private fun show(rows: PeopleRows?) {
         val moves = ReviewMoves(ME, covers = true, doors) { on, cheer, give -> cheered += "${(on as Cheered.Review).copyId} ${cheer.key} $give" }
-        shows { Column(Modifier.verticalScroll(rememberScrollState())) { PeopleCard(rows, moves, open, PeopleActs({ open = !open }, reported::add) { shares++ }, ClubWays(clubDoors, null)) } }
+        shows { Column(Modifier.verticalScroll(rememberScrollState())) { PeopleCard(rows, moves, open, PeopleActs({ open = !open }, reported::add, { shares++ }) { recommended++ }, ClubWays(clubDoors, null)) } }
         page.waitForIdle()
     }
 
@@ -95,6 +96,8 @@ class PeopleCardTest : OnPeople() {
         isThere("None of your friends or clubs have this one yet.")
         button("Share it").performClick()
         assertEquals(1, shares)
+        button("Recommend").performClick()
+        assertEquals(1, recommended)
     }
 
     @Test fun `who, their stars and their words, with cheers and the way to answer`() {

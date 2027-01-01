@@ -125,6 +125,7 @@ import live.bookworms.app.design.LocalShelfLook
 import live.bookworms.app.design.NO_BROWSER
 import live.bookworms.app.design.PictureFile
 import live.bookworms.app.design.keepPicture
+import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.openLink
 import live.bookworms.app.design.page
 import live.bookworms.app.discover.DiscoverModel
@@ -143,12 +144,13 @@ import live.bookworms.app.finish.FinishOverlay
 import live.bookworms.app.finish.FinishStyle
 import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.AuthorPhotos
+import live.bookworms.app.friends.ChallengeSheet
 import live.bookworms.app.friends.CustomizePage
 import live.bookworms.app.friends.FriendStore
-import live.bookworms.app.friends.ChallengeSheet
 import live.bookworms.app.friends.LeagueDoors
 import live.bookworms.app.friends.LeaguePage
 import live.bookworms.app.friends.LeagueStore
+import live.bookworms.app.friends.NotesStore
 import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.friends.OwnPage
 import live.bookworms.app.friends.PageParts
@@ -163,6 +165,8 @@ import live.bookworms.app.friends.PersonPage
 import live.bookworms.app.friends.QuotesOnPage
 import live.bookworms.app.friends.ReviewModel
 import live.bookworms.app.friends.ReviewPage
+import live.bookworms.app.friends.ShareWithFriendsSheet
+import live.bookworms.app.friends.SharedBook
 import live.bookworms.app.friends.TheirStackPage
 import live.bookworms.app.friends.Trophies
 import live.bookworms.app.friends.TrophiesModel
@@ -381,6 +385,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val palettes by spines.palettes.collectAsStateWithLifecycle()
     val adding = viewModel(account) { Adding(backend, shelf, actions, counts) }
     val league = viewModel(account) { LeagueStore(backend, friends, account.userId, actions.notes, now = instant) }
+    val between = viewModel(account) { NotesStore(backend, friends, actions.notes, shelf.savedChanges, instant) }
     val clubs = viewModel(account) { ClubStore(backend, copies, account.userId, actions.notes, counts) }
     /** One for each club, so what's changed on one of its pages is on the others. */
     @Composable
@@ -409,6 +414,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     var carding by rememberSaveable { mutableStateOf<String?>(null) }
     /** You're challenging a friend: this one, or "" for whoever you pick. */
     var challenging by rememberSaveable { mutableStateOf<String?>(null) }
+    /** The book you're sharing with friends. */
+    var sharing by rememberSaveable(stateSaver = keptAsText<SharedBook?>()) { mutableStateOf(null) }
     /** The one whose room you're decorating. */
     var decorating by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(clubs, places) { clubs.gone.collect {
@@ -551,7 +558,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                 }
             }) { opened ->
                 when (opened) {
-                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId, notes = actions.notes) }, actions, adding, timer, tags, goals, studio, BookCrowd(activity, friends, people, covers, clubs, clubDoors, you.me), places::open, openTag = {
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId, notes = actions.notes) }, actions, adding, timer, tags, goals, studio, BookCrowd(activity, friends, people, covers, clubs, clubDoors, you.me, between, { sharing = it }, instant), places::open, openTag = {
                         library.openTag(it)
                         places.tagged()
                     }, back = { places.back() }, leave = { places.leave(opened.bookId) }) { like ->
@@ -644,6 +651,14 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         }
     }
     decorating?.let { club -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { DecorateSheet(careOf(club), looks) { decorating = null } } }
+    sharing?.let { book ->
+        CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
+            ShareWithFriendsSheet(book, between, friends, {
+                sharing = null
+                places.open(PeopleKey(find = true))
+            }) { sharing = null }
+        }
+    }
     challenging?.let { friend -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ChallengeSheet(league, friends, shelf, friend.ifEmpty { null }) { challenging = null } } }
     carding?.let { club -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ClubCardSheet(clubOf(club), studio, { inviting = it }) { carding = null } } }
     places.joining?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { JoinClubSheet(backend, clubs, actions.notes, it, places::openClub, { code, book -> places.peek(code, BookKey(book)) }, places::joined) } }

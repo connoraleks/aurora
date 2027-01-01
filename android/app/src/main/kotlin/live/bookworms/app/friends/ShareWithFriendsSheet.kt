@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.serialization.Serializable
 import live.bookworms.app.book.Heading
+import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.FormPart
@@ -54,6 +55,9 @@ import live.bookworms.rules.Words
 /** The book that's shared with friends, and where you are in it: null when you don't read it. */
 @Serializable
 data class SharedBook(val id: String, val title: String, val start: Double? = null)
+
+/** Yours, with the place a note starts at: the end once you're done, and none before you've begun. */
+internal fun ShelfRow.shared() = SharedBook(bookId, book.title, if (status == "finished") 100.0 else percent.takeIf { status == "reading" || it > 0 })
 
 /** What's on its way, and who has it already. */
 internal class Delivery : Saving() {
