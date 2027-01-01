@@ -136,7 +136,9 @@ fun ClubBooksPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, studio:
                 }
             }
         }
-        val book = club?.let { (it.books + it.finished).find { one -> one.id == about } }
+        // About the one it reads, or one that waits. Should another admin have settled it meanwhile, it's nobody's question anymore.
+        val book = club?.let { if (over == Over.Remove) it.upNext else listOfNotNull(it.current) }?.find { it.id == about }
+        LaunchedEffect(club == null, book == null) { if (club != null && book == null) over = null }
         if (book != null) Overs(over, club, book, today, reads, doors, { changing.run(it) }) { over = null }
         picture?.let { SharePictureSheet(it, studio) { picture = null } }
     }

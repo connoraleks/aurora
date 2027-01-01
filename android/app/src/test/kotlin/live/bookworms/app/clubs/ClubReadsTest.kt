@@ -102,6 +102,16 @@ class ClubReadsTest {
         assertEquals("asked again it goes", Outcome.Saved, reads.start(emma, over = "cb-dune", day = null))
     }
 
+    @Test fun `nothing is replaced while the club can't be asked what it reads`() = opened { reads ->
+        for ((error, words) in listOf(broken to "Couldn't start that book. Try again.", lost to BookActions.OFFLINE)) {
+            fails("club ", error)
+            assertEquals(failed(words), reads.start(emma, over = "cb-salt", day = null))
+        }
+        fails("club ", broken)
+        assertEquals(failed("Couldn't save that book. Try again."), reads.choose(SpaceBook("new", "New"), now = true, over = "cb-salt"))
+        assertTrue((asked("startClubBook") + asked("chooseClubBook")).isEmpty())
+    }
+
     @Test fun `with the other one finished since it just starts`() = opened { reads ->
         service.tide { it.copy(books = listOf(emma)) }
         assertEquals(Outcome.Saved, reads.start(emma, over = "cb-salt", day = null))

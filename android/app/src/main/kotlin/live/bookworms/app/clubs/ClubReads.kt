@@ -9,7 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.ClubBooksBackend
+import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
+import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.outlasting
 import live.bookworms.rules.SpaceBook
@@ -28,7 +30,7 @@ class ClubReads(
 
     /** [over] is the id of the book that the question said it takes the place of, and [day] the one it's to be finished by. */
     suspend fun start(book: ClubBook, over: String?, day: String?): Outcome = one(book.id) {
-        inPlaceOf(over, { it.id == book.id }) { club ->
+        inPlaceOf(over, NOT_STARTED, { it.id == book.id }) { club ->
             if (club.has(book)) started(book, day) else Outcome.Failed(GONE)
         }
     }
@@ -41,7 +43,7 @@ class ClubReads(
             return@one change(NOT_SAVED, { club -> club.upNext.any { it.book.id == book.id } }, becomes = { it.next(book) }) { backend.chooseClubBook(clubId, book.id, now = false) }
         }
         if (known?.current?.let { it.book.id == book.id && it.id == over } == true) return@one Outcome.Saved
-        inPlaceOf(over, { it.book.id == book.id }) { club ->
+        inPlaceOf(over, NOT_SAVED, { it.book.id == book.id }) { club ->
             val there = (club.books + club.finished).find { it.book.id == book.id }
             // In one step when the club has it. A day that has passed isn't one to finish it by anymore.
             if (there != null) started(there, there.finishBy?.takeIf { it >= today() }, NOT_SAVED)
@@ -75,12 +77,14 @@ class ClubReads(
         }
     }
 
-    /** The club as it is now, unless it reads another book than the one that [over] names. [it]: the book that's to take its place. */
-    private suspend fun inPlaceOf(over: String?, it: (ClubBook) -> Boolean, work: suspend (Club) -> Outcome): Outcome {
+    /** The club as it is now, unless it reads another book than the one that [over] names, or can't say what it reads. [it]: the book that's to take its place. */
+    private suspend fun inPlaceOf(over: String?, failed: String, it: (ClubBook) -> Boolean, work: suspend (Club) -> Outcome): Outcome {
         page.load()
-        val club = page.page.value.club ?: return Outcome.Busy
+        val known = page.page.value
+        val club = known.club ?: return Outcome.Busy
         val current = club.current
         return when {
+            known.old != null -> Outcome.Failed(if (known.old == Old.Offline) BookActions.OFFLINE else failed)
             !club.role.isAdmin -> Outcome.Failed(NOT_YOURS)
             current != null && it(current) -> Outcome.Failed("The club is reading ${current.book.title} already.")
             current != null && current.id != over -> Outcome.Failed("The club is reading ${current.book.title} now. Try again.")
@@ -88,7 +92,7 @@ class ClubReads(
         }
     }
 
-    private suspend fun started(book: ClubBook, day: String?, failed: String = "Couldn't start that book. Try again.") =
+    private suspend fun started(book: ClubBook, day: String?, failed: String = NOT_STARTED) =
         change(failed, { it.current?.id == book.id }, book, { it.starts(book, day) }) { backend.startClubBook(book.id, day) }
 
     /** [book] is the one it's about, when the club has it. The database gives one answer for who may not change it and for what isn't there, or isn't so anymore. */
@@ -102,6 +106,7 @@ class ClubReads(
     }, done, becomes, save)
 
     private companion object {
+        const val NOT_STARTED = "Couldn't start that book. Try again."
         const val NOT_SAVED = "Couldn't save that book. Try again."
         const val NOT_YOURS = "Only club admins can set the club's books."
         const val GONE = "That book isn't in the club anymore."

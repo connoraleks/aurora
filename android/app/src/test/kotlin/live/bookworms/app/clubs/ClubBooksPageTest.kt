@@ -193,6 +193,38 @@ class ClubBooksPageTest : OnClubs() {
         assertEquals(listOf("choose for tide next", "choose for tide next", "choose for tide now"), opened)
     }
 
+    @Test fun `a question goes once another admin settled it, so no other book pays for its answer`() {
+        show()
+        appears("Circe")
+        fun startsDune() = later {
+            tide { club -> club.copy(books = club.books.filter { !it.current }.map { it.copy(current = it.id == "cb-dune") }, finished = club.books.filter(ClubBook::current).map { it.copy(current = false) } + club.finished) }
+            model.load()
+        }
+        val before = service.clubPages
+        fun backAgain() = later {
+            service.clubPages = before
+            model.load()
+        }
+        for (ask in listOf<Pair<String, () -> Unit>>(
+            "Replace The Salt Road?" to {
+                called("Choose a book: add one up next, or replace the current book").press()
+                pick("Replace The Salt Road…")
+            },
+            "Mark The Salt Road finished?" to { button("Mark finished").press() },
+            "Club finish date" to { called("Change the finish date for The Salt Road").press() },
+            "Remove Dune from Up next?" to { options("Dune", "Remove") },
+        )) {
+            ask.second()
+            appears(ask.first)
+            startsDune()
+            goes(ask.first)
+            backAgain()
+            appears("Ines Duarte")
+            page.waitForIdle()
+            assertFalse("it doesn't come back: ${ask.first}", has(hasText(ask.first)))
+        }
+    }
+
     @Test fun `it's finished for everyone once that was asked`() {
         show()
         appears("Mark finished")
@@ -294,6 +326,26 @@ class ClubBooksPageTest : OnClubs() {
         page.waitForIdle()
         page.onNode(hasClickAction() and hasText("December 30, 2026", substring = true)).assertIsNotEnabled()
         page.onNode(hasClickAction() and hasText("December 31, 2026", substring = true)).assertIsEnabled()
+        repeat(12) {
+            page.onNode(hasContentDescription("Change to next month")).performClick()
+            page.waitForIdle()
+        }
+        page.onNode(hasClickAction() and hasText("December 31, 2027", substring = true)).assertIsEnabled()
+        page.onNode(hasContentDescription("Change to next month")).performClick()
+        page.waitForIdle()
+        page.onNode(hasClickAction() and hasText("January 1, 2028", substring = true)).assertIsEnabled()
+        page.onNode(hasClickAction() and hasText("January 2, 2028", substring = true)).assertIsNotEnabled()
+    }
+
+    @Test fun `a day further out than this phone allows can still be changed`() {
+        tide { club -> club.copy(books = club.books.map { it.copy(finishBy = "2029-03-01") }) }
+        show()
+        appears("Circe")
+        called("Change the finish date for The Salt Road").press()
+        appears("Finish by: Mar 1, 2029")
+        called("Finish by: Mar 1, 2029").performClick()
+        page.waitForIdle()
+        assertTrue(has(hasText("Set")))
     }
 
     @Test fun `another admin started something else meanwhile, so nothing is replaced unasked`() {
