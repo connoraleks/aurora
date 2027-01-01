@@ -62,22 +62,22 @@ internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine
         }
         when {
             Theme.largeText -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Cover(book, mine, 84.dp, moves.open)
-                Title(book, moves.open)
+                ClubCover(book, mine, 84.dp, moves.open)
+                ClubTitle(book, moves.open)
                 under()
             }
             // With room to spare everything stands beside the cover. On a phone everyone's place gets the card's whole width.
             wide -> Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Cover(book, mine, 112.dp, moves.open)
+                ClubCover(book, mine, 112.dp, moves.open)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Title(book, moves.open)
+                    ClubTitle(book, moves.open)
                     under()
                 }
             }
             else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Cover(book, mine, 84.dp, moves.open)
-                    Title(book, moves.open, Modifier.weight(1f))
+                    ClubCover(book, mine, 84.dp, moves.open)
+                    ClubTitle(book, moves.open, Modifier.weight(1f))
                 }
                 under()
             }
@@ -87,15 +87,15 @@ internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine
 
 /** The name beside it leads to the same page, and is where TalkBack stops. */
 @Composable
-private fun Cover(book: SpaceBook, mine: ShelfRow?, width: Dp, open: (String) -> Unit) = Held(mine, Modifier.clearAndSetSemantics {}) { hold ->
+internal fun ClubCover(book: SpaceBook, mine: ShelfRow?, width: Dp, open: (String) -> Unit) = Held(mine, Modifier.clearAndSetSemantics {}) { hold ->
     Box(Modifier.combinedClickable(onLongClick = hold?.act) { open(book.id) }) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(width), lit = true) }
 }
 
 @Composable
-private fun Title(book: SpaceBook, open: (String) -> Unit, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+internal fun ClubTitle(book: SpaceBook, open: (String) -> Unit, modifier: Modifier = Modifier, size: Int = 24) = Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Box(Modifier.reaching().clickable(onClickLabel = "Open the book") { open(book.id) }.heightIn(min = 48.dp).semantics { heading() }, contentAlignment = Alignment.CenterStart) {
         Row(Modifier.seen(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(book.title, Modifier.weight(1f, fill = false), style = Theme.display(24))
+            Text(book.title, Modifier.weight(1f, fill = false), style = Theme.display(size))
             Chevron()
         }
     }
@@ -104,14 +104,14 @@ private fun Title(book: SpaceBook, open: (String) -> Unit, modifier: Modifier = 
 
 /** Nothing while your library isn't in, as nobody knows which it would be, nor for a book you finished. */
 @Composable
-private fun NextMove(book: SpaceBook, mine: ShelfRow?, known: Boolean, moves: BookMoves) {
+internal fun NextMove(book: SpaceBook, mine: ShelfRow?, known: Boolean, moves: BookMoves) {
     if (!known || mine?.status == "finished") return
     if (mine == null) SmallPill("Start reading", { moves.start(book) }, enabled = !moves.starting)
     else if (moves.log != null) SmallPill("Log progress", { moves.log(mine) })
 }
 
 @Composable
-private fun NoBookPicked(club: Club) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun NoBookPicked(club: Club) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text("No book picked yet", Modifier.semantics { heading() }, style = Theme.display(20))
     Hint(if (club.role.isAdmin) "Choose the club's next read, or put a few up next." else "An admin will pick the next read.")
 }
