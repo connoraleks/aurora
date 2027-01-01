@@ -118,7 +118,7 @@ class SearchScreenTest {
         put {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp()), LocalCounts provides counted) {
-                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add) { opened += "club $it" }, friends, PeopleDoors({ opened += "person $it" }, opened::add, opened::add, { _, _ -> }, {}, { _, _ -> }), clubs, "sam", toTop.intValue, ready.value) { ready.value = null }
+                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add) { opened += "club $it" }, friends, PeopleDoors({ opened += "person $it" }, opened::add, opened::add, { _, _ -> }, {}, { _, _ -> }, {}), clubs, "sam", toTop.intValue, ready.value) { ready.value = null }
                 }
             }
         }

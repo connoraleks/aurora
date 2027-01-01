@@ -5,9 +5,13 @@ import { addToLibrary, expect, test } from "./readers";
 const tiles = (page: Page) => page.locator("[data-shelf-tiles] [data-tile]");
 
 async function selectBooks(page: Page) {
-  await page.getByRole("button", { name: /^Filter and view/ }).click();
-  await page.getByRole("menuitem", { name: /^Select books/ }).click();
-  await expect(page.getByText("Pick books")).toBeVisible();
+  // An achievement's card can come up while the menu is open, and closing that closes the menu too.
+  await expect(async () => {
+    const select = page.getByRole("menuitem", { name: /^Select books/ });
+    if (!(await select.isVisible())) await page.getByRole("button", { name: /^Filter and view/ }).click({ timeout: 3000 });
+    await select.click({ timeout: 3000 });
+    await expect(page.getByText("Pick books")).toBeVisible({ timeout: 3000 });
+  }).toPass();
 }
 
 test("pick books and a whole stack, and make the first shelf from there", async ({ reader }) => {

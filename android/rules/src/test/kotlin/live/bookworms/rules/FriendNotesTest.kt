@@ -20,14 +20,11 @@ class FriendNotesTest {
     @Test fun `what became of it`() = replay<Sent, String>("note-sent") { (note, name) -> FriendNotes.sent(NoteKind.of(note.kind)!!, note.percent, note.reachedAt != null, note.outcome == "added", name) }
 
     @Serializable
-    private data class Row(val waiting: Int, val received: Int, val sent: Int)
+    private data class Row(val waiting: Int, val reads: Int, val received: Int, val sent: Int)
 
-    @Test fun `all of them in a word`() = replay<Row, String>("note-row") { FriendNotes.value(it.waiting, it.received, it.sent) }
+    @Test fun `all of them in a word`() = replay<Row, String>("note-row") { FriendNotes.value(it.waiting, it.reads, it.received, it.sent) }
 
     @Test fun `why one didn't go`() = replay<String, String>("note-errors") { FriendNotes.says(it) }
-
-    // The website's says "Recommend or read together", which comes with buddy reads.
-    @Test fun `with none the row says what can be done`() = assertEquals("Recommend or leave a note", FriendNotes.value(0, 0, 0))
 
     @Test fun `how many got it`() {
         assertEquals("Recommended to 1 friend.", FriendNotes.told(NoteKind.Recommend, 1))

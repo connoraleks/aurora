@@ -50,9 +50,9 @@ import live.bookworms.rules.WebLinks
 /**
  * Where people lead: to somebody's own page by their username, to a [book], to all your [people],
  * ready to find one more or to look at them, and to a [review] with its replies, by its copy's id,
- * [shown] when you asked already to see it past your spoiler shield. And to a friend's [guestbook], to sign it, and to an achievement by its key: a [trophy] of somebody's, or with nobody of yours.
+ * [shown] when you asked already to see it past your spoiler shield. And to a friend's [guestbook], to sign it, and to an achievement by its key: a [trophy] of somebody's, or with nobody of yours. And to a [buddyRead], by its id.
  */
-class PeopleDoors(val person: (username: String) -> Unit, val book: (bookId: String) -> Unit, val people: (find: Boolean) -> Unit, val review: (copyId: String, shown: Boolean) -> Unit, val guestbook: (username: String) -> Unit, val trophy: (of: Person?, key: String) -> Unit)
+class PeopleDoors(val person: (username: String) -> Unit, val book: (bookId: String) -> Unit, val people: (find: Boolean) -> Unit, val review: (copyId: String, shown: Boolean) -> Unit, val guestbook: (username: String) -> Unit, val trophy: (of: Person?, key: String) -> Unit, val buddyRead: (id: String) -> Unit)
 
 /** What a page of people can do with them. [run] says why when something didn't work. */
 internal class PeopleMoves(val store: FriendStore, val doors: PeopleDoors, private val share: (words: String) -> Unit, private val run: (suspend () -> Outcome) -> Unit) {

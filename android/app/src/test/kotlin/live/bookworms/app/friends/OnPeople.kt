@@ -54,11 +54,12 @@ abstract class OnPeople {
     protected val quotes by lazy { QuotesOnPage(service, ShelfModel(service, copies, ME), notes) }
     protected val league by lazy { LeagueStore(service, store, ME, notes, { ZoneOffset.UTC }) { time } }
     protected val between by lazy { NotesStore(service, store, notes, yourBooks.savedChanges) { time } }
+    protected val buddies by lazy { BuddyStore(service, store, ME, notes, yourBooks.savedChanges) { time } }
     protected val looks by lazy { ShelfLooks(service, copies, ME, notes) }
     protected val trophies by lazy { Trophies(service, notes) }
     protected val moves by lazy { TrophyMoves(trophies, looks, notes::show) }
     protected val opened = mutableListOf<String>()
-    protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" }, review = { id, shown -> opened += "review $id${if (shown) " shown" else ""}" }, guestbook = { opened += "guestbook $it" }, trophy = { who, key -> opened += "trophy ${who?.id ?: "yours"} $key" })
+    protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" }, review = { id, shown -> opened += "review $id${if (shown) " shown" else ""}" }, guestbook = { opened += "guestbook $it" }, trophy = { who, key -> opened += "trophy ${who?.id ?: "yours"} $key" }, buddyRead = { opened += "buddy read $it" })
     protected val yourClubs by lazy { ClubStore(service, copies, ME, notes) { time } }
     protected val yourBooks by lazy { ShelfModel(service, copies, ME) }
 

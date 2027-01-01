@@ -100,6 +100,7 @@ class Phone {
         var swipes = 0
         // Each way it looks further than the last time, so it comes to both ends of a long page.
         var left = 5
+        val onPage = !overPage()
         // On a slow machine four swipes took a minute, so it isn't over before it looked both ways.
         // Where nothing scrolls anymore it never swipes that often, so that has an end too.
         while (SystemClock.uptimeMillis().let { it < end || swipes in 1..<BOTH_WAYS && it < end + 120_000 }) {
@@ -107,6 +108,13 @@ class Phone {
             // What was just opened can still be on its way, and a swipe would carry it past.
             if (SystemClock.uptimeMillis() < start + 1_500) {
                 SystemClock.sleep(150)
+                continue
+            }
+            // A slow phone can take a finger that sets off late for one that rests, and opens the menu of what's under it.
+            if (onPage && swipes > 0 && overPage()) {
+                Log.i("phone", "Closes what the swipe opened")
+                device.pressBack()
+                SystemClock.sleep(500)
                 continue
             }
             try {
@@ -130,6 +138,13 @@ class Phone {
         }
         Log.i("phone", "What went by instead: ${passes().joinToString(" | ")}")
         throw AssertionError("never reached $what in $swipes swipes")
+    }
+
+    /** Whether what's open is smaller than a page: a menu, or a question. */
+    private fun overPage(): Boolean {
+        instrumentation.uiAutomation.clearCache()
+        val root = instrumentation.uiAutomation.rootInActiveWindow ?: return false
+        return root.packageName == APP && Rect().also(root::getBoundsInScreen).width() < device.displayWidth * 9 / 10
     }
 
     /** What stands on this page from one end to the other, for the log: the thing may be there under another name. */

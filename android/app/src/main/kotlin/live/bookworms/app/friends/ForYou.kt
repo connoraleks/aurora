@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.Instant
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import live.bookworms.app.data.FriendNote
 import live.bookworms.app.data.WaitingNote
 import live.bookworms.app.design.Beside
@@ -40,42 +42,54 @@ import live.bookworms.app.library.missingMoves
 import live.bookworms.app.search.CatalogMoves
 import live.bookworms.app.search.addingChoices
 import live.bookworms.rules.Bookcase
+import live.bookworms.rules.BuddyRead
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Person
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.WordFilter
 
-/** One thing that waits for you, or [Unheard] when what friends sent couldn't be asked. */
+/** One thing that waits for you, or [Unheard] when [what] friends sent couldn't be asked. */
 internal sealed class Waits(val key: String) {
     class Request(val person: Person) : Waits("f${person.id}")
+    class Together(val read: BuddyRead) : Waits("b${read.id}")
     class Recommended(val note: FriendNote, val book: SpaceBook) : Waits("r${note.id}")
     class Reached(val note: FriendNote) : Waits("n${note.id}")
     class Ahead(val note: WaitingNote) : Waits("w${note.id}")
-    data object Unheard : Waits("unheard")
+    class Unheard(val what: String) : Waits("unheard")
 }
 
 /** All that waits for you, in its order, or null when nothing does. When the last try failed that's among it, if this is where it [says] so. */
-internal fun waiting(asked: List<Person>, sent: KnownNotes, says: Boolean): List<Waits>? = buildList {
+internal fun waiting(asked: List<Person>, sent: KnownNotes, reads: KnownBuddies, says: Boolean): List<Waits>? = buildList {
     asked.mapTo(this) { Waits.Request(it) }
+    reads.reads?.mapTo(this) { Waits.Together(it) }
     sent.forYou?.run {
         recommended.mapNotNullTo(this@buildList) { note -> note.book?.let { Waits.Recommended(note, it) } }
         reached.mapTo(this@buildList) { Waits.Reached(it) }
         waiting.mapTo(this@buildList) { Waits.Ahead(it) }
     }
-    if (sent.old != null && says) add(Waits.Unheard)
+    val unheard = if (sent.old == null) "your buddy reads".takeIf { reads.old != null } else if (reads.old == null) "your friends' notes" else "your friends' notes and buddy reads"
+    if (unheard != null && says) add(Waits.Unheard(unheard))
 }.ifEmpty { null }
 
 /** What can be done with what friends sent you: [want] the book or [dismiss] it, and what any book offers. */
-internal class SentMoves(val me: String, val covers: Boolean, val notes: NoteMoves, val books: CatalogMoves, val want: (FriendNote, FoundBook) -> Unit, val dismiss: (FriendNote) -> Unit, val again: () -> Unit)
+internal class SentMoves(val me: String, val covers: Boolean, val notes: NoteMoves, val books: CatalogMoves, val want: (FriendNote, FoundBook) -> Unit, val dismiss: (FriendNote) -> Unit, val reads: BuddyMoves, val again: () -> Unit)
 
 @Composable
-internal fun rememberSentMoves(store: NotesStore, adding: Adding, me: String, covers: Boolean, doors: PeopleDoors): SentMoves {
+internal fun rememberSentMoves(store: NotesStore, buddies: BuddyStore, now: Instant, adding: Adding, me: String, covers: Boolean, doors: PeopleDoors): SentMoves {
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val notes = rememberNoteMoves(store, me, doors.person)
     problem?.let { Problem(it) { problem = null } }
     return SentMoves(
-        me, covers, notes, missingMoves(adding, doors.book) { problem = it }, { note, book -> notes.run { store.want(note, book, adding) } }, { note -> notes.run { store.dismiss(note.id) } },
-        { notes.run { Outcome.Saved.also { store.load(force = true) } } },
+        me, covers, notes, missingMoves(adding, doors.book) { problem = it }, { note, book -> notes.run { store.want(note, book, adding) } }, { note -> notes.run { store.dismiss(note.id) } }, rememberBuddyMoves(buddies, me, now, doors.buddyRead),
+        {
+            notes.run {
+                coroutineScope {
+                    launch { buddies.load(force = true) }
+                    store.load(force = true)
+                }
+                Outcome.Saved
+            }
+        },
     )
 }
 
@@ -96,7 +110,7 @@ private suspend fun NotesStore.want(note: FriendNote, book: FoundBook, adding: A
 /** Everything that waits for your answer, and what friends left for you (ForYouCard on the iPhone). */
 @Composable
 internal fun ForYou(rows: List<Waits>, now: Instant, moves: PeopleMoves, sent: SentMoves, modifier: Modifier = Modifier) {
-    val count = rows.count { it != Waits.Unheard }
+    val count = rows.count { it !is Waits.Unheard }
     TitledCard("For you", modifier, end = { if (count > 0) Count(count, "waiting") }) {
         Lines(rows, { it.key }) { row ->
             when (row) {
@@ -104,11 +118,12 @@ internal fun ForYou(rows: List<Waits>, now: Instant, moves: PeopleMoves, sent: S
                     PersonPill("Accept", row.person, strong = true, moves::accept)
                     PersonPill("Decline", row.person, act = moves::end)
                 }
+                is Waits.Together -> BuddyRow(row.read, sent.reads, named = true, labelled = true)
                 is Waits.Recommended -> RecommendedRow(row.note, row.book, sent)
                 is Waits.Reached -> NoteRow(row.note, sent.me, named = true, sent.covers, now, sent.notes, row.note.book?.let { { moves.doors.book(it.id) } })
                 is Waits.Ahead -> WaitingRow(row.note, named = true) { moves.doors.book(row.note.book.id) }
-                Waits.Unheard -> Beside(Modifier.fillMaxWidth()) {
-                    Text("Couldn't load your friends' notes.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
+                is Waits.Unheard -> Beside(Modifier.fillMaxWidth()) {
+                    Text("Couldn't load ${row.what}.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
                     TextButton("Try again", sent.again, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
                 }
             }

@@ -271,6 +271,11 @@ data object ClubGoalsKey : OpenedPage
 @SerialName("league")
 data class LeagueKey(val lastWeek: Boolean = false) : OpenedPage
 
+/** A book you read together with friends. */
+@Serializable
+@SerialName("buddy read")
+data class BuddyReadKey(val id: String) : OpenedPage
+
 /** The lists its members bring. */
 @Serializable
 @SerialName("club wishlists")
@@ -331,6 +336,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is LibraryKey -> Screen.ClubLibrary
         is ClubGoalKey, ClubGoalsKey -> Screen.ClubGoal
         is LeagueKey -> Screen.League
+        is BuddyReadKey -> Screen.BuddyRead
         is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey, is ClubReportsKey, is MeetingKey -> null
     }
     else -> null

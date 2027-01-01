@@ -38,11 +38,12 @@ object FriendNotes {
     }
 
     /** What a book's row of them says while it's closed. */
-    fun value(waiting: Int, received: Int, sent: Int): String = when {
+    fun value(waiting: Int, reads: Int, received: Int, sent: Int): String = when {
         waiting > 0 -> "${Words.counted(waiting, "note")} waiting"
+        reads > 0 -> "Buddy read"
         received > 0 -> if (received == 1) "1 from a friend" else "$received from friends"
         sent > 0 -> "$sent sent"
-        else -> "Recommend or leave a note"
+        else -> "Recommend or read together"
     }
 
     /** That it went to so many. */
@@ -55,6 +56,14 @@ object FriendNotes {
         "friend_note_rate_limit" in error -> "You've sent a lot today. Try again tomorrow."
         "friend_notes_one_recommendation" in error -> "You've already recommended this book to them."
         "row-level security" in error -> "You can only send this to a friend."
+        "not_friends" in error -> "You can only invite friends."
+        "buddy_read_full" in error -> "A buddy read holds ${BuddyReads.MOST} readers. For a bigger group, start a club."
+        "not_host" in error -> "Only the hosts can change that."
+        "buddy_read_dates" in error -> "Pick a finish date after the start, within a year."
+        "buddy_schedule_invalid" in error -> "That schedule doesn't fit the dates. Split it again."
+        "buddy_read_limit" in error -> "You can be in ten buddy reads at once. Leave one first."
+        "buddy_read_alone" in error -> "Pick at least one friend."
+        "no invitation" in error || "not in that buddy read" in error -> "That buddy read isn't open to you anymore."
         else -> "That didn't go through. Try again."
     }
 }

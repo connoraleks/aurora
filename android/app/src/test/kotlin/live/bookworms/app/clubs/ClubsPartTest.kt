@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
 
 /** Your clubs, under Social. */
 class ClubsPartTest : OnClubs() {
-    private fun show() = onClubs { SocialPage(SocialPart.Clubs, {}, activity, store, doors, covers = true, clubs, league, {}, between, adding, now = { time }) }
+    private fun show() = onClubs { SocialPage(SocialPart.Clubs, {}, activity, store, doors, covers = true, clubs, league, {}, between, buddies, adding, now = { time }) }
     private fun card(name: String) = page.onNode(hasClickAction() and hasText(name) and hasText("eeting", substring = true))
     private val meets get() = MeetingTimes.text("2027-01-07T19:00:00+00:00", ZoneId.systemDefault().id)
 

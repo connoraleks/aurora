@@ -1,0 +1,8 @@
+{"from": "src/domain/buddy-schedule.ts", "cases": [
+  {"in":{"starts":null,"ends":null},"out":null},
+  {"in":{"starts":null,"ends":"2027-02-01"},"out":"Finish by Feb 1"},
+  {"in":{"starts":null,"ends":"2028-02-01"},"out":"Finish by Feb 1"},
+  {"in":{"starts":"2027-01-05","ends":null},"out":"From Jan 5"},
+  {"in":{"starts":"2027-01-05","ends":"2027-02-01"},"out":"Jan 5 – Feb 1"},
+  {"in":{"starts":"2027-01-05","ends":"2028-02-01"},"out":"Jan 5 – Feb 1"}
+]}

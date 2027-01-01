@@ -220,6 +220,44 @@ class NotesStoreTest {
         assertEquals(listOf("leo"), sends)
     }
 
+    @Test fun `one that got there unheard isn't followed by a changed one without a word`() = runBlocking {
+        service.after = { if (it.startsWith("sendFriendNote")) { service.before = { throw offline }; throw lost } }
+        leave("ana")
+        service.before = {}
+        service.after = {}
+        val arrived = mutableListOf<String>()
+        assertEquals(
+            Outcome.Failed("Note left for 1 friend. They'll see it when they get there. Some didn't go through: The note you tried before did get there. Send this one again to leave it too."),
+            leave("ana", "leo", percent = 50, words = "Wow, really.", arrived = arrived::add),
+        )
+        assertEquals(listOf("ana", "leo") to listOf("leo"), sends to arrived)
+        assertEquals("you meant it", Outcome.Saved, leave("ana", percent = 50, words = "Wow, really."))
+        assertEquals(listOf("ana", "leo", "ana"), sends)
+    }
+
+    @Test fun `one that never got there is followed by the changed one`() = runBlocking {
+        service.before = { if (it.startsWith("sendFriendNote")) { service.before = { throw offline }; throw lost } }
+        leave("ana")
+        service.before = {}
+        assertEquals(Outcome.Saved, leave("ana", words = "Wow, really."))
+        assertEquals(listOf("ana", "ana"), sends)
+    }
+
+    @Test fun `two books don't wait for each other`() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("sendFriendNote leo salt")) gate.await() }
+        val first = async { leave("leo") }
+        while (sends.isEmpty()) kotlinx.coroutines.yield()
+        assertEquals(Outcome.Saved, store.send("emma", listOf("leo"), NoteKind.Recommend, null, ""))
+        gate.complete(Unit)
+        assertEquals(Outcome.Saved, first.await())
+    }
+
+    @Test fun `to nobody is nothing`() = runBlocking {
+        assertEquals(Outcome.Failed("Pick at least one friend."), leave())
+        assertEquals(emptyList<String>(), service.asked)
+    }
+
     // Taking away
 
     private fun everywhere() = known.forYou!!.run { recommended.map { it.id } + reached.map { it.id } } + store.books.value.values.flatMap { one -> one.notes!!.run { received + sent }.map { it.id } }

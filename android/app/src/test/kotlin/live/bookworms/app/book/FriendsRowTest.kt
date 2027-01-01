@@ -19,8 +19,12 @@ import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.friends.EMMAS
 import live.bookworms.app.friends.OnPeople
+import live.bookworms.app.friends.ROADS
 import live.bookworms.app.friends.SharedBook
+import live.bookworms.app.friends.buddy
+import live.bookworms.app.friends.buddyRead
 import live.bookworms.app.friends.noteOf
 import live.bookworms.app.friends.withNotes
 import live.bookworms.app.goals.Goals
@@ -37,6 +41,7 @@ import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.NoteKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -92,9 +97,8 @@ class FriendsRowTest : OnPeople() {
         service.notesAhead = emptyList()
         service.notesByYou = emptyList()
         open()
-        closed("Recommend or leave a note")
-        appears("Recommend this to a friend, or leave them a note that waits at a spot in the book.")
-        assertFalse(has(says("together")))
+        closed("Recommend or read together")
+        appears("Recommend this to a friend, leave them a note that waits at a spot in the book, or read it together.")
     }
 
     @Test fun `first what waits, then what came, then what you sent`() {
@@ -189,11 +193,58 @@ class FriendsRowTest : OnPeople() {
         show()
         fold().press()
         appears("Couldn't load these.")
-        assertFalse(has(says("Recommend this to a friend, or")))
-        assertFalse(has(says("Recommend or leave a note")))
+        assertFalse(has(says("Recommend this to a friend")))
+        assertFalse(has(says("Recommend or read together")))
         service.before = {}
         button("Try again").press()
         appears("That storm!")
+        goes("Couldn't load these.")
+    }
+
+    private fun together() = service.run { service.buddyReads = listOf(buddyRead("b-salt", ROADS, buddy(ME, 41.0), buddy("ana", 62.5)), buddyRead("b-emma", EMMAS, buddy(ME), buddy("priya"))) }
+
+    @Test fun `where you read it together comes first, and leads there`() {
+        together()
+        open()
+        closed("1 note waiting")
+        appears("With Ana · you're at 41%")
+        assertFalse("the other book's isn't here", has(says("Priya")))
+        page.onNode(hasClickAction() and hasText("With Ana · you're at 41%")).press()
+        assertEquals(listOf<Any>("buddy read b-salt"), led)
+        val (read, note) = listOf("With Ana · you're at 41%", "Ana Reyes left you a note").map { page.onAllNodes(hasText(it), useUnmergedTree = true)[0].fetchSemanticsNode().positionInRoot.y }
+        assertTrue(read < note)
+    }
+
+    @Test fun `closed it says so when nothing waits`() {
+        together()
+        service.notesAhead = emptyList()
+        show()
+        closed("Buddy read")
+    }
+
+    @Test fun `you answer here too`() {
+        service.notesAhead = emptyList()
+        service.buddyReads = listOf(service.run { buddyRead("b-salt", ROADS, buddy(ME, 41.0, joined = false), buddy("ana", 62.5), invitedBy = "Ana Reyes") })
+        open()
+        appears("Ana Reyes invited you")
+        called("Join, The Salt Road").press()
+        appears("With Ana · you're at 41%")
+    }
+
+    @Test fun `buddy reads that couldn't be asked aren't none`() {
+        service.notesToYou = emptyList()
+        service.notesAhead = emptyList()
+        service.notesByYou = emptyList()
+        service.before = { if (it == "buddyReads") throw BackendError(500, "XX000", "no") }
+        show()
+        fold().press()
+        appears("Couldn't load these.")
+        assertFalse(has(says("Recommend this to a friend")))
+        assertFalse(has(says("Recommend or read together")))
+        together()
+        service.before = {}
+        button("Try again").press()
+        appears("With Ana · you're at 41%")
         goes("Couldn't load these.")
     }
 
