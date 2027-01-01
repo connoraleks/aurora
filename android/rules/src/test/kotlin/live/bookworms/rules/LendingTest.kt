@@ -56,7 +56,7 @@ class LendingTest {
         }
     }
 
-    @Test fun `what of the free books can be read`() = replay<JsonElement, List<List<String>>>("loan-rows-free") { rows -> FreeBook.all(rows).map { listOf(it.book.id, it.formats) } }
+    @Test fun `what of the free books can be read`() = replay<JsonElement, List<List<String>>>("loan-rows-free") { rows -> FreeToSend.all(rows).map { listOf(it.book.id, it.formats) } }
 
     @Test fun `a day, with the year only when it's far off`() = replay<Day, String>("loan-days") { Lending.day(it.day!!, it.today) }
     @Test fun `how long each has it`() = replay<Int?, String>("loan-times") { Lending.time(it) }

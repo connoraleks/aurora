@@ -89,11 +89,11 @@ data class FriendCopy(
 }
 
 /** A book out of copyright, with a free edition to send to anyone. */
-data class FreeBook(val book: SpaceBook, val ebook: Boolean, val audiobook: Boolean) {
+data class FreeToSend(val book: SpaceBook, val ebook: Boolean, val audiobook: Boolean) {
     val formats: String get() = if (ebook && audiobook) "Ebook and audiobook" else if (audiobook) "Audiobook" else "Ebook"
 
     companion object {
-        fun all(rows: JsonElement?): List<FreeBook> = rows.items.mapNotNull { row -> SpaceBook.of(row)?.let { FreeBook(it, row.parts?.get("ebook").yes, row.parts?.get("audiobook").yes) } }
+        fun all(rows: JsonElement?): List<FreeToSend> = rows.items.mapNotNull { row -> SpaceBook.of(row)?.let { FreeToSend(it, row.parts?.get("ebook").yes, row.parts?.get("audiobook").yes) } }
     }
 }
 
