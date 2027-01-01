@@ -27,7 +27,7 @@ import live.bookworms.rules.FriendNotes
 @Composable
 internal fun FriendsRow(known: KnownBookNotes, me: String, covers: Boolean, now: Instant, moves: NoteMoves, again: () -> Unit, share: () -> Unit) {
     val notes = known.notes
-    FoldRow(R.drawable.groups, "Friends", notes?.run { FriendNotes.value(waiting.size, received.size, sent.size) }) {
+    FoldRow(R.drawable.groups, "Friends", notes?.run { FriendNotes.value(waiting.size, 0, received.size, sent.size) }) {
         if (known.old != null) Beside(Modifier.fillMaxWidth()) {
             Text("Couldn't load these.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.inkMuted, style = Theme.callout)
             TextButton("Try again", again, color = Theme.colors.accent, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))

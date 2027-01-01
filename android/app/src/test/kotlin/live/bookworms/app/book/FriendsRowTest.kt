@@ -92,7 +92,7 @@ class FriendsRowTest : OnPeople() {
         service.notesAhead = emptyList()
         service.notesByYou = emptyList()
         open()
-        closed("Recommend or leave a note")
+        closed("Recommend or read together")
         appears("Recommend this to a friend, or leave them a note that waits at a spot in the book.")
         assertFalse(has(says("together")))
     }
@@ -190,7 +190,7 @@ class FriendsRowTest : OnPeople() {
         fold().press()
         appears("Couldn't load these.")
         assertFalse(has(says("Recommend this to a friend, or")))
-        assertFalse(has(says("Recommend or leave a note")))
+        assertFalse(has(says("Recommend or read together")))
         service.before = {}
         button("Try again").press()
         appears("That storm!")

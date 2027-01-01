@@ -1,0 +1,5 @@
+{"from": "src/domain/friend-notes.ts", "cases": [
+  {"in":[{"name":"Sam","status":"joined","percent":null},{"name":"Ana","status":"joined","percent":40},{"name":"Leo","status":"joined","percent":62.5},{"name":"Ines","status":"invited","percent":null},{"name":"Tom","status":"joined","percent":40}],"out":["Leo","Ana","Tom","Sam","Ines"]},
+  {"in":[{"name":"zoe","status":"joined","percent":0},{"name":"Émile","status":"joined","percent":0},{"name":"Eva","status":"joined","percent":0},{"name":"adam","status":"joined","percent":null}],"out":["Émile","Eva","zoe","adam"]},
+  {"in":[{"name":"Sam","status":"invited","percent":null},{"name":"Ana","status":"invited","percent":null},{"name":"Leo","status":"joined","percent":100},{"name":"Kim","status":"joined","percent":100}],"out":["Kim","Leo","Ana","Sam"]}
+]}

@@ -1,0 +1,10 @@
+{"from": "src/domain/friend-notes.ts", "cases": [
+  {"in":{"joined":true,"invited_by":null,"names":[]},"out":"Waiting for friends to join"},
+  {"in":{"joined":true,"invited_by":null,"names":["Ana Reyes"]},"out":"With Ana"},
+  {"in":{"joined":true,"invited_by":null,"names":["Ana Reyes","Leo"]},"out":"With Ana and Leo"},
+  {"in":{"joined":true,"invited_by":null,"names":["Ana Reyes","Leo","Priya Nair"]},"out":"With Ana, Leo and Priya"},
+  {"in":{"joined":true,"invited_by":null,"names":["Ana Reyes","Leo","Priya Nair","  Ines  Duarte "]},"out":"With Ana, Leo, Priya and Ines"},
+  {"in":{"joined":true,"invited_by":null,"names":["Ana Reyes","Leo","Priya Nair","  Ines  Duarte ","Tom"]},"out":"With Ana, Leo, Priya, Ines and Tom"},
+  {"in":{"joined":false,"invited_by":"Ana Reyes","names":["Ana Reyes"]},"out":"Ana Reyes invited you"},
+  {"in":{"joined":false,"invited_by":null,"names":["Ana Reyes"]},"out":"You're invited"}
+]}
