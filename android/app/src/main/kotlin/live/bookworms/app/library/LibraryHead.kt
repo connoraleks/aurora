@@ -89,18 +89,18 @@ internal fun Tools(now: LibraryView, words: String?, model: LibraryModel, option
     var opened by remember { mutableStateOf(false) }
     Row(Modifier.padding(top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (words == null) {
-            ShelfMenu(now, model::openShelf, shelf, Modifier.weight(1f))
+            ShelfMenu(now, model::openShelf, model::openLoans, shelf, Modifier.weight(1f))
             RoundButton(R.drawable.tab_search, "Search your library", {
                 opened = true
                 model.search("")
             })
         } else {
-            SearchBox(words, now.shelf?.name?.let { "Search $it" } ?: "Search your books", model::search, focused = opened, { opened = false }, submit, Modifier.weight(1f))
+            SearchBox(words, now.openName?.let { "Search $it" } ?: "Search your books", model::search, focused = opened, { opened = false }, submit, Modifier.weight(1f))
             RoundButton(R.drawable.close, "Close search", model::closeSearch)
         }
         val filter = now.filterName
         RoundButton(
-            R.drawable.tune, "Filter and view", options, value = listOfNotNull(filter?.let { "Showing $it" }, "${now.layout.label}, ${now.shelf?.order?.label?.lowercase() ?: "grouped by ${now.arrangement.by.label.lowercase()}"}").joinToString(". "), filled = filter != null,
+            R.drawable.tune, "Filter and view", options, value = listOfNotNull(filter?.let { "Showing $it" }, listOfNotNull(now.layout.label, if (now.whole) "grouped by ${now.arrangement.by.label.lowercase()}" else now.shelf?.order?.label?.lowercase()).joinToString()).joinToString(". "), filled = filter != null,
         )
     }
 }
@@ -152,9 +152,9 @@ internal fun Way(words: String, button: String, back: () -> Unit) = FlowRow(Modi
 internal fun NothingMatches(now: LibraryView, find: (String) -> Unit) = Box(Modifier.padding(top = 10.dp)) {
     if (now.shelf != null && now.total == 0) {
         EmptyNote("No books on this shelf yet.")
-    } else if (now.shelf == null && now.query.isEmpty() && now.status == null && now.tag == null) {
+    } else if (now.whole && now.query.isEmpty() && now.status == null && now.tag == null) {
         EmptyNote("No ${if (now.kind == BookKind.Comics) "comics" else "books"} here yet.")
     } else {
-        EmptyNote("Nothing ${if (now.shelf == null) "in your library" else "on this shelf"} matches.", "Try clearing the filter.".takeIf { now.filterName != null }, now.query.ifEmpty { null }?.let { words -> { PillButton("Search everything for “$words”", { find(words) }, kind = PillKind.Secondary) } })
+        EmptyNote("Nothing ${if (now.whole) "in your library" else "on this shelf"} matches.", "Try clearing the filter.".takeIf { now.filterName != null }, now.query.ifEmpty { null }?.let { words -> { PillButton("Search everything for “$words”", { find(words) }, kind = PillKind.Secondary) } })
     }
 }

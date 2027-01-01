@@ -349,7 +349,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val newer = viewModel(account) { UpdateModel(backend, phone) }
     val update by newer.ready.collectAsStateWithLifecycle()
     val get = { update?.let { if (!context.openLink(it.url)) actions.notes.show(NO_BROWSER) } ?: Unit }
-    val library = viewModel(account) { LibraryModel(backend, shelf, tags, mine.all, stacks.names, copies, account.userId) }
+    val loans = viewModel(account) { LendingStore(backend, friends, actions.notes, merge(shelf.savedChanges, shelf.savedPrivates), { shelf.refresh() }, instant) }
+    val library = viewModel(account) { LibraryModel(backend, shelf, tags, mine.all, stacks.names, copies, account.userId, loans = loans.mine) { now().toLocalDate().toString() } }
     // What was searched for and picked there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
     // Your tags, your own shelves and your stacks' names come with your books.
@@ -393,7 +394,6 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val league = viewModel(account) { LeagueStore(backend, friends, account.userId, actions.notes, now = instant) }
     val between = viewModel(account) { NotesStore(backend, friends, actions.notes, shelf.savedChanges, instant) }
     val buddies = viewModel(account) { BuddyStore(backend, friends, account.userId, actions.notes, shelf.savedChanges, instant) }
-    val loans = viewModel(account) { LendingStore(backend, friends, actions.notes, merge(shelf.savedChanges, shelf.savedPrivates), { shelf.refresh() }, instant) }
     LaunchedEffect(shelf, loans) { shelf.loads.collect { if (it > 0) loans.load() } }
     val seenBy = settings.now.collectAsStateWithLifecycle().value?.let { WhoSees.of(it.settings.shelfVisibility) }
     val onlyMe = seenBy == WhoSees.OnlyMe

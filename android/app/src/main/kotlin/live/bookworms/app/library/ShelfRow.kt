@@ -98,16 +98,19 @@ internal class ShelfRoom(val wide: Dp, private val palettes: Map<String, SpinePa
         else -> if (back == null) 22.dp else 30.dp
     }
 
-    fun wordsTall(shelf: SectionView): Dp = wordsTall(two = shelf.on.any { it is Placed.One && it.standing.year != null })
+    fun wordsTall(shelf: SectionView): Dp = if (shelf.books.any { it.loan != null }) loanTall else wordsTall(two = shelf.on.any { it is Placed.One && it.standing.year != null })
+
+    /** [LoanWords] on the page under a thin board. */
+    private val loanTall: Dp get() = if (face == null || face.edge == ShelfEdge.Labels) 0.dp else max(line * if (density.fontScale >= 1.5f) 3 else 1, 16.dp)
+
+    /** A line of small print as it's drawn: with large text Android grows a line with its letters, not by its own size. */
+    private val line: Dp get() = with(density) { Theme.footnote.run { fontSize.toDp() * (lineHeight.value / fontSize.value) } }
 
     /** How tall the words are on the page under a thin board, [two] lines or one: the same for a whole shelf, so its rows are even. */
-    fun wordsTall(two: Boolean): Dp = with(density) {
-        val line = Theme.footnote.lineHeight.toDp()
-        when (face?.edge) {
-            null, ShelfEdge.Labels -> 0.dp
-            ShelfEdge.Names -> Theme.footnote.lineHeight.value.dp * face.text * if (face.wraps) 2 else 1
-            ShelfEdge.Thin -> max(line, 16.dp) + if (two) line else 0.dp
-        }
+    fun wordsTall(two: Boolean): Dp = when (face?.edge) {
+        null, ShelfEdge.Labels -> 0.dp
+        ShelfEdge.Names -> Theme.footnote.lineHeight.value.dp * face.text * if (face.wraps) 2 else 1
+        ShelfEdge.Thin -> max(line, 16.dp) + if (two) line else 0.dp
     }
 
     fun rowTall(shelf: SectionView, first: Boolean): Dp = over(first) + coverTall + underTall(wordsTall(shelf))
@@ -324,12 +327,12 @@ private fun glows(things: List<Thing>, on: Boolean): List<Soft?> {
 
 /** What follows a cover on a shelf with a style: its label in the board, or its [words] on the page under a thin one. */
 @Composable
-internal fun UnderCover(face: ShelfFace, tall: Dp, label: ShelfLabel, count: Int?, mirrored: CoverOf?, words: @Composable () -> Unit) {
+internal fun UnderCover(face: ShelfFace, tall: Dp, label: ShelfLabel, count: Int?, mirrored: CoverOf?, /** Its [words] matter more than its name. */ overName: Boolean = false, words: @Composable () -> Unit) {
     val mirror = mirrored?.takeIf { face.mirrors }
     if (face.edge == ShelfEdge.Labels) {
         Box { mirror?.let { CoverMirror(it.title, it.url, face.height) }; EdgeLabel(label, face, whole = count != null) }
     } else {
         Box(Modifier.fillMaxWidth().height(face.height + UnderBoard)) { mirror?.let { CoverMirror(it.title, it.url, face.height) } }
-        Column(Modifier.fillMaxWidth().padding(top = UnderThin).height(tall)) { if (face.edge == ShelfEdge.Names) ThinName(face, label.number, label.title, count) else words() }
+        Column(Modifier.fillMaxWidth().padding(top = UnderThin).height(tall)) { if (face.edge == ShelfEdge.Names && !overName) ThinName(face, label.number, label.title, count) else words() }
     }
 }

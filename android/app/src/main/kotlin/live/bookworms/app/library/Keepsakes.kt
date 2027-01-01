@@ -48,7 +48,7 @@ internal val LibraryView.holding: List<SectionView> get() = sections.filter { it
 
 /** Your keepsakes among your books. They stand in your whole library, and nowhere in a list. */
 internal fun LibraryView.withKeepsakes(look: ShelfLook): LibraryView {
-    if (look.keepsakes.isEmpty() || layout == Layout.List || narrowed || shelf != null) return this
+    if (look.keepsakes.isEmpty() || layout == Layout.List || narrowed || !whole) return this
     val standing = holding.map { it.key }.zip(Keepsakes.standing(holding.map { it.key }, look.keepsakes, look.spots)).toMap()
     return copy(sections = sections.map { section -> standing[section.key]?.takeIf { it.isNotEmpty() }?.let { section.copy(gaps = Keepsakes.gaps(section.key, section.stands.map { it.ids }, it, look.spots)) } ?: section })
 }

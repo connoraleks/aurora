@@ -176,7 +176,7 @@ internal fun ShelfName(shelf: SectionView, fold: (() -> Unit)? = null) = Column 
 }
 
 /** What stands under a book. The author is on the cover. */
-private fun Standing.second() = Bookcase.secondLine(row.status, row.percent, row.rating, row.book.authors.firstOrNull())
+private fun Standing.second() = loan?.let { SecondLine.Text(it.words) } ?: Bookcase.secondLine(row.status, row.percent, row.rating, row.book.authors.firstOrNull())
 
 internal val SecondLine.says: String? get() = when (this) {
     is SecondLine.Progress -> Percent.text(percent)
@@ -185,10 +185,10 @@ internal val SecondLine.says: String? get() = when (this) {
 }
 
 /** What TalkBack says of a book on its shelf. */
-internal val Standing.says: String get() = listOfNotNull(row.named, place?.let { "book ${it.drop(1)}" }, year?.let { "read in $it" }, second().says).joinToString()
+internal val Standing.says: String get() = listOfNotNull(row.named, place?.let { "book ${it.drop(1)}" }, year?.let { "read in $it" }, second().says ?: loan?.words).joinToString()
 
 /** On the board under it. */
-internal val Standing.label: ShelfLabel get() = ShelfLabel.book(row.book.title, row.book.authors.firstOrNull(), row.status, row.percent, row.rating, place, year)
+internal val Standing.label: ShelfLabel get() = loan ?: ShelfLabel.book(row.book.title, row.book.authors.firstOrNull(), row.status, row.percent, row.rating, place, year)
 
 /** "#2 · 2025". */
 private val Standing.note: String get() = listOfNotNull(place, year).joinToString(" · ")
@@ -198,7 +198,7 @@ private val Standing.note: String get() = listOfNotNull(place, year).joinToStrin
 private fun Tile(standing: Standing, picked: Boolean?, face: ShelfFace?, under: Dp, modifier: Modifier, place: Choice?, tap: () -> Unit) {
     val row = standing.row
     CoverButton(row, standing.says, tap, modifier, picked = picked, place = place, onShelf = true) {
-        if (face != null) return@CoverButton UnderCover(face, under, standing.label, null, CoverOf(row.book.title, row.coverUrl)) {
+        if (face != null) return@CoverButton UnderCover(face, under, standing.label, null, CoverOf(row.book.title, row.coverUrl), overName = standing.loan != null) {
             if (standing.year != null) Note(standing.note)
             Stars(standing)
         }
@@ -219,9 +219,13 @@ private fun Stars(standing: Standing, modifier: Modifier = Modifier) = Row(modif
     when (val second = standing.second()) {
         is SecondLine.Progress -> ProgressLine(second.percent, Modifier.weight(1f).padding(top = 3.dp))
         is SecondLine.Stars -> Stars(second.rating)
-        is SecondLine.Text -> {}
+        is SecondLine.Text -> if (standing.loan != null) LoanWords(second.text)
     }
 }
+
+/** Who has a lent book, or whose it is, where that isn't on a shelf's edge. */
+@Composable
+internal fun LoanWords(words: String) = Text(words, color = Theme.colors.inkMuted, maxLines = if (Theme.largeText) 3 else 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
 
 /** The books of a shelf's list stand on one card. */
 @Composable
@@ -250,6 +254,7 @@ private fun Line(standing: Standing, picked: Boolean?, modifier: Modifier, place
             val second = standing.second()
             val day = row.finishedOn
             when {
+                standing.loan != null -> LoanWords(standing.loan.words)
                 second is SecondLine.Progress -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ProgressLine(second.percent, Modifier.weight(1f, fill = false).widthIn(max = 280.dp))
                     Text(Percent.text(second.percent), color = Theme.colors.inkMuted, style = Theme.footnote)

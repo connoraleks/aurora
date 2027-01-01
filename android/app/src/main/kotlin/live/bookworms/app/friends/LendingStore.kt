@@ -35,12 +35,16 @@ import live.bookworms.rules.FriendCopy
 import live.bookworms.rules.FriendNotes
 import live.bookworms.rules.Lending
 import live.bookworms.rules.Loan
+import live.bookworms.rules.LoanKind
 import live.bookworms.rules.LoanRequest
 import live.bookworms.rules.MyCopy
 import live.bookworms.rules.Waiter
 
 /** What you lend, and what you have from friends or asked them for. Each is null until it's known, and maybe [old] when the last try to ask failed. */
-data class KnownLoans(val lending: List<MyCopy>? = null, val borrowing: List<Borrowing>? = null, val old: Old? = null)
+data class KnownLoans(val lending: List<MyCopy>? = null, val borrowing: List<Borrowing>? = null, val old: Old? = null) {
+    /** What's on that shelf of your Library. */
+    fun knows(shelf: LoanKind): Boolean = when (shelf) { LoanKind.Lending -> lending != null; LoanKind.Borrowed -> borrowing != null }
+}
 
 /** What friends would lend you: everything, or the copies of one book. */
 data class KnownShelf(val copies: List<FriendCopy>? = null, val old: Old? = null)
