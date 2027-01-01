@@ -2,7 +2,13 @@ package live.bookworms.app.clubs
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollToNode
@@ -42,6 +48,23 @@ class DiscussionPictures {
     @Test fun `a passage, and what's new`() = discussion("discussion-passage", "Showing discussion up to") {
         onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("So that's what the salt is for.", substring = true))
         onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("The map is wrong", substring = true))
+    }
+
+    private fun ComposeUiTest.comes(words: String) = waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeBy(100); waitForIdle(); onAllNodes(hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun `saying something about some pages`() = discussion("discussion-write", "Showing discussion up to") {
+        onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("About Page 131", substring = true))
+        onNode(hasContentDescription("About Page 131", substring = true)).performSemanticsAction(SemanticsActions.OnClick)
+        comes("A page or pages")
+        onNode(hasText("A page or pages") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        comes("New comment")
+    }
+
+    @Test fun `and answering`() = discussion("discussion-reply", "Showing discussion up to") {
+        onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Reply to Ana Reyes"))
+        onNode(hasContentDescription("Reply to Ana Reyes")).performSemanticsAction(SemanticsActions.OnClick)
+        comes("Replying to")
+        onNode(hasSetTextAction()).performTextInput("It reads differently once you know who wrote it.")
     }
 
     @Test fun `once the club is through with it`() {

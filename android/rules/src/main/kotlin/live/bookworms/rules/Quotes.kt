@@ -37,7 +37,7 @@ object Quotes {
     }
 
     /** As the database counts it. */
-    fun length(text: String): Int = text.codePointCount(0, text.length)
+    fun length(text: String): Int = Words.length(text)
 
     /**
      * A page wins when the book's length is known, then a percent. A chapter alone is that chapter's

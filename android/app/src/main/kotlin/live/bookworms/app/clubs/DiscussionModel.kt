@@ -83,7 +83,7 @@ sealed interface Writing {
  */
 class DiscussionModel(
     private val backend: Backend, private val club: ClubModel, private val clubs: ClubStore, private val shelf: ShelfModel, friends: FriendStore,
-    val clubId: String, private val clubBookId: String, private val me: String, private val notes: Notes, private val counts: Counts = NoCounts,
+    val clubId: String, private val clubBookId: String, private val me: String, val notes: Notes, private val counts: Counts = NoCounts,
 ) : ViewModel() {
     /** What the database said, asked for [at] that time (Ticks). [chapters] are null until they're known. */
     private data class Answer(val page: KnownTalk = KnownTalk(), val chapters: List<Chapter>? = null, val at: Long = 0)
@@ -205,7 +205,6 @@ class DiscussionModel(
     }
 
     private suspend fun put(to: Writing, words: String): Outcome {
-        var refused = false
         val mine = said.value.page.talk?.comments.orEmpty().filter { it.authorId == me }.mapTo(HashSet()) { it.id }
         // Something new is the same also when it's about another place by the second try.
         val place = when (to) {
@@ -213,10 +212,8 @@ class DiscussionModel(
             is Writing.Under -> "on ${to.passage.id}"
             is Writing.To -> "to ${to.comment.id}"
         }
-        val wrong = { e: BackendError ->
-            refused = e.code == ClubCareBackend.NOT_YOURS
-            e.forReader ?: Discussion.postProblem(e.code).unlessOffline(e)
-        }
+        // After a no the page is asked for once you've read why: it may not be yours anymore, and the words would go with it.
+        val wrong = { e: BackendError -> e.forReader ?: Discussion.postProblem(e.code).unlessOffline(e) }
         val outcome = once.say(place, words, mine, { quietly { backend.yourComments(clubBookId) } }, wrong) {
             when (to) {
                 is Writing.About -> if (to.spot.kind == SpotKind.Book) backend.comment(clubBookId, NewComment(words, to.spot.to, to.spot.label)) else backend.markPassage(clubBookId, to.spot, words)
@@ -225,7 +222,7 @@ class DiscussionModel(
             }
         }
         if (outcome == Outcome.Saved) counts.count(Signal.discussionPosted(if (to is Writing.To || to is Writing.Under && to.answers != null) DiscussionKind.Reply else DiscussionKind.Comment))
-        if (outcome == Outcome.Saved || refused) load()
+        if (outcome == Outcome.Saved) load()
         return outcome
     }
 

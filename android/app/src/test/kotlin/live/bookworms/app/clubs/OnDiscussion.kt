@@ -6,7 +6,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.Talk
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.share.PictureFiles
@@ -14,6 +16,7 @@ import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.Comment
+import org.junit.Assert.assertTrue
 import org.robolectric.RuntimeEnvironment
 
 /** What Tidewater says about The Salt Road, which you're 41 percent into. */
@@ -42,6 +45,22 @@ abstract class OnDiscussion : OnClubs() {
         CompositionLocalProvider(LocalPageRoom provides PaddingValues(bottom = 100.dp)) {
             DiscussionPage(model, club, yourBooks, studio, ME, covers, clubDoors, { opened += "author $it" }, actions::setSpoilerShield) { opened += "back" }
         }
+    }
+
+    protected val broken = BackendError(500, "XX000", "no")
+    protected val first = "That first line!"
+
+    protected fun fails(part: String, error: BackendError) {
+        service.before = { if (it.startsWith(part)) throw error }
+    }
+
+    protected fun there(words: String) {
+        to(words)
+        assertTrue(words, page.onNode(says(words)).fetchSemanticsNode().size.height > 0)
+    }
+
+    protected fun reads(change: (ShelfRow) -> ShelfRow) {
+        service.books = service.books.map { if (it.bookId == ROAD.id) change(it) else it }
     }
 
     protected fun SemanticsNodeInteraction.press() = performSemanticsAction(SemanticsActions.OnClick)

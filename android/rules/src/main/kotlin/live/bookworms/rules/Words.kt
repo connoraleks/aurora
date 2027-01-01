@@ -5,6 +5,9 @@ import java.util.Locale
 
 /** The small wording that turns up all over the app (src/domain/words.ts, ios/Shared/Words.swift). */
 object Words {
+    /** In whole characters, as the database counts them: an emoji is one. */
+    fun length(text: String): Int = text.codePointCount(0, text.length)
+
     /** "1,234". The app is in US English, whatever the phone is set to. */
     fun formatCount(n: Int): String = NumberFormat.getIntegerInstance(Locale.US).format(n)
 

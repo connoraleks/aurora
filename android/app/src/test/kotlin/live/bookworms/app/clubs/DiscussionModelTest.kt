@@ -247,6 +247,8 @@ class DiscussionModelTest {
         service.before = {}
         service.clubs = service.clubs.filter { it.id != "tide" }
         assertEquals(failed("Couldn't post that. Are you still in this club?"), model.post(Writing.About(start), "Wow."))
+        assertFalse("what you wrote is still on the screen", model.page.value.gone)
+        model.load()
         assertTrue(model.page.value.gone)
         assertTrue(counts.signals.isEmpty())
     }

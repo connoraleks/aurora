@@ -47,6 +47,9 @@ data class LastHere(@SerialName("new_since") val since: String? = null, @SerialN
 
 /** How a club's discussion is arranged and worded (src/domain/discussion.ts and spoilers.ts). Who reads what, the database decides. */
 object Discussion {
+    /** As many characters as the database takes. */
+    const val MOST = 4000
+
     /** By what the database calls them. */
     val REACTIONS = linkedMapOf("love" to "Love", "laugh" to "Laugh", "same" to "Same", "wow" to "Wow")
 

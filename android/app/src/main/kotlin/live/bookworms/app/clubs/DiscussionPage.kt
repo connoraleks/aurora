@@ -72,6 +72,7 @@ import live.bookworms.app.shell.LongPage
 import live.bookworms.rules.About
 import live.bookworms.rules.Chapter
 import live.bookworms.rules.Chapters
+import live.bookworms.rules.Comment
 import live.bookworms.rules.Discussion
 import live.bookworms.rules.FinishTime
 import live.bookworms.rules.FinishTimes
@@ -112,9 +113,11 @@ fun DiscussionPage(
     val mine = remember(books, talk?.book?.id) { books?.find { it.bookId == talk?.book?.id } }
     val glow = talk?.book?.let { one -> one.coverUrl?.let { rememberGlow(remember(one) { listOf(GlowBook(one.id, one.title, it)) }) } }
     val reader = TalkReader(me, about.club?.role?.isAdmin == true, covers, known.news, mine?.totalPages ?: talk?.pages)
-    val write = { _: Begun -> }
+    var begun by rememberSaveable(stateSaver = keptAsText<Begun?>()) { mutableStateOf(null) }
+    var editing by rememberSaveable(stateSaver = keptAsText<Comment?>()) { mutableStateOf(null) }
+    val write = { new: Begun -> begun = new }
     val moves = TalkMoves(
-        doors.person, write, edit = {}, delete = { asking = OnTalk.Delete to it.id }, hide = { comment, on -> changing.run { model.hide(comment.id, on) } }, report = { asking = OnTalk.Report to it.id }, copy = context::copyWords,
+        doors.person, write, edit = { editing = it }, delete = { asking = OnTalk.Delete to it.id }, hide = { comment, on -> changing.run { model.hide(comment.id, on) } }, report = { asking = OnTalk.Report to it.id }, copy = context::copyWords,
         react = model::react, reactTo = model::react, changing.busy,
     )
     val items = remember(talk) { talk?.let { Passages.arrange(Discussion.threads(it.comments), it.passages) }.orEmpty() }
@@ -147,6 +150,15 @@ fun DiscussionPage(
             OnTalk.Report -> ReportSheet("Report comment", { reason, details -> model.report(id, reason, details) }, close)
         }
     }
+    begun?.let { one ->
+        var refused by remember { mutableStateOf(false) }
+        WriteCommentSheet(one, Whereabouts(mine.percent(), reader.pages, known.chapters), reader, { to, words -> model.post(to, words).also { refused = it is Outcome.Failed } }, model.notes::show) {
+            begun = null
+            // It can mean that you aren't in the club anymore.
+            if (refused) model.again()
+        }
+    }
+    editing?.let { one -> EditCommentSheet(one, { model.edit(one.id, it) }, model.notes::show) { editing = null } }
     picture?.let { SharePictureSheet(it, studio) { picture = null } }
     (changing.answer as? Outcome.Failed)?.let { Problem(it.words) { changing.told() } }
 }

@@ -29,21 +29,6 @@ import org.robolectric.annotation.Config
 
 /** The page with what a club says about its book: as far as you've read, in the book's own order. */
 class DiscussionPageTest : OnDiscussion() {
-    private val broken = BackendError(500, "XX000", "no")
-    private val first = "That first line!"
-
-    private fun fails(part: String, error: BackendError) {
-        service.before = { if (it.startsWith(part)) throw error }
-    }
-
-    private fun there(words: String) {
-        to(words)
-        assertTrue(words, page.onNode(says(words)).fetchSemanticsNode().size.height > 0)
-    }
-
-    private fun reads(change: (live.bookworms.app.data.ShelfRow) -> live.bookworms.app.data.ShelfRow) {
-        service.books = service.books.map { if (it.bookId == ROAD.id) change(it) else it }
-    }
 
     @Test fun `what's said so far is in the book's order, under where you are`() {
         show()

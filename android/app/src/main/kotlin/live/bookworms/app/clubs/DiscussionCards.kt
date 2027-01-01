@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.io.Serializable
 import java.time.ZoneId
 import live.bookworms.app.R
 import live.bookworms.app.design.Avatar
@@ -66,9 +65,6 @@ import live.bookworms.rules.Tally
 import live.bookworms.rules.WordFilter
 import live.bookworms.rules.Words
 
-/** What somebody began to write: an answer to a comment ([to]) that opens no earlier than the [floor], something on a [passage], or else something new, [about] what was picked on the page. */
-data class Begun(val to: String? = null, val floor: Double = 0.0, val passage: String? = null, val about: String? = null) : Serializable
-
 /** Who reads the discussion, and how: [runs] the club, [covers] words some would rather not read, what's new to them, and how many [pages] their book has. */
 internal class TalkReader(val me: String, val runs: Boolean, val covers: Boolean, val news: LastHere, val pages: Int?) {
     fun words(comment: Comment) = if (comment.authorId == me) comment.body else WordFilter.shown(comment.body, covers)
@@ -90,16 +86,16 @@ internal fun TalkCard(item: TalkItem, reader: TalkReader, moves: TalkMoves) = Gl
         if (passage != null) {
             PassageHeading(passage, reader)
             val said = item.threads.flatMap { listOf(it.comment) + it.replies }.filter { !it.deleted }.sortedBy { Days.instant(it.at) }
-            for (comment in said) CommentRow(comment, reader, moves, Begun(comment.id, comment.anchor, passage.id), onPassage = true)
-            Emojis(passage, moves) { SmallPill(if (said.isEmpty()) "Comment" else "Reply", { moves.write(Begun(said.firstOrNull()?.id, passage.anchor, passage.id)) }) }
+            for (comment in said) CommentRow(comment, reader, moves, Begun(comment, comment.anchor, passage), onPassage = true)
+            Emojis(passage, moves) { SmallPill(if (said.isEmpty()) "Comment" else "Reply", { moves.write(Begun(said.firstOrNull(), passage.anchor, passage)) }) }
         } else for (thread in item.threads) {
             val first = thread.comment
             if (first.deleted) Text("Comment deleted.", color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontStyle = FontStyle.Italic))
-            else CommentRow(first, reader, moves, Begun(first.id, first.anchor), orphan = thread.orphan)
+            else CommentRow(first, reader, moves, Begun(first, first.anchor), orphan = thread.orphan)
             if (thread.replies.isNotEmpty()) {
                 val line = Theme.colors.line
                 Column(Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset(1.dp.toPx(), 0f), Offset(1.dp.toPx(), size.height), 2.dp.toPx()) }.padding(start = if (Theme.largeText) 10.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    for (reply in thread.replies) CommentRow(reply, reader, moves, Begun(reply.id, maxOf(first.anchor, reply.anchor)))
+                    for (reply in thread.replies) CommentRow(reply, reader, moves, Begun(reply, maxOf(first.anchor, reply.anchor)))
                 }
             }
         }
