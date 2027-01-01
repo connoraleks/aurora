@@ -40,7 +40,7 @@ describe("the Android app's own What's new", () => {
   it("has a way to every place a button leads to, but for those it doesn't have yet", () => {
     const missing = WHATS_NEW_TARGETS.filter((to) => !code("WhatsNewPage").includes(`"${to}" ->`));
     // Take one off this list with the part of the app that brings it.
-    expect(missing).toEqual(["messages", "league"]);
+    expect(missing).toEqual(["messages"]);
   });
   it("draws every icon", () => {
     // What it doesn't know is drawn as a star.
