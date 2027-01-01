@@ -91,10 +91,14 @@ internal fun InTheClub(model: ClubModel, shelf: ShelfModel, me: String, page: @C
     val mine = remember(books, book) { books?.find { it.bookId == book?.id } }
     val places = remember(known.places, books, mine) { if (books == null) known.places else known.places?.withYours(me, mine) }
     val light = clubLight(known.club)
-    InItsColor(known.club) {
-        val own = remember(books) { Theirs { id -> books?.find { it.bookId == id } } }
-        CompositionLocalProvider(LocalTheirs provides own) { page(AtClub(known, books, mine, places, light)) }
-    }
+    InItsColor(known.club) { WithYourCopies(books) { page(AtClub(known, books, mine, places, light)) } }
+}
+
+/** What holding a book on this [page] does is what it does to your own copy of it. */
+@Composable
+internal fun WithYourCopies(books: List<ShelfRow>?, page: @Composable () -> Unit) {
+    val own = remember(books) { Theirs { id -> books?.find { it.bookId == id } } }
+    CompositionLocalProvider(LocalTheirs provides own, content = page)
 }
 
 /**

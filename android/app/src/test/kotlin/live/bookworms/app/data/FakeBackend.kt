@@ -2019,12 +2019,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun broughtLists(clubId: String): List<BroughtList> {
         ask("broughtLists $clubId")
-        return brought[clubId].orEmpty()
+        return brought[clubId].orEmpty().also { after("broughtLists $clubId") }
     }
 
     override suspend fun wishesInCommon(clubId: String): List<Wish> {
         ask("wishesInCommon $clubId")
-        return wishes[clubId].orEmpty()
+        return wishes[clubId].orEmpty().also { after("wishesInCommon $clubId") }
     }
 
     override suspend fun othersWishes(clubId: String): OthersWishes {
@@ -2039,7 +2039,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun bringList(clubId: String, collectionId: String?) = changing("bringList $clubId $collectionId") { brings(clubId, BroughtList(ME, collectionId)) }
     override suspend fun stopBringing(clubId: String) = changing("stopBringing $clubId") { brings(clubId, null) }
-    override suspend fun putOnClubWishlist(clubId: String, bookId: String) = ask("putOnClubWishlist $clubId $bookId")
+    override suspend fun putOnClubWishlist(clubId: String, bookId: String) = changing("putOnClubWishlist $clubId $bookId") {}
 
     override suspend fun newComments(clubId: String): Map<String, Int> {
         ask("newComments $clubId")

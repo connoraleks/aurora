@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import live.bookworms.app.data.Club
@@ -59,9 +60,12 @@ internal fun SharedBooksCard(club: Club, room: ClubRoom, me: String, doors: Club
 /** They overlap a little, and more under a cover too narrow for that. */
 @Composable
 private fun Faces(readers: List<ClubMember>) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val gap = if (readers.size < 2) 0.dp else min((-4).dp, (maxWidth - FaceSize * readers.size) / (readers.size - 1))
-    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-        // An initial's tint is see-through: without this the next face shows in it.
-        for (one in readers) Avatar(one.person?.avatarUrl, one.name, Modifier.size(FaceSize).background(Theme.card.surfaceRaised, CircleShape))
-    }
+    Faces(readers, if (readers.size < 2) 0.dp else min((-4).dp, (maxWidth - FaceSize * readers.size) / (readers.size - 1)))
+}
+
+/** The same in a line with something else, that [gap] apart. */
+@Composable
+internal fun Faces(people: List<ClubMember>, gap: Dp) = Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+    // An initial's tint is see-through: without this the next face shows in it.
+    for (one in people) Avatar(one.person?.avatarUrl, one.name, Modifier.size(FaceSize).background(Theme.card.surfaceRaised, CircleShape))
 }

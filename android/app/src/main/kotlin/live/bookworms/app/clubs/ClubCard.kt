@@ -60,7 +60,7 @@ class ClubDoors(
     val all: () -> Unit, val start: () -> Unit, val join: () -> Unit, val invite: (String) -> Unit, val settings: (String) -> Unit, val reports: (String) -> Unit,
     val books: (String) -> Unit, val choose: (clubId: String, now: Boolean) -> Unit, val talk: (clubId: String, clubBookId: String) -> Unit,
     val meetings: (String) -> Unit, val meeting: (clubId: String, meetingId: String) -> Unit,
-    val polls: (String) -> Unit, val read: suspend (SpaceBook) -> Outcome,
+    val wishlists: (String) -> Unit, val polls: (String) -> Unit, val read: suspend (SpaceBook) -> Outcome,
 )
 
 /** Your copy of the club's book, and how far you are in it: your library says it once [books] is in, so a log moves the card at once. */
