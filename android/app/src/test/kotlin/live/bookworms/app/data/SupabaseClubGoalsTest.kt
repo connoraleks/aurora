@@ -89,9 +89,9 @@ class SupabaseClubGoalsTest {
 
     @Test fun `reads its quests, and leaves out a kind it doesn't know`() = runBlocking {
         val backend = signedIn()
-        fun quest(id: String, kind: String, month: String?, title: String?, done: String?) = """{"id":"$id","kind":"$kind","month":${month?.let { "\"$it\"" }},"club_book_id":null,"book_title":${title?.let { "\"$it\"" }},"target":900,"progress":1,"participants":4,"starts_at":"2026-12-01T00:00:00+00:00","ends_at":"2027-01-01T00:00:00+00:00","completed_at":${done?.let { "\"$it\"" }},"my_pages":null,"helped":false}"""
+        fun quest(id: String, kind: String, month: String?, title: String?, done: String?) = """{"id":"$id","kind":"$kind","month":${month?.let { "\"$it\"" }},"club_book_id":null,"book_title":${title?.let { "\"$it\"" }},"target":900,"progress":1,"participants":4,"starts_at":"2026-12-01T00:00:00+00:00","ends_at":"2027-01-01T00:00:00+00:00","completed_at":${done?.let { "\"$it\"" }},"my_pages":${if (kind == "pages") 27 else null},"helped":false}"""
         service.answer("POST /rest/v1/rpc/club_quests", "[${quest("q1", "pages", "2026-12-01", null, null)},${quest("q2", "minutes", null, null, null)},${quest("q3", "halfway", null, "Emma", "2026-11-20T10:00:00+00:00")}]")
-        assertEquals(listOf(Quest("q1", true, "2026-12-01", null, 900, false), Quest("q3", false, null, "Emma", 900, true)), backend.clubQuests("c1"))
+        assertEquals(listOf(Quest("q1", true, "2026-12-01", null, 900, false, progress = 1, readers = 4, mine = 27), Quest("q3", false, null, "Emma", 900, true, progress = 1, readers = 4)), backend.clubQuests("c1"))
         assertEquals(json("""{"p_club":"c1"}"""), json(service.asked("POST /rest/v1/rpc/club_quests").single().body))
     }
 }
