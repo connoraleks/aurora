@@ -40,7 +40,7 @@ data class KnownGoal(val row: GoalRow? = null, val next: GoalRow? = null, val le
  * now. Who you blocked and who isn't in it anymore isn't among those who add to it. None of it is kept on the phone.
  */
 class ClubGoalModel(
-    private val backend: Backend, private val club: ClubModel, friends: FriendStore, private val clubId: String, private val year: Int?, private val notes: Notes, private val now: () -> Instant = Instant::now,
+    private val backend: Backend, private val club: ClubModel, friends: FriendStore, val clubId: String, private val year: Int?, val notes: Notes, val now: () -> Instant = Instant::now,
 ) : ViewModel() {
     /** What the database said, asked for [at] that time (Ticks). */
     private data class Said(val row: GoalRow? = null, val next: GoalRow? = null, val at: Long = 0, val old: Old? = null)
