@@ -111,6 +111,7 @@ private fun Rows(entries: List<FeedEntry>, moves: ReviewMoves, lit: String?) = C
             is FeedEntry.Trophy -> Earned(entry.earned, moves)
             is FeedEntry.Quotes -> Entry({ Cover(entry.book, moves) }, entry.at) { Headline(entry.person.displayName, entry.person, entry.book, sentence("${Activity.quoteVerb(entry.count)} ", entry.book.title), moves.doors) }
             is FeedEntry.Cheered -> CheeredYou(entry.group, moves)
+            is FeedEntry.Shelf -> {}
         }
     } }
     if (entries.size > FEED_SHOWN) {
