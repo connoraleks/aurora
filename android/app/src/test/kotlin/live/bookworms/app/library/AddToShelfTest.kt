@@ -278,9 +278,9 @@ class AddToShelfTest {
 
     @Test fun `its page names its shelves, and opens to change them`() {
         open("book-Emma")
-        page.onNode(shelves and hasText("Cozy, Loaned")).performScrollTo().performClick()
+        page.onNode(shelves and hasText("Cozy, Loaned")).performSemanticsAction(SemanticsActions.OnClick)
         page.onNode(hasText("Cozy") and hasStateDescription("On")).assertExists()
-        page.onNode(hasText("Cozy") and hasStateDescription("On")).performSemanticsAction(SemanticsActions.OnClick) // The tabs float over it.
+        page.onNode(hasText("Cozy") and hasStateDescription("On")).performSemanticsAction(SemanticsActions.OnClick) // The tabs float over both.
         on("Cozy")
         there(shelves and hasText("Loaned"))
         page.onNode(hasText("Cozy") and hasStateDescription("Off")).performSemanticsAction(SemanticsActions.OnClick)
@@ -295,7 +295,7 @@ class AddToShelfTest {
     @Test fun `on none it says what shelves are for`() {
         service.mine = emptyList()
         open("book-Circe")
-        page.onNode(shelves and hasText("Add to a shelf")).performScrollTo().performClick()
+        page.onNode(shelves and hasText("Add to a shelf")).performSemanticsAction(SemanticsActions.OnClick)
         page.onNodeWithText("Group books your way, like Favorites or Cozy fantasy. Friends see them on your profile.").assertExists()
     }
 }
