@@ -15,8 +15,12 @@ abstract class OnVote : OnTide() {
     private val finder by lazy { SearchModel(service, copies, ME) }
     private val adding by lazy { Adding(service, yourBooks, BookActions(service, yourBooks, notes)) }
 
+    /** What else is different about the open round. */
+    protected var more: (RoundDetail) -> RoundDetail = { it }
+
     protected fun open(status: VoteStatus, ballot: List<String> = emptyList()) {
         service.withVote(status, ballot)
+        change { more(it) }
         open()
     }
 

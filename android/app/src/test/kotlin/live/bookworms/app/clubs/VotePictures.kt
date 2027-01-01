@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
@@ -13,6 +14,7 @@ import live.bookworms.app.data.BroughtList
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.Nomination
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
@@ -44,6 +46,23 @@ class VotePictures {
     private fun ComposeUiTest.until(name: String) = waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(name)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun `while it nominates`() = vote("vote-nominating", "February pick")
+
+    private fun votes(name: String, until: String, vararg sent: String, then: ComposeUiTest.() -> Unit = {}) {
+        service.withVote(VoteStatus.Voting, sent.toList())
+        service.votes = service.votes.mapValues { (_, all) -> all.map { if (it.round.id == "r-feb") it.copy(nominations = it.nominations + Nomination("n-dune", DUNE, club = true)) else it } }
+        vote(name, until, then)
+    }
+
+    @Test fun `ranking them`() = votes("vote-ballot", "Cast my vote") {
+        for ((title, place) in listOf("Circe" to 1, "Hild" to 2)) {
+            // An order is kept on the phone, so the next size finds it there.
+            val put = hasContentDescription("Put $title in place $place")
+            if (onAllNodes(put).fetchSemanticsNodes().isNotEmpty()) onNode(put).performSemanticsAction(SemanticsActions.OnClick)
+            until("Left out for now")
+        }
+    }
+
+    @Test fun `once it's sent`() = votes("vote-sent", "Your vote is in", "n-circe", "n-hild", "n-dune", "n-matrix")
 
     @Test fun `with none open`() {
         service.votes = emptyMap()

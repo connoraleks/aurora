@@ -1,5 +1,6 @@
 package live.bookworms.app.clubs
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -52,6 +54,7 @@ import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
 import live.bookworms.app.design.RowDivider
+import live.bookworms.app.design.Say
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
@@ -92,6 +95,7 @@ private fun Nomination.isOf(me: String) = byId == me && !club
 @Composable
 internal fun VotePage(model: VoteModel, club: ClubModel, reads: ClubReads, shelf: ShelfModel, me: String, doors: ClubDoors, pickers: Pickers, now: () -> Instant = Instant::now, back: () -> Unit) {
     val vote by model.page.collectAsStateWithLifecycle()
+    val scroll = rememberScrollState()
     val saving = rememberSaving("vote")
     var asks by rememberSaveable { mutableStateOf<RoundAsks?>(null) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -105,14 +109,14 @@ internal fun VotePage(model: VoteModel, club: ClubModel, reads: ClubReads, shelf
     val startWith = (ticked ?: vote.wishes.filter { it.wantedBy.size > 1 }.mapTo(LinkedHashSet()) { it.book.id }).let { on -> vote.wishes.map { it.book.id }.filter { it in on } }
     InTheClub(club, shelf, me, { model.load() }) { at ->
         val its = at.known.club
-        SubPage(back, "Pick the next book", width = 720.dp, glow = at.light, again = { model.load() }) {
+        SubPage(back, "Pick the next book", width = 720.dp, scroll = scroll, glow = at.light, again = { model.load() }) {
             if (its == null) return@SubPage NoClub(at.known, club::again)
             Hint("Nominate, rank, and let the count decide.")
             if (!vote.known) return@SubPage if (vote.old != null) NotLoaded(vote.old, "the vote") { model.load() } else WhenSlow { Waiting("Loading the vote") }
             vote.old?.let { OutOfDate(it, what = "vote", whose = "this") }
             if (open == null) NoRound(vote, its, me, startWith, doors, { starting = true }) { id -> ticked = startWith.toSet().let { if (id in it) it - id else it + id } }
             else key(open.round.id) {
-                OpenRound(open, vote, its, me, doors, RoundMoves(saving.busy, { asks = it }, { nominating = open.round.id }, { one -> saving.run { model.withdraw(one.id) } }) { removing = it.id })
+                OpenRound(open, vote, its, me, doors, model, scroll, { saving.run { model.cast(vote.order) } }, RoundMoves(saving.busy, { asks = it }, { nominating = open.round.id }, { one -> saving.run { model.withdraw(one.id) } }) { removing = it.id })
                 if (open.round.status == VoteStatus.Nominating) FromWishlists(open, vote, its, me, doors, saving.busy) { wish -> saving.run { model.nominate(open.round.id, wish) } }
             }
         }
@@ -138,19 +142,35 @@ private fun AskOfRound(asks: RoundAsks, open: RoundDetail, vote: KnownVote, me: 
 
 /** The step it's at, or one before it to look back at. Once it moves on, the next one shows. */
 @Composable
-private fun OpenRound(open: RoundDetail, vote: KnownVote, club: Club, me: String, doors: ClubDoors, moves: RoundMoves) {
+private fun OpenRound(open: RoundDetail, vote: KnownVote, club: Club, me: String, doors: ClubDoors, model: VoteModel, scroll: ScrollState, cast: () -> Unit, moves: RoundMoves) {
     val round = open.round
     var looking by rememberSaveable(round.status) { mutableStateOf<Int?>(null) }
     val steps = @Composable { VoteSteps(round.status, looking) { looking = it } }
-    if (looking != null) return NominatedBefore(open, doors, steps)
+    /** The vote that was sent is open again, until another one is. */
+    var changing by rememberSaveable(round.status, open.ballot) { mutableStateOf(false) }
+    val sent = BookVote.ballotOrder(null, open.ballot, open.nominations.map { it.id })
+    val isIn = sent.isNotEmpty() && !changing && !vote.unsent
+    var said by remember { mutableStateOf<String?>(null) }
+    Turned(isIn, scroll) { if (isIn) said = BookVote.VOTE_IN }
     val nominates = round.status == VoteStatus.Nominating
     val voters = vote.here.map { it.voter() }
-    VoteCard(round.title, if (nominates) BookVote.nominatingHelp(round.each, voters, me) else BookVote.votingHelp(vote.order.size, open.nominations.size - vote.order.size, open.ballot.isNotEmpty()), steps) {
-        if (nominates) Nominations(open, vote, club.role.isAdmin, me, doors, moves)
-        if (club.role.isAdmin) {
-            RowDivider()
-            val everyone = if (nominates) BookVote.nominators(voters, open.puts()).second.isEmpty() else open.votesIn >= vote.everyone
-            RoundSteps(nominates, everyone, moves)
+    // In one box, so what only TalkBack hears takes no place of its own.
+    Box {
+        Say(said)
+        if (looking != null) NominatedBefore(open, doors, steps) else VoteCard(round.title, if (nominates) BookVote.nominatingHelp(round.each, voters, me) else if (isIn) null else BookVote.votingHelp(vote.order.size, open.nominations.size - vote.order.size, sent.isNotEmpty()), steps) {
+            when {
+                nominates -> Nominations(open, vote, club.role.isAdmin, me, doors, moves)
+                isIn -> BallotSent(open, sent, vote.everyone, club.role.isAdmin, moves.busy, doors.book) { changing = true }
+                else -> Ballot(open, vote, sent.isNotEmpty(), scroll, moves.busy, doors.book, model::arrange, { said = it }, cast) {
+                    model.dropOrder()
+                    changing = false
+                }
+            }
+            if (club.role.isAdmin) {
+                RowDivider()
+                val everyone = if (nominates) BookVote.nominators(voters, open.puts()).second.isEmpty() else open.votesIn >= vote.everyone
+                RoundSteps(nominates, everyone, moves)
+            }
         }
     }
 }
