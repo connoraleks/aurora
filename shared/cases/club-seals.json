@@ -1,0 +1,7 @@
+{"from": "src/domain/competition.ts", "cases": [
+  {"in":{"kind":"pages","month":"2026-12-01","target":900,"book_title":null},"out":{"title":"Read 900 pages together in December","seal":"December 2026: 900 pages together","next":"Next: read 900 pages together in December"}},
+  {"in":{"kind":"pages","month":"2027-01-01","target":12500,"book_title":null},"out":{"title":"Read 12,500 pages together in January","seal":"January 2027: 12,500 pages together","next":"Next: read 12,500 pages together in January"}},
+  {"in":{"kind":"pages","month":null,"target":100,"book_title":null},"out":{"title":"Read 100 pages together","seal":"100 pages together","next":"Next: read 100 pages together"}},
+  {"in":{"kind":"halfway","month":null,"target":50,"book_title":"The Salt Road"},"out":{"title":"Everyone past halfway in The Salt Road by the meeting","seal":"Halfway together: The Salt Road","next":"Next: everyone past halfway in The Salt Road by the meeting"}},
+  {"in":{"kind":"halfway","month":null,"target":50,"book_title":null},"out":{"title":"Everyone past halfway in the club read by the meeting","seal":"Halfway together: a club read","next":"Next: everyone past halfway in the club read by the meeting"}}
+]}
