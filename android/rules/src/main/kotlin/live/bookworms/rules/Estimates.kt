@@ -1,5 +1,6 @@
 package live.bookworms.rules
 
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
 /** When a book will be finished at the reader's pace, as the website works it out (GET /api/v1/stats). */
@@ -30,4 +31,12 @@ object Estimates {
         val finish = finishText(estimate, today) ?: if (estimate.percentPerDay == null) "log a couple of times to see when you'll finish" else null
         return listOfNotNull(estimate.remaining, finish).joinToString(" · ")
     }
+
+    /** Where you'll be on a [day], from [percent] now. Null while there's no pace. */
+    fun percentBy(estimate: FinishEstimate, percent: Double, today: String, day: String): Int? =
+        estimate.percentPerDay?.let { (percent + it * Days.daysBetween(today, day).coerceAtLeast(0)).roundToInt().coerceAtMost(100) }
+
+    /** "you'll be about 63% in", for the day a club meets. */
+    fun byThen(estimate: FinishEstimate, percent: Double, today: String, day: String): String? =
+        percentBy(estimate, percent, today, day)?.let { if (it >= 100) "you'll have finished by then" else "you'll be about $it% in" }
 }

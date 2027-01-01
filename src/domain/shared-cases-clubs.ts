@@ -11,6 +11,7 @@ import { formatInviteCode, isWellFormedInviteCode, normalizeInviteCode } from ".
 import { formatMeetingTime } from "./meetings";
 import { passedYou, raceLeft, raceSpots, rankBoard, type RaceRow } from "./race";
 import { ask, type SharedCases } from "./shared-cases-ask";
+import { projectedPercent } from "./stats";
 
 // Clubs: how one looks, what its cards and its page say, and who is where in its book
 // (shared-cases.ts says what these are for).
@@ -377,5 +378,17 @@ export const CLUBS_CASES: Record<string, SharedCases> = {
     ["2027-01-05T00:30:00Z", "2027-07-04T16:05:00+00:00", "2027-03-14T07:00:00.5Z", "infinity"].flatMap((at) => ZONES.map((asked) => ({ at, ...asked }))),
     // Which kind of space stands before "PM" is the phone's to pick.
     ({ at, zone, named }) => formatMeetingTime(at, zone, { withZone: named }).replace(/\s/g, " "),
+  ),
+
+  "meeting-by-then": ask(
+    "src/domain/stats.ts",
+    [
+      ...[0, 42, 42.5, 99.6, 100].flatMap((percent) => ["2027-01-04", "2027-01-05", "2027-01-11", "2027-03-15"].map((day) => ({ perDay: 1.5 as number | null, percent, day }))),
+      // It was yesterday, and nobody knows how fast you read.
+      { perDay: 1.5, percent: 42, day: "2027-01-03" },
+      { perDay: null, percent: 42, day: "2027-01-11" },
+      { perDay: 0.07, percent: 42.4, day: "2027-01-06" },
+    ],
+    ({ perDay, percent, day }) => projectedPercent({ remaining: "", percentPerDay: perDay, daysLeft: null, finishDate: null }, percent, "2027-01-04", day),
   ),
 };
