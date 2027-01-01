@@ -59,8 +59,11 @@ fun rememberDraft(): Draft {
 
 /** The way [back], which asks first when a [draft] would be lost that can still be [sent]. */
 @Composable
-internal fun leaving(draft: Draft, back: () -> Unit, sent: Boolean = true): () -> Unit {
-    val waits = draft.waits && sent
+internal fun leaving(draft: Draft, back: () -> Unit, sent: Boolean = true): () -> Unit = leaving(draft.waits && sent, back)
+
+/** The way [back], which asks first while words that were written [waits] to be sent. */
+@Composable
+internal fun leaving(waits: Boolean, back: () -> Unit): () -> Unit {
     var asks by rememberSaveable { mutableStateOf(false) }
     BackHandler(waits) { asks = true }
     if (asks) Question("Discard what you wrote?", "Discard", back, keep = "Keep writing") { asks = false }

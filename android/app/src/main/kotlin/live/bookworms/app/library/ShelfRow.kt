@@ -101,7 +101,7 @@ internal class ShelfRoom(val wide: Dp, private val palettes: Map<String, SpinePa
     fun wordsTall(shelf: SectionView): Dp = if (shelf.books.any { it.loan != null }) loanTall else wordsTall(two = shelf.on.any { it is Placed.One && it.standing.year != null })
 
     /** [LoanWords] on the page under a thin board. */
-    private val loanTall: Dp get() = if (face == null || face.edge == ShelfEdge.Labels) 0.dp else max(line * if (density.fontScale >= 1.5f) 3 else 1, 16.dp)
+    val loanTall: Dp get() = if (face == null || face.edge == ShelfEdge.Labels) 0.dp else max(line * if (density.fontScale >= 1.5f) 3 else 1, 16.dp)
 
     /** A line of small print as it's drawn: with large text Android grows a line with its letters, not by its own size. */
     private val line: Dp get() = with(density) { Theme.footnote.run { fontSize.toDp() * (lineHeight.value / fontSize.value) } }

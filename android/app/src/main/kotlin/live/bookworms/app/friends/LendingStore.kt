@@ -36,6 +36,7 @@ import live.bookworms.rules.FriendNotes
 import live.bookworms.rules.Lending
 import live.bookworms.rules.Loan
 import live.bookworms.rules.LoanKind
+import live.bookworms.rules.LoanLine
 import live.bookworms.rules.LoanRequest
 import live.bookworms.rules.MyCopy
 import live.bookworms.rules.Waiter
@@ -47,7 +48,14 @@ data class KnownLoans(val lending: List<MyCopy>? = null, val borrowing: List<Bor
 }
 
 /** What friends would lend you: everything, or the copies of one book. */
-data class KnownShelf(val copies: List<FriendCopy>? = null, val old: Old? = null)
+data class KnownShelf(val copies: List<FriendCopy>? = null, val old: Old? = null) {
+    /** Null while it's asked what's on it. When that can't be asked, it still leads to the page. */
+    val line: LoanLine? get() = when {
+        copies != null -> Lending.row(copies)
+        old == null -> null
+        else -> Lending.row(emptyList()).copy(detail = if (old == Old.Offline) "Connect to see the shelf" else "Couldn't load the shelf")
+    }
+}
 
 /** Free books you can send a friend. */
 data class KnownFree(val books: List<FreeToSend>? = null, val old: Old? = null)
@@ -132,7 +140,7 @@ class LendingStore(private val backend: LendingBackend, friends: FriendStore, va
 
     private suspend fun loadShelf(bookId: String?, force: Boolean) = turned(bookId, force) { askShelf(bookId) }
 
-    suspend fun loadFree() = turned(FREE, force = false) {
+    suspend fun loadFree(force: Boolean = false) = turned(FREE, force) {
         try {
             gratis.value = KnownFree(backend.freeToShare())
             true

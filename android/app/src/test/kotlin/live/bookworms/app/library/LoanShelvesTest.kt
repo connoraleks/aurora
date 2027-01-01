@@ -42,6 +42,8 @@ import live.bookworms.app.friends.NOON
 import live.bookworms.app.friends.withLending
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.BookKey
+import live.bookworms.app.shell.BorrowKey
+import live.bookworms.app.shell.LendingKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
@@ -240,6 +242,25 @@ class LoanShelvesTest {
         assertEquals(listOf(2), open.sections.map { it.books.size })
         assertFalse(open.sections.any(open::arranges))
         assertTrue(open.withKeepsakes(ShelfLook(keepsakes = listOf(Keepsake.Plant))).sections.all { it.gaps.isEmpty() })
+    }
+
+    @Test fun `friends' lending shelf leads to yours, and a friend's book that's with you to its page`() {
+        start()
+        page.runOnIdle {
+            places.select(Tab.Social)
+            places.open(LendingKey)
+        }
+        press(hasText("2 books of yours on your own lending shelf"))
+        there(shelf("Lending, 2 books"))
+        assertEquals(Tab.Library, places.tab)
+        page.runOnIdle { places.select(Tab.Social) }
+        press(hasContentDescription("The Clockwork Pear, Leo's copy", substring = true))
+        page.waitUntil(5_000) { places.stack(Tab.Social).last() == BookKey("book-pear") }
+        back()
+        press(hasContentDescription("The Glass Orchard, Ana's copy", substring = true))
+        page.waitUntil(5_000) { places.stack(Tab.Social).last() == BorrowKey("ana-orchard") }
+        press(hasText("Ask to borrow"))
+        page.waitUntil(5_000) { service.asked.any { it.startsWith("askToBorrow ana-orchard") } }
     }
 
     @Test fun `a door to it clears what's in the way, and it waits until it's known what's on it`() {

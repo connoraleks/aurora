@@ -45,6 +45,7 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.friends.EMMA
 import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.LendingDoors
 import live.bookworms.app.friends.NOON
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.SALT
@@ -118,7 +119,7 @@ class SearchScreenTest {
         put {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp()), LocalCounts provides counted) {
-                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add) { opened += "club $it" }, friends, PeopleDoors({ opened += "person $it" }, opened::add, opened::add, { _, _ -> }, {}, { _, _ -> }, {}), clubs, "sam", toTop.intValue, ready.value) { ready.value = null }
+                    SearchScreen(model, shelf, adding, notes, SearchDoors(opened::add, opened::add, opened::add, opened::add, opened::add, opened::add) { opened += "club $it" }, friends, PeopleDoors({ opened += "person $it" }, opened::add, opened::add, { _, _ -> }, {}, { _, _ -> }, {}, LendingDoors({}, {}, {}, {})), clubs, "sam", toTop.intValue, ready.value) { ready.value = null }
                 }
             }
         }

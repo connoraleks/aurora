@@ -16,7 +16,10 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.shell.Account
+import live.bookworms.app.shell.BorrowKey
+import live.bookworms.app.shell.LendingKey
 import live.bookworms.app.shell.MainScreen
+import live.bookworms.app.shell.OpenedPage
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.rules.ShelfEdge
@@ -36,6 +39,12 @@ class LendingPictures {
         picture(name, until = hasText(until) or hasStateDescription("$until, 4 books"), then = then) {
             MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply(places), { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
         }
+
+    private fun page(name: String, until: String, key: OpenedPage) = draw(name, until, { select(Tab.Social); open(key) })
+
+    @Test fun `what friends would lend`() = page("friends-lending", "Ask to borrow", LendingKey)
+    @Test fun `one to ask for`() = page("borrow-ask", "Ask to borrow", BorrowKey("ana-orchard"))
+    @Test fun `one you wait for`() = page("borrow-wait", "Waitlist", BorrowKey("ana-salt"))
 
     private fun ComposeUiTest.there(what: SemanticsMatcher) = waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
 

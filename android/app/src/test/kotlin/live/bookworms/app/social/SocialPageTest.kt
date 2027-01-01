@@ -32,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import live.bookworms.app.clubs.withClubs
+import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FriendLog
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.friends.COPPER
@@ -40,6 +41,7 @@ import live.bookworms.app.friends.OnPeople
 import live.bookworms.app.friends.before
 import live.bookworms.app.friends.withActivity
 import live.bookworms.app.friends.withLeague
+import live.bookworms.app.friends.withLending
 import live.bookworms.app.library.BookActions
 import live.bookworms.rules.CheeredLog
 import live.bookworms.rules.FriendBook
@@ -53,12 +55,13 @@ import org.robolectric.annotation.Config
 class SocialPageTest : OnPeople() {
     private var part by mutableStateOf(SocialPart.Friends)
     private var cheers by mutableStateOf(false)
+    private val broken = BackendError(500, "XX000", "no")
 
     init {
         service.withClubs()
     }
 
-    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, league, { opened += "league" }, between, buddies, adding, now = { time }, cheers = cheers, cheered = { cheers = false }) }
+    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, league, { opened += "league" }, between, buddies, loans, adding, now = { time }, cheers = cheers, cheered = { cheers = false }) }
     private fun league(title: String) = page.onNode(hasClickAction() and hasText(title))
     private fun SemanticsNodeInteraction.place() = getUnclippedBoundsInRoot()
     private fun later(work: suspend () -> Unit) = page.runOnIdle { page.activity.lifecycleScope.launch { work() } }
@@ -158,6 +161,47 @@ class SocialPageTest : OnPeople() {
         service.before = {}
         page.onNode(hasScrollToNodeAction() and hasAnyAncestor(hasScrollToNodeAction()).not()).performTouchInput { swipeDown() }
         appears("League · 2nd of 3 this week")
+    }
+
+    private val lends = "Friends' lending shelf"
+
+    @Test fun `over the league stands what friends would lend you, and leads there`() {
+        service.withLending().withLeague()
+        show()
+        appears("1 you can borrow now")
+        val row = league(lends).assert(hasText("1 you can borrow now"))
+        to("League · 2nd of 3 this week")
+        assertTrue(row.place().bottom <= league("League · 2nd of 3 this week").place().top)
+        page.everyTargetIsBigEnough()
+        row.performSemanticsAction(SemanticsActions.OnClick)
+        until { opened == listOf("friends' lending") }
+        service.friendsLend = emptyList()
+        later { loans.loadShelf(force = true) }
+        appears("Borrow paper books and comics")
+    }
+
+    @Test fun `that row isn't there while it's asked, leads there also when it can't be, and a pull asks again`() {
+        service.withLending()
+        val answer = CompletableDeferred<Unit>()
+        service.before = {
+            if (it == "friendsLending null") {
+                answer.await()
+                throw lost
+            }
+        }
+        show()
+        appears("Activity")
+        assertFalse(has(says(lends)))
+        answer.complete(Unit)
+        appears("Connect to see the shelf")
+        league(lends).performSemanticsAction(SemanticsActions.OnClick)
+        until { opened == listOf("friends' lending") }
+        service.before = { if (it == "friendsLending null") throw broken }
+        later { loans.loadShelf(force = true) }
+        appears("Couldn't load the shelf")
+        service.before = {}
+        page.onNode(hasScrollToNodeAction() and hasAnyAncestor(hasScrollToNodeAction()).not()).performTouchInput { swipeDown() }
+        appears("1 you can borrow now")
     }
 
     @Test @Config(qualifiers = "w700dp-h900dp-xhdpi")

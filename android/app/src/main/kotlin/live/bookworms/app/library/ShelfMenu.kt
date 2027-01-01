@@ -70,7 +70,7 @@ internal fun LibraryView.shelfChoices(all: String, show: (shelfId: String?) -> U
 
 /** Which shelf is open and how many [books] it holds, over a menu of [choices]. Without any it only says so. */
 @Composable
-internal fun ShelfPill(name: String, books: Int, choices: List<Choice>, modifier: Modifier = Modifier, enabled: Boolean = true) = OnCard {
+internal fun ShelfPill(name: String, books: Int, choices: List<Choice>, modifier: Modifier = Modifier, enabled: Boolean = true, /** What's picked there. */ what: String = "Shelf") = OnCard {
     var open by remember { mutableStateOf(false) }
     val count = Words.counted(books, "book")
     val shape = RoundedCornerShape(24.dp)
@@ -78,7 +78,7 @@ internal fun ShelfPill(name: String, books: Int, choices: List<Choice>, modifier
         Row(
             Modifier.floating(shape).clip(shape).then(if (choices.isEmpty()) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button) { open = true })
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "Shelf"
+                    contentDescription = what
                     stateDescription = "$name, $count"
                 }
                 .alpha(if (enabled) 1f else 0.6f).heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),

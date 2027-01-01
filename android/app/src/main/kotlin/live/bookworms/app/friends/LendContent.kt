@@ -196,6 +196,6 @@ private fun Waitlist(copy: MyCopy, today: String, enabled: Boolean, answer: (Loa
     }
 }
 
-private fun String.fits(many: Int) = Words.length(this) <= many
+internal fun String.fits(many: Int) = Words.length(this) <= many
 
 private const val REMIND = "Remind them after"

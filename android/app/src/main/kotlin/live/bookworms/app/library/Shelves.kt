@@ -225,7 +225,7 @@ private fun Stars(standing: Standing, modifier: Modifier = Modifier) = Row(modif
 
 /** Who has a lent book, or whose it is, where that isn't on a shelf's edge. */
 @Composable
-internal fun LoanWords(words: String) = Text(words, color = Theme.colors.inkMuted, maxLines = if (Theme.largeText) 3 else 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
+internal fun LoanWords(words: String, modifier: Modifier = Modifier) = Text(words, modifier, color = Theme.colors.inkMuted, maxLines = if (Theme.largeText) 3 else 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
 
 /** The books of a shelf's list stand on one card. */
 @Composable
