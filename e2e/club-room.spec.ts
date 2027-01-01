@@ -35,7 +35,7 @@ test("a club's page opens on this week's book, a shelf of what the club read tog
   await tab(robin, "Members");
   await expect(robin.getByRole("listitem").filter({ hasText: "Robin Tester" }).getByText("Founder")).toBeVisible();
   // Arrow keys move between the tabs too.
-  await robin.keyboard.press("ArrowLeft");
+  await robin.getByRole("tab", { name: "Members" }).press("ArrowLeft");
   await expect(robin.getByRole("tab", { name: "Shelf" })).toBeFocused();
   // The shelf is for what the club read together: not what two members happen to have read, nor the book on top of the page.
   await expect(room.getByRole("link", { name: "The Salt Road" })).toHaveCount(0);

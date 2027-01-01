@@ -1,8 +1,8 @@
 import SwiftUI
 
-// The top of a club's page (its name and the book it's reading) and its room, a card further down
-// (Domain/ClubRoom.swift has what they show). The website draws the same cards
-// (src/components/club-room.tsx, .room-shelf in globals.css).
+// The top of a club's page (its covers, name and tabs), the book it's reading, and its shelf
+// (Domain/ClubRoom.swift and ClubTabs.swift have what they show). The website draws the same
+// (src/components/club-room.tsx and club-tabs.tsx, .room-shelf in globals.css).
 
 /// The club's page in its own color, or for a club without one your app's look. Either way the
 /// book it's reading glows at the top and the ones it finished along the bottom, as a profile
@@ -34,43 +34,21 @@ extension View {
     func clubPage(_ theme: PageTheme?, books: [SpaceBook]) -> some View { modifier(ClubPage(theme: theme, books: books)) }
 }
 
-/// How large everything on the room's shelves is, from the width of the card: all of it fits on
-/// one board on the narrowest phone, and stops growing at a size that suits a hand.
+/// How large everything on a board of the club's shelf is, from its width: three books and both
+/// keepsakes fit on the narrowest phone, six on a wide screen, and they stop growing at a size that
+/// suits a hand.
 struct RoomSizes: Equatable {
     let width: CGFloat
+    /// Six books on the board, not three.
+    var six = false
 
-    private func size(_ most: CGFloat, _ share: CGFloat) -> CGFloat { min(most, (width * share).rounded(.down)) }
-
-    /// The book the club finished last.
-    var lit: CGFloat { size(112, 0.275) }
-    var side: CGFloat { size(72, 0.175) }
-    /// Where a book would stand.
-    var empty: CGFloat { size(88, 0.215) }
-    var keepsake: CGFloat { size(52, 0.129) }
-    var seal: CGFloat { size(54, 0.139) }
-    var frame: CGFloat { size(52, 0.134) }
-    var gap: CGFloat { size(12, 0.024) }
-    /// What stands at the ends keeps clear of the card's edge.
-    var edge: CGFloat { size(16, 0.01) }
-}
-
-/// A lit shelf from one edge of its card to the other, with whatever stands on it.
-struct RoomShelf<Content: View>: View {
-    let style: ShelfLook.Style
-    let sizes: RoomSizes
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .bottom, spacing: sizes.gap) { content }
-                .padding(.horizontal, sizes.edge)
-                .frame(maxWidth: .infinity)
-            if let material = style.material { ShelfBoard(material: material, height: 14) }
-        }
-        .background { RoomLight().padding(.top, -40).padding(.bottom, -8) }
-        // Past the card's padding, to its edges.
-        .padding(.horizontal, -ClubRoomCard.padding)
+    private func size(_ most: CGFloat, _ share: CGFloat, _ shareOfSix: CGFloat) -> CGFloat {
+        min(most, (width * (six ? shareOfSix : share)).rounded(.down))
     }
+
+    var book: CGFloat { size(108, 0.21, 0.115) }
+    var keepsake: CGFloat { size(52, 0.11, 0.065) }
+    var gap: CGFloat { size(16, 0.028, 0.02) }
 }
 
 /// The lamp over a shelf: candle-warm at night, daylight on Paper.
@@ -92,26 +70,115 @@ private struct RoomLight: View {
     }
 }
 
-/// The club's emblem, name and motto over its page.
-struct ClubHeading: View {
+/// The top of a club's page, the same on every tab: its books across it as a profile has its
+/// reader's, and its emblem hanging up into them beside its name and motto. The tabs are under it,
+/// or on a wide screen inside it, beside the name.
+struct ClubHeader: View {
     let club: AuroraAPI.ClubDetail
+    let banner: [SpaceBook]
+    /// The tabs take the card's lower right corner.
+    let holdsTabs: Bool
+    let wide: Bool
+
+    static let inset: CGFloat = 18
+    @Environment(\.pageTheme) private var pageTheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// How far down the covers reach. Lower than a profile's: the book has to fit under this.
+    private var bannerHeight: CGFloat { wide ? 104 : 88 }
+    private var emblem: CGFloat { banner.isEmpty ? 68 : wide ? 96 : 84 }
+
+    /// From the card's bottom up to where the tabs start inside it.
+    static func tabsRise(overBanner: Bool) -> CGFloat { ClubTabBar.height + (overBanner ? inset : 26) }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            ClubEmblemView(look: club.look, clubName: club.name, size: 68)
-                .shadow(color: .black.opacity(0.3), radius: 6, y: 4)
+        let stacked = typeSize.isAccessibilitySize
+        let over = !banner.isEmpty
+        let row = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: over ? .bottom : .center, spacing: 14))
+        row {
+            if club.look.emblem != nil {
+                ClubEmblemView(look: club.look, clubName: club.name, size: emblem)
+                    .shadow(color: .black.opacity(0.35), radius: 7, y: 5)
+                    // Up into the covers, without making the card taller.
+                    .padding(.top, over ? -emblem * 0.55 : 0)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 Text(club.name).font(Theme.display(28)).foregroundStyle(Theme.ink).lineLimit(3).minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 ClubMottoView(look: club.look)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: wide ? (over ? 54 : 68) : nil, alignment: .leading)
+        .padding(.trailing, holdsTabs ? ClubTabBar.width + 14 : 0)
+        // No word on a cover: the name starts where they have faded out.
+        .padding(.top, over ? bannerHeight + 6 - Self.inset : 0)
+        .padding(Self.inset)
+        .background(ThemedHeaderBackground(tint: pageTheme?.tint ?? Theme.accent, banner: banner, bannerHeight: bannerHeight))
+        .onCard()
     }
 }
 
-/// The first card of the page: the book the club is reading, everyone's place in it, and what to
-/// do about it. Under it the vote's winner, while it waits to be started.
+/// Reading, Shelf and Members: one capsule that stays at the top while the page scrolls.
+struct ClubTabBar: View {
+    @Binding var open: ClubTab
+    /// What waits for you on Reading, a count on it while you're on another.
+    let waits: Int
+
+    static let height: CGFloat = 52
+    /// Inside the header of a wide screen.
+    static let width: CGFloat = 320
+    private static let edge: CGFloat = 4
+    @Environment(\.pageTheme) private var pageTheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var pill
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(ClubTab.allCases) { tab($0) }
+        }
+        // The pill slides over; the page under it changes at once.
+        .animation(reduceMotion ? nil : Motion.settle, value: open)
+        .padding(Self.edge)
+        .frame(height: Self.height)
+        // Cards pass under it: the page's own color, where it has one, or frosted glass.
+        .background {
+            if let bar = pageTheme?.wash?.bar { Capsule().fill(bar) } else { Capsule().fill(Theme.frost) }
+        }
+        .overlay { Capsule().stroke(Theme.line, lineWidth: 1).allowsHitTesting(false) }
+        .onCard()
+        // Three words in a row: they stop growing, and a long press shows them large.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(ClubTabs.tabs)
+        .accessibilityAddTraits(.isTabBar)
+    }
+
+    private func tab(_ tab: ClubTab) -> some View {
+        let isOpen = tab == open
+        let count = tab == .reading && !isOpen ? waits : 0
+        return Button { open = tab } label: {
+            HStack(spacing: 6) {
+                Text(tab.label).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                if count > 0 { CountBadge(count: count).layoutPriority(1) }
+            }
+            .foregroundStyle(isOpen ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(Theme.inkMuted))
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { if isOpen { Capsule().fill(.pagePrimary).matchedGeometryEffect(id: "open", in: pill) } }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(count > 0 ? "\(tab.label), \(Words.formatCount(count)) new" : tab.label)
+        .accessibilityInputLabels([tab.label])
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Text(tab.label) }
+    }
+}
+
+/// The first card of Reading: the book the club is reading, everyone's place in it, and what to do
+/// about it. Under it the next meeting, and the vote's winner while it waits to be started.
 struct ClubBookCard: View {
     static let padding: CGFloat = 18
 
@@ -130,6 +197,7 @@ struct ClubBookCard: View {
     let onChoose: () -> Void
     let onDate: (ClubBook) -> Void
     let onRead: () -> Void
+    let onRsvp: @MainActor (Meeting, RsvpResponse?) async -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pageTheme) private var pageTheme
@@ -141,6 +209,9 @@ struct ClubBookCard: View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         VStack(alignment: .leading, spacing: 16) {
             if let current = club.current { thisWeek(current) } else { noBook }
+            if let next = club.meetings.first {
+                NextMeetingRow(clubId: club.id, meeting: next, me: me) { await onRsvp(next, $0) }.boxed()
+            }
             if let waiting {
                 WaitingWinnerRow(
                     api: api, clubId: club.id, book: waiting.book, nominations: waiting.nominations,
@@ -276,14 +347,52 @@ struct ClubBookCard: View {
     }
 }
 
-/// The club's room: its shelf with the books it read together, its seals and members' portraits,
-/// and what to do with the room.
-struct ClubRoomCard: View {
+/// The next meeting, under the book it's about. Asks whether you can make it until you said so; a
+/// club that runs on a finish date and its comments needn't hear about meetings at all.
+private struct NextMeetingRow: View {
+    let clubId: UUID
+    let meeting: Meeting
+    let me: UUID?
+    let onRsvp: @MainActor (RsvpResponse?) async -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let mine = meeting.mine(me)
+        let time = MeetingTime.text(meeting.start)
+        let detail = [meeting.title, meeting.location, meeting.rsvpSummary].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+        let answer = mine.flatMap { RsvpButtons.label($0) }
+        VStack(alignment: .leading, spacing: 10) {
+            RowDivider()
+            NavigationLink(value: ClubRoute.meeting(clubId: clubId, meetingId: meeting.id)) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(time).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                        Text(detail).font(.footnote).foregroundStyle(Theme.inkMuted)
+                        if let answer, typeSize.isAccessibilitySize { TagBadge(text: answer, accent: mine == "going") }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    if let answer, !typeSize.isAccessibilitySize { TagBadge(text: answer, accent: mine == "going").layoutPriority(1) }
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(["Next meeting", time, detail, answer].compactMap { $0 }.joined(separator: ", "))
+            if mine == nil { RsvpButtons(mine: nil, onChange: onRsvp) }
+        }
+    }
+}
+
+/// The club's shelf: the books it read together, latest first, three to a board on a phone and all
+/// six on one where there's room, with a keepsake at each end and a star on its favorite.
+struct ClubShelfCard: View {
     static let padding = ClubBookCard.padding
 
     let club: AuroraAPI.ClubDetail
     let look: RoomLook
-    let quests: [QuestRow]
     /// Latest first.
     let finished: [ClubBook]
     let onAddPast: () -> Void
@@ -291,17 +400,20 @@ struct ClubRoomCard: View {
     let onCard: () -> Void
 
     @State private var width: CGFloat = 400
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        let favorite = finished.first { $0.isFavorite == true }?.bookId
+        let books = ClubRoom.shelf(current: club.current.map { SpaceBook($0.book) }, finished: finished.map { SpaceBook($0.book) }, favorite: favorite)
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(RoomWords.room).font(Theme.display(22)).foregroundStyle(Theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                books
-                portraits
-                if let about = club.description, !about.isEmpty {
-                    Text(about).font(.subheadline).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
+                heading
+                boards(books, favorite: favorite)
+                    // From one edge of the card to the other.
+                    .padding(.horizontal, -Self.padding)
+                if books.isEmpty {
+                    Text(RoomWords.firstBook).font(.subheadline).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -317,6 +429,26 @@ struct ClubRoomCard: View {
         .accessibilityLabel("\(Words.possessive(club.name)) room")
     }
 
+    private var heading: some View {
+        SectionHeaderRow {
+            Text(ClubTabs.readTogether).font(Theme.display(22)).foregroundStyle(Theme.ink)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .accessibilityAddTraits(.isHeader)
+        } trailing: {
+            if !finished.isEmpty {
+                // All of them, each with its discussion.
+                NavigationLink(value: ClubRoute.books(club.id)) {
+                    MoreLabel(Words.counted(finished.count, "book"), color: Theme.inkMuted)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, -12)
+                .accessibilityHint("Shows every book the club read")
+            }
+        }
+    }
+
     private var actions: [ProfileAction] {
         let card = ProfileAction(RoomWords.card, symbol: "person.text.rectangle", run: onCard)
         guard club.myRole.isAdmin else { return [card] }
@@ -327,43 +459,56 @@ struct ClubRoomCard: View {
         ]
     }
 
-    // MARK: The top shelf
+    // MARK: The boards
 
-    private var books: some View {
-        let sizes = RoomSizes(width: width)
-        let favorite = finished.first { $0.isFavorite == true }?.bookId
-        let shelf = ClubRoom.shelf(current: club.current.map { SpaceBook($0.book) }, finished: finished.map { SpaceBook($0.book) }, favorite: favorite)
-        return VStack(alignment: .leading, spacing: 10) {
-            RoomShelf(style: look.shelf, sizes: sizes) {
-                keepsake(0, sizes)
-                if let last = shelf.last { book(last, width: sizes.lit, starred: last.id == favorite) }
-                ForEach(shelf.others) { book($0, width: sizes.side, starred: $0.id == favorite) }
-                if shelf.last == nil, shelf.others.isEmpty { emptyPlace(sizes) }
-                keepsake(1, sizes)
-            }
-            if let last = finished.first(where: { $0.bookId == shelf.last?.id }) {
-                NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: last.id)) {
-                    (Text("\(RoomWords.finished) ").foregroundStyle(Theme.inkMuted) + Text(last.book.title).fontWeight(.semibold).foregroundStyle(Theme.ink))
-                        .font(.subheadline)
-                        .multilineTextAlignment(.leading)
-                        .frame(minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
+    private func boards(_ books: [SpaceBook], favorite: UUID?) -> some View {
+        let six = width >= 600 && books.count > 3
+        let rows = six || books.count <= 3 ? [books] : [Array(books.prefix(3)), Array(books.dropFirst(3))]
+        let sizes = RoomSizes(width: width, six: six)
+        return VStack(spacing: 20) {
+            ForEach(rows.indices, id: \.self) { row in
+                VStack(spacing: 8) {
+                    VStack(spacing: 0) {
+                        HStack(alignment: .bottom, spacing: sizes.gap) {
+                            keepsake(0, shown: row == 0, sizes)
+                            ForEach(rows[row]) { book($0, width: sizes.book, starred: $0.id == favorite) }
+                            if books.isEmpty { emptyPlace(sizes) }
+                            keepsake(1, shown: row == rows.count - 1, sizes)
+                        }
+                        if let material = look.shelf.material { ShelfBoard(material: material, height: 14) }
+                    }
+                    .background { RoomLight().padding(.top, -40).padding(.bottom, -8) }
+                    months(rows[row], sizes)
                 }
-                .buttonStyle(.plain)
-                .padding(.vertical, -10)
-                .accessibilityHint("Opens the discussion")
-            } else {
-                Text(RoomWords.firstBook).font(.subheadline).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 
     private func book(_ book: SpaceBook, width: CGFloat, starred: Bool) -> some View {
-        BookPageLink(bookId: book.id, fromCover: true) {
+        let when = finished.first { $0.bookId == book.id }?.when.text(long: true)
+        return BookPageLink(bookId: book.id, fromCover: true) {
             BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: width, lit: true)
         }
         .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverURL)
+        .accessibilityLabel([book.title, when, starred ? ClubPastBooks.favorite : nil].compactMap { $0 }.joined(separator: ", "))
         .overlay(alignment: .topTrailing) { if starred { favoriteStar } }
+    }
+
+    /// When the club read each, under it. The covers say it to VoiceOver. Left out at the largest
+    /// text sizes, where it's wider than a cover; the Books page has it.
+    @ViewBuilder private func months(_ books: [SpaceBook], _ sizes: RoomSizes) -> some View {
+        let whens = books.map { book in finished.first { $0.bookId == book.id }?.when.text() }
+        if !typeSize.isAccessibilitySize, whens.contains(where: { $0 != nil }) {
+            HStack(alignment: .top, spacing: sizes.gap) {
+                ForEach(whens.indices, id: \.self) { i in
+                    Text(whens[i] ?? " ").font(.caption).foregroundStyle(Theme.inkMuted)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(width: sizes.book)
+                }
+            }
+            .accessibilityHidden(true)
+        }
     }
 
     /// A gold star pinned to the club's favorite.
@@ -376,12 +521,14 @@ struct ClubRoomCard: View {
             .shadow(color: .black.opacity(0.4), radius: 2.5, y: 2)
             .offset(x: 8, y: -8)
             .allowsHitTesting(false)
-            .accessibilityLabel(ClubPastBooks.favorite)
+            // The cover it's pinned to says so.
+            .accessibilityHidden(true)
     }
 
-    @ViewBuilder private func keepsake(_ end: Int, _ sizes: RoomSizes) -> some View {
-        // An empty end still takes its room, so the books stay in the middle.
-        if look.keepsakes.indices.contains(end) {
+    /// An end of a board. With nothing there it still takes its room, so the books of both boards
+    /// stand under each other.
+    @ViewBuilder private func keepsake(_ end: Int, shown: Bool, _ sizes: RoomSizes) -> some View {
+        if shown, look.keepsakes.indices.contains(end) {
             KeepsakeView(keepsake: look.keepsakes[end]).frame(width: sizes.keepsake, height: sizes.keepsake * 1.5)
                 .shadow(color: .black.opacity(0.35), radius: 3, y: 3)
         } else {
@@ -393,44 +540,9 @@ struct ClubRoomCard: View {
     private func emptyPlace(_ sizes: RoomSizes) -> some View {
         RoundedRectangle(cornerRadius: 6, style: .continuous)
             .strokeBorder(Theme.inkFaint, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-            .frame(width: sizes.empty, height: sizes.empty * 1.5)
+            .frame(width: sizes.book, height: sizes.book * 1.5)
             .padding(.bottom, 4)
             .accessibilityHidden(true)
-    }
-
-    // MARK: The second shelf
-
-    private var portraits: some View {
-        let sizes = RoomSizes(width: width)
-        let shown = ClubRoom.portraits(seals: quests.filter(\.completed), members: club.members)
-        return RoomShelf(style: look.shelf, sizes: sizes) {
-            ForEach(shown.seals) { SealStamp(quest: $0, size: sizes.seal) }
-            ForEach(shown.members) { member in
-                PersonLink(username: member.profile?.username) {
-                    AvatarImage(url: member.profile?.avatarUrl, name: member.name, framed: true)
-                        .frame(width: sizes.frame, height: sizes.frame * 1.1)
-                }
-                .accessibilityLabel(member.name)
-            }
-            if shown.more > 0 {
-                NavigationLink(value: ClubRoute.people(club.id)) {
-                    Rectangle().fill(Theme.surfaceRaised)
-                        .overlay {
-                            Text("+\(Words.formatCount(shown.more))")
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                                .lineLimit(1).minimumScaleFactor(0.4)
-                                .padding(.horizontal, 2)
-                        }
-                        .pictureFrame()
-                        .frame(width: sizes.frame, height: sizes.frame * 1.1)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(Words.formatCount(shown.more)) more members")
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Seals and members")
     }
 }
 
