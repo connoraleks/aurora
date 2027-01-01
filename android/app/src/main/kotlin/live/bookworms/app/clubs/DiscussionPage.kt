@@ -180,12 +180,7 @@ private fun NoTalk(known: KnownTalk, again: () -> Unit) = when {
 /** Whose it is, and about which book, whose [art] who runs the club can choose. Once the club is through with that, what they rated it can be [share]d. */
 @Composable
 private fun TalkHeading(talk: Talk, club: String?, mine: ShelfRow?, doors: ClubDoors, author: (String) -> Unit, art: (() -> Unit)?, share: (Moment) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    if (club != null) Box(Modifier.reaching().clickable(onClickLabel = "Open club", role = Role.Button) { doors.club(talk.clubId) }.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-        Row(Modifier.seen(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f, fill = false)) { Overline(club) }
-            Chevron()
-        }
-    }
+    if (club != null) ClubNameLink(club) { doors.club(talk.clubId) }
     val cover = @Composable { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ClubCover(talk.book, mine, 72.dp, doors.book)
         if (art != null) TextButton("Club cover art", art, Modifier.reaching(), style = Theme.footnote.copy(fontWeight = FontWeight.Medium))

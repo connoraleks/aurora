@@ -92,6 +92,9 @@ import live.bookworms.app.clubs.DiscussionModel
 import live.bookworms.app.clubs.DiscussionPage
 import live.bookworms.app.clubs.InvitePeopleSheet
 import live.bookworms.app.clubs.JoinClubSheet
+import live.bookworms.app.clubs.MeetingPage
+import live.bookworms.app.clubs.MeetingsModel
+import live.bookworms.app.clubs.MeetingsPage
 import live.bookworms.app.clubs.StartClubSheet
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.ProfileChanges
@@ -361,6 +364,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     fun clubOf(id: String) = viewModel(account, key = "club $id") { ClubModel(backend, clubs, copies, account.userId, id) }
     @Composable
     fun readsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "reads of $id") { ClubReads(backend, clubs, club, id, actions.notes) { now().toLocalDate().toString() } } }
+    @Composable
+    fun meetingsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "meetings of $id") { MeetingsModel(backend, club, clubs, id, account.userId, actions.notes, instant) } }
     /** The club you're inviting people to. */
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
     /** The club you're choosing a book for, and whether it's the one it reads now. */
@@ -376,6 +381,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         ClubDoors(
             club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it }, settings = { places.open(ClubSettingsKey(it)) }, reports = { places.open(ClubReportsKey(it)) },
             books = { places.open(ClubBooksKey(it)) }, choose = { club, now -> choosing = club to now }, talk = { club, book -> places.open(DiscussionKey(club, book)) },
+            meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
@@ -544,6 +550,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                         val talk = viewModel(account, key = "talk ${opened.clubBookId}") { DiscussionModel(backend, club, clubs, shelf, friends, opened.clubId, opened.clubBookId, account.userId, actions.notes, counts) }
                         DiscussionPage(talk, club, shelf, studio, account.userId, covers, clubDoors, { places.open(AuthorKey(it)) }, actions::setSpoilerShield) { places.back() }
                     }
+                    is ClubMeetingsKey -> MeetingsPage(meetingsOf(opened.clubId), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
+                    is MeetingKey -> MeetingPage(meetingsOf(opened.clubId), clubOf(opened.clubId), opened.meetingId, account.userId, clubDoors) { places.back() }
                     is ClubSettingsKey -> {
                         val club = clubOf(opened.clubId)
                         ClubSettingsPage(viewModel { ClubCare(backend, clubs, club, opened.clubId, account.userId, actions.notes) }, account.userId, clubDoors) { places.back() }

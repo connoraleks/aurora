@@ -66,7 +66,7 @@ fun ClubReportsPage(reports: ClubReports, doors: ClubDoors, back: () -> Unit) {
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val does: (suspend () -> Outcome) -> Unit = { change -> scope.launch { (change() as? Outcome.Failed)?.let { problem = it.words } } }
     val club = known.club
-    PageDress(club?.look?.theme?.let { dressOf(Theme.look, it) }, null) {
+    InItsColor(club) {
         SubPage(back, "Reports", width = 720.dp, again = { reports.load() }) {
             when {
                 club == null -> NoClub(known) { scope.launch { reports.load() } }

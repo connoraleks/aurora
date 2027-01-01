@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.CalendarContract
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import java.time.Instant
 
 /** Opens a page in the browser, or in the app that's there for it. False when the phone has neither. */
 fun Context.openLink(address: String): Boolean = start(Intent(Intent.ACTION_VIEW, address.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
@@ -39,6 +41,16 @@ fun Context.writeTo(address: String): Boolean = start(Intent(Intent.ACTION_SENDT
 
 /** Where readers write when something's wrong. */
 const val SUPPORT = "support@bookworms.live"
+
+/** The calendar's own page for something new, with this filled in. What comes of it is between you and your calendar. False when there is none. */
+fun Context.addToCalendar(title: String, start: Instant, end: Instant, place: String?, notes: String?): Boolean = start(
+    Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, title)
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start.toEpochMilli()).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end.toEpochMilli())
+        .putExtra(CalendarContract.Events.EVENT_LOCATION, place).putExtra(CalendarContract.Events.DESCRIPTION, notes),
+)
+
+/** For when it couldn't. */
+const val NO_CALENDAR = "There's no calendar app here to add it to."
 
 /** Android's own sheet to send [words] with. */
 fun Context.shareWords(words: String): Boolean = start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words), null))

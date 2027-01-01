@@ -62,6 +62,14 @@ import live.bookworms.rules.ClubWords
 /** What a page about a club has to go by. [mine] is your copy of the book it's on, and [places] is where everyone is in that, you as your library says it. */
 internal class AtClub(val known: KnownClub, val books: List<ShelfRow>?, val mine: ShelfRow?, val places: List<ClubPlace>?, /** The color of the book, for a club without one. */ val light: GlowArt?)
 
+/** A [page] in a club's own color. */
+@Composable
+internal fun InItsColor(club: Club?, page: @Composable () -> Unit) = PageDress(club?.look?.theme?.let { dressOf(Theme.look, it) }, null, page)
+
+/** One without a color has the light of the book it reads. */
+@Composable
+internal fun clubLight(club: Club?): GlowArt? = club?.takeIf { it.look.theme == null }?.current?.book?.let { one -> one.coverUrl?.let { rememberGlow(remember(one) { listOf(GlowBook(one.id, one.title, it)) }) } }
+
 /** A page about a club: asked for whenever it's come back to, in the club's own color, and with your own copies' menus on its books. */
 @Composable
 internal fun InTheClub(model: ClubModel, shelf: ShelfModel, me: String, page: @Composable (AtClub) -> Unit) {
@@ -77,9 +85,8 @@ internal fun InTheClub(model: ClubModel, shelf: ShelfModel, me: String, page: @C
     val book = known.club?.current?.book
     val mine = remember(books, book) { books?.find { it.bookId == book?.id } }
     val places = remember(known.places, books, mine) { if (books == null) known.places else known.places?.withYours(me, mine) }
-    val theme = known.club?.look?.theme
-    val light = book?.takeIf { theme == null }?.let { one -> one.coverUrl?.let { rememberGlow(remember(one) { listOf(GlowBook(one.id, one.title, it)) }) } }
-    PageDress(theme?.let { dressOf(Theme.look, it) }, null) {
+    val light = clubLight(known.club)
+    InItsColor(known.club) {
         val own = remember(books) { Theirs { id -> books?.find { it.bookId == id } } }
         CompositionLocalProvider(LocalTheirs provides own) { page(AtClub(known, books, mine, places, light)) }
     }
