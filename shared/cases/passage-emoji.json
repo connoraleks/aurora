@@ -1,0 +1,19 @@
+{"from": "src/domain/passages.ts", "cases": [
+  {"in":"love","out":{"emoji":"❤️","label":"Love"}},
+  {"in":"laugh","out":{"emoji":"😂","label":"Funny"}},
+  {"in":"wow","out":{"emoji":"😮","label":"Wow"}},
+  {"in":"sad","out":{"emoji":"😢","label":"Sad"}},
+  {"in":"fire","out":{"emoji":"🔥","label":"Fire"}},
+  {"in":"hmm","out":{"emoji":"🤔","label":"Hmm"}},
+  {"in":"cry","out":{"emoji":"😭","label":"Sobbing"}},
+  {"in":"angry","out":{"emoji":"😡","label":"Angry"}},
+  {"in":"scared","out":{"emoji":"😱","label":"Scared"}},
+  {"in":"clap","out":{"emoji":"👏","label":"Applause"}},
+  {"in":"heart_eyes","out":{"emoji":"😍","label":"Adore"}},
+  {"in":"skull","out":{"emoji":"💀","label":"Dead"}},
+  {"in":"eyes","out":{"emoji":"👀","label":"Eyes"}},
+  {"in":"broken","out":{"emoji":"💔","label":"Heartbroken"}},
+  {"in":"party","out":{"emoji":"🎉","label":"Celebrate"}},
+  {"in":"sparkle","out":{"emoji":"✨","label":"Beautiful"}},
+  {"in":"agree","out":{"emoji":"💯","label":"Agree"}}
+]}

@@ -1,0 +1,17 @@
+{"from": "src/domain/discussion.ts", "cases": [
+  {"in":{"percent":0,"label":null},"out":{"chip":"Start","place":"Start"}},
+  {"in":{"percent":0,"label":"  "},"out":{"chip":"Start","place":"Start"}},
+  {"in":{"percent":0,"label":" The Tide "},"out":{"chip":"The Tide","place":"Start"}},
+  {"in":{"percent":0.4,"label":null},"out":{"chip":"0%","place":"0%"}},
+  {"in":{"percent":0.4,"label":"  "},"out":{"chip":"0%","place":"0%"}},
+  {"in":{"percent":0.4,"label":" The Tide "},"out":{"chip":"The Tide","place":"0%"}},
+  {"in":{"percent":42.99,"label":null},"out":{"chip":"42%","place":"42%"}},
+  {"in":{"percent":42.99,"label":"  "},"out":{"chip":"42%","place":"42%"}},
+  {"in":{"percent":42.99,"label":" The Tide "},"out":{"chip":"The Tide","place":"42%"}},
+  {"in":{"percent":99.99,"label":null},"out":{"chip":"99%","place":"99%"}},
+  {"in":{"percent":99.99,"label":"  "},"out":{"chip":"99%","place":"99%"}},
+  {"in":{"percent":99.99,"label":" The Tide "},"out":{"chip":"The Tide","place":"99%"}},
+  {"in":{"percent":100,"label":null},"out":{"chip":"The end","place":"The end"}},
+  {"in":{"percent":100,"label":"  "},"out":{"chip":"The end","place":"The end"}},
+  {"in":{"percent":100,"label":" The Tide "},"out":{"chip":"The Tide","place":"The end"}}
+]}

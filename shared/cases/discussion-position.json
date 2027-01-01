@@ -1,0 +1,5 @@
+{"from": "src/domain/spoilers.ts", "cases": [
+  {"in":{"percent":42.5,"finished":false,"spoilerShield":true},"out":42.5},
+  {"in":{"percent":42.5,"finished":false,"spoilerShield":false},"out":100},
+  {"in":{"percent":42.5,"finished":true,"spoilerShield":true},"out":100}
+]}

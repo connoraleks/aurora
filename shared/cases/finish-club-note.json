@@ -1,0 +1,3 @@
+{"from": "src/domain/finish-times.ts", "cases": [
+  {"in":null,"out":"Shown once the club has met. Each person's clock starts on their own first day."}
+]}

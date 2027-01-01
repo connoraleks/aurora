@@ -1,0 +1,11 @@
+{"from": "src/domain/spoilers.ts", "cases": [
+  {"in":{"count":0,"next":null},"out":null},
+  {"in":{"count":0,"next":50.01},"out":null},
+  {"in":{"count":0,"next":51},"out":null},
+  {"in":{"count":1,"next":null},"out":"1 comment further ahead. Keep reading to unlock."},
+  {"in":{"count":1,"next":50.01},"out":"1 comment further ahead, the next at 51%. Keep reading to unlock."},
+  {"in":{"count":1,"next":51},"out":"1 comment further ahead, the next at 51%. Keep reading to unlock."},
+  {"in":{"count":4,"next":null},"out":"4 comments further ahead. Keep reading to unlock."},
+  {"in":{"count":4,"next":50.01},"out":"4 comments further ahead, the next at 51%. Keep reading to unlock."},
+  {"in":{"count":4,"next":51},"out":"4 comments further ahead, the next at 51%. Keep reading to unlock."}
+]}

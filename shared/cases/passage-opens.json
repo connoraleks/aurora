@@ -1,0 +1,14 @@
+{"from": "src/domain/passages.ts", "cases": [
+  {"in":{"kind":"pages","to":0},"out":"Everyone in the club can read this."},
+  {"in":{"kind":"pages","to":40.01},"out":"Opens for each person at 41%."},
+  {"in":{"kind":"pages","to":41},"out":"Opens for each person at 41%."},
+  {"in":{"kind":"pages","to":100},"out":"Opens for each person once they finish the book."},
+  {"in":{"kind":"chapter","to":0},"out":"Everyone in the club can read this."},
+  {"in":{"kind":"chapter","to":40.01},"out":"Opens for each person once they finish this chapter."},
+  {"in":{"kind":"chapter","to":41},"out":"Opens for each person once they finish this chapter."},
+  {"in":{"kind":"chapter","to":100},"out":"Opens for each person once they finish the book."},
+  {"in":{"kind":"book","to":0},"out":"Everyone in the club can read this."},
+  {"in":{"kind":"book","to":40.01},"out":"Opens for each person at 41%."},
+  {"in":{"kind":"book","to":41},"out":"Opens for each person at 41%."},
+  {"in":{"kind":"book","to":100},"out":"Opens for each person once they finish the book."}
+]}
