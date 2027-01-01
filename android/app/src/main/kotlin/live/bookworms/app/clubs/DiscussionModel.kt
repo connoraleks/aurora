@@ -35,6 +35,7 @@ import live.bookworms.app.friends.SaidOnce
 import live.bookworms.app.friends.Tapped
 import live.bookworms.app.friends.Taps
 import live.bookworms.app.friends.Ticks
+import live.bookworms.app.friends.on
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
@@ -93,7 +94,7 @@ class DiscussionModel(
     private data class Mark(val id: String, val kind: String, val passage: Boolean)
 
     private val said = MutableStateFlow(Answer())
-    private val laid = MutableStateFlow(emptyMap<Mark, Tapped>())
+    private val laid = MutableStateFlow(emptyMap<Mark, Tapped<Boolean>>())
     private val blocked = friends.lists.map { lists -> lists?.blocked.orEmpty().mapTo(HashSet<String>()) { it.id } }.distinctUntilChanged()
 
     val page: StateFlow<KnownTalk> = combine(said, laid, shelf.books, blocked) { answer, laid, books, blocked ->
@@ -291,7 +292,7 @@ class DiscussionModel(
 
     // Reactions
 
-    private val taps = Taps<Mark>(viewModelScope, notes, "Couldn't save that reaction. Try again.", ::lay) { mark, on ->
+    private val taps = Taps<Mark, Boolean>(viewModelScope, notes, "Couldn't save that reaction. Try again.", ::lay) { mark, on ->
         try {
             if (mark.passage) backend.reactToPassage(mark.id, mark.kind, on) else backend.react(mark.id, mark.kind, on)
         } catch (e: BackendError) {
@@ -305,10 +306,10 @@ class DiscussionModel(
     fun react(comment: Comment, kind: String, on: Boolean) = taps.tap(Mark(comment.id, kind, passage = false), on)
     fun react(passage: Passage, kind: String, on: Boolean) = taps.tap(Mark(passage.id, kind, passage = true), on)
 
-    private fun lay(mark: Mark, what: Tapped?) = laid.update { if (what == null) it - mark else it + (mark to what) }
+    private fun lay(mark: Mark, what: Tapped<Boolean>?) = laid.update { if (what == null) it - mark else it + (mark to what) }
 
     /** With the reactions that an answer asked for [at] that time doesn't know of. */
-    private fun Talk.with(laid: Map<Mark, Tapped>, at: Long): Talk {
+    private fun Talk.with(laid: Map<Mark, Tapped<Boolean>>, at: Long): Talk {
         val newer = laid.filterValues { it.isNewerThan(at) }.entries.groupBy({ it.key.id }, { it.key.kind to it.value.on })
         if (newer.isEmpty()) return this
         return copy(

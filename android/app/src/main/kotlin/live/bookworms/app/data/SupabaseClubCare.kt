@@ -167,7 +167,7 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
                 val what = if (row.kind == ClubReport.COMMENT) comments.await()[row.about] else messages.await()[row.id]
                 ClubReport(
                     row.id, row.kind, ReportReason.entries.find { it.key == row.reason }?.label ?: row.reason, row.details?.trim()?.ifEmpty { null },
-                    ReportStatus.entries.find { it.key == row.status } ?: ReportStatus.Handled, row.at, row.reporter?.name, what,
+                    ReportStatus.entries.find { it.key == row.status } ?: ReportStatus.Handled, row.at, row.reporter?.name, what, row.about.takeIf { row.kind == ClubReport.MEETING },
                 )
             }
         }

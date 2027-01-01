@@ -44,6 +44,7 @@ fun FakeBackend.withClubs() = apply {
         books = listOf(ClubBook("cb-salt", ROAD, current = true)), finished = listOf("Persuasion", "Ulysses", "Emma").map { ClubBook("cb-$it", SpaceBook("b-$it", it), current = false) },
     ))
     places = mapOf("cb-salt" to listOf(ClubPlace(ME, 41.0), ClubPlace("ana", 71.4), ClubPlace("leo", 12.0)))
+    meetings = listOf(chapters())
     rooms = mapOf("tide" to ClubRoom("2026-12-14T10:00:00+00:00", ME, 124, mapOf(ME to MemberReading(9, 40), "ana" to MemberReading(31, 1_204), "leo" to MemberReading(0, 8)), 21, common))
     askable = mapOf("tide" to listOf(
         InviteOption(somebody("ana"), friend = true, InviteState.Member), InviteOption(somebody("ines"), friend = true, InviteState.Declined), InviteOption(somebody("priya"), friend = true, InviteState.CanInvite),

@@ -185,7 +185,7 @@ class SupabaseClubCareTest {
                 ClubReport("r1", "comment", "Hate speech", "Rude", ReportStatus.Open, at, "Ana", Reported("k1", "Leo", "You all", clubBookId = "cb1")),
                 ClubReport("r2", "comment", "Hate speech", null, ReportStatus.Open, at, null),
                 ClubReport("r3", "message", "Hate speech", null, ReportStatus.Open, at, "Ana", Reported("m1", "Mo", "Nope", gone = true)),
-                ClubReport("r4", "meeting", "boring", null, ReportStatus.Open, at, "Ana"),
+                ClubReport("r4", "meeting", "boring", null, ReportStatus.Open, at, "Ana", meetingId = "e1"),
                 ClubReport("r5", "message", "Hate speech", null, ReportStatus.Handled, at, "Ana"),
                 ClubReport("r6", "comment", "Hate speech", null, ReportStatus.Dismissed, at, "Ana", Reported("k3", "Former member", "Hm", hidden = true, gone = true, clubBookId = "cb2")),
             ),
@@ -202,7 +202,7 @@ class SupabaseClubCareTest {
     @Test fun `asks for the words only where there are some, and says so when they can't be had`() = runBlocking {
         val backend = signedIn()
         service.answer("/rest/v1/reports", listOf(report("r4", "meeting", "e1"), report("r5", "message", "m2", "actioned")).toString())
-        backend.clubReports("c1")
+        assertEquals("one about a meeting leads there", listOf("e1", null), backend.clubReports("c1").map { it.meetingId })
         assertEquals(0, service.asked("/rest/v1/comments").size + service.asked("rpc/club_message_reports").size)
         service.answer("/rest/v1/reports", "[${report("r3", "message", "m1")}]")
         service.answer("rpc/club_message_reports", """{"code":"XX000","message":"no"}""", 500)
