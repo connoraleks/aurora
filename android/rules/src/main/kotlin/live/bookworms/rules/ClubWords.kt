@@ -47,6 +47,16 @@ object ClubWords {
         else -> "Taking nominations: $nominations so far"
     }
 
+    /** The way to it. */
+    fun roundAction(voting: Boolean): String = if (voting) "Vote" else "Nominate"
+
+    /** The tile of the vote: where the open one is. */
+    fun vote(open: VoteTurn?): String = when {
+        open == null -> "None open"
+        open.voting -> "Voting is open"
+        else -> "Nominations open"
+    }
+
     /** "Ana invited you · 4 members · reading Piranesi" */
     fun invitation(inviter: String?, members: Int, book: String?): String =
         listOfNotNull(inviter?.let { "$it invited you" } ?: "You're invited", "$members ${if (members == 1) "member" else "members"}", book?.let { "reading $it" }).joinToString(" · ")

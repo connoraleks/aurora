@@ -13,6 +13,21 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import live.bookworms.rules.SpaceBook
 
+@Serializable
+private data class Shared(
+    @SerialName("match_key") val key: String,
+    @SerialName("book_id") val bookId: String,
+    val title: String,
+    val authors: List<String> = emptyList(),
+    @SerialName("cover_url") val coverUrl: String? = null,
+    @SerialName("wanted_by") val wantedBy: List<String>,
+    @SerialName("in_club") val inClub: Boolean = false,
+    val nominated: Boolean = false,
+)
+
+/** Books that members of a club want, as its functions [answer] them. */
+internal fun SupabaseDoor.wishes(answer: String): List<Wish> = readable<Shared>(rows(answer)).map { Wish(it.key, SpaceBook(it.bookId, it.title, it.authors, it.coverUrl), it.wantedBy, it.inClub, it.nominated) }
+
 /** Clubs' wishlists: who brought one and what they share from the database, and what suits you from the website, as the iPhone app asks. */
 internal class SupabaseWishlists(private val door: SupabaseDoor, private val website: Website) : WishlistsBackend {
     private val lists get() = door.client.from("club_wishlists")
@@ -20,25 +35,12 @@ internal class SupabaseWishlists(private val door: SupabaseDoor, private val web
     @Serializable
     private data class Brought(@SerialName("user_id") val userId: String, @SerialName("collection_id") val collectionId: String? = null)
 
-    @Serializable
-    private data class Shared(
-        @SerialName("match_key") val key: String,
-        @SerialName("book_id") val bookId: String,
-        val title: String,
-        val authors: List<String> = emptyList(),
-        @SerialName("cover_url") val coverUrl: String? = null,
-        @SerialName("wanted_by") val wantedBy: List<String>,
-        @SerialName("in_club") val inClub: Boolean = false,
-        val nominated: Boolean = false,
-    )
-
     override suspend fun broughtLists(clubId: String): List<BroughtList> = door.signedIn {
         door.readable<Brought>(door.rows(lists.select(Columns.list("user_id", "collection_id")) { filter { eq("club_id", clubId) } }.data)).map { BroughtList(it.userId, it.collectionId) }
     }
 
     override suspend fun wishesInCommon(clubId: String): List<Wish> = door.signedIn {
-        door.readable<Shared>(door.rows(door.call("club_wishlist_overlap", "p_club" to JsonPrimitive(clubId), "p_limit" to JsonPrimitive(MOST))))
-            .map { Wish(it.key, SpaceBook(it.bookId, it.title, it.authors, it.coverUrl), it.wantedBy, it.inClub, it.nominated) }
+        door.wishes(door.call("club_wishlist_overlap", "p_club" to JsonPrimitive(clubId), "p_limit" to JsonPrimitive(MOST)))
     }
 
     override suspend fun othersWishes(clubId: String): OthersWishes = door.asked {

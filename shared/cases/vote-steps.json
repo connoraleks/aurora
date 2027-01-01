@@ -1,0 +1,5 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":"nominating","out":{"step":0,"name":"Nominate"}},
+  {"in":"voting","out":{"step":1,"name":"Vote"}},
+  {"in":"closed","out":{"step":2,"name":"Winner"}}
+]}

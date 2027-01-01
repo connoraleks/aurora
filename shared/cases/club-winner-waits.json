@@ -1,0 +1,10 @@
+{"from": "src/domain/club-books.ts", "cases": [
+  {"in":{"current":"Emma","isAdmin":true,"nominations":1},"out":{"title":"Hild is next","detail":"Up next, when you're ready","starts":"An admin starts it when the club is done with Emma. Nobody has finished it yet.","until":"Hild waits in Up next until you start it."}},
+  {"in":{"current":"Emma","isAdmin":true,"nominations":2},"out":{"title":"Hild won the vote","detail":"Up next, when you're ready","starts":"An admin starts it when the club is done with Emma. Nobody has finished it yet.","until":"Hild waits in Up next until you start it."}},
+  {"in":{"current":"Emma","isAdmin":false,"nominations":1},"out":{"title":"Hild is next","detail":"Up next, after Emma","starts":"An admin starts it when the club is done with Emma. Nobody has finished it yet.","until":"Hild waits in Up next until you start it."}},
+  {"in":{"current":"Emma","isAdmin":false,"nominations":2},"out":{"title":"Hild won the vote","detail":"Up next, after Emma","starts":"An admin starts it when the club is done with Emma. Nobody has finished it yet.","until":"Hild waits in Up next until you start it."}},
+  {"in":{"current":null,"isAdmin":true,"nominations":1},"out":{"title":"Hild is next","detail":"Up next, when you're ready","starts":"An admin starts it when the club is ready.","until":"Hild waits in Up next until you start it."}},
+  {"in":{"current":null,"isAdmin":true,"nominations":2},"out":{"title":"Hild won the vote","detail":"Up next, when you're ready","starts":"An admin starts it when the club is ready.","until":"Hild waits in Up next until you start it."}},
+  {"in":{"current":null,"isAdmin":false,"nominations":1},"out":{"title":"Hild is next","detail":"Up next","starts":"An admin starts it when the club is ready.","until":"Hild waits in Up next until you start it."}},
+  {"in":{"current":null,"isAdmin":false,"nominations":2},"out":{"title":"Hild won the vote","detail":"Up next","starts":"An admin starts it when the club is ready.","until":"Hild waits in Up next until you start it."}}
+]}

@@ -1,6 +1,7 @@
 package live.bookworms.app.data
 
 import android.net.Uri
+import androidx.compose.runtime.key
 import io.github.jan.supabase.postgrest.from
 import java.time.Duration
 import java.time.Instant
@@ -23,6 +24,7 @@ import live.bookworms.rules.Author
 import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.BookVote
 import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.ClubPlace
@@ -84,6 +86,8 @@ import live.bookworms.rules.ThemeBook
 import live.bookworms.rules.Trophy
 import live.bookworms.rules.Unlock
 import live.bookworms.rules.UpcomingGoal
+import live.bookworms.rules.VoteStatus
+import live.bookworms.rules.VoteTurn
 import live.bookworms.rules.WrapMonth
 
 /** When something was changed in it. */
@@ -2040,6 +2044,131 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun bringList(clubId: String, collectionId: String?) = changing("bringList $clubId $collectionId") { brings(clubId, BroughtList(ME, collectionId)) }
     override suspend fun stopBringing(clubId: String) = changing("stopBringing $clubId") { brings(clubId, null) }
     override suspend fun putOnClubWishlist(clubId: String, bookId: String) = changing("putOnClubWishlist $clubId $bookId") {}
+
+    /** Every club's votes on its next book, the latest first, and what it could vote on. Of the others' ballots there's only how many. */
+    var votes = mapOf<String, List<RoundDetail>>()
+    var votable = mapOf<String, List<Wish>>()
+
+    private fun roundsIn(clubId: String) = if (clubs.any { it.id == clubId }) votes[clubId].orEmpty() else emptyList()
+
+    /** Changes round [id], when it may be. Null takes it away. */
+    private fun round(id: String, no: BackendError = yours, may: (ClubRole) -> Boolean = { true }, change: (RoundDetail, clubId: String) -> RoundDetail?) {
+        val (clubId, its) = votes.firstNotNullOfOrNull { (club, all) -> all.find { it.round.id == id }?.let { club to it } } ?: throw no
+        if (clubs.find { it.id == clubId }?.role?.let(may) != true) throw no
+        val now = change(its, clubId)
+        votes = votes + (clubId to votes.getValue(clubId).mapNotNull { if (it.round.id == id) now else it })
+        val open = votes.getValue(clubId).firstOrNull { it.round.status != VoteStatus.Closed }
+        clubCards[clubId]?.let { card -> clubCards = clubCards + (clubId to card.copy(round = open?.let { ClubRound(it.round.status == VoteStatus.Voting, it.nominations.size) })) }
+    }
+
+    private fun refused(words: String) = BackendError(403, ClubCareBackend.NOT_YOURS, words)
+    private fun odd(words: String) = BackendError(400, BookVote.BOOKS_CHANGED, words)
+
+    override suspend fun rounds(clubId: String): List<VoteRound> {
+        ask("rounds $clubId")
+        return roundsIn(clubId).map { it.round }.also { after("rounds $clubId") }
+    }
+
+    override suspend fun roundDetail(round: VoteRound): RoundDetail {
+        ask("roundDetail ${round.id}")
+        return votes.values.flatten().find { it.round.id == round.id }?.copy(round = round) ?: RoundDetail(round, emptyList())
+    }
+
+    override suspend fun roundTurn(clubId: String): VoteTurn? {
+        ask("roundTurn $clubId")
+        return roundsIn(clubId).find { it.round.status != VoteStatus.Closed }?.let { its ->
+            if (its.round.status == VoteStatus.Voting) VoteTurn(true, its.ballot.isNotEmpty()) else VoteTurn(false, its.nominations.any { it.byId == ME && !it.club })
+        }
+    }
+
+    override suspend fun lastPick(clubId: String): LastPick? {
+        ask("lastPick $clubId")
+        return roundsIn(clubId).find { it.round.status == VoteStatus.Closed }?.let { its -> its.round.winner?.let { LastPick(it, its.nominations.size) } }
+    }
+
+    override suspend fun openRounds(): List<OpenRound> {
+        ask("openRounds")
+        return clubs.flatMap { club -> roundsIn(club.id).filter { it.round.status == VoteStatus.Nominating }.map { OpenRound(it.round.id, club.id, club.name, it.round.title) } }
+    }
+
+    override suspend fun voteBooks(clubId: String): List<Wish> {
+        ask("voteBooks $clubId")
+        val there = roundsIn(clubId).filter { it.round.status != VoteStatus.Closed }.flatMap { it.nominations }.mapTo(HashSet()) { it.book.id }
+        return votable[clubId].orEmpty().filter { it.book.id !in there }
+    }
+
+    private fun put(roundId: String, at: Int, book: SpaceBook, club: Boolean, pitch: String?) = Nomination("$roundId-n$at", book, Person(ME, "sam", "Sam"), ME, club, pitch)
+
+    override suspend fun startRound(clubId: String, title: String, each: Int, books: List<String>) = changing("startRound $clubId '$title' $each $books") {
+        if (clubs.none { it.id == clubId && it.role.isAdmin }) throw yours
+        if (roundsIn(clubId).any { it.round.status != VoteStatus.Closed }) throw BackendError(409, RoundsBackend.THERE_ALREADY, "a round is open")
+        val id = "round-${votes.values.sumOf { it.size } + 1}"
+        votes = votes + (clubId to listOf(RoundDetail(VoteRound(id, title.ifEmpty { "January pick" }, VoteStatus.Nominating, each), books.mapIndexed { at, book -> votable.getValue(clubId).first { it.book.id == book }.let { put(id, at, it.book, it.wantedBy.size > 1, null) } })) + votes[clubId].orEmpty())
+        round(id) { its, _ -> its }
+    }
+
+    /** Your favorite wins, or else the book that came first. */
+    override suspend fun advanceRound(id: String, from: VoteStatus) = changing("advanceRound $id ${from.key}") {
+        round(id, may = { it.isAdmin }) { its, clubId ->
+            if (its.round.status != from) return@round its
+            if (from == VoteStatus.Nominating) {
+                if (its.nominations.isEmpty()) throw odd("nominate at least one book first")
+                return@round its.copy(round = its.round.copy(status = VoteStatus.Voting), votesIn = 0)
+            }
+            if (its.votesIn == 0 && its.nominations.size > 1) throw odd("nobody has voted yet")
+            val order = its.ballot + its.nominations.map { it.id }.filter { it !in its.ballot }
+            val won = its.nominations.first { it.id == order.first() }.book
+            changesClub(clubId) { club -> club.copy(books = club.books + ClubBook("cb-${won.id}", won, current = club.current == null)) }
+            its.copy(
+                round = its.round.copy(status = VoteStatus.Closed, winner = won.id, closedAt = "$itIs"), votesIn = 0,
+                results = if (its.votesIn == 0) emptyList() else order.mapIndexed { at, one -> RoundResult(one, order.size - at, if (at == 0) 1 else 0, its.votesIn, at + 1) },
+            )
+        }
+    }
+
+    override suspend fun reopenNominations(id: String) = changing("reopenNominations $id") {
+        round(id, may = { it.isAdmin }) { its, _ -> if (its.round.status == VoteStatus.Voting) its.copy(round = its.round.copy(status = VoteStatus.Nominating), ballot = emptyList(), votesIn = 0) else its }
+    }
+
+    override suspend fun cancelRound(id: String) = changing("cancelRound $id") { round(id, may = { it.isAdmin }) { _, _ -> null } }
+
+    override suspend fun nominate(roundId: String, bookId: String, pitch: String?) = changing("nominate $roundId $bookId $pitch") {
+        round(roundId, refused("nominations are closed")) { its, clubId ->
+            if (its.round.status != VoteStatus.Nominating) throw refused("nominations are closed")
+            if (its.nominations.any { it.book.id == bookId }) throw BackendError(409, RoundsBackend.THERE_ALREADY, "duplicate")
+            if (its.nominations.count { it.byId == ME && !it.club } >= its.round.each) throw refused("you have used all your nominations")
+            val book = (votable[clubId].orEmpty() + wishes[clubId].orEmpty()).find { it.book.id == bookId }?.book ?: bookOf(bookId)
+            its.copy(nominations = its.nominations + put(roundId, asked.size, book, false, pitch))
+        }
+    }
+
+    override suspend fun withdraw(nominationId: String) = changing("withdraw $nominationId") {
+        val its = votes.values.flatten().find { round -> round.nominations.any { it.id == nominationId } } ?: throw yours
+        round(its.round.id) { round, clubId ->
+            val one = round.nominations.first { it.id == nominationId }
+            if (clubs.first { it.id == clubId }.role.isAdmin || (one.byId == ME && round.round.status == VoteStatus.Nominating)) round.copy(nominations = round.nominations - one) else throw yours
+        }
+    }
+
+    override suspend fun castBallot(roundId: String, order: List<String>) = changing("castBallot $roundId $order") {
+        round(roundId, refused("only club members can vote")) { its, _ ->
+            if (its.round.status != VoteStatus.Voting) throw refused("voting is not open")
+            if (order.any { id -> its.nominations.none { it.id == id } }) throw odd("not in this round")
+            its.copy(ballot = order, votesIn = its.votesIn + if (its.ballot.isEmpty()) 1 else 0)
+        }
+    }
+
+    override suspend fun nominateTop(clubId: String, count: Int) = changing("nominateTop $clubId $count") {
+        if (clubs.none { it.id == clubId && it.role.isAdmin }) throw yours
+        val open = roundsIn(clubId).find { it.round.status != VoteStatus.Closed }
+        if (open?.round?.status == VoteStatus.Voting) throw odd("voting is already open")
+        val there = open?.nominations.orEmpty().mapTo(HashSet()) { it.book.id }
+        val top = wishes[clubId].orEmpty().filter { !it.inClub && it.book.id !in there }.take(count).ifEmpty { throw odd("no overlaps to nominate yet") }
+        val id = open?.round?.id ?: "round-${votes.values.sumOf { it.size } + 1}"
+        if (open == null) votes = votes + (clubId to listOf(RoundDetail(VoteRound(id, "From our wishlists", VoteStatus.Nominating, 2), emptyList())) + votes[clubId].orEmpty())
+        round(id) { its, _ -> its.copy(nominations = its.nominations + top.mapIndexed { at, wish -> put(id, asked.size + at, wish.book, true, "On ${wish.wantedBy.size} wishlists") }) }
+        wishes = wishes + (clubId to wishes.getValue(clubId).map { wish -> if (top.any { it.key == wish.key }) wish.copy(nominated = true) else wish })
+    }
 
     override suspend fun newComments(clubId: String): Map<String, Int> {
         ask("newComments $clubId")

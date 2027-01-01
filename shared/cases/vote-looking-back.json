@@ -1,0 +1,6 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":{"status":"voting","books":1},"out":"This is the book to vote on."},
+  {"in":{"status":"voting","books":4},"out":"These are the 4 books to vote on."},
+  {"in":{"status":"closed","books":1},"out":"This was the only book."},
+  {"in":{"status":"closed","books":4},"out":"The vote was between these 4 books."}
+]}

@@ -1,0 +1,6 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":{"everyone":false,"isAdmin":false},"out":"The winner shows here once voting closes."},
+  {"in":{"everyone":false,"isAdmin":true},"out":"The winner shows here once voting closes."},
+  {"in":{"everyone":true,"isAdmin":false},"out":"The winner shows here once an admin closes voting."},
+  {"in":{"everyone":true,"isAdmin":true},"out":"Close voting to see the winner."}
+]}

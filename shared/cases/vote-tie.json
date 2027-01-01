@@ -1,0 +1,17 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":[],"out":null},
+  {"in":[{"title":"Emma","points":4,"lowest":1,"firsts":1}],"out":null},
+  {"in":[{"title":"Emma","points":4,"lowest":1,"firsts":1},{"title":"Hild","points":3,"lowest":2,"firsts":1}],"out":null},
+  {"in":[{"title":"Emma","points":0,"lowest":0,"firsts":0},{"title":"Hild","points":0,"lowest":0,"firsts":0}],"out":null},
+  {"in":[{"title":"Emma","points":4,"lowest":1,"firsts":1},{"title":"Hild","points":4,"lowest":2,"firsts":2}],"out":"Emma and Hild tied on points. Emma won because nobody ranked it lower than 1st."},
+  {"in":[{"title":"Emma","points":4,"lowest":2,"firsts":1},{"title":"Hild","points":4,"lowest":3,"firsts":2}],"out":"Emma and Hild tied on points. Emma won because nobody ranked it lower than 2nd."},
+  {"in":[{"title":"Emma","points":4,"lowest":3,"firsts":1},{"title":"Hild","points":4,"lowest":4,"firsts":2}],"out":"Emma and Hild tied on points. Emma won because nobody ranked it lower than 3rd."},
+  {"in":[{"title":"Emma","points":4,"lowest":4,"firsts":1},{"title":"Hild","points":4,"lowest":5,"firsts":2}],"out":"Emma and Hild tied on points. Emma won because nobody ranked it lower than 4th."},
+  {"in":[{"title":"Emma","points":4,"lowest":11,"firsts":1},{"title":"Hild","points":4,"lowest":12,"firsts":2}],"out":"Emma and Hild tied on points. Emma won because nobody ranked it lower than 11th."},
+  {"in":[{"title":"Emma","points":4,"lowest":12,"firsts":1},{"title":"Hild","points":4,"lowest":13,"firsts":2}],"out":"Emma and Hild tied on points. Emma won because nobody ranked it lower than 12th."},
+  {"in":[{"title":"Emma","points":4,"lowest":13,"firsts":1},{"title":"Hild","points":4,"lowest":14,"firsts":2}],"out":"Emma and Hild tied on points. Emma won because nobody ranked it lower than 13th."},
+  {"in":[{"title":"Emma","points":4,"lowest":21,"firsts":1},{"title":"Hild","points":4,"lowest":22,"firsts":2}],"out":"Emma and Hild tied on points. Emma won because nobody ranked it lower than 21st."},
+  {"in":[{"title":"Emma","points":4,"lowest":22,"firsts":1},{"title":"Hild","points":4,"lowest":23,"firsts":2}],"out":"Emma and Hild tied on points. Emma won because nobody ranked it lower than 22nd."},
+  {"in":[{"title":"Emma","points":4,"lowest":2,"firsts":2},{"title":"Hild","points":4,"lowest":2,"firsts":1}],"out":"Emma and Hild tied on points. Emma won with more 1st places."},
+  {"in":[{"title":"Emma","points":4,"lowest":2,"firsts":1},{"title":"Hild","points":4,"lowest":2,"firsts":1},{"title":"Persuasion","points":4,"lowest":2,"firsts":1}],"out":"Emma and Hild tied on points. Emma won because it was nominated first."}
+]}

@@ -1,0 +1,17 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":{"closedAt":null,"place":"upcoming","now":"2027-01-10T12:00:00Z"},"out":false},
+  {"in":{"closedAt":null,"place":"current","now":"2027-01-10T12:00:00Z"},"out":false},
+  {"in":{"closedAt":null,"place":null,"now":"2027-01-10T12:00:00Z"},"out":false},
+  {"in":{"closedAt":"2027-01-10T11:00:00Z","place":"upcoming","now":"2027-01-10T12:00:00Z"},"out":true},
+  {"in":{"closedAt":"2027-01-10T11:00:00Z","place":"current","now":"2027-01-10T12:00:00Z"},"out":true},
+  {"in":{"closedAt":"2027-01-10T11:00:00Z","place":null,"now":"2027-01-10T12:00:00Z"},"out":true},
+  {"in":{"closedAt":"2027-01-03T12:00:01Z","place":"upcoming","now":"2027-01-10T12:00:00Z"},"out":true},
+  {"in":{"closedAt":"2027-01-03T12:00:01Z","place":"current","now":"2027-01-10T12:00:00Z"},"out":true},
+  {"in":{"closedAt":"2027-01-03T12:00:01Z","place":null,"now":"2027-01-10T12:00:00Z"},"out":true},
+  {"in":{"closedAt":"2027-01-03T12:00:00Z","place":"upcoming","now":"2027-01-10T12:00:00Z"},"out":true},
+  {"in":{"closedAt":"2027-01-03T12:00:00Z","place":"current","now":"2027-01-10T12:00:00Z"},"out":false},
+  {"in":{"closedAt":"2027-01-03T12:00:00Z","place":null,"now":"2027-01-10T12:00:00Z"},"out":false},
+  {"in":{"closedAt":"2026-11-01T00:00:00+00:00","place":"upcoming","now":"2027-01-10T12:00:00Z"},"out":true},
+  {"in":{"closedAt":"2026-11-01T00:00:00+00:00","place":"current","now":"2027-01-10T12:00:00Z"},"out":false},
+  {"in":{"closedAt":"2026-11-01T00:00:00+00:00","place":null,"now":"2027-01-10T12:00:00Z"},"out":false}
+]}

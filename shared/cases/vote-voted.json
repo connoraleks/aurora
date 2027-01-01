@@ -1,0 +1,7 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":{"voted":0,"members":3},"out":{"line":"Nobody has voted yet.","back":"The books stay, and everyone can add more."}},
+  {"in":{"voted":1,"members":3},"out":{"line":"1 of 3 has voted.","back":"The books stay, and everyone can add more. The 1 vote so far is cleared, since the books can change."}},
+  {"in":{"voted":2,"members":3},"out":{"line":"2 of 3 have voted.","back":"The books stay, and everyone can add more. The 2 votes so far are cleared, since the books can change."}},
+  {"in":{"voted":3,"members":3},"out":{"line":"Everyone has voted.","back":"The books stay, and everyone can add more. The 3 votes so far are cleared, since the books can change."}},
+  {"in":{"voted":4,"members":3},"out":{"line":"Everyone has voted.","back":"The books stay, and everyone can add more. The 4 votes so far are cleared, since the books can change."}}
+]}

@@ -1,0 +1,7 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":{"kept":null,"sent":[],"books":["a","b"]},"out":[]},
+  {"in":{"kept":null,"sent":["b","gone","a"],"books":["a","b","c"]},"out":["b","a"]},
+  {"in":{"kept":[],"sent":["b","a"],"books":["a","b"]},"out":[]},
+  {"in":{"kept":["c","gone"],"sent":["b","a"],"books":["a","b","c"]},"out":["c"]},
+  {"in":{"kept":["gone","gone too"],"sent":["b","a"],"books":["a","b"]},"out":["b","a"]}
+]}

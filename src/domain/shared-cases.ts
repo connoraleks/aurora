@@ -33,6 +33,7 @@ import { QUOTES_CASES } from "./shared-cases-quotes";
 import { STATS_CASES } from "./shared-cases-stats";
 import { THEME_CASES } from "./shared-cases-theme";
 import { USAGE_CASES } from "./shared-cases-usage";
+import { VOTE_CASES } from "./shared-cases-vote";
 import { bookShelfLabel } from "./shelf-label";
 import { HEARD_FROM } from "./signup-answers";
 import { displayNameSchema, usernameSchema } from "./usernames";
@@ -323,6 +324,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...PAGE_CASES,
   ...BOOKPLATE_CASES,
   ...CLUBS_CASES,
+  ...VOTE_CASES,
   ...DISCUSSION_CASES,
   ...CUSTOMIZE_CASES,
   ...PORTRAIT_CASES,
