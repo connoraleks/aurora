@@ -108,7 +108,7 @@ private fun About(state: BookState, tags: TagMoves?, wide: Boolean, onRating: ()
 
 /** Each name opens that author's page. */
 @Composable
-private fun AuthorNames(authors: List<String>, open: (name: String) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+internal fun AuthorNames(authors: List<String>, open: (name: String) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     authors.forEachIndexed { i, name ->
         Box(
             Modifier.reaching().clickable(onClickLabel = "Open this author's books", onClick = { open(name) }).semantics { contentDescription = name; role = Role.Button }.defaultMinSize(48.dp, 48.dp),

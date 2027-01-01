@@ -178,16 +178,16 @@ class SupabaseClubCareTest {
                 report("r5", "message", "m2", "actioned"), report("r6", "comment", "k3", "dismissed"),
             ).toString(),
         )
-        service.answer("/rest/v1/comments", """[{"id":"k1","body":"You all","hidden_at":null,"deleted_at":null,"author":{"display_name":"Leo"}},{"id":"k3","body":"Hm","hidden_at":"$at","deleted_at":"$at","author":null}]""")
+        service.answer("/rest/v1/comments", """[{"id":"k1","club_book_id":"cb1","body":"You all","hidden_at":null,"deleted_at":null,"author":{"display_name":"Leo"}},{"id":"k3","club_book_id":"cb2","body":"Hm","hidden_at":"$at","deleted_at":"$at","author":null}]""")
         service.answer("rpc/club_message_reports", """[{"report_id":"r3","message_id":"m1","author_name":"Mo","body":"Nope","hidden":false,"gone":true}]""")
         assertEquals(
             listOf(
-                ClubReport("r1", "comment", "Hate speech", "Rude", ReportStatus.Open, at, "Ana", Reported("k1", "Leo", "You all")),
+                ClubReport("r1", "comment", "Hate speech", "Rude", ReportStatus.Open, at, "Ana", Reported("k1", "Leo", "You all", clubBookId = "cb1")),
                 ClubReport("r2", "comment", "Hate speech", null, ReportStatus.Open, at, null),
                 ClubReport("r3", "message", "Hate speech", null, ReportStatus.Open, at, "Ana", Reported("m1", "Mo", "Nope", gone = true)),
                 ClubReport("r4", "meeting", "boring", null, ReportStatus.Open, at, "Ana"),
                 ClubReport("r5", "message", "Hate speech", null, ReportStatus.Handled, at, "Ana"),
-                ClubReport("r6", "comment", "Hate speech", null, ReportStatus.Dismissed, at, "Ana", Reported("k3", "Former member", "Hm", hidden = true, gone = true)),
+                ClubReport("r6", "comment", "Hate speech", null, ReportStatus.Dismissed, at, "Ana", Reported("k3", "Former member", "Hm", hidden = true, gone = true, clubBookId = "cb2")),
             ),
             backend.clubReports("c1"),
         )

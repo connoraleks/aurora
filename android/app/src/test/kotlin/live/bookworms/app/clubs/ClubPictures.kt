@@ -49,6 +49,7 @@ import org.robolectric.RobolectricTestRunner
 class ClubPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withClubs().apply {
         me = Me("Sam Reed", "sam")
+        fresh = mapOf("cb-salt" to 3, "cb-Emma" to 2)
         clubs = clubs.map { if (it.id == "tide") it.copy(look = ClubLook(Bookplate(PlateFrame.entries.first(), PlateInk.entries.first(), PlateMotif.Feather, "TW"))) else it }
         books = listOf(row("The Salt Road", "reading", 41.0, "Ines Duarte", id = "salt").let { it.copy(book = it.book.copy(id = ROAD.id)) })
     }

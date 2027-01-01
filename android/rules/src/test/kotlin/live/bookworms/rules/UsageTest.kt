@@ -27,9 +27,10 @@ class UsageTest {
             "Screen.name" to Screen.entries.map { it.word }, "Book.status" to Usage.STATUSES, "Book.via" to BookVia.entries.map { it.word }, "Book.kind" to listOf("book", "comic"),
             "Progress.format" to Format.entries.map { it.key }, "Progress.mode" to ProgressMode.entries.map { it.word }, "Progress.via" to ProgressVia.entries.map { it.word },
             "Progress.finished" to listOf("true", "false"), "Store.name" to Usage.STORES, "Search.kind" to SearchKind.entries.map { it.word }, "Club.via" to ClubVia.entries.map { it.word },
+            "Discussion.kind" to DiscussionKind.entries.map { it.word },
         )
-        // The rest comes with its screens: the reader, and talking about books.
-        assertEquals(setOf("Reader.kind", "Discussion.kind"), website.keys - android.keys)
+        // The rest comes with its screen, the reader.
+        assertEquals(setOf("Reader.kind"), website.keys - android.keys)
         for ((detail, words) in android) assertEquals(detail, website[detail], words)
     }
 
@@ -38,6 +39,7 @@ class UsageTest {
         val signals = listOf(
             Signal.viewed(Screen.Home), Signal.errorShown(Screen.Library), Signal.bookAdded("reading", BookVia.Series, comic = true)!!,
             Signal.progressLogged("ebook", ProgressMode.Left, ProgressVia.Timer, finished = false)!!, Signal.storeOpened("libby"), Signal.searchNoResults(SearchKind.Comic), Signal.Onboarded, Signal.FeedbackSent, Signal.clubJoined(ClubVia.InAppInvite),
+            Signal.discussionPosted(DiscussionKind.Reply),
         )
         for (signal in signals) {
             val allowed = website.getValue(signal.type.word)

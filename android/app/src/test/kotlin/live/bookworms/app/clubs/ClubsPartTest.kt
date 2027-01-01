@@ -2,9 +2,11 @@ package live.bookworms.app.clubs
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import java.time.ZoneId
@@ -87,13 +89,23 @@ class ClubsPartTest : OnClubs() {
         show()
         appears("You 41%")
         to("Tidewater").performSemanticsAction(SemanticsActions.OnLongClick)
-        for (choice in listOf("View club", "View book", "Log progress")) assertTrue(choice, has(hasText(choice)))
+        for (choice in listOf("View club", "View book", "Discussion", "Log progress")) assertTrue(choice, has(hasText(choice)))
         pick("View book")
-        for (choice in listOf("View club", "Log progress")) {
+        for (choice in listOf("View club", "Discussion", "Log progress")) {
             to("More options for Tidewater").performClick()
             pick(choice)
         }
-        assertEquals(listOf("book salt", "club tide", "log salt"), opened)
+        assertEquals(listOf("book salt", "club tide", "talk of tide about cb-salt", "log salt"), opened)
+    }
+
+    @Test fun `what's new is one tap away`() {
+        show()
+        appears("3 new comments")
+        button("Discussion").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("talk of tide about cb-salt"), opened)
+        later { yourClubs.seen("cb-salt") }
+        appears("No new comments")
+        button("Discussion").assertExists()
     }
 
     @Test fun `the menu of a club you run invites people, with a book or without`() {
@@ -126,7 +138,7 @@ class ClubsPartTest : OnClubs() {
         assertFalse(has(hasText("Log progress")) || has(hasText("Start reading")))
         pick("View club")
         to("More options for Quiet Pages").performClick()
-        assertFalse(has(hasText("View book")))
+        assertFalse(has(hasText("View book")) || has(hasText("Discussion") and hasAnyAncestor(isPopup())))
         pick("View club")
         assertEquals(listOf("club tide", "club quiet"), opened)
     }

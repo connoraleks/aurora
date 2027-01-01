@@ -5,6 +5,9 @@ import java.util.Locale
 
 /** The small wording that turns up all over the app (src/domain/words.ts, ios/Shared/Words.swift). */
 object Words {
+    /** In whole characters, as the database counts them: an emoji is one. */
+    fun length(text: String): Int = text.codePointCount(0, text.length)
+
     /** "1,234". The app is in US English, whatever the phone is set to. */
     fun formatCount(n: Int): String = NumberFormat.getIntegerInstance(Locale.US).format(n)
 
@@ -13,6 +16,9 @@ object Words {
 
     /** "1 book", "1,234 books", "2 finishes". */
     fun counted(n: Int, one: String, many: String = one + "s"): String = "${formatCount(n)} ${if (n == 1) one else many}"
+
+    /** "3 new". Past 99 nobody counts. */
+    fun fresh(n: Int): String = if (n > 99) "99+ new" else "$n new"
 
     /** "3.5 stars" for a rating of 7: ratings are kept in halves, 1 to 10. */
     fun formatStars(rating: Int): String = "${rating / 2}${if (rating % 2 == 1) ".5" else ""} ${if (rating == 2) "star" else "stars"}"

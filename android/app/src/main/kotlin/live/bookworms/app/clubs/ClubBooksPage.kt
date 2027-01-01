@@ -125,7 +125,7 @@ fun ClubBooksPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, studio:
                     UpNext(club, starting, moves) { book ->
                         StartQuestion(book, club.current, today, changing.busy, { day -> changing.run { reads.start(book, club.current?.id, day) } }) { starting = null }
                     }
-                    if (club.finished.isNotEmpty()) Finished(club, moves)
+                    if (club.finished.isNotEmpty()) Finished(club, at.known.fresh, moves)
                 }
                 if (maxWidth >= 720.dp && !Theme.largeText) Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Column(Modifier.weight(1f)) { now() }
@@ -174,6 +174,7 @@ private fun ReadingNow(club: Club, at: AtClub, me: String, today: String, zone: 
                         ClubBooks.readingSince(current.startedAt, today, zone)?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.footnote) }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SmallPill("Discussion", { moves.doors.talk(club.id, current.id) }, fresh = at.known.fresh[current.id] ?: 0, strong = true)
                         NextMove(current.book, at.mine, at.books != null, moves.own)
                         if (club.role.isAdmin) SmallPill("Mark finished", { moves.ask(Over.Finish, current) }, enabled = !moves.busy)
                     }
@@ -223,11 +224,7 @@ private fun WhereEveryoneIs(club: Club, places: List<ClubPlace>, me: String, ope
     Text("Where everyone is", Modifier.semantics { heading() }, color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
     if (rows.isEmpty()) return@Column Text("Nobody has logged progress yet.", color = Theme.colors.inkMuted, style = Theme.footnote)
     RaceLine(rows, me, Race.spoken(rows, me, name), { RacingFace(who[it], yours = it == me) })
-    val passed = Race.passedYou(rows, me)
-    if (passed.isNotEmpty()) {
-        val first = Words.firstName(name(passed.first()))
-        Text("🏃 ${if (passed.size == 1) first else "$first and ${Words.counted(passed.size - 1, "other")}"} passed you this week.", color = Theme.colors.inkMuted, style = Theme.footnote)
-    }
+    PassedYou(rows, me) { who[it]?.person?.displayName }
     Column { for (row in rows) Place(name(row.userId), row, who[row.userId]?.person?.let { { open(it.username) } }) }
 }
 
@@ -286,9 +283,17 @@ private fun BookRow(book: ClubBook, open: (String) -> Unit, modifier: Modifier =
     OpenRow(book.book.title, listOf(book.book.authors.joinToString()), { open(book.book.id) }, chevron = false, hold = hold) { BookCover(book.book.title, book.book.authors.firstOrNull(), book.book.coverUrl, Modifier.width(36.dp), small = true) }
 }
 
+/** All it has read, each with what the club says of it. What's new there comes first. */
 @Composable
-private fun Finished(club: Club, moves: ClubBookMoves) = TitledCard("Finished", end = { Text(Words.counted(club.finished.size, "book"), color = Theme.colors.inkMuted, style = Theme.footnote) }) {
-    Lines(club.finished, { it.id }) { BookRow(it, moves.doors.book) }
+private fun Finished(club: Club, fresh: Map<String, Int>, moves: ClubBookMoves) = TitledCard("Finished", end = { Text(Words.counted(club.finished.size, "book"), color = Theme.colors.inkMuted, style = Theme.footnote) }) {
+    Lines(club.finished.sortedBy { (fresh[it.id] ?: 0) == 0 }, { it.id }) { book ->
+        val new = fresh[book.id] ?: 0
+        // Under a title it would squeeze, the button lines up with it.
+        Beside(Modifier.fillMaxWidth(), under = 0.dp, inset = 48.dp) {
+            BookRow(book, moves.doors.book)
+            SmallPill("Discussion", { moves.doors.talk(club.id, book.id) }, says = "Discussion for ${book.book.title}" + if (new > 0) ", ${Words.fresh(new)}" else "", fresh = new, strong = new > 0)
+        }
+    }
     val latest = club.finished.first()
     SmallPill("Share how we rated ${latest.book.title}", { moves.share(Moment.ClubFinish(latest.id, latest.book.id, club.name)) }, icon = R.drawable.share)
 }

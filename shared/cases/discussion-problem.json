@@ -1,0 +1,5 @@
+{"from": "src/domain/discussion.ts", "cases": [
+  {"in":"42501","out":"Couldn't post that. Are you still in this club?"},
+  {"in":"XX000","out":"Couldn't post that. Try again."},
+  {"in":null,"out":"Couldn't post that. Try again."}
+]}

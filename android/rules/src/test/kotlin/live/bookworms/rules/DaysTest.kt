@@ -1,6 +1,9 @@
 package live.bookworms.rules
 
 import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DaysTest {
@@ -18,4 +21,7 @@ class DaysTest {
             else -> error("${it.ask} isn't asked here")
         }
     }
+
+    @Test
+    fun `a day with its time is told in the phone's own zone`() = assertEquals("Dec 31 at 7:05 PM", Days.dayTime(Instant.parse("2027-01-01T00:05:00Z"), ZoneId.of("America/New_York")))
 }

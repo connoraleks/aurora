@@ -1,0 +1,8 @@
+{"from": "src/domain/passages.ts", "cases": [
+  {"in":{"first":1,"last":1,"pages":400},"out":{"kind":"pages","from":0,"to":0.25,"label":"Chapter 1"}},
+  {"in":{"first":50,"last":52,"pages":400},"out":{"kind":"pages","from":12.25,"to":13,"label":"The Tide"}},
+  {"in":{"first":52,"last":50,"pages":400},"out":{"kind":"pages","from":12.25,"to":13,"label":"The Tide"}},
+  {"in":{"first":400,"last":400,"pages":400},"out":{"kind":"pages","from":99.75,"to":100,"label":null}},
+  {"in":{"first":199,"last":201,"pages":333},"out":{"kind":"pages","from":59.46,"to":60.36,"label":"Chapter 3"}},
+  {"in":{"first":1,"last":1,"pages":1},"out":{"kind":"pages","from":0,"to":100,"label":null}}
+]}

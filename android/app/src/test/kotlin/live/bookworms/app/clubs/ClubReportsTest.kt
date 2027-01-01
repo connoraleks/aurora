@@ -22,12 +22,12 @@ import org.robolectric.annotation.Config
 /** Four that wait and two that don't. */
 internal fun FakeBackend.withReports() = apply {
     clubReports = mapOf("tide" to listOf(
-        ClubReport("r-1", ClubReport.COMMENT, "Unmarked spoilers", "Gives away who drowns.", ReportStatus.Open, "2026-12-30T10:00:00+00:00", "Ana Reyes", Reported("c-1", "Leo Park", "It's the sister who drowns.")),
+        ClubReport("r-1", ClubReport.COMMENT, "Unmarked spoilers", "Gives away who drowns.", ReportStatus.Open, "2026-12-30T10:00:00+00:00", "Ana Reyes", Reported("c-1", "Leo Park", "It's the sister who drowns.", clubBookId = "cb-salt")),
         ClubReport("r-2", ClubReport.MESSAGE, "Harassment or bullying", null, ReportStatus.Open, "2026-12-29T10:00:00+00:00", null, Reported("m-1", "Tom Okafor", "Nobody asked you.")),
         ClubReport("r-3", "meeting", "Sharing book files or piracy", null, ReportStatus.Open, "2026-12-28T10:00:00+00:00", "Leo Park"),
         ClubReport("r-4", ClubReport.COMMENT, "Unmarked spoilers", null, ReportStatus.Open, "2026-12-27T10:00:00+00:00", "Leo Park"),
-        ClubReport("r-5", ClubReport.COMMENT, "Something else", null, ReportStatus.Handled, "2026-12-20T10:00:00+00:00", "Leo Park", Reported("c-2", "Former member", "Buy my book.", hidden = true)),
-        ClubReport("r-6", ClubReport.COMMENT, "Something else", null, ReportStatus.Dismissed, "2026-12-19T10:00:00+00:00", "Leo Park", Reported("c-3", "Ana Reyes", "I didn't like it.", gone = true)),
+        ClubReport("r-5", ClubReport.COMMENT, "Something else", null, ReportStatus.Handled, "2026-12-20T10:00:00+00:00", "Leo Park", Reported("c-2", "Former member", "Buy my book.", hidden = true, clubBookId = "cb-Emma")),
+        ClubReport("r-6", ClubReport.COMMENT, "Something else", null, ReportStatus.Dismissed, "2026-12-19T10:00:00+00:00", "Leo Park", Reported("c-3", "Ana Reyes", "I didn't like it.", gone = true, clubBookId = "cb-salt")),
     ))
 }
 
@@ -42,7 +42,7 @@ class ClubReportsTest : OnClubs() {
     private fun show(until: String = "Ana Reyes reported") {
         later { yourClubs.load() }
         reports = ClubReports(service, ClubModel(service, yourClubs, copies, ME, "tide"), "tide", notes)
-        onClubs { ClubReportsPage(reports) { opened += "back" } }
+        onClubs { ClubReportsPage(reports, clubDoors) { opened += "back" } }
         appears(until)
     }
 
@@ -70,6 +70,14 @@ class ClubReportsTest : OnClubs() {
         for (one in listOf("Hide the comment by Leo Park", "Hide the message by Tom Okafor", "Mark Leo Park's report of a meeting as handled", "Mark Leo Park's report of a comment as handled")) called(one).assertExists()
         assertEquals(4, page.onAllNodes(hasText("Dismiss")).fetchSemanticsNodes().size)
         assertEquals("hiding handles it", 2, page.onAllNodes(hasText("Mark handled")).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `a comment leads to where it was said, settled or not`() {
+        show()
+        assertEquals("not a message's, a meeting's, or one that isn't given out", 3, page.onAllNodes(hasText("Open discussion")).fetchSemanticsNodes().size)
+        press("Open the discussion with the comment by Leo Park")
+        press("Open the discussion with the comment by Former member")
+        assertEquals(listOf("talk of tide about cb-salt", "talk of tide about cb-Emma"), opened)
     }
 
     @Test fun `hiding hides first, then the report is handled`() {

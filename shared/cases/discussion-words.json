@@ -1,0 +1,6 @@
+{"from": "src/domain/discussion.ts", "cases": [
+  {"in":"love","out":"Love"},
+  {"in":"laugh","out":"Laugh"},
+  {"in":"same","out":"Same"},
+  {"in":"wow","out":"Wow"}
+]}

@@ -23,6 +23,7 @@ data class FinishTime(
 /** In how many days you, your friends and your clubmates read a book (src/domain/finish-times.ts). Who is ranked, the database decides. */
 object FinishTimes {
     const val NOTE = "First day to last day, the same for every format."
+    const val CLUB_NOTE = "Shown once the club has met. Each person's clock starts on their own first day."
 
     /** All of them, or none when there's nobody but [me]. */
     fun shown(times: List<FinishTime>, me: String): List<FinishTime> = if (times.all { it.id == me }) emptyList() else times
@@ -52,6 +53,18 @@ object FinishTimes {
         val days = if (who.days == 1) "a day" else days(who.days!!)
         val name = Words.firstName(who.name)
         return Pace(if (others.size == 1) "$name finished it in $days" else "Quickest so far: $name, in $days", who)
+    }
+
+    data class Fastest(val title: String, val detail: String)
+
+    /** A club's heading: "Fastest finish: you", with in how many days. Null with fewer than two to compare. */
+    fun fastest(times: List<FinishTime>, me: String): Fastest? {
+        val done = done(times)
+        val first = done.filter { it.place == 1 }
+        if (done.size < 2 || first.isEmpty()) return null
+        val names = first.sortedByDescending { it.id == me }.map { if (it.id == me) "you" else Words.firstName(it.name) }
+        val how = if (first.size == 1) format(first[0].format)?.lowercase() else null
+        return Fastest("Fastest finish: ${if (names.size > 3) "a tie of ${names.size}" else Words.listed(names)}", listOfNotNull(days(first[0].days!!), how).joinToString())
     }
 
     /** After the name of somebody still reading: "is on day 4, at 71%". */

@@ -16,6 +16,7 @@ import java.util.Locale
  */
 object Days {
     private val short = DateTimeFormatter.ofPattern("MMM d", Locale.US)
+    private val dayTime = DateTimeFormatter.ofPattern("MMM d 'at' h:mm a", Locale.US)
 
     /** A day, also when a time follows it. */
     private fun day(text: String): LocalDate = LocalDate.parse(text.take(10))
@@ -34,6 +35,9 @@ object Days {
             else -> text("$day", if (day.year == now.atZone(zone).year) "MMM d" else "MMM d, yyyy")
         }
     }
+
+    /** "Dec 25 at 9:31 PM" */
+    fun dayTime(at: Instant, zone: ZoneId): String = dayTime.format(at.atZone(zone))
 
     /** The calendar day of an instant ("2026-12-24T03:30:00Z") in a time zone. */
     fun dayKey(instant: String, zone: String): String =

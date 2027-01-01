@@ -172,6 +172,11 @@ lists that and says how far it is. The design is
   after it in three places: `ClubInvites` (the sheet that asks people in and makes links), `ClubCare` (its settings, and
   for everybody the way out) and `ClubReports` (what members reported). Each asks the club again after a no, because
   somebody else may have done the same, or changed what you may do.
+- **A club's discussion** of a book is one `DiscussionModel`. What you may read is the database's answer each time, asked
+  again when your place or your spoiler shield changed, and none of it is kept on the phone. Going back a few pages, or
+  blocking somebody, takes off at once what you'd no longer be given, before the new answer is there. What a comment is
+  about is a `Spot` (`Passages`, rules), and a page, a chapter or a line that several talked about is one passage.
+  Your visit is saved once you've seen the comments, and then they're no longer new anywhere (`ClubStore.seen`).
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 - **A link to bookworms.live** comes in through `AppModel.follow`, which waits until you're signed in and set up. `WebLink`
   (rules) says which addresses have a page here; the manifest claims only those, and anything else goes on to the browser.

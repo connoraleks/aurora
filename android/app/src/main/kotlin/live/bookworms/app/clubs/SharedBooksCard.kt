@@ -52,7 +52,7 @@ internal fun SharedBooksCard(club: Club, room: ClubRoom, me: String, doors: Club
             }
         }
         if (all && room.sharedCount > room.shared.size) Hint("The ${Words.formatCount(room.shared.size)} with the most readers.")
-        SharedBooks.line(room.shared, club.members.size)?.let { BookLine(it.text, it.book, doors.book) }
+        SharedBooks.line(room.shared, club.members.size)?.let { BookLine(it.text, it.book, open = doors.book) }
     }
 }
 

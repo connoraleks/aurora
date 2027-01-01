@@ -165,11 +165,16 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
     }
 
     val cheering by crowd.activity.cheering.collectAsStateWithLifecycle()
-    val people = state.readers?.let { readers -> remember(readers, cheering, blocked) { PeopleRows.of(readers, crowd.activity.userId, blocked, cheering) } }
+    val clubs by crowd.clubs.lists.collectAsStateWithLifecycle()
+    val cards = clubs?.cards.orEmpty()
+    val people = state.readers?.let { readers -> remember(readers, cheering, blocked, state.copy, clubs) { PeopleRows.of(readers, crowd.activity.userId, blocked, cheering, state.copy, cards, clubs?.clubs?.mapTo(HashSet()) { it.id }) } }
+    // How much is new in their discussions comes with your clubs.
+    LaunchedEffect(crowd.clubs, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { crowd.clubs.load() } }
+    val you by crowd.you.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val yourPeople = YourPeople(
         people, ReviewMoves(crowd.activity.userId, crowd.covers, crowd.doors, crowd.activity::cheer), { reporting = it },
-        { if (!context.shareWords(WebLinks.book(model.bookId))) problem = NO_SHARING },
+        { if (!context.shareWords(WebLinks.book(model.bookId))) problem = NO_SHARING }, ClubWays(crowd.clubDoors, you),
     ).takeIf { people != null || !state.readersFailed }
 
     val found = FoundBook(state.title, authors = state.authors, bookId = model.bookId)
@@ -191,6 +196,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
                 scope.launch {
                     asked = true
                     try {
+                        crowd.clubs.load(force = true)
                         model.reload()
                     } finally {
                         asked = false
@@ -259,7 +265,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
 private val BAR = 56.dp
 
 /** Your people and the book, null until they're known, and what can be done with them. */
-private class YourPeople(val rows: PeopleRows?, val moves: ReviewMoves, val report: (userId: String) -> Unit, val share: () -> Unit)
+private class YourPeople(val rows: PeopleRows?, val moves: ReviewMoves, val report: (userId: String) -> Unit, val share: () -> Unit, val ways: ClubWays)
 
 /** The cards, one under the other or beside each other. */
 @Composable
@@ -334,7 +340,7 @@ private fun Cards(
     // Your people, and an issue's series.
     val people: (@Composable () -> Unit)? = if (yours == null && run == null) null else ({
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (yours != null) PeopleCard(yours.rows, yours.moves, timesOpen, PeopleActs({ turned = !timesOpen }, yours.report, yours.share), times = Modifier.onGloballyPositioned { timesAt = it.positionInRoot().y })
+            if (yours != null) PeopleCard(yours.rows, yours.moves, timesOpen, PeopleActs({ turned = !timesOpen }, yours.report, yours.share), yours.ways, times = Modifier.onGloballyPositioned { timesAt = it.positionInRoot().y })
             if (run != null) ComicCard(run, state.book?.seriesPosition, adding)
         }
     })

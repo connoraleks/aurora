@@ -151,7 +151,7 @@ class SupabaseQuotesTest {
     @Test fun `your clubs with the book`() = runBlocking {
         val backend = signedIn()
         service.answer("/rest/v1/club_books", """[{"id":"cb1","status":"finished","club":{"id":"c1","name":"Night Owls"}},{"id":"cb2","status":"current","club":{"id":"c2","name":"Leaves"}}]""")
-        assertEquals(listOf(ClubRead("cb1", "Night Owls", "finished"), ClubRead("cb2", "Leaves", "current")), backend.clubsReading("b1"))
+        assertEquals(listOf(ClubRead("cb1", "Night Owls", "finished", "c1"), ClubRead("cb2", "Leaves", "current", "c2")), backend.clubsReading("b1"))
         assertEquals("eq.b1", one("/rest/v1/club_books").param("book_id"))
     }
 

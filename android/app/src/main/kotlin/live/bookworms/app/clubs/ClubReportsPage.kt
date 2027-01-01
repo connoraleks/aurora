@@ -56,7 +56,7 @@ import live.bookworms.rules.Words
 
 /** What was reported in a club (ClubReportsView on the iPhone), what waits first, and what to do about each. */
 @Composable
-fun ClubReportsPage(reports: ClubReports, back: () -> Unit) {
+fun ClubReportsPage(reports: ClubReports, doors: ClubDoors, back: () -> Unit) {
     val known by reports.page.page.collectAsStateWithLifecycle()
     val here by reports.here.collectAsStateWithLifecycle()
     val settling by reports.settling.collectAsStateWithLifecycle()
@@ -79,7 +79,7 @@ fun ClubReportsPage(reports: ClubReports, back: () -> Unit) {
                         all == null && here.old != null -> NotLoaded(here.old, "what was reported") { reports.load() }
                         all == null -> WhenSlow { Waiting("Loading what was reported") }
                         all.isEmpty() -> EmptyNote("Nothing reported", "When a member reports something here, it shows up for admins.")
-                        else -> for (report in all) key(report.id) { ReportCard(report, report.id in settling, { does { reports.hide(report) } }) { does { reports.settle(report, it) } } }
+                        else -> for (report in all) key(report.id) { ReportCard(report, report.id in settling, { doors.talk(club.id, it) }, { does { reports.hide(report) } }) { does { reports.settle(report, it) } } }
                     }
                 }
             }
@@ -89,7 +89,7 @@ fun ClubReportsPage(reports: ClubReports, back: () -> Unit) {
 }
 
 @Composable
-private fun ReportCard(report: ClubReport, busy: Boolean, hide: () -> Unit, settle: (ReportStatus) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), padding = 16.dp) {
+private fun ReportCard(report: ClubReport, busy: Boolean, talk: (clubBookId: String) -> Unit, hide: () -> Unit, settle: (ReportStatus) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), padding = 16.dp) {
     val open = report.status == ReportStatus.Open
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Beside(Modifier.fillMaxWidth()) {
@@ -100,6 +100,7 @@ private fun ReportCard(report: ClubReport, busy: Boolean, hide: () -> Unit, sett
         report.details?.let { Text("“$it”", color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontStyle = FontStyle.Italic)) }
         val what = report.what
         if (what != null) Said(what) else if (report.isComment) Text("The comment is past where you've read, or was deleted.", color = Theme.colors.inkMuted, style = Theme.footnote)
+        what?.clubBookId?.let { SmallPill("Open discussion", { talk(it) }, says = "Open the discussion with the comment by ${what.author}") }
         if (open) Settling(report, busy, hide, settle)
     }
 }

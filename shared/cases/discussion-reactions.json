@@ -1,0 +1,4 @@
+{"from": "src/domain/discussion.ts", "cases": [
+  {"in":[],"out":[{"kind":"love","count":0,"mine":false},{"kind":"laugh","count":0,"mine":false},{"kind":"same","count":0,"mine":false},{"kind":"wow","count":0,"mine":false}]},
+  {"in":[{"kind":"same","user_id":"ana"},{"kind":"love","user_id":"me"},{"kind":"same","user_id":"me"},{"kind":"cheer","user_id":"ana"}],"out":[{"kind":"love","count":1,"mine":true},{"kind":"laugh","count":0,"mine":false},{"kind":"same","count":2,"mine":true},{"kind":"wow","count":0,"mine":false}]}
+]}

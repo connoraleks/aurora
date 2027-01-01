@@ -1,6 +1,7 @@
 package live.bookworms.app.data
 
 import android.net.Uri
+import io.github.jan.supabase.postgrest.from
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import live.bookworms.app.library.label
 import live.bookworms.rules.AppVersions
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookPerson
@@ -27,6 +29,8 @@ import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
+import live.bookworms.rules.Comment
+import live.bookworms.rules.Discussion
 import live.bookworms.rules.Dismissal
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.FinishGoal
@@ -35,6 +39,7 @@ import live.bookworms.rules.FixState
 import live.bookworms.rules.FixWeek
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.GetACopy
+import live.bookworms.rules.Given
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.GoalChoice
 import live.bookworms.rules.GoalPace
@@ -45,12 +50,14 @@ import live.bookworms.rules.InviteState
 import live.bookworms.rules.Keepsake
 import live.bookworms.rules.KeepsakeSpot
 import live.bookworms.rules.Keepsakes
+import live.bookworms.rules.LastHere
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Moment
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.PaceGoal
 import live.bookworms.rules.PageStatus
 import live.bookworms.rules.PageTheme
+import live.bookworms.rules.Passage
 import live.bookworms.rules.Person
 import live.bookworms.rules.PickVoteBook
 import live.bookworms.rules.PictureLook
@@ -67,6 +74,7 @@ import live.bookworms.rules.ShelfGoal
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SpaceBook
+import live.bookworms.rules.Spot
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import live.bookworms.rules.ThemeBook
@@ -74,6 +82,9 @@ import live.bookworms.rules.Trophy
 import live.bookworms.rules.Unlock
 import live.bookworms.rules.UpcomingGoal
 import live.bookworms.rules.WrapMonth
+
+/** When something was changed in it. */
+private const val LATELY = "2026-12-31T12:00:00+00:00"
 
 /** The service for tests of screens and models: set what it answers, then look at [asked]. */
 class FakeBackend(start: Session = Session.SignedOut()) : Backend {
@@ -1809,7 +1820,106 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun hideComment(id: String) = changing("hideComment $id") { hides(id) }
     override suspend fun hideMessage(id: String) = changing("hideMessage $id") { hides(id) }
-    private fun hides(id: String) = reported { if (it.what?.id == id) it.copy(what = it.what?.copy(hidden = true)) else it }
+    private fun hides(id: String) {
+        reported { if (it.what?.id == id) it.copy(what = it.what?.copy(hidden = true)) else it }
+        if (talks.values.any { talk -> talk.comments.any { it.id == id } }) says(id, { admins(it) }) { it.copy(hiddenAt = LATELY) }
+    }
+
+    /** Everything said about clubs' books, by the club book's id, also what's further on than you are. */
+    var talks = mapOf<String, Talk>()
+    var lastHere = LastHere()
+    var clubTimes = mapOf<String, List<FinishTime>>()
+
+    /** New to you, by the club book's id. */
+    var fresh = mapOf<String, Int>()
+
+    private fun inClub(talk: Talk) = clubs.any { it.id == talk.clubId } && (clubPages[talk.clubId]?.let { club -> (club.books + club.finished).any { it.id == talk.clubBookId } } ?: true)
+    private fun admins(talk: Talk) = clubs.any { it.id == talk.clubId && it.role.isAdmin }
+
+    /** As the database does: what's past your place waits, yours never does, and what an admin hid only they and its writer see. */
+    override suspend fun discussion(clubBookId: String): Talk? {
+        ask("discussion $clubBookId")
+        val talk = talks[clubBookId]?.takeIf(::inClub) ?: return null
+        val yours = books.find { it.bookId == talk.book.id }
+        val reached = if (yours == null) 0.0 else Discussion.reached(yours.percent, yours.status, yours.spoilerShield)
+        val open = talk.comments.filter { it.authorId !in blockedIds && (it.hiddenAt == null || it.authorId == ME || admins(talk)) }
+        val (ahead, here) = open.partition { it.anchor > reached && it.authorId != ME }
+        val waits = ahead.filter { it.deletedAt == null }
+        val about = talk.passages.filter { passage -> passage.anchor <= reached || here.any { it.passageId == passage.id } }
+        return talk.copy(comments = here, passages = about, locked = waits.size, nextLocked = waits.minOfOrNull { it.anchor }, reached = reached).also { after("discussion $clubBookId") }
+    }
+
+    override suspend fun visitDiscussion(clubBookId: String): LastHere {
+        ask("visitDiscussion $clubBookId")
+        fresh = fresh - clubBookId
+        clubCards = clubCards.mapValues { (_, card) -> if (card.clubBookId == clubBookId) card.copy(newComments = 0) else card }
+        return lastHere
+    }
+
+    override suspend fun clubFinishTimes(clubBookId: String): List<FinishTime> {
+        ask("clubFinishTimes $clubBookId")
+        return clubTimes[clubBookId].orEmpty()
+    }
+
+    private fun talksOn(clubBookId: String, change: (Talk) -> Talk) {
+        talks = talks + (clubBookId to change(talks[clubBookId]?.takeIf(::inClub) ?: throw BackendError(403, ClubCareBackend.NOT_YOURS, "no", forReader = Discussion.postProblem(ClubCareBackend.NOT_YOURS))))
+    }
+
+    private fun Talk.with(said: NewComment) = copy(comments = comments + Comment(
+        "said-${comments.size + 1}", said.parentId, said.passageId, ME, said.words, maxOf(said.anchor, comments.find { it.id == said.parentId }?.anchor ?: 0.0), said.label, LATELY,
+        author = Comment.Author("sam", "Sam"),
+    ))
+
+    override suspend fun comment(clubBookId: String, said: NewComment) = changing("comment $clubBookId ${said.anchor} ${said.label} to ${said.parentId} under ${said.passageId}: ${said.words}") { talksOn(clubBookId) { it.with(said) } }
+
+    override suspend fun markPassage(clubBookId: String, spot: Spot, words: String) = changing("markPassage $clubBookId ${spot.kind.key} ${spot.from} ${spot.to} ${spot.label}: $words") {
+        talksOn(clubBookId) { talk ->
+            val there = talk.passages.find { it.kind == spot.kind.key && it.from == spot.from && it.anchor == spot.to }
+            val passage = there ?: Passage("marked-${talk.passages.size + 1}", spot.kind.key, null, spot.label, spot.from, spot.to, LATELY)
+            (if (there == null) talk.copy(passages = talk.passages + passage) else talk).with(NewComment(words, spot.to, spot.label, passageId = passage.id))
+        }
+    }
+
+    override suspend fun yourComments(clubBookId: String): Map<String, String> {
+        ask("yourComments $clubBookId")
+        return talks[clubBookId]?.comments.orEmpty().filter { it.authorId == ME }.associate { it.id to it.body }
+    }
+
+    /** Changes one comment, if it's theirs who [may]. */
+    private fun says(id: String, may: (Talk) -> Boolean, change: (Comment) -> Comment) {
+        val talk = talks.values.find { talk -> talk.comments.any { it.id == id } }?.takeIf { inClub(it) && may(it) } ?: throw yours
+        talks = talks + (talk.clubBookId to talk.copy(comments = talk.comments.map { if (it.id == id) change(it) else it }))
+    }
+
+    private fun mine(id: String): (Talk) -> Boolean = { talk -> talk.comments.any { it.id == id && it.authorId == ME && it.deletedAt == null } }
+
+    override suspend fun editComment(id: String, words: String) = changing("editComment $id $words") { says(id, mine(id)) { it.copy(body = words, editedAt = LATELY) } }
+    override suspend fun deleteComment(id: String) = changing("deleteComment $id") { says(id, mine(id)) { it.copy(body = "", deletedAt = LATELY) } }
+    override suspend fun showComment(id: String) = changing("showComment $id") { says(id, ::admins) { it.copy(hiddenAt = null) } }
+
+    override suspend fun react(commentId: String, kind: String, on: Boolean) = changing("react $commentId $kind $on") {
+        says(commentId, { true }) { comment -> comment.copy(reactions = comment.reactions.filter { it != Given(kind, ME) } + listOfNotNull(Given(kind, ME).takeIf { on })) }
+    }
+
+    override suspend fun reactToPassage(passageId: String, kind: String, on: Boolean) = changing("reactToPassage $passageId $kind $on") {
+        talks = talks.mapValues { (_, talk) -> talk.copy(passages = talk.passages.map { if (it.id == passageId) it.reacting(kind, on) else it }) }
+    }
+
+    override suspend fun reportComment(id: String, reason: ReportReason, details: String?) = ask("reportComment $id ${reason.key} $details")
+
+    override suspend fun newComments(clubId: String): Map<String, Int> {
+        ask("newComments $clubId")
+        return fresh
+    }
+
+    override suspend fun setClubCover(clubBookId: String, coverUrl: String?) = changing("setClubCover $clubBookId $coverUrl") {
+        changesBooks(clubOf(clubBookId)) { club ->
+            fun ClubBook.covered() = if (id == clubBookId) copy(book = book.copy(coverUrl = coverUrl)) else this
+            club.copy(books = club.books.map { it.covered() }, finished = club.finished.map { it.covered() })
+        }
+        talks = talks.mapValues { (id, talk) -> if (id == clubBookId) talk.copy(book = talk.book.copy(coverUrl = coverUrl)) else talk }
+        clubCards = clubCards.mapValues { (_, card) -> if (card.clubBookId == clubBookId) card.copy(book = card.book?.copy(coverUrl = coverUrl)) else card }
+    }
 
     override suspend fun goodreadsFile(): ByteArray {
         ask("goodreadsFile")

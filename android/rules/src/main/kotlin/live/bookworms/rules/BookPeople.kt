@@ -44,6 +44,13 @@ object BookPeople {
         else -> "has it"
     }
 
+    /** After a club's name: what it has to do with the book. */
+    fun clubLine(status: String): String = when (status) {
+        "current" -> "is reading this"
+        "finished" -> "read this"
+        else -> "has this lined up"
+    }
+
     /** Under somebody who's reading it: "Reading · audiobook". */
     fun note(status: String, format: String?): String? {
         val how = when (Format.of(format)) {

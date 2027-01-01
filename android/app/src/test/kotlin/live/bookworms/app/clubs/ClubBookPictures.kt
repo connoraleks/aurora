@@ -37,6 +37,7 @@ import org.robolectric.RobolectricTestRunner
 class ClubBookPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withClubs().apply {
         me = Me("Sam Reed", "sam")
+        fresh = mapOf("cb-salt" to 3, "cb-Emma" to 2)
         books = listOf(row("The Salt Road", "reading", 41.0, "Ines Duarte", id = "salt").let { it.copy(book = it.book.copy(id = ROAD.id)) }, row("Emma", "want_to_read", author = "Jane Austen"))
         clubPages = clubPages.mapValues { (_, club) ->
             club.copy(books = listOf(

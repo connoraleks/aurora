@@ -54,11 +54,14 @@ import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookQuotes
 import live.bookworms.app.data.BookRatings
 import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.ClubCard
+import live.bookworms.app.data.ClubRead
 import live.bookworms.app.data.Collects
 import live.bookworms.app.data.CoverOption
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.data.SavedQuote
@@ -84,6 +87,8 @@ import live.bookworms.app.stats.someStats
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.ClubPlace
+import live.bookworms.rules.ClubRole
 import live.bookworms.rules.Comics
 import live.bookworms.rules.DailyAverage
 import live.bookworms.rules.FinishEstimate
@@ -93,6 +98,7 @@ import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GetACopy
 import live.bookworms.rules.Moment
 import live.bookworms.rules.Person
+import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -852,6 +858,24 @@ class BookPageTest {
         button("Ana Reyes finished it").performScrollTo().performClick()
         button("Reply").performScrollTo().performClick()
         assertEquals(listOf("person ana_reads", "review r-ana false"), opened)
+    }
+
+    @Test fun `a club of yours that reads it leads to its discussion, where nothing is new once you were there`() {
+        service.clubs = listOf(MyClub("tide", "Tidewater", ClubRole.Member, 4))
+        service.clubCards = mapOf("tide" to ClubCard("tide", SpaceBook("book-c1", "Piranesi"), "cb-1", newComments = 2))
+        service.clubsReading = listOf(ClubRead("cb-1", "Tidewater", "current", "tide"))
+        service.places = mapOf("cb-1" to listOf(ClubPlace(ME, 5.0), ClubPlace("ana", 71.0)))
+        ana()
+        show()
+        appears("Tidewater is reading this")
+        appears("Discussion · 2 new")
+        named("Ana Reyes 71%, You 41%").assertDoesNotExist()
+        page.onNodeWithContentDescription("Ana Reyes 71%, You 41%").assertExists()
+        button("Discussion · 2 new").performScrollTo().performClick()
+        assertEquals(listOf("talk of tide about cb-1"), opened)
+        page.runOnIdle { crowd.clubs.seen("cb-1") }
+        appears("Discussion")
+        isGone("Discussion · 2 new")
     }
 
     @Test fun `and as they wrote it when you'd rather`() {

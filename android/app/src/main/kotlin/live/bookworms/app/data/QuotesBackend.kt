@@ -42,7 +42,7 @@ data class NewQuote(val body: String, val note: String?, val place: QuotePlace, 
 
 /** A club of yours that has the book: "current", "finished" or "upcoming". */
 @Serializable
-data class ClubRead(val clubBookId: String, val clubName: String, val status: String)
+data class ClubRead(val clubBookId: String, val clubName: String, val status: String, val clubId: String)
 
 /** The passages saved from a book. Who sees which is the database's to say. */
 interface QuotesBackend {

@@ -35,6 +35,7 @@ import live.bookworms.app.design.Choice
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Overline
 import live.bookworms.app.design.ProgressLine
+import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
@@ -49,11 +50,11 @@ import live.bookworms.rules.ClubWords
 import live.bookworms.rules.MeetingTimes
 import live.bookworms.rules.SpaceBook
 
-/** Where what's about a club leads. [club] and [people] take its id, [person] a username. [all] is every club of yours. [start] and [join] get you into one, [invite] others into this one, and [settings] look after it, or get you out. [reports] is what its members reported. [books] are all of its books, and [choose] picks one to read now or next. [read] puts a book in your library, as one you're reading. */
+/** Where what's about a club leads. [club] and [people] take its id, [person] a username. [all] is every club of yours. [start] and [join] get you into one, [invite] others into this one, and [settings] look after it, or get you out. [reports] is what its members reported. [books] are all of its books, and [choose] picks one to read now or next. [talk] is what the club says about one of them, by its id there. [read] puts a book in your library, as one you're reading. */
 class ClubDoors(
     val club: (String) -> Unit, val people: (String) -> Unit, val book: (String) -> Unit, val person: (String) -> Unit,
     val all: () -> Unit, val start: () -> Unit, val join: () -> Unit, val invite: (String) -> Unit, val settings: (String) -> Unit, val reports: (String) -> Unit,
-    val books: (String) -> Unit, val choose: (clubId: String, now: Boolean) -> Unit, val read: suspend (SpaceBook) -> Outcome,
+    val books: (String) -> Unit, val choose: (clubId: String, now: Boolean) -> Unit, val talk: (clubId: String, clubBookId: String) -> Unit, val read: suspend (SpaceBook) -> Outcome,
 )
 
 /** Your copy of the club's book, and how far you are in it: your library says it once [books] is in, so a log moves the card at once. */
@@ -72,7 +73,7 @@ private class Yours(card: ClubCard?, books: List<ShelfRow>?) {
 @Composable
 internal fun ClubPanel(club: MyClub, card: ClubCard?, books: List<ShelfRow>?, doors: ClubDoors, modifier: Modifier = Modifier) {
     val yours = Yours(card, books)
-    val choices: BookMenu.() -> List<Choice> = { about(club, card?.book, yours, doors) }
+    val choices: BookMenu.() -> List<Choice> = { about(club, card, yours, doors) }
     val menu = LocalBookMenu.current
     HeldFor(menu?.let { { it.choices() } }, modifier) { hold ->
         GlassPanel(Modifier.fillMaxWidth().clip(PanelShape).combinedClickable(onClickLabel = "Open club", onLongClickLabel = hold?.says, onLongClick = hold?.act) { doors.club(club.id) }, padding = 18.dp) {
@@ -84,14 +85,16 @@ internal fun ClubPanel(club: MyClub, card: ClubCard?, books: List<ShelfRow>?, do
                 }
             }
             val book = card?.book
-            if (book != null) Reading(club, card, book, yours.percent, last) else NoBook(club, card, last)
+            if (book != null) Reading(club, card, book, yours.percent, doors, last) else NoBook(club, card, last)
         }
     }
 }
 
-private fun BookMenu.about(club: MyClub, book: SpaceBook?, yours: Yours, doors: ClubDoors) = buildList {
+private fun BookMenu.about(club: MyClub, card: ClubCard?, yours: Yours, doors: ClubDoors) = buildList {
+    val book = card?.book
     add(Choice("View club", R.drawable.groups) { doors.club(club.id) })
     if (book != null) add(Choice("View book", R.drawable.book) { doors.book(book.id) })
+    card?.talk?.let { add(Choice("Discussion", R.drawable.comment) { doors.talk(club.id, it) }) }
     if (club.role.isAdmin) add(Choice("Invite people", R.drawable.person_add) { doors.invite(club.id) })
     if (book == null) return@buildList
     if (yours.percent == null) {
@@ -101,8 +104,11 @@ private fun BookMenu.about(club: MyClub, book: SpaceBook?, yours: Yours, doors: 
     }
 }
 
+/** The place in the club of the book that's being talked about. */
+private val ClubCard.talk get() = clubBookId.takeIf { book != null }
+
 @Composable
-private fun Reading(club: MyClub, card: ClubCard, book: SpaceBook, mine: Double?, last: @Composable (@Composable () -> Unit) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun Reading(club: MyClub, card: ClubCard, book: SpaceBook, mine: Double?, doors: ClubDoors, last: @Composable (@Composable () -> Unit) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     val large = Theme.largeText
     // "Reading …" says its title.
     val cover = @Composable { Box(Modifier.clearAndSetSemantics {}) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(56.dp), small = true) } }
@@ -129,7 +135,12 @@ private fun Reading(club: MyClub, card: ClubCard, book: SpaceBook, mine: Double?
         }
         ProgressLine(mine ?: 0.0, Modifier.padding(top = 8.dp), height = 5.dp)
         Spacer(Modifier.height(14.dp))
-        last { News(card.newComments) }
+        last {
+            Beside(Modifier.fillMaxWidth(), under = 0.dp) {
+                News(card.newComments)
+                card.talk?.let { SmallPill("Discussion", { doors.talk(club.id, it) }) }
+            }
+        }
     }
 }
 

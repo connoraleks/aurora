@@ -26,6 +26,10 @@ class BookPeopleTest {
 
     @Test fun `how they read it`() = replay<Map<String, String>, String?>("book-person-note") { BookPeople.note(it.getValue("status"), it["format"]) }
 
+    @Test fun `what a club has to do with it`() {
+        assertEquals(listOf("is reading this", "read this", "has this lined up"), listOf("current", "finished", "upcoming").map(BookPeople::clubLine))
+    }
+
     @Test fun `all of them in one line`() = replay<List<List<String>>, String?>("book-people-fold") { people -> BookPeople.fold(people.map { (name, status) -> name to status }) }
 
     @Test fun `a status nobody knows yet is somebody who has it`() {

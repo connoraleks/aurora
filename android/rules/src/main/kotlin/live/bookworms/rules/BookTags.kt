@@ -30,13 +30,11 @@ object BookTags {
 
     private fun tidy(text: String): String = Words.oneLine(text.replace(',', ' '))
 
-    private fun length(text: String) = text.codePointCount(0, text.length)
-
     /** As it's kept: one line without commas, 24 characters at most as the database counts them. */
-    fun clean(text: String): String = tidy(text).let { if (length(it) > MAX) it.substring(0, it.offsetByCodePoints(0, MAX)).trimEnd() else it }
+    fun clean(text: String): String = tidy(text).let { if (Words.length(it) > MAX) it.substring(0, it.offsetByCodePoints(0, MAX)).trimEnd() else it }
 
     /** For a note while typing, so that nothing is cut under your fingers. */
-    fun tooLong(typed: String): Boolean = length(tidy(typed)) > MAX
+    fun tooLong(typed: String): Boolean = Words.length(tidy(typed)) > MAX
 
     /** What two spellings of one tag share. */
     fun key(tag: String): String = clean(tag).lowercase()

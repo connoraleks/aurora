@@ -31,7 +31,11 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.StateFlow
 import live.bookworms.app.R
+import live.bookworms.app.clubs.ClubDoors
+import live.bookworms.app.clubs.ClubStore
+import live.bookworms.app.data.Me
 import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.Beside
@@ -54,23 +58,24 @@ import live.bookworms.app.friends.ReviewWords
 import live.bookworms.rules.BookPeople
 import live.bookworms.rules.Words
 
-/** What a book's page needs to know of others: what you say to them, who they are to you, where they lead, and whether swear words are [covers]ed. */
-class BookCrowd(val activity: ActivityStore, val friends: FriendStore, val doors: PeopleDoors, val covers: Boolean)
+/** What a book's page needs to know of others: what you say to them, who they are to you, where they lead, whether swear words are [covers]ed, your [clubs], and [you]. */
+class BookCrowd(val activity: ActivityStore, val friends: FriendStore, val doors: PeopleDoors, val covers: Boolean, val clubs: ClubStore, val clubDoors: ClubDoors, val you: StateFlow<Me?>)
 
 /** What a tap on the card does, besides what a review does by itself. */
 internal class PeopleActs(val turnTimes: () -> Unit, val report: (userId: String) -> Unit, val share: () -> Unit)
 
 /**
- * Who of your friends and clubmates has the book, what they thought and how fast they read it. One
+ * Your clubs that have the book, and who of your friends and clubmates has it, what they thought and how fast they read it. One
  * review is in view and everybody else is a line, so the card is short however many have it. [rows]
  * is null until it's known. [times]: where Finish times stand, for the way there from above.
  */
 @Composable
-internal fun PeopleCard(rows: PeopleRows?, moves: ReviewMoves, timesOpen: Boolean, acts: PeopleActs, modifier: Modifier = Modifier, times: Modifier = Modifier) = TitledCard("With your people", modifier) {
+internal fun PeopleCard(rows: PeopleRows?, moves: ReviewMoves, timesOpen: Boolean, acts: PeopleActs, ways: ClubWays, modifier: Modifier = Modifier, times: Modifier = Modifier) = TitledCard("With your people", modifier) {
     if (rows == null) return@TitledCard Waiting("Looking for your people")
     if (rows.isEmpty) return@TitledCard Nobody(acts.share)
     var all by rememberSaveable { mutableStateOf(false) }
     val parts = buildList<@Composable () -> Unit> {
+        for (club in rows.clubs) add { key(club.clubBookId) { ClubOnIt(club, moves.me, ways) } }
         rows.mine?.let { add { Yours(it, moves) } }
         if (rows.shown.isNotEmpty()) add { Everybody(rows.shown, moves, acts.report) }
         if (rows.folded.isNotEmpty()) add {

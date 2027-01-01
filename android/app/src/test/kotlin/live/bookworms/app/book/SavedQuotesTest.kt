@@ -46,7 +46,7 @@ class SavedQuotesTest {
     private val service = FakeBackend().apply {
         books = listOf(row("Piranesi", percent = 41.0, id = "c1"))
         quotes = BookQuotes(listOf(this@SavedQuotesTest.mine, theirs), 2, 61.0)
-        clubsReading = listOf(ClubRead("cb0", "Later", "upcoming"), ClubRead("cb1", "Night Owls", "finished"), ClubRead("cb2", "Leaves", "current"))
+        clubsReading = listOf(ClubRead("cb0", "Later", "upcoming", "c0"), ClubRead("cb1", "Night Owls", "finished", "c1"), ClubRead("cb2", "Leaves", "current", "c2"))
     }
     private val shelf by lazy { main.kept(ShelfModel(service, copiesIn(File(folder.root, "copies")), ME) { 0L }) }
     private val notes = Notes()

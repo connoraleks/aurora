@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlinx.coroutines.flow.map
 import live.bookworms.app.R
+import live.bookworms.rules.Words
 
 /** An icon as large as the text it stands with, however large that is. */
 @Composable
@@ -106,10 +107,10 @@ fun RowDivider(modifier: Modifier = Modifier) = HorizontalDivider(modifier, 1.dp
 
 /**
  * Two things beside each other when both fit on a line, else one under the other. [equal] gives
- * each half the line, or the whole of its own, as buttons have it. Else the second stands at the end.
+ * each half the line, or the whole of its own, as buttons have it. Else the second stands at the end, or [inset] when it's under the first.
  */
 @Composable
-fun Beside(modifier: Modifier = Modifier, gap: Dp = 10.dp, under: Dp = gap, equal: Boolean = false, content: @Composable () -> Unit) = Layout(content, modifier) { parts, room ->
+fun Beside(modifier: Modifier = Modifier, gap: Dp = 10.dp, under: Dp = gap, equal: Boolean = false, inset: Dp = 0.dp, content: @Composable () -> Unit) = Layout(content, modifier) { parts, room ->
     val between = gap.roundToPx()
     val wants = parts.map { it.maxIntrinsicWidth(Constraints.Infinity) }
     val fits = !room.hasBoundedWidth || (if (equal) wants.max() * parts.size else wants.sum()) + between * (parts.size - 1) <= room.maxWidth
@@ -130,8 +131,8 @@ fun Beside(modifier: Modifier = Modifier, gap: Dp = 10.dp, under: Dp = gap, equa
         val step = under.roundToPx()
         layout(width, placed.sumOf { it.height } + step * (placed.size - 1).coerceAtLeast(0)) {
             var y = 0
-            for (part in placed) {
-                part.placeRelative(0, y)
+            placed.forEachIndexed { i, part ->
+                part.placeRelative(if (i == 0) 0 else inset.roundToPx(), y)
                 y += part.height + step
             }
         }
@@ -179,9 +180,9 @@ fun RoundButton(@DrawableRes icon: Int, name: String, onClick: () -> Unit, modif
     ) { Icon(painterResource(icon), null, Modifier.size(LocalIconMetrics.current.glyph), tint = if (filled) Theme.colors.primaryInk else Theme.colors.ink) }
 }
 
-/** A small pill in a card. It takes a finger above and below what shows of it. [says] is for TalkBack when the words alone don't tell, and one that stays pressed is [on] or not. A [strong] one is filled: what most will want, or what's picked. */
+/** A small pill in a card. It takes a finger above and below what shows of it. [says] is for TalkBack when the words alone don't tell, and one that stays pressed is [on] or not. A [strong] one is filled: what most will want, or what's picked. [fresh] is how much is new behind it. */
 @Composable
-fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, @DrawableRes after: Int? = null, says: String? = null, enabled: Boolean = true, on: Boolean? = null, strong: Boolean = false) {
+fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, @DrawableRes after: Int? = null, says: String? = null, enabled: Boolean = true, on: Boolean? = null, strong: Boolean = false, fresh: Int = 0) {
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
     Box(
@@ -203,11 +204,19 @@ fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             ) {
                 if (icon != null) TextIcon(icon, 16.dp, ink)
                 Text(label, Modifier.weight(1f, fill = false), color = ink, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
+                if (fresh > 0) Fresh(fresh, onStrong = strong)
                 if (after != null) TextIcon(after, 16.dp, ink)
             }
         }
     }
 }
+
+/** "3 new", filled. On what's filled already it's the other way around. */
+@Composable
+fun Fresh(count: Int, onStrong: Boolean = false) = Text(
+    Words.fresh(count), Modifier.background(if (onStrong) Theme.colors.primaryInk else Theme.colors.accent, CircleShape).padding(horizontal = 7.dp),
+    color = if (onStrong) Theme.colors.primary else Theme.colors.accentInk, maxLines = 1, style = Theme.footnote.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+)
 
 /** A line in a list of a card: an icon, its [label], a [value] beside or under it, and what stands at the end. */
 @Composable
@@ -370,6 +379,15 @@ fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard
     }
 }
 
+/** The ⋯ that opens a menu with [choices]. What it's about may [turn] it [open] too, when it's held. */
+@Composable
+fun MenuButton(says: String, open: Boolean, turn: (Boolean) -> Unit, modifier: Modifier = Modifier, choices: List<Choice>) = Box(modifier) {
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { turn(true) }.semantics { contentDescription = says }, contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.more), null, Modifier.size(22.dp), tint = Theme.colors.inkMuted)
+    }
+    ChoiceMenu(open, { turn(false) }, choices)
+}
+
 /** A card with its [title], and what stands at the end of that line. */
 @Composable
 fun TitledCard(title: String, modifier: Modifier = Modifier, end: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) = GlassPanel(modifier.fillMaxWidth()) {
@@ -397,17 +415,18 @@ fun <T> Lines(all: List<T>, name: (T) -> Any, line: @Composable (T) -> Unit) = C
 /** What holding a line does. [says] is for TalkBack. */
 class Hold(val says: String, val act: () -> Unit)
 
-/** A line of a list that opens something: what [start]s it, its [title], and [facts] and more [under] that. */
+/** A line of a list that opens something: what [start]s it, its [title], and [facts] and more [under] that. [fresh] is how much is new there. */
 @Composable
 fun OpenRow(
     title: String, facts: List<String>, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, strong: String? = null, chevron: Boolean = true,
-    hold: Hold? = null, under: @Composable () -> Unit = {}, start: @Composable () -> Unit = {},
+    hold: Hold? = null, fresh: Int = 0, under: @Composable () -> Unit = {}, start: @Composable () -> Unit = {},
 ) = Row(
     modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open).heightIn(min = 48.dp).padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     start()
     RowWords(title, facts, strong, Modifier.weight(1f), under)
+    if (fresh > 0) Fresh(fresh)
     if (chevron) Chevron()
 }
 

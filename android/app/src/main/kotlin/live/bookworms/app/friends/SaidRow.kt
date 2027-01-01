@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.maxLengthTrim
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +38,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,9 +49,9 @@ import java.time.ZoneId
 import live.bookworms.app.R
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.Choice
-import live.bookworms.app.design.ChoiceMenu
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassField
+import live.bookworms.app.design.MenuButton
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
@@ -81,35 +80,46 @@ internal fun SaidRow(
     open: (() -> Unit)?, beside: (@Composable () -> Unit)? = null, picture: @Composable () -> Unit,
 ) {
     var asked by remember { mutableStateOf(false) }
-    val touch = LocalHapticFeedback.current
-    val held = if (!moves.inMenu) Modifier else Modifier.pointerInput(Unit) {
-        detectTapGestures(onLongPress = {
-            touch.performHapticFeedback(HapticFeedbackType.LongPress)
-            asked = true
-        })
-    }
     val does = @Composable {
-        if (moves.inMenu) Box {
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { asked = true }.semantics { contentDescription = "More for ${Words.possessive(name)} ${moves.thing}" }, contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.more), null, Modifier.size(22.dp), tint = Theme.colors.inkMuted)
-            }
-            ChoiceMenu(asked, { asked = false }, listOf(Choice(moves.removal, R.drawable.remove, danger = true, enabled = !moves.busy, pick = moves.take), Choice("Report", R.drawable.flag, apart = true, pick = moves.report)))
-        }
+        if (moves.inMenu) MenuButton("More for ${Words.possessive(name)} ${moves.thing}", asked, { asked = it }, choices = listOf(Choice(moves.removal, R.drawable.remove, danger = true, enabled = !moves.busy, pick = moves.take), Choice("Report", R.drawable.flag, apart = true, pick = moves.report)))
         else if (moves.own) TextButton(moves.removal, moves.take, enabled = !moves.busy, style = Small)
         else TextButton("Report", moves.report, style = Small)
+    }
+    SaidLine(name, open, modifier, if (moves.inMenu) ({ asked = true }) else null, does, picture) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            SaidBy(name)
+            beside?.invoke()
+            Text(Days.noteTime(Days.instant(at), now, ZoneId.systemDefault()), color = Theme.colors.inkMuted, style = Theme.footnote)
+        }
+        Text(WordFilter.shown(words, covers), color = ink, style = Theme.callout)
+    }
+}
+
+/** Who said it. */
+@Composable
+internal fun SaidBy(name: String, modifier: Modifier = Modifier) = Text(name, modifier, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+
+/**
+ * How something that was said stands on a page: the [picture] of who said it, which [open]s their
+ * page, the [words] that TalkBack reads in one go, with more [under] them, and what it [does] at the
+ * end. [hold] is what holding it does.
+ */
+@Composable
+internal fun SaidLine(name: String, open: (() -> Unit)?, modifier: Modifier = Modifier, hold: (() -> Unit)? = null, does: @Composable () -> Unit, picture: @Composable () -> Unit, under: @Composable () -> Unit = {}, words: @Composable () -> Unit) {
+    val touch = LocalHapticFeedback.current
+    val act by rememberUpdatedState(hold)
+    val held = if (hold == null) Modifier else Modifier.pointerInput(Unit) {
+        detectTapGestures(onLongPress = {
+            touch.performHapticFeedback(HapticFeedbackType.LongPress)
+            act?.invoke()
+        })
     }
     Row(held.then(modifier).fillMaxWidth()) {
         val leads = if (open == null) Modifier else Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = open).semantics { contentDescription = "${Words.possessive(name)} page" }
         Box(Modifier.reaching().size(48.dp).then(leads), contentAlignment = Alignment.CenterStart) { Box(Modifier.seen()) { picture() } }
         Column(Modifier.weight(1f).padding(end = if (Theme.largeText) 0.dp else 10.dp)) {
-            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(name, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
-                    beside?.invoke()
-                    Text(Days.noteTime(Days.instant(at), now, ZoneId.systemDefault()), color = Theme.colors.inkMuted, style = Theme.footnote)
-                }
-                Text(WordFilter.shown(words, covers), color = ink, style = Theme.callout)
-            }
+            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(3.dp)) { words() }
+            under()
             // Large words need the whole line.
             if (Theme.largeText) does()
         }

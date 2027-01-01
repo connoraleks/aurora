@@ -3,6 +3,7 @@ package live.bookworms.app.clubs
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -137,6 +138,36 @@ class ClubPageTest : OnClubs() {
         assertFalse(has(says("41%")))
     }
 
+    private fun talk() = page.onNode(hasClickAction() and hasText("Discussion"))
+
+    @Test fun `the discussion is one tap from the book, and says what's new`() {
+        service.fresh = mapOf("cb-salt" to 3)
+        show()
+        appears("3 new")
+        page.onNode(hasText("Discussion") and hasText("3 new")).performClick()
+        assertEquals(listOf("talk of tide about cb-salt"), opened)
+        later { model.seen("cb-salt") }
+        goes("3 new")
+        talk().assertExists()
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `what's new about the books it finished is on the way to them`() {
+        service.fresh = mapOf("cb-salt" to 1, "cb-Emma" to 2, "cb-Ulysses" to 4)
+        show()
+        appears("6 new")
+        assertTrue(has(hasText("Books") and hasText("3 finished") and hasText("6 new")))
+        assertTrue(has(hasText("Discussion") and hasText("1 new")))
+    }
+
+    @Test fun `it's there also before you have the book, and without anything new says only that`() {
+        service.books = listOf(row("Emma"))
+        show()
+        appears("Start reading")
+        talk().assertExists()
+        assertFalse(has(says(" new")))
+    }
+
     @Test fun `log progress is for the book you have`() {
         show()
         appears("Log progress")
@@ -162,6 +193,7 @@ class ClubPageTest : OnClubs() {
         show()
         appears("You've finished")
         assertFalse(has(hasText("Log progress")) || has(hasText("Start reading")))
+        talk().assertExists()
         assertTrue(has(hasContentDescription("You finished, Ana Reyes 71%, Leo Park 12%")))
         assertTrue(has(hasText("Finished The Salt Road")))
     }
@@ -271,6 +303,7 @@ class ClubPageTest : OnClubs() {
     @Test fun `who runs it chooses a book where there's none`() {
         show("quiet")
         appears("No book picked yet")
+        assertFalse(has(hasText("Discussion")))
         assertFalse(has(hasText("Choose a book")))
         assertTrue(has(hasText("Books") and hasText("Up next and past books")))
         service.clubs = service.clubs.map { it.copy(role = ClubRole.Admin) }

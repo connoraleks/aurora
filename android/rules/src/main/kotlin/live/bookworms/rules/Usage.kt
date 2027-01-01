@@ -85,6 +85,9 @@ enum class ProgressVia(val word: String) {
 /** How somebody came to a club. */
 enum class ClubVia(val word: String) { InviteLink("invite link"), InAppInvite("in-app invite"), Created("created") }
 
+/** What somebody said in a club's discussion. A reaction is an emoji on a passage. */
+enum class DiscussionKind(val word: String) { Comment("comment"), Reply("reply"), Reaction("reaction") }
+
 enum class SearchKind(val word: String) { Book("book"), Comic("comic"), People("people") }
 
 /** One thing that happened. */
@@ -111,6 +114,9 @@ class Signal private constructor(val type: UsageEvent, val details: Map<String, 
 
         /** You're in a club that's new to you. Which one is never sent. */
         fun clubJoined(via: ClubVia) = Signal(UsageEvent.ClubJoined, mapOf("Club.via" to via.word))
+
+        /** Nothing of what was said, or where. */
+        fun discussionPosted(kind: DiscussionKind) = Signal(UsageEvent.DiscussionPosted, mapOf("Discussion.kind" to kind.word))
 
         /** A place to have a book was opened, by the [id] its link has in Get a copy. */
         fun storeOpened(id: String) = Signal(UsageEvent.StoreOpened, mapOf("Store.name" to if (id in Usage.STORES) id else "other"))
