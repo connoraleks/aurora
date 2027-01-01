@@ -94,6 +94,7 @@ class SharePicturesTest {
             "club_pick" -> Moment.ClubPick("cb", "e", said, "Emma")
             "club_finish" -> Moment.ClubFinish("cb", "e", said)
             "club_card" -> Moment.ClubCard("c", said)
+            "club_showing" -> Moment.ClubShowing("c", said, upNext = false, code = "ABCDE23456")
             else -> Moment.Reading(ReadingPicture.entries.first { it.key == kind.jsonPrimitive.content })
         }.fileName
     }
