@@ -1,14 +1,15 @@
 package live.bookworms.app.friends
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.ComposeUiTest
 import java.time.LocalDateTime
 import java.time.ZoneId
 import live.bookworms.app.data.BookRow
@@ -27,6 +28,7 @@ import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.rules.CopyState
 import live.bookworms.rules.FriendCopy
+import live.bookworms.rules.Lending
 import live.bookworms.rules.ShelfEdge
 import live.bookworms.rules.ShelfLook
 import live.bookworms.rules.ShelfStyle
@@ -64,6 +66,26 @@ class LendingPictures {
     }
 
     private fun ComposeUiTest.there(what: SemanticsMatcher) = waitUntil(timeoutMillis = 5_000) { waitForIdle(); onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
+
+    /** How one of yours is lent, over the Library. */
+    private fun sheet(name: String, title: String) = draw(name, "All books", { select(Tab.Library) }) {
+        val cover = hasContentDescription("$title by", substring = true) and hasClickAction()
+        there(cover)
+        onNode(cover).performSemanticsAction(SemanticsActions.OnLongClick)
+        there(hasText("Lend this copy"))
+        onNode(hasText("Lend this copy")).performSemanticsAction(SemanticsActions.OnClick)
+        there(hasText(Lending.PROMISE, substring = true))
+    }
+
+    @Test fun `two wait for one that's home`() {
+        service.lending = service.lending.map { if (it.copyId == "comet") it.copy(waiting = it.waiting + service.request("r-priya", "priya", null, 2), note = "Signed, please keep the jacket on") else it }
+        sheet("lend-waiting", "The Paper Comet")
+    }
+    @Test fun `who has one`() = sheet("lend-out", "Lantern Season")
+    @Test fun `one that's yours for now`() {
+        service.lending = service.lending.map { if (it.copyId == "comet") it.copy(kept = true, waiting = emptyList()) else it }
+        sheet("lend-kept", "The Paper Comet")
+    }
 
     private fun lending(name: String, edge: ShelfEdge?) {
         if (edge != null) service.built = ShelfLook(ShelfStyle.Oak, edge = edge)

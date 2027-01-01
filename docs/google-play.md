@@ -39,7 +39,7 @@ Google's page, read December 31, 2026: https://support.google.com/googleplay/and
 | Contacts | Yes | Yes | App functionality | Who your friends are, whom you asked and whom you blocked. Google counts this "social graph information" as contacts; the phone's own contacts are never read |
 | App activity: app interactions | Yes | Yes | Analytics, app functionality | Usage stats, unless switched off; when you were last active |
 | App activity: in-app search history | Yes | Yes | App functionality | The words of a search, which our server passes to the book catalogs without saying whose they are |
-| App activity: other user-generated content | Yes | Yes | App functionality | Bio, reviews, quotes, notes, tags, feedback |
+| App activity: other user-generated content | Yes | Yes | App functionality | Bio, reviews, quotes, notes (to a friend, and about a book you lend them, too), tags, feedback |
 | App activity: other actions | Yes | Yes | App functionality, personalization | Library, progress, reading time, ratings, goals, votes, genres |
 | App info and performance: crash logs | Yes | Yes | Analytics | Crash reports, unless switched off |
 | App info and performance: diagnostics | Yes | Yes | Analytics | That the app stopped answering, or that a screen failed, with the phone's model and Android version |
