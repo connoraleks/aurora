@@ -94,6 +94,7 @@ internal class ClubSwitches(private val backend: ClubCareBackend, private val cl
 
     private val ClubSwitch.refusal: String get() = when (this) {
         ClubSwitch.Chat -> "Only the owner and admins can switch the chat on or off."
+        ClubSwitch.Sharing -> "Couldn't save. Only the owner and admins can change this."
         ClubSwitch.Superlatives -> "Only the owner and admins can switch superlatives on or off."
     }
 }

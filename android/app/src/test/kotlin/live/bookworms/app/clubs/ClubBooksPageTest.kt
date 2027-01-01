@@ -30,6 +30,9 @@ import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.ClubStage
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +48,8 @@ class ClubBooksPageTest : OnClubs() {
     private val reads by lazy { ClubReads(service, yourClubs, model, id, notes) { "2026-12-31" } }
     private val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
 
+    private val showing by lazy { ShowingModel(service, model, id) }
+
     private val emma = ClubBook("cb-next", SpaceBook("circe", "Circe", listOf("Madeline Miller")), current = false)
     private val dune = ClubBook("cb-dune", SpaceBook("dune", "Dune", listOf("Frank Herbert")), current = false)
 
@@ -58,7 +63,7 @@ class ClubBooksPageTest : OnClubs() {
 
     private fun show(club: String = "tide") {
         id = club
-        onClubs { ClubBooksPage(model, reads, yourBooks, studio, ME, clubDoors, { time }) { opened += "back" } }
+        onClubs { ClubBooksPage(model, showing, reads, yourBooks, studio, ME, clubDoors, { time }) { opened += "back" } }
     }
 
     private fun SemanticsNodeInteraction.press() = performSemanticsAction(SemanticsActions.OnClick)
@@ -83,8 +88,45 @@ class ClubBooksPageTest : OnClubs() {
         page.everyTargetIsBigEnough()
     }
 
+    @Test fun `what's up next is shared, unless there's a vote on it`() {
+        service.withShowing(ClubStage.UpNext)
+        show()
+        appears("Share")
+        assertTrue(has(hasText("Add a book")))
+        page.everyTargetIsBigEnough()
+        button("Share").press()
+        until { asked("picture ClubShowing(clubId=tide, club=Tidewater, upNext=true, code=$SHARED)").isNotEmpty() }
+        assertTrue(has(hasText("Or send only the link.")))
+        called("Close").press()
+        goes("Or send only the link.")
+        service.withShowing(ClubStage.Voting)
+        page.runOnIdle { page.activity.lifecycleScope.launch { showing.load() } }
+        until { !has(hasText("Share")) }
+        assertTrue(has(hasText("Add a book")))
+    }
+
+    @Test fun `a member who may has only that one`() {
+        service.withShowing(ClubStage.UpNext)
+        service.membersShare = setOf("tide")
+        service.clubs = service.clubs.map { if (it.id == "tide") it.copy(role = ClubRole.Member) else it }
+        tide { it.copy(role = ClubRole.Member) }
+        show()
+        appears("Share")
+        assertFalse(has(hasText("Add a book")))
+    }
+
+    @Test fun `it goes with the last book that's up next`() {
+        service.withShowing(ClubStage.UpNext)
+        show()
+        appears("Share")
+        service.withShowing(ClubStage.UpNext, emptyList())
+        tide { it.copy(books = it.books.take(1)) }
+        page.runOnIdle { page.activity.lifecycleScope.launch { model.load() } }
+        until { !has(hasText("Share")) }
+    }
+
     @Test fun `the question to start one comes up whole, over the tab bar`() {
-        onClubs { CompositionLocalProvider(LocalPageRoom provides PaddingValues(bottom = 120.dp)) { ClubBooksPage(model, reads, yourBooks, studio, ME, clubDoors, { time }) {} } }
+        onClubs { CompositionLocalProvider(LocalPageRoom provides PaddingValues(bottom = 120.dp)) { ClubBooksPage(model, showing, reads, yourBooks, studio, ME, clubDoors, { time }) {} } }
         appears("Circe")
         options("Circe", "Start reading it now")
         appears("Not yet")

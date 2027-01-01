@@ -1,6 +1,12 @@
 package live.bookworms.app.clubs
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import live.bookworms.app.data.ME
+import live.bookworms.app.share.PictureFiles
+import live.bookworms.app.share.PictureStudio
+import org.robolectric.RuntimeEnvironment
 import live.bookworms.app.data.RoundDetail
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
@@ -15,6 +21,12 @@ abstract class OnVote : OnTide() {
     private val finder by lazy { SearchModel(service, copies, ME) }
     private val adding by lazy { Adding(service, yourBooks, BookActions(service, yourBooks, notes)) }
 
+    protected val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
+
+    /** False once you've gone somewhere else. */
+    protected var onIt by mutableStateOf(true)
+    protected val showing by lazy { ShowingModel(service, club, "tide") }
+
     /** What else is different about the open round. */
     protected var more: (RoundDetail) -> RoundDetail = { it }
 
@@ -26,7 +38,7 @@ abstract class OnVote : OnTide() {
 
     protected fun open() {
         later { yourClubs.load() }
-        inRoom { VotePage(model, club, reads, yourBooks, ME, clubDoors, Pickers(yourBooks, finder, adding, service), { time }) { opened += "back" } }
+        inRoom { if (onIt) VotePage(model, club, showing, reads, yourBooks, studio, ME, clubDoors, Pickers(yourBooks, finder, adding, service), { time }) { opened += "back" } }
         appears("Pick the next book")
     }
 

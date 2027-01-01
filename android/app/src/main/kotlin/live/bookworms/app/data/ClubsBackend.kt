@@ -6,6 +6,7 @@ import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubRoom
+import live.bookworms.rules.ClubShowing
 import live.bookworms.rules.Person
 import live.bookworms.rules.Race
 import live.bookworms.rules.RoomLook
@@ -50,7 +51,7 @@ data class ClubInvitation(val id: String, val clubId: String, val club: String, 
 data class InvitedBook(val title: String, val coverUrl: String? = null)
 
 /** What an invite's code opens, before you join. */
-data class InvitePreview(val clubId: String, val name: String, val members: Int, val role: ClubRole, val look: ClubLook = ClubLook())
+data class InvitePreview(val clubId: String, val name: String, val members: Int, val role: ClubRole, val look: ClubLook = ClubLook(), /** What the club votes on or has up next, for a link made to show it. */ val showing: ClubShowing? = null)
 
 /** Somebody in a club. Without a [person] when they aren't there for you anymore. */
 @Serializable
@@ -99,6 +100,12 @@ interface ClubsBackend {
 
     /** Null for a code that doesn't work, or not anymore. */
     suspend fun previewInvite(code: String): InvitePreview?
+
+    /** What it shows people who aren't in it, and whether you may share that. Null for who isn't in it. */
+    suspend fun clubShowing(clubId: String): ClubShowing?
+
+    /** The code of your link that shows it. The last one while that works for a good while yet, so asking twice is harmless. [ClubCareBackend.NOT_YOURS] when you may not. */
+    suspend fun shareClubLink(clubId: String): String
 
     /** Joins with a code. The club's id, also when you were in it already. [NO_SUCH_INVITE] when it doesn't work. */
     suspend fun redeemInvite(code: String): String

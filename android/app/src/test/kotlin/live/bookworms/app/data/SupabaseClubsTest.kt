@@ -10,6 +10,8 @@ import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.ClubShowing
+import live.bookworms.rules.ClubStage
 import live.bookworms.rules.HeldTitle
 import live.bookworms.rules.Keepsake
 import live.bookworms.rules.Person
@@ -20,6 +22,7 @@ import live.bookworms.rules.Race
 import live.bookworms.rules.Reads
 import live.bookworms.rules.RoomLook
 import live.bookworms.rules.ShelfStyle
+import live.bookworms.rules.ShownBook
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Superlative
 import live.bookworms.rules.Superlatives
@@ -159,6 +162,33 @@ class SupabaseClubsTest {
         assertNull("a code that doesn't work opens nothing", backend.previewInvite("N7J9Z83NQB"))
         service.answer("rpc/redeem_club_invite", """{"code":"P0002","message":"Invalid or expired invite"}""", 404)
         assertEquals(ClubsBackend.NO_SUCH_INVITE, failure { backend.redeemInvite("N7J9Z83NQB") }.code)
+    }
+
+    private val shows = """{"stage":"voting","title":"February pick","total":14,"books":[{"id":"b1","title":"Emma","authors":["Jane Austen"],"cover_url":null,"page_count":474,"subjects":["classics"],"comic_kind":null},{"title":"No id"}]}"""
+    private val voting = ClubShowing(ClubStage.Voting, "February pick", 14, listOf(ShownBook(SpaceBook("b1", "Emma", listOf("Jane Austen")), "Classics · 474 pages")))
+
+    @Test fun `an invite that was made to show the vote shows it`() = runBlocking {
+        val backend = signedIn()
+        fun answers(showing: String) = service.answer("rpc/preview_club_invite", """[{"club_id":"c1","club_name":"Night Owls","member_count":4,"role":"member","emblem":null,"motto":null,"showing":$showing}]""")
+        answers(shows)
+        assertEquals(InvitePreview("c1", "Night Owls", 4, ClubRole.Member, showing = voting), backend.previewInvite("N7J9Z83NQA"))
+        for (unknown in listOf("null", "7", "{}", """{"stage":"auction","total":3,"books":[]}""")) {
+            answers(unknown)
+            assertEquals("what this app doesn't know leaves the invite as it is: $unknown", InvitePreview("c1", "Night Owls", 4, ClubRole.Member), backend.previewInvite("N7J9Z83NQA"))
+        }
+    }
+
+    @Test fun `what a club shows, and the link to share it`() = runBlocking {
+        val backend = signedIn()
+        service.answer("rpc/club_showing", shows.dropLast(1) + ",\"can_share\":true}")
+        assertEquals(voting.copy(canShare = true), backend.clubShowing("c1"))
+        service.answer("rpc/share_club_link", "\"N7J9Z83NQA\"")
+        assertEquals("N7J9Z83NQA", backend.shareClubLink("c1"))
+        for (question in listOf("club_showing", "share_club_link")) assertEquals(json("""{"p_club":"c1"}"""), json(one("rpc/$question").body))
+        service.answer("rpc/club_showing", "null")
+        assertNull("nothing for who isn't in it", backend.clubShowing("c1"))
+        service.answer("rpc/share_club_link", """{"code":"42501","message":"club_share_not_allowed"}""", 403)
+        assertEquals(ClubCareBackend.NOT_YOURS, failure { backend.shareClubLink("c1") }.code)
     }
 
     private fun member(id: String, role: String, known: Boolean = true) =

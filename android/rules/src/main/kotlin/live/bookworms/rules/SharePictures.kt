@@ -181,6 +181,18 @@ sealed interface Moment {
         override fun link(website: String) = null
     }
 
+    /** What a club is choosing from or has [upNext], with the link of its [code] that shows the books and lets people join ([live.bookworms.rules.ClubShowing]). */
+    @Serializable
+    @SerialName("club_showing")
+    data class ClubShowing(val clubId: String, val club: String, val upNext: Boolean, val code: String) : Moment {
+        override val kind get() = "club_showing"
+        override val label get() = "Share as picture"
+        override val note get() = "The link shows these books and your club's name to anyone who has it, and lets them join. It never shows members' names, who suggested what, or how the vote is going. A link works for up to 30 days."
+        override val alt get() = if (upNext) "What's up next for $club, on a picture to share" else "The books $club is choosing from, on a picture to share"
+        override val fileName get() = "${SharePictures.slug(club, "club")}-next-book.png"
+        override fun link(website: String) = "$website/join/$code"
+    }
+
     /** What the app wrote about you ([ReaderPortrait]). */
     @Serializable
     @SerialName("portrait")

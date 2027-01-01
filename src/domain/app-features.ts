@@ -219,7 +219,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "club-polls", name: "Ask the club a question with a poll", screens: ["Club polls"], android: true },
     { id: "club-books", name: "See a club's books, start the next one and mark one finished", screens: ["Club books"], android: true },
     { id: "club-finish-by", name: "Set the day your club finishes its book", android: true },
-    { id: "club-showing", name: "Share how your club rated a book, naming nobody" },
+    { id: "club-showing", name: "Share what your club votes on or reads next, with a link, and how it rated a book", android: true },
     { id: "club-superlatives", name: "Hand out superlatives when a book is done", android: true },
     { id: "club-wishlists", name: "Share your wishlist with a club and see what you all want", screens: ["Club wishlists"], android: true },
     { id: "club-library", name: "Add free classics to a club's library, and see who's reading them", screens: ["Club library"], android: true },

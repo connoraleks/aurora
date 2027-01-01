@@ -11,11 +11,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubRoom
+import live.bookworms.rules.ClubShowing
 import live.bookworms.rules.Person
 import live.bookworms.rules.Race
 import live.bookworms.rules.Reads
@@ -118,8 +120,12 @@ internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
 
     override suspend fun previewInvite(code: String): InvitePreview? = door.signedIn {
         val rows = door.rows(door.call("preview_club_invite", "p_code" to JsonPrimitive(code)))
-        door.readable<Preview>(rows).firstOrNull()?.let { InvitePreview(it.clubId, it.name, it.members, it.role, door.orNothing<LookRow>(rows.first())?.look() ?: ClubLook()) }
+        door.readable<Preview>(rows).firstOrNull()?.let { InvitePreview(it.clubId, it.name, it.members, it.role, door.orNothing<LookRow>(rows.first())?.look() ?: ClubLook(), ClubShowing.of(rows.first().jsonObject["showing"])) }
     }
+
+    override suspend fun clubShowing(clubId: String): ClubShowing? = door.signedIn { ClubShowing.of(door.json.parseToJsonElement(door.call("club_showing", "p_club" to JsonPrimitive(clubId)))) }
+
+    override suspend fun shareClubLink(clubId: String): String = door.signedIn { id(door.call("share_club_link", "p_club" to JsonPrimitive(clubId))) }
 
     override suspend fun redeemInvite(code: String): String = door.signedIn { id(door.call("redeem_club_invite", "p_code" to JsonPrimitive(code))) }
 

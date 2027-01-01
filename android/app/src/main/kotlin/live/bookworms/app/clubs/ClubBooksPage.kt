@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import live.bookworms.app.R
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubBook
@@ -89,7 +91,7 @@ private class ClubBookMoves(val doors: ClubDoors, val own: BookMoves, val busy: 
  * room for it what's next stands beside what's now.
  */
 @Composable
-fun ClubBooksPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, studio: PictureStudio, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
+fun ClubBooksPage(model: ClubModel, showing: ShowingModel, reads: ClubReads, shelf: ShelfModel, studio: PictureStudio, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val today = now().atZone(zone).toLocalDate().toString()
     val busy by reads.busy.collectAsStateWithLifecycle()
@@ -101,11 +103,20 @@ fun ClubBooksPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, studio:
     var about by rememberSaveable { mutableStateOf<String?>(null) }
     /** The one that's asked about in its place. */
     var starting by rememberSaveable { mutableStateOf<String?>(null) }
-    InTheClub(model, shelf, me) { at ->
-        val club = at.known.club
-        SubPage(back, "Books", width = 1080.dp, glow = at.light, again = {
-            shelf.load(force = true)
+    InTheClub(model, shelf, me, {
+        coroutineScope {
+            launch { showing.load() }
             model.load()
+        }
+    }) { at ->
+        val club = at.known.club
+        val share = sharing(showing, club?.name, onVote = false, club?.upNext?.isNotEmpty(), studio)
+        SubPage(back, "Books", width = 1080.dp, glow = at.light, again = {
+            coroutineScope {
+                launch { showing.load() }
+                shelf.load(force = true)
+                model.load()
+            }
         }) {
             if (club == null) return@SubPage NoClub(at.known, model::again)
             // Started, by you or another admin, or gone. Should it wait again, that's nobody's question anymore.
@@ -121,7 +132,7 @@ fun ClubBooksPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, studio:
             BoxWithConstraints {
                 val now = @Composable { ReadingNow(club, at, me, today, zone, moves) }
                 val others = @Composable {
-                    UpNext(club, starting, moves) { book ->
+                    UpNext(club, starting, moves, share) { book ->
                         StartQuestion(book, club.current, today, changing.busy, { day -> changing.run { reads.start(book, club.current?.id, day) } }) { starting = null }
                     }
                     if (club.finished.isNotEmpty()) Finished(club, at.known.fresh, moves)
@@ -253,8 +264,13 @@ private fun Place(name: String, row: Race.Row, open: (() -> Unit)?) {
 private fun wide(size: Int): Dp = with(LocalDensity.current) { size.sp.toDp() }
 
 @Composable
-private fun UpNext(club: Club, starting: String?, moves: ClubBookMoves, question: @Composable (ClubBook) -> Unit) =
-    TitledCard("Up next", end = if (club.role.isAdmin) ({ CardAction("Add a book", Modifier.reaching()) { moves.doors.choose(club.id, false) } }) else null) {
+private fun UpNext(club: Club, starting: String?, moves: ClubBookMoves, share: (@Composable () -> Unit)?, question: @Composable (ClubBook) -> Unit) =
+    TitledCard("Up next", end = if (!club.role.isAdmin) share else ({
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            share?.invoke()
+            CardAction("Add a book", Modifier.reaching()) { moves.doors.choose(club.id, false) }
+        }
+    })) {
         if (club.upNext.isEmpty()) return@TitledCard Hint(if (club.role.isAdmin) "Nothing lined up. Add a book, or let the club vote on one." else "Nothing lined up yet. The club's vote picks what's next.")
         Lines(club.upNext, { it.id }) { book ->
             Column {

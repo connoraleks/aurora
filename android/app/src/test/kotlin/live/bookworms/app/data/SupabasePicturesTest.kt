@@ -64,6 +64,7 @@ class SupabasePicturesTest {
             Moment.ClubPick("cb1", "b1", "Tidewater", "Emma") to """{"kind":"club_pick","clubBookId":"cb1","shape":"square","theme":"night"}""",
             Moment.ClubFinish("cb1", "b1", "Tidewater") to """{"kind":"club_finish","clubBookId":"cb1","shape":"square","theme":"night"}""",
             Moment.ClubCard("c1", "Tidewater") to """{"kind":"club_card","clubId":"c1","tz":"America/New_York","shape":"square","theme":"night"}""",
+            Moment.ClubShowing("c1", "Tidewater", upNext = false, code = "N7J9Z83NQA") to """{"kind":"club_showing","clubId":"c1","shape":"square","theme":"night"}""",
             Moment.LibraryCard("sam") to """{"kind":"library_card","tz":"America/New_York","named":true,"shape":"square","theme":"night"}""",
             Moment.CheckoutCard("sam", named = false) to """{"kind":"checkout_card","tz":"America/New_York","named":false,"shape":"square","theme":"night"}""",
             Moment.Month("2026-11", "November 2026", listOf("books", "best_day"), covers = false) to

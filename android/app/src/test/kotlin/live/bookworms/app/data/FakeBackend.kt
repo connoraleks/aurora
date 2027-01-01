@@ -18,6 +18,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import live.bookworms.app.clubs.SHARED
 import live.bookworms.app.friends.on
 import live.bookworms.app.library.label
 import live.bookworms.rules.AppVersions
@@ -34,6 +35,7 @@ import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubRoom
+import live.bookworms.rules.ClubShowing
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Coming
@@ -1637,6 +1639,25 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return invites[code].also { after("previewInvite $code") }
     }
 
+    /** What clubs are voting on or have up next. Who may share it is worked out here. */
+    var showings = mapOf<String, ClubShowing>()
+
+    /** The clubs where every member may. */
+    var membersShare = setOf<String>()
+
+    private fun mayShare(clubId: String) = clubs.any { it.id == clubId && (it.role.isAdmin || clubId in membersShare) }
+
+    override suspend fun clubShowing(clubId: String): ClubShowing? {
+        ask("clubShowing $clubId")
+        return (if (clubs.any { it.id == clubId }) showings[clubId]?.copy(canShare = mayShare(clubId)) else null).also { after("clubShowing $clubId") }
+    }
+
+    override suspend fun shareClubLink(clubId: String): String {
+        ask("shareClubLink $clubId")
+        if (!mayShare(clubId)) throw BackendError(403, ClubCareBackend.NOT_YOURS, "club_share_not_allowed")
+        return SHARED.also { after("shareClubLink $clubId") }
+    }
+
     override suspend fun redeemInvite(code: String): String {
         ask("redeemInvite $code")
         val into = invites[code] ?: throw BackendError(404, ClubsBackend.NO_SUCH_INVITE, "Invalid or expired invite")
@@ -1808,12 +1829,13 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun clubSwitches(clubId: String): Set<ClubSwitch> {
         ask("clubSwitches $clubId")
-        return setOfNotNull(ClubSwitch.Chat.takeIf { clubId !in quietClubs }, ClubSwitch.Superlatives.takeIf { superlatives[clubId]?.on == true }).also { after("clubSwitches") }
+        return setOfNotNull(ClubSwitch.Chat.takeIf { clubId !in quietClubs }, ClubSwitch.Sharing.takeIf { clubId in membersShare }, ClubSwitch.Superlatives.takeIf { superlatives[clubId]?.on == true }).also { after("clubSwitches") }
     }
 
     override suspend fun setClubSwitch(clubId: String, which: ClubSwitch, on: Boolean) = changing("setClubSwitch $clubId $which $on") {
         when (which) {
             ClubSwitch.Chat -> quietClubs = if (on) quietClubs - clubId else quietClubs + clubId
+            ClubSwitch.Sharing -> membersShare = if (on) membersShare + clubId else membersShare - clubId
             ClubSwitch.Superlatives -> superlatives += clubId to (superlatives[clubId] ?: Superlatives(members = clubPages[clubId]?.members?.size ?: 0)).copy(on = on)
         }
     }

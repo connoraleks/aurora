@@ -44,6 +44,7 @@ import androidx.navigation3.runtime.NavKey
 import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
+import live.bookworms.app.clubs.SHOWN
 import live.bookworms.app.clubs.withClubs
 import live.bookworms.app.clubs.withGoal
 import live.bookworms.app.clubs.withLibrary
@@ -59,6 +60,7 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.FoundComics
 import live.bookworms.app.data.ImportCheck
 import live.bookworms.app.data.Imports
+import live.bookworms.app.data.InvitePreview
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.Reply
@@ -75,6 +77,9 @@ import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.row
 import live.bookworms.app.stats.someStats
+import live.bookworms.rules.ClubRole
+import live.bookworms.rules.ClubShowing
+import live.bookworms.rules.ClubStage
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.FoundBook
@@ -339,6 +344,26 @@ class MainScreenTest {
         button("Start or join a club").performSemanticsAction(SemanticsActions.OnClick)
         page.waitForIdle()
         assertEquals(1, places.stack(Tab.Social).size)
+    }
+
+    @Test fun `an invite shows its books, each on its page and back, and leads to the vote`() {
+        service.withVote(VoteStatus.Voting)
+        service.invites = mapOf("ABCDE23456" to InvitePreview("tide", "Tidewater", 4, ClubRole.Member, showing = ClubShowing(ClubStage.Voting, "February pick", 3, SHOWN)))
+        val phone = StateRestorationTester(page)
+        phone.setContent { BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places, { LocalDateTime.of(2026, 12, 29, 19, 0) }) { signedOut++ } } }
+        page.runOnIdle { places.follow(WebLink.Join("ABCDE23456")) }
+        appears("Vote on our next book")
+        button("The Salt Road").performSemanticsAction(SemanticsActions.OnClick)
+        page.waitForIdle()
+        assertEquals(BookKey("salt"), places.stack(Tab.Social).last())
+        page.onAllNodesWithText("Vote on our next book").assertCountEquals(0)
+        phone.emulateSavedInstanceStateRestore()
+        page.onAllNodesWithText("Vote on our next book").assertCountEquals(0)
+        page.runOnIdle { places.back() }
+        appears("Vote on our next book")
+        button("Go to the vote").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Pick the next book")
+        assertEquals(listOf(ClubKey("tide"), VoteKey("tide")), places.stack(Tab.Social).drop(1))
     }
 
     @Test fun `a club's library opens from its page, a book of it in a sheet and then its page`() {

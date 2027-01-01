@@ -22,5 +22,7 @@
   {"in":["club_pick","!!!"],"out":"club-pick.png"},
   {"in":["club_finish","The Night Owls"],"out":"the-night-owls-ratings.png"},
   {"in":["club_finish","百"],"out":"club-ratings.png"},
-  {"in":["club_card","The Night Owls"],"out":"the-night-owls-club-card.png"}
+  {"in":["club_card","The Night Owls"],"out":"the-night-owls-club-card.png"},
+  {"in":["club_showing","The Night Owls"],"out":"the-night-owls-next-book.png"},
+  {"in":["club_showing","百"],"out":"club-next-book.png"}
 ]}

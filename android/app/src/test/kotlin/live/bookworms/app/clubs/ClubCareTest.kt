@@ -227,18 +227,20 @@ class ClubCareTest {
         service.before = { if (it.startsWith("setClubSwitch tide Chat")) gate.await() }
         main.launch { care.switch(ClubSwitch.Chat, false) }
         assertEquals(Outcome.Saved, care.switch(ClubSwitch.Superlatives, true))
-        assertEquals(mapOf(ClubSwitch.Chat to false, ClubSwitch.Superlatives to true), care.switched.value)
+        assertEquals(mapOf(ClubSwitch.Chat to false, ClubSwitch.Sharing to false, ClubSwitch.Superlatives to true), care.switched.value)
         // What's asked now is from before the chat was saved, and comes after it.
         val late = CompletableDeferred<Unit>()
         service.after = { if (it == "clubSwitches") late.await() }
         main.launch { care.load() }
         gate.complete(Unit)
         late.complete(Unit)
-        assertEquals(mapOf(ClubSwitch.Chat to false, ClubSwitch.Superlatives to true), care.switched.value)
+        assertEquals(mapOf(ClubSwitch.Chat to false, ClubSwitch.Sharing to false, ClubSwitch.Superlatives to true), care.switched.value)
         assertEquals(setOf("tide"), service.quietClubs)
         fails("setClubSwitch", notYours)
         assertEquals(failed("Only the owner and admins can switch superlatives on or off."), care.switch(ClubSwitch.Superlatives, false))
         assertEquals(true, care.switched.value[ClubSwitch.Superlatives])
+        assertEquals(failed("Couldn't save. Only the owner and admins can change this."), care.switch(ClubSwitch.Sharing, true))
+        assertEquals(false, care.switched.value[ClubSwitch.Sharing])
     }
 
     @Test fun `who holds the titles is asked again once they're switched on, and off`() = opened { care ->

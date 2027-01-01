@@ -116,10 +116,10 @@ internal class InviteModel(private val backend: ClubsBackend, private val store:
 
 /**
  * Paste an invite's link or type its code, see the club, and join it (JoinClubSheet on the iPhone).
- * It starts with the code [from] a link, and one that comes meanwhile takes its place. The club [open]s then.
+ * It starts with the code [from] a link, and one that comes meanwhile takes its place. The club [open]s then, [toVote][live.bookworms.rules.ClubShowing.toVote] when that's what the link was for. A [book] it shows opens over the invite with this code.
  */
 @Composable
-internal fun JoinClubSheet(backend: ClubsBackend, store: ClubStore, notes: Notes, from: String, open: (clubId: String) -> Unit, close: () -> Unit) {
+internal fun JoinClubSheet(backend: ClubsBackend, store: ClubStore, notes: Notes, from: String, open: (clubId: String, toVote: Boolean) -> Unit, book: (code: String, bookId: String) -> Unit, close: () -> Unit) {
     CountSheet(Screen.JoinAClub)
     val model = viewModel(key = "invite") { InviteModel(backend, store) }
     val saving = rememberGettingIn("join a club")
@@ -133,16 +133,15 @@ internal fun JoinClubSheet(backend: ClubsBackend, store: ClubStore, notes: Notes
         led = from
         field.setTextAndPlaceCursorAtEnd(InviteCodes.format(from))
     }
-    val gone = {
+    val gone = { into: String? ->
+        val toVote = (model.invite as? Invite.Good)?.club?.showing?.toVote == true
         model.left()
-        saving.left(notes, close, open)
+        saving.left(notes, close) { open(it, toVote) }
+        into?.let { open(it, toVote) }
     }
     // Your own needs no joining.
     var opens by rememberSaveable { mutableStateOf<String?>(null) }
-    AppSheet("Join a club", {
-        gone()
-        opens?.let(open)
-    }, done = opens != null || saving.done(unsaved = false)) {
+    AppSheet("Join a club", { gone(opens) }, done = opens != null || saving.done(unsaved = false)) {
         FormPart(wrong = if (nothingToPaste) "There's no text to paste." else null) {
             Text("Paste the invite link, or type the code.", color = Theme.colors.inkMuted)
             val large = Theme.largeText
@@ -171,12 +170,15 @@ internal fun JoinClubSheet(backend: ClubsBackend, store: ClubStore, notes: Notes
             Invite.Bad -> FormPart(wrong = "This invite doesn't work. It may have expired, been revoked or used up. Ask whoever sent it for a new link.") {}
             is Invite.Unknown -> FormPart(wrong = invite.words) { PillButton("Try again", model::look, Modifier.fillMaxWidth(), kind = PillKind.Secondary) }
             is Invite.Good -> {
+                val showing = invite.club.showing
                 Opens(invite)
+                // A book opened now would take the sheet away before it can lead you into the club.
+                if (showing != null) ShownBooks(invite.club.name, showing, enabled = !saving.busy) { book(invite.code, it) }
                 FormPart(wrong = (saving.answer as? Outcome.Failed)?.words) {
                     if (invite.yours) {
-                        PillButton("Open club", { opens = invite.club.clubId }, Modifier.fillMaxWidth())
+                        PillButton(showing?.open ?: "Open club", { opens = invite.club.clubId }, Modifier.fillMaxWidth())
                     } else {
-                        PillButton("Join club", { saving.into { store.join(invite.code, invite.club.clubId) } }, Modifier.fillMaxWidth(), working = saving.busy)
+                        PillButton(showing?.join ?: "Join club", { saving.into { store.join(invite.code, invite.club.clubId) } }, Modifier.fillMaxWidth(), working = saving.busy)
                     }
                 }
             }
