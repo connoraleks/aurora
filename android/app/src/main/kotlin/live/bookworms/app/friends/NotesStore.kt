@@ -114,31 +114,36 @@ class NotesStore(private val backend: FriendNotesBackend, friends: FriendStore, 
 
     // Sending
 
-    private data class Letter(val to: String, val bookId: String, val kind: NoteKind, val percent: Int?, val words: String?)
+    private data class Letter(val to: String, val bookId: String, val kind: NoteKind, val percent: Int?, val words: String?) {
+        /** The next try of it, its words or place changed or not. */
+        val about get() = Triple(to, bookId, kind)
+    }
 
-    /** Those whose answer got lost, each with what there was before it. */
-    private val unheard = HashMap<Letter, Set<String>>()
+    /** One whose answer got lost, and what there was before it. */
+    private class Unheard(val letter: Letter, val before: Set<String>)
 
-    private var sending = false
+    private val unheard = HashMap<Triple<String, String, NoteKind>, Unheard>()
+
+    /** The books that something is on its way about. */
+    private val sending = mutableSetOf<String>()
 
     /**
      * To each of these friends, one after the other, who are told. [arrived] hears of each that has it,
      * and when that's all of them the note says so. Some may get it while others can't.
      */
     suspend fun send(bookId: String, to: List<String>, kind: NoteKind, percent: Int?, words: String, arrived: (String) -> Unit = {}): Outcome {
-        if (sending) return Outcome.Busy
-        sending = true
+        if (to.isEmpty()) return Outcome.Failed("Pick at least one friend.")
+        if (!sending.add(bookId)) return Outcome.Busy
         return viewModelScope.outlasting(notes) {
             try {
-                sendAll(to.map { Letter(it, bookId, kind, percent.takeIf { kind == NoteKind.Spot }, words.trim().ifEmpty { null }) }, kind, arrived)
+                sendAll(bookId, to.map { Letter(it, bookId, kind, percent.takeIf { kind == NoteKind.Spot }, words.trim().ifEmpty { null }) }, kind, arrived)
             } finally {
-                sending = false
+                sending -= bookId
             }
         }
     }
 
-    private suspend fun sendAll(letters: List<Letter>, kind: NoteKind, arrived: (String) -> Unit): Outcome {
-        val bookId = letters.first().bookId
+    private suspend fun sendAll(bookId: String, letters: List<Letter>, kind: NoteKind, arrived: (String) -> Unit): Outcome {
         // One whose answer gets lost can only be told from those before it.
         val before = try {
             backend.sentNotes(bookId)
@@ -149,8 +154,14 @@ class NotesStore(private val backend: FriendNotesBackend, friends: FriendStore, 
         var gone = 0
         var problem: String? = null
         for (letter in letters) {
-            val earlier = unheard.remove(letter)
-            val stop = if (earlier != null && before.any { it.says(letter, earlier) }) null else post(letter, earlier ?: ids)
+            val earlier = unheard.remove(letter.about)
+            val stop = when {
+                earlier == null || before.none { it.says(earlier.letter, earlier.before) } -> post(letter, earlier?.before ?: ids)
+                earlier.letter == letter -> null
+                // There's only ever one recommendation, and the database says so.
+                kind == NoteKind.Recommend -> post(letter, ids)
+                else -> Stop("The note you tried before did get there. Send this one again to leave it too.", false)
+            }
             if (stop == null) {
                 gone++
                 arrived(letter.to)
@@ -185,7 +196,7 @@ class NotesStore(private val backend: FriendNotesBackend, friends: FriendStore, 
             }
             if (sent?.any { it.says(letter, before) } == true) return null
             // It may still be on its way, so the next try looks once more.
-            unheard[letter] = before
+            unheard[letter.about] = Unheard(letter, before)
             return Stop(e.why(), e.isOffline || sent == null)
         }
     }

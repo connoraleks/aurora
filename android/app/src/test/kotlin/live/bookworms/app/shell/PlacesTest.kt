@@ -277,7 +277,8 @@ class PlacesTest {
         places.open(PeopleKey(find = true))
         places.open(PersonKey("ana_reads"))
         places.open(ReviewKey("r1", shown = true))
-        assertEquals(first(Social) + PeopleKey(find = true) + PersonKey("ana_reads") + ReviewKey("r1", shown = true), reopened().apply { restore("ana") }.stack(Social).toList())
+        places.open(BuddyReadKey("b-salt"))
+        assertEquals(first(Social) + PeopleKey(find = true) + PersonKey("ana_reads") + ReviewKey("r1", shown = true) + BuddyReadKey("b-salt"), reopened().apply { restore("ana") }.stack(Social).toList())
     }
 
     @Test fun `a removed book's pages go from every tab`() {
