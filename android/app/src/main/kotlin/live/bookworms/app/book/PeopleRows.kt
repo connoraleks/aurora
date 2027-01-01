@@ -39,15 +39,15 @@ internal data class PeopleRows(
     val isEmpty: Boolean get() = mine == null && shown.isEmpty() && folded.isEmpty() && times.isEmpty() && clubs.isEmpty()
 
     companion object {
-        /** Without anything of whoever is [blocked], and with the cheers you gave since. Your own place is your copy's to say ([mine]), and what's new is the clubs' [cards]'. */
-        fun of(readers: BookReaders, me: String, blocked: Set<String>, cheering: Cheering, mine: ShelfRow?, clubs: Map<String, ClubCard>): PeopleRows {
+        /** Without anything of whoever is [blocked], and with the cheers you gave since. Your own place is your copy's to say ([mine]), and what's new is the cards' of your [clubs]. A club that isn't among [yours] anymore is left out, once those are known. */
+        fun of(readers: BookReaders, me: String, blocked: Set<String>, cheering: Cheering, mine: ShelfRow?, clubs: Map<String, ClubCard>, yours: Set<String>?): PeopleRows {
             val cards = readers.cards.filter { it.user.id !in blocked }.map { it.copy(cheers = cheering.over(Cheered.Review(it.id), it.cheers, readers.at)).without(blocked) }.associateBy { it.user.id }
             val people = readers.people.filter { it.id !in blocked && it.id != me }
             // Somebody whose shelves everybody may see left stars or words, and is no friend of yours.
             val others = cards - people.mapTo(HashSet(setOf(me))) { it.id }
             val rows = people.map { of(it, cards[it.id]) } + others.values.filter { it.saysSomething }.map(::of)
             val featured = rows.firstOrNull { it.card?.words != null } ?: rows.singleOrNull()
-            return PeopleRows(cards[me]?.takeIf { it.cheers.isNotEmpty() || it.replies > 0 }, listOfNotNull(featured), rows.filter { it !== featured }, FinishTimes.shown(readers.times.filter { it.id !in blocked }, me), readers.clubs.map { on ->
+            return PeopleRows(cards[me]?.takeIf { it.cheers.isNotEmpty() || it.replies > 0 }, listOfNotNull(featured), rows.filter { it !== featured }, FinishTimes.shown(readers.times.filter { it.id !in blocked }, me), readers.clubs.filter { yours == null || it.read.clubId in yours }.map { on ->
                 val places = on.places.filter { it.userId !in blocked }.withYours(me, mine)
                 val race = places.map { Race.Row(it.userId, if (it.finished) 100.0 else it.percent, it.weekAgo, it.finished) }.sortedByDescending { it.percent }.takeIf { it.size > 1 }.orEmpty()
                 Club(on.read.clubId, on.read.clubBookId, on.read.clubName, BookPeople.clubLine(on.read.status), race, clubs[on.read.clubId]?.takeIf { it.clubBookId == on.read.clubBookId }?.newComments ?: 0, people.associate { it.id to it.person })

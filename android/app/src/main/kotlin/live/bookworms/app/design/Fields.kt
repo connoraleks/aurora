@@ -117,7 +117,7 @@ fun FieldButton(words: String, says: String, open: () -> Unit) {
         Modifier.fillMaxWidth().clip(shape).background(Theme.card.surface).border(if (focused) 3.dp else 1.dp, if (focused) Theme.colors.focus else Theme.card.fieldEdge, shape)
             .clickable(touches, ripple(), onClickLabel = says, role = Role.Button, onClick = open).defaultMinSize(minHeight = 54.dp).padding(horizontal = 16.dp, vertical = 14.dp),
         contentAlignment = Alignment.CenterStart,
-    ) { Text(words, color = Theme.card.inkFaint) }
+    ) { Text(words, color = Theme.card.inkMuted) }
 }
 
 /** Shows what's picked of a long list, and opens it. [none] while nothing is. */

@@ -63,6 +63,21 @@ class ClubModelTest {
         assertEquals(emptyMap<String, Int>(), model().asks().page.value.fresh)
     }
 
+    @Test fun `what you read while it was being asked isn't new again`() {
+        service.fresh = mapOf("cb-salt" to 3, "cb-Emma" to 2)
+        val model = model().asks()
+        for (answer in listOf({}, { throw refused })) {
+            val hold = CompletableDeferred<Unit>()
+            service.before = { if (it.startsWith("newComments")) { hold.await(); answer() } }
+            main.launch { model.load() }
+            model.seen("cb-salt")
+            hold.complete(Unit)
+            assertEquals(mapOf("cb-Emma" to 2), model.page.value.fresh)
+        }
+        service.before = {}
+        assertEquals("what came since is", mapOf("cb-salt" to 3, "cb-Emma" to 2), model.asks().page.value.fresh)
+    }
+
     @Test fun `the first time all of it comes at once, so nothing on the page moves`() {
         val hold = CompletableDeferred<Unit>()
         service.before = { if (it.startsWith("clubPlaces")) hold.await() }

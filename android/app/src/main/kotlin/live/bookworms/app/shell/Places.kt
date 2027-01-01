@@ -492,6 +492,7 @@ class Places {
                 is ClubSettingsKey -> it.clubId == clubId
                 is ClubReportsKey -> it.clubId == clubId
                 is ClubBooksKey -> it.clubId == clubId
+                is DiscussionKey -> it.clubId == clubId
                 else -> false
             }
         }

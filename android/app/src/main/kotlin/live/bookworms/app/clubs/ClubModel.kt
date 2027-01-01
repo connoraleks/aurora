@@ -19,6 +19,7 @@ import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubCareBackend
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.app.friends.Ticks
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.unlessOffline
@@ -107,13 +108,18 @@ class ClubModel(
         }
     }.join()
 
+    /** When you were in the discussions of its books (Ticks). What was asked before that doesn't know of it. */
+    private val visits = HashMap<String, Long>()
+
     /** You were in the discussion of one of its books, so nothing there is new. */
     fun seen(clubBookId: String) {
+        visits[clubBookId] = Ticks.next()
         now.value = now.value.copy(fresh = now.value.fresh - clubBookId)
     }
 
     private suspend fun ask() {
         val before = outs
+        val at = Ticks.next()
         val club = try {
             backend.club(clubId)
         } catch (e: BackendError) {
@@ -141,7 +147,7 @@ class ClubModel(
             val reports = async { if (club.role.isAdmin) beside(was.reports) { backend.openReports(clubId) } else 0 }
             val news = async { beside(was.fresh) { backend.newComments(clubId) } }
             val places = tried(was.places) { club.current?.let { backend.clubPlaces(it.id) }.orEmpty() }
-            val fresh = KnownClub(club, places, room.await(), reports = reports.await(), fresh = news.await())
+            val fresh = KnownClub(club, places, room.await(), reports = reports.await(), fresh = news.await().filterKeys { (visits[it] ?: 0) < at })
             if (outs == before) stands(fresh.copy(old = failed?.old))
         }
     }

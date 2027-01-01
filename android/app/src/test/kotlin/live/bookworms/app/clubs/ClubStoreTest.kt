@@ -70,6 +70,25 @@ class ClubStoreTest {
         assertNull(store.trouble.value)
     }
 
+    @Test fun `what you read while it was being asked isn't new again`() = opened { store ->
+        fun ClubStore.new() = lists.value!!.cards.getValue("tide").newComments
+        for (answer in listOf({}, { throw broken })) {
+            store.load(force = true)
+            val hold = CompletableDeferred<Unit>()
+            service.before = { if (it == "clubCards") { hold.await(); answer() } }
+            service.asked.clear()
+            val asking = launch { store.load(force = true) }
+            until { "clubCards" in service.asked }
+            store.seen("cb-salt")
+            hold.complete(Unit)
+            asking.join()
+            assertEquals(0, store.new())
+            service.before = {}
+        }
+        store.load(force = true)
+        assertEquals("what came since is", 3, store.new())
+    }
+
     @Test fun `nothing is known before the first answer`() = assertNull(store().lists.value)
 
     @Test fun `it asks again after ten seconds, or when you ask for it`() = opened { store ->

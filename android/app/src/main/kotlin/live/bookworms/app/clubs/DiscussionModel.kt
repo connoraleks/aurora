@@ -108,6 +108,9 @@ class DiscussionModel(
     private var outs = 0
 
     private val once = SaidOnce()
+
+    /** Where the last thing you said was to go. */
+    private var placed: Writing? = null
     private var posting = false
 
     init {
@@ -140,7 +143,6 @@ class DiscussionModel(
     private suspend fun ask() = coroutineScope {
         val before = outs
         val at = Ticks.next()
-        val visit = orNull { backend.visitDiscussion(clubBookId) }
         val times = orNull { backend.clubFinishTimes(clubBookId) }
         val guess = said.value.page.talk?.book?.id ?: club.page.value.club?.run { books + finished }?.find { it.id == clubBookId }?.book?.id
         val early = if (said.value.chapters == null && guess != null) orNull { chaptersOf(guess) } else null
@@ -150,7 +152,8 @@ class DiscussionModel(
             if (outs == before) said.update { it.copy(page = it.page.copy(old = if (e.isOffline) Old.Offline else Old.Failed)) }
             return@coroutineScope
         }
-        val news = visit.await()
+        // You were there once it's on your screen: before that what's new would be lost.
+        val news = if (talk == null || outs != before) null else quietly { backend.visitDiscussion(clubBookId) }
         val took = times.await()
         val chapters = if (talk == null) null else early?.await() ?: said.value.chapters ?: if (guess == null) orNull { chaptersOf(talk.book.id) }.await() else null
         if (outs != before) return@coroutineScope
@@ -218,7 +221,11 @@ class DiscussionModel(
         }
         // After a no the page is asked for once you've read why: it may not be yours anymore, and the words would go with it.
         val wrong = { e: BackendError -> e.forReader ?: Discussion.postProblem(e.code).unlessOffline(e) }
+        val first = placed
+        var sent = false
         val outcome = once.say(place, words, mine, { quietly { backend.yourComments(clubBookId) } }, wrong) {
+            sent = true
+            placed = to
             when (to) {
                 is Writing.About -> if (to.spot.kind == SpotKind.Book) backend.comment(clubBookId, NewComment(words, to.spot.to, to.spot.label)) else backend.markPassage(clubBookId, to.spot, words)
                 is Writing.Under -> backend.comment(clubBookId, NewComment(words, to.passage.anchor, to.passage.label, to.answers?.id, to.passage.id))
@@ -226,6 +233,8 @@ class DiscussionModel(
             }
         }
         if (outcome == Outcome.Saved) counts.count(Signal.discussionPosted(if (to is Writing.To || to is Writing.Under && to.answers != null) DiscussionKind.Reply else DiscussionKind.Comment))
+        // It may be open to more readers than you want by now.
+        if (outcome == Outcome.Saved && !sent && first != to) notes.show("That had gone up already, where you first put it.")
         if (outcome == Outcome.Saved) load()
         return outcome
     }

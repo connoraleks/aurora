@@ -311,7 +311,7 @@ class WriteCommentTest : OnDiscussion() {
         called("Cancel").press()
         appears("Discard what you wrote?")
         page.onAllNodes(hasText("Discard") and hasClickAction()).onLast().press()
-        appears("Discussion not found")
+        appears("Club not found")
     }
 
     @Test fun `what it answers was deleted meanwhile, and it still goes up`() {

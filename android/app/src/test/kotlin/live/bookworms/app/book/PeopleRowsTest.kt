@@ -31,8 +31,8 @@ class PeopleRowsTest {
     private fun card(id: String, words: String? = null, rating: Int? = null, status: String = "finished", change: (ReviewCard) -> ReviewCard = { it }) =
         change(ReviewCard("r-$id", Person(id, "${id}_reads", id.replaceFirstChar(Char::uppercase)), FriendBook("b", "Emma", null), status, "2026-12-30T10:00:00+00:00", rating, words))
 
-    private fun rows(people: List<BookPerson> = emptyList(), cards: List<ReviewCard> = emptyList(), times: List<FinishTime> = emptyList(), blocked: Set<String> = emptySet(), cheering: Cheering = Cheering(ME), clubs: List<ClubOnBook> = emptyList(), mine: ShelfRow? = null, news: Map<String, ClubCard> = emptyMap()) =
-        PeopleRows.of(BookReaders(people, cards, times, clubs, at = 5), ME, blocked, cheering, mine, news)
+    private fun rows(people: List<BookPerson> = emptyList(), cards: List<ReviewCard> = emptyList(), times: List<FinishTime> = emptyList(), blocked: Set<String> = emptySet(), cheering: Cheering = Cheering(ME), clubs: List<ClubOnBook> = emptyList(), mine: ShelfRow? = null, news: Map<String, ClubCard> = emptyMap(), yours: Set<String>? = null) =
+        PeopleRows.of(BookReaders(people, cards, times, clubs, at = 5), ME, blocked, cheering, mine, news, yours)
 
     private fun List<PeopleRows.Row>.ids() = map { it.person.id }
 
@@ -42,6 +42,12 @@ class PeopleRowsTest {
         val clubs = rows(clubs = listOf(on("current"), on("upcoming", id = "b"), on("finished", id = "c"))).clubs
         assertEquals(listOf("is reading this", "has this lined up", "read this"), clubs.map { it.line })
         assertEquals(listOf("tide" to "cb-tide", "b" to "cb-b", "c" to "cb-c"), clubs.map { it.id to it.clubBookId })
+    }
+
+    @Test fun `a club you aren't in anymore is off at once`() {
+        val both = listOf(on("current"), on("current", id = "b"))
+        assertEquals(listOf("b"), rows(clubs = both, yours = setOf("b", "c")).clubs.map { it.id })
+        assertEquals("until your clubs are known all stay", 2, rows(clubs = both).clubs.size)
     }
 
     @Test fun `a club alone isn't nobody`() {
