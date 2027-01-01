@@ -79,6 +79,7 @@ data class Club(
     val room: RoomLook = RoomLook(),
 ) {
     val current: ClubBook? get() = books.firstOrNull { it.current }
+    val upNext: List<ClubBook> get() = books.filter { !it.current }
 }
 
 /** Clubs. Only its members see one, and the database decides who that is each time. */
@@ -110,8 +111,8 @@ interface ClubsBackend {
     /** Null when it's gone or you aren't in it. */
     suspend fun club(id: String): Club?
 
-    /** Where those of its [members] are in a book who began it and let you know. */
-    suspend fun clubPlaces(bookId: String, members: List<String>): List<ClubPlace>
+    /** Where those of the club are in one of its books who began it and let you know, and where they were a week ago. */
+    suspend fun clubPlaces(clubBookId: String): List<ClubPlace>
 
     /** Null when you aren't in it. */
     suspend fun clubRoom(id: String, zone: ZoneId): ClubRoom?

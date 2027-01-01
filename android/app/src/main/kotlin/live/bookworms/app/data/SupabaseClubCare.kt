@@ -87,19 +87,12 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
 
     private fun now(column: String) = buildJsonObject { put(column, "${Instant.now()}") }
 
-    /** The rows say what was changed. None is the database's no: you may not, or it isn't there. */
     private suspend fun change(table: String, to: JsonObject, which: PostgrestFilterBuilder.() -> Unit) = door.signedIn {
-        found(client.from(table).update(to) {
+        door.found(client.from(table).update(to) {
             filter(which)
             select(Columns.list("id"))
         }.data)
     }
-
-    private fun found(answer: String) {
-        if (door.rows(answer).isEmpty()) throw notYours()
-    }
-
-    private fun notYours() = BackendError(403, ClubCareBackend.NOT_YOURS, "It isn't yours to change, or it isn't there")
 
     override suspend fun describeClub(clubId: String, name: String, description: String?) = change("clubs", buildJsonObject {
         put("name", name.trim())
@@ -108,7 +101,7 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
 
     override suspend fun clubChat(clubId: String): Boolean = door.signedIn {
         val rows = door.rows(client.from("clubs").select(Columns.list("chat_on")) { filter { eq("id", clubId) } }.data)
-        (rows.firstOrNull() ?: throw notYours()).jsonObject.getValue("chat_on").jsonPrimitive.boolean
+        (rows.firstOrNull() ?: throw door.notYours()).jsonObject.getValue("chat_on").jsonPrimitive.boolean
     }
 
     override suspend fun setClubChat(clubId: String, on: Boolean) = change("clubs", buildJsonObject { put("chat_on", on) }) { eq("id", clubId) }
@@ -116,7 +109,7 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
     override suspend fun handOverClub(clubId: String, userId: String) = does("transfer_club_ownership", club(clubId), "p_new_owner" to JsonPrimitive(userId))
 
     override suspend fun takeOutOfClub(clubId: String, userId: String) = door.signedIn {
-        found(client.from("club_memberships").delete {
+        door.found(client.from("club_memberships").delete {
             filter {
                 eq("club_id", clubId)
                 eq("user_id", userId)
@@ -126,7 +119,7 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
     }
 
     override suspend fun deleteClub(clubId: String) = door.signedIn {
-        found(client.from("clubs").delete {
+        door.found(client.from("clubs").delete {
             filter { eq("id", clubId) }
             select(Columns.list("id"))
         }.data)

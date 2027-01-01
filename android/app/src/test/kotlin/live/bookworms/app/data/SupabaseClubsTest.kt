@@ -233,17 +233,14 @@ class SupabaseClubsTest {
 
     @Test fun `who is where in its book`() = runBlocking {
         val backend = signedIn()
-        fun row(id: String, percent: String, status: String) = """{"user_id":"$id","progress_percent":$percent,"status":"$status"}"""
-        service.answer("/rest/v1/user_books", listOf(row("ana", "71.25", "reading"), row("ben", "0", "want_to_read"), row("leo", "0", "finished"), row("tom", "0", "reading"), row("ines", "12", "want_to_read")).toString())
+        fun row(id: String, percent: String, status: String, before: String = "0") =
+            """{"user_id":"$id","progress_percent":$percent,"status":"$status","format":"ebook","week_ago_percent":$before,"updated_at":"2026-12-30T10:00:00+00:00"}"""
+        service.answer("rpc/club_race", listOf(row("ana", "71.25", "reading", "30.5"), row("ben", "0", "want_to_read"), row("leo", "0", "finished", "90"), row("tom", "0", "reading"), row("ines", "12", "want_to_read")).toString())
         assertEquals(
-            listOf(ClubPlace("ana", 71.25), ClubPlace("leo", 100.0, true), ClubPlace("tom", 0.0), ClubPlace("ines", 12.0)),
-            backend.clubPlaces("b1", listOf("ana", "ben", "leo", "tom", "ines")),
+            listOf(ClubPlace("ana", 71.25, weekAgo = 30.5), ClubPlace("leo", 100.0, true, weekAgo = 90.0), ClubPlace("tom", 0.0), ClubPlace("ines", 12.0, weekAgo = 0.0)),
+            backend.clubPlaces("cb1"),
         )
-        val asked = one("/rest/v1/user_books")
-        assertEquals("eq.b1", asked.param("book_id"))
-        assertEquals("in.(ana,ben,leo,tom,ines)", asked.param("user_id")?.replace("\"", ""))
-        assertEquals(emptyList<ClubPlace>(), backend.clubPlaces("b2", emptyList()))
-        assertTrue("nobody is asked about with nobody in it", service.asked("eq.b2").isEmpty())
+        assertEquals("""{"p_club_book":"cb1"}""", one("rpc/club_race").body)
     }
 
     @Test fun `what it has read, and its members' weeks`() = runBlocking {

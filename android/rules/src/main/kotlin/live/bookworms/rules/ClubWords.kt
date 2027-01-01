@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** Where a member is in the club's book. Of somebody whose reading you may not see there's none. */
 @Serializable
-data class ClubPlace(val userId: String, val percent: Double, val finished: Boolean = false)
+data class ClubPlace(val userId: String, val percent: Double, val finished: Boolean = false, val weekAgo: Double = percent)
 
 /** Whether somebody can be invited to a club, and if not, why: said beside their name. */
 @Serializable

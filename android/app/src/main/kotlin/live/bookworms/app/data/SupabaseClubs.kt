@@ -192,19 +192,11 @@ internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
     }
 
     @Serializable
-    private data class PlaceRow(@SerialName("user_id") val userId: String, @SerialName("progress_percent") val percent: Double = 0.0, val status: String)
+    private data class PlaceRow(@SerialName("user_id") val userId: String, @SerialName("progress_percent") val percent: Double = 0.0, val status: String, @SerialName("week_ago_percent") val weekAgo: Double = 0.0)
 
-    override suspend fun clubPlaces(bookId: String, members: List<String>): List<ClubPlace> {
-        if (members.isEmpty()) return emptyList()
-        return door.signedIn {
-            val answer = client.from("user_books").select(Columns.raw("user_id, progress_percent, status")) {
-                filter {
-                    eq("book_id", bookId)
-                    isIn("user_id", members)
-                }
-            }
-            door.readable<PlaceRow>(door.rows(answer.data)).filter { it.status != "want_to_read" || it.percent > 0 }.map { ClubPlace(it.userId, if (it.status == FINISHED) 100.0 else it.percent, it.status == FINISHED) }
-        }
+    override suspend fun clubPlaces(clubBookId: String): List<ClubPlace> = door.signedIn {
+        door.readable<PlaceRow>(door.rows(door.call("club_race", "p_club_book" to JsonPrimitive(clubBookId)))).filter { it.status != "want_to_read" || it.percent > 0 }
+            .map { ClubPlace(it.userId, if (it.status == FINISHED) 100.0 else it.percent, it.status == FINISHED, it.weekAgo) }
     }
 
     private fun asked(id: String, zone: ZoneId) = arrayOf("p_club" to JsonPrimitive(id), "p_tz" to JsonPrimitive(zone.id))

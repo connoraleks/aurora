@@ -109,7 +109,7 @@ class ClubModel(
             }
             val room = async { tried(was.room) { backend.clubRoom(clubId, zone()) } }
             val reports = async { if (club.role.isAdmin) waiting(was.reports) else 0 }
-            val places = tried(was.places) { club.current?.let { backend.clubPlaces(it.book.id, club.members.map { member -> member.userId }) }.orEmpty() }
+            val places = tried(was.places) { club.current?.let { backend.clubPlaces(it.id) }.orEmpty() }
             val fresh = KnownClub(club, places, room.await(), reports = reports.await())
             stands(fresh.copy(old = failed?.old))
         }

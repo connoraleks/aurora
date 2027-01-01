@@ -1642,9 +1642,9 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return clubPages[id] ?: Club(mine.id, mine.name, mine.role, mine.description, mine.look, listOf(ClubMember(ME, mine.role, "2026-12-01T10:00:00+00:00", me?.let { Person(ME, it.username, it.displayName, it.avatarUrl) })))
     }
 
-    override suspend fun clubPlaces(bookId: String, members: List<String>): List<ClubPlace> {
-        ask("clubPlaces $bookId ${members.joinToString("+")}")
-        return places[bookId].orEmpty().filter { it.userId in members }
+    override suspend fun clubPlaces(clubBookId: String): List<ClubPlace> {
+        ask("clubPlaces $clubBookId")
+        return places[clubBookId].orEmpty()
     }
 
     override suspend fun clubRoom(id: String, zone: ZoneId): ClubRoom? {
@@ -1671,6 +1671,55 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     private fun changesClub(id: String, change: (Club) -> Club) {
         val now = clubPages[id] ?: throw yours
         clubPages = clubPages + (id to change(now).also { next -> clubs = clubs.map { if (it.id == id) it.copy(name = next.name, role = next.role, members = next.members.size, description = next.description) else it } })
+    }
+
+    /** An admin's change to what the club reads. */
+    private fun changesBooks(clubId: String, change: (Club) -> Club) = changesClub(clubId) { if (it.role.isAdmin) change(it) else throw yours }
+
+    private fun clubOf(clubBookId: String) = clubPages.values.find { club -> (club.books + club.finished).any { it.id == clubBookId } }?.id ?: throw yours
+
+    /** As the database does: the one before it is finished, and nothing happens to one that's current. */
+    private fun Club.reads(book: ClubBook): Club = if (books.any { it.current && it.id == book.id }) this else copy(
+        books = listOf(book.copy(current = true, startedAt = "2026-12-31T12:00:00+00:00")) + books.filter { !it.current && it.id != book.id },
+        finished = books.filter { it.current }.map { it.copy(current = false) } + finished.filter { it.id != book.id },
+    )
+
+    override suspend fun startClubBook(clubBookId: String, finishBy: String?) = changing("startClubBook $clubBookId $finishBy") {
+        changesBooks(clubOf(clubBookId)) { club -> club.reads((club.books + club.finished).first { it.id == clubBookId }.let { if (it.current) it else it.copy(finishBy = finishBy) }) }
+    }
+
+    override suspend fun finishClubBook(clubId: String, clubBookId: String) = changing("finishClubBook $clubId $clubBookId") {
+        changesBooks(clubId) { club ->
+            val book = club.books.find { it.id == clubBookId } ?: throw yours
+            club.copy(books = club.books - book, finished = listOf(book.copy(current = false)) + club.finished)
+        }
+    }
+
+    override suspend fun chooseClubBook(clubId: String, bookId: String, now: Boolean) = changing("chooseClubBook $clubId $bookId ${if (now) "now" else "next"}") {
+        changesBooks(clubId) { club ->
+            val book = (club.books + club.finished).find { it.book.id == bookId } ?: ClubBook("cb-$bookId", bookOf(bookId), current = false)
+            when {
+                now -> club.reads(book)
+                book in club.books -> club
+                else -> club.copy(books = listOf(book) + club.books, finished = club.finished - book)
+            }
+        }
+    }
+
+    /** As it's in the catalog, or in your library. */
+    private fun bookOf(id: String): SpaceBook = books.find { it.book.id == id }?.book?.let { SpaceBook(it.id, it.title, it.authors, it.coverUrl) } ?: SpaceBook(id, id.removePrefix("cat-"))
+
+    override suspend fun dropClubBook(clubId: String, clubBookId: String) = changing("dropClubBook $clubId $clubBookId") {
+        changesBooks(clubId) { club -> club.copy(books = club.books - (club.upNext.find { it.id == clubBookId } ?: throw yours)) }
+    }
+
+    override suspend fun setClubFinishDay(clubBookId: String, day: String?) = changing("setClubFinishDay $clubBookId $day") {
+        changesBooks(clubOf(clubBookId)) { club -> club.copy(books = club.books.map { if (it.id == clubBookId) it.copy(finishBy = day) else it }) }
+    }
+
+    override suspend fun clubFinishDay(clubBookId: String): String? {
+        ask("clubFinishDay $clubBookId")
+        return clubPages.values.flatMap { it.books + it.finished }.find { it.id == clubBookId }?.finishBy
     }
 
     override suspend fun inviteOptions(clubId: String, words: String?): List<InviteOption> {

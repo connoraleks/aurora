@@ -189,7 +189,7 @@ class ClubPageTest : OnClubs() {
     }
 
     @Test fun `somebody who doesn't let you see their reading has no place and no numbers`() {
-        service.places = mapOf("salt" to listOf(ClubPlace(ME, 41.0), ClubPlace("ana", 71.4)))
+        service.places = mapOf("cb-salt" to listOf(ClubPlace(ME, 41.0), ClubPlace("ana", 71.4)))
         service.rooms = service.rooms.mapValues { (_, room) -> room.copy(members = room.members - "leo") }
         show()
         appears("You're at 41%")

@@ -45,12 +45,14 @@ internal class SupabasePictures(private val door: SupabaseDoor, private val webs
                 put("friendId", moment.friendId)
                 put("named", moment.named)
             }
+            is Moment.ClubPick -> put("clubBookId", moment.clubBookId)
+            is Moment.ClubFinish -> put("clubBookId", moment.clubBookId)
             is Moment.LibraryCard -> put("named", moment.named)
             is Moment.CheckoutCard -> put("named", moment.named)
             is Moment.Streak, is Moment.Reading, is Moment.Portrait, is Moment.Quote -> Unit
         }
         // The others go by dates that are already days.
-        if (moment !is Moment.Finished && moment !is Moment.Year && moment !is Moment.Match) put("tz", zone.id)
+        if (moment !is Moment.Finished && moment !is Moment.Year && moment !is Moment.Match && moment !is Moment.ClubPick && moment !is Moment.ClubFinish) put("tz", zone.id)
     }
 
     @Serializable

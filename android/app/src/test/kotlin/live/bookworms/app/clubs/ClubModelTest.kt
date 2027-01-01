@@ -47,7 +47,7 @@ class ClubModelTest {
         assertEquals(listOf(41.0, 71.4, 12.0), page.places?.map { it.percent })
         assertEquals(124, page.room?.booksRead)
         assertNull(page.old)
-        assertTrue("clubPlaces salt $ME+ana+leo+left" in service.asked && "clubRoom tide Z" in service.asked)
+        assertTrue("clubPlaces cb-salt" in service.asked && "clubRoom tide Z" in service.asked)
     }
 
     @Test fun `the first time all of it comes at once, so nothing on the page moves`() {
