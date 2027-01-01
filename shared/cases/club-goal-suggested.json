@@ -1,0 +1,12 @@
+{"from": "src/domain/club-goals.ts", "cases": [
+  {"in":{"kind":"books","members":0},"out":12},
+  {"in":{"kind":"books","members":1},"out":12},
+  {"in":{"kind":"books","members":2},"out":24},
+  {"in":{"kind":"books","members":7},"out":84},
+  {"in":{"kind":"books","members":100},"out":1200},
+  {"in":{"kind":"pages","members":0},"out":3500},
+  {"in":{"kind":"pages","members":1},"out":3500},
+  {"in":{"kind":"pages","members":2},"out":7000},
+  {"in":{"kind":"pages","members":7},"out":25000},
+  {"in":{"kind":"pages","members":100},"out":360000}
+]}

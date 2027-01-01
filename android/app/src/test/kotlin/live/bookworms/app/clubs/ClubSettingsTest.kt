@@ -221,6 +221,19 @@ class ClubSettingsTest : OnClubs() {
         chat.assertIsOff()
     }
 
+    @Test fun `while it's asked about, its card keeps its place, so nothing moves under your finger`() {
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("clubChat")) answer.await() }
+        show()
+        fun height() = page.onNode(hasText("Members · 4")).fetchSemanticsNode().positionInRoot.y
+        val before = height()
+        assertTrue(has(says("Club chat")))
+        assertFalse("it says neither on nor off yet", has(isToggleable()))
+        answer.complete(Unit)
+        until { has(isToggleable()) }
+        assertEquals(before, height(), 1f)
+    }
+
     @Test fun `without an answer about it there's no switch, and a way to ask again`() {
         service.before = { if (it.startsWith("clubChat")) throw lost }
         show()

@@ -6,7 +6,6 @@ import androidx.test.uiautomator.Direction
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -108,8 +107,6 @@ class VotePathTest : PhoneTest() {
         phone.tap("Vote")
         phone.sees("Pick the next book")
     }
-
-    private fun assertRefused(what: String, ask: () -> Unit) = assertTrue(what, runCatching(ask).exceptionOrNull()?.message.orEmpty().contains(Regex(": 40[0-9] ")))
 
     /** The titles in the club's vote, the first one first. */
     private fun nominated(club: String, seenBy: Reader) =

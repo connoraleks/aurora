@@ -11,6 +11,12 @@ sealed interface WebLink {
     /** An invitation to a club, by its [code]. */
     data class Join(val code: String) : WebLink
 
+    /** Your clubs' goals for the year. */
+    data object Goals : WebLink
+
+    /** A club's goal, for a [year] or the one it's about now. */
+    data class ClubGoal(val clubId: String, val year: Int?) : WebLink
+
     /** How to log from Audible. */
     data object Audible : WebLink
 
@@ -34,9 +40,14 @@ sealed interface WebLink {
                 "books" -> parts.getOrNull(1)?.lowercase()?.takeIf(ID::matches)?.let(::Book)
                 "people" -> parts.getOrNull(1)?.takeIf { parts.size == 2 && USERNAME.matches(it) }?.let(::Person)
                 "join" -> parts.getOrNull(1)?.takeIf { parts.size == 2 && InviteCodes.isWhole(it) }?.let { Join(InviteCodes.normalize(it)) }
+                "goal" -> Goals.takeIf { parts.size == 1 }
+                "clubs" -> parts.getOrNull(1)?.lowercase()?.takeIf { parts.size == 3 && ID.matches(it) && parts[2] == "goal" }?.let { ClubGoal(it, live.bookworms.rules.ClubGoal.yearOf(link.asked("year"))) }
                 "audible" -> Audible.takeIf { parts.size == 1 }
                 else -> null
             }
         }
+
+        /** What a link says after its question mark. */
+        private fun URI.asked(name: String): String? = rawQuery.orEmpty().split('&').find { it.startsWith("$name=") }?.substringAfter('=')
     }
 }

@@ -1,0 +1,9 @@
+{"from": "src/domain/club-goals.ts", "cases": [
+  {"in":{"kind":"books","target":60,"progress":18,"year":2027},"out":{"title":"60 books together in 2027","progress":"18 of 60 books","share":0.3,"ahead":"2027 goal: 60 books","mine":"18 books from you"}},
+  {"in":{"kind":"books","target":1,"progress":0,"year":2027},"out":{"title":"1 book together in 2027","progress":"0 of 1 book","share":0,"ahead":"2027 goal: 1 book","mine":"0 books from you"}},
+  {"in":{"kind":"books","target":1,"progress":1,"year":2027},"out":{"title":"1 book together in 2027","progress":"1 of 1 book","share":1,"ahead":"2027 goal: 1 book","mine":"1 book from you"}},
+  {"in":{"kind":"books","target":5000,"progress":1234,"year":2027},"out":{"title":"5,000 books together in 2027","progress":"1,234 of 5,000 books","share":0.2468,"ahead":"2027 goal: 5,000 books","mine":"1,234 books from you"}},
+  {"in":{"kind":"pages","target":100,"progress":1,"year":2027},"out":{"title":"100 pages together in 2027","progress":"1 of 100 pages","share":0.01,"ahead":"2027 goal: 100 pages","mine":"1 page from you"}},
+  {"in":{"kind":"pages","target":5000000,"progress":1234567,"year":2027},"out":{"title":"5,000,000 pages together in 2027","progress":"1,234,567 of 5,000,000 pages","share":0.2469134,"ahead":"2027 goal: 5,000,000 pages","mine":"1,234,567 pages from you"}},
+  {"in":{"kind":"pages","target":14500,"progress":20000,"year":2027},"out":{"title":"14,500 pages together in 2027","progress":"20,000 of 14,500 pages","share":1,"ahead":"2027 goal: 14,500 pages","mine":"20,000 pages from you"}}
+]}

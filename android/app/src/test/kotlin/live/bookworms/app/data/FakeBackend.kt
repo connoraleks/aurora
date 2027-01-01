@@ -27,6 +27,7 @@ import live.bookworms.rules.BookSpeed
 import live.bookworms.rules.BookVote
 import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Cheer
+import live.bookworms.rules.ClubGoal
 import live.bookworms.rules.ClubLibrary
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
@@ -70,6 +71,7 @@ import live.bookworms.rules.PictureLook
 import live.bookworms.rules.PictureShape
 import live.bookworms.rules.ProfileBookcase
 import live.bookworms.rules.ProfileSpace
+import live.bookworms.rules.Quest
 import live.bookworms.rules.QuickRead
 import live.bookworms.rules.Race
 import live.bookworms.rules.ReaderNumbers
@@ -2045,6 +2047,32 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun bringList(clubId: String, collectionId: String?) = changing("bringList $clubId $collectionId") { brings(clubId, BroughtList(ME, collectionId)) }
     override suspend fun stopBringing(clubId: String) = changing("stopBringing $clubId") { brings(clubId, null) }
     override suspend fun putOnClubWishlist(clubId: String, bookId: String) = changing("putOnClubWishlist $clubId $bookId") {}
+
+    /** Every club's goals, by its id, and its quests. The moment they're about is [itIs]. */
+    var goals = mapOf<String, List<GoalRow>>()
+    var quests = mapOf<String, List<Quest>>()
+
+    override suspend fun clubGoal(clubId: String, year: Int?): GoalRow? {
+        ask("clubGoal $clubId ${year ?: "now"}")
+        val role = clubs.find { it.id == clubId }?.role
+        val set = goals[clubId].orEmpty().filter { it.goal != null }
+        val thisYear = ClubGoal.year(itIs)
+        val which = year ?: ClubGoal.nextYear(itIs)?.takeIf { set.none { one -> one.year == thisYear } } ?: thisYear
+        return (if (role == null) null else (set.find { it.year == which } ?: GoalRow(which, mine = 0)).copy(canEdit = role.isAdmin)).also { after("clubGoal $clubId ${year ?: "now"}") }
+    }
+
+    override suspend fun setClubGoal(clubId: String, year: Int, kind: ClubGoal.Kind, target: Int?) = changing("setClubGoal $clubId $year ${kind.key} $target") {
+        if (clubs.find { it.id == clubId }?.role?.isAdmin != true) throw yours
+        val was = goals[clubId].orEmpty().find { it.year == year }
+        // Another kind counts from nothing here. The database counts it anew.
+        val now = target?.let { (was ?: GoalRow(year, members = 4, mine = 0)).copy(goal = ClubGoal.Goal(kind, it, was?.goal?.takeIf { old -> old.kind == kind }?.progress ?: 0, year)) }
+        goals = goals + (clubId to goals[clubId].orEmpty().filter { it.year != year } + listOfNotNull(now))
+    }
+
+    override suspend fun clubQuests(clubId: String): List<Quest> {
+        ask("clubQuests $clubId")
+        return if (clubs.any { it.id == clubId }) quests[clubId].orEmpty() else emptyList()
+    }
 
     /** Every club's free books, the newest first, whose copies of them show to you, and what the free libraries have. */
     var libraries = mapOf<String, List<LibraryBook>>()

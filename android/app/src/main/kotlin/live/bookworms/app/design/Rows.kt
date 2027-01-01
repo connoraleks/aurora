@@ -271,20 +271,26 @@ fun Chevron(open: Boolean = false, modifier: Modifier = Modifier) {
     TextIcon(R.drawable.forward, 20.dp, Theme.colors.inkFaint, modifier.rotate(turn))
 }
 
-/** A switch with a line that says what it does now. The whole row takes the tap. */
+/**
+ * A switch with a line that says what it does now. The whole row takes the tap. Until it's known
+ * whether it's [on], something turns in the switch's place, so what's under the row doesn't move.
+ */
 @Composable
-fun SwitchRow(label: String, note: String?, on: Boolean, change: (Boolean) -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, enabled: Boolean = true) {
+fun SwitchRow(label: String, note: String?, on: Boolean?, change: (Boolean) -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, enabled: Boolean = true) {
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(on, enabled, Role.Switch, onValueChange = change).heightIn(min = 48.dp).padding(vertical = 8.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).then(if (on == null) Modifier else Modifier.toggleable(on, enabled, Role.Switch, onValueChange = change)).heightIn(min = 48.dp).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) TextIcon(icon, 22.dp, Theme.colors.inkMuted)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // One that can't be switched on now reads dimmer, like its switch.
-            Text(label, color = if (enabled || on) Theme.colors.ink else Theme.colors.inkMuted, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+            Text(label, color = if (enabled || on == true) Theme.colors.ink else Theme.colors.inkMuted, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
             if (note != null) Text(note, color = Theme.colors.inkMuted, style = Theme.footnote)
         }
-        AppSwitch(on, enabled)
+        // As wide and high as a switch.
+        if (on == null) Box(Modifier.size(52.dp, 32.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(Modifier.size(20.dp), color = Theme.colors.accent, strokeWidth = 2.5.dp)
+        } else AppSwitch(on, enabled)
     }
 }
 

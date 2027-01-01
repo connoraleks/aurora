@@ -1,0 +1,14 @@
+{"from": "src/domain/club-goals.ts", "cases": [
+  {"in":"2027","out":2027},
+  {"in":"2000","out":2000},
+  {"in":"2100","out":2100},
+  {"in":"1999","out":null},
+  {"in":"2101","out":null},
+  {"in":"","out":null},
+  {"in":"27","out":null},
+  {"in":"2027.0","out":null},
+  {"in":"+2027","out":null},
+  {"in":" 2027","out":null},
+  {"in":"٢٠٢٧","out":null},
+  {"in":"20270","out":null}
+]}

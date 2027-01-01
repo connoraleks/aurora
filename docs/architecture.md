@@ -197,6 +197,10 @@ lists that and says how far it is. The design is
   (`/api/v1/books/free`, `/api/v1/clubs/<id>/library`), which knows who has an edition; taking one off is the database's
   to allow. An edition opens its own page in the browser until Android has the reader. Its shelves are the Library's
   (`LabeledCovers`), walnut when your own bookcase has none.
+- **A club's goal** is one `ClubGoalModel` for a club and a year: how far along it is, who added most, and next year's in
+  December. The database counts. Who added what is asked each time and never kept on the phone. Its words come from the
+  rules (`ClubGoal`). `/clubs/<id>/goal` and `/goal` (every club you're in, `ClubGoalsModel`) open from their links. What
+  a club earned together (`Trophies`, rules) is on its page and, two of them, in its room.
 - **Where you are** is `Places`: the open tab and the pages on each, kept when Android closes the app.
 - **A link to bookworms.live** comes in through `AppModel.follow`, which waits until you're signed in and set up. `WebLink`
   (rules) says which addresses have a page here; the manifest claims only those, and anything else goes on to the browser.

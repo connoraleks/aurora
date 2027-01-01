@@ -61,6 +61,7 @@ import live.bookworms.app.library.KeepsakeStanding
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.Mode
 import live.bookworms.rules.Portraits
+import live.bookworms.rules.Quest
 import live.bookworms.rules.RoomBooks
 import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SpaceBook
@@ -79,21 +80,23 @@ private class RoomSizes(wide: Dp) {
     /** Where a book would stand. */
     val empty = size(88.dp, 0.215f)
     val keepsake = size(52.dp, 0.129f)
+    val seal = size(54.dp, 0.139f)
     val frame = size(52.dp, 0.134f)
     val gap = size(12.dp, 0.024f)
 }
 
 /**
  * A club's room (ClubRoomCard on the iPhone): on the top shelf the book it finished last with two
- * more beside it and a keepsake at each end, and under it its members' portraits. Without the [room]
+ * more beside it and a keepsake at each end, and under it two seals it earned and its members' portraits. Without the [room]
  * the shelf stands with what the club finished.
  */
 @Composable
-internal fun ClubRoomCard(club: Club, room: ClubRoom?, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth(), padding = Inside) {
+internal fun ClubRoomCard(club: Club, room: ClubRoom?, quests: List<Quest>?, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth(), padding = Inside) {
     BoxWithConstraints {
         val sizes = RoomSizes(maxWidth + Inside * 2)
         val books = RoomBooks.of(club.current?.book, room?.shared.orEmpty().map { it.book }, club.finished.map { it.book })
-        val hang = Portraits.of(club.members)
+        val seals = quests.orEmpty().filter { it.earned }.take(Portraits.SEALS)
+        val hang = Portraits.of(club.members, seals.size)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Club room", Modifier.semantics { heading(); contentDescription = "${Words.possessive(club.name)} room" }, style = Theme.display(20))
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -112,6 +115,7 @@ internal fun ClubRoomCard(club: Club, room: ClubRoom?, doors: ClubDoors) = Glass
                 club.finished.find { it.book.id == books.last?.id }?.let { last -> BookLine("The club finished", last.book, "Open the discussion") { doors.talk(club.id, last.id) } } ?: Hint("The first book the club finishes goes here.")
             }
             Board(club.room.shelf, sizes) {
+                for (quest in seals) Seal(quest, sizes.seal)
                 for (member in hang.members) {
                     val open = member.person?.let { { doors.person(it.username) } }
                     Framed(sizes, member.name, open) { Avatar(member.person?.avatarUrl, member.name, Modifier.fillMaxSize(), framed = true) }

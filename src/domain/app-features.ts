@@ -225,7 +225,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "club-library", name: "Add free classics to a club's library, and see who's reading them", screens: ["Club library"], android: true },
     { id: "club-lending", name: "Read a clubmate's book straight from where they keep it, or take it offline", stage: "reader", instead: OPEN },
     { id: "club-share-file", name: "Share one of your own book files with a club", stage: "reader", instead: OPEN },
-    { id: "club-goal", name: "Set a goal for the year for the whole club", screens: ["Club goal"] },
+    { id: "club-goal", name: "Set a goal for the year for the whole club", screens: ["Club goal"], android: true },
     { id: "club-quests", name: "Read toward the club's monthly quest" },
     { id: "club-members", name: "See who's in a club, how far they are and its leaderboard", screens: ["Club members"], android: true },
     { id: "club-room", name: "Decorate your club's room: its shelf, keepsakes, color, emblem and motto" },

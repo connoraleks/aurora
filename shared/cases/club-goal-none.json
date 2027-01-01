@@ -1,0 +1,4 @@
+{"from": "src/domain/club-goals.ts", "cases": [
+  {"in":true,"out":{"prompt":"Pick a number of books or pages for 2027 and everyone's reading adds to it.","ahead":"2028 starts January 1","rules":"Every member's reading counts, in any format: books finished that year, or pages read (up to 400 from one book a day, imported history left out). Members who keep their reading to friends or to themselves aren't counted."}},
+  {"in":false,"out":{"prompt":"Your club hasn't set a 2027 goal yet. The owner or an admin can set one.","ahead":"2028 starts January 1","rules":"Every member's reading counts, in any format: books finished that year, or pages read (up to 400 from one book a day, imported history left out). Members who keep their reading to friends or to themselves aren't counted."}}
+]}

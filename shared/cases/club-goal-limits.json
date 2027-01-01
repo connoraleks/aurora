@@ -1,0 +1,4 @@
+{"from": "src/domain/club-goals.ts", "cases": [
+  {"in":"books","out":{"min":1,"max":5000}},
+  {"in":"pages","out":{"min":100,"max":5000000}}
+]}

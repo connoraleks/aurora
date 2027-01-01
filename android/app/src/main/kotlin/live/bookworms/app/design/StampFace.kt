@@ -54,8 +54,12 @@ private val Ink = Color(0xFF1D1611)
  * to earn is a dashed outline (AchievementStamp on the iPhone). What stands beside it says what it is.
  */
 @Composable
-fun StampFace(key: String, tone: StampTone, size: Dp, modifier: Modifier = Modifier) {
-    val icon = painterResource(stampIcon(key))
+fun StampFace(key: String, tone: StampTone, size: Dp, modifier: Modifier = Modifier) = StampFace(stampIcon(key), tone, size, modifier)
+
+/** The same with any [drawing] on it. */
+@Composable
+fun StampFace(@DrawableRes drawing: Int, tone: StampTone, size: Dp, modifier: Modifier = Modifier) {
+    val icon = painterResource(drawing)
     val colors = Theme.colors
     Spacer(modifier.size(size).drawWithCache {
         val unit = this.size.minDimension / 100

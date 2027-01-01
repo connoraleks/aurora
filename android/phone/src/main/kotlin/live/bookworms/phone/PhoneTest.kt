@@ -8,6 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 
@@ -105,6 +106,9 @@ abstract class PhoneTest {
         val session = JSONObject(send("POST", "auth/v1/token?grant_type=password", JSONObject(mapOf("email" to reader.email, "password" to reader.password)), null))
         return send(method, path, body, session.getString("access_token"))
     }
+
+    /** What somebody [ask]s past the app is turned down. */
+    protected fun assertRefused(what: String, ask: () -> Unit) = assertTrue(what, runCatching(ask).exceptionOrNull()?.message.orEmpty().contains(Regex(": 40[0-9] ")))
 
     /** The same as somebody without an account. */
     protected fun asksAsAnyone(method: String, path: String, body: JSONObject? = null): String = send(method, path, body, null)

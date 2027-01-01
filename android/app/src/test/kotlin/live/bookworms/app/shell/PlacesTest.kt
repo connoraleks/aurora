@@ -339,6 +339,21 @@ class PlacesTest {
         assertNull(reopened().apply { restore("ana") }.joining)
     }
 
+    @Test fun `a club's goal opens over your clubs`() {
+        places.open(BookKey("b1"))
+        places.follow(WebLink.ClubGoal("tide", 2027))
+        assertEquals(Social to first(Social) + ClubGoalKey("tide", 2027), places.tab to places.stack(Social).toList())
+        assertEquals(SocialPart.Clubs, places.social)
+        assertEquals(first(Home) + BookKey("b1"), places.stack(Home).toList())
+        places.follow(WebLink.Goals)
+        assertEquals(first(Social) + ClubGoalsKey, places.stack(Social).toList())
+        assertNull(places.joining)
+        assertEquals("they come back", first(Social) + ClubGoalsKey, reopened().apply { restore("ana") }.stack(Social).toList())
+        places.open(ClubGoalKey("tide"))
+        assertTrue(places.leaveClub("tide"))
+        assertEquals(first(Social) + ClubGoalsKey, places.stack(Social).toList())
+    }
+
     @Test fun `a club you aren't in anymore goes, wherever it's open`() {
         val stay = listOf(ClubKey("quiet"), ClubPeopleKey("quiet"), ClubSettingsKey("quiet"), ClubReportsKey("quiet"), ClubBooksKey("quiet"), DiscussionKey("quiet", "cb-moss"))
         (stay + ClubKey("tide") + ClubPeopleKey("tide") + ClubSettingsKey("tide") + ClubReportsKey("tide") + ClubBooksKey("tide") + DiscussionKey("tide", "cb-salt")).forEach(places::open)

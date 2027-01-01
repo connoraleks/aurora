@@ -102,7 +102,7 @@ internal fun WithYourCopies(books: List<ShelfRow>?, page: @Composable () -> Unit
 
 /**
  * A club's page (ClubView on the iPhone): its name over the book it reads, everyone's place in that
- * and what to do about it, then its numbers, when it meets, the ways into it, its room, the books its members have in common, and them. All of it is in the club's own color,
+ * and what to do about it, then its numbers, when it meets, the ways into it, its room, the books its members have in common, them, and what they earned together. All of it is in the club's own color,
  * or without one lit by the book. Your own place is your library's to say.
  */
 @Composable
@@ -134,9 +134,10 @@ fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf:
                     coming?.firstOrNull()?.let { first -> NextMeetingCard(first, me, { meetings.answer(first.id, it) }) { doors.meeting(club.id, first.id) } }
                     ClubTiles(tiles(club, known, coming, zone, doors))
                     if (known.reports > 0) GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Reports", listOf(ClubWords.reports(known.reports)), { doors.reports(club.id) }, Modifier.padding(horizontal = 6.dp)) }
-                    ClubRoomCard(club, known.room, doors)
+                    ClubRoomCard(club, known.room, known.quests, doors)
                     known.room?.let { SharedBooksCard(club, it, me, doors) }
                     MembersCard(club, at.places, known.room, doors)
+                    TrophiesCard(club, known.quests, known.goal, doors)
                 }
                 else -> NoClub(known, model::again)
             }

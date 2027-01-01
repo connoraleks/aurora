@@ -5,7 +5,6 @@ import androidx.test.uiautomator.By
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -75,8 +74,6 @@ class ClubLibraryPathTest : PhoneTest() {
     }
 
     private fun library(club: String, seenBy: Reader) = all("club_library_books?select=book:books(title)&club_id=eq.$club", seenBy).map { it.getJSONObject("book").getString("title") }
-
-    private fun assertRefused(what: String, ask: () -> Unit) = assertTrue(what, runCatching(ask).exceptionOrNull()?.message.orEmpty().contains(Regex(": 40[0-9] ")))
 
     private companion object {
         /** As reader.mjs named them. */
