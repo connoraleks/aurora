@@ -1,5 +1,6 @@
-import { clubProgressLabel, myProgressLabel, newCommentsLabel, roundLine } from "./club-cards";
-import { clubStanding, reportsStatus } from "./club-hub";
+import { NOT_YET, START_TELLS, startBookQuestion } from "./club-books";
+import { bookCardClubLine, clubProgressLabel, clubReading, myProgressLabel, newCommentsLabel, roundLine, type ClubCard } from "./club-cards";
+import { booksStatus, CLUB_FINISH_DAYS, clubStanding, finishByShort, finishByStatus, readingSince, reportsStatus } from "./club-hub";
 import { declinedNote, inviteErrorMessage, inviteStateLabel, inviteSummary, type ClubInviteState } from "./club-invites";
 import { clubColor, clubInk, emblemLabel, parseClubLook } from "./club-look";
 import { canChangeRole, canEditClub, canLeave, canRemove, type Role } from "./club-roles";
@@ -152,7 +153,59 @@ const ZONES = [
   { zone: "Nowhere/Land", named: false },
 ];
 
+/** A club's card as far as Home's line goes by it. */
+const on = (clubId: string, book: string | null, readers: number, startsAt?: string) =>
+  ({ clubId, bookId: book, clubBookId: book && clubId !== "no-place" ? `${clubId}-${book}` : null, readers, meeting: startsAt ? { id: "m", title: "", startsAt, timeZone: "UTC" } : null }) as ClubCard;
+const READINGS = [
+  [],
+  [on("a", null, 3), on("b", "salt", 1)],
+  [on("a", "emma", 9), on("b", "salt", 1), on("c", "salt", 4)],
+  [on("a", "salt", 9), on("b", "salt", 1, "2027-02-01T10:00:00Z"), on("c", "salt", 1, "2027-02-01T11:30:00+02:00")],
+  [on("c", "salt", 2), on("b", "salt", 2), on("a", "salt", 1)],
+  [on("no-place", "salt", 9), on("b", "salt", 1)],
+];
+const LINE = { clubName: "Tidewater", meetingAt: null as string | null, finishBy: null as string | null, today: "2027-01-04" };
+
 export const CLUBS_CASES: Record<string, SharedCases> = {
+  "club-start-book": ask("src/domain/club-books.ts", [{ next: "Emma", current: "Salt and Starlight" }, { next: "Emma", current: null }], ({ next, current }) => ({
+    question: startBookQuestion(next, current).question,
+    detail: startBookQuestion(next, current).detail ?? null,
+    tells: START_TELLS,
+    notYet: NOT_YET,
+    days: CLUB_FINISH_DAYS,
+  })),
+
+  "club-reading-since": ask(
+    "src/domain/club-hub.ts",
+    [
+      ...["2027-01-05", "2027-01-04", "2027-01-03", "2026-12-22", "2026-12-21", "2026-11-05", "2026-11-04", "2026-03-20", "2026-01-05", "2026-01-04", "2024-10-26"].map((day) => ({ at: `${day}T12:00:00Z`, zone: "UTC" })),
+      // Where you are decides which day it was.
+      ...["America/New_York", "Asia/Kolkata", "UTC"].map((zone) => ({ at: "2027-01-03T02:30:00.25+00:00", zone })),
+      { at: null, zone: "UTC" },
+    ],
+    ({ at, zone }) => readingSince(at, NOW, zone),
+  ),
+
+  "club-finish-by": ask("src/domain/club-hub.ts", [null, "2027-01-20", "2027-01-05", "2027-01-04", "2027-01-03", "2026-12-01", "2027-12-31", "2028-01-05"], (day) => ({ whole: finishByStatus(day, NOW), short: finishByShort(day, NOW) })),
+
+  "club-books-status": ask(
+    "src/domain/club-hub.ts",
+    ["Emma", null].flatMap((next) => [0, 1, 19, 20, 21].map((finished) => ({ next, finished }))),
+    ({ next, finished }) => booksStatus(next, finished),
+  ),
+
+  "club-reading": ask("src/domain/club-cards.ts", READINGS, (cards) => clubReading("salt", cards)?.clubId ?? null),
+
+  "club-card-line": ask(
+    "src/domain/club-cards.ts",
+    [
+      { ...LINE, zone: "UTC" },
+      ...["America/New_York", "UTC"].map((zone) => ({ ...LINE, meetingAt: "2027-01-10T03:00:00Z", finishBy: "2027-01-08", zone })),
+      ...["2027-01-08", "2027-01-04", "2027-01-03"].map((finishBy) => ({ ...LINE, finishBy, zone: "UTC" })),
+    ],
+    ({ zone, ...line }) => bookCardClubLine({ ...line, timeZone: zone }),
+  ),
+
   "club-look": ask("src/domain/club-look.ts", LOOKS, (stored) => {
     const look = parseClubLook(stored);
     const theme = clubTheme(look);

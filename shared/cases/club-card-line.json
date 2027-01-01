@@ -1,0 +1,8 @@
+{"from": "src/domain/club-cards.ts", "cases": [
+  {"in":{"clubName":"Tidewater","meetingAt":null,"finishBy":null,"today":"2027-01-04","zone":"UTC"},"out":"With Tidewater"},
+  {"in":{"clubName":"Tidewater","meetingAt":"2027-01-10T03:00:00Z","finishBy":"2027-01-08","today":"2027-01-04","zone":"America/New_York"},"out":"Your club meets Sat, Jan 9"},
+  {"in":{"clubName":"Tidewater","meetingAt":"2027-01-10T03:00:00Z","finishBy":"2027-01-08","today":"2027-01-04","zone":"UTC"},"out":"Your club meets Sun, Jan 10"},
+  {"in":{"clubName":"Tidewater","meetingAt":null,"finishBy":"2027-01-08","today":"2027-01-04","zone":"UTC"},"out":"Your club finishes by Jan 8"},
+  {"in":{"clubName":"Tidewater","meetingAt":null,"finishBy":"2027-01-04","today":"2027-01-04","zone":"UTC"},"out":"Your club finishes by Jan 4"},
+  {"in":{"clubName":"Tidewater","meetingAt":null,"finishBy":"2027-01-03","today":"2027-01-04","zone":"UTC"},"out":"With Tidewater"}
+]}

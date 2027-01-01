@@ -1,0 +1,8 @@
+{"from": "src/domain/club-cards.ts", "cases": [
+  {"in":[],"out":null},
+  {"in":[{"clubId":"a","bookId":null,"clubBookId":null,"readers":3,"meeting":null},{"clubId":"b","bookId":"salt","clubBookId":"b-salt","readers":1,"meeting":null}],"out":"b"},
+  {"in":[{"clubId":"a","bookId":"emma","clubBookId":"a-emma","readers":9,"meeting":null},{"clubId":"b","bookId":"salt","clubBookId":"b-salt","readers":1,"meeting":null},{"clubId":"c","bookId":"salt","clubBookId":"c-salt","readers":4,"meeting":null}],"out":"c"},
+  {"in":[{"clubId":"a","bookId":"salt","clubBookId":"a-salt","readers":9,"meeting":null},{"clubId":"b","bookId":"salt","clubBookId":"b-salt","readers":1,"meeting":{"id":"m","title":"","startsAt":"2027-02-01T10:00:00Z","timeZone":"UTC"}},{"clubId":"c","bookId":"salt","clubBookId":"c-salt","readers":1,"meeting":{"id":"m","title":"","startsAt":"2027-02-01T11:30:00+02:00","timeZone":"UTC"}}],"out":"c"},
+  {"in":[{"clubId":"c","bookId":"salt","clubBookId":"c-salt","readers":2,"meeting":null},{"clubId":"b","bookId":"salt","clubBookId":"b-salt","readers":2,"meeting":null},{"clubId":"a","bookId":"salt","clubBookId":"a-salt","readers":1,"meeting":null}],"out":"b"},
+  {"in":[{"clubId":"no-place","bookId":"salt","clubBookId":null,"readers":9,"meeting":null},{"clubId":"b","bookId":"salt","clubBookId":"b-salt","readers":1,"meeting":null}],"out":"b"}
+]}

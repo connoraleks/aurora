@@ -1,0 +1,3 @@
+{"from": "src/domain/club-finish.ts", "cases": [
+  {"in":"Tidewater","out":{"label":"Share how we rated it","note":"Shows the club's name and each rating as a dot, never whose it is. Ratings of private books stay off.","alt":"The book your club finished, with everyone's rating as a dot on one line"}}
+]}

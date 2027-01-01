@@ -2,6 +2,7 @@ import { CHECKOUT_CARD } from "./checkout-card";
 import { defaultWrapMonth, defaultWrapPicks, canToggleWrapStat, toggleWrapStat, WRAP_STATS, WRAP_STATS_MAX, type WrapStat } from "./month-wrap";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_THEMES } from "./quote-card";
 import { READING_PICTURES, readingPicturesFor, type ReadingPicture } from "./reading-pictures";
+import { CLUB_FINISH } from "./club-finish";
 import { shareCardFileName } from "./share-card-files";
 import { PROFILE_LINK_LABEL, PROFILE_LINK_PROMPT, libraryCardLinkPath, libraryCardNote, type ShareCardKind } from "./share-card";
 import { ask, type SharedCases } from "./shared-cases-ask";
@@ -70,9 +71,14 @@ export const PICTURE_CASES: Record<string, SharedCases> = {
       ["portrait", ""],
       ["library_card", ""],
       ["checkout_card", ""],
+      ["club_pick", "The Night Owls"],
+      ["club_pick", "!!!"],
+      ["club_finish", "The Night Owls"],
+      ["club_finish", "百"],
     ] satisfies [ShareCardKind, string | number][],
     ([kind, name]) => shareCardFileName(kind, name),
   ),
+  "club-finish-words": ask("src/domain/club-finish.ts", ["Tidewater"], () => CLUB_FINISH),
   "library-card-words": ask("src/domain/share-card.ts", (["front", "back"] as const).flatMap((side) => [true, false].map((named) => ({ side, named }))), ({ side, named }) => ({
     sides: CHECKOUT_CARD.sides,
     side: CHECKOUT_CARD[side],
