@@ -40,6 +40,7 @@ import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
 import live.bookworms.rules.Coming
 import live.bookworms.rules.Comment
+import live.bookworms.rules.Days
 import live.bookworms.rules.Discussion
 import live.bookworms.rules.Dismissal
 import live.bookworms.rules.Duel
@@ -52,6 +53,7 @@ import live.bookworms.rules.FixState
 import live.bookworms.rules.FixWeek
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.FriendBook
+import live.bookworms.rules.FriendNotes
 import live.bookworms.rules.GetACopy
 import live.bookworms.rules.Given
 import live.bookworms.rules.GivenCheer
@@ -68,6 +70,7 @@ import live.bookworms.rules.LastHere
 import live.bookworms.rules.MeetingTimes
 import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Moment
+import live.bookworms.rules.NoteKind
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.PaceGoal
 import live.bookworms.rules.PageStatus
@@ -2126,6 +2129,54 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("clubQuests $clubId")
         return if (clubs.any { it.id == clubId }) quests[clubId].orEmpty() else emptyList()
     }
+
+    /** Recommendations and notes that came to you, those still ahead, and the ones you sent. What you put away is left out of the first. */
+    var notesToYou = listOf<FriendNote>()
+    var notesAhead = listOf<WaitingNote>()
+    var notesByYou = listOf<FriendNote>()
+
+    private fun noteRefused(code: String, why: String) = BackendError(if (code == FriendNotesBackend.SENT_ALREADY) 409 else 400, code, "The note wasn't taken", forReader = FriendNotes.says(why))
+
+    private fun cameToYou() = notesToYou.filter { it.author?.id !in blockedIds }
+
+    private fun ahead(bookId: String?) = notesAhead.filter { it.author.id !in blockedIds && (bookId == null || it.book.id == bookId) }
+
+    override suspend fun notesForYou(since: Instant): NotesForYou {
+        ask("notesForYou")
+        return NotesForYou(
+            cameToYou().filter { it.kind == NoteKind.Recommend && !it.added },
+            cameToYou().filter { note -> note.reachedAt?.let { Days.instant(it) >= since } == true }.sortedByDescending { it.reachedAt }, ahead(null),
+        ).also { after("notesForYou") }
+    }
+
+    private fun byYou(bookId: String) = notesByYou.filter { it.book?.id == bookId && it.recipient?.id !in blockedIds }
+
+    override suspend fun bookNotes(bookId: String): BookNotes {
+        ask("bookNotes $bookId")
+        return BookNotes(cameToYou().filter { it.book?.id == bookId }, byYou(bookId), ahead(bookId)).also { after("bookNotes $bookId") }
+    }
+
+    override suspend fun sentNotes(bookId: String): List<FriendNote> {
+        ask("sentNotes $bookId")
+        return byYou(bookId).also { after("sentNotes $bookId") }
+    }
+
+    override suspend fun sendFriendNote(to: String, bookId: String, kind: NoteKind, percent: Int?, words: String?) = changing("sendFriendNote $to $bookId $kind $percent '${words.orEmpty()}'") {
+        if (to !in friendIds || to in blockedIds) throw noteRefused("42501", "row-level security")
+        if (kind == NoteKind.Recommend && byYou(bookId).any { it.kind == kind && it.recipient?.id == to }) throw noteRefused(FriendNotesBackend.SENT_ALREADY, "friend_notes_one_recommendation")
+        val book = books.find { it.bookId == bookId }?.book?.let { SpaceBook(bookId, it.title, it.authors, it.coverUrl) } ?: SpaceBook(bookId, bookId)
+        notesByYou = listOf(FriendNote("sent-${notesByYou.size + 1}", kind, percent?.toDouble(), words?.trim()?.ifEmpty { null }, "$itIs", author = you, recipient = somebody(to), book = book)) + notesByYou
+    }
+
+    override suspend fun deleteFriendNote(id: String) = changing("deleteFriendNote $id") {
+        if ((notesToYou + notesByYou).none { it.id == id }) throw BackendError(404, BackendError.GONE, "No such note")
+        notesToYou = notesToYou.filter { it.id != id }
+        notesByYou = notesByYou.filter { it.id != id }
+    }
+
+    override suspend fun dismissRecommendation(id: String) = changing("dismissRecommendation $id") { notesToYou = notesToYou.filter { it.id != id } }
+
+    override suspend fun reportFriendNote(id: String, reason: ReportReason, details: String?) = ask("reportFriendNote $id ${reason.key} $details")
 
     /** Whether you're in the league, each week of it by how many weeks ago it was, and your duels: who it's against among [people]. */
     var leagueJoined = false
