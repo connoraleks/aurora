@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.round
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import live.bookworms.app.R
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubMember
@@ -70,6 +72,7 @@ import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.Pickers
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.BookVote
 import live.bookworms.rules.Days
@@ -93,7 +96,7 @@ private fun RoundDetail.puts() = nominations.map { PutForward(it.byId, it.club) 
  * decides. Who runs the club opens and closes each step, and starts it with the books on your wishlists.
  */
 @Composable
-internal fun VotePage(model: VoteModel, club: ClubModel, reads: ClubReads, shelf: ShelfModel, me: String, doors: ClubDoors, pickers: Pickers, now: () -> Instant = Instant::now, back: () -> Unit) {
+internal fun VotePage(model: VoteModel, club: ClubModel, showing: ShowingModel, reads: ClubReads, shelf: ShelfModel, studio: PictureStudio, me: String, doors: ClubDoors, pickers: Pickers, now: () -> Instant = Instant::now, back: () -> Unit) {
     val vote by model.page.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val saving = rememberSaving("vote")
@@ -111,9 +114,16 @@ internal fun VotePage(model: VoteModel, club: ClubModel, reads: ClubReads, shelf
     val own = bookMoves(doors, adding)
     val zone = ZoneId.systemDefault()
     val startWith = (ticked ?: vote.wishes.filter { it.wantedBy.size > 1 }.mapTo(LinkedHashSet()) { it.book.id }).let { on -> vote.wishes.map { it.book.id }.filter { it in on } }
-    InTheClub(club, shelf, me, { model.load() }) { at ->
+    val ask: suspend () -> Unit = {
+        coroutineScope {
+            launch { showing.load() }
+            model.load()
+        }
+    }
+    InTheClub(club, shelf, me, ask) { at ->
         val its = at.known.club
-        SubPage(back, "Pick the next book", width = 720.dp, scroll = scroll, glow = at.light, again = { model.load() }) {
+        val share = sharing(showing, its?.name, onVote = true, open?.nominations?.isNotEmpty(), studio)
+        SubPage(back, "Pick the next book", width = 720.dp, scroll = scroll, glow = at.light, again = ask) {
             if (its == null) return@SubPage NoClub(at.known, club::again)
             Hint("Nominate, rank, and let the count decide.")
             if (!vote.known) return@SubPage if (vote.old != null) NotLoaded(vote.old, "the vote") { model.load() } else WhenSlow { Waiting("Loading the vote") }
@@ -126,7 +136,7 @@ internal fun VotePage(model: VoteModel, club: ClubModel, reads: ClubReads, shelf
             if (won != null) key(won.detail.round.id) { NewWinner(won, doors, own, saving.busy) { book, day -> saving.run { reads.start(book, its.current?.id, day) } } }
             if (open == null) NoRound(vote, its, me, startWith, doors, { starting = true }) { id -> ticked = startWith.toSet().let { if (id in it) it - id else it + id } }
             else key(open.round.id) {
-                OpenRound(open, vote, its, me, doors, model, scroll, { saving.run { model.cast(vote.order) } }, RoundMoves(saving.busy, { asks = it }, { nominating = open.round.id }, { one -> saving.run { model.withdraw(one.id) } }) { removing = it.id })
+                OpenRound(open, vote, its, me, doors, model, scroll, share, { saving.run { model.cast(vote.order) } }, RoundMoves(saving.busy, { asks = it }, { nominating = open.round.id }, { one -> saving.run { model.withdraw(one.id) } }) { removing = it.id })
                 if (open.round.status == VoteStatus.Nominating) FromWishlists(open, vote, its, me, doors, saving.busy) { wish -> saving.run { model.nominate(open.round.id, wish) } }
             }
             if (won == null) vote.last?.let { LastRound(it, its, doors) }
@@ -153,7 +163,7 @@ private fun AskOfRound(asks: RoundAsks, open: RoundDetail, vote: KnownVote, me: 
 
 /** The step it's at, or one before it to look back at. Once it moves on, the next one shows. */
 @Composable
-private fun OpenRound(open: RoundDetail, vote: KnownVote, club: Club, me: String, doors: ClubDoors, model: VoteModel, scroll: ScrollState, cast: () -> Unit, moves: RoundMoves) {
+private fun OpenRound(open: RoundDetail, vote: KnownVote, club: Club, me: String, doors: ClubDoors, model: VoteModel, scroll: ScrollState, share: (@Composable () -> Unit)?, cast: () -> Unit, moves: RoundMoves) {
     val round = open.round
     var looking by rememberSaveable(round.status) { mutableStateOf<Int?>(null) }
     val steps = @Composable { VoteSteps(round.status, looking) { looking = it } }
@@ -168,7 +178,7 @@ private fun OpenRound(open: RoundDetail, vote: KnownVote, club: Club, me: String
     // In one box, so what only TalkBack hears takes no place of its own.
     Box {
         Say(said)
-        if (looking != null) NominatedBefore(open, doors, steps) else VoteCard(round.title, if (nominates) BookVote.nominatingHelp(round.each, voters, me) else if (isIn) null else BookVote.votingHelp(vote.order.size, open.nominations.size - vote.order.size, sent.isNotEmpty()), steps) {
+        if (looking != null) NominatedBefore(open, doors, steps) else VoteCard(round.title, if (nominates) BookVote.nominatingHelp(round.each, voters, me) else if (isIn) null else BookVote.votingHelp(vote.order.size, open.nominations.size - vote.order.size, sent.isNotEmpty()), steps, share) {
             when {
                 nominates -> Nominations(open, vote, club.role.isAdmin, me, doors, moves)
                 isIn -> BallotSent(open, sent, vote.everyone, club.role.isAdmin, moves.busy, doors.book) { changing = true }

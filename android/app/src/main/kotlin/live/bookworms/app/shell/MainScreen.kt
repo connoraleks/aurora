@@ -108,6 +108,7 @@ import live.bookworms.app.clubs.OpenVotes
 import live.bookworms.app.clubs.PollsModel
 import live.bookworms.app.clubs.PollsPage
 import live.bookworms.app.clubs.StartClubSheet
+import live.bookworms.app.clubs.ShowingModel
 import live.bookworms.app.clubs.VoteModel
 import live.bookworms.app.clubs.VotePage
 import live.bookworms.app.clubs.WishlistsModel
@@ -387,6 +388,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     @Composable
     fun voteOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "vote of $id") { VoteModel(backend, club, friends, copies, id, account.userId, actions.notes) } }
     @Composable
+    fun showingOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "showing of $id") { ShowingModel(backend, club, id) } }
+    @Composable
     fun libraryOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "library of $id") { ClubLibraryModel(backend, club, friends, id, account.userId, actions.notes) } }
     @Composable
     fun goalOf(id: String, year: Int? = null) = clubOf(id).let { club -> viewModel(account, key = "goal of $id${year?.let { " in $it" }.orEmpty()}") { ClubGoalModel(backend, club, friends, id, year, actions.notes, instant) } }
@@ -580,7 +583,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     }, land = places.landing?.takeIf { it.username == opened.username }?.panel, landed = places::landed) { places.back() }
                     is ClubKey -> ClubPage(clubOf(opened.clubId), readsOf(opened.clubId), meetingsOf(opened.clubId), shelf, account.userId, clubDoors, instant) { places.back() }
                     is ClubPeopleKey -> ClubPeople(clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
-                    is ClubBooksKey -> ClubBooksPage(clubOf(opened.clubId), readsOf(opened.clubId), shelf, studio, account.userId, clubDoors, instant) { places.back() }
+                    is ClubBooksKey -> ClubBooksPage(clubOf(opened.clubId), showingOf(opened.clubId), readsOf(opened.clubId), shelf, studio, account.userId, clubDoors, instant) { places.back() }
                     is DiscussionKey -> {
                         val club = clubOf(opened.clubId)
                         val talk = viewModel(account, key = "talk ${opened.clubBookId}") { DiscussionModel(backend, club, clubs, shelf, friends, opened.clubId, opened.clubBookId, account.userId, actions.notes, counts) }
@@ -590,7 +593,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is MeetingKey -> MeetingPage(meetingsOf(opened.clubId), clubOf(opened.clubId), opened.meetingId, account.userId, clubDoors) { places.back() }
                     is WishlistsKey -> WishlistsPage(wishlistsOf(opened.clubId), clubOf(opened.clubId), voteOf(opened.clubId), clubDoors, suggested) { places.back() }
                     is LibraryKey -> LibraryPage(libraryOf(opened.clubId), clubOf(opened.clubId), shelf, account.userId, clubDoors, instant) { places.back() }
-                    is VoteKey -> VotePage(voteOf(opened.clubId), clubOf(opened.clubId), readsOf(opened.clubId), shelf, account.userId, clubDoors, remember(account) { Pickers(shelf, voteFinder, adding, backend) }, instant) { places.back() }
+                    is VoteKey -> VotePage(voteOf(opened.clubId), clubOf(opened.clubId), showingOf(opened.clubId), readsOf(opened.clubId), shelf, studio, account.userId, clubDoors, remember(account) { Pickers(shelf, voteFinder, adding, backend) }, instant) { places.back() }
                     is ClubGoalKey -> ClubGoalPage(goalOf(opened.clubId, opened.year), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     ClubGoalsKey -> ClubGoalsPage(viewModel { ClubGoalsModel(backend, clubs) }, { places.open(GoalsKey) }, clubDoors, instant, { places.back() }) { id, back -> ClubGoalPage(goalOf(id), clubOf(id), account.userId, clubDoors, back) }
                     is PollsKey -> PollsPage(pollsOf(opened.clubId), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }

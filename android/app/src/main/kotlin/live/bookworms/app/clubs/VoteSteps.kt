@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import live.bookworms.app.design.Beside
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Theme
@@ -76,13 +77,17 @@ private fun Step(name: String, lit: Boolean, reached: Boolean, modifier: Modifie
     )
 }
 
-/** The steps over the round's [title], what to do or what happened, and the rest. */
+/** The steps over the round's [title], with [end] beside it, what to do or what happened, and the rest. */
 @Composable
-internal fun VoteCard(title: String, says: String?, steps: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
+internal fun VoteCard(title: String, says: String?, steps: @Composable () -> Unit = {}, end: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         steps()
-        Column(Modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = Theme.display(20))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val name = @Composable { Text(title, Modifier.semantics { heading() }, style = Theme.display(20)) }
+            if (end == null) name() else Beside(Modifier.fillMaxWidth()) {
+                name()
+                end()
+            }
             if (says != null) Hint(says)
         }
         content()
