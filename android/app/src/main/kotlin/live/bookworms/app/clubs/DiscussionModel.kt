@@ -160,7 +160,10 @@ class DiscussionModel(
         }
         val was = said.value.page
         said.value = Answer(KnownTalk(talk, news ?: was.news, took ?: was.times), chapters, at)
-        if (news != null) clubs.seen(clubBookId)
+        if (news != null) {
+            clubs.seen(clubBookId)
+            club.seen(clubBookId)
+        }
         // You read on somewhere else. Until your library knows, what that opened stays off the page.
         val row = shelf.byBook(talk.book.id)?.let { shelf.saved(it.id) }
         if (shelf.books.value != null && row.reached() != talk.reached) viewModelScope.launch { shelf.load(force = true) }

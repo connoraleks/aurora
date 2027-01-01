@@ -498,7 +498,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                 }
             }) { opened ->
                 when (opened) {
-                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId, notes = actions.notes) }, actions, adding, timer, tags, goals, studio, BookCrowd(activity, friends, people, covers), places::open, openTag = {
+                    is BookKey -> BookPage(viewModel { BookModel(backend, shelf, opened.bookId, notes = actions.notes) }, actions, adding, timer, tags, goals, studio, BookCrowd(activity, friends, people, covers, clubs, clubDoors, you.me), places::open, openTag = {
                         library.openTag(it)
                         places.tagged()
                     }, back = { places.back() }, leave = { places.leave(opened.bookId) }) { like ->
@@ -550,7 +550,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     }
                     is ClubReportsKey -> {
                         val club = clubOf(opened.clubId)
-                        ClubReportsPage(viewModel { ClubReports(backend, club, opened.clubId, actions.notes) }) { places.back() }
+                        ClubReportsPage(viewModel { ClubReports(backend, club, opened.clubId, actions.notes) }, clubDoors) { places.back() }
                     }
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username, clock = instant) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }

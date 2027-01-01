@@ -264,7 +264,8 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
                     val people = async { backend.bookPeople(bookId) }
                     val cards = async { backend.bookReviews(bookId) }
                     val times = async { backend.finishTimes(bookId) }
-                    BookReaders(people.await(), cards.await(), times.await(), at)
+                    val clubs = async { backend.clubsOn(bookId) }
+                    BookReaders(people.await(), cards.await(), times.await(), clubs.await(), at)
                 }
                 askedAt = at
                 rest.update { it.copy(readers = readers, readersFailed = false) }

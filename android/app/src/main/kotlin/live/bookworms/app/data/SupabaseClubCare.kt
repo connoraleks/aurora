@@ -146,7 +146,7 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
     )
 
     @Serializable
-    private data class CommentRow(val id: String, val body: String, @SerialName("hidden_at") val hiddenAt: String? = null, @SerialName("deleted_at") val deletedAt: String? = null, val author: Named? = null)
+    private data class CommentRow(val id: String, @SerialName("club_book_id") val clubBookId: String, val body: String, @SerialName("hidden_at") val hiddenAt: String? = null, @SerialName("deleted_at") val deletedAt: String? = null, val author: Named? = null)
 
     @Serializable
     private data class MessageRow(@SerialName("report_id") val reportId: String, @SerialName("message_id") val id: String, @SerialName("author_name") val author: String? = null, val body: String, val hidden: Boolean = false, val gone: Boolean = false)
@@ -177,7 +177,7 @@ internal class SupabaseClubCare(private val door: SupabaseDoor) : ClubCareBacken
     private suspend fun comments(ids: List<String>): Map<String, Reported> {
         if (ids.isEmpty()) return emptyMap()
         val answer = client.from("comments").select(Columns.raw(Reads.REPORTED_COMMENT_COLUMNS)) { filter { isIn("id", ids) } }
-        return door.readable<CommentRow>(door.rows(answer.data)).associate { it.id to Reported(it.id, it.author?.name ?: SOMEBODY_GONE, it.body, it.hiddenAt != null, it.deletedAt != null) }
+        return door.readable<CommentRow>(door.rows(answer.data)).associate { it.id to Reported(it.id, it.author?.name ?: SOMEBODY_GONE, it.body, it.hiddenAt != null, it.deletedAt != null, it.clubBookId) }
     }
 
     /** By the report's id. */

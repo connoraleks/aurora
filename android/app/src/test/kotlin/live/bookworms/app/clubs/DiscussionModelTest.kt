@@ -85,6 +85,7 @@ class DiscussionModelTest {
         assertEquals("2026-12-31T00:00:00+00:00", page.news.since)
         assertNull(page.old)
         assertEquals("its card has nothing new anymore", 0, clubs.lists.value!!.cards.getValue("tide").newComments)
+        assertEquals("nor does the club's page", mapOf("cb-Emma" to 2), club.page.value.fresh)
     }
 
     @Test fun `going back hides what's past you again, before anybody is asked and without a connection`() = opened { model ->

@@ -44,11 +44,11 @@ internal class SupabaseQuotes(private val door: SupabaseDoor) : QuotesBackend {
     private class Read(val id: String, val status: String, val club: Club)
 
     @Serializable
-    private class Club(val name: String)
+    private class Club(val id: String, val name: String)
 
     override suspend fun clubsReading(bookId: String): List<ClubRead> = door.signedIn {
         val answer = client.from("club_books").select(Columns.raw("id, status, club:clubs!inner(id, name)")) { filter { eq("book_id", bookId) } }
-        door.readable<Read>(door.rows(answer.data)).map { ClubRead(it.id, it.club.name, it.status) }
+        door.readable<Read>(door.rows(answer.data)).map { ClubRead(it.id, it.club.name, it.status, it.club.id) }
     }
 
     override suspend fun postQuote(clubBookId: String, words: String, percent: Double, label: String?) = door.signedIn {

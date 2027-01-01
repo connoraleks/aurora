@@ -35,6 +35,7 @@ import live.bookworms.app.design.Choice
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Overline
 import live.bookworms.app.design.ProgressLine
+import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
@@ -72,7 +73,7 @@ private class Yours(card: ClubCard?, books: List<ShelfRow>?) {
 @Composable
 internal fun ClubPanel(club: MyClub, card: ClubCard?, books: List<ShelfRow>?, doors: ClubDoors, modifier: Modifier = Modifier) {
     val yours = Yours(card, books)
-    val choices: BookMenu.() -> List<Choice> = { about(club, card?.book, yours, doors) }
+    val choices: BookMenu.() -> List<Choice> = { about(club, card, yours, doors) }
     val menu = LocalBookMenu.current
     HeldFor(menu?.let { { it.choices() } }, modifier) { hold ->
         GlassPanel(Modifier.fillMaxWidth().clip(PanelShape).combinedClickable(onClickLabel = "Open club", onLongClickLabel = hold?.says, onLongClick = hold?.act) { doors.club(club.id) }, padding = 18.dp) {
@@ -84,14 +85,16 @@ internal fun ClubPanel(club: MyClub, card: ClubCard?, books: List<ShelfRow>?, do
                 }
             }
             val book = card?.book
-            if (book != null) Reading(club, card, book, yours.percent, last) else NoBook(club, card, last)
+            if (book != null) Reading(club, card, book, yours.percent, doors, last) else NoBook(club, card, last)
         }
     }
 }
 
-private fun BookMenu.about(club: MyClub, book: SpaceBook?, yours: Yours, doors: ClubDoors) = buildList {
+private fun BookMenu.about(club: MyClub, card: ClubCard?, yours: Yours, doors: ClubDoors) = buildList {
+    val book = card?.book
     add(Choice("View club", R.drawable.groups) { doors.club(club.id) })
     if (book != null) add(Choice("View book", R.drawable.book) { doors.book(book.id) })
+    card?.talk?.let { add(Choice("Discussion", R.drawable.comment) { doors.talk(club.id, it) }) }
     if (club.role.isAdmin) add(Choice("Invite people", R.drawable.person_add) { doors.invite(club.id) })
     if (book == null) return@buildList
     if (yours.percent == null) {
@@ -101,8 +104,11 @@ private fun BookMenu.about(club: MyClub, book: SpaceBook?, yours: Yours, doors: 
     }
 }
 
+/** The place in the club of the book that's being talked about. */
+private val ClubCard.talk get() = clubBookId.takeIf { book != null }
+
 @Composable
-private fun Reading(club: MyClub, card: ClubCard, book: SpaceBook, mine: Double?, last: @Composable (@Composable () -> Unit) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun Reading(club: MyClub, card: ClubCard, book: SpaceBook, mine: Double?, doors: ClubDoors, last: @Composable (@Composable () -> Unit) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     val large = Theme.largeText
     // "Reading …" says its title.
     val cover = @Composable { Box(Modifier.clearAndSetSemantics {}) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(56.dp), small = true) } }
@@ -129,7 +135,12 @@ private fun Reading(club: MyClub, card: ClubCard, book: SpaceBook, mine: Double?
         }
         ProgressLine(mine ?: 0.0, Modifier.padding(top = 8.dp), height = 5.dp)
         Spacer(Modifier.height(14.dp))
-        last { News(card.newComments) }
+        last {
+            Beside(Modifier.fillMaxWidth(), under = 0.dp) {
+                News(card.newComments)
+                card.talk?.let { SmallPill("Discussion", { doors.talk(club.id, it) }) }
+            }
+        }
     }
 }
 

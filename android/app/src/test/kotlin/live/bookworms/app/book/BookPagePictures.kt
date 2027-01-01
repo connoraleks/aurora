@@ -22,9 +22,12 @@ import live.bookworms.app.data.BookQuotes
 import live.bookworms.app.data.BookRatings
 import live.bookworms.app.data.BookRow
 import live.bookworms.app.data.ChapterLists
+import live.bookworms.app.data.ClubCard
+import live.bookworms.app.data.ClubRead
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.data.Reply
 import live.bookworms.app.data.ReviewCard
@@ -43,6 +46,8 @@ import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.rules.AudioChapter
 import live.bookworms.rules.BookPerson
+import live.bookworms.rules.ClubPlace
+import live.bookworms.rules.ClubRole
 import live.bookworms.rules.Comics
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FinishTime
@@ -50,6 +55,7 @@ import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GetACopy
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.Person
+import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.TextChapter
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -208,6 +214,19 @@ class BookPagePictures {
             FinishTime("u3", "leo", "Leo Park", day = 6, percent = 71.0),
         )
         draw("book-times", "With your people") { onNode(hasText("Quotes")).performScrollTo() }
+    }
+
+    @Test fun `with a club that's reading it and one that finished it`() {
+        have("reading", 41.8)
+        service.clubsReading = listOf(ClubRead("cb-1", "Tidewater", "current", "tide"), ClubRead("cb-2", "Quiet Pages", "finished", "quiet"))
+        service.clubs = listOf(MyClub("tide", "Tidewater", ClubRole.Member, 4), MyClub("quiet", "Quiet Pages", ClubRole.Member, 2))
+        service.clubCards = mapOf("tide" to ClubCard("tide", SpaceBook("book-c1", "The Lantern Keeper"), "cb-1", newComments = 3), "quiet" to ClubCard("quiet"))
+        service.places = mapOf("cb-1" to listOf(ClubPlace(ME, 41.8), ClubPlace("u2", 71.4), ClubPlace("u3", 12.0)))
+        service.bookPeople = listOf(
+            BookPerson("u2", "ana", "Ana Lopez", null, "reading", 71.4, "ebook", null, isFriend = true),
+            BookPerson("u3", "leo", "Leo Park", null, "reading", 12.0, "physical", null, isFriend = false),
+        )
+        draw("book-clubs", "With your people") { onNode(hasText("Quotes")).performScrollTo() }
     }
 
     @Test fun `one you finished`() {

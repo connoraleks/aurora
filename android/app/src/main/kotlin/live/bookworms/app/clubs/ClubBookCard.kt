@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,8 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,11 +47,11 @@ internal class BookMoves(val open: (bookId: String) -> Unit, val log: ((ShelfRow
 
 /**
  * The book the club reads, everyone's place in it, and what to do about it (ClubBookCard on the
- * iPhone). [places] are null when nobody could be asked. [mine] is your copy, once your library is [in][known].
+ * iPhone). [places] are null when nobody could be asked, and [fresh] is how much is new in its discussion. [mine] is your copy, once your library is [in][known].
  * Who runs the club picks the [day][date] to finish it by here.
  */
 @Composable
-internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, today: String, moves: BookMoves, doors: ClubDoors, date: (ClubBook) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), corner = 28.dp, padding = 18.dp, edge = Theme.colors.accent.copy(alpha = 0.45f)) {
+internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, fresh: Int, today: String, moves: BookMoves, doors: ClubDoors, date: (ClubBook) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), corner = 28.dp, padding = 18.dp, edge = Theme.colors.accent.copy(alpha = 0.45f)) {
     val current = club.current ?: return@GlassPanel Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         NoBookPicked(club)
         if (club.role.isAdmin) SmallPill("Choose a book", { doors.choose(club.id, true) }, strong = true)
@@ -67,7 +68,10 @@ internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine
                 if (rows.isNotEmpty()) RaceLine(rows, me, Race.spoken(rows, me) { if (it == me) "You" else name(it) }, { RacingFace(who[it], yours = it == me) })
                 Beside(Modifier.fillMaxWidth()) {
                     if (places != null) Standing(ClubWords.standing(places, me, name)) { doors.books(club.id) }
-                    NextMove(book, mine, known, moves)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallPill("Discussion", { doors.talk(club.id, current.id) }, fresh = fresh, strong = true)
+                        NextMove(book, mine, known, moves)
+                    }
                 }
             }
         }

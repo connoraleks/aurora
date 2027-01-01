@@ -30,9 +30,9 @@ import live.bookworms.rules.Race
  * A club's page as it's known: [club] is null until then. [gone]: it was deleted, or you aren't in
  * it. The [places] are where everybody is in its book who lets you know, and [room] is what the
  * club has read. They're null while nobody could be asked. [reports] is how many wait, as far as
- * that's known, and none for who doesn't run it.
+ * that's known, and none for who doesn't run it. [fresh] is how many comments are new to you, by the club's books.
  */
-data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val gone: Boolean = false, val old: Old? = null, val reports: Int = 0)
+data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val gone: Boolean = false, val old: Old? = null, val reports: Int = 0, val fresh: Map<String, Int> = emptyMap())
 
 /** Who read how much this week, most first. Null until it has been asked once. [old] when the last try failed. */
 data class Board(val weeks: List<Race.Week>? = null, val old: Old? = null)
@@ -107,6 +107,11 @@ class ClubModel(
         }
     }.join()
 
+    /** You were in the discussion of one of its books, so nothing there is new. */
+    fun seen(clubBookId: String) {
+        now.value = now.value.copy(fresh = now.value.fresh - clubBookId)
+    }
+
     private suspend fun ask() {
         val before = outs
         val club = try {
@@ -133,16 +138,17 @@ class ClubModel(
                 before
             }
             val room = async { tried(was.room) { backend.clubRoom(clubId, zone()) } }
-            val reports = async { if (club.role.isAdmin) waiting(was.reports) else 0 }
+            val reports = async { if (club.role.isAdmin) beside(was.reports) { backend.openReports(clubId) } else 0 }
+            val news = async { beside(was.fresh) { backend.newComments(clubId) } }
             val places = tried(was.places) { club.current?.let { backend.clubPlaces(it.id) }.orEmpty() }
-            val fresh = KnownClub(club, places, room.await(), reports = reports.await())
+            val fresh = KnownClub(club, places, room.await(), reports = reports.await(), fresh = news.await())
             if (outs == before) stands(fresh.copy(old = failed?.old))
         }
     }
 
-    /** How many reports wait. The page isn't out of date for not knowing. */
-    private suspend fun waiting(before: Int): Int = try {
-        backend.openReports(clubId)
+    /** How much waits or is new. The page isn't out of date for not knowing. */
+    private suspend fun <T> beside(before: T, ask: suspend () -> T): T = try {
+        ask()
     } catch (_: BackendError) {
         before
     }
@@ -151,7 +157,7 @@ class ClubModel(
     private fun KnownClub.of(club: Club): KnownClub {
         val here = club.members.mapTo(HashSet()) { it.userId }
         val same = this.club?.current?.book?.id == club.current?.book?.id
-        return KnownClub(club, places?.filter { it.userId in here }.takeIf { same }, room?.let { room -> room.copy(members = room.members.filterKeys(here::contains)) }, reports = if (club.role.isAdmin) reports else 0)
+        return KnownClub(club, places?.filter { it.userId in here }.takeIf { same }, room?.let { room -> room.copy(members = room.members.filterKeys(here::contains)) }, reports = if (club.role.isAdmin) reports else 0, fresh = fresh)
     }
 
     private suspend fun stands(known: KnownClub) {

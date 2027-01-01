@@ -25,7 +25,9 @@ import live.bookworms.app.friends.ReviewMoves
 import live.bookworms.rules.FinishTime
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.Person
+import live.bookworms.rules.Race
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -42,11 +44,11 @@ class PeopleCardTest : OnPeople() {
     private fun card(person: Person, words: String? = null, rating: Int? = null, change: (ReviewCard) -> ReviewCard = { it }) = change(ReviewCard("r-${person.id}", person, EMMA, "finished", "2026-12-30T10:00:00+00:00", rating, words))
     private fun row(person: Person, line: String = "finished it", card: ReviewCard? = null, status: String = "finished", rating: Int? = card?.rating) = PeopleRows.Row(person, status, line, rating = rating, card = card)
 
-    private fun show(shown: List<PeopleRows.Row> = emptyList(), folded: List<PeopleRows.Row> = emptyList(), mine: ReviewCard? = null, times: List<FinishTime> = emptyList()) = show(PeopleRows(mine, shown, folded, times))
+    private fun show(shown: List<PeopleRows.Row> = emptyList(), folded: List<PeopleRows.Row> = emptyList(), mine: ReviewCard? = null, times: List<FinishTime> = emptyList(), clubs: List<PeopleRows.Club> = emptyList()) = show(PeopleRows(mine, shown, folded, times, clubs))
 
     private fun show(rows: PeopleRows?) {
         val moves = ReviewMoves(ME, covers = true, doors) { on, cheer, give -> cheered += "${(on as Cheered.Review).copyId} ${cheer.key} $give" }
-        shows { Column(Modifier.verticalScroll(rememberScrollState())) { PeopleCard(rows, moves, open, PeopleActs({ open = !open }, reported::add) { shares++ }) } }
+        shows { Column(Modifier.verticalScroll(rememberScrollState())) { PeopleCard(rows, moves, open, PeopleActs({ open = !open }, reported::add) { shares++ }, ClubWays(clubDoors, null)) } }
         page.waitForIdle()
     }
 
@@ -57,6 +59,27 @@ class PeopleCardTest : OnPeople() {
         show(null)
         page.onNodeWithContentDescription("Looking for your people").assertIsDisplayed()
         isGone("None of your friends or clubs have this one yet.")
+    }
+
+    private val tide = PeopleRows.Club("tide", "cb-salt", "Tidewater", "is reading this", listOf(Race.Row("ana", 71.4, 10.0), Race.Row(ME, 41.0), Race.Row("zoe", 12.0)), 3, mapOf("ana" to ana))
+
+    @Test fun `a club comes first, with where everyone is and its discussion`() {
+        show(shown = listOf(row(leo)), clubs = listOf(tide, PeopleRows.Club("quiet", "cb-q", "Quiet Pages", "read this", emptyList(), 0, emptyMap())))
+        page.onNodeWithContentDescription("Ana Reyes 71%, You 41%, A clubmate 12%").assertIsDisplayed()
+        isThere("🏃 Ana passed you this week.")
+        fun top(words: String) = page.onNodeWithText(words).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Tidewater is reading this") < top("Quiet Pages read this") && top("Quiet Pages read this") < top("Leo Park finished it"))
+        page.onNodeWithText("Tidewater is reading this").performClick()
+        page.onNodeWithText("Discussion · 3 new").performClick()
+        page.onNodeWithText("Quiet Pages read this").performScrollTo().performClick()
+        page.onNodeWithText("Discussion").performScrollTo().performClick()
+        assertEquals(listOf("club tide", "talk of tide about cb-salt", "club quiet", "talk of quiet about cb-q"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `somebody nobody can name who passed you is still said`() {
+        show(clubs = listOf(tide.copy(race = listOf(Race.Row("zoe", 71.4, 10.0), Race.Row(ME, 41.0)))))
+        isThere("🏃 Someone passed you this week.")
     }
 
     @Test fun `with nobody there's a way to change that`() {

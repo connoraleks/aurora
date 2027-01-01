@@ -18,7 +18,7 @@ data class InviteLink(val id: String, val code: String, val role: ClubRole, val 
 enum class ReportStatus(val label: String) { Open("Open"), Handled("Handled"), Dismissed("Dismissed") }
 
 /** What was said that somebody reported, by its own [id]. [hidden] keeps it from everybody but who runs the club, and [gone] is taken back by who said it. */
-data class Reported(val id: String, val author: String, val words: String, val hidden: Boolean = false, val gone: Boolean = false)
+data class Reported(val id: String, val author: String, val words: String, val hidden: Boolean = false, val gone: Boolean = false, /** The club's book a comment is about. */ val clubBookId: String? = null)
 
 /** Something a member reported in a club. [what] it was is null when you may not see it, or it's gone. [reporter] is null when their account is. */
 data class ClubReport(val id: String, val kind: String, /** As it's read out, also when it's one this app doesn't know. */ val reason: String, val details: String?, val status: ReportStatus, val at: String, val reporter: String?, val what: Reported? = null) {

@@ -50,6 +50,19 @@ class ClubModelTest {
         assertTrue("clubPlaces cb-salt" in service.asked && "clubRoom tide Z" in service.asked)
     }
 
+    @Test fun `what's new in its discussions, until you were there`() {
+        service.fresh = mapOf("cb-salt" to 3, "cb-Emma" to 2)
+        val model = model().asks()
+        assertEquals(mapOf("cb-salt" to 3, "cb-Emma" to 2), model.page.value.fresh)
+        model.seen("cb-salt")
+        assertEquals(mapOf("cb-Emma" to 2), model.page.value.fresh)
+        service.before = { if (it.startsWith("newComments")) throw refused }
+        val page = model.asks().page.value
+        assertEquals("what was new still is", mapOf("cb-Emma" to 2), page.fresh)
+        assertNull("the page isn't out of date for that", page.old)
+        assertEquals(emptyMap<String, Int>(), model().asks().page.value.fresh)
+    }
+
     @Test fun `the first time all of it comes at once, so nothing on the page moves`() {
         val hold = CompletableDeferred<Unit>()
         service.before = { if (it.startsWith("clubPlaces")) hold.await() }

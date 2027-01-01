@@ -102,6 +102,23 @@ class ClubBooksPageTest : OnClubs() {
         assertTrue(has(hasText("3 books")))
     }
 
+    @Test fun `each book it read or reads has its discussion, those with something new first`() {
+        service.fresh = mapOf("cb-salt" to 3, "cb-Emma" to 2)
+        show()
+        appears("2 new")
+        fun top(title: String) = page.onNode(hasText(title) and hasClickAction()).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Emma") < top("Persuasion") && top("Persuasion") < top("Ulysses"))
+        page.onNode(hasText("Discussion") and hasText("3 new")).press()
+        called("Discussion for Emma, 2 new").press()
+        called("Discussion for Persuasion").press()
+        assertEquals(listOf("talk of tide about cb-salt", "talk of tide about cb-Emma", "talk of tide about cb-Persuasion"), opened)
+        assertEquals("a book that waits has none yet", 4, page.onAllNodes(hasText("Discussion")).fetchSemanticsNodes().size)
+        assertTrue("the last one it finished is still the one to share", has(hasText("Share how we rated Persuasion")))
+        later { model.seen("cb-Emma") }
+        until { top("Persuasion") < top("Emma") }
+        page.everyTargetIsBigEnough()
+    }
+
     @Test fun `a member looks, logs and shares`() {
         tide { it.copy(role = ClubRole.Member) }
         show()

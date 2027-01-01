@@ -50,7 +50,7 @@ class ClubRoomTest : OnClubs() {
         assertTrue("what the club says of itself", has(hasText("Sea stories, once a month.")))
         open("Ulysses")
         page.onNode(hasText("The club finished Persuasion")).performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(listOf("book b-Ulysses", "book b-Persuasion"), opened)
+        assertEquals("the line is about what was said of it", listOf("book b-Ulysses", "talk of tide about cb-Persuasion"), opened)
         page.everyTargetIsBigEnough()
     }
 

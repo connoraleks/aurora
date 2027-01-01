@@ -14,6 +14,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookQuotes
 import live.bookworms.app.data.BookRow
+import live.bookworms.app.data.ClubRead
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.LogEvent
 import live.bookworms.app.data.ME
@@ -27,6 +28,7 @@ import live.bookworms.app.library.row
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.FinishGoal
 import live.bookworms.rules.FinishTime
 import live.bookworms.rules.FriendBook
@@ -120,6 +122,26 @@ class BookModelTest {
         assertEquals(Triple(service.bookPeople, listOf(reviewed(8)), service.finishTimes), Triple(readers.people, readers.cards, readers.times))
         assertTrue("a cheer given while it was asked for isn't in it", readers.at in before + 1..<during)
         assertEquals("once, though your books and the page came at the same time", 1, asked())
+    }
+
+    @Test fun `your clubs that have it, those on it now first`() = test {
+        service.clubsReading = listOf(ClubRead("cb0", "Later", "upcoming", "c0"), ClubRead("cb1", "Night Owls", "finished", "c1"), ClubRead("cb2", "Leaves", "current", "c2"), ClubRead("cb3", "Ferns", "current", "c3"))
+        service.places = mapOf("cb2" to listOf(ClubPlace("ana", 40.0)), "cb1" to listOf(ClubPlace("ana", 100.0)))
+        service.before = { if (it == "clubPlaces cb3") throw lost }
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { model.state.value.readers != null }
+        assertEquals("only one that's being read has places, and not knowing them is no reason to say nothing", listOf("Leaves" to 1, "Ferns" to 0, "Later" to 0, "Night Owls" to 0), model.state.value.readers!!.clubs.map { it.read.clubName to it.places.size })
+        assertFalse(model.state.value.failed)
+        assertEquals(listOf("clubPlaces cb2", "clubPlaces cb3"), service.asked.filter { it.startsWith("clubPlaces") }.sorted())
+    }
+
+    @Test fun `not knowing your clubs isn't having none`() = test {
+        service.before = { if (it.startsWith("clubsReading")) throw lost }
+        shelf.load()
+        val model = main.kept(BookModel(service, shelf, "book-c1"))
+        until { model.state.value.failed }
+        assertNull(model.state.value.readers)
     }
 
     @Test fun `what came of your people stays when one question fails, and the page says so`() = test {

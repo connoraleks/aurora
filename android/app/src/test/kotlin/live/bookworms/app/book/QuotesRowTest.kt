@@ -81,7 +81,7 @@ class QuotesRowTest {
         books = listOf(row("Piranesi", percent = 41.0, author = "Susanna Clarke", id = "c1"))
         book = BookRow("book-c1", "Piranesi", authors = listOf("Susanna Clarke"))
         details = BookDetails(pageCount = 272)
-        clubsReading = listOf(ClubRead("cb1", "Night Owls", "current"))
+        clubsReading = listOf(ClubRead("cb1", "Night Owls", "current", "c1"))
     }
     private val notes = Notes()
     private val turns by lazy { StateRestorationTester(page) }

@@ -53,6 +53,14 @@ internal fun RaceLine(rows: List<Race.Row>, me: String?, says: String, face: @Co
         }
     }
 
+/** "🏃 Ana and 2 others passed you this week.", if anybody did. */
+@Composable
+internal fun PassedYou(rows: List<Race.Row>, me: String?, name: (userId: String) -> String?) {
+    val passed = Race.passedYou(rows, me)
+    val first = passed.firstOrNull()?.let { name(it)?.let(Words::firstName) ?: "Someone" } ?: return
+    Text("🏃 ${if (passed.size == 1) first else "$first and ${Words.counted(passed.size - 1, "other")}"} passed you this week.", color = Theme.colors.inkMuted, style = Theme.footnote)
+}
+
 @Composable
 private fun More(count: Int) = Box(Modifier.size(FaceSize).background(Theme.colors.surfaceRaised, CircleShape).border(1.dp, Theme.colors.lineStrong, CircleShape), Alignment.Center) {
     // As large as its circle, whatever the phone's text is.

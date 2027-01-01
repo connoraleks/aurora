@@ -1,6 +1,7 @@
 package live.bookworms.rules
 
 import kotlinx.serialization.Serializable
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WordsTest {
@@ -31,4 +32,7 @@ class WordsTest {
 
     @Test
     fun `says a rating in stars`() = replay<Int, String>("stars", Words::formatStars)
+
+    @Test
+    fun `how much is new`() = assertEquals(listOf("1 new", "99 new", "99+ new"), listOf(1, 99, 100).map(Words::fresh))
 }

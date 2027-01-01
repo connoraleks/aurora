@@ -109,8 +109,8 @@ fun ClubPage(model: ClubModel, reads: ClubReads, shelf: ShelfModel, me: String, 
                 club != null -> {
                     known.old?.let { OutOfDate(it, what = "club", whose = "this") }
                     ClubHeading(club)
-                    ClubBookCard(club, at.places, me, at.mine, at.books != null, today, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy), doors) { dating = it.id }
-                    GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Books", listOf(ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size)), { doors.books(club.id) }, Modifier.padding(horizontal = 6.dp)) }
+                    ClubBookCard(club, at.places, me, at.mine, at.books != null, known.fresh[club.current?.id] ?: 0, today, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy), doors) { dating = it.id }
+                    GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Books", listOf(ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size)), { doors.books(club.id) }, Modifier.padding(horizontal = 6.dp), fresh = club.finished.sumOf { known.fresh[it.id] ?: 0 }) }
                     known.room?.let { RoomNumbers(it, club, today, zone) }
                     if (known.reports > 0) GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Reports", listOf(ClubWords.reports(known.reports)), { doors.reports(club.id) }, Modifier.padding(horizontal = 6.dp)) }
                     ClubRoomCard(club, known.room, doors)

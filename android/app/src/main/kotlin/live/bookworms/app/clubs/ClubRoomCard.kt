@@ -109,7 +109,7 @@ internal fun ClubRoomCard(club: Club, room: ClubRoom?, doors: ClubDoors) = Glass
                     if (books.isEmpty) Spacer(Modifier.padding(bottom = 4.dp).size(sizes.empty, sizes.empty * 1.5f).emptyPlace())
                     end(1)
                 }
-                books.last?.let { BookLine("The club finished", it, doors.book) } ?: Hint("The first book the club finishes goes here.")
+                club.finished.find { it.book.id == books.last?.id }?.let { last -> BookLine("The club finished", last.book, "Open the discussion") { doors.talk(club.id, last.id) } } ?: Hint("The first book the club finishes goes here.")
             }
             Board(club.room.shelf, sizes) {
                 for (member in hang.members) {
@@ -176,10 +176,10 @@ private fun DrawScope.lamp(night: Boolean) {
     }
 }
 
-/** A line about a [book] that leads to it, its title standing out. */
+/** A line about a [book] that leads to it, or to what it [says], its title standing out. */
 @Composable
-internal fun BookLine(words: String, book: SpaceBook, open: (bookId: String) -> Unit) = Box(
-    Modifier.reaching().clickable(onClickLabel = "Open the book", role = Role.Button) { open(book.id) }.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart,
+internal fun BookLine(words: String, book: SpaceBook, says: String = "Open the book", open: (bookId: String) -> Unit) = Box(
+    Modifier.reaching().clickable(onClickLabel = says, role = Role.Button) { open(book.id) }.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart,
 ) {
     val ink = Theme.colors.ink
     Text(buildAnnotatedString {
