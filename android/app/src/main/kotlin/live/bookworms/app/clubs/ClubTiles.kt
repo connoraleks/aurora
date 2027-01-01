@@ -43,9 +43,8 @@ private fun Face(tile: ClubTile) = GlassPanel(Modifier.fillMaxWidth().clip(Round
             if (tile.fresh > 0) Fresh(tile.fresh) else if (tile.yours) Badge("1", says = "Your turn")
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val lines = if (Theme.largeText) 4 else 1
-            Text(tile.title, color = Theme.colors.ink, maxLines = lines, overflow = TextOverflow.Ellipsis, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
-            tile.status?.let { Text(it, color = Theme.colors.inkMuted, maxLines = lines, overflow = TextOverflow.Ellipsis, style = Theme.footnote) }
+            Text(tile.title, color = Theme.colors.ink, maxLines = if (Theme.largeText) 4 else 1, overflow = TextOverflow.Ellipsis, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+            tile.status?.let { Text(it, color = Theme.colors.inkMuted, maxLines = if (Theme.largeText) 4 else 2, overflow = TextOverflow.Ellipsis, style = Theme.footnote) }
         }
     }
 }

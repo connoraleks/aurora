@@ -48,7 +48,7 @@ data class KnownLibrary(val free: List<LibraryBook>? = null, val copies: List<Cl
  * What stands in a club's library, where everyone is in it, and putting free books in. Only members
  * count, without those you blocked. Your own place is your library's, so yours isn't asked for.
  */
-class LibraryModel(
+class ClubLibraryModel(
     private val backend: Backend, private val club: ClubModel, friends: FriendStore, internal val clubId: String, private val me: String, private val notes: Notes,
 ) : ViewModel() {
     /** What the database said, asked for [at] that time (Ticks). */

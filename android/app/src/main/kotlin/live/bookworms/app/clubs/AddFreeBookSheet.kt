@@ -42,7 +42,7 @@ import live.bookworms.rules.SearchKind
  * the free libraries have, with a few classics to start from. It stays open, for one more.
  */
 @Composable
-internal fun AddFreeBookSheet(library: LibraryModel, known: KnownLibrary, close: () -> Unit) {
+internal fun AddFreeBookSheet(library: ClubLibraryModel, known: KnownLibrary, close: () -> Unit) {
     val finder = viewModel(key = "free books of ${library.clubId}") { FreeBooksModel(library) }
     val now by finder.now.collectAsStateWithLifecycle()
     val text = rememberTextFieldState()

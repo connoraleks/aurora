@@ -251,6 +251,11 @@ data class PollsKey(val clubId: String) : OpenedPage
 @SerialName("club vote")
 data class VoteKey(val clubId: String) : OpenedPage
 
+/** Where its books stand, the free ones with them. */
+@Serializable
+@SerialName("club library")
+data class LibraryKey(val clubId: String) : OpenedPage
+
 /** The lists its members bring. */
 @Serializable
 @SerialName("club wishlists")
@@ -308,6 +313,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is PollsKey -> Screen.ClubPolls
         is VoteKey -> Screen.ClubVote
         is WishlistsKey -> Screen.ClubWishlists
+        is LibraryKey -> Screen.ClubLibrary
         is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey, is ClubReportsKey, is MeetingKey -> null
     }
     else -> null
@@ -528,6 +534,7 @@ class Places {
                 is PollsKey -> it.clubId == clubId
                 is VoteKey -> it.clubId == clubId
                 is WishlistsKey -> it.clubId == clubId
+                is LibraryKey -> it.clubId == clubId
                 else -> false
             }
         }

@@ -32,7 +32,7 @@ data class FreeNow(
 }
 
 /** Looks for free books to put in a club's [library], a moment after you stop typing. */
-class FreeBooksModel(private val library: LibraryModel) : ViewModel() {
+class FreeBooksModel(private val library: ClubLibraryModel) : ViewModel() {
     private val state = MutableStateFlow(FreeNow())
     val now: StateFlow<FreeNow> = state.asStateFlow()
 

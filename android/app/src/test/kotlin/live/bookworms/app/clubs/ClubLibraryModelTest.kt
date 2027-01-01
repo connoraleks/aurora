@@ -22,7 +22,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /** A club's library: who is where in it, and that a book goes in and out once. */
-class LibraryModelTest {
+class ClubLibraryModelTest {
     @get:Rule val main = MainNow()
     @get:Rule val folder = TemporaryFolder()
 
@@ -32,20 +32,20 @@ class LibraryModelTest {
     private val friends by lazy { main.kept(FriendStore(service, copies, ME, notes) { NOON }) }
     private val clubs by lazy { main.kept(ClubStore(service, copies, ME, notes) { NOON }) }
     private val club by lazy { main.kept(ClubModel(service, clubs, copies, ME, "tide") { ZoneOffset.UTC }) }
-    private fun model() = main.kept(LibraryModel(service, club, friends, "tide", ME, notes))
+    private fun model() = main.kept(ClubLibraryModel(service, club, friends, "tide", ME, notes))
     private val lost = BackendError(null, "offline", "")
     private val slow = BackendError(504, "timeout", "")
     private val broken = BackendError(500, "XX000", "no")
 
-    private fun opened(work: suspend (LibraryModel) -> Unit) = runBlocking {
+    private fun opened(work: suspend (ClubLibraryModel) -> Unit) = runBlocking {
         clubs.load()
         val model = model().apply { load() }
         service.asked.clear()
         work(model)
     }
 
-    private val LibraryModel.titles get() = page.value.free?.map { it.book.title }
-    private val LibraryModel.moby get() = page.value.free!!.first { it.book.id == "b-moby" }
+    private val ClubLibraryModel.titles get() = page.value.free?.map { it.book.title }
+    private val ClubLibraryModel.moby get() = page.value.free!!.first { it.book.id == "b-moby" }
     private fun asked(part: String) = service.asked.filter { it.startsWith(part) }
     private fun fails(part: String, error: BackendError) { service.before = { if (it.startsWith(part)) throw error } }
     private fun loses(part: String) { service.after = { if (it.startsWith(part)) throw slow } }

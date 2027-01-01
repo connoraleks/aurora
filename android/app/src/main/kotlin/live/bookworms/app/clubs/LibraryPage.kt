@@ -1,5 +1,6 @@
 package live.bookworms.app.clubs
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.runtime.Composable
@@ -70,7 +71,7 @@ private fun ShelfLook.ofLibrary() = if (style == ShelfStyle.None) ShelfLook(Shel
  * has a copy of their own of, and free ones anyone in it can open. A book opens a sheet that says how you'd read it and where everyone is.
  */
 @Composable
-fun LibraryPage(model: LibraryModel, club: ClubModel, shelf: ShelfModel, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
+fun LibraryPage(model: ClubLibraryModel, club: ClubModel, shelf: ShelfModel, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
     val about by club.page.collectAsStateWithLifecycle()
     val known by model.page.collectAsStateWithLifecycle()
     val books by shelf.books.collectAsStateWithLifecycle()
@@ -111,7 +112,7 @@ fun LibraryPage(model: LibraryModel, club: ClubModel, shelf: ShelfModel, me: Str
                             section("free", "Free for everyone", free.map { one -> labeled(one.book) { ClubLibrary.freeBookLabel(one.book.title, it, known.readers(one.book.id), one.editions) } }, room(width), { opened = it }) {
                                 EmptyNote("Nothing here yet", "Classics with a free ebook or audiobook that everyone in the club can open.") { SmallPill("Add a free book", { adding = true }, strong = true) }
                             }
-                            line("note") { SmallPrint("The club never sees which books you have.") }
+                            line("note") { Box(Modifier.padding(top = 12.dp)) { SmallPrint("The club never sees which books you have.") } }
                         }
                     }
                 }

@@ -22,6 +22,7 @@ import live.bookworms.app.data.BroughtList
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.ClubMember
+import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Outcome
@@ -217,11 +218,12 @@ class ClubPageTest : OnClubs() {
     @Test fun `the ways into the club say where each stands`() {
         service.withPolls().withWishes()
         service.withMeetings()
+        service.libraries = FakeBackend().withLibrary().libraries
         show()
         appears("2 open")
-        for ((title, status) in listOf("Books" to "3 finished", "Meetings" to "Jan 7", "Wishlists" to "3 in common", "Polls" to "2 open")) assertTrue(title, has(hasClickAction() and hasText(title) and hasText(status)))
-        for (title in listOf("Books", "Vote", "Meetings", "Wishlists", "Polls")) tile(title).performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(listOf("books of tide", "vote of tide", "meetings of tide", "wishlists of tide", "polls of tide"), opened)
+        for ((title, status) in listOf("Books" to "3 finished", "Meetings" to "Jan 7", "Wishlists" to "3 in common", "Polls" to "2 open", "Library" to "3 free books")) assertTrue(title, has(hasClickAction() and hasText(title) and hasText(status)))
+        for (title in listOf("Books", "Vote", "Library", "Meetings", "Wishlists", "Polls")) tile(title).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("books of tide", "vote of tide", "library of tide", "meetings of tide", "wishlists of tide", "polls of tide"), opened)
         page.everyTargetIsBigEnough()
     }
 
@@ -247,6 +249,7 @@ class ClubPageTest : OnClubs() {
         show()
         appears("Bring yours")
         assertTrue(has(hasText("Vote") and hasText("None open")))
+        assertTrue(has(hasText("Library") and hasText("Free books")))
         assertTrue(has(hasText("Wishlists") and hasText("Bring yours")) && has(hasText("Polls") and hasText("None open")))
         service.brought = mapOf("tide" to listOf(BroughtList("ana")))
         later { model.load() }
@@ -255,10 +258,10 @@ class ClubPageTest : OnClubs() {
 
     @Test fun `what couldn't be asked has no words, and opens all the same`() {
         service.withPolls().withWishes()
-        service.before = { if (listOf("openPolls", "broughtLists", "roundTurn").any(it::startsWith)) throw BackendError(500, "XX000", "no") }
+        service.before = { if (listOf("openPolls", "broughtLists", "roundTurn", "libraryCount").any(it::startsWith)) throw BackendError(500, "XX000", "no") }
         show()
         appears("3 finished")
-        for (title in listOf("Vote", "Wishlists", "Polls")) assertEquals(listOf(title), tile(title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+        for (title in listOf("Vote", "Library", "Wishlists", "Polls")) assertEquals(listOf(title), tile(title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
         tile("Wishlists").performSemanticsAction(SemanticsActions.OnClick)
         tile("Polls").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("wishlists of tide", "polls of tide"), opened)
@@ -269,11 +272,24 @@ class ClubPageTest : OnClubs() {
         service.fresh = mapOf("cb-Emma" to 2)
         show()
         appears("2 new")
-        val (books, vote, meetings, wishlists, polls) = listOf("Books", "Vote", "Meetings", "Wishlists", "Polls").map(::box)
-        assertTrue(books.right < vote.left && books.bottom < meetings.top && meetings.right < wishlists.left && meetings.bottom < polls.top)
+        val (books, vote, library, meetings, wishlists) = listOf("Books", "Vote", "Library", "Meetings", "Wishlists").map(::box)
+        val polls = box("Polls")
+        assertTrue(books.right < vote.left && vote.right < library.left && books.bottom < meetings.top && meetings.right < wishlists.left && wishlists.right < polls.left)
         assertEquals(books.top, vote.top)
-        assertEquals(books.size, vote.size)
-        assertEquals(books.size, polls.size)
+        for (tile in listOf(vote, library, meetings, wishlists, polls)) {
+            assertEquals(books.height, tile.height)
+            assertEquals("a third of the row, to the pixel", books.width, tile.width, 1f)
+        }
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun `a third of the row holds the longer words too`() {
+        service.clubPages += "tide" to service.clubPages.getValue("tide").copy(books = emptyList(), finished = emptyList())
+        show()
+        appears("Up next and past books")
+        val lines = mutableListOf<TextLayoutResult>()
+        page.onAllNodes(hasText("Up next and past books"), useUnmergedTree = true).onFirst().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
+        assertFalse(lines.single().run { isLineEllipsized(lineCount - 1) })
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)

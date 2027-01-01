@@ -27,7 +27,7 @@ class FreeBooksModelTest {
     private val notes = Notes()
     private val copies by lazy { copiesIn(folder.root) }
     private val club by lazy { main.kept(ClubModel(service, main.kept(ClubStore(service, copies, ME, notes) { NOON }), copies, ME, "tide") { ZoneOffset.UTC }) }
-    private val library by lazy { main.kept(LibraryModel(service, club, main.kept(FriendStore(service, copies, ME, notes) { NOON }), "tide", ME, notes)) }
+    private val library by lazy { main.kept(ClubLibraryModel(service, club, main.kept(FriendStore(service, copies, ME, notes) { NOON }), "tide", ME, notes)) }
     private val finder by lazy { main.kept(FreeBooksModel(library)) }
     private val now get() = finder.now.value
 

@@ -52,7 +52,7 @@ import live.bookworms.rules.Days
 
 /** The sheet of the book with this [id]. It goes when the book isn't in the library anymore. */
 @Composable
-internal fun OpenedInLibrary(id: String, model: LibraryModel, known: KnownLibrary, club: Club?, books: List<ShelfRow>?, me: String, doors: ClubDoors, now: () -> Instant, close: () -> Unit) {
+internal fun OpenedInLibrary(id: String, model: ClubLibraryModel, known: KnownLibrary, club: Club?, books: List<ShelfRow>?, me: String, doors: ClubDoors, now: () -> Instant, close: () -> Unit) {
     val here = known.find(club, id)
     // What it was stays on the sheet while that goes.
     val last = remember(id) { arrayOfNulls<Pair<InLibrary, Club>>(1) }
@@ -70,7 +70,7 @@ internal fun OpenedInLibrary(id: String, model: LibraryModel, known: KnownLibrar
  * everyone is. A free one opens for anyone. One the club reads needs a copy of your own, and nobody else sees whether you have it.
  */
 @Composable
-private fun LibraryBookSheet(one: InLibrary, club: Club, model: LibraryModel, known: KnownLibrary, books: List<ShelfRow>?, me: String, doors: ClubDoors, now: () -> Instant, gone: Boolean, close: () -> Unit) {
+private fun LibraryBookSheet(one: InLibrary, club: Club, model: ClubLibraryModel, known: KnownLibrary, books: List<ShelfRow>?, me: String, doors: ClubDoors, now: () -> Instant, gone: Boolean, close: () -> Unit) {
     val book = one.book
     val free = one.free
     val mine = books?.find { it.bookId == book.id }

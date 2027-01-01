@@ -61,7 +61,7 @@ abstract class OnPeople {
     protected var started: Outcome = Outcome.Saved
     protected val clubDoors = ClubDoors(
         club = { opened += "club $it" }, people = { opened += "people of $it" }, book = { opened += "book $it" }, person = { opened += "person $it" }, all = { opened += "clubs" }, start = { opened += "start" }, join = { opened += "join" }, invite = { opened += "invite to $it" }, settings = { opened += "settings of $it" }, reports = { opened += "reports of $it" },
-        books = { opened += "books of $it" }, choose = { club, now -> opened += "choose for $club ${if (now) "now" else "next"}" }, talk = { club, book -> opened += "talk of $club about $book" }, meetings = { opened += "meetings of $it" }, meeting = { club, meeting -> opened += "meeting $meeting of $club" }, wishlists = { opened += "wishlists of $it" }, polls = { opened += "polls of $it" }, vote = { opened += "vote of $it" },
+        books = { opened += "books of $it" }, choose = { club, now -> opened += "choose for $club ${if (now) "now" else "next"}" }, talk = { club, book -> opened += "talk of $club about $book" }, meetings = { opened += "meetings of $it" }, meeting = { club, meeting -> opened += "meeting $meeting of $club" }, wishlists = { opened += "wishlists of $it" }, polls = { opened += "polls of $it" }, vote = { opened += "vote of $it" }, library = { opened += "library of $it" },
         read = {
             opened += "read ${it.id}"
             started

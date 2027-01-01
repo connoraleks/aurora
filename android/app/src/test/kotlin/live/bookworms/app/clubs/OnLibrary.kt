@@ -9,7 +9,7 @@ import org.junit.Assert.assertFalse
 
 /** Tidewater's library. */
 abstract class OnLibrary : OnTide() {
-    protected val model by lazy { LibraryModel(service, club, store, "tide", ME, notes) }
+    protected val model by lazy { ClubLibraryModel(service, club, store, "tide", ME, notes) }
 
     /** [look] is your own bookcase's. */
     protected fun open(look: ShelfLook = ShelfLook(), prepare: () -> Unit = {}) {
