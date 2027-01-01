@@ -14,8 +14,11 @@ import live.bookworms.app.library.unlessOffline
 /** What's switched on in a club. A switch moves at once, and back when it wasn't saved. Of quick taps the last one counts. */
 internal class ClubSwitches(private val backend: ClubCareBackend, private val clubId: String) {
     private inner class One {
-        /** As the club has it. */
+        /** As the club has it. Null while that isn't sure. */
         var had: Boolean? = null
+
+        /** As it last said. */
+        var told: Boolean? = null
 
         /** How often you moved it. */
         var times = 0
@@ -41,6 +44,7 @@ internal class ClubSwitches(private val backend: ClubCareBackend, private val cl
     private suspend fun ask(about: ClubSwitch?): Boolean = try {
         val before = all.filter { (which, one) -> !one.going || which == about }.mapValues { it.value.times }
         val now = backend.clubSwitches(clubId)
+        for (which in before.keys) all.getValue(which).told = which in now
         for ((which, one) in all) if (one.times == before[which]) {
             // You haven't moved it since.
             one.had = which in now
@@ -68,6 +72,7 @@ internal class ClubSwitches(private val backend: ClubCareBackend, private val cl
                 try {
                     backend.setClubSwitch(clubId, which, to)
                     one.had = to
+                    one.told = to
                 } catch (e: BackendError) {
                     val before = one.times
                     if (e.isUnsure && ask(which)) {
@@ -75,7 +80,7 @@ internal class ClubSwitches(private val backend: ClubCareBackend, private val cl
                         if (one.times != before) one.had = null
                         if (one.had == null || one.had == to) continue
                     }
-                    show(which, one.had)
+                    show(which, one.had ?: one.told)
                     val notYours = e.code == ClubCareBackend.NOT_YOURS
                     if (notYours) refused()
                     return Outcome.Failed((if (notYours) which.refusal else "Couldn't save. Try again.").unlessOffline(e))

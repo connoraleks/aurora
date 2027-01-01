@@ -205,6 +205,23 @@ class ClubCareTest {
         assertEquals(ClubRole.Member, care.club?.role)
     }
 
+    @Test fun `a switch moved again while it's looked up is never left without an answer`() = opened { care ->
+        val looked = CompletableDeferred<Unit>()
+        val sent = { service.asked.count { it.startsWith("setClubSwitch") } }
+        service.asked.clear()
+        // The first isn't saved and nobody hears so, and the second fails as nothing can be asked anymore.
+        service.before = { if (it.startsWith("setClubSwitch")) throw if (sent() == 1) slow else lost else if (sent() > 1) throw lost else if (it.startsWith("clubSwitches")) looked.await() }
+        main.launch { care.switch(ClubSwitch.Superlatives, true) }
+        main.launch { care.switch(ClubSwitch.Superlatives, false) }
+        main.launch { care.switch(ClubSwitch.Superlatives, true) }
+        looked.complete(Unit)
+        assertEquals(2, sent())
+        assertEquals("as the club last said it", false, care.switched.value[ClubSwitch.Superlatives])
+        service.before = {}
+        assertEquals(Outcome.Saved, care.switch(ClubSwitch.Superlatives, true))
+        assertEquals(true, care.switched.value[ClubSwitch.Superlatives])
+    }
+
     @Test fun `each switch goes by itself`() = opened { care ->
         val gate = CompletableDeferred<Unit>()
         service.before = { if (it.startsWith("setClubSwitch tide Chat")) gate.await() }
