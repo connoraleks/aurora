@@ -439,8 +439,9 @@ private fun FoundClubs(typed: String, clubs: List<MyClub>?, lost: Old?, again: s
     }
 }
 
+/** Comics, and the issue you named. [found] says how far the search for them is. */
 @Composable
-private fun FoundComics(found: FoundNow, open: (ComicSeries) -> Unit, openIssue: (ComicIssue) -> Unit) {
+internal fun FoundComics(found: FoundNow, open: (ComicSeries) -> Unit, openIssue: (ComicIssue) -> Unit) {
     val (issues, comics) = found.issues to found.comics
     if (issues.isNotEmpty() || comics.isNotEmpty()) {
         TitledCard("Comics") {

@@ -145,6 +145,30 @@ sealed interface Moment {
         override fun problem(shape: PictureShape) = QuoteCards.problem(body, shape)
     }
 
+    /** What a club reads. */
+    @Serializable
+    @SerialName("club_pick")
+    data class ClubPick(val clubBookId: String, val bookId: String, val club: String, val title: String) : Moment {
+        override val kind get() = "club_pick"
+        override val label get() = "Share as picture"
+        override val note get() = "Shows the club's name, the book, the finish-by date and the next meeting's time, never its place."
+        override val alt get() = "$club reading $title, on a picture"
+        override val fileName get() = "${SharePictures.slug(club, "club")}-pick.png"
+        override fun link(website: String) = "$website/books/$bookId"
+    }
+
+    /** What a club's members thought of a book it finished, without who thought what (src/domain/club-finish.ts). */
+    @Serializable
+    @SerialName("club_finish")
+    data class ClubFinish(val clubBookId: String, val bookId: String, val club: String) : Moment {
+        override val kind get() = "club_finish"
+        override val label get() = "Share how we rated it"
+        override val note get() = "Shows the club's name and each rating as a dot, never whose it is. Ratings of private books stay off."
+        override val alt get() = "The book your club finished, with everyone's rating as a dot on one line"
+        override val fileName get() = "${SharePictures.slug(club, "club")}-ratings.png"
+        override fun link(website: String) = "$website/books/$bookId"
+    }
+
     /** What the app wrote about you ([ReaderPortrait]). */
     @Serializable
     @SerialName("portrait")

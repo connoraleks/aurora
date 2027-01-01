@@ -1,5 +1,7 @@
 package live.bookworms.app.design
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
@@ -64,14 +67,16 @@ class SheetAction(val label: String, val working: Boolean = false, val enabled: 
  * the ✕, for a sheet with nothing to cancel. What's unsaved is something you wrote, or choices when
  * there's a [save] to offer. A [full] one is as high as it can be from the start,
  * so what you type in stays in place while the rest comes and goes. The [foot] stays under what scrolls,
- * and [over] lies over all of it. What has to be done [before] it goes is done first.
+ * and [over] lies over all of it. What has to be done [before] it goes is done first. A sheet with steps
+ * has an arrow [back] to the one before, which the phone's own Back takes too. The ✕ stands at the end then,
+ * so such a step has no [action].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSheet(
     title: String, close: () -> Unit, unsaved: Boolean = false, done: Boolean = false, action: SheetAction? = null,
     scroll: ScrollState = rememberScrollState(), way: String = "Cancel", full: Boolean = false,
-    save: (() -> Unit)? = null, foot: (@Composable () -> Unit)? = null, before: Before? = null, over: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+    save: (() -> Unit)? = null, foot: (@Composable () -> Unit)? = null, before: Before? = null, over: (@Composable () -> Unit)? = null, back: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) = OnCard {
     var asking by remember { mutableStateOf(false) }
     var going by remember { mutableStateOf(false) }
@@ -110,13 +115,16 @@ fun AppSheet(
         onDismissRequest = { if (!sheet.isVisible) close() },
         sheetState = sheet, dragHandle = null, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = Theme.card.surfaceRaised, contentColor = Theme.card.ink,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = back == null),
     ) {
+        BackHandler(back != null) { back?.invoke() }
         Box {
             Column(Modifier.fillMaxWidth().staysUnlessPulled().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(::leave, Modifier.size(48.dp).semantics { contentDescription = way }) { Icon(painterResource(R.drawable.close), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
+                    val away = @Composable { TopButton(R.drawable.close, way, ::leave) }
+                    if (back == null) away() else TopButton(R.drawable.back, "Back", back)
                     Text(title, Modifier.weight(1f).semantics { heading() }, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.display(20, most = 1.3f))
-                    if (action == null) Box(Modifier.size(48.dp)) else Action(action)
+                    if (back != null) away() else if (action == null) Box(Modifier.size(48.dp)) else Action(action)
                 }
                 Column(
                     Modifier.weight(1f, fill = full).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (foot == null) 28.dp else 12.dp),
@@ -157,6 +165,10 @@ private class Pull : NestedScrollConnection {
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = if (source == NestedScrollSource.UserInput && !finger) available else Offset.Zero
 }
+
+@Composable
+private fun TopButton(@DrawableRes icon: Int, says: String, onClick: () -> Unit) =
+    IconButton(onClick, Modifier.size(48.dp).semantics { contentDescription = says }) { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = Theme.colors.ink) }
 
 @Composable
 private fun Action(action: SheetAction) = Box(contentAlignment = Alignment.Center) {

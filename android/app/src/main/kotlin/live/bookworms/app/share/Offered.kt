@@ -56,7 +56,7 @@ fun OfferedSheets(show: OfferedPictures, studio: PictureStudio, months: MonthWra
 
 @get:DrawableRes
 private val Moment.icon: Int get() = when (this) {
-    is Moment.Finished, is Moment.Year -> R.drawable.book
+    is Moment.Finished, is Moment.Year, is Moment.ClubPick, is Moment.ClubFinish -> R.drawable.book
     is Moment.Streak -> R.drawable.flame
     is Moment.YearColor -> R.drawable.squares
     is Moment.Month -> R.drawable.calendar

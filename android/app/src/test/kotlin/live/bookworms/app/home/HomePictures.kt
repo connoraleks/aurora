@@ -34,7 +34,9 @@ import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.CheeredCopy
 import live.bookworms.rules.CheeredLog
+import live.bookworms.rules.BookPerson
 import live.bookworms.rules.ClubLook
+import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.FinishEstimate
 import live.bookworms.rules.FoundBook
@@ -65,6 +67,8 @@ class HomePictures {
             "thursday", SpaceBook("book-The Lantern Keeper", "The Lantern Keeper", listOf("Mara Ellison")), "cb", mine = 42.0, average = 52.4, readers = 4, newComments = 3,
             meeting = NextMeeting("m", "2027-01-05T19:00:00+00:00", "America/New_York"),
         ))
+        places = mapOf("cb" to listOf(ClubPlace(ME, 42.0), ClubPlace("ana", 88.0), ClubPlace("leo", 55.0), ClubPlace("priya", 21.0)))
+        bookPeople = listOf("ana" to "Ana Reyes", "leo" to "Leo Park", "priya" to "Priya Nair").map { (id, name) -> BookPerson(id, id, name, status = "reading") }
     }
     private val copies = copiesHere()
 

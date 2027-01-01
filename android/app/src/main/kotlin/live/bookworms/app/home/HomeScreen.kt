@@ -117,11 +117,11 @@ import live.bookworms.rules.Words
  * Home (HomeView on the iPhone): the book you're in, your week, what else you're reading and what's
  * next. A tap on a book [open]s its page and one on the week your [stats] or your [goals]. [find] leads to Search and [import] to bringing your library. With
  * nothing on the go [next] offers some to read. A [notice] stands over the rest. Its cards stand in the order your [home] has. [toTop] goes up with each tap on the open tab, which
- * brings the page back to its top. [friends] who read now and who cheered you on stand around the book, and your [clubs] have a card too. A tap on what you're [almost] there on leads to that [trophy].
+ * brings the page back to its top. [friends] who read now and who cheered you on stand around the book, and your [clubs] have a card too. The [race] is the one in the book you're in. A tap on what you're [almost] there on leads to that [trophy].
  */
 @Composable
 fun HomeScreen(
-    shelf: ShelfModel, me: Me?, home: HomeCards, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit, goals: () -> Unit, friends: HomeFriends, clubs: ClubsHere, almost: AlmostThere, trophy: (key: String) -> Unit,
+    shelf: ShelfModel, me: Me?, home: HomeCards, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit, goals: () -> Unit, friends: HomeFriends, clubs: ClubsHere, race: CardClubs, almost: AlmostThere, trophy: (key: String) -> Unit,
     toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, notice: (@Composable (Modifier) -> Unit)? = null, next: @Composable (Modifier) -> Unit, open: (bookId: String) -> Unit,
 ) {
     var logging by rememberSaveable { mutableStateOf<String?>(null) }
@@ -152,9 +152,14 @@ fun HomeScreen(
     val clear: () -> Unit = { scope.launch { (friends.activity.clearCheers() as? Outcome.Failed)?.let { problem = it.words } } }
 
     val yours = clubs.now(at)
+    val first = remember(books) { books?.reading()?.firstOrNull() }
+    val on = remember(first?.bookId, yours.lists) { first?.let { yours.lists?.on(it.bookId) } }
+    val racing by race.now.collectAsStateWithLifecycle()
+    key(on) { Shown { on?.let { race.load(it) } } }
     val besides: suspend () -> Unit = {
         coroutineScope {
             launch { clubs.store.load(force = true) }
+            launch { on?.let { race.load(it) } }
             friends.activity.loadHome()
         }
     }
@@ -197,6 +202,9 @@ fun HomeScreen(
                             },
                             asks = empty && (day is FirstDay.Steps || day == FirstDay.Wait),
                             between = { NothingOnTheGo(find, it) },
+                            club = racing?.takeIf { on != null && it.clubBookId == on.clubBookId }?.let { known ->
+                                { CardClub(on!!, yours.lists!!.clubs.first { it.id == on.clubId }.name, known, first!!, race.userId, me, now().toLocalDate().toString()) { clubs.doors.club(on.clubId) } }
+                            },
                             suggested = next,
                         ) { open(it.bookId) }
                         // Not before it's known how you have it, or saving could undo that.
@@ -265,7 +273,7 @@ private fun Today(stats: ReadingStats, now: () -> LocalDateTime) {
 @Composable
 private fun Books(
     books: List<ShelfRow>, stats: ReadingStats?, almost: Trophy?, news: HomeNews, now: Instant, friends: HomeFriends, clear: () -> Unit, clubs: (@Composable (Modifier) -> Unit)?, order: HomeOrder, twoColumns: Boolean, wide: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit, openGoals: () -> Unit, openTrophy: (key: String) -> Unit,
-    first: (@Composable (Modifier) -> Unit)?, asks: Boolean, between: @Composable (Modifier) -> Unit, suggested: @Composable (Modifier) -> Unit, open: (ShelfRow) -> Unit,
+    first: (@Composable (Modifier) -> Unit)?, asks: Boolean, between: @Composable (Modifier) -> Unit, club: (@Composable () -> Unit)?, suggested: @Composable (Modifier) -> Unit, open: (ShelfRow) -> Unit,
 ) {
     val reading = remember(books) { books.reading() }
     val next = remember(books) { books.upNext().take(NEXT) }
@@ -273,7 +281,7 @@ private fun Books(
     val also = if (alone) reading else reading.drop(1)
     val numbers = stats?.takeIf { it.known }
     val book = reading.firstOrNull()
-    val lead = @Composable { modifier: Modifier -> if (book != null) Current(book, stats, { log(book) }, { open(book) }, modifier) else if (asks) first?.invoke(modifier) else between(modifier) }
+    val lead = @Composable { modifier: Modifier -> if (book != null) Current(book, stats, club, { log(book) }, { open(book) }, modifier) else if (asks) first?.invoke(modifier) else between(modifier) }
     val others = @Composable { modifier: Modifier -> AlsoReading(if (alone) "Reading" else "Also reading", also, stats, open, modifier) }
     val inner = Modifier.padding(sides)
     val narrow = inner.widthIn(max = 640.dp)
@@ -435,9 +443,9 @@ private fun Columns(modifier: Modifier, left: @Composable () -> Unit, right: @Co
 /** How many of what's next stand on Home. The Library has them all. */
 private const val NEXT = 10
 
-/** The book you're in, how far you are, and a button to log more. A tap anywhere else opens its page. */
+/** The book you're in with the [club] that reads it too, how far you are, and a button to log more. A tap anywhere else opens its page. */
 @Composable
-private fun Current(row: ShelfRow, stats: ReadingStats?, log: () -> Unit, open: () -> Unit, modifier: Modifier = Modifier) = Held(row, modifier) { hold ->
+private fun Current(row: ShelfRow, stats: ReadingStats?, club: (@Composable () -> Unit)?, log: () -> Unit, open: () -> Unit, modifier: Modifier = Modifier) = Held(row, modifier) { hold ->
     val large = Theme.largeText
     val cover = @Composable { Cover(row, 96.dp) }
     val words = @Composable { room: Modifier ->
@@ -445,6 +453,7 @@ private fun Current(row: ShelfRow, stats: ReadingStats?, log: () -> Unit, open: 
             Overline("Continue reading", Theme.colors.accent)
             Text(row.book.title, maxLines = if (large) 6 else 3, overflow = TextOverflow.Ellipsis, style = Theme.display(24))
             Authors(row, Theme.callout)
+            club?.invoke()
         }
     }
     GlassPanel(Modifier.fillMaxSize().clip(PanelShape).combinedClickable(onClickLabel = "Open book page", onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open)) {

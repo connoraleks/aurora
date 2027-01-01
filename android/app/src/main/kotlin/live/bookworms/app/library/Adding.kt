@@ -172,8 +172,12 @@ class Adding(
         return id
     }
 
-    private suspend fun inCatalog(book: FoundBook): String =
+    /** The catalog's id for a book, which goes in now if it isn't there yet. Your library stays as it is. */
+    suspend fun inCatalog(book: FoundBook): String =
         ids.value.idOf(book) ?: backend.addToCatalog(book).also { id -> ids.update { it + book.names.associateWith { id } } }
+
+    /** The same for an issue of a comic. */
+    suspend fun inCatalog(issue: ComicIssue): String = ids.value.idOf(issue) ?: backend.addComic(issue).bookId.also { id -> ids.update { it + (issue.key to id) } }
 
     /** Your copy of a book, and whether it's new. */
     private class Put(val copyId: String, val isNew: Boolean)
@@ -268,5 +272,7 @@ suspend fun MutableList<String>.counting(book: FoundBook, add: suspend () -> Out
 }
 
 private val ComicIssue.key: String get() = "comic $metronId"
+
+fun Map<String, String>.idOf(issue: ComicIssue): String? = this[issue.key]
 
 internal val ComicSeries.key: String get() = "series $metronSeriesId"

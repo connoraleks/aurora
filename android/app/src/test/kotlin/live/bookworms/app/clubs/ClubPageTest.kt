@@ -13,6 +13,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Club
+import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.ClubMember
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
@@ -26,6 +27,7 @@ import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
+import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -37,10 +39,14 @@ class ClubPageTest : OnClubs() {
     private var id = "tide"
     private val model by lazy { ClubModel(service, yourClubs, copies, ME, id) { ZoneOffset.UTC } }
 
+    private val reads by lazy { ClubReads(service, yourClubs, model, id, notes) { "2026-12-31" } }
+
     private fun show(club: String = "tide") {
         id = club
-        onClubs { ClubPage(model, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
+        onClubs { ClubPage(model, reads, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
     }
+
+    private fun finishBy(day: String?) = tide { club -> club.copy(books = club.books.map { it.copy(finishBy = day) }) }
 
     private fun tide(change: (Club) -> Club) {
         service.clubPages += "tide" to change(service.clubPages.getValue("tide"))
@@ -189,7 +195,7 @@ class ClubPageTest : OnClubs() {
     }
 
     @Test fun `somebody who doesn't let you see their reading has no place and no numbers`() {
-        service.places = mapOf("salt" to listOf(ClubPlace(ME, 41.0), ClubPlace("ana", 71.4)))
+        service.places = mapOf("cb-salt" to listOf(ClubPlace(ME, 41.0), ClubPlace("ana", 71.4)))
         service.rooms = service.rooms.mapValues { (_, room) -> room.copy(members = room.members - "leo") }
         show()
         appears("You're at 41%")
@@ -205,6 +211,74 @@ class ClubPageTest : OnClubs() {
         service.clubs = service.clubs.map { it.copy(role = ClubRole.Admin) }
         later { model.load() }
         appears("Choose the club's next read, or put a few up next.")
+    }
+
+    @Test fun `who runs it changes the day to finish by from under the book's name`() {
+        finishBy("2027-01-08")
+        show()
+        appears("by Jan 8 · 8 days left")
+        called("Finish The Salt Road by Jan 8 · 8 days left. Change the date").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Club finish date")
+        turn.emulateSavedInstanceStateRestore()
+        appears("Remove the date")
+        button("Remove the date").performClick()
+        goes("Club finish date")
+        assertEquals(listOf("setClubFinishDay cb-salt null"), service.asked.filter { it.startsWith("setClubFinishDay") })
+        appears("Set a date")
+        called("Set a date to finish The Salt Road by").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Finish by: Jan 28, 2027")
+        button("Save").performClick()
+        appears("by Jan 28 · 28 days left")
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `a member reads the day, and nothing where there's none`() {
+        finishBy("2026-12-31")
+        tide { it.copy(role = ClubRole.Member) }
+        show()
+        appears("by Dec 31 · today")
+        assertFalse(page.onNode(hasText("by Dec 31 · today")).fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+        finishBy(null)
+        later { model.load() }
+        goes("by Dec 31 · today")
+        assertFalse(has(hasText("Set a date")))
+    }
+
+    @Test fun `the day's sheet goes when you don't run the club anymore`() {
+        show()
+        appears("Set a date")
+        called("Set a date to finish The Salt Road by").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Club finish date")
+        tide { it.copy(role = ClubRole.Member) }
+        later { model.load() }
+        goes("Club finish date")
+    }
+
+    @Test fun `where everyone is leads to the club's books, and so does their own row`() {
+        show()
+        appears("You're at 41% · Ana Reyes leads at 71%")
+        page.onNode(hasText("You're at 41% · Ana Reyes leads at 71%")).performSemanticsAction(SemanticsActions.OnClick)
+        page.onNode(hasText("Books") and hasText("3 finished")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("books of tide", "books of tide"), opened)
+    }
+
+    @Test fun `the row to its books says what's next`() {
+        tide { it.copy(books = it.books + ClubBook("cb-next", SpaceBook("circe", "Circe"), current = false), finished = emptyList()) }
+        show()
+        appears("Up next: Circe")
+    }
+
+    @Test fun `who runs it chooses a book where there's none`() {
+        show("quiet")
+        appears("No book picked yet")
+        assertFalse(has(hasText("Choose a book")))
+        assertTrue(has(hasText("Books") and hasText("Up next and past books")))
+        service.clubs = service.clubs.map { it.copy(role = ClubRole.Admin) }
+        later { model.load() }
+        appears("Choose a book")
+        button("Choose a book").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("choose for quiet now"), opened)
+        page.everyTargetIsBigEnough()
     }
 
     @Test fun `its emblem and motto, once it has them`() {
@@ -262,7 +336,7 @@ class ClubPageTest : OnClubs() {
     @Test fun `with large text everything is still there`() {
         show()
         appears("The Salt Road")
-        for (words in listOf("Log progress", "Founder", "At 71%")) assertTrue(words, has(hasText(words)))
+        for (words in listOf("Log progress", "Set a date", "Founder", "At 71%")) assertTrue(words, has(hasText(words)))
         page.everyTargetIsBigEnough()
     }
 }

@@ -1,0 +1,4 @@
+{"from": "src/domain/club-books.ts", "cases": [
+  {"in":{"next":"Emma","current":"Salt and Starlight"},"out":{"question":"Start Emma now?","detail":"Salt and Starlight moves to the club's finished books. Its discussion stays open, and everyone keeps their own place.","tells":"Everyone in the club gets a note that it started.","notYet":"Not yet","days":28}},
+  {"in":{"next":"Emma","current":null},"out":{"question":"Start Emma now?","detail":null,"tells":"Everyone in the club gets a note that it started.","notYet":"Not yet","days":28}}
+]}

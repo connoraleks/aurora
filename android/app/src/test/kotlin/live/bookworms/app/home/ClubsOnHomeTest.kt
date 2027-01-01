@@ -1,28 +1,19 @@
 package live.bookworms.app.home
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.unit.dp
-import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
-import live.bookworms.app.clubs.OnClubs
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Invitation
 import live.bookworms.app.data.ME
-import live.bookworms.app.data.Me
 import live.bookworms.app.data.MyClub
 import live.bookworms.app.design.everyTargetIsBigEnough
-import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.row
-import live.bookworms.app.shell.LocalPageRoom
-import live.bookworms.app.stats.someStats
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.HomeOrder
 import org.junit.Assert.assertEquals
@@ -32,29 +23,9 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 
 /** Your clubs on Home, and what a new reader is told about them. */
-class ClubsOnHomeTest : OnClubs() {
-    private lateinit var home: HomeCards
-
+class ClubsOnHomeTest : OnHome() {
     init {
-        service.stats = someStats
-        service.readers = emptyList()
         service.books = service.books + row("Persuasion", percent = 10.0, updated = "2026-11-01T10:00:00Z") + row("Circe", "want_to_read")
-    }
-
-    private fun show(ready: String = "Your clubs") {
-        val actions = BookActions(service, yourBooks, notes) { "2026-12-31" }
-        val start = GettingStarted(service, store, yourClubs, copies, ME, notes)
-        home = HomeCards(service, copies, ME, notes)
-        later { home.load() }
-        onClubs {
-            CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
-                HomeScreen(
-                    yourBooks, Me("Sam Reed", "sam"), home, actions, service::chapters, start, {}, {}, {}, {}, HomeFriends(activity, doors, {}) { time }, clubs, AlmostThere(service, copies, ME), {}, 0, { LocalDateTime.of(2026, 12, 31, 12, 0) }, next = {},
-                ) { opened += it }
-            }
-        }
-        until { home.known.value }
-        appears(ready)
     }
 
     private fun heading(name: String) = page.onNode(isHeading() and hasText(name)).fetchSemanticsNode().positionInRoot

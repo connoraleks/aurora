@@ -17,5 +17,9 @@
   {"in":["reading_match",""],"out":"reading-match.png"},
   {"in":["portrait",""],"out":"reader-portrait.png"},
   {"in":["library_card",""],"out":"library-card.png"},
-  {"in":["checkout_card",""],"out":"checkout-card.png"}
+  {"in":["checkout_card",""],"out":"checkout-card.png"},
+  {"in":["club_pick","The Night Owls"],"out":"the-night-owls-pick.png"},
+  {"in":["club_pick","!!!"],"out":"club-pick.png"},
+  {"in":["club_finish","The Night Owls"],"out":"the-night-owls-ratings.png"},
+  {"in":["club_finish","百"],"out":"club-ratings.png"}
 ]}

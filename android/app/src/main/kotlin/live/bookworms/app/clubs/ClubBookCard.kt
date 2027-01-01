@@ -15,11 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.data.Club
+import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.BookCover
@@ -31,6 +35,7 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
 import live.bookworms.app.library.Held
+import live.bookworms.rules.ClubBooks
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubWords
 import live.bookworms.rules.Race
@@ -42,10 +47,16 @@ internal class BookMoves(val open: (bookId: String) -> Unit, val log: ((ShelfRow
 /**
  * The book the club reads, everyone's place in it, and what to do about it (ClubBookCard on the
  * iPhone). [places] are null when nobody could be asked. [mine] is your copy, once your library is [in][known].
+ * Who runs the club picks the [day][date] to finish it by here.
  */
 @Composable
-internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, moves: BookMoves) = GlassPanel(Modifier.fillMaxWidth(), corner = 28.dp, padding = 18.dp, edge = Theme.colors.accent.copy(alpha = 0.45f)) {
-    val book = club.current?.book ?: return@GlassPanel NoBookPicked(club)
+internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, today: String, moves: BookMoves, doors: ClubDoors, date: (ClubBook) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), corner = 28.dp, padding = 18.dp, edge = Theme.colors.accent.copy(alpha = 0.45f)) {
+    val current = club.current ?: return@GlassPanel Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        NoBookPicked(club)
+        if (club.role.isAdmin) SmallPill("Choose a book", { doors.choose(club.id, true) }, strong = true)
+    }
+    val book = current.book
+    val title = @Composable { room: Modifier -> ClubTitle(book, moves.open, room) { FinishByLine(current, today, if (club.role.isAdmin) ({ date(current) }) else null) } }
     BoxWithConstraints {
         val wide = maxWidth >= 484.dp
         val under = @Composable {
@@ -55,29 +66,29 @@ internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (rows.isNotEmpty()) RaceLine(rows, me, Race.spoken(rows, me) { if (it == me) "You" else name(it) }, { RacingFace(who[it], yours = it == me) })
                 Beside(Modifier.fillMaxWidth()) {
-                    if (places != null) Text(ClubWords.standing(places, me, name), color = Theme.colors.inkMuted, style = Theme.footnote)
+                    if (places != null) Standing(ClubWords.standing(places, me, name)) { doors.books(club.id) }
                     NextMove(book, mine, known, moves)
                 }
             }
         }
         when {
             Theme.largeText -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Cover(book, mine, 84.dp, moves.open)
-                Title(book, moves.open)
+                ClubCover(book, mine, 84.dp, moves.open)
+                title(Modifier)
                 under()
             }
             // With room to spare everything stands beside the cover. On a phone everyone's place gets the card's whole width.
             wide -> Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Cover(book, mine, 112.dp, moves.open)
+                ClubCover(book, mine, 112.dp, moves.open)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Title(book, moves.open)
+                    title(Modifier)
                     under()
                 }
             }
             else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Cover(book, mine, 84.dp, moves.open)
-                    Title(book, moves.open, Modifier.weight(1f))
+                    ClubCover(book, mine, 84.dp, moves.open)
+                    title(Modifier.weight(1f))
                 }
                 under()
             }
@@ -87,31 +98,53 @@ internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine
 
 /** The name beside it leads to the same page, and is where TalkBack stops. */
 @Composable
-private fun Cover(book: SpaceBook, mine: ShelfRow?, width: Dp, open: (String) -> Unit) = Held(mine, Modifier.clearAndSetSemantics {}) { hold ->
+internal fun ClubCover(book: SpaceBook, mine: ShelfRow?, width: Dp, open: (String) -> Unit) = Held(mine, Modifier.clearAndSetSemantics {}) { hold ->
     Box(Modifier.combinedClickable(onLongClick = hold?.act) { open(book.id) }) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(width), lit = true) }
 }
 
 @Composable
-private fun Title(book: SpaceBook, open: (String) -> Unit, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+internal fun ClubTitle(book: SpaceBook, open: (String) -> Unit, modifier: Modifier = Modifier, size: Int = 24, under: @Composable () -> Unit = {}) = Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Box(Modifier.reaching().clickable(onClickLabel = "Open the book") { open(book.id) }.heightIn(min = 48.dp).semantics { heading() }, contentAlignment = Alignment.CenterStart) {
         Row(Modifier.seen(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(book.title, Modifier.weight(1f, fill = false), style = Theme.display(24))
+            Text(book.title, Modifier.weight(1f, fill = false), style = Theme.display(size))
             Chevron()
         }
     }
     if (book.authors.isNotEmpty()) Hint(book.authors.joinToString())
+    under()
+}
+
+/** "by Jan 8 · 12 days left". For who can [change] it that's the way to do so. */
+@Composable
+private fun FinishByLine(book: ClubBook, today: String, change: (() -> Unit)?) {
+    val line = ClubBooks.finishByShort(book.finishBy, today)
+    val title = book.book.title
+    if (change == null) line?.let { Hint(it) }
+    else Box(
+        Modifier.reaching().clickable(role = Role.Button, onClick = change).heightIn(min = 48.dp).semantics { contentDescription = if (line == null) "Set a date to finish $title by" else "Finish $title $line. Change the date" },
+        contentAlignment = Alignment.CenterStart,
+    ) { Text(line ?: "Set a date", Modifier.seen(), color = Theme.colors.inkMuted, style = Theme.footnote.copy(textDecoration = TextDecoration.Underline)) }
+}
+
+/** Where you are beside who leads, and the way to where everyone is. */
+@Composable
+private fun Standing(line: String, open: () -> Unit) = Box(Modifier.reaching().clickable(onClickLabel = "Show where everyone is", role = Role.Button, onClick = open).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+    Row(Modifier.seen(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(line, Modifier.weight(1f, fill = false), color = Theme.colors.inkMuted, style = Theme.footnote)
+        Chevron()
+    }
 }
 
 /** Nothing while your library isn't in, as nobody knows which it would be, nor for a book you finished. */
 @Composable
-private fun NextMove(book: SpaceBook, mine: ShelfRow?, known: Boolean, moves: BookMoves) {
+internal fun NextMove(book: SpaceBook, mine: ShelfRow?, known: Boolean, moves: BookMoves) {
     if (!known || mine?.status == "finished") return
     if (mine == null) SmallPill("Start reading", { moves.start(book) }, enabled = !moves.starting)
     else if (moves.log != null) SmallPill("Log progress", { moves.log(mine) })
 }
 
 @Composable
-private fun NoBookPicked(club: Club) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun NoBookPicked(club: Club) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text("No book picked yet", Modifier.semantics { heading() }, style = Theme.display(20))
     Hint(if (club.role.isAdmin) "Choose the club's next read, or put a few up next." else "An admin will pick the next read.")
 }

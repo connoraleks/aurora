@@ -70,6 +70,13 @@ class SharePicturesTest {
     @Test fun `a book's picture goes with its page, the others with the website`() {
         assertEquals("https://bookworms.live/books/e", Moment.Finished("e", "Emma").link("https://bookworms.live"))
         assertEquals("https://bookworms.live", Moment.Streak(5).link("https://bookworms.live"))
+        assertEquals("https://bookworms.live/books/e", Moment.ClubPick("cb", "e", "Tidewater", "Emma").link("https://bookworms.live"))
+        assertEquals("https://bookworms.live/books/e", Moment.ClubFinish("cb", "e", "Tidewater").link("https://bookworms.live"))
+    }
+
+    @Test fun `a club's pictures say what's on them`() {
+        assertEquals(Said("Share as picture", "Shows the club's name, the book, the finish-by date and the next meeting's time, never its place.", "Tidewater reading Emma, on a picture"), Moment.ClubPick("cb", "e", "Tidewater", "Emma").said())
+        replay<String, Said>("club-finish-words") { Moment.ClubFinish("cb", "e", it).said() }
     }
 
     @Test fun `files are named like the website's`() = replay<JsonArray, String>("share-files") { (kind, name) ->
@@ -84,6 +91,8 @@ class SharePicturesTest {
             "portrait" -> Moment.Portrait
             "library_card" -> Moment.LibraryCard("sam")
             "checkout_card" -> Moment.CheckoutCard("sam")
+            "club_pick" -> Moment.ClubPick("cb", "e", said, "Emma")
+            "club_finish" -> Moment.ClubFinish("cb", "e", said)
             else -> Moment.Reading(ReadingPicture.entries.first { it.key == kind.jsonPrimitive.content })
         }.fileName
     }

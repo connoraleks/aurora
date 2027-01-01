@@ -224,7 +224,8 @@ class PagePanelsTest : OnPeople() {
         page.onNode(hasText("The best of them.")).assertExists()
         to("See all 14").performClick()
         until { has(heading("Ana's bookcase")) && has(hasContentDescription("Shelf", substring = true)) && top(heading("Ana's bookcase")) < 140.dp }
-        assertEquals("f", model.view.value?.shelf?.id)
+        // Which books that are is worked out beside the page, so the page can be there first.
+        until { model.view.value?.shelf?.id == "f" }
     }
 
     @Test fun `without their bookcase it's only to look at`() {

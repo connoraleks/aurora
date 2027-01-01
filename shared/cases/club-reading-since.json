@@ -1,0 +1,17 @@
+{"from": "src/domain/club-hub.ts", "cases": [
+  {"in":{"at":"2027-01-05T12:00:00Z","zone":"UTC"},"out":"Started today"},
+  {"in":{"at":"2027-01-04T12:00:00Z","zone":"UTC"},"out":"Started today"},
+  {"in":{"at":"2027-01-03T12:00:00Z","zone":"UTC"},"out":"Reading since January 3 · 1 day"},
+  {"in":{"at":"2026-12-22T12:00:00Z","zone":"UTC"},"out":"Reading since December 22 · 13 days"},
+  {"in":{"at":"2026-12-21T12:00:00Z","zone":"UTC"},"out":"Reading since December 21 · 2 weeks"},
+  {"in":{"at":"2026-11-05T12:00:00Z","zone":"UTC"},"out":"Reading since November 5 · 8 weeks"},
+  {"in":{"at":"2026-11-04T12:00:00Z","zone":"UTC"},"out":"Reading since November 4 · 2 months"},
+  {"in":{"at":"2026-03-20T12:00:00Z","zone":"UTC"},"out":"Reading since March 20 · 9 months"},
+  {"in":{"at":"2026-01-05T12:00:00Z","zone":"UTC"},"out":"Reading since January 5, 2026 · 11 months"},
+  {"in":{"at":"2026-01-04T12:00:00Z","zone":"UTC"},"out":"Reading since January 4, 2026 · 1 year"},
+  {"in":{"at":"2024-10-26T12:00:00Z","zone":"UTC"},"out":"Reading since October 26, 2024 · 2 years"},
+  {"in":{"at":"2027-01-03T02:30:00.25+00:00","zone":"America/New_York"},"out":"Reading since January 2 · 2 days"},
+  {"in":{"at":"2027-01-03T02:30:00.25+00:00","zone":"Asia/Kolkata"},"out":"Reading since January 3 · 1 day"},
+  {"in":{"at":"2027-01-03T02:30:00.25+00:00","zone":"UTC"},"out":"Reading since January 3 · 1 day"},
+  {"in":{"at":null,"zone":"UTC"},"out":null}
+]}

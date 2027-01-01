@@ -152,21 +152,7 @@ class ClubCare(private val backend: ClubCareBackend, private val clubs: ClubStor
         }
     }
 
-    /** [done] is whether the club is that way already. [becomes] is what it is once it's saved, whether or not it can be asked. */
-    private suspend fun change(failed: String, refused: String, done: (Club) -> Boolean, becomes: (Club) -> Club, save: suspend () -> Unit): Outcome {
-        try {
-            save()
-            page.changed(becomes)
-        } catch (e: BackendError) {
-            page.load()
-            val now = page.page.value
-            // You aren't in it anymore, which is said already.
-            if (now.gone) return Outcome.Busy
-            if (now.old != null || now.club?.let(done) != true) return Outcome.Failed((if (e.code == ClubCareBackend.NOT_YOURS) refused else failed).unlessOffline(e))
-        }
-        clubs.load(force = true)
-        return Outcome.Saved
-    }
+    private suspend fun change(failed: String, refused: String, done: (Club) -> Boolean, becomes: (Club) -> Club, save: suspend () -> Unit): Outcome = page.saved(clubs, failed, { refused }, done, becomes, save)
 
     // Out of it
 

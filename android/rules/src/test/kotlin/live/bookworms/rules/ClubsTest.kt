@@ -144,6 +144,55 @@ class ClubsTest {
         assertEquals("Mon, Jan\u00A04, 7:30\u00A0PM\u00A0EST", MeetingTimes.text("2027-01-05T00:30:00Z", "America/New_York", withZone = true))
     }
 
+    @Serializable
+    private data class Starting(val next: String, val current: String?)
+
+    @Serializable
+    private data class StartWords(val question: String, val detail: String?, val tells: String, val notYet: String, val days: Int)
+
+    @Test fun `asks before a book starts like the website`() = replay<Starting, StartWords>("club-start-book") {
+        ClubBooks.startQuestion(it.next, it.current).run { StartWords(question, detail, ClubBooks.START_TELLS, ClubBooks.NOT_YET, ClubBooks.FINISH_DAYS) }
+    }
+
+    @Serializable
+    private data class Since(val at: String?, val zone: String)
+
+    @Test fun `says since when a club reads its book like the website`() = replay<Since, String?>("club-reading-since") { ClubBooks.readingSince(it.at, "2027-01-04", ZoneId.of(it.zone)) }
+
+    @Serializable
+    private data class FinishDay(val whole: String, val short: String?)
+
+    @Test fun `says how far off the day is like the website`() = replay<String?, FinishDay>("club-finish-by") { FinishDay(ClubBooks.finishBy(it, "2027-01-04"), ClubBooks.finishByShort(it, "2027-01-04")) }
+
+    @Serializable
+    private data class Lined(val next: String?, val finished: Int)
+
+    @Test fun `says what a club's books are like the website`() = replay<Lined, String>("club-books-status") { ClubBooks.status(it.next, it.finished) }
+
+    @Serializable
+    private data class On(val clubId: String, val bookId: String?, val clubBookId: String?, val readers: Int, val meeting: Meets?) {
+        @Serializable
+        data class Meets(val id: String, val title: String, val startsAt: String, val timeZone: String)
+    }
+
+    @Test fun `picks the club for the book you're in like the website`() = replay<List<On>, String?>("club-reading") { all ->
+        ClubBooks.reading("salt", all.map { ClubOn(it.clubId, it.bookId, it.clubBookId, it.meeting?.startsAt, it.readers) })?.clubId
+    }
+
+    @Serializable
+    private data class CardLine(val clubName: String, val meetingAt: String?, val finishBy: String?, val today: String, val zone: String)
+
+    @Test fun `says what your club is up to on its book's card like the website`() = replay<CardLine, String>("club-card-line") { ClubBooks.cardLine(it.clubName, it.meetingAt, it.finishBy, it.today, ZoneId.of(it.zone)) }
+
+    @Test fun `a day is picked from the book's own, or four weeks from now`() {
+        assertEquals(listOf("2027-02-01", "2027-01-04", "2027-02-01", "2027-03-09"), listOf(null, "2027-01-04", "2027-01-03", "2027-03-09").map { ClubBooks.firstDay(it, "2027-01-04") })
+    }
+
+    @Test fun `a moment that can't be read says nothing`() {
+        assertNull(ClubBooks.readingSince("infinity", "2027-01-04", ZoneId.of("UTC")))
+        assertEquals("With Tidewater", ClubBooks.cardLine("Tidewater", "infinity", null, "2027-01-04", ZoneId.of("UTC")))
+    }
+
     @Test fun `only who runs it is an admin`() {
         assertEquals(listOf(true, true, false), ClubRole.entries.map { it.isAdmin })
         assertNull(ClubRole.Member.label)

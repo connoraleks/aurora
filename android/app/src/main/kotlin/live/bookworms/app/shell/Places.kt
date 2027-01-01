@@ -226,6 +226,11 @@ data class ClubPeopleKey(val clubId: String) : OpenedPage
 @SerialName("club settings")
 data class ClubSettingsKey(val clubId: String) : OpenedPage
 
+/** What it reads now and next, and all it has read. */
+@Serializable
+@SerialName("club books")
+data class ClubBooksKey(val clubId: String) : OpenedPage
+
 /** What its members reported, for who runs it. */
 @Serializable
 @SerialName("club reports")
@@ -267,6 +272,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is ClubKey -> Screen.Club
         is ClubPeopleKey -> Screen.ClubMembers
         is ClubSettingsKey -> Screen.ClubSettings
+        is ClubBooksKey -> Screen.ClubBooks
         is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey, is ClubReportsKey -> null
     }
     else -> null
@@ -479,6 +485,7 @@ class Places {
                 is ClubPeopleKey -> it.clubId == clubId
                 is ClubSettingsKey -> it.clubId == clubId
                 is ClubReportsKey -> it.clubId == clubId
+                is ClubBooksKey -> it.clubId == clubId
                 else -> false
             }
         }

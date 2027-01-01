@@ -90,6 +90,13 @@ internal class SupabaseDoor(url: String, key: String, folder: File, keys: Keys, 
         return BackendError(200, "unreadable", words)
     }
 
+    /** The rows a change answers with say what was changed. None is the database's no: you may not, or it isn't there. */
+    fun found(answer: String) {
+        if (rows(answer).isEmpty()) throw notYours()
+    }
+
+    fun notYours() = BackendError(403, ClubCareBackend.NOT_YOURS, "It isn't yours to change, or it isn't there")
+
     /** One of the database's functions. They check for themselves that what you change is yours. */
     suspend fun call(name: String, params: JsonObject = JsonObject(emptyMap())): String = client.postgrest.rpc(name, params).data
 
