@@ -172,7 +172,7 @@ jobs:
           FIRST: live.bookworms.phone.BookPathTest,live.bookworms.phone.DiscussionPathTest
           SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest,live.bookworms.phone.TrophiesPathTest
           THIRD: live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest
-          FOURTH: live.bookworms.phone.ClubsPathTest
+          FOURTH: live.bookworms.phone.ClubsPathTest,live.bookworms.phone.LeaguePathTest
           FIFTH: live.bookworms.phone.ClubGoalPathTest,live.bookworms.phone.ClubRoomPathTest
           SIXTH: live.bookworms.phone.ClubLibraryPathTest,live.bookworms.phone.MeetingsPathTest
           SEVENTH: live.bookworms.phone.FindPathTest,live.bookworms.phone.VotePathTest

@@ -17,8 +17,10 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubBook
@@ -31,8 +33,7 @@ import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubStage
-import kotlinx.coroutines.launch
-import androidx.lifecycle.lifecycleScope
+import live.bookworms.rules.Quest
 import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,6 +73,16 @@ class ClubBooksPageTest : OnClubs() {
     private fun options(title: String, choice: String) {
         called("Options for $title").press()
         pick(choice)
+    }
+
+    @Test fun `its quests are at the end of what it reads, also when it reads nothing`() {
+        service.quests = mapOf("tide" to listOf(Quest("q-dec", pages = true, month = "2026-12-01", bookTitle = null, target = 1_200, earned = false, progress = 640)))
+        show()
+        appears("640 of 1,200 pages")
+        tide { it.copy(books = emptyList()) }
+        later { model.load() }
+        appears("No book picked yet")
+        appears("640 of 1,200 pages")
     }
 
     @Test fun `what it reads, since when and until when, and everyone in it`() {

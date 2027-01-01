@@ -177,7 +177,7 @@ class SupabaseGoalsTest {
         val backend = signedIn()
         service.answer("POST /rest/v1/user_settings", "")
         backend.saveHomeOrder(HomeOrder(hidden = setOf(HomeCard.Next)))
-        backend.saveHomeOrder(HomeOrder().placing(listOf(HomeCard.Week, HomeCard.Current)))
+        backend.saveHomeOrder(HomeOrder.of(listOf("week", "league", "friends", "current", "also"), emptyList()))
         val (usual, own) = sent("POST /rest/v1/user_settings")
         assertEquals(json("""{"user_id":"$ME","home_order":[],"home_hidden":["next"]}"""), usual)
         assertEquals(json("""{"user_id":"$ME","home_order":["week","league","friends","current","also","clubs","next"],"home_hidden":[]}"""), own)

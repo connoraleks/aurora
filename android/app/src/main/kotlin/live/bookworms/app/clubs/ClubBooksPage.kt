@@ -175,33 +175,38 @@ private fun Overs(over: Over?, club: Club, book: ClubBook, today: String, reads:
 private fun ReadingNow(club: Club, at: AtClub, me: String, today: String, zone: ZoneId, moves: ClubBookMoves) {
     val current = club.current
     TitledCard(if (current == null) "Pick a book" else "Reading now", end = if (!club.role.isAdmin) null else ({ if (current == null) CardAction("Choose a book", Modifier.reaching()) { moves.doors.choose(club.id, true) } else ChooseAnother(club, current, moves) })) {
-        if (current == null) return@TitledCard NoBookPicked(club)
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            val words = @Composable { room: Modifier ->
-                Column(room, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ClubTitle(current.book, moves.doors.book, size = 22)
-                        ClubBooks.readingSince(current.startedAt, today, zone)?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.footnote) }
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SmallPill("Discussion", { moves.doors.talk(club.id, current.id) }, fresh = at.known.fresh[current.id] ?: 0, strong = true)
-                        NextMove(current.book, at.mine, at.books != null, moves.own)
-                        if (club.role.isAdmin) SmallPill("Mark finished", { moves.ask(Over.Finish, current) }, enabled = !moves.busy)
-                    }
-                }
-            }
-            if (Theme.largeText) {
-                ClubCover(current.book, at.mine, 84.dp, moves.doors.book)
-                words(Modifier)
-            } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ClubCover(current.book, at.mine, 84.dp, moves.doors.book)
-                words(Modifier.weight(1f))
-            }
-            if (club.role.isAdmin || current.finishBy != null) FinishBy(current, today, club.role.isAdmin) { moves.ask(Over.Day, current) }
-            SmallPill("Share as picture", { moves.share(club.pick(current)) }, icon = R.drawable.share)
-            at.places?.let { WhereEveryoneIs(club, it, me, moves.doors.person) }
+            if (current == null) NoBookPicked(club) else NowReading(club, current, at, me, today, zone, moves)
+            at.known.quests?.let { QuestBars(it) }
         }
     }
+}
+
+@Composable
+private fun NowReading(club: Club, current: ClubBook, at: AtClub, me: String, today: String, zone: ZoneId, moves: ClubBookMoves) {
+    val words = @Composable { room: Modifier ->
+        Column(room, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ClubTitle(current.book, moves.doors.book, size = 22)
+                ClubBooks.readingSince(current.startedAt, today, zone)?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.footnote) }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallPill("Discussion", { moves.doors.talk(club.id, current.id) }, fresh = at.known.fresh[current.id] ?: 0, strong = true)
+                NextMove(current.book, at.mine, at.books != null, moves.own)
+                if (club.role.isAdmin) SmallPill("Mark finished", { moves.ask(Over.Finish, current) }, enabled = !moves.busy)
+            }
+        }
+    }
+    if (Theme.largeText) {
+        ClubCover(current.book, at.mine, 84.dp, moves.doors.book)
+        words(Modifier)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        ClubCover(current.book, at.mine, 84.dp, moves.doors.book)
+        words(Modifier.weight(1f))
+    }
+    if (club.role.isAdmin || current.finishBy != null) FinishBy(current, today, club.role.isAdmin) { moves.ask(Over.Day, current) }
+    SmallPill("Share as picture", { moves.share(club.pick(current)) }, icon = R.drawable.share)
+    at.places?.let { WhereEveryoneIs(club, it, me, moves.doors.person) }
 }
 
 /** In the middle of a book both ways are spelled out. */

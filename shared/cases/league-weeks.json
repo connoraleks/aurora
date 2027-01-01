@@ -1,0 +1,8 @@
+{"from": "src/domain/competition.ts", "cases": [
+  {"in":"2026-12-07","out":"Dec 7 – 13"},
+  {"in":"2026-11-30","out":"Nov 30 – Dec 6"},
+  {"in":"2026-12-28","out":"Dec 28 – Jan 3"},
+  {"in":"2027-01-04","out":"Jan 4 – 10"},
+  {"in":"2028-02-28","out":"Feb 28 – Mar 5"},
+  {"in":"2027-02-22","out":"Feb 22 – 28"}
+]}

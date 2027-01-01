@@ -12,7 +12,6 @@ import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
-import live.bookworms.rules.HomeCard
 import live.bookworms.rules.HomeOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,7 +28,7 @@ class HomeCardsTest {
     private val copies by lazy { copiesIn(File(folder.root, "copies")) }
     private val notes = Notes()
     private fun opened(who: String = ME) = main.kept(HomeCards(service, copies, who, notes))
-    private val mine = HomeOrder().placing(listOf(HomeCard.Next, HomeCard.Current, HomeCard.Week, HomeCard.Also)).showing(HomeCard.Week, false)
+    private val mine = HomeOrder.of(listOf("next", "league", "friends", "current", "week", "clubs", "also"), listOf("week"))
     private val sent get() = service.asked.filter { it.startsWith("save") }
     private val failed = Outcome.Failed("Couldn't save your Home. Check your connection and try again.")
 
@@ -79,22 +78,6 @@ class HomeCardsTest {
         assertEquals(HomeOrder(), home.order.value)
         service.before = {}
         assertEquals(Outcome.Saved, home.save(mine))
-    }
-
-    @Test fun `what this phone doesn't show stays as it is on your account by now`() = runBlocking {
-        val home = opened().apply { load() }
-        // Meanwhile, on the iPhone.
-        service.home = HomeOrder.of(listOf("league", "current", "week", "friends", "also", "next", "clubs"), listOf("league", "also"))
-        assertEquals(Outcome.Saved, home.save(mine))
-        assertEquals(HomeOrder.of(listOf("league", "next", "friends", "current", "week", "clubs", "also"), listOf("league", "week")), service.home)
-        assertEquals(service.home, home.order.value)
-    }
-
-    @Test fun `the usual Home is that for every card`() = runBlocking {
-        service.home = HomeOrder.of(listOf("clubs", "current"), listOf("league"))
-        val home = opened().apply { load() }
-        assertEquals(Outcome.Saved, home.save(HomeOrder(), all = true))
-        assertEquals(HomeOrder(), service.home)
     }
 
     @Test fun `saved after all when only the answer was lost`() = runBlocking {

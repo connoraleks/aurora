@@ -25,7 +25,10 @@ internal class SupabaseClubGoals(private val door: SupabaseDoor) : ClubGoalsBack
     private data class Leader(@SerialName("user_id") val userId: String, val amount: Int)
 
     @Serializable
-    private data class QuestRow(val id: String, val kind: String, val month: String? = null, @SerialName("book_title") val title: String? = null, val target: Int, @SerialName("completed_at") val done: String? = null)
+    private data class QuestRow(
+        val id: String, val kind: String, val month: String? = null, @SerialName("book_title") val title: String? = null, val target: Int, val progress: Int = 0, val participants: Int = 0,
+        @SerialName("completed_at") val done: String? = null, @SerialName("my_pages") val mine: Int? = null,
+    )
 
     override suspend fun clubGoal(clubId: String, year: Int?): GoalRow? = door.signedIn {
         door.readable<Goal>(door.rows(door.call("club_goal", "p_club" to JsonPrimitive(clubId), "p_year" to JsonPrimitive(year)))).firstOrNull()?.run {
@@ -40,7 +43,7 @@ internal class SupabaseClubGoals(private val door: SupabaseDoor) : ClubGoalsBack
     }
 
     override suspend fun clubQuests(clubId: String): List<Quest> = door.signedIn {
-        door.readable<QuestRow>(door.rows(door.call("club_quests", "p_club" to JsonPrimitive(clubId)))).filter { it.kind == PAGES || it.kind == HALFWAY }.map { Quest(it.id, it.kind == PAGES, it.month, it.title, it.target, it.done != null) }
+        door.readable<QuestRow>(door.rows(door.call("club_quests", "p_club" to JsonPrimitive(clubId)))).filter { it.kind == PAGES || it.kind == HALFWAY }.map { Quest(it.id, it.kind == PAGES, it.month, it.title, it.target, it.done != null, it.progress, it.participants, it.mine) }
     }
 
     private companion object {

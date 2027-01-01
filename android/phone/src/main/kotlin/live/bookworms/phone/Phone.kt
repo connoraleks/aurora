@@ -361,6 +361,24 @@ class Phone {
         }
     }
 
+    /**
+     * The phone's own Back, to where it [to] says. A slow phone's keyboard can take one for itself seconds after
+     * it's gone from the screen: then the page is as it was, and Back is pressed once more.
+     */
+    fun back(to: String) {
+        device.pressBack()
+        val end = SystemClock.uptimeMillis() + 8_000
+        while (!afresh().hasObject(By.text(to))) {
+            if (SystemClock.uptimeMillis() > end) {
+                Log.i("phone", "Presses Back again")
+                device.pressBack()
+                break
+            }
+            SystemClock.sleep(300)
+        }
+        sees(to)
+    }
+
     /** All of what can be pressed stands above the keyboard, which is up. */
     fun seesAboveKeyboard(words: String) = until("\"$words\" isn't above the keyboard") {
         val keys = keyboard()
@@ -390,8 +408,15 @@ class Phone {
         val end = SystemClock.uptimeMillis() + within
         while (!done()) {
             if (SystemClock.uptimeMillis() > end) throw AssertionError(problem)
+            notOurs()
             SystemClock.sleep(150)
         }
+    }
+
+    /** On a slow machine the phone's own System UI can hang while it starts, and what says so then lies over the app in every test. Ours hanging stays a failure. */
+    private fun notOurs() = trying {
+        val said = device.findObject(By.pkg("android").textEndsWith(" isn't responding"))?.text
+        if (said != null && !said.startsWith("Book Worms")) device.findObject(By.res("android", "aerr_wait"))?.click()
     }
 
     /** The page's own color, beside everything that stands on it. */

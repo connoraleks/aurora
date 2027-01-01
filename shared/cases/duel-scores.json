@@ -1,0 +1,22 @@
+{"from": "src/domain/competition.ts", "cases": [
+  {"in":{"metric":"pages","score":null},"out":"Private"},
+  {"in":{"metric":"pages","score":0},"out":"0 pages"},
+  {"in":{"metric":"pages","score":1},"out":"1 page"},
+  {"in":{"metric":"pages","score":4},"out":"4 pages"},
+  {"in":{"metric":"pages","score":100},"out":"100 pages"},
+  {"in":{"metric":"pages","score":1234},"out":"1,234 pages"},
+  {"in":{"metric":"days","score":null},"out":"Private"},
+  {"in":{"metric":"days","score":0},"out":"0 days"},
+  {"in":{"metric":"days","score":1},"out":"1 day"},
+  {"in":{"metric":"days","score":4},"out":"4 days"},
+  {"in":{"metric":"days","score":100},"out":"100 days"},
+  {"in":{"metric":"days","score":1234},"out":"1,234 days"},
+  {"in":{"metric":"finish","score":null},"out":"Private"},
+  {"in":{"metric":"finish","score":0},"out":"0%"},
+  {"in":{"metric":"finish","score":1},"out":"1%"},
+  {"in":{"metric":"finish","score":4},"out":"4%"},
+  {"in":{"metric":"finish","score":62.9},"out":"62%"},
+  {"in":{"metric":"finish","score":99.99},"out":"99%"},
+  {"in":{"metric":"finish","score":100},"out":"Finished"},
+  {"in":{"metric":"finish","score":1234},"out":"Finished"}
+]}

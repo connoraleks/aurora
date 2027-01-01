@@ -67,7 +67,7 @@ class PersonPageTest : OnPeople() {
         book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = { opened += "numbers $it" }, finished = { reader, scope -> opened += "finished ${reader?.id} $scope" },
         author = { opened += "author $it" }, trophies = { opened += "trophies ${it?.id}" }, person = { opened += "person $it" }, club = { opened += "club $it" },
     )
-    private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, photos, quotes, studio, ways, true, { null }, { left++ }) { opened += "back" } }
+    private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, photos, quotes, studio, ways, true, { null }, { left++ }, duel = { opened += "duel ${it.id}" }) { opened += "back" } }
     private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer()) }
     private fun keeps(id: String, copy: PageCopy) = runBlocking { copies.write(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer(), copy) }
     private fun more(name: String) {
@@ -345,10 +345,20 @@ class PersonPageTest : OnPeople() {
         goes("Show our first names")
     }
 
-    @Test fun `a friend who keeps their library has no reading match, and neither has anybody else`() {
+    @Test fun `a friend who keeps their library has no reading match, but can be challenged`() {
         show("ana")
         appears("isn't shared with you.")
         assertFalse(has(hasText("Reading match")))
+        called("Challenge to a duel").assert(hasText("Duel")).performClick()
+        assertEquals(listOf("duel ana"), opened)
+    }
+
+    @Test fun `who sees their library too has both, one under the other when they don't fit`() {
+        service.anaShows()
+        show("ana")
+        appears("Ana's bookcase")
+        called("Challenge to a duel").assertExists()
+        button("Reading match").assertExists()
     }
 
     @Test fun `somebody who isn't a friend has no reading match, also when you see their library`() {
@@ -357,7 +367,7 @@ class PersonPageTest : OnPeople() {
         show("ana")
         appears("Add friend")
         appears("Ana's bookcase")
-        assertFalse(has(hasText("Reading match")))
+        assertFalse(has(hasText("Reading match")) || has(hasText("Duel")))
     }
 
     // What they read

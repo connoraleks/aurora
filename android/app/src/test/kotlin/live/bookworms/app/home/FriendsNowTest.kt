@@ -65,7 +65,7 @@ class FriendsNowTest : OnPeople() {
         shows {
             CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                 HomeScreen(
-                    shelf, Me("Sam Reed", "sam"), home, actions, service::chapters, start, {}, {}, {}, {}, HomeFriends(activity, doors, { opened += "cheers" }) { time }, clubs, CardClubs(service, ME), AlmostThere(service, copies, ME), {}, 0, { LocalDateTime.of(2026, 12, 31, 12, 0) }, next = {},
+                    shelf, Me("Sam Reed", "sam"), home, actions, service::chapters, start, {}, {}, {}, {}, HomeFriends(activity, doors, { opened += "cheers" }, league, {}) { time }, clubs, CardClubs(service, ME), AlmostThere(service, copies, ME), {}, 0, { LocalDateTime.of(2026, 12, 31, 12, 0) }, next = {},
                 ) { opened += it }
             }
         }

@@ -104,10 +104,10 @@ private enum class Asking { Unfriend, Block, Report, Match, Portrait, OthersSee,
  * the order they chose, their bookcase among it; and in the menu what's seldom done. A book there that's also
  * your [own] can be held for the menu of your copy. The page is in their colors, and what opens over it in yours.
  * [mine] is there on the You tab, where it's your own page: others see it so too, but nothing on it is
- * for a friend, and there's no way back from it. [covers]: swear words are covered. Once they're blocked there's no page, and [leave] closes all that's open of theirs. It opens at the panel [land], once what's above it is there, and has [landed] then or when they don't show it.
+ * for a friend, and there's no way back from it. [covers]: swear words are covered. Once they're blocked there's no page, and [leave] closes all that's open of theirs. It opens at the panel [land], once what's above it is there, and has [landed] then or when they don't show it. A friend can be challenged to a [duel].
  */
 @Composable
-fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quotes: QuotesOnPage, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (bookId: String) -> ShelfRow?, leave: (Person) -> Unit, mine: OwnPage? = null, land: Panel? = null, landed: () -> Unit = {}, back: (() -> Unit)?) {
+fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quotes: QuotesOnPage, studio: PictureStudio, doors: PersonDoors, covers: Boolean, own: (bookId: String) -> ShelfRow?, leave: (Person) -> Unit, mine: OwnPage? = null, land: Panel? = null, landed: () -> Unit = {}, duel: (Person) -> Unit = {}, back: (() -> Unit)?) {
     val known by model.page.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
     val settled by model.settled.collectAsStateWithLifecycle()
@@ -193,7 +193,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                     known.old?.let { part("old") { OutOfDate(it, what = "page", whose = if (mine != null) "your" else "their") } }
                     val reader = NumbersReader(who.person.id, Words.firstName(who.person.displayName)).takeIf { mine == null }
                     part("who") {
-                        val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match })
+                        val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match }, duel = { duel(who.person) })
                         PageHeader(who, books?.banner.orEmpty(), reading.numbers(mine != null, known.trophies.orEmpty().count { it.earned }), covers, model.clock(), {
                             when (it) {
                                 BigNumber.Opens.Books -> doors.finished(reader, "all")
@@ -259,7 +259,7 @@ private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {
     ))
 }
 
-private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit)
+private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit, val duel: () -> Unit)
 
 /** On your own page. One under the other when text is large. */
 @Composable
@@ -272,7 +272,7 @@ private fun YourSteps(customize: () -> Unit, card: () -> Unit) {
     if (Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Both(Modifier.fillMaxWidth()) } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Both(Modifier.weight(1f)) }
 }
 
-/** Nothing for a friend who keeps their library to themselves, and for somebody who takes no requests. */
+/** Nothing for somebody who takes no requests. A friend who keeps their library to themselves can still be challenged. */
 @Composable
 private fun NextSteps(who: Someone, stands: Standing?, busy: Boolean, steps: Steps) {
     val across = Modifier.fillMaxWidth()
@@ -284,7 +284,10 @@ private fun NextSteps(who: Someone, stands: Standing?, busy: Boolean, steps: Ste
         // One that's still on its way can't be taken back yet.
         is Standing.Asked -> PillButton("Cancel request", steps.end, across, PillKind.Secondary, enabled = !busy && stands.id != null)
         Standing.None -> if (who.takesRequests) PillButton("Add friend", steps.add, across, enabled = !busy)
-        is Standing.Friend -> if (who.seesShelf) PillButton("Reading match", steps.match, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.star_half, PillKind.Secondary) })
+        is Standing.Friend -> Beside(across, equal = true) {
+            PillButton("Duel", steps.duel, across.semantics { contentDescription = "Challenge to a duel" }, PillKind.Secondary, icon = { ButtonIcon(R.drawable.sports_score, PillKind.Secondary) })
+            if (who.seesShelf) PillButton("Reading match", steps.match, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.star_half, PillKind.Secondary) })
+        }
         Standing.Blocked, Standing.Unknown, null -> {}
     }
 }

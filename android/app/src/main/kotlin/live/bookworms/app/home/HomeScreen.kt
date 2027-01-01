@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDateTime
 import kotlinx.coroutines.coroutineScope
@@ -141,6 +142,8 @@ fun HomeScreen(
     Shown { clubs.store.load() }
     val news by friends.activity.home.collectAsStateWithLifecycle()
     val at = moment(friends.now)
+    val today = remember(at) { now().toLocalDate() }
+    val ended = if (HomeCard.League in order.hidden) null else endedLeague(friends.league, today)
     val others = remember(news, at) { news.copy(reading = news.reading.filter { it.isStill(at) }) }
 
     // The cheers are off the page while they're cleared, so it's asked from here.
@@ -160,6 +163,7 @@ fun HomeScreen(
         coroutineScope {
             launch { clubs.store.load(force = true) }
             launch { on?.let { race.load(it) } }
+            launch { if (today.dayOfWeek == DayOfWeek.MONDAY) friends.league.loadLast(force = true) }
             friends.activity.loadHome()
         }
     }
@@ -192,7 +196,7 @@ fun HomeScreen(
                         val empty = state == ShelfState.Empty
                         val day = start.today(hasBook = !empty, me)
                         Books(
-                            books.orEmpty(), numbers, near, others, at, friends, clear, yours.takeIf { !it.lists?.clubs.isNullOrEmpty() }?.let { { modifier -> YourClubs(it, alone = (state as? ShelfState.Books)?.old == null, modifier) } }, order, twoColumns(width, Theme.largeText), width >= STACKED, sides, { logging = it.id }, stats, goals, trophy,
+                            books.orEmpty(), numbers, near, others, at, friends, clear, ended?.let { { modifier -> LastWeekCard(it, friends.activity.userId, friends.board, modifier) } }, yours.takeIf { !it.lists?.clubs.isNullOrEmpty() }?.let { { modifier -> YourClubs(it, alone = (state as? ShelfState.Books)?.old == null, modifier) } }, order, twoColumns(width, Theme.largeText), width >= STACKED, sides, { logging = it.id }, stats, goals, trophy,
                             first = when (day) {
                                 is FirstDay.Invite -> ({ BringSomebody(invite, clubs.doors.start.takeIf { day.start }, yours.lists?.clubs?.let(::smallestYouRun)?.let { club -> { clubs.doors.invite(club.id) } }, closeInvitation, it) })
                                 is FirstDay.Steps -> ({ GettingStartedCard(day, find, import, clubs.doors.all, { friends.doors.people(true) }, start::hide, it) })
@@ -265,14 +269,14 @@ private fun Today(stats: ReadingStats, now: () -> LocalDateTime) {
  * What's on Home of your [books] and of the [news] of others, in your [order]. What a new reader
  * is told [first] stands under the book you're in, or over everything without one. With none on the
  * go the book's place has what's said [between] books, unless that [asks] for a book already, and some that
- * are [suggested]. With [twoColumns] the usual Home has your week beside the book you're in, or the
+ * are [suggested]. On a Monday how the [league] ended goes with who reads now. With [twoColumns] the usual Home has your week beside the book you're in, or the
  * first list while there's none to show, your [clubs] beside what else you're reading, or on a [wide] page under your week, and what's next runs the width of the page. Any other order
  * stands two to a row. The cheers you got and who reads now go under the book while it's first, and
  * else the cheers go on top.
  */
 @Composable
 private fun Books(
-    books: List<ShelfRow>, stats: ReadingStats?, almost: Trophy?, news: HomeNews, now: Instant, friends: HomeFriends, clear: () -> Unit, clubs: (@Composable (Modifier) -> Unit)?, order: HomeOrder, twoColumns: Boolean, wide: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit, openGoals: () -> Unit, openTrophy: (key: String) -> Unit,
+    books: List<ShelfRow>, stats: ReadingStats?, almost: Trophy?, news: HomeNews, now: Instant, friends: HomeFriends, clear: () -> Unit, league: (@Composable (Modifier) -> Unit)?, clubs: (@Composable (Modifier) -> Unit)?, order: HomeOrder, twoColumns: Boolean, wide: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit, openGoals: () -> Unit, openTrophy: (key: String) -> Unit,
     first: (@Composable (Modifier) -> Unit)?, asks: Boolean, between: @Composable (Modifier) -> Unit, club: (@Composable () -> Unit)?, suggested: @Composable (Modifier) -> Unit, open: (ShelfRow) -> Unit,
 ) {
     val reading = remember(books) { books.reading() }
@@ -293,9 +297,10 @@ private fun Books(
     }
     val readers = @Composable { room: PaddingValues -> ReadingNowRow(news.reading, news.friends, now, friends.doors, room) }
 
-    if (!twoColumns || order.here != Here || order.hidden.any { it in Here && it != HomeCard.Friends }) {
-        val cards = order.here.filter {
+    if (!twoColumns || !order.usual || order.hidden.any { it !in HomeOrder.STRIPS }) {
+        val cards = order.order.filter {
             it !in order.hidden && when (it) {
+                HomeCard.League -> league != null
                 HomeCard.Friends -> news.reading.isNotEmpty()
                 HomeCard.Week -> numbers != null || almost != null
                 HomeCard.Also -> also.isNotEmpty()
@@ -310,6 +315,7 @@ private fun Books(
                 HomeCard.Also -> others(modifier)
                 HomeCard.Clubs -> clubs?.invoke(modifier)
                 HomeCard.Next -> UpNext(next, sides, open)
+                HomeCard.League -> league?.invoke(modifier)
                 HomeCard.Friends -> readers(sides)
                 else -> if (book != null) lead(modifier) else {
                     if (!asks) between(modifier)
@@ -339,7 +345,7 @@ private fun Books(
             val lot = @Composable { modifier: Modifier, room: PaddingValues ->
                 card(HomeCard.Current, modifier)
                 cheers?.invoke(modifier)
-                if (led.strips.isNotEmpty()) readers(room)
+                for (it in led.strips) if (it == HomeCard.Friends) readers(room) else card(it, modifier)
                 follows?.invoke(modifier)
             }
             // An empty library may have nothing to suggest, which would leave half a row empty.
@@ -374,6 +380,7 @@ private fun Books(
     val anyoneReads = news.reading.isNotEmpty() && HomeCard.Friends !in order.hidden
     val under = @Composable {
         cheers?.invoke(narrow)
+        league?.invoke(inner)
         if (anyoneReads) readers(sides)
         if (book != null) first?.invoke(narrow)
     }
@@ -384,10 +391,11 @@ private fun Books(
             week(true, Modifier.weight(1f).fillMaxHeight())
         }
         // With nothing for the column under the book the clubs would stand beside a hole.
-        val columns = wide && clubs != null && (cheers != null || anyoneReads || book == null || first != null || also.isNotEmpty())
+        val columns = wide && clubs != null && (cheers != null || league != null || anyoneReads || book == null || first != null || also.isNotEmpty())
         if (columns) {
             Columns(inner, {
                 cheers?.invoke(Modifier)
+                league?.invoke(Modifier)
                 if (anyoneReads) readers(PaddingValues())
                 if (book != null) first?.invoke(Modifier)
                 if (reading.isEmpty()) suggested(Modifier)

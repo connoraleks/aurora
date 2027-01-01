@@ -42,12 +42,16 @@ import live.bookworms.rules.Coming
 import live.bookworms.rules.Comment
 import live.bookworms.rules.Discussion
 import live.bookworms.rules.Dismissal
+import live.bookworms.rules.Duel
+import live.bookworms.rules.DuelMetric
+import live.bookworms.rules.DuelStatus
 import live.bookworms.rules.Favorites
 import live.bookworms.rules.FinishGoal
 import live.bookworms.rules.FinishTime
 import live.bookworms.rules.FixState
 import live.bookworms.rules.FixWeek
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GetACopy
 import live.bookworms.rules.Given
 import live.bookworms.rules.GivenCheer
@@ -2121,6 +2125,42 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun clubQuests(clubId: String): List<Quest> {
         ask("clubQuests $clubId")
         return if (clubs.any { it.id == clubId }) quests[clubId].orEmpty() else emptyList()
+    }
+
+    /** Whether you're in the league, each week of it by how many weeks ago it was, and your duels: who it's against among [people]. */
+    var leagueJoined = false
+    var leagues = mapOf<Int, List<LeaguePlace>>()
+    var duels = listOf<DuelWith>()
+
+    private fun noDuel(why: String) = BackendError(400, LeagueBackend.NOT_THAT, why)
+
+    override suspend fun league(weeksAgo: Int, zone: ZoneId): LeagueBoard {
+        ask("league $weeksAgo")
+        return LeagueBoard(leagueJoined, if (leagueJoined) leagues[weeksAgo].orEmpty().filter { it.person.id == ME || it.person.id in friendIds } else emptyList()).also { after("league $weeksAgo") }
+    }
+
+    override suspend fun setLeagueJoined(joined: Boolean) = changing("joinLeague $joined") { leagueJoined = joined }
+
+    override suspend fun duels(): List<DuelWith> {
+        ask("duels")
+        return duels.filter { it.other.id !in blockedIds }.also { after("duels") }
+    }
+
+    override suspend fun createDuel(opponent: String, metric: DuelMetric, days: Int?, bookId: String?, zone: ZoneId) = changing("createDuel $opponent $metric $days $bookId") {
+        if (opponent !in friendIds) throw noDuel("you can only challenge a friend")
+        if (duels.any { it.other.id == opponent && it.duel.status != DuelStatus.Finished }) throw noDuel("you already have a duel going with them")
+        val book = books.find { it.book.id == bookId }?.book?.let { FriendBook(it.id, it.title, it.authors.firstOrNull()) }
+        duels = listOf(DuelWith(Duel("duel-${duels.size + 1}", ME, opponent, metric, bookId, days, DuelStatus.Pending, null, null, null, null), somebody(opponent), book)) + duels
+    }
+
+    override suspend fun answerDuel(id: String, accept: Boolean, zone: ZoneId) = changing("answerDuel $id $accept") {
+        val asked = duels.find { it.duel.id == id && it.duel.opponentId == ME && it.duel.status == DuelStatus.Pending } ?: throw noDuel("that invitation is no longer open")
+        duels = duels.mapNotNull { if (it !== asked) it else if (accept) it.copy(duel = it.duel.copy(status = DuelStatus.Active, endsAt = it.duel.days?.let { days -> "${itIs.plus(Duration.ofDays(days.toLong()))}" }, challengerScore = 0.0, opponentScore = 0.0)) else null }
+    }
+
+    override suspend fun cancelDuel(id: String) = changing("cancelDuel $id") {
+        val mine = duels.find { it.duel.id == id && (it.duel.status == DuelStatus.Pending && it.duel.challengerId == ME || it.duel.status == DuelStatus.Active && it.duel.metric == DuelMetric.Finish) } ?: throw noDuel("that duel can't be called off")
+        duels = duels - mine
     }
 
     /** Every club's free books, the newest first, whose copies of them show to you, and what the free libraries have. */

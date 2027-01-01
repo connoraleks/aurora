@@ -57,8 +57,7 @@ class ClubsPathTest : PhoneTest() {
         phone.keyboardGoes()
         phone.sees("Choose for the club")
         // The phone's own Back leads to what was found, and not out of the sheet.
-        phone.device.pressBack()
-        phone.sees("In your library")
+        phone.back(to = "In your library")
         phone.tap(BOOK)
         phone.close("Choose for the club")
         phone.until("the club isn't reading it") { books(club).map { it.getString("status") } == listOf("current") }

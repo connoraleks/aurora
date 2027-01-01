@@ -266,6 +266,11 @@ data class ClubGoalKey(val clubId: String, val year: Int? = null) : OpenedPage
 @SerialName("club goals")
 data object ClubGoalsKey : OpenedPage
 
+/** The weekly league and your duels, or how last week's ended. */
+@Serializable
+@SerialName("league")
+data class LeagueKey(val lastWeek: Boolean = false) : OpenedPage
+
 /** The lists its members bring. */
 @Serializable
 @SerialName("club wishlists")
@@ -325,6 +330,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is WishlistsKey -> Screen.ClubWishlists
         is LibraryKey -> Screen.ClubLibrary
         is ClubGoalKey, ClubGoalsKey -> Screen.ClubGoal
+        is LeagueKey -> Screen.League
         is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey, is ClubReportsKey, is MeetingKey -> null
     }
     else -> null

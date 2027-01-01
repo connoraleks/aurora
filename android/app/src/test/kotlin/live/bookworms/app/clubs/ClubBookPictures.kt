@@ -65,6 +65,11 @@ class ClubBookPictures {
 
     @Test fun `all of them`() = books("club-books")
 
+    @Test fun `and the quests it's on`() {
+        service.quests = mapOf("tide" to UNDERWAY)
+        books("club-books-quests")
+    }
+
     @Test fun `starting the next`() = books("club-books-start") {
         onNode(hasContentDescription("Options for Circe")).performSemanticsAction(SemanticsActions.OnClick)
         comes("Start reading it now")

@@ -29,12 +29,6 @@ data class HomeOrder(val order: List<HomeCard> = HomeCard.entries, val hidden: S
     /** The order and the hidden ones as they're kept: nothing for the usual order. */
     val stored: Pair<List<String>, List<String>> get() = (if (usual) emptyList() else order.map { it.key }) to order.filter { it in hidden }.map { it.key }
 
-    /** The same with these [cards] in a new order, in the places they had. The others stay where they are: the iPhone and the website have more cards. */
-    fun placing(cards: List<HomeCard>): HomeOrder {
-        val next = cards.iterator()
-        return copy(order = order.map { if (it in cards) next.next() else it })
-    }
-
     fun showing(card: HomeCard, on: Boolean): HomeOrder = copy(hidden = if (on) hidden - card else hidden + card)
 
     /** Home with the book first: the [strips] right under it, the card at its [side], and the [rest]. */
@@ -57,7 +51,7 @@ data class HomeOrder(val order: List<HomeCard> = HomeCard.entries, val hidden: S
         private fun known(keys: List<String>): List<HomeCard> = keys.distinct().mapNotNull { key -> HomeCard.entries.find { it.key == key } }
 
         /** The short ones, which stand under the book or at the top. */
-        private val STRIPS = setOf(HomeCard.League, HomeCard.Friends)
+        val STRIPS = setOf(HomeCard.League, HomeCard.Friends)
 
         /** How many of the [cards] at the top are short. */
         fun strips(cards: List<HomeCard>): Int = cards.takeWhile { it in STRIPS }.size

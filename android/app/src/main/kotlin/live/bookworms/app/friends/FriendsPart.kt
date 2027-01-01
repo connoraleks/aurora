@@ -52,8 +52,9 @@ internal fun Shown(store: FriendStore) = Shown { store.load() }
 /**
  * Your friends, what waits for your answer, and what they do (FriendsView on the iPhone): under each
  * other, or with room what they do [beside] the rest. What they do is in the last item. [lit]: the line of it you came for.
+ * The [rows] under what waits for you each lead to a page of their own.
  */
-internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, feed: Feed?, beside: BookPageLayout, now: Instant, moves: PeopleMoves, answers: ReviewMoves, again: suspend () -> Unit, lit: String? = null) {
+internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, feed: Feed?, beside: BookPageLayout, now: Instant, moves: PeopleMoves, answers: ReviewMoves, again: suspend () -> Unit, lit: String? = null, rows: (@Composable (Modifier) -> Unit)? = null) {
     if (lists == null) return item("waiting") { NoPeople(trouble, again) }
     if (trouble != null) item("old") { OutOfDate(trouble, what = "friends") }
     val faces = @Composable { FaceRow(remember(lists, now) { lists.at(now) }, now, moves.doors) }
@@ -63,13 +64,19 @@ internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, feed:
         BookPageLayout.Single -> {
             item("faces") { faces() }
             if (forYou != null) item("for you") { forYou(Modifier) }
+            if (rows != null) item("rows") { rows(Modifier) }
             item("activity") { activity(Modifier) }
         }
         BookPageLayout.TwoCards -> {
             item("faces") { faces() }
+            // By themselves they'd stand beside a hole.
+            if (rows != null && forYou == null) item("rows") { rows(Modifier) }
             item("cards") {
                 if (forYou == null) activity(Modifier) else Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    forYou(Modifier.weight(1f))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        forYou(Modifier)
+                        rows?.invoke(Modifier)
+                    }
                     activity(Modifier.weight(1f))
                 }
             }
@@ -79,6 +86,7 @@ internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, feed:
                 Column(Modifier.width(360.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     faces()
                     forYou?.invoke(Modifier)
+                    rows?.invoke(Modifier)
                 }
                 activity(Modifier.weight(1f))
             }

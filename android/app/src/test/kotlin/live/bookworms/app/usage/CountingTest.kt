@@ -21,6 +21,7 @@ import live.bookworms.app.shell.BookSeriesKey
 import live.bookworms.app.shell.ChaptersKey
 import live.bookworms.app.shell.ClubGoalKey
 import live.bookworms.app.shell.ClubGoalsKey
+import live.bookworms.app.shell.LeagueKey
 import live.bookworms.app.shell.CreditsKey
 import live.bookworms.app.shell.CustomizeKey
 import live.bookworms.app.shell.DiscoverKey
@@ -76,7 +77,7 @@ class CountingTest {
             ImportKey to Screen.Import, StatsKey to Screen.Stats, HistoryKey() to Screen.ReadingHistory, GoalsKey to Screen.Goals, NumbersKey() to Screen.BooksInNumbers,
             NumbersBooksKey("all", NumbersChart.entries.first()) to Screen.BooksInNumbers, SettingsKey to Screen.Settings, CustomizeKey to Screen.CustomizePage, ReviewKey("r") to Screen.Review, NewsKey to Screen.WhatsNew, AcknowledgementsKey to Screen.Acknowledgements, PickVoteKey to Screen.HelpMePick,
             PeopleKey() to Screen.People, PersonKey("ana_reads") to Screen.Profile, TheirStackKey("ana_reads") to null,
-            ClubGoalKey("tide") to Screen.ClubGoal, ClubGoalKey("tide", 2027) to Screen.ClubGoal, ClubGoalsKey to Screen.ClubGoal,
+            ClubGoalKey("tide") to Screen.ClubGoal, ClubGoalKey("tide", 2027) to Screen.ClubGoal, ClubGoalsKey to Screen.ClubGoal, LeagueKey() to Screen.League, LeagueKey(lastWeek = true) to Screen.League,
             ChaptersKey("b") to null, StackKey("s") to null, SeriesStackKey("Dune") to null, GenresKey to null, CreditsKey to null, NoticeKey("Kotlin") to null, AudibleKey to null,
         )) assertEquals("$key", screen, screenOf(key, discovering = true))
     }

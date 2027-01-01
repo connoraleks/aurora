@@ -11,8 +11,6 @@ class HomeOrderTest {
     @Serializable
     private data class Home(val order: List<HomeCard>, val shown: List<HomeCard>, val usual: Boolean, val stored: Stored)
 
-    private val here = setOf(HomeCard.Current, HomeCard.Week, HomeCard.Also, HomeCard.Next)
-
     @Test
     fun `your order, with cards you never placed where they usually are`() = replay<Stored, Home>("home-order") {
         val home = HomeOrder.of(it.order, it.hidden)
@@ -34,15 +32,6 @@ class HomeOrderTest {
     }
 
     @Test
-    fun `moving the cards an app has leaves the others in their places`() {
-        val home = HomeOrder.of(listOf("clubs", "current", "league", "week", "friends", "also", "next"), listOf("league"))
-        val moved = home.placing(listOf(HomeCard.Next, HomeCard.Current, HomeCard.Also, HomeCard.Week))
-        assertEquals(listOf("clubs", "next", "league", "current", "friends", "also", "week"), moved.stored.first)
-        assertEquals(listOf("league"), moved.stored.second)
-        assertEquals(home, home.placing(home.order.filter { it in here }))
-    }
-
-    @Test
     fun `a card can be switched off and on`() {
         val home = HomeOrder.of(emptyList(), listOf("clubs"))
         val off = home.showing(HomeCard.Week, false)
@@ -54,6 +43,7 @@ class HomeOrderTest {
     @Test
     fun `each card says what it is, as on the iPhone`() {
         assertEquals("Continue reading" to "The book you're in, ready to pick up", HomeCard.Current.run { label to hint })
+        assertEquals("Last week's league" to "How your friends' league ended, on Mondays", HomeCard.League.run { label to hint })
         assertEquals("This week" to "Your streak, the week's reading and your goal", HomeCard.Week.run { label to hint })
         assertEquals("Also reading" to "The other books you have on the go", HomeCard.Also.run { label to hint })
         assertEquals("Up next" to "The next books on your list", HomeCard.Next.run { label to hint })

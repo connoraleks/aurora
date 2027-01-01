@@ -89,12 +89,12 @@ fun ClubPeople(model: ClubModel, me: String, doors: ClubDoors, back: () -> Unit)
 
 /** A card with its [title] and a word [under] it, and what can be done at the [end]. */
 @Composable
-internal fun Part(title: String, under: String, end: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
+internal fun Part(title: String, under: String?, end: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val name = @Composable {
             Column {
                 Text(title, Modifier.semantics { heading() }, style = Theme.display(20))
-                Text(under, color = Theme.colors.inkMuted, style = Theme.footnote)
+                if (under != null) Text(under, color = Theme.colors.inkMuted, style = Theme.footnote)
             }
         }
         if (end == null) name() else Beside(Modifier.fillMaxWidth()) {

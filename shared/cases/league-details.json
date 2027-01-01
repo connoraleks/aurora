@@ -1,0 +1,7 @@
+{"from": "src/domain/competition.ts", "cases": [
+  {"in":{"pages":0,"finishes":0,"days":0},"out":"0 pages · 0 days"},
+  {"in":{"pages":1,"finishes":1,"days":1},"out":"1 page · 1 finish · 1 day"},
+  {"in":{"pages":340,"finishes":1,"days":5},"out":"340 pages · 1 finish · 5 days"},
+  {"in":{"pages":1234,"finishes":2,"days":7},"out":"1,234 pages · 2 finishes · 7 days"},
+  {"in":{"pages":20,"finishes":0,"days":2},"out":"20 pages · 2 days"}
+]}
