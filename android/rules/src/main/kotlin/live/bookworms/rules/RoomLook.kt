@@ -45,7 +45,7 @@ data class Portraits<M>(val members: List<M>, val more: Int) {
     companion object {
         /** The second shelf has so many places, the seals' first. */
         private const val PLACES = 6
-        private const val SEALS = 2
+        const val SEALS = 2
 
         fun <M> of(members: List<M>, seals: Int = 0): Portraits<M> {
             val places = PLACES - seals.coerceAtMost(SEALS)

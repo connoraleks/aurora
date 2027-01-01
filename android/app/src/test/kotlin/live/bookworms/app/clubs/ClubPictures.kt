@@ -109,6 +109,12 @@ class ClubPictures {
 
     @Test fun `and its members`() = club("club-members", to = "Members")
 
+    @Test fun `what it earned, and next year's goal`() {
+        service.goals = mapOf("tide" to listOf(PAGES))
+        service.withQuests()
+        club("club-trophies", to = "0 of 50,000 pages")
+    }
+
     private fun people(name: String, to: String? = null) = picture(name, until = hasText("People"), then = {
         if (to != null) onNode(hasText(to)).performScrollTo()
     }) {

@@ -90,6 +90,20 @@ class ClubModelTest {
         assertEquals(3, model().asks().page.value.numbers.free)
     }
 
+    @Test fun `what it earned and how far its goal is, without who added what`() {
+        service.withGoal().withQuests()
+        val page = model().asks().page.value
+        assertEquals(listOf("q-dec", "q-nov", "q-half"), page.quests?.map { it.id })
+        assertEquals(GoalLine(2026, SIXTY.goal), page.goal)
+        assertEquals(page.quests to page.goal, kept()?.quests to kept()?.goal)
+        service.goals = emptyMap()
+        service.before = { if (it.startsWith("clubQuests")) throw refused }
+        val next = model().asks().page.value
+        assertEquals("the phone kept them", 3, next.quests?.size)
+        assertEquals("nothing set, and it's December", GoalLine(2027), next.goal)
+        assertNull("the page isn't out of date for that", next.old)
+    }
+
     @Test fun `numbers nobody could ask are none that it knows`() {
         service.withPolls().withWishes()
         service.before = { if (listOf("broughtLists", "wishesInCommon", "openPolls", "roundTurn", "libraryCount").any(it::startsWith)) throw refused }
