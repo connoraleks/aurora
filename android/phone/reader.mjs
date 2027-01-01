@@ -302,8 +302,9 @@ await add("friendships", { requester_id: sending.id, addressee_id: receiving.id,
 // The names BuddyReadPathTest looks for: friends who are as far as each other in one book.
 const pacing = await signUp("Ottilie Brandt");
 const keeping = await signUp("Silas Merrow");
-const together = await addBooks(pacing.id, [{ title: "The Glass Orchard", authors: ["Ida Renn"], page_count: 200 }]);
-for (const who of [pacing, keeping]) await addCopies(who.id, together, { "The Glass Orchard": midway });
+const shared = await addBooks(pacing.id, [{ title: "The Glass Orchard", authors: ["Ida Renn"], page_count: 200 }]);
+// Not yet where the first of four weeks ends.
+for (const who of [pacing, keeping]) await addCopies(who.id, shared, { "The Glass Orchard": { ...midway, progress_percent: 10 } });
 await add("friendships", { requester_id: pacing.id, addressee_id: keeping.id, status: "accepted", responded_at: new Date().toISOString() });
 
 // Everybody has every achievement already and has seen it, or the card for a new one would lie over what a test
