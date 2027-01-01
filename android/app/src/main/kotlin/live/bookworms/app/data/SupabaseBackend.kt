@@ -69,7 +69,8 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
     AccountBackend by SupabaseAccount(door, website), ThemeBackend by SupabaseTheme(door), NewsBackend by SupabaseNews(door, website), PeopleBackend by SupabasePeople(door),
     ActivityBackend by SupabaseActivity(door), TrophyBackend by SupabaseTrophies(door), MyPageBackend by SupabaseMyPage(door), ClubsBackend by SupabaseClubs(door), ClubCareBackend by SupabaseClubCare(door), ClubBooksBackend by SupabaseClubBooks(door), DiscussionBackend by SupabaseDiscussion(door), MeetingsBackend by SupabaseMeetings(door),
     PollsBackend by SupabasePolls(door), WishlistsBackend by SupabaseWishlists(door, website), RoundsBackend by SupabaseRounds(door),
-    ClubLibraryBackend by SupabaseClubLibrary(door, website), ClubGoalsBackend by SupabaseClubGoals(door), LeagueBackend by SupabaseLeague(door), FriendNotesBackend by SupabaseFriendNotes(door) {
+    ClubLibraryBackend by SupabaseClubLibrary(door, website), ClubGoalsBackend by SupabaseClubGoals(door), LeagueBackend by SupabaseLeague(door), FriendNotesBackend by SupabaseFriendNotes(door),
+    BuddyReadsBackend by SupabaseBuddyReads(door) {
 
     /**
      * [folder] holds the sealed sign-in. [open] shows an address in the browser. [languages] are the

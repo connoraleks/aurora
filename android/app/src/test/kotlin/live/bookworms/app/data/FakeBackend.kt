@@ -21,6 +21,13 @@ import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.clubs.SHARED
 import live.bookworms.app.friends.on
 import live.bookworms.app.library.label
+import live.bookworms.rules.Words
+import live.bookworms.rules.BuddyWeek
+import live.bookworms.rules.BuddySchedule
+import live.bookworms.rules.BuddyRole
+import live.bookworms.rules.BuddyReads
+import live.bookworms.rules.BuddyRead
+import live.bookworms.rules.BuddyMember
 import live.bookworms.rules.AppVersions
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookPerson
@@ -2164,7 +2171,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     }
 
     override suspend fun sendFriendNote(to: String, bookId: String, kind: NoteKind, percent: Int?, words: String?) = changing("sendFriendNote $to $bookId $kind $percent '${words.orEmpty()}'") {
-        if (to !in friendIds || to in blockedIds) throw noteRefused("42501", "row-level security")
+        val together = buddyReads.any { read -> read.book.id == bookId && read.joined && read.members.any { it.joined && it.person.id == to } }
+        if (to !in friendIds && !together || to in blockedIds) throw noteRefused("42501", "row-level security")
         if (kind == NoteKind.Recommend && byYou(bookId).any { it.kind == kind && it.recipient?.id == to }) throw noteRefused(FriendNotesBackend.SENT_ALREADY, "friend_notes_one_recommendation")
         val book = books.find { it.bookId == bookId }?.book?.let { SpaceBook(bookId, it.title, it.authors, it.coverUrl) } ?: SpaceBook(bookId, bookId)
         notesByYou = listOf(FriendNote("sent-${notesByYou.size + 1}", kind, percent?.toDouble(), words?.trim()?.ifEmpty { null }, "$itIs", author = you, recipient = somebody(to), book = book)) + notesByYou
@@ -2179,6 +2187,100 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun dismissRecommendation(id: String) = changing("dismissRecommendation $id") { notesToYou = notesToYou.filter { it.id != id } }
 
     override suspend fun reportFriendNote(id: String, reason: ReportReason, details: String?) = ask("reportFriendNote $id ${reason.key} $details")
+
+    /** Those you're in or invited to, with everything that's true of them: what you don't get to see of it is left out when you ask. */
+    var buddyReads = listOf<BuddyRead>()
+
+    /** Who a host took out of one, by its id. */
+    var takenOut = mapOf<String, Set<String>>()
+    var pagesOfBooks = mapOf<String, Int>()
+
+    private fun buddyRefused(why: String, code: String = "P0001") = BackendError(if (code == "P0001") 400 else 403, code, why, forReader = FriendNotes.says(why))
+
+    private fun openTo(read: BuddyRead): BuddyRead {
+        val seen = read.members.filter { it.person.id !in blockedIds }
+        val finished = (seen.find { it.person.id == ME }?.percent ?: 0.0) >= 100
+        return read.copy(members = seen.map { it.copy(percent = it.percent.takeIf { _ -> read.joined && it.joined }, rating = it.rating.takeIf { _ -> finished || it.person.id == ME }) }
+            .sortedWith(compareByDescending<BuddyMember> { it.person.id == ME }.thenByDescending { it.joined }))
+    }
+
+    private fun buddyReadOf(id: String) = buddyReads.find { it.id == id }
+    private fun hostedRead(id: String) = buddyReadOf(id)?.takeIf { it.hosting } ?: throw buddyRefused("not_host", "42501")
+    private fun readBecomes(read: BuddyRead) { buddyReads = buddyReads.map { if (it.id == read.id) read else it } }
+
+    override suspend fun buddyReads(): List<BuddyRead> {
+        ask("buddyReads")
+        return buddyReads.filter { !it.ended }.sortedBy { it.joined }.map(::openTo).also { after("buddyReads") }
+    }
+
+    override suspend fun buddyRead(id: String): BuddyRead? {
+        ask("buddyRead $id")
+        return buddyReadOf(id)?.let(::openTo).also { after("buddyRead $id") }
+    }
+
+    private fun checkDays(starts: String?, ends: String?) {
+        if (starts != null && ends != null && Days.daysBetween(starts, ends) !in 0..BuddySchedule.LONGEST_DAYS) throw buddyRefused("buddy_read_dates")
+    }
+
+    private fun invited(read: BuddyRead, friends: List<String>): BuddyRead {
+        val fresh = friends.distinct().filter { id -> read.members.none { it.person.id == id } && id !in takenOut[read.id].orEmpty() }
+        if (friends.any { it !in friendIds || it in blockedIds }) throw buddyRefused("not_friends", "42501")
+        if (read.members.size + fresh.size > BuddyReads.MOST) throw buddyRefused("buddy_read_full")
+        return read.copy(members = read.members + fresh.map { BuddyMember(somebody(it), false, BuddyRole.Reader, null, false, null) })
+    }
+
+    override suspend fun startBuddyRead(bookId: String, friends: List<String>, starts: String?, ends: String?): String {
+        val id = "buddy-${buddyReads.size + 1}"
+        changing("startBuddyRead $bookId $friends $starts $ends") {
+            if (friends.isEmpty()) throw buddyRefused("buddy_read_alone")
+            checkDays(starts, ends)
+            val copy = books.find { it.bookId == bookId }
+            val book = copy?.book?.let { SpaceBook(bookId, it.title, it.authors, it.coverUrl) } ?: SpaceBook(bookId, bookId)
+            val you = BuddyMember(you, true, BuddyRole.Host, copy?.percent ?: 0.0, false, null)
+            buddyReads = listOf(invited(BuddyRead(id, false, starts, ends, true, BuddyRole.Host, null, book, emptyList(), listOf(you)), friends)) + buddyReads
+        }
+        return id
+    }
+
+    override suspend fun inviteToBuddyRead(id: String, friends: List<String>) = changing("inviteToBuddyRead $id $friends") {
+        readBecomes(invited(buddyReadOf(id)?.takeIf { it.joined } ?: throw buddyRefused("not in that buddy read", "42501"), friends))
+    }
+
+    override suspend fun answerBuddyRead(id: String, join: Boolean) = changing("answerBuddyRead $id $join") {
+        val read = buddyReadOf(id)?.takeIf { !it.joined && !it.ended } ?: throw buddyRefused("no invitation", "42501")
+        if (!join) buddyReads -= read
+        else readBecomes(read.copy(joined = true, invitedBy = null, members = read.members.map { if (it.person.id == ME) it.copy(joined = true, percent = books.find { copy -> copy.bookId == read.book.id }?.percent ?: 0.0) else it }))
+    }
+
+    override suspend fun leaveBuddyRead(id: String) = changing("leaveBuddyRead $id") {
+        buddyReads -= buddyReadOf(id)?.takeIf { it.joined } ?: throw buddyRefused("not in that buddy read", "42501")
+    }
+
+    override suspend fun setBuddySchedule(id: String, starts: String?, ends: String?, weeks: List<BuddyWeek>) = changing("setBuddySchedule $id $starts $ends ${weeks.map { it.label }}") {
+        val read = hostedRead(id)
+        checkDays(starts, ends)
+        if (weeks.isNotEmpty() && (starts == null || ends == null || weeks.first().starts < starts || weeks.last().ends > ends) || weeks.any { Words.length(it.label.trim()) !in 1..BuddySchedule.LONGEST_LABEL }) throw buddyRefused("buddy_schedule_invalid")
+        readBecomes(read.copy(starts = starts, ends = ends, weeks = weeks))
+    }
+
+    private fun otherIn(read: BuddyRead, userId: String) = read.members.find { it.person.id == userId && userId != ME && it.role != BuddyRole.Host } ?: throw buddyRefused("not in that buddy read", "42501")
+
+    override suspend fun setBuddyCohost(id: String, userId: String, cohost: Boolean) = changing("setBuddyCohost $id $userId $cohost") {
+        val read = hostedRead(id)
+        val who = otherIn(read, userId).takeIf { it.joined } ?: throw buddyRefused("not in that buddy read", "42501")
+        readBecomes(read.copy(members = read.members.map { if (it == who) it.copy(role = if (cohost) BuddyRole.CoHost else BuddyRole.Reader) else it }))
+    }
+
+    override suspend fun removeFromBuddyRead(id: String, userId: String) = changing("removeFromBuddyRead $id $userId") {
+        val read = hostedRead(id)
+        readBecomes(read.copy(members = read.members - otherIn(read, userId)))
+        takenOut += id to takenOut[id].orEmpty() + userId
+    }
+
+    override suspend fun bookPages(bookId: String): Int? {
+        ask("bookPages $bookId")
+        return pagesOfBooks[bookId]
+    }
 
     /** Whether you're in the league, each week of it by how many weeks ago it was, and your duels: who it's against among [people]. */
     var leagueJoined = false
