@@ -30,6 +30,7 @@ import live.bookworms.app.data.ClubsBackend
 import live.bookworms.app.data.MyClub
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.Ticks
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
@@ -124,6 +125,7 @@ class ClubStore(
     private suspend fun ask(): Boolean {
         var failed: BackendError? = null
         val before = known.value
+        val at = Ticks.next()
         val fresh = try {
             coroutineScope {
                 val cards = orNull({ backend.clubCards() }) { failed = it }
@@ -136,18 +138,25 @@ class ClubStore(
         }
         loadedAt = now()
         couldnt.value = failed?.old
-        keep(fresh)
+        keep(fresh.copy(cards = fresh.cards.since(at)))
         for (club in before?.clubs.orEmpty().filter { was -> fresh.clubs.none { it.id == was.id } }) {
             out(club.id, leaving[club.id] ?: "You're not in ${club.name} anymore.")
         }
         return true
     }
 
+    /** When you were in the discussions of clubs' books (Ticks). What was asked before that doesn't know of it. */
+    private val visits = HashMap<String, Long>()
+
     /** You were in the discussion of a club's book, so nothing there is new. */
     fun seen(clubBookId: String) {
+        visits[clubBookId] = Ticks.next()
         val yours = known.value ?: return
-        if (yours.cards.values.any { it.clubBookId == clubBookId && it.newComments > 0 }) keep(yours.copy(cards = yours.cards.mapValues { (_, card) -> if (card.clubBookId == clubBookId) card.copy(newComments = 0) else card }))
+        if (yours.cards.values.any { it.clubBookId == clubBookId && it.newComments > 0 }) keep(yours.copy(cards = yours.cards.since(visits.getValue(clubBookId))))
     }
+
+    /** These were asked for [at] that time, so without what you read after it. */
+    private fun Map<String, ClubCard>.since(at: Long) = mapValues { (_, card) -> if ((visits[card.clubBookId] ?: 0) >= at) card.copy(newComments = 0) else card }
 
     private suspend fun out(clubId: String, words: String) {
         copies.remove(userId, pageOf(clubId))

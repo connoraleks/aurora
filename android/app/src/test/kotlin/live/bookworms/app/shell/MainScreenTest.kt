@@ -44,6 +44,7 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.clubs.withClubs
 import live.bookworms.app.clubs.withReports
+import live.bookworms.app.clubs.withTalk
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRow
@@ -264,6 +265,18 @@ class MainScreenTest {
         button("Leave Quiet Pages…").performSemanticsAction(SemanticsActions.OnClick)
         page.onNode(hasText("Leave the club") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         appears("You left Quiet Pages.")
+        assertEquals(listOf<NavKey>(FirstPage(Tab.Home)), places.stack(Tab.Home).toList())
+    }
+
+    @Test fun `a discussion opened from somewhere else closes with the club, and says so`() {
+        service.withTalk()
+        show()
+        page.runOnIdle { places.open(DiscussionKey("tide", "cb-salt")) }
+        appears("What did you think?")
+        service.clubs = service.clubs.filter { it.id != "tide" }
+        page.runOnIdle { places.open(ClubBooksKey("quiet")) }
+        page.runOnIdle { places.back() }
+        appears("You're not in Tidewater anymore.")
         assertEquals(listOf<NavKey>(FirstPage(Tab.Home)), places.stack(Tab.Home).toList())
     }
 

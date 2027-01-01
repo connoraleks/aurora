@@ -145,6 +145,20 @@ class DiscussionModelTest {
         assertNull(model.page.value.old)
     }
 
+    @Test fun `you weren't there until you saw it`() = opened { model ->
+        service.fresh = mapOf("cb-salt" to 3)
+        fails("discussion", lost)
+        model.load()
+        assertEquals("what's new is still to be read", emptyList<String>(), asked("visit"))
+        service.before = {}
+        model.load()
+        assertEquals(1, asked("visit").size)
+        service.asked.clear()
+        service.talks = emptyMap()
+        model.load()
+        assertEquals(emptyList<String>(), asked("visit"))
+    }
+
     @Test fun `who finished when, what's new and the chapters may be missing`() = runBlocking {
         service.clubTimes = mapOf("cb-salt" to listOf(FinishTime("ana", "ana", "Ana", days = 7, place = 1)))
         service.before = { if (it.startsWith("clubFinishTimes") || it.startsWith("visit") || it.startsWith("chapters")) throw broken }
@@ -217,6 +231,17 @@ class DiscussionModelTest {
         service.after = {}
         assertEquals("tried again, and about another place by now, it's found", Outcome.Saved, model.post(Writing.About(here), "From the top."))
         assertEquals(1, service.talks.getValue("cb-salt").comments.count { it.body == "From the top." })
+        assertEquals("it's open from where it went up then, and that's said", "That had gone up already, where you first put it.", notes.now.value?.text)
+    }
+
+    @Test fun `found where it was to go, nothing more is said`() = opened { model ->
+        service.before = { if (it.startsWith("yourComments")) throw lost }
+        loses("comment")
+        model.post(Writing.About(start), "From the top.")
+        service.before = {}
+        service.after = {}
+        assertEquals(Outcome.Saved, model.post(Writing.About(start), "From the top."))
+        assertNull(notes.now.value)
     }
 
     @Test fun `the same words may be said again`() = opened { model ->

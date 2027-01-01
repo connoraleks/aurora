@@ -129,7 +129,7 @@ fun DiscussionPage(
         model.load()
     }) {
         if (talk == null) {
-            item("nothing") { NoTalk(known, model::again) }
+            item("nothing") { if (about.gone) NoClub(about, club::again) else NoTalk(known, model::again) }
             return@LongPage
         }
         known.old?.let { item("old") { OutOfDate(it, what = "discussion", whose = "this") } }
