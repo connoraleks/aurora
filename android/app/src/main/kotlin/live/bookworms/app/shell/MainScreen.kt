@@ -95,11 +95,14 @@ import live.bookworms.app.clubs.JoinClubSheet
 import live.bookworms.app.clubs.MeetingPage
 import live.bookworms.app.clubs.MeetingsModel
 import live.bookworms.app.clubs.MeetingsPage
+import live.bookworms.app.clubs.OpenVotes
 import live.bookworms.app.clubs.PollsModel
 import live.bookworms.app.clubs.PollsPage
+import live.bookworms.app.clubs.StartClubSheet
+import live.bookworms.app.clubs.VoteModel
+import live.bookworms.app.clubs.VotePage
 import live.bookworms.app.clubs.WishlistsModel
 import live.bookworms.app.clubs.WishlistsPage
-import live.bookworms.app.clubs.StartClubSheet
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.ProfileChanges
 import live.bookworms.app.data.SavedCopies
@@ -372,6 +375,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     fun meetingsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "meetings of $id") { MeetingsModel(backend, club, clubs, friends, id, account.userId, actions.notes, instant) } }
     @Composable
     fun pollsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "polls of $id") { PollsModel(backend, club, friends, id, account.userId, actions.notes, instant) } }
+    @Composable
+    fun voteOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "vote of $id") { VoteModel(backend, club, friends, copies, id, account.userId, actions.notes) } }
     /** The club you're inviting people to. */
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
     /** The club you're choosing a book for, and whether it's the one it reads now. */
@@ -387,13 +392,14 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         ClubDoors(
             club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it }, settings = { places.open(ClubSettingsKey(it)) }, reports = { places.open(ClubReportsKey(it)) },
             books = { places.open(ClubBooksKey(it)) }, choose = { club, now -> choosing = club to now }, talk = { club, book -> places.open(DiscussionKey(club, book)) },
-            wishlists = { places.open(WishlistsKey(it)) }, polls = { places.open(PollsKey(it)) }, meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
+            wishlists = { places.open(WishlistsKey(it)) }, polls = { places.open(PollsKey(it)) }, vote = { places.open(VoteKey(it)) }, meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val tastes = viewModel(account) { Tastes(backend, actions.notes) }
-    val suggestions = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes) }
+    val openVotes = viewModel(account) { OpenVotes(backend, adding, account.userId, actions.notes) }
+    val suggestions = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes, openVotes) }
     @Composable
     fun wishlistsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "wishlists of $id") { WishlistsModel(backend, club, friends, id, account.userId, suggestions, mine) } }
     val discover = viewModel(account) { DiscoverModel(backend, suggestions) }
@@ -405,6 +411,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val suggested = SuggestionDoors(book = { places.open(BookKey(it)) }, like = { places.open(MoreLikeKey(it)) }, find = places::find, awards = { places.open(AwardsKey) })
     val filler = viewModel(account, "add books") { SearchModel(backend, copies, account.userId) }
     val clubFinder = viewModel(account, "choose a club's book") { SearchModel(backend, copies, account.userId) }
+    val voteFinder = viewModel(account, "nominate a book") { SearchModel(backend, copies, account.userId) }
     val search = viewModel(account) { SearchModel(backend, copies, account.userId) }
     // They're on the account, so they may have changed elsewhere whenever the app comes back.
     val life = LocalLifecycleOwner.current
@@ -560,7 +567,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     }
                     is ClubMeetingsKey -> MeetingsPage(meetingsOf(opened.clubId), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is MeetingKey -> MeetingPage(meetingsOf(opened.clubId), clubOf(opened.clubId), opened.meetingId, account.userId, clubDoors) { places.back() }
-                    is WishlistsKey -> WishlistsPage(wishlistsOf(opened.clubId), clubOf(opened.clubId), clubDoors, suggested) { places.back() }
+                    is WishlistsKey -> WishlistsPage(wishlistsOf(opened.clubId), clubOf(opened.clubId), voteOf(opened.clubId), clubDoors, suggested) { places.back() }
+                    is VoteKey -> VotePage(voteOf(opened.clubId), clubOf(opened.clubId), readsOf(opened.clubId), shelf, account.userId, clubDoors, remember(account) { Pickers(shelf, voteFinder, adding, backend) }, instant) { places.back() }
                     is PollsKey -> PollsPage(pollsOf(opened.clubId), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is ClubSettingsKey -> {
                         val club = clubOf(opened.clubId)

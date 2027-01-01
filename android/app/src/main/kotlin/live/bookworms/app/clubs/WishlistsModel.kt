@@ -17,6 +17,7 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BroughtList
 import live.bookworms.app.data.ClubCareBackend
+import live.bookworms.app.data.OpenRound
 import live.bookworms.app.data.Wish
 import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.discover.Suggestions
@@ -154,6 +155,9 @@ class WishlistsModel(
         return Outcome.Failed(failed.unlessOffline(e))
     }
 
+    /** Into this club's vote. */
+    suspend fun suggest(item: Suggestion, round: OpenRound): Outcome = parts.votes.suggest(item, round, "From our wishlists")
+
     /** The club hears of it: when you brought a shelf, the book goes on that too. It's on Want to read either way. */
     private fun wanted(item: Suggestion) {
         viewModelScope.launch {
@@ -172,6 +176,6 @@ class WishlistsModel(
     }
 }
 
-/** What at least two of the people who are [here] want, most of them first. */
-internal fun List<Wish>.sharedBy(here: Set<String>): List<Wish> =
-    map { wish -> if (wish.wantedBy.all { it in here }) wish else wish.copy(wantedBy = wish.wantedBy.filter { it in here }) }.filter { it.wantedBy.size >= 2 }.sortedByDescending { it.wantedBy.size }
+/** What at least [least] of the people who are [here] want, most of them first. */
+internal fun List<Wish>.sharedBy(here: Set<String>, least: Int = 2): List<Wish> =
+    map { wish -> if (wish.wantedBy.all { it in here }) wish else wish.copy(wantedBy = wish.wantedBy.filter { it in here }) }.filter { it.wantedBy.size >= least }.sortedByDescending { it.wantedBy.size }

@@ -16,6 +16,8 @@ import live.bookworms.app.library.row
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.SpaceBook
+import live.bookworms.rules.VoteStatus
+import live.bookworms.rules.VoteTurn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -66,24 +68,31 @@ class ClubModelTest {
 
     @Test fun `how many polls are open, how many books are wanted by several, and how many brought a list`() {
         service.withPolls().withWishes()
-        assertEquals("without who isn't in it", ClubNumbers(openPolls = 2, inCommon = 3, lists = 2), model().asks().page.value.numbers)
+        assertEquals("without who isn't in it", ClubNumbers(openPolls = 2, inCommon = 3, lists = 2, vote = ClubTurn(null)), model().asks().page.value.numbers)
         service.polls = emptyMap()
-        service.before = { if (it.startsWith("broughtLists")) throw refused }
+        service.before = { if (it.startsWith("broughtLists") || it.startsWith("roundTurn")) throw refused }
         val page = model().asks().page.value
-        assertEquals("the phone kept them, and what couldn't be asked is as it was", ClubNumbers(openPolls = 0, inCommon = 3, lists = 2), page.numbers)
+        assertEquals("the phone kept them, and what couldn't be asked is as it was", ClubNumbers(openPolls = 0, inCommon = 3, lists = 2, vote = ClubTurn(null)), page.numbers)
         assertNull("the page isn't out of date for that", page.old)
+    }
+
+    @Test fun `what its vote asks of you, also without a connection`() {
+        service.withVote(VoteStatus.Voting)
+        assertEquals(ClubTurn(VoteTurn(voting = true, done = false)), model().asks().page.value.numbers.vote)
+        service.before = { throw BackendError(null, "offline", "") }
+        assertEquals(ClubTurn(VoteTurn(voting = true, done = false)), model().asks().page.value.numbers.vote)
     }
 
     @Test fun `numbers nobody could ask are none that it knows`() {
         service.withPolls().withWishes()
-        service.before = { if (listOf("broughtLists", "wishesInCommon", "openPolls").any(it::startsWith)) throw refused }
+        service.before = { if (listOf("broughtLists", "wishesInCommon", "openPolls", "roundTurn").any(it::startsWith)) throw refused }
         assertEquals(ClubNumbers(), model().asks().page.value.numbers)
     }
 
     @Test fun `whoever you blocked brings nothing`() {
         service.withPolls().withWishes()
         blocked = setOf("leo")
-        assertEquals(ClubNumbers(openPolls = 2, inCommon = 0, lists = 1), model().asks().page.value.numbers)
+        assertEquals(ClubNumbers(openPolls = 2, inCommon = 0, lists = 1, vote = ClubTurn(null)), model().asks().page.value.numbers)
     }
 
     @Test fun `what you read while it was being asked isn't new again`() {

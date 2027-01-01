@@ -14,7 +14,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import java.time.LocalDateTime
 import java.time.ZoneId
+import live.bookworms.app.data.ClubCard
 import live.bookworms.app.data.ClubMember
+import live.bookworms.app.data.ClubRound
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.InvitePreview
 import live.bookworms.app.data.ME
@@ -40,6 +42,7 @@ import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
+import live.bookworms.rules.VoteStatus
 import live.bookworms.rules.WebLink
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +64,12 @@ class ClubPictures {
     }
 
     @Test fun `your clubs`() = app("clubs")
+
+    @Test fun `while they pick a book`() {
+        service.clubCards += "quiet" to ClubCard("quiet", round = ClubRound(voting = true, nominations = 3))
+        service.votes = FakeBackend().withVote(VoteStatus.Voting).votes
+        app("clubs-vote", "Voting is open")
+    }
 
     @Test fun `and further down`() = app("clubs-end", "Got an invite link?")
 
@@ -85,6 +94,11 @@ class ClubPictures {
         service.clubPages = service.clubPages.mapValues { (_, club) -> club.copy(members = club.members + more.map { ClubMember(it.id, ClubRole.Member, "2026-12-20T10:00:00+00:00", it) }) }
         service.places = service.places.mapValues { (_, all) -> all + more.map { ClubPlace(it.id, 12.0) } + ClubPlace("left", 40.0) }
         club("club-color")
+    }
+
+    @Test fun `and its vote waits for you`() {
+        service.votes = FakeBackend().withVote(VoteStatus.Voting).votes
+        club("club-your-turn", to = "Polls")
     }
 
     @Test fun `when it meets next`() = club("club-meets", to = "Club room")

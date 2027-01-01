@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -42,6 +43,12 @@ import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.ClubBooks
 import live.bookworms.rules.FinishPlans
 
+/** A darker panel inside a card, for the one thing to decide in it. */
+@Composable
+internal fun SunkenPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = RoundedCornerShape(18.dp).let { shape ->
+    Column(modifier.fillMaxWidth().background(Theme.colors.surfaceSunken, shape).border(1.dp, Theme.colors.line, shape).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+}
+
 /**
  * "Start Emma now?", under the [book] it's about (StartQuestion on the iPhone): what the club reads
  * ends for everyone, so it asks first, and by which day the new one is to be finished with it.
@@ -60,8 +67,7 @@ internal fun StartQuestion(book: ClubBook, current: ClubBook?, today: String, st
     LaunchedEffect(place) {
         snapshotFlow { size }.first { it != IntSize.Zero }.let { place.bringIntoView(Rect(0f, 0f, it.width.toFloat(), it.height + foot)) }
     }
-    val shape = RoundedCornerShape(18.dp)
-    Column(Modifier.bringIntoViewRequester(place).onSizeChanged { size = it }.fillMaxWidth().background(Theme.colors.surfaceSunken, shape).border(1.dp, Theme.colors.line, shape).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    SunkenPanel(Modifier.bringIntoViewRequester(place).onSizeChanged { size = it }) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(asked.question, Modifier.takesFocus().focusable().semantics { heading() }, style = Theme.display(20))
             asked.detail?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.footnote) }

@@ -1,0 +1,10 @@
+{"from": "src/domain/club-books.ts", "cases": [
+  {"in":{"done":0,"members":1},"out":"You haven't finished it yet"},
+  {"in":{"done":0,"members":3},"out":"Nobody has finished it yet"},
+  {"in":{"done":1,"members":1},"out":"You've finished it"},
+  {"in":{"done":1,"members":3},"out":"1 of 3 has finished it"},
+  {"in":{"done":2,"members":1},"out":"You've finished it"},
+  {"in":{"done":2,"members":3},"out":"2 of 3 have finished it"},
+  {"in":{"done":3,"members":1},"out":"You've finished it"},
+  {"in":{"done":3,"members":3},"out":"Everyone has finished it"}
+]}

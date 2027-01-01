@@ -1,0 +1,8 @@
+{"from": "src/domain/club-hub.ts", "cases": [
+  {"in":null,"out":{"line":"None open","yourTurn":false}},
+  {"in":{"status":"voting","ballots":[],"nominations":[{"nominated_by":"sam","from_overlap":false}]},"out":{"line":"Voting is open","yourTurn":true}},
+  {"in":{"status":"voting","ballots":[{"user_id":"sam"}],"nominations":[]},"out":{"line":"Voting is open","yourTurn":false}},
+  {"in":{"status":"nominating","ballots":[],"nominations":[]},"out":{"line":"Nominations open","yourTurn":true}},
+  {"in":{"status":"nominating","ballots":[],"nominations":[{"nominated_by":"sam","from_overlap":true}]},"out":{"line":"Nominations open","yourTurn":true}},
+  {"in":{"status":"nominating","ballots":[],"nominations":[{"nominated_by":"sam","from_overlap":true},{"nominated_by":"sam","from_overlap":false}]},"out":{"line":"Nominations open","yourTurn":false}}
+]}

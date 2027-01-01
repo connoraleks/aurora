@@ -1,0 +1,6 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":"22023","out":"The books changed. Check the list, then vote again."},
+  {"in":"42501","out":"Voting isn't open right now."},
+  {"in":"XX000","out":"Couldn't save your vote. Try again."},
+  {"in":null,"out":"Couldn't save your vote. Try again."}
+]}

@@ -58,6 +58,30 @@ object ClubBooks {
     fun status(upNext: String?, finished: Int): String =
         listOfNotNull(upNext?.let { "Up next: $it" }, if (finished > 0) "${if (finished >= MANY) "$MANY+" else "$finished"} finished" else null).joinToString(" · ").ifEmpty { "Up next and past books" }
 
+    /** How many of its members are done with the book. */
+    fun finishedCount(done: Int, members: Int): String = when {
+        members <= 1 -> if (done > 0) "You've finished it" else "You haven't finished it yet"
+        done <= 0 -> "Nobody has finished it yet"
+        done >= members -> "Everyone has finished it"
+        else -> "$done of $members ${if (done == 1) "has" else "have"} finished it"
+    }
+
+    /** Under the button that starts it. */
+    fun waitsUntilStarted(title: String): String = "$title waits in Up next until you start it."
+
+    /** For members, who can't start it: what it's waiting for. [count] is from [finishedCount], or null while nobody knows. */
+    fun startsWhen(current: String?, count: String?): String = if (current == null) "An admin starts it when the club is ready." else "An admin starts it when the club is done with $current." + if (count == null) "" else " $count."
+
+    /** The winner of a vote while it waits, and under it what for. One book on its own is chosen, not voted for. */
+    fun winnerRow(title: String, nominations: Int, isAdmin: Boolean, current: String?): Pair<String, String> =
+        (if (nominations > 1) "$title won the vote" else "$title is next") to (if (isAdmin) "Up next, when you're ready" else if (current != null) "Up next, after $current" else "Up next")
+
+    /** Under the winner once it's read: "Started today. Finish by January 31." */
+    fun startedLine(startedAt: String?, finishBy: String?, today: String, zone: ZoneId): String {
+        val began = moment(startedAt)?.dayIn(zone)?.let { if (Days.daysBetween(it, today) <= 0) "Started today." else "Started ${FinishPlans.date(it, today)}." }
+        return listOfNotNull(began, finishBy?.let { "Finish by ${FinishPlans.date(it, today)}." }).joinToString(" ")
+    }
+
     /** Where a picker starts for a book that's to be finished by [day]. */
     fun firstDay(day: String?, today: String): String = day?.takeIf { it >= today } ?: Days.addDays(today, FINISH_DAYS)
 

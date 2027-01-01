@@ -45,6 +45,7 @@ import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.clubs.withClubs
 import live.bookworms.app.clubs.withReports
 import live.bookworms.app.clubs.withTalk
+import live.bookworms.app.clubs.withVote
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.BookRow
@@ -82,6 +83,7 @@ import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
 import live.bookworms.rules.Trophy
 import live.bookworms.rules.Unlock
+import live.bookworms.rules.VoteStatus
 import live.bookworms.rules.WebLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -253,6 +255,21 @@ class MainScreenTest {
         appears("You're not in Tidewater anymore.")
         page.onAllNodesWithText("Choose the club's book").assertCountEquals(0)
         assertEquals(listOf<NavKey>(FirstPage(Tab.Home)), places.stack(Tab.Home).toList())
+    }
+
+    @Test fun `a club's vote opens from its page, and the wishlists from there`() {
+        service.withVote(VoteStatus.Nominating)
+        show()
+        page.runOnIdle { places.open(ClubKey("tide")) }
+        appears("Nominations open")
+        button("Vote").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Pick the next book")
+        assertEquals(VoteKey("tide"), places.stack(Tab.Home).last())
+        appears("Bring your wishlist, and its books show here")
+        button("Bring your wishlist, and its books show here").performSemanticsAction(SemanticsActions.OnClick)
+        appears("February pick: see nominations")
+        button("February pick: see nominations").performSemanticsAction(SemanticsActions.OnClick)
+        appears("Pick the next book")
     }
 
     @Test fun `leaving a club closes everything of it, and says so`() {

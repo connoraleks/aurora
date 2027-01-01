@@ -100,7 +100,8 @@ private fun Club.find(picked: Picked, ids: Map<String, String>): ClubBook? = (bo
     }
 }
 
-private suspend fun Adding.inClub(picked: Picked): SpaceBook = when (picked) {
+/** What was [picked] as a book of a club's. One the catalog doesn't have goes in. */
+internal suspend fun Adding.inClub(picked: Picked): SpaceBook = when (picked) {
     is Picked.Book -> picked.book.run { SpaceBook(inCatalog(this), title, authors, coverUrl) }
     is Picked.Issue -> picked.issue.run { SpaceBook(inCatalog(this), title, authors, coverUrl) }
 }

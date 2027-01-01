@@ -47,7 +47,6 @@ import live.bookworms.app.design.rememberGlow
 import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.friends.NumberCell
 import live.bookworms.app.friends.NumberCells
-import live.bookworms.app.library.LocalBookMenu
 import live.bookworms.app.library.LocalTheirs
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
@@ -55,6 +54,7 @@ import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.Theirs
 import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.search.yours
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.ClubBooks
 import live.bookworms.rules.ClubPlace
@@ -74,16 +74,16 @@ internal fun InItsColor(club: Club?, page: @Composable () -> Unit) = PageDress(c
 @Composable
 internal fun clubLight(club: Club?): GlowArt? = club?.takeIf { it.look.theme == null }?.current?.book?.let { one -> one.coverUrl?.let { rememberGlow(remember(one) { listOf(GlowBook(one.id, one.title, it)) }) } }
 
-/** A page about a club: asked for whenever it's come back to, in the club's own color, and with your own copies' menus on its books. */
+/** A page about a club: [asked][ask] for whenever it's come back to, in the club's own color, and with your own copies' menus on its books. */
 @Composable
-internal fun InTheClub(model: ClubModel, shelf: ShelfModel, me: String, page: @Composable (AtClub) -> Unit) {
+internal fun InTheClub(model: ClubModel, shelf: ShelfModel, me: String, ask: suspend () -> Unit = model::load, page: @Composable (AtClub) -> Unit) {
     val known by model.page.collectAsStateWithLifecycle()
     val books by shelf.books.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     LaunchedEffect(model, shelf, life) {
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             launch { shelf.load() }
-            model.load()
+            ask()
         }
     }
     val book = known.club?.current?.book
@@ -112,7 +112,9 @@ fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf:
     val today = now().atZone(zone).toLocalDate().toString()
     /** The book whose day to finish by is being picked. */
     var dating by rememberSaveable { mutableStateOf<String?>(null) }
-    val menu = LocalBookMenu.current
+    val own = bookMoves(doors, starting)
+    /** What won its vote is being started. */
+    val next = rememberSaving("start the vote's winner")
     val coming = meetings.page.collectAsStateWithLifecycle().value.coming
     InTheClub(model, shelf, me) { at ->
         val known = at.known
@@ -125,9 +127,11 @@ fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf:
                 club != null -> {
                     known.old?.let { OutOfDate(it, what = "club", whose = "this") }
                     ClubHeading(club)
-                    ClubBookCard(club, at.places, me, at.mine, at.books != null, known.fresh[club.current?.id] ?: 0, today, BookMoves(doors.book, menu?.let { { row -> it.logging(row).pick() } }, { starting.run { doors.read(it) } }, starting.busy), doors) { dating = it.id }
+                    ClubBookCard(club, at.places, me, at.mine, at.books != null, known.fresh[club.current?.id] ?: 0, today, own, doors, {
+                        known.pick?.let { pick -> club.upNext.find { it.book.id == pick.bookId }?.let { book -> WaitingWinner(club, book, pick, today, next.busy, doors) { day -> next.run { reads.start(book, club.current?.id, day) } } } }
+                    }) { dating = it.id }
                     known.room?.let { RoomNumbers(it, club, today, zone) }
-                    coming?.firstOrNull()?.let { next -> NextMeetingCard(next, me, { meetings.answer(next.id, it) }) { doors.meeting(club.id, next.id) } }
+                    coming?.firstOrNull()?.let { first -> NextMeetingCard(first, me, { meetings.answer(first.id, it) }) { doors.meeting(club.id, first.id) } }
                     ClubTiles(tiles(club, known, coming, zone, doors))
                     if (known.reports > 0) GlassPanel(Modifier.fillMaxWidth(), padding = 12.dp) { OpenRow("Reports", listOf(ClubWords.reports(known.reports)), { doors.reports(club.id) }, Modifier.padding(horizontal = 6.dp)) }
                     ClubRoomCard(club, known.room, doors)
@@ -140,12 +144,13 @@ fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf:
         // Only for who runs the club, and for the book it still reads.
         club?.current?.takeIf { it.id == dating && club.role.isAdmin }?.let { ClubFinishDaySheet(it, reads, today) { dating = null } }
     }
-    (starting.answer as? Outcome.Failed)?.let { Problem(it.words) { starting.told() } }
+    for (saving in listOf(starting, next)) (saving.answer as? Outcome.Failed)?.let { Problem(it.words) { saving.told() } }
 }
 
 /** The ways into it. What nobody could say yet isn't there, and the page opens all the same. */
 private fun tiles(club: Club, known: KnownClub, coming: List<Meeting>?, zone: ZoneId, doors: ClubDoors) = listOf(
     ClubTile("Books", R.drawable.book, ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size), fresh = club.finished.sumOf { known.fresh[it.id] ?: 0 }) { doors.books(club.id) },
+    known.numbers.vote.let { vote -> ClubTile("Vote", R.drawable.vote, vote?.let { ClubWords.vote(it.open) }, yours = vote?.open?.yours == true) { doors.vote(club.id) } },
     ClubTile("Meetings", R.drawable.calendar, coming?.let { all -> all.firstOrNull()?.let { MeetingTimes.short(it.at, zone.id) } ?: "None yet" }) { doors.meetings(club.id) },
     ClubTile("Wishlists", R.drawable.heart, known.numbers.inCommon?.let { shared -> known.numbers.lists?.let { ClubWords.wishlists(shared, it) } }) { doors.wishlists(club.id) },
     ClubTile("Polls", R.drawable.chart, known.numbers.openPolls?.let(ClubWords::polls)) { doors.polls(club.id) },

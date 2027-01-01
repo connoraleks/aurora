@@ -14,8 +14,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,7 +93,7 @@ private fun Choices(books: List<ShelfRow>, typed: TextFieldState, except: Set<St
     if (found.isEmpty()) Hint("No matches in your library.")
     Lines(found.take(MOST), { it.id }) { row ->
         val authors = row.book.authors.joinToString(", ")
-        OpenRow(row.book.title, listOf(authors), { pick(row) }, Modifier.semantics { contentDescription = listOf(row.book.title, authors).filter { it.isNotEmpty() }.joinToString(", ") }, chevron = false) {
+        OpenRow(row.book.title, listOf(authors), { pick(row) }, chevron = false, says = listOf(row.book.title, authors).filter { it.isNotEmpty() }.joinToString(", ")) {
             BookCover(row.book.title, row.book.authors.firstOrNull(), row.coverUrl, Modifier.width(36.dp).clearAndSetSemantics {}, small = true)
         }
     }

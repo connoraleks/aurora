@@ -1,0 +1,5 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":{"points":0,"firsts":0},"out":"0 points"},
+  {"in":{"points":1,"firsts":1},"out":"1 point, 1 first place"},
+  {"in":{"points":13,"firsts":3},"out":"13 points, 3 first places"}
+]}

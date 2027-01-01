@@ -1,0 +1,4 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":"Emma","out":{"voted":"Emma was your first pick.","pick":"Emma is your first pick.","change":"You can change your vote until voting closes.","sent":"Your vote is in","back":"Go back to nominations?"}},
+  {"in":null,"out":{"voted":"You didn't vote in this round.","pick":"Kindred is your first pick.","change":"You can change your vote until voting closes.","sent":"Your vote is in","back":"Go back to nominations?"}}
+]}

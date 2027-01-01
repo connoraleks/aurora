@@ -1,0 +1,14 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":{"members":[],"each":1,"me":"sam"},"out":"Suggest up to 1 book. Voting starts when an admin opens it."},
+  {"in":{"members":[],"each":2,"me":"sam"},"out":"Suggest up to 2 books. Voting starts when an admin opens it."},
+  {"in":{"members":[{"id":"ana","name":"Ana Reyes","isAdmin":true},{"id":"leo","name":"Leo Park","isAdmin":false}],"each":1,"me":"sam"},"out":"Suggest up to 1 book. Voting starts when Ana opens it."},
+  {"in":{"members":[{"id":"ana","name":"Ana Reyes","isAdmin":true},{"id":"leo","name":"Leo Park","isAdmin":false}],"each":2,"me":"sam"},"out":"Suggest up to 2 books. Voting starts when Ana opens it."},
+  {"in":{"members":[{"id":"sam","name":"Sam Rivers","isAdmin":true},{"id":"leo","name":"Leo Park","isAdmin":false}],"each":1,"me":"sam"},"out":"Suggest up to 1 book. Open voting when everyone's had a turn."},
+  {"in":{"members":[{"id":"sam","name":"Sam Rivers","isAdmin":true},{"id":"leo","name":"Leo Park","isAdmin":false}],"each":2,"me":"sam"},"out":"Suggest up to 2 books. Open voting when everyone's had a turn."},
+  {"in":{"members":[{"id":"ana","name":"Ana Reyes","isAdmin":true},{"id":"leo","name":"Leo Park","isAdmin":true},{"id":"sam","name":"Sam Rivers","isAdmin":false}],"each":1,"me":"sam"},"out":"Suggest up to 1 book. Voting starts when Ana or Leo opens it."},
+  {"in":{"members":[{"id":"ana","name":"Ana Reyes","isAdmin":true},{"id":"leo","name":"Leo Park","isAdmin":true},{"id":"sam","name":"Sam Rivers","isAdmin":false}],"each":2,"me":"sam"},"out":"Suggest up to 2 books. Voting starts when Ana or Leo opens it."},
+  {"in":{"members":[{"id":"ana","name":"Ana Reyes","isAdmin":true},{"id":"leo","name":"Leo Park","isAdmin":true},{"id":"mei","name":"Mei","isAdmin":true}],"each":1,"me":"sam"},"out":"Suggest up to 1 book. Voting starts when an admin opens it."},
+  {"in":{"members":[{"id":"ana","name":"Ana Reyes","isAdmin":true},{"id":"leo","name":"Leo Park","isAdmin":true},{"id":"mei","name":"Mei","isAdmin":true}],"each":2,"me":"sam"},"out":"Suggest up to 2 books. Voting starts when an admin opens it."},
+  {"in":{"members":[{"id":"ana","name":"Ana Reyes","isAdmin":true},{"id":"leo","name":"Leo Park","isAdmin":true},{"id":"mei","name":"Mei","isAdmin":true},{"id":"sam","name":"Sam Rivers","isAdmin":true}],"each":1,"me":"sam"},"out":"Suggest up to 1 book. Open voting when everyone's had a turn."},
+  {"in":{"members":[{"id":"ana","name":"Ana Reyes","isAdmin":true},{"id":"leo","name":"Leo Park","isAdmin":true},{"id":"mei","name":"Mei","isAdmin":true},{"id":"sam","name":"Sam Rivers","isAdmin":true}],"each":2,"me":"sam"},"out":"Suggest up to 2 books. Open voting when everyone's had a turn."}
+]}

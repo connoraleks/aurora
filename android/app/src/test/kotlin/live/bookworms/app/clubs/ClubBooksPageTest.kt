@@ -177,7 +177,7 @@ class ClubBooksPageTest : OnClubs() {
         show()
         appears("No book picked yet")
         assertTrue(heading("Pick a book"))
-        assertTrue(has(hasText("Choose the club's next read, or put a few up next.")) && has(hasText("Nothing lined up. Add a book.")))
+        assertTrue(has(hasText("Choose the club's next read, or put a few up next.")) && has(hasText("Nothing lined up. Add a book, or let the club vote on one.")))
         button("Choose a book").press()
         button("Add a book").press()
         assertEquals(listOf("choose for tide now", "choose for tide next"), opened)
@@ -187,7 +187,7 @@ class ClubBooksPageTest : OnClubs() {
     @Test fun `a club that has read nothing has no card for that`() {
         show("quiet")
         appears("An admin will pick the next read.")
-        assertTrue(has(hasText("Nothing lined up yet.")))
+        assertTrue(has(hasText("Nothing lined up yet. The club's vote picks what's next.")))
         assertFalse(heading("Finished"))
         assertFalse(has(hasText("Choose a book")) || has(hasText("Add a book")))
     }

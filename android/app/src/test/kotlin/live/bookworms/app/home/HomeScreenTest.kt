@@ -37,6 +37,7 @@ import kotlinx.serialization.builtins.serializer
 import live.bookworms.app.clubs.ClubDoors
 import live.bookworms.app.clubs.ClubStore
 import live.bookworms.app.clubs.ClubsHere
+import live.bookworms.app.clubs.OpenVotes
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.Invitation
@@ -124,7 +125,8 @@ class HomeScreenTest {
         val shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
         val actions = BookActions(service, shelf, notes) { "2026-12-29" }
-        val next = NextReadModel(service, SuggestionParts(shelf, Adding(service, shelf, actions), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes))
+        val adding = Adding(service, shelf, actions)
+        val next = NextReadModel(service, SuggestionParts(shelf, adding, Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes, OpenVotes(service, adding, ME, notes)))
         friends = FriendStore(service, copies, ME, notes) { NOON }
         val clubs = ClubStore(service, copies, ME, notes) { NOON }
         start = GettingStarted(service, friends, clubs, copies, ME, notes)
@@ -137,7 +139,7 @@ class HomeScreenTest {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }), {}) { NOON }, ClubsHere(clubs, shelf, ClubDoors({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}) { Outcome.Saved }), CardClubs(service, ME), almost, trophies::add, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, home, actions, service::chapters, start, { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }), {}) { NOON }, ClubsHere(clubs, shelf, ClubDoors({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, { _, _ -> }, {}, {}, {}) { Outcome.Saved }), CardClubs(service, ME), almost, trophies::add, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }

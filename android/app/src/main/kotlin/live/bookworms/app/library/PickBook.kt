@@ -80,9 +80,10 @@ internal class Pickers(val shelf: ShelfModel, val finder: SearchModel, val addin
  * Finds one book and says where it goes (BookSearchSheet on the iPhone): one of yours, any other, an
  * issue of a comic, or one typed in. Then the [step] about the picked one, with an arrow back to what was
  * found. The sheet goes once [saving] did what it's for, and what that failed at later is [tell]'s to say.
+ * [first] comes before anything is typed about a book, and something [unsaved] in the step is asked about.
  */
 @Composable
-internal fun PickBookSheet(title: String, name: String, pickers: Pickers, saving: Saving, tell: (String) -> Unit, close: () -> Unit, step: @Composable ColumnScope.(Picked) -> Unit) {
+internal fun PickBookSheet(title: String, name: String, pickers: Pickers, saving: Saving, tell: (String) -> Unit, close: () -> Unit, first: (@Composable () -> Unit)? = null, unsaved: Boolean = false, step: @Composable ColumnScope.(Picked) -> Unit) {
     CountSheet(Screen.FindABook)
     var picked by rememberSaveable(stateSaver = keptAsText<Picked?>()) { mutableStateOf(null) }
     var series by rememberSaveable(stateSaver = keptAsText<ComicSeries?>()) { mutableStateOf(null) }
@@ -98,7 +99,7 @@ internal fun PickBookSheet(title: String, name: String, pickers: Pickers, saving
             saving.left(tell)
             close()
         },
-        unsaved = hand.unsaved, done = saving.done(hand.unsaved), scroll = scroll, full = true,
+        unsaved = hand.unsaved || unsaved, done = saving.done(hand.unsaved || unsaved), scroll = scroll, full = true,
         back = if (one == null && run == null) null else ({ if (saving.busy) Unit else if (one != null) picked = null else series = null }),
     ) {
         when {
@@ -110,6 +111,7 @@ internal fun PickBookSheet(title: String, name: String, pickers: Pickers, saving
                     Segments("What to look for", listOf(false, true), comics, { if (it) "Comics" else "Books" }) { comics = it }
                     if (comics) FinderField(text, "Series, or series and issue (Saga 12)", "Search for a comic", pickers.finder, scroll, SearchScope.Comics)
                     else FinderField(text, "Title, author or ISBN", name, pickers.finder, scroll)
+                    if (first != null && !comics && text.text.isBlank()) first()
                     Found(text.text.trim().toString(), comics, pickers, { picked = it }) { series = it }
                     if (!comics) ByHand(hand, text.text.trim().toString()) { picked = Picked.Book(it) }
                 }

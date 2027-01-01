@@ -54,13 +54,13 @@ import live.bookworms.rules.ClubWords
 import live.bookworms.rules.MeetingTimes
 import live.bookworms.rules.SpaceBook
 
-/** Where what's about a club leads. [club] and [people] take its id, [person] a username. [all] is every club of yours. [start] and [join] get you into one, [invite] others into this one, and [settings] look after it, or get you out. [reports] is what its members reported. [books] are all of its books, and [choose] picks one to read now or next. [talk] is what the club says about one of them, by its id there. [meetings] are all the times it meets, and [meeting] is one of them. [polls] is what it asks itself. [read] puts a book in your library, as one you're reading. */
+/** Where what's about a club leads. [club] and [people] take its id, [person] a username. [all] is every club of yours. [start] and [join] get you into one, [invite] others into this one, and [settings] look after it, or get you out. [reports] is what its members reported. [books] are all of its books, and [choose] picks one to read now or next. [talk] is what the club says about one of them, by its id there. [meetings] are all the times it meets, and [meeting] is one of them. [polls] is what it asks itself, and [vote] how it picks its next book. [read] puts a book in your library, as one you're reading. */
 class ClubDoors(
     val club: (String) -> Unit, val people: (String) -> Unit, val book: (String) -> Unit, val person: (String) -> Unit,
     val all: () -> Unit, val start: () -> Unit, val join: () -> Unit, val invite: (String) -> Unit, val settings: (String) -> Unit, val reports: (String) -> Unit,
     val books: (String) -> Unit, val choose: (clubId: String, now: Boolean) -> Unit, val talk: (clubId: String, clubBookId: String) -> Unit,
     val meetings: (String) -> Unit, val meeting: (clubId: String, meetingId: String) -> Unit,
-    val wishlists: (String) -> Unit, val polls: (String) -> Unit, val read: suspend (SpaceBook) -> Outcome,
+    val wishlists: (String) -> Unit, val polls: (String) -> Unit, val vote: (String) -> Unit, val read: suspend (SpaceBook) -> Outcome,
 )
 
 /** Your copy of the club's book, and how far you are in it: your library says it once [books] is in, so a log moves the card at once. */
@@ -91,7 +91,7 @@ internal fun ClubPanel(club: MyClub, card: ClubCard?, books: List<ShelfRow>?, do
                 }
             }
             val book = card?.book
-            if (book != null) Reading(club, card, book, yours.percent, doors, last) else NoBook(club, card, last)
+            if (book != null) Reading(club, card, book, yours.percent, doors, last) else NoBook(club, card, doors, last)
         }
     }
 }
@@ -101,6 +101,7 @@ private fun BookMenu.about(club: MyClub, card: ClubCard?, yours: Yours, doors: C
     add(Choice("View club", R.drawable.groups) { doors.club(club.id) })
     if (book != null) add(Choice("View book", R.drawable.book) { doors.book(book.id) })
     card?.talk?.let { add(Choice("Discussion", R.drawable.comment) { doors.talk(club.id, it) }) }
+    card?.round?.let { add(Choice(ClubWords.roundAction(it.voting), R.drawable.vote) { doors.vote(club.id) }) }
     card?.meeting?.let { add(Choice("Next meeting", R.drawable.calendar) { doors.meeting(club.id, it.id) }) }
     if (club.role.isAdmin) add(Choice("Invite people", R.drawable.person_add) { doors.invite(club.id) })
     if (book == null) return@buildList
@@ -152,14 +153,19 @@ private fun Reading(club: MyClub, card: ClubCard, book: SpaceBook, mine: Double?
 }
 
 @Composable
-private fun NoBook(club: MyClub, card: ClubCard?, last: @Composable (@Composable () -> Unit) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun NoBook(club: MyClub, card: ClubCard?, doors: ClubDoors, last: @Composable (@Composable () -> Unit) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     // Without an answer nobody knows whether it has one.
     if (card != null) Overline("No book yet")
     Name(club)
     val members = ClubWords.members(club.members)
     if (card == null) return@Column last { Text(members, color = Theme.colors.inkMuted, style = Theme.footnote) }
     Text(card.round?.let { ClubWords.round(it.voting, it.nominations) } ?: "Nothing picked yet. $members.", color = Theme.colors.inkMuted, style = Theme.footnote)
-    last { NextOne(card) }
+    last {
+        Beside(Modifier.fillMaxWidth(), under = 0.dp) {
+            NextOne(card)
+            card.round?.let { SmallPill(ClubWords.roundAction(it.voting), { doors.vote(club.id) }, strong = true) }
+        }
+    }
 }
 
 /** With its emblem, small, and what you are in it. */

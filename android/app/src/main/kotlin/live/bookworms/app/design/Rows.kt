@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,6 +67,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -213,8 +215,12 @@ fun SmallPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 
 /** "3 new", filled. On what's filled already it's the other way around. */
 @Composable
-fun Fresh(count: Int, onStrong: Boolean = false) = Text(
-    Words.fresh(count), Modifier.background(if (onStrong) Theme.colors.primaryInk else Theme.colors.accent, CircleShape).padding(horizontal = 7.dp),
+fun Fresh(count: Int, onStrong: Boolean = false) = Badge(Words.fresh(count), onStrong)
+
+/** The same with other [words]. TalkBack [says] what they're about. */
+@Composable
+fun Badge(words: String, onStrong: Boolean = false, says: String? = null) = Text(
+    words, (if (says == null) Modifier else Modifier.clearAndSetSemantics { contentDescription = says }).background(if (onStrong) Theme.colors.primaryInk else Theme.colors.accent, CircleShape).padding(horizontal = 7.dp),
     color = if (onStrong) Theme.colors.primary else Theme.colors.accentInk, maxLines = 1, style = Theme.footnote.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
 )
 
@@ -381,8 +387,8 @@ fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard
 
 /** The ⋯ that opens a menu with [choices]. What it's about may [turn] it [open] too, when it's held. */
 @Composable
-fun MenuButton(says: String, open: Boolean, turn: (Boolean) -> Unit, modifier: Modifier = Modifier, choices: List<Choice>) = Box(modifier) {
-    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { turn(true) }.semantics { contentDescription = says }, contentAlignment = Alignment.Center) {
+fun MenuButton(says: String, open: Boolean, turn: (Boolean) -> Unit, modifier: Modifier = Modifier, choices: List<Choice>, enabled: Boolean = true) = Box(modifier) {
+    Box(Modifier.size(48.dp).clip(CircleShape).alpha(if (enabled) 1f else 0.4f).clickable(enabled, role = Role.Button) { turn(true) }.semantics { contentDescription = says }, contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.more), null, Modifier.size(22.dp), tint = Theme.colors.inkMuted)
     }
     ChoiceMenu(open, { turn(false) }, choices)
@@ -415,15 +421,27 @@ fun <T> Lines(all: List<T>, name: (T) -> Any, line: @Composable (T) -> Unit) = C
 /** What holding a line does. [says] is for TalkBack. */
 class Hold(val says: String, val act: () -> Unit)
 
-/** A line of a list that opens something: what [start]s it, its [title], and [facts] and more [under] that. [fresh] is how much is new there. */
+/** A line that can be tapped and held. Where there's nothing to [open] it only says what it is. A touch has round corners, and the shadow of a cover in it isn't cut off by them. */
+@Composable
+fun TouchRow(open: (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true, hold: Hold? = null, says: String? = null, gap: Dp = 12.dp, inset: Dp = 8.dp, content: @Composable RowScope.() -> Unit) {
+    val touches = remember { MutableInteractionSource() }
+    Box(modifier) {
+        Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).indication(touches, ripple()))
+        Row(
+            Modifier.fillMaxWidth().then(
+                if (open == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.combinedClickable(touches, null, enabled, role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open),
+            ).then(if (says == null) Modifier else Modifier.semantics { contentDescription = says }).heightIn(min = 48.dp).padding(vertical = inset),
+            horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically, content = content,
+        )
+    }
+}
+
+/** A line of a list that opens something: what [start]s it, its [title], and [facts] and more [under] that. [fresh] is how much is new there. TalkBack [says] all of it, unless it's told otherwise. */
 @Composable
 fun OpenRow(
     title: String, facts: List<String>, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, strong: String? = null, chevron: Boolean = true,
-    hold: Hold? = null, fresh: Int = 0, under: @Composable () -> Unit = {}, start: @Composable () -> Unit = {},
-) = Row(
-    modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(enabled = enabled, role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = open).heightIn(min = 48.dp).padding(vertical = 8.dp),
-    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-) {
+    hold: Hold? = null, fresh: Int = 0, says: String? = null, under: @Composable () -> Unit = {}, start: @Composable () -> Unit = {},
+) = TouchRow(open, modifier, enabled, hold, says) {
     start()
     RowWords(title, facts, strong, Modifier.weight(1f), under)
     if (fresh > 0) Fresh(fresh)

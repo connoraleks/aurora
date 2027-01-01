@@ -36,6 +36,7 @@ import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
 import live.bookworms.rules.SpaceBook
+import live.bookworms.rules.VoteStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -219,14 +220,33 @@ class ClubPageTest : OnClubs() {
         show()
         appears("2 open")
         for ((title, status) in listOf("Books" to "3 finished", "Meetings" to "Jan 7", "Wishlists" to "3 in common", "Polls" to "2 open")) assertTrue(title, has(hasClickAction() and hasText(title) and hasText(status)))
-        for (title in listOf("Books", "Meetings", "Wishlists", "Polls")) tile(title).performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(listOf("books of tide", "meetings of tide", "wishlists of tide", "polls of tide"), opened)
+        for (title in listOf("Books", "Vote", "Meetings", "Wishlists", "Polls")) tile(title).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("books of tide", "vote of tide", "meetings of tide", "wishlists of tide", "polls of tide"), opened)
         page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `the vote's says how far it is, and when it's your turn`() {
+        service.withVote(VoteStatus.Voting)
+        show()
+        appears("Voting is open")
+        assertTrue(has(hasText("Vote") and hasText("Voting is open") and hasContentDescription("Your turn")))
+        service.withVote(VoteStatus.Voting, listOf("n-hild"))
+        later { model.load() }
+        goes("Your turn")
+        // You have one in it already.
+        service.withVote(VoteStatus.Nominating)
+        later { model.load() }
+        appears("Nominations open")
+        assertFalse(has(says("Your turn")))
+        service.votes += "tide" to service.votes.getValue("tide").map { it.copy(nominations = it.nominations.filter { one -> one.byId != ME }) }
+        later { model.load() }
+        appears("Your turn")
     }
 
     @Test fun `with nothing there yet they say so`() {
         show()
         appears("Bring yours")
+        assertTrue(has(hasText("Vote") and hasText("None open")))
         assertTrue(has(hasText("Wishlists") and hasText("Bring yours")) && has(hasText("Polls") and hasText("None open")))
         service.brought = mapOf("tide" to listOf(BroughtList("ana")))
         later { model.load() }
@@ -235,10 +255,10 @@ class ClubPageTest : OnClubs() {
 
     @Test fun `what couldn't be asked has no words, and opens all the same`() {
         service.withPolls().withWishes()
-        service.before = { if (listOf("openPolls", "broughtLists").any(it::startsWith)) throw BackendError(500, "XX000", "no") }
+        service.before = { if (listOf("openPolls", "broughtLists", "roundTurn").any(it::startsWith)) throw BackendError(500, "XX000", "no") }
         show()
         appears("3 finished")
-        for (title in listOf("Wishlists", "Polls")) assertEquals(listOf(title), tile(title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+        for (title in listOf("Vote", "Wishlists", "Polls")) assertEquals(listOf(title), tile(title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
         tile("Wishlists").performSemanticsAction(SemanticsActions.OnClick)
         tile("Polls").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("wishlists of tide", "polls of tide"), opened)
@@ -249,10 +269,10 @@ class ClubPageTest : OnClubs() {
         service.fresh = mapOf("cb-Emma" to 2)
         show()
         appears("2 new")
-        val (books, meetings, wishlists, polls) = listOf("Books", "Meetings", "Wishlists", "Polls").map(::box)
-        assertTrue(books.right < meetings.left && books.bottom < wishlists.top && wishlists.right < polls.left)
-        assertEquals(books.top, meetings.top)
-        assertEquals(books.size, meetings.size)
+        val (books, vote, meetings, wishlists, polls) = listOf("Books", "Vote", "Meetings", "Wishlists", "Polls").map(::box)
+        assertTrue(books.right < vote.left && books.bottom < meetings.top && meetings.right < wishlists.left && meetings.bottom < polls.top)
+        assertEquals(books.top, vote.top)
+        assertEquals(books.size, vote.size)
         assertEquals(books.size, polls.size)
     }
 

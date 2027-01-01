@@ -11,6 +11,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BroughtList
+import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.discover.Dismissals
@@ -21,6 +22,9 @@ import live.bookworms.app.discover.Tastes
 import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.MyShelves
+import live.bookworms.rules.ClubRole
+import live.bookworms.rules.SpaceBook
+import live.bookworms.rules.VoteStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,13 +34,15 @@ import org.robolectric.annotation.Config
 /** The lists a club brings, what they share, and bringing yours. */
 class WishlistsPageTest : OnTide() {
     private val shelves by lazy { MyShelves(service, yourBooks.books, { yourBooks.refresh() }, copies, ME, notes) }
-    private val parts by lazy { SuggestionParts(yourBooks, Adding(service, yourBooks, BookActions(service, yourBooks, notes)), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes) }
+    private val adding by lazy { Adding(service, yourBooks, BookActions(service, yourBooks, notes)) }
+    private val parts by lazy { SuggestionParts(yourBooks, adding, Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes, OpenVotes(service, adding, ME, notes)) }
+    private val vote by lazy { VoteModel(service, club, store, copies, "tide", ME, notes) }
     private val model by lazy { WishlistsModel(service, club, store, "tide", ME, parts, shelves) }
     private val suggested = SuggestionDoors({ opened += "book $it" }, { opened += "like ${it.title}" }, { opened += "find" }) { opened += "awards" }
 
     private fun all(yours: BroughtList? = null, until: String = "Who's in") {
         service.withWishes(yours)
-        inRoom { WishlistsPage(model, club, clubDoors, suggested) { opened += "back" } }
+        inRoom { WishlistsPage(model, club, vote, clubDoors, suggested) { opened += "back" } }
         appears(until)
     }
 
@@ -54,6 +60,101 @@ class WishlistsPageTest : OnTide() {
         wish("Hild").press()
         assertEquals(listOf("book b-hild"), opened)
         page.everyTargetIsBigEnough()
+    }
+
+    /** With a round that has Piranesi in it, and Circe of yours. */
+    private fun round(status: VoteStatus = VoteStatus.Nominating) {
+        val (now, last) = FakeBackend().withVote(status).votes.getValue("tide")
+        service.votes = mapOf("tide" to listOf(now.copy(nominations = now.nominations.map { if (it.club) it.copy(book = SpaceBook("b-piranesi", "Piranesi", listOf("Susanna Clarke"))) else it }.filter { it.book.id != "b-hild" }), last))
+    }
+
+    @Test fun `who runs it starts a vote with the most wanted`() {
+        all()
+        appears("Start a vote with the top")
+        assertFalse(has(says("Nominate Hild")))
+        called("How many books: 5").press()
+        pick("3")
+        button("Start the vote").press()
+        until { notes.now.value?.text == "Added to the vote." }
+        assertEquals(listOf("nominateTop tide 3"), asked("nominateTop"))
+        appears("From our wishlists: see nominations")
+        assertEquals("Nominated", words("Hild").last())
+        // None is left to add.
+        assertFalse(has(says("the top")))
+        button("From our wishlists: see nominations").press()
+        assertEquals(listOf("vote of tide"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `while it takes nominations they go in one by one, or the most wanted`() {
+        round()
+        all()
+        appears("Add the top")
+        assertEquals("Nominated", words("Piranesi").last())
+        called("Nominate Hild").press()
+        goes("Nominate Hild")
+        assertEquals(listOf("nominate r-feb b-hild On 2 wishlists"), asked("nominate "))
+        assertEquals("Nominated", words("Hild").last())
+        assertFalse("nothing is left to add", has(says("Add the top")))
+        assertTrue(has(hasText("February pick: see nominations")))
+    }
+
+    @Test fun `what didn't go in is said`() {
+        round()
+        all()
+        appears("Add the top")
+        fails("nominate", broken)
+        button("Add").press()
+        appears("Couldn't add those books.")
+        dialog("OK").press()
+        goes("Couldn't add those books.")
+        called("Nominate Hild").press()
+        appears("Couldn't nominate that book.")
+        dialog("OK").press()
+        assertTrue(has(says("Nominate Hild")))
+    }
+
+    @Test fun `a member nominates, and starts nothing`() {
+        all()
+        appears("Start a vote")
+        role(ClubRole.Member)
+        later { model.load() }
+        goes("Start a vote")
+        round()
+        later { vote.look() }
+        appears("Nominate Hild")
+        assertFalse(has(says("Add the top")))
+    }
+
+    @Test fun `once voting is open there's only the way to it`() {
+        round(VoteStatus.Voting)
+        all()
+        appears("Voting is open: rank the books")
+        for (words in listOf("the top", "Nominate Hild", "Suggest to")) assertFalse(words, has(says(words)))
+        button("Voting is open: rank the books").press()
+        assertEquals(listOf("vote of tide"), opened)
+    }
+
+    @Test fun `what suits you can go into this club's vote, and no other's`() {
+        round()
+        service.clubs = service.clubs.map { it.copy(role = ClubRole.Owner) }
+        service.votes += "quiet" to listOf(service.votes.getValue("tide").first().let { it.copy(round = it.round.copy(id = "r-quiet")) })
+        all()
+        appears("Add the top")
+        appears("Leo Park wants to read")
+        called("More options for Dune").press()
+        appears("Suggest to Tidewater")
+        assertFalse(has(says("Suggest to Quiet Pages")))
+        pick("Suggest to Tidewater")
+        until { notes.now.value?.text == "Suggested Dune to Tidewater." }
+        assertEquals(listOf("nominate r-feb b-dune From our wishlists"), asked("nominate "))
+    }
+
+    @Test fun `a vote that couldn't be asked offers nothing`() {
+        fails("rounds", broken)
+        all()
+        assertTrue(has(hasText("Hild")))
+        assertFalse(has(says("the top")) || has(says("Nominate ")))
     }
 
     @Test fun `a book of yours has its menu when held, another none`() {
@@ -126,7 +227,7 @@ class WishlistsPageTest : OnTide() {
             later { model.load() }
             appears(words)
         }
-        inRoom { WishlistsPage(model, club, clubDoors, suggested) {} }
+        inRoom { WishlistsPage(model, club, vote, clubDoors, suggested) {} }
         appears("No book is on two lists yet. Bring yours to see what you share.")
         service.brought = mapOf("tide" to listOf(BroughtList("ana"), BroughtList(ME)))
         none("No book is on two lists yet. Tap + on one below and it moves up here.")
@@ -151,7 +252,7 @@ class WishlistsPageTest : OnTide() {
         service.withWishes()
         val note = "Ana's list shows here when they share their reading with you."
         service.othersWishes = service.othersWishes.copy(rows = emptyList(), note = note)
-        inRoom { WishlistsPage(model, club, clubDoors, suggested) {} }
+        inRoom { WishlistsPage(model, club, vote, clubDoors, suggested) {} }
         appears(note)
     }
 
@@ -203,8 +304,10 @@ class WishlistsPageTest : OnTide() {
     }
 
     @Test @Config(fontScale = 2f) fun `with large text everything can still be tapped`() {
+        round()
         all(BroughtList(ME))
         assertEquals(listOf("1", "Piranesi", "Susanna Clarke", "3 of 3 · Ana Reyes, Leo Park, Sam Rivers", "Nominated"), words("Piranesi"))
+        appears("Nominate Hild")
         page.everyTargetIsBigEnough()
     }
 }

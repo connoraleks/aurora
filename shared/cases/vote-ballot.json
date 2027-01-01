@@ -1,0 +1,14 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":{"ranked":0,"left":0,"changing":false},"out":{"help":"Tap the books in the order you want them, your favorite first.","next":"Your favorite","tray":"On the ballot","unsent":"Not sent yet. This device keeps your order."}},
+  {"in":{"ranked":0,"left":0,"changing":true},"out":{"help":"Change what you like. Your old vote counts until you save.","next":"Your favorite","tray":"On the ballot","unsent":"Not saved yet. This device keeps your order."}},
+  {"in":{"ranked":0,"left":1,"changing":false},"out":{"help":"Tap the books in the order you want them, your favorite first.","next":"Your favorite","tray":"On the ballot","unsent":"Not sent yet. This device keeps your order."}},
+  {"in":{"ranked":0,"left":1,"changing":true},"out":{"help":"Change what you like. Your old vote counts until you save.","next":"Your favorite","tray":"On the ballot","unsent":"Not saved yet. This device keeps your order."}},
+  {"in":{"ranked":1,"left":0,"changing":false},"out":{"help":"That's the only book this time.","next":"Your next one","tray":"Left out for now","unsent":"Not sent yet. This device keeps your order."}},
+  {"in":{"ranked":1,"left":0,"changing":true},"out":{"help":"Change what you like. Your old vote counts until you save.","next":"Your next one","tray":"Left out for now","unsent":"Not saved yet. This device keeps your order."}},
+  {"in":{"ranked":1,"left":1,"changing":false},"out":{"help":"Tap the rest in order. A book you leave out gets no points.","next":"Your next one","tray":"Left out for now","unsent":"Not sent yet. This device keeps your order."}},
+  {"in":{"ranked":1,"left":1,"changing":true},"out":{"help":"Change what you like. Your old vote counts until you save.","next":"Your next one","tray":"Left out for now","unsent":"Not saved yet. This device keeps your order."}},
+  {"in":{"ranked":2,"left":0,"changing":false},"out":{"help":"That's all of them. Drag to change the order.","next":"Your next one","tray":"Left out for now","unsent":"Not sent yet. This device keeps your order."}},
+  {"in":{"ranked":2,"left":0,"changing":true},"out":{"help":"Change what you like. Your old vote counts until you save.","next":"Your next one","tray":"Left out for now","unsent":"Not saved yet. This device keeps your order."}},
+  {"in":{"ranked":2,"left":1,"changing":false},"out":{"help":"Tap the rest in order. A book you leave out gets no points.","next":"Your next one","tray":"Left out for now","unsent":"Not sent yet. This device keeps your order."}},
+  {"in":{"ranked":2,"left":1,"changing":true},"out":{"help":"Change what you like. Your old vote counts until you save.","next":"Your next one","tray":"Left out for now","unsent":"Not saved yet. This device keeps your order."}}
+]}

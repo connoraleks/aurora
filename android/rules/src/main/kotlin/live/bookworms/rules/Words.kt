@@ -33,6 +33,14 @@ object Words {
     fun listed(items: List<String>, word: String = "and"): String =
         if (items.size < 2) items.firstOrNull().orEmpty() else "${items.dropLast(1).joinToString(", ")} $word ${items.last()}"
 
+    /** "1st", "12th" */
+    fun ordinal(n: Int): String = "$n" + if (n % 100 in 11..13) "th" else when (n % 10) {
+        1 -> "st"
+        2 -> "nd"
+        3 -> "rd"
+        else -> "th"
+    }
+
     /** "Ana, Leo and 3 more": up to three are all named, a longer list only by its first two. */
     fun listedShort(items: List<String>, rest: String = "more"): String {
         if (items.size <= 3) return listed(items)

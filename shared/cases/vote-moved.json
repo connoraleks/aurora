@@ -1,0 +1,20 @@
+{"from": "src/domain/book-vote.ts", "cases": [
+  {"in":{"order":["a","b","c"],"id":"a","place":-1},"out":["a","b","c"]},
+  {"in":{"order":["a","b","c"],"id":"c","place":-1},"out":["c","a","b"]},
+  {"in":{"order":["a","b","c"],"id":"new","place":-1},"out":["new","a","b","c"]},
+  {"in":{"order":["a","b","c"],"id":"a","place":0},"out":["a","b","c"]},
+  {"in":{"order":["a","b","c"],"id":"c","place":0},"out":["c","a","b"]},
+  {"in":{"order":["a","b","c"],"id":"new","place":0},"out":["new","a","b","c"]},
+  {"in":{"order":["a","b","c"],"id":"a","place":1},"out":["b","a","c"]},
+  {"in":{"order":["a","b","c"],"id":"c","place":1},"out":["a","c","b"]},
+  {"in":{"order":["a","b","c"],"id":"new","place":1},"out":["a","new","b","c"]},
+  {"in":{"order":["a","b","c"],"id":"a","place":2},"out":["b","c","a"]},
+  {"in":{"order":["a","b","c"],"id":"c","place":2},"out":["a","b","c"]},
+  {"in":{"order":["a","b","c"],"id":"new","place":2},"out":["a","b","new","c"]},
+  {"in":{"order":["a","b","c"],"id":"a","place":3},"out":["b","c","a"]},
+  {"in":{"order":["a","b","c"],"id":"c","place":3},"out":["a","b","c"]},
+  {"in":{"order":["a","b","c"],"id":"new","place":3},"out":["a","b","c","new"]},
+  {"in":{"order":["a","b","c"],"id":"a","place":9},"out":["b","c","a"]},
+  {"in":{"order":["a","b","c"],"id":"c","place":9},"out":["a","b","c"]},
+  {"in":{"order":["a","b","c"],"id":"new","place":9},"out":["a","b","c","new"]}
+]}

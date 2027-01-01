@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import live.bookworms.app.clubs.OpenVotes
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SavedCopies
@@ -48,7 +49,7 @@ data class SuggestionsNow(
 )
 
 /** What every list of suggestions works with. */
-class SuggestionParts(val shelf: ShelfModel, val adding: Adding, val dismissals: Dismissals, val tastes: Tastes, val seen: SeenSuggestions, val notes: Notes)
+class SuggestionParts(val shelf: ShelfModel, val adding: Adding, val dismissals: Dismissals, val tastes: Tastes, val seen: SeenSuggestions, val notes: Notes, val votes: OpenVotes)
 
 /** The books you turned down, on whichever page. It goes on when that page is gone, and so does its Undo. */
 class Dismissals(private val backend: Backend, private val notes: Notes) : ViewModel() {
@@ -110,6 +111,9 @@ class Suggestions(
 
     private val rest = MutableStateFlow(Rest())
     private val adding = parts.adding
+
+    /** The clubs that could have one of them. */
+    val votes: OpenVotes get() = parts.votes
 
     /** The books something is being done with, by their own key. */
     val busy: StateFlow<Set<String>> get() = adding.busy

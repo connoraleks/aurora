@@ -34,6 +34,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.flow.map
+import live.bookworms.app.clubs.OpenVotes
+import live.bookworms.app.clubs.withVote
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -52,6 +54,7 @@ import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
+import live.bookworms.rules.VoteStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -85,7 +88,8 @@ class DiscoverPageTest {
     private val parts by lazy {
         val copies = copiesHere()
         val shelf = ShelfModel(service, copies, ME)
-        SuggestionParts(shelf, Adding(service, shelf, BookActions(service, shelf, notes)), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes)
+        val adding = Adding(service, shelf, BookActions(service, shelf, notes))
+        SuggestionParts(shelf, adding, Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes, OpenVotes(service, adding, ME, notes))
     }
 
     private fun put(content: @Composable () -> Unit) {
@@ -179,6 +183,35 @@ class DiscoverPageTest {
         goes("More options for Novel 1")
         assertEquals("Under 320 pages from now on.", notes.now.value?.text)
         assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test fun `a club that takes nominations can have it`() {
+        service.withVote(VoteStatus.Nominating)
+        show()
+        appears("Picked for you")
+        page.waitUntil(5_000) { page.waitForIdle(); "openRounds" in service.asked }
+        scrollTo("More options for Salt")
+        named("More options for Salt").performClick()
+        button("Suggest to Tidewater").performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); notes.now.value != null }
+        assertEquals("Suggested Salt to Tidewater.", notes.now.value?.text)
+        assertTrue("nominate r-feb cat-Salt Found in Discover" in service.asked)
+        // It's there now.
+        scrollTo("More options for Salt")
+        named("More options for Salt").performClick()
+        button("Suggest to Tidewater").performClick()
+        appears("That book is already nominated.")
+        button("OK").performClick()
+        // Voting opened while you looked around.
+        service.withVote(VoteStatus.Voting)
+        scrollTo("More options for Novel 1")
+        named("More options for Novel 1").performScrollTo().performClick()
+        button("Suggest to Tidewater").performClick()
+        appears("Nominations are closed for this round.")
+        button("OK").performClick()
+        named("More options for Novel 1").performScrollTo().performClick()
+        button("More like this").assertExists()
+        button("Suggest to Tidewater").assertDoesNotExist()
     }
 
     @Test fun `one you've read gets its stars, or none`() {

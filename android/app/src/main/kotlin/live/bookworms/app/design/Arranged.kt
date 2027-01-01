@@ -22,6 +22,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -55,14 +56,16 @@ private val Edge = 40.dp
 /**
  * Rows you put in order: drag one by its handle, or tap the handle for the same without dragging.
  * TalkBack has these ways on the row itself too. What's dragged to the edge of what [scroll] shows
- * brings on more. A row says [words], and has [end] beside its handle.
+ * brings on more. A row says [words], and has [end] beside its handle. A tap on it can [open] what it's
+ * about. [moved] hears where one was put, and nothing moves while it isn't [enabled].
  */
 @Composable
 fun <T : Any> Arranged(
-    ids: () -> List<T>, name: (T) -> String, scroll: ScrollState, arrange: (List<T>) -> Unit, end: @Composable (T) -> Unit = {}, words: @Composable (at: Int, id: T) -> Unit,
+    ids: () -> List<T>, name: (T) -> String, scroll: ScrollState, arrange: (List<T>) -> Unit, end: @Composable (T) -> Unit = {}, enabled: Boolean = true, open: ((T) -> Unit)? = null, moved: (id: T, at: Int) -> Unit = { _, _ -> }, words: @Composable (at: Int, id: T) -> Unit,
 ) {
     val feel = LocalHapticFeedback.current
     val heights = remember { HashMap<T, Int>() }
+    val put by rememberUpdatedState(moved)
     fun height(id: T) = heights[id] ?: 0
     var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var dragged by remember { mutableStateOf<T?>(null) }
@@ -113,15 +116,25 @@ fun <T : Any> Arranged(
                         .onSizeChanged { heights[id] = it.height }.then(if (lifted) Modifier.background(Theme.card.surfaceRaised) else Modifier),
                 ) {
                     if (i > 0) RowDivider(Modifier.padding(horizontal = 16.dp))
-                    val ways = ways(i, order.lastIndex).map { (says, to) -> Choice(says) { arrange((ids() - id).toMutableList().apply { add(to, id) }) } }
-                    Movable(name(id), ways, { words(i, id) }, { end(id) }, Modifier.pointerInput(id) {
+                    val ways = if (!enabled) emptyList() else ways(i, order.lastIndex).map { (says, to) ->
+                        Choice(says) {
+                            arrange((ids() - id).toMutableList().apply { add(to, id) })
+                            moved(id, to)
+                        }
+                    }
+                    var from = 0
+                    Movable(name(id), ways, alone = order.size == 1, open?.let { { it(id) } }, { words(i, id) }, { end(id) }, if (!enabled) Modifier else Modifier.pointerInput(id) {
                         detectVerticalDragGestures(
                             onDragStart = {
                                 by = 0f
                                 dragged = id
+                                from = ids().indexOf(id)
                                 feel.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                             },
-                            onDragEnd = { dragged = null }, onDragCancel = { dragged = null },
+                            onDragEnd = {
+                                dragged = null
+                                ids().indexOf(id).let { if (it != from) put(id, it) }
+                            }, onDragCancel = { dragged = null },
                         ) { change, distance ->
                             change.consume()
                             drag(id, distance)
@@ -152,10 +165,10 @@ private fun ways(at: Int, last: Int): List<Pair<String, Int>> = listOfNotNull(
 )
 
 @Composable
-private fun Movable(name: String, ways: List<Choice>, words: @Composable () -> Unit, end: @Composable () -> Unit, handle: Modifier) = Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Movable(name: String, ways: List<Choice>, alone: Boolean, tap: (() -> Unit)?, words: @Composable () -> Unit, end: @Composable () -> Unit, handle: Modifier) = Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     var open by remember { mutableStateOf(false) }
     Box(
-        Modifier.weight(1f).padding(vertical = 12.dp).semantics(mergeDescendants = true) {
+        Modifier.weight(1f).then(if (tap == null) Modifier else Modifier.clickable(onClick = tap)).padding(vertical = 12.dp).semantics(mergeDescendants = true) {
             customActions = ways.map { way ->
                 CustomAccessibilityAction(way.label) {
                     way.pick()
@@ -165,9 +178,9 @@ private fun Movable(name: String, ways: List<Choice>, words: @Composable () -> U
         },
     ) { words() }
     end()
-    Box {
+    if (!alone) Box {
         Box(
-            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { open = true }.then(handle).semantics { contentDescription = "Move $name" },
+            Modifier.size(48.dp).clip(CircleShape).clickable(ways.isNotEmpty(), role = Role.Button) { open = true }.then(handle).semantics { contentDescription = "Move $name" },
             contentAlignment = Alignment.Center,
         ) { Icon(painterResource(R.drawable.handle), null, Modifier.size(24.dp), tint = Theme.colors.inkMuted) }
         ChoiceMenu(open, { open = false }, ways)
