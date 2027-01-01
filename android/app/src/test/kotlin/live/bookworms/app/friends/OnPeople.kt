@@ -51,6 +51,7 @@ abstract class OnPeople {
     protected val activity by lazy { ActivityStore(service, store, copies, ME, notes) { time } }
     protected val quotes by lazy { QuotesOnPage(service, ShelfModel(service, copies, ME), notes) }
     protected val league by lazy { LeagueStore(service, store, ME, notes, { ZoneOffset.UTC }) { time } }
+    protected val between by lazy { NotesStore(service, store, notes, yourBooks.savedChanges) { time } }
     protected val looks by lazy { ShelfLooks(service, copies, ME, notes) }
     protected val trophies by lazy { Trophies(service, notes) }
     protected val moves by lazy { TrophyMoves(trophies, looks, notes::show) }
