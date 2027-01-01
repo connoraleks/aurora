@@ -21,6 +21,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.SharedShelves
 import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.Words
 
@@ -95,16 +96,20 @@ class MyShelves(
 
     /** False when it can't be asked. */
     private suspend fun ask(): Boolean {
-        reached = false
-        val fresh = try {
-            backend.shelves()
+        try {
+            askNow()
         } catch (_: BackendError) {
             return false
         }
+        return true
+    }
+
+    private suspend fun askNow() {
+        reached = false
+        val fresh = backend.shelves()
         reached = true
         keep(fresh)
         keepCopy().join()
-        return true
     }
 
     /** The shelves this copy stands on. */
@@ -150,6 +155,39 @@ class MyShelves(
         val change = Change("show" to id to to) { all -> all.map { if (it.id == id) it.copy(audience = to.key) else it } }
         return saving(change, { all -> all.any { it.id == id && it.audience == to.key } }) { backend.changeAudience(id, to.key) }
     }
+
+    /** Whether its books are numbered, in your order. */
+    suspend fun number(id: String, on: Boolean): Outcome {
+        val change = Change("number" to id to on) { all -> all.map { if (it.id == id) it.copy(numbered = on) else it } }
+        return saving(change, { all -> all.any { it.id == id && it.numbered == on } }) { backend.numberShelf(id, on) }
+    }
+
+    /** Copies of somebody's shelf of which nobody could say whether they got made, each with the shelves there were before. */
+    private val uncopied = HashMap<String, Set<String>>()
+
+    /** A shelf of your own with the books of somebody's called [name]. The database names it. [made] gets its id once it's there. */
+    suspend fun copyOf(shelfId: String, name: String, made: (id: String) -> Unit): Outcome = change(Change("copy" to shelfId) { it }) {
+        try {
+            // Without knowing which shelves there were, nobody could tell later which one is the copy.
+            if (saved == null || shelfId in uncopied) askNow()
+            val before = uncopied[shelfId] ?: saved.orEmpty().mapTo(HashSet()) { it.id }
+            fun found() = saved?.find { it.id !in before && isCopy(it.name, name) }?.id
+            val id = found().takeIf { shelfId in uncopied } ?: try {
+                backend.copyShelf(shelfId).also { ask() }
+            } catch (e: BackendError) {
+                if (!e.isUnsure) throw e
+                if (!ask()) uncopied[shelfId] = before
+                found() ?: throw e
+            }
+            uncopied -= shelfId
+            made(id)
+        } catch (e: BackendError) {
+            throw BackendError(e.status, e.code, e.message.orEmpty(), e.forReader ?: SharedShelves.copyError(""))
+        }
+    }
+
+    /** As the database names one: "Cozy", or "Cozy (copy 2)" when you have a Cozy. A long name is cut for that. */
+    private fun isCopy(name: String, of: String) = name.equals(of.trim(), ignoreCase = true) || name.contains(" (copy") && name.startsWith(of.trim().take(51).trim(), ignoreCase = true)
 
     /** Only the shelf goes. Its books stay in your library. */
     suspend fun remove(id: String): Outcome =
@@ -272,6 +310,7 @@ class MyShelves(
 
     private fun why(e: BackendError): String = when {
         e.isOffline -> BookActions.OFFLINE
+        e.forReader != null -> e.forReader
         e.code == TAKEN -> "You already have a shelf with that name."
         e.code == BackendError.GONE -> GONE
         e.code == NO_BOOK -> BookActions.GONE
