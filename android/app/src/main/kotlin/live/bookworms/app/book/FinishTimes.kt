@@ -52,18 +52,24 @@ internal fun FinishTimesFold(times: List<FinishTime>, me: String, open: Boolean,
         }
     }
     if (open) Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val done = FinishTimes.done(times)
-        if (done.isNotEmpty()) Column {
-            done.forEachIndexed { i, time ->
-                if (i > 0) RowDivider()
-                Place(time, you = time.id == me) { doors.person(time.username) }
-            }
-        }
-        val reading = FinishTimes.stillReading(times, me)
-        if (reading.isNotEmpty()) Column(Modifier.fillMaxWidth().background(Theme.colors.accentSoft, Soft).padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (time in reading) StillReading(time) { doors.person(time.username) }
-        }
+        FinishPlaces(times, me, doors.person)
         Text(FinishTimes.NOTE, color = Theme.colors.inkMuted, style = Theme.footnote)
+    }
+}
+
+/** Who took how many days, and then who is still at it. Each leads to that [person]. */
+@Composable
+internal fun FinishPlaces(times: List<FinishTime>, me: String, person: (username: String) -> Unit) {
+    val done = FinishTimes.done(times)
+    if (done.isNotEmpty()) Column {
+        done.forEachIndexed { i, time ->
+            if (i > 0) RowDivider()
+            Place(time, you = time.id == me) { person(time.username) }
+        }
+    }
+    val reading = FinishTimes.stillReading(times, me)
+    if (reading.isNotEmpty()) Column(Modifier.fillMaxWidth().background(Theme.colors.accentSoft, Soft).padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (time in reading) StillReading(time) { person(time.username) }
     }
 }
 

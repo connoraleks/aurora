@@ -107,6 +107,19 @@ fun <T> Segments(name: String, choices: List<T>, picked: T?, label: (T) -> Strin
     }
 }
 
+/** Looks like a field with its [words] still in it. What's typed goes in a sheet that it [open]s, which TalkBack [says]. */
+@Composable
+fun FieldButton(words: String, says: String, open: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val touches = remember { MutableInteractionSource() }
+    val focused by touches.collectIsFocusedAsState()
+    Box(
+        Modifier.fillMaxWidth().clip(shape).background(Theme.card.surface).border(if (focused) 3.dp else 1.dp, if (focused) Theme.colors.focus else Theme.card.fieldEdge, shape)
+            .clickable(touches, ripple(), onClickLabel = says, role = Role.Button, onClick = open).defaultMinSize(minHeight = 54.dp).padding(horizontal = 16.dp, vertical = 14.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) { Text(words, color = Theme.card.inkFaint) }
+}
+
 /** Shows what's picked of a long list, and opens it. [none] while nothing is. */
 @Composable
 fun PickField(name: String, choices: List<String>, picked: Int?, modifier: Modifier = Modifier, none: String = "Pick one", pick: (Int) -> Unit) {
@@ -130,7 +143,7 @@ fun PickField(name: String, choices: List<String>, picked: Int?, modifier: Modif
 
 /** A long list to pick one from, open at what's picked. */
 @Composable
-private fun PickList(name: String, choices: List<String>, picked: Int?, close: () -> Unit, pick: (Int) -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
+internal fun PickList(name: String, choices: List<String>, picked: Int?, close: () -> Unit, pick: (Int) -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
     OnCard {
         val list = rememberLazyListState(((picked ?: 0) - 2).coerceAtLeast(0))
         Column(Modifier.safeDrawingPadding().padding(24.dp).widthIn(max = 440.dp).clip(RoundedCornerShape(28.dp)).background(Theme.card.surfaceRaised).padding(top = 20.dp)) {

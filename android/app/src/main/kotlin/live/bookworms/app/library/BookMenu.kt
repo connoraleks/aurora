@@ -1,10 +1,6 @@
 package live.bookworms.app.library
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -16,15 +12,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -39,10 +28,10 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Choice
 import live.bookworms.app.design.ChoiceMenu
 import live.bookworms.app.design.Hold
+import live.bookworms.app.design.MenuButton
 import live.bookworms.app.design.NO_SHARING
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
-import live.bookworms.app.design.Theme
 import live.bookworms.app.design.shareWords
 import live.bookworms.app.log.LogSheet
 import live.bookworms.app.log.Timed
@@ -252,11 +241,5 @@ internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier, place: Cho
 internal fun MoreButton(says: String, modifier: Modifier = Modifier, choices: BookMenu.() -> List<Choice>) {
     val menu = LocalBookMenu.current ?: return
     var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        Box(
-            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { open = true }.semantics { contentDescription = says },
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.more), null, Modifier.size(22.dp), tint = Theme.colors.inkMuted) }
-        ChoiceMenu(open, { open = false }, menu.choices())
-    }
+    MenuButton(says, open, { open = it }, modifier, menu.choices())
 }

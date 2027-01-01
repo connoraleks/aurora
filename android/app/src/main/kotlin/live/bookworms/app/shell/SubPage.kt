@@ -131,8 +131,8 @@ internal fun SubPage(
 @Composable
 internal fun LongPage(
     back: (() -> Unit)?, title: String? = null, width: Dp = 900.dp, list: LazyListState = rememberLazyListState(), gap: Dp = 24.dp,
-    again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, content: LazyListScope.(width: Dp) -> Unit,
-) = Frame(back, again, end) {
+    again: (suspend () -> Unit)? = null, end: (@Composable () -> Unit)? = null, glow: GlowArt? = null, content: LazyListScope.(width: Dp) -> Unit,
+) = Frame(back, again, end, glow) {
     Middle(width, if (back == null) 20.dp else 4.dp) { across, around ->
         LazyColumn(Modifier.fillMaxSize(), list, around, verticalArrangement = Arrangement.spacedBy(gap)) {
             if (back != null) item("title") { PageName(title) }

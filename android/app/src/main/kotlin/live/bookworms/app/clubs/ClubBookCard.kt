@@ -103,14 +103,14 @@ internal fun ClubCover(book: SpaceBook, mine: ShelfRow?, width: Dp, open: (Strin
 }
 
 @Composable
-internal fun ClubTitle(book: SpaceBook, open: (String) -> Unit, modifier: Modifier = Modifier, size: Int = 24, under: @Composable () -> Unit = {}) = Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+internal fun ClubTitle(book: SpaceBook, open: (String) -> Unit, modifier: Modifier = Modifier, size: Int = 24, authors: @Composable () -> Unit = { if (book.authors.isNotEmpty()) Hint(book.authors.joinToString()) }, under: @Composable () -> Unit = {}) = Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Box(Modifier.reaching().clickable(onClickLabel = "Open the book") { open(book.id) }.heightIn(min = 48.dp).semantics { heading() }, contentAlignment = Alignment.CenterStart) {
         Row(Modifier.seen(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(book.title, Modifier.weight(1f, fill = false), style = Theme.display(size))
             Chevron()
         }
     }
-    if (book.authors.isNotEmpty()) Hint(book.authors.joinToString())
+    authors()
     under()
 }
 

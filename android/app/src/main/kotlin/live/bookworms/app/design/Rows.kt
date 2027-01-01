@@ -370,6 +370,15 @@ fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard
     }
 }
 
+/** The ⋯ that opens a menu with [choices]. What it's about may [turn] it [open] too, when it's held. */
+@Composable
+fun MenuButton(says: String, open: Boolean, turn: (Boolean) -> Unit, modifier: Modifier = Modifier, choices: List<Choice>) = Box(modifier) {
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { turn(true) }.semantics { contentDescription = says }, contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.more), null, Modifier.size(22.dp), tint = Theme.colors.inkMuted)
+    }
+    ChoiceMenu(open, { turn(false) }, choices)
+}
+
 /** A card with its [title], and what stands at the end of that line. */
 @Composable
 fun TitledCard(title: String, modifier: Modifier = Modifier, end: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) = GlassPanel(modifier.fillMaxWidth()) {
