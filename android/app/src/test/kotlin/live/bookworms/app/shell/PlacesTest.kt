@@ -339,6 +339,44 @@ class PlacesTest {
         assertNull(reopened().apply { restore("ana") }.joining)
     }
 
+    @Test fun `a book of an invite is looked at, and the invite is back after it`() {
+        places.open(BookKey("b1"))
+        places.follow(WebLink.Join("ABCDE23456"))
+        places.peek("ABCDE23456", BookKey("b1"))
+        assertEquals(first(Social) + BookKey("b1"), places.stack(Social).toList())
+        assertNull("it would lie over the book", places.joining)
+        places.open(AuthorKey("Ines Duarte"))
+        places.back()
+        assertNull(places.joining)
+        val later = reopened().apply { restore("ana") }
+        assertNull("also after the phone closed the app", later.joining)
+        for (one in listOf(places, later)) {
+            one.back()
+            assertEquals("the other one further down on Home is none of it", "ABCDE23456", one.joining)
+        }
+        assertNull("but is nobody else's", reopened().apply { restore("ben") }.joining)
+        places.peek("ABCDE23456", BookKey("b2"))
+        assertNull(places.joining)
+        places.back()
+        places.joined()
+        assertNull(places.joining)
+    }
+
+    @Test fun `another invite shows at once, whatever is open of the one before`() {
+        places.follow(WebLink.Join("ABCDE23456"))
+        places.peek("ABCDE23456", BookKey("b1"))
+        places.follow(WebLink.Join("TTTTT22222"))
+        assertEquals("TTTTT22222", places.joining)
+        places.peek("TTTTT22222", BookKey("b1"))
+        places.join()
+        assertEquals("", places.joining)
+        places.peek("TTTTT22222", BookKey("b1"))
+        places.forget()
+        places.open(BookKey("b1"))
+        places.back()
+        assertNull(places.joining)
+    }
+
     @Test fun `a club's goal opens over your clubs`() {
         places.open(BookKey("b1"))
         places.follow(WebLink.ClubGoal("tide", 2027))

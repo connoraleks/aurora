@@ -636,7 +636,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     }
     decorating?.let { club -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { DecorateSheet(careOf(club), looks) { decorating = null } } }
     carding?.let { club -> CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ClubCardSheet(clubOf(club), studio, { inviting = it }) { carding = null } } }
-    places.joining?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { JoinClubSheet(backend, clubs, actions.notes, it, clubDoors.club, places::joined) } }
+    places.joining?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { JoinClubSheet(backend, clubs, actions.notes, it, places::openClub, { code, book -> places.peek(code, BookKey(book)) }, places::joined) } }
     stepping?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { PageSteps(it, parts) { stepping = null } } }
     dressing?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ThemeSheet(dress, shelf, looks, actions.notes, atBook = it == Dressing.Book) { dressing = null } } }
     making?.let { how ->

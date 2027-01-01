@@ -358,9 +358,17 @@ class Places {
     var cheering by mutableStateOf(false)
         private set
 
-    /** You're joining a club with this invite's code. It's empty until you typed one, and null when you aren't. */
-    var joining by mutableStateOf<String?>(null)
-        private set
+    /** You're joining a club with this invite's code. It's empty until you typed one, and null when you aren't or look at a book of it. */
+    val joining: String? get() = invite.takeIf { peeked?.let { (tab, page) -> page in stack(tab) } != true }
+    private var invite by mutableStateOf<String?>(null)
+
+    /** A page that lies over the invite: one of its books, on this tab. */
+    private var peeked by mutableStateOf<Pair<Tab, OpenedPage>?>(null)
+
+    private fun join(code: String?) {
+        peeked = null
+        invite = code
+    }
 
     /** Somebody's page was opened to show this, and hasn't yet. Whoever goes on meanwhile isn't taken there later. */
     var landing by mutableStateOf<Landing?>(null)
@@ -428,7 +436,7 @@ class Places {
                 is WebLink.ClubGoal -> ClubGoalKey(link.clubId, link.year)
                 WebLink.Goals -> ClubGoalsKey
                 is WebLink.Join -> {
-                    joining = link.code
+                    join(link.code)
                     return
                 }
             },
@@ -494,12 +502,21 @@ class Places {
     }
 
     /** To join a club, with a code you still have to type. */
-    fun join() {
-        joining = ""
+    fun join() = join("")
+
+    fun joined() = join(null)
+
+    /** To a [page] from the invite with this [code], which is back once the page is gone. */
+    fun peek(code: String, page: OpenedPage) {
+        open(page)
+        invite = code
+        peeked = tab to page
     }
 
-    fun joined() {
-        joining = null
+    /** To a club, or over it to its vote. */
+    fun openClub(clubId: String, toVote: Boolean) {
+        open(ClubKey(clubId))
+        if (toVote) open(VoteKey(clubId))
     }
 
     /** To the Library, at Discover. */
@@ -588,7 +605,7 @@ class Places {
         discovering = false
         social = SocialPart.Friends
         cheering = false
-        joining = null
+        joined()
         landing = null
         led = false
         Tab.entries.forEach(::toFirstPage)
@@ -602,7 +619,11 @@ class Places {
         putString(FROM, from?.name)
         putBoolean(DISCOVERING, discovering)
         putString(SOCIAL, social.name)
-        putString(JOINING, joining)
+        putString(JOINING, invite)
+        peeked?.let { (tab, page) ->
+            putString(PEEKED_ON, tab.name)
+            putString(PEEKED, Json.encodeToString(page))
+        }
         for (tab in Tab.entries) {
             putStringArrayList(PAGES + tab.name, ArrayList(stack(tab).filterIsInstance<OpenedPage>().map { Json.encodeToString(it) }))
         }
@@ -615,6 +636,8 @@ class Places {
         private const val DISCOVERING = "discovering"
         private const val SOCIAL = "social"
         private const val JOINING = "joining"
+        private const val PEEKED_ON = "peeked on"
+        private const val PEEKED = "peeked"
         private const val PAGES = "pages "
 
         fun of(saved: Bundle?) = Places().apply {
@@ -623,7 +646,8 @@ class Places {
             from = Tab.entries.find { it.name == saved?.getString(FROM) }
             discovering = saved?.getBoolean(DISCOVERING) == true
             social = SocialPart.entries.find { it.name == saved?.getString(SOCIAL) } ?: SocialPart.Friends
-            joining = saved?.getString(JOINING)
+            invite = saved?.getString(JOINING)
+            peeked = Tab.entries.find { it.name == saved?.getString(PEEKED_ON) }?.let { on -> saved?.getString(PEEKED)?.let(::page)?.let { on to it } }
             for (tab in Tab.entries) stack(tab) += saved?.getStringArrayList(PAGES + tab.name).orEmpty().mapNotNull(::page)
         }
 
