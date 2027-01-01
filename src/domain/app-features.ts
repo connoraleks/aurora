@@ -222,7 +222,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "club-showing", name: "Share how your club rated a book, naming nobody" },
     { id: "club-superlatives", name: "Hand out superlatives when a book is done" },
     { id: "club-wishlists", name: "Share your wishlist with a club and see what you all want", screens: ["Club wishlists"], android: true },
-    { id: "club-library", name: "Add free classics to a club's library, and see who's reading them", screens: ["Club library"] },
+    { id: "club-library", name: "Add free classics to a club's library, and see who's reading them", screens: ["Club library"], android: true },
     { id: "club-lending", name: "Read a clubmate's book straight from where they keep it, or take it offline", stage: "reader", instead: OPEN },
     { id: "club-share-file", name: "Share one of your own book files with a club", stage: "reader", instead: OPEN },
     { id: "club-goal", name: "Set a goal for the year for the whole club", screens: ["Club goal"] },
