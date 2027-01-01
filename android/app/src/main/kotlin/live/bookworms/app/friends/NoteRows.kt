@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,7 +16,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.Instant
@@ -36,6 +33,7 @@ import live.bookworms.app.design.Question
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.TouchRow
 import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.library.Outcome
@@ -45,8 +43,8 @@ import live.bookworms.rules.NoteKind
 import live.bookworms.rules.WordFilter
 import live.bookworms.rules.Words
 
-/** What can be done with a note. Taking it away is asked about first. */
-internal class NoteMoves(val remove: (FriendNote) -> Unit, val report: (FriendNote) -> Unit, val person: (username: String) -> Unit, val busy: Boolean)
+/** What can be done with a note. Taking it away is asked about first. [run] does one more thing and says when it didn't happen. */
+internal class NoteMoves(val remove: (FriendNote) -> Unit, val report: (FriendNote) -> Unit, val person: (username: String) -> Unit, val run: (suspend () -> Outcome) -> Unit, val busy: Boolean)
 
 /** A note that's about to go: whether it's yours, and who else had it. */
 @Serializable
@@ -66,7 +64,7 @@ internal fun rememberNoteMoves(store: NotesStore, me: String, person: (username:
     }
     reporting?.let { id -> ReportSheet("Report note", { reason, details -> store.report(id, reason, details) }) { reporting = null } }
     (saving.answer as? Outcome.Failed)?.let { Problem(it.words) { saving.told() } }
-    return NoteMoves({ going = Going(it.id, it.author?.id == me, Words.firstName(it.recipient?.displayName ?: "Your friend")) }, { reporting = it.id }, person, saving.busy)
+    return NoteMoves({ going = Going(it.id, it.author?.id == me, Words.firstName(it.recipient?.displayName ?: "Your friend")) }, { reporting = it.id }, person, saving::run, saving.busy)
 }
 
 /** What it is, in a line. [named]: with the book's title, where it isn't on that book's page. */
@@ -80,9 +78,9 @@ private fun FriendNote.line(mine: Boolean, name: String, named: Boolean): String
     }
 }
 
-/** A book that was recommended, or a note you may read, and how one of yours is doing (FriendNoteRowView on the iPhone). */
+/** A book that was recommended, or a note you may read, and how one of yours is doing (FriendNoteRowView on the iPhone). Away from its book there's a way to [open] that. */
 @Composable
-internal fun NoteRow(note: FriendNote, me: String, named: Boolean, covers: Boolean, now: Instant, moves: NoteMoves) {
+internal fun NoteRow(note: FriendNote, me: String, named: Boolean, covers: Boolean, now: Instant, moves: NoteMoves, open: (() -> Unit)? = null) {
     val mine = note.author?.id == me
     val other = if (mine) note.recipient else note.author
     val name = other?.displayName ?: "Someone"
@@ -93,7 +91,9 @@ internal fun NoteRow(note: FriendNote, me: String, named: Boolean, covers: Boole
         if (menu) MenuButton("More for ${Words.possessive(name)} note", asked, { asked = it }, choices = listOf(Choice("Remove", R.drawable.remove, danger = true, enabled = !moves.busy) { moves.remove(note) }, Choice("Report", R.drawable.flag, apart = true) { moves.report(note) }))
         else TextButton(if (mine) "Take back" else "Remove", { moves.remove(note) }, enabled = !moves.busy, style = Theme.footnote.copy(fontWeight = FontWeight.Medium))
     }
-    SaidLine(name, other?.let { { moves.person(it.username) } }, Modifier.padding(vertical = 6.dp), if (menu) ({ asked = true }) else null, does, { Avatar(other?.avatarUrl, name, Modifier.size(32.dp)) }) {
+    SaidLine(name, other?.let { { moves.person(it.username) } }, Modifier.padding(vertical = 6.dp), if (menu) ({ asked = true }) else null, does, { Avatar(other?.avatarUrl, name, Modifier.size(32.dp)) }, {
+        if (open != null) TextButton("See the book", open, color = Theme.colors.accent, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
+    }) {
         Text(note.line(mine, name, named), color = Theme.colors.inkMuted, style = Theme.callout)
         note.body?.let { Text(WordFilter.shown(it, covers), color = Theme.colors.ink, style = Theme.body) }
         val at = Days.noteTime(Days.instant(note.at), now, ZoneId.systemDefault())
@@ -101,9 +101,9 @@ internal fun NoteRow(note: FriendNote, me: String, named: Boolean, covers: Boole
     }
 }
 
-/** One that waits for you further on: who left it and where it opens, and nothing else, because nobody here knows more. */
+/** One that waits for you further on: who left it and where it opens, and nothing else, because nobody here knows more. It may [open] the book. */
 @Composable
-internal fun WaitingRow(note: WaitingNote, named: Boolean) = Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics(mergeDescendants = true) {}) {
+internal fun WaitingRow(note: WaitingNote, named: Boolean, open: (() -> Unit)? = null) = TouchRow(open, gap = 0.dp) {
     Box(Modifier.size(48.dp, 32.dp), contentAlignment = Alignment.CenterStart) {
         Box(Modifier.size(32.dp).background(Theme.colors.surfaceSunken, CircleShape), contentAlignment = Alignment.Center) { TextIcon(R.drawable.lock, 16.dp, Theme.colors.accent) }
     }

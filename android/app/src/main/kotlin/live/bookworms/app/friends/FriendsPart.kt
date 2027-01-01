@@ -27,15 +27,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.time.Instant
 import kotlinx.coroutines.launch
 import live.bookworms.app.book.BookPageLayout
-import live.bookworms.app.design.Lines
 import live.bookworms.app.design.PillButton
 import live.bookworms.app.design.Theme
-import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.WhenSlow
-import live.bookworms.rules.Person
 import live.bookworms.rules.Words
 
 /** Asks how your friends are doing while the page is on the screen. */
@@ -52,13 +49,13 @@ internal fun Shown(store: FriendStore) = Shown { store.load() }
 /**
  * Your friends, what waits for your answer, and what they do (FriendsView on the iPhone): under each
  * other, or with room what they do [beside] the rest. What they do is in the last item. [lit]: the line of it you came for.
- * The [rows] under what waits for you each lead to a page of their own.
+ * What they [sent] you waits with their requests. The [rows] under what waits for you each lead to a page of their own.
  */
-internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, feed: Feed?, beside: BookPageLayout, now: Instant, moves: PeopleMoves, answers: ReviewMoves, again: suspend () -> Unit, lit: String? = null, rows: (@Composable (Modifier) -> Unit)? = null) {
+internal fun LazyListScope.friendsPart(lists: FriendLists?, trouble: Old?, sent: KnownNotes, sentMoves: SentMoves, feed: Feed?, beside: BookPageLayout, now: Instant, moves: PeopleMoves, answers: ReviewMoves, again: suspend () -> Unit, lit: String? = null, rows: (@Composable (Modifier) -> Unit)? = null) {
     if (lists == null) return item("waiting") { NoPeople(trouble, again) }
     if (trouble != null) item("old") { OutOfDate(trouble, what = "friends") }
     val faces = @Composable { FaceRow(remember(lists, now) { lists.at(now) }, now, moves.doors) }
-    val forYou: (@Composable (Modifier) -> Unit)? = if (lists.incoming.isEmpty()) null else ({ ForYou(lists.incoming, moves, it) })
+    val forYou: (@Composable (Modifier) -> Unit)? = waiting(lists.incoming, sent, says = trouble == null)?.let { rows -> { ForYou(rows, now, moves, sentMoves, it) } }
     val activity = @Composable { modifier: Modifier -> ActivityCard(feed, says = trouble == null, answers, again, modifier, lit) }
     when (beside) {
         BookPageLayout.Single -> {
@@ -120,17 +117,6 @@ internal fun NotLoaded(trouble: Old?, what: String, again: suspend () -> Unit) {
                 }
             }
         }, Modifier.widthIn(min = 160.dp), working = trying)
-    }
-}
-
-/** Everything that waits for your answer. */
-@Composable
-private fun ForYou(asked: List<Person>, moves: PeopleMoves, modifier: Modifier = Modifier) = TitledCard("For you", modifier, end = { Count(asked.size, "waiting") }) {
-    Lines(asked, { it.id }) { person ->
-        PersonRow(person, { moves.doors.person(person.username) }, "Friend request") {
-            PersonPill("Accept", person, strong = true, moves::accept)
-            PersonPill("Decline", person, act = moves::end)
-        }
     }
 }
 

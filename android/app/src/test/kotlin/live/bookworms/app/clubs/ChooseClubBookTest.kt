@@ -29,7 +29,6 @@ import live.bookworms.app.data.ComicPage
 import live.bookworms.app.data.FoundComics
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
-import live.bookworms.app.library.Adding
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Pickers
 import live.bookworms.app.library.row
@@ -50,7 +49,6 @@ class ChooseClubBookTest : OnClubs() {
     private val model by lazy { ClubModel(service, yourClubs, copies, ME, "tide") { ZoneOffset.UTC } }
     private val reads by lazy { ClubReads(service, yourClubs, model, "tide", notes) { "2026-12-31" } }
     private val finder by lazy { SearchModel(service, copies, ME) }
-    private val adding by lazy { Adding(service, yourBooks, BookActions(service, yourBooks, notes)) }
 
     private val dune = ClubBook("cb-dune", SpaceBook("dune", "Dune", listOf("Frank Herbert")), current = false)
     private val saga = ComicSeries("33", "Saga (2012)", issueCount = 3, kind = "issue")

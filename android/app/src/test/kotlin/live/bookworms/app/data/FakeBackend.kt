@@ -850,6 +850,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
                     book = ShelfRow.Book(bookId, known.title, known.authors, known.coverUrl, pageCount = known.pageCount),
                 ),
             ) + books
+            // Who recommended it hears of that, and it's answered.
+            notesToYou = notesToYou.map { if (it.kind == NoteKind.Recommend && it.book?.id == bookId) it.copy(added = true) else it }
         }
         after("shelve $bookId")
         return "copy-$bookId".takeIf { isNew }

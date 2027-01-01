@@ -202,6 +202,12 @@ class NotesStore(private val backend: FriendNotesBackend, friends: FriendStore, 
     /** A recommendation that isn't for you. Who sent it isn't told. */
     suspend fun dismiss(id: String): Outcome = away(id, "Couldn't put that away. Try again.") { backend.dismissRecommendation(id) }
 
+    /** You have the book now. One that the database still has open, because it was yours before or only you may know of it, is put away. */
+    suspend fun had(id: String) {
+        load(force = true)
+        if (said.value.forYou?.recommended?.any { it.id == id } == true) dismiss(id)
+    }
+
     private suspend fun away(id: String, failed: String, work: suspend () -> Unit): Outcome = if (!going.add(id)) Outcome.Busy else viewModelScope.outlasting(notes) {
         try {
             twice(work)

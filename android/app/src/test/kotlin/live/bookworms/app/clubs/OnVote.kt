@@ -8,8 +8,6 @@ import live.bookworms.app.share.PictureFiles
 import live.bookworms.app.share.PictureStudio
 import org.robolectric.RuntimeEnvironment
 import live.bookworms.app.data.RoundDetail
-import live.bookworms.app.library.Adding
-import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Pickers
 import live.bookworms.app.search.SearchModel
 import live.bookworms.rules.VoteStatus
@@ -19,7 +17,6 @@ abstract class OnVote : OnTide() {
     protected val model by lazy { VoteModel(service, club, store, copies, "tide", ME, notes) }
     protected val reads by lazy { ClubReads(service, yourClubs, club, "tide", notes) { "2026-12-31" } }
     private val finder by lazy { SearchModel(service, copies, ME) }
-    private val adding by lazy { Adding(service, yourBooks, BookActions(service, yourBooks, notes)) }
 
     protected val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
 
