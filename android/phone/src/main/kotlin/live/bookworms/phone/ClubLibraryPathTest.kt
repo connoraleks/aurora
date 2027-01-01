@@ -49,13 +49,13 @@ class ClubLibraryPathTest : PhoneTest() {
         assertEquals("What's left once they tried", listOf(FOUND), library(club, opener))
         assertEquals("What a stranger is handed", emptyList<String>(), library(club, stranger))
         val book = copy(opener, FOUND).getString("book_id")
-        assertRefused("A stranger added to it") { asks("POST", "rest/v1/club_library_books", JSONObject(mapOf("club_id" to club, "book_id" to book, "added_by" to stranger.id)), stranger) }
+        assertRefused("A stranger added to it") { asks("POST", "rest/v1/club_library_books", JSONObject(mapOf("club_id" to club, "book_id" to book)), stranger) }
         phone.tap(By.desc("Close"))
         leave()
 
         signIn(adder)
         toTheLibrary("1 free book")
-        phone.tap(By.desc("$FOUND, H. G. Wells, 1 reading it"))
+        phone.tap(By.desc("$FOUND, H. G. Wells, Jasper is reading"))
         phone.reaches(By.text(OPENER))
         phone.tap(By.desc(REMOVE))
         phone.sees("Take $FOUND out of the club library?")

@@ -150,6 +150,15 @@ class ClubLibraryModelTest {
         assertEquals(listOf("Dracula", "Frankenstein", "The Secret Garden", "Moby-Dick", "Walden"), model.titles)
     }
 
+    @Test fun `who's reading it already is there with it`() = opened { model ->
+        service.clubCopies += listOf(ClubLibrary.Copy("leo", "b-frank", "reading", 40.0, null), ClubLibrary.Copy("leo", "b-new-4", "reading", 5.0, null))
+        model.add(free("Frankenstein"))
+        assertEquals(listOf("Leo Park"), model.page.value.readers("b-frank"))
+        loses("add")
+        model.add(free("Dracula"))
+        assertEquals("also after a lost answer", listOf("Leo Park"), model.page.value.readers("b-new-4"))
+    }
+
     @Test fun `it's added also when nobody could say what's there then`() = opened { model ->
         fails("clubLibrary", lost)
         assertEquals(Outcome.Saved, model.add(free("Frankenstein")))

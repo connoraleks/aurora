@@ -154,6 +154,7 @@ class ClubLibraryModel(
     suspend fun add(book: FreeBook): Outcome = one(book.key) {
         try {
             backend.addToLibrary(clubId, book)
+            ask()
         } catch (e: BackendError) {
             val free = if (e.isUnsure) ask() else null
             val there = free.orEmpty().any { if (book.bookId != null) it.book.id == book.bookId else it.addedBy == me && it.book.title == book.title }
@@ -161,9 +162,9 @@ class ClubLibraryModel(
                 if (!e.isUnsure) club.load()
                 return@one Outcome.Failed(e.forReader ?: NOT_ADDED.unlessOffline(e))
             }
-            return@one Outcome.Saved
         }
-        ask()
+        // Somebody may be reading it already. Whoever added it doesn't wait for that.
+        viewModelScope.launch { askCopies() }
         Outcome.Saved
     }
 
