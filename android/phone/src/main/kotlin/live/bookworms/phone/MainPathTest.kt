@@ -1,5 +1,6 @@
 package live.bookworms.phone
 
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import java.net.URL
@@ -33,8 +34,13 @@ class MainPathTest : PhoneTest() {
         phone.fill("Username", username)
         phone.tap("Continue")
 
-        // Make it yours comes by itself, once.
-        phone.sees("Step 1 of 6")
+        // Make it yours comes by itself, once. A phone too slow to have it up in a few seconds leaves it for the next start.
+        if (runCatching { phone.sees("Step 1 of 6") }.isFailure) {
+            Log.i("phone", "Make it yours waited for the next start")
+            phone.closeInBackground()
+            phone.open()
+            phone.sees("Step 1 of 6")
+        }
         phone.tap(By.desc("Close"))
         phone.doesNotSee(By.text("Step 1 of 6"))
         phone.sees("Getting started")

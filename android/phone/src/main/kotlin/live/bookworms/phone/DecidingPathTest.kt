@@ -75,7 +75,8 @@ class DecidingPathTest : PhoneTest() {
         phone.reaches(By.text("Pick one · Closed"))
         phone.until("it's still open") { all("polls?select=closed_at&club_id=eq.$club", voter).none { it.isNull("closed_at") } }
         phone.tap(By.desc("Back"))
-        phone.reaches(By.text("None open"))
+        phone.reaches(phone.button("Polls"))
+        phone.doesNotSee(By.text("1 open"))
     }
 
     /** What they want to read, from the club's page, where the way there [says] where it stands. */

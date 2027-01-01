@@ -215,7 +215,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "club-discussion", name: "Discuss the book without spoilers, with replies and reactions", screens: ["Club discussion"], android: true },
     { id: "club-comment-place", name: "Say which page, pages or chapter a comment is about", android: true },
     { id: "club-meetings", name: "Plan meetings, say if you're coming and add them to your calendar", screens: ["Club meetings"], android: true },
-    { id: "club-vote", name: "Nominate books and vote on the next one", screens: ["Club vote"] },
+    { id: "club-vote", name: "Nominate books and vote on the next one", screens: ["Club vote"], android: true },
     { id: "club-polls", name: "Ask the club a question with a poll", screens: ["Club polls"], android: true },
     { id: "club-books", name: "See a club's books, start the next one and mark one finished", screens: ["Club books"], android: true },
     { id: "club-finish-by", name: "Set the day your club finishes its book", android: true },
