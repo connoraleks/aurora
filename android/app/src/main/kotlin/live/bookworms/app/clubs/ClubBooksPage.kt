@@ -255,7 +255,7 @@ private fun wide(size: Int): Dp = with(LocalDensity.current) { size.sp.toDp() }
 @Composable
 private fun UpNext(club: Club, starting: String?, moves: ClubBookMoves, question: @Composable (ClubBook) -> Unit) =
     TitledCard("Up next", end = if (club.role.isAdmin) ({ CardAction("Add a book", Modifier.reaching()) { moves.doors.choose(club.id, false) } }) else null) {
-        if (club.upNext.isEmpty()) return@TitledCard Hint(if (club.role.isAdmin) "Nothing lined up. Add a book." else "Nothing lined up yet.")
+        if (club.upNext.isEmpty()) return@TitledCard Hint(if (club.role.isAdmin) "Nothing lined up. Add a book, or let the club vote on one." else "Nothing lined up yet. The club's vote picks what's next.")
         Lines(club.upNext, { it.id }) { book ->
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

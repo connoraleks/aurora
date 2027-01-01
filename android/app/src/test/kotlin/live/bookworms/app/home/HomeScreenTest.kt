@@ -37,6 +37,7 @@ import kotlinx.serialization.builtins.serializer
 import live.bookworms.app.clubs.ClubDoors
 import live.bookworms.app.clubs.ClubStore
 import live.bookworms.app.clubs.ClubsHere
+import live.bookworms.app.clubs.OpenVotes
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.Invitation
@@ -124,7 +125,8 @@ class HomeScreenTest {
         val shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
         val actions = BookActions(service, shelf, notes) { "2026-12-29" }
-        val next = NextReadModel(service, SuggestionParts(shelf, Adding(service, shelf, actions), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes))
+        val adding = Adding(service, shelf, actions)
+        val next = NextReadModel(service, SuggestionParts(shelf, adding, Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes, OpenVotes(service, adding, ME, notes)))
         friends = FriendStore(service, copies, ME, notes) { NOON }
         val clubs = ClubStore(service, copies, ME, notes) { NOON }
         start = GettingStarted(service, friends, clubs, copies, ME, notes)

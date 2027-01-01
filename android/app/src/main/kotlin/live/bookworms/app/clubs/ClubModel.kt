@@ -28,6 +28,7 @@ import live.bookworms.app.library.unlessOffline
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.Race
+import live.bookworms.rules.VoteTurn
 
 /**
  * A club's page as it's known: [club] is null until then. [gone]: it was deleted, or you aren't in
@@ -39,9 +40,13 @@ import live.bookworms.rules.Race
  */
 data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val gone: Boolean = false, val old: Old? = null, val reports: Int = 0, val fresh: Map<String, Int> = emptyMap(), val meetings: List<Meeting>? = null, val meetingsAt: Long = 0, val numbers: ClubNumbers = ClubNumbers(), val pick: LastPick? = null)
 
-/** How many polls are open, how many books several of its members want, and how many brought a list. Each is null until somebody could say. */
+/** How many polls are open, how many books several of its members want, how many brought a list, and what its [vote] asks of you. Each is null until somebody could say. */
 @Serializable
-data class ClubNumbers(val openPolls: Int? = null, val inCommon: Int? = null, val lists: Int? = null)
+data class ClubNumbers(val openPolls: Int? = null, val inCommon: Int? = null, val lists: Int? = null, val vote: ClubTurn? = null)
+
+/** Its [open] vote. Null when none is. */
+@Serializable
+data class ClubTurn(val open: VoteTurn?)
 
 /** Who read how much this week, most first. Null until it has been asked once. [old] when the last try failed. */
 data class Board(val weeks: List<Race.Week>? = null, val old: Old? = null)
@@ -164,11 +169,12 @@ class ClubModel(
             val polls = async { beside(was.numbers.openPolls) { backend.openPolls(clubId) } }
             val wishes = async { beside(was.numbers.inCommon) { backend.wishesInCommon(clubId).sharedBy(here).size } }
             val lists = async { beside(was.numbers.lists) { backend.broughtLists(clubId).count { it.userId in here } } }
+            val vote = async { beside(was.numbers.vote) { ClubTurn(backend.roundTurn(clubId)) } }
             val pick = async { beside(was.pick) { backend.lastPick(clubId) } }
             val news = async { beside(was.fresh) { backend.newComments(clubId) } }
             val places = tried(was.places) { club.current?.let { backend.clubPlaces(it.id) }.orEmpty() }
             val (coming, askedAt) = meetings.await()
-            val fresh = KnownClub(club, places, room.await(), meetings = coming, meetingsAt = askedAt, reports = reports.await(), fresh = news.await().filterKeys { (visits[it] ?: 0) < at }, numbers = ClubNumbers(polls.await(), wishes.await(), lists.await()), pick = pick.await())
+            val fresh = KnownClub(club, places, room.await(), meetings = coming, meetingsAt = askedAt, reports = reports.await(), fresh = news.await().filterKeys { (visits[it] ?: 0) < at }, numbers = ClubNumbers(polls.await(), wishes.await(), lists.await(), vote.await()), pick = pick.await())
             if (outs == before) stands(fresh.copy(old = failed?.old))
         }
     }

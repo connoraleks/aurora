@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import live.bookworms.app.clubs.OpenVotes
 import live.bookworms.app.data.AwardAnswer
 import live.bookworms.app.data.AwardSummary
 import live.bookworms.app.data.BackendError
@@ -74,7 +75,8 @@ class AwardsPageTest {
         val copies = copiesHere()
         val shelf = ShelfModel(service, copies, ME)
         val notes = Notes()
-        val parts = SuggestionParts(shelf, Adding(service, shelf, BookActions(service, shelf, notes)), Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes)
+        val adding = Adding(service, shelf, BookActions(service, shelf, notes))
+        val parts = SuggestionParts(shelf, adding, Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes, OpenVotes(service, adding, ME, notes))
         val model = AwardModel(service, parts, "pulitzer", category, decade)
         put { AwardPage(model, "Pulitzer Prize", SuggestionDoors(books::add, {}, {}, {})) {} }
     }

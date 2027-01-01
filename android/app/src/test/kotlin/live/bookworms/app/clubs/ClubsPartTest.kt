@@ -148,6 +148,26 @@ class ClubsPartTest : OnClubs() {
         show()
         appears("Tidewater")
         to("Voting is open: 3 nominations")
+        button("Vote").performSemanticsAction(SemanticsActions.OnClick)
+        to("More options for Quiet Pages").performClick()
+        pick("Vote")
+        assertEquals(listOf("vote of quiet", "vote of quiet"), opened)
+        service.clubCards += "quiet" to ClubCard("quiet", round = ClubRound(voting = false, nominations = 0))
+        later { yourClubs.load(force = true) }
+        appears("Nominate")
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `with a book its round is in the menu, before the next meeting`() {
+        service.clubCards += "tide" to service.clubCards.getValue("tide").copy(round = ClubRound(voting = false, nominations = 2))
+        show()
+        appears("You 41%")
+        assertFalse(has(hasText("Nominate")))
+        to("More options for Tidewater").performClick()
+        fun at(words: String) = page.onNode(hasText(words) and hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNode().positionInRoot.y
+        assertTrue(at("Discussion") < at("Nominate") && at("Nominate") < at("Next meeting"))
+        pick("Nominate")
+        assertEquals(listOf("vote of tide"), opened)
     }
 
     @Test fun `what isn't known of a club isn't made up`() {

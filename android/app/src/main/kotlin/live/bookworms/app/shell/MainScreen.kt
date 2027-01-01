@@ -95,6 +95,7 @@ import live.bookworms.app.clubs.JoinClubSheet
 import live.bookworms.app.clubs.MeetingPage
 import live.bookworms.app.clubs.MeetingsModel
 import live.bookworms.app.clubs.MeetingsPage
+import live.bookworms.app.clubs.OpenVotes
 import live.bookworms.app.clubs.PollsModel
 import live.bookworms.app.clubs.PollsPage
 import live.bookworms.app.clubs.StartClubSheet
@@ -397,7 +398,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     }
     val dismissals = viewModel(account) { Dismissals(backend, actions.notes) }
     val tastes = viewModel(account) { Tastes(backend, actions.notes) }
-    val suggestions = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes) }
+    val openVotes = viewModel(account) { OpenVotes(backend, adding, account.userId, actions.notes) }
+    val suggestions = remember(account) { SuggestionParts(shelf, adding, dismissals, tastes, SeenSuggestions(copies, account.userId), actions.notes, openVotes) }
     @Composable
     fun wishlistsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "wishlists of $id") { WishlistsModel(backend, club, friends, id, account.userId, suggestions, mine) } }
     val discover = viewModel(account) { DiscoverModel(backend, suggestions) }
@@ -565,7 +567,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     }
                     is ClubMeetingsKey -> MeetingsPage(meetingsOf(opened.clubId), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is MeetingKey -> MeetingPage(meetingsOf(opened.clubId), clubOf(opened.clubId), opened.meetingId, account.userId, clubDoors) { places.back() }
-                    is WishlistsKey -> WishlistsPage(wishlistsOf(opened.clubId), clubOf(opened.clubId), clubDoors, suggested) { places.back() }
+                    is WishlistsKey -> WishlistsPage(wishlistsOf(opened.clubId), clubOf(opened.clubId), voteOf(opened.clubId), clubDoors, suggested) { places.back() }
                     is VoteKey -> VotePage(voteOf(opened.clubId), clubOf(opened.clubId), readsOf(opened.clubId), shelf, account.userId, clubDoors, remember(account) { Pickers(shelf, voteFinder, adding, backend) }, instant) { places.back() }
                     is PollsKey -> PollsPage(pollsOf(opened.clubId), clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is ClubSettingsKey -> {

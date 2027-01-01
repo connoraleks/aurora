@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -42,11 +43,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import live.bookworms.app.R
+import live.bookworms.app.clubs.OpenVotes
 import live.bookworms.app.data.MoreLike
+import live.bookworms.app.data.OpenRound
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.BookCover
@@ -92,6 +98,7 @@ class SuggestionDoors(val book: (bookId: String) -> Unit, val like: (MoreLike) -
 internal class SuggestionMoves(
     val now: SuggestionsNow, private val busy: Set<String>, val open: (Suggestion) -> Unit, val want: (Suggestion) -> Unit, val start: (Suggestion) -> Unit,
     val read: (Suggestion) -> Unit, val like: (Suggestion) -> Unit, val dismiss: (Suggestion, Dismissal) -> Unit,
+    val rounds: List<OpenRound> = emptyList(), val suggest: (Suggestion, OpenRound) -> Unit = { _, _ -> },
 ) {
     fun busy(item: Suggestion) = item.found.key in busy
     fun place(item: Suggestion): Place = when (val status = now.standing[item.key]) {
@@ -111,9 +118,21 @@ internal sealed interface Place {
 
 private const val ON_YOUR_LIST = "On your list"
 
-/** The [content] of a page of suggestions, with what a tap on them brings up over it. */
+/** The votes a suggestion can go into, and what came of it. */
+internal class Suggesting(val rounds: List<OpenRound>, val suggest: suspend (Suggestion, OpenRound) -> Outcome)
+
+/** Any club of yours that takes nominations. */
 @Composable
-internal fun WithMoves(list: Suggestions, doors: SuggestionDoors, content: @Composable (SuggestionMoves) -> Unit) {
+private fun anyClub(votes: OpenVotes): Suggesting {
+    val rounds by votes.rounds.collectAsStateWithLifecycle()
+    val life = LocalLifecycleOwner.current
+    LaunchedEffect(votes, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { votes.load() } }
+    return Suggesting(rounds) { item, round -> votes.suggest(item, round, "Found in Discover") }
+}
+
+/** The [content] of a page of suggestions, with what a tap on them brings up over it. They can go into the [votes] of your clubs. */
+@Composable
+internal fun WithMoves(list: Suggestions, doors: SuggestionDoors, votes: Suggesting = anyClub(list.votes), content: @Composable (SuggestionMoves) -> Unit) {
     val now by list.now.collectAsStateWithLifecycle()
     val busy by list.busy.collectAsStateWithLifecycle()
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
@@ -132,6 +151,7 @@ internal fun WithMoves(list: Suggestions, doors: SuggestionDoors, content: @Comp
             read = { rating = it },
             like = { doors.like(MoreLike(it)) },
             dismiss = { item, why -> doing { list.dismiss(item, why) } },
+            rounds = votes.rounds, suggest = { item, round -> doing { votes.suggest(item, round) } },
         ),
     )
     rating?.let { item -> HowWasSheet(item, list) { rating = null } }
@@ -170,7 +190,7 @@ private fun choices(item: Suggestion, moves: SuggestionMoves): List<Choice> {
     return listOfNotNull(
         if (moves.place(item) == Place.None) Choice("I've read it", R.drawable.check) { moves.read(item) } else null,
         Choice("More like this", R.drawable.discover) { moves.like(item) },
-    ) + turnDown.mapIndexed { i, (what, why) -> Choice(what.first, what.second, apart = i == 0, under = "Not for me".takeIf { i == 0 }) { moves.dismiss(item, why) } }
+    ) + moves.rounds.map { round -> Choice("Suggest to ${round.club}", R.drawable.groups) { moves.suggest(item, round) } } + turnDown.mapIndexed { i, (what, why) -> Choice(what.first, what.second, apart = i == 0, under = "Not for me".takeIf { i == 0 }) { moves.dismiss(item, why) } }
 }
 
 /** From here a book can be too long. */

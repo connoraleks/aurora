@@ -87,8 +87,6 @@ private class RoundMoves(val busy: Boolean, val ask: (RoundAsks) -> Unit, val no
 private fun ClubMember.voter() = VoteMember(userId, name, role.isAdmin)
 private fun RoundDetail.puts() = nominations.map { PutForward(it.byId, it.club) }
 
-/** Yours to take out again. The club's own, put in from the wishlists, are nobody's. */
-private fun Nomination.isOf(me: String) = byId == me && !club
 
 /**
  * How a club picks its next book (VoteView on the iPhone): everybody nominates, ranks, and the count

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import live.bookworms.app.MainNow
+import live.bookworms.app.clubs.OpenVotes
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
@@ -49,7 +50,8 @@ class SuggestionsTest {
     private val notes = Notes()
     private val adding by lazy { main.kept(Adding(service, shelf, main.kept(BookActions(service, shelf, notes, today = { "2026-12-29" })), today = { "2026-12-29" })) }
     private val dismissals by lazy { main.kept(Dismissals(service, notes)) }
-    private val parts by lazy { SuggestionParts(shelf, adding, dismissals, main.kept(Tastes(service, notes)), SeenSuggestions(copies, ME), notes) }
+    private val votes by lazy { main.kept(OpenVotes(service, adding, ME, notes)) }
+    private val parts by lazy { SuggestionParts(shelf, adding, dismissals, main.kept(Tastes(service, notes)), SeenSuggestions(copies, ME), notes, votes) }
     private var minutes = 0L
     private fun discover(genre: String? = null) = main.kept(DiscoverModel(service, parts, genre) { minutes * 60_000 })
     private val model by lazy { discover() }

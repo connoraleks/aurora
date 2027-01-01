@@ -54,6 +54,7 @@ import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.Theirs
 import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.search.yours
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.ClubBooks
 import live.bookworms.rules.ClubPlace
@@ -149,6 +150,7 @@ fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf:
 /** The ways into it. What nobody could say yet isn't there, and the page opens all the same. */
 private fun tiles(club: Club, known: KnownClub, coming: List<Meeting>?, zone: ZoneId, doors: ClubDoors) = listOf(
     ClubTile("Books", R.drawable.book, ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size), fresh = club.finished.sumOf { known.fresh[it.id] ?: 0 }) { doors.books(club.id) },
+    known.numbers.vote.let { vote -> ClubTile("Vote", R.drawable.vote, vote?.let { ClubWords.vote(it.open) }, yours = vote?.open?.yours == true) { doors.vote(club.id) } },
     ClubTile("Meetings", R.drawable.calendar, coming?.let { all -> all.firstOrNull()?.let { MeetingTimes.short(it.at, zone.id) } ?: "None yet" }) { doors.meetings(club.id) },
     ClubTile("Wishlists", R.drawable.heart, known.numbers.inCommon?.let { shared -> known.numbers.lists?.let { ClubWords.wishlists(shared, it) } }) { doors.wishlists(club.id) },
     ClubTile("Polls", R.drawable.chart, known.numbers.openPolls?.let(ClubWords::polls)) { doors.polls(club.id) },

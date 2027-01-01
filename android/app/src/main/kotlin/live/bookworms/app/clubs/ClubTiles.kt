@@ -18,14 +18,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import live.bookworms.app.design.Badge
 import live.bookworms.app.design.EvenGrid
 import live.bookworms.app.design.Fresh
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 
-/** A page of the club, with where it stands. Without a [status] nobody knows that yet. [fresh] is how much is new there. */
-internal class ClubTile(val title: String, @DrawableRes val icon: Int, val status: String?, val fresh: Int = 0, val open: () -> Unit)
+/** A page of the club, with where it stands. Without a [status] nobody knows that yet. [fresh] is how much is new there, and [yours] when it waits for you. */
+internal class ClubTile(val title: String, @DrawableRes val icon: Int, val status: String?, val fresh: Int = 0, val yours: Boolean = false, val open: () -> Unit)
 
 /** Three across, or two where that leaves no gap or the type is large. */
 @Composable
@@ -39,7 +40,7 @@ private fun Face(tile: ClubTile) = GlassPanel(Modifier.fillMaxWidth().clip(Round
     Column(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextIcon(tile.icon, 24.dp, Theme.colors.accent)
-            if (tile.fresh > 0) Fresh(tile.fresh)
+            if (tile.fresh > 0) Fresh(tile.fresh) else if (tile.yours) Badge("1", says = "Your turn")
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val lines = if (Theme.largeText) 4 else 1

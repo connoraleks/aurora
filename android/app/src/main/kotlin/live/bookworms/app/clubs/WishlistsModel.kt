@@ -17,6 +17,7 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BroughtList
 import live.bookworms.app.data.ClubCareBackend
+import live.bookworms.app.data.OpenRound
 import live.bookworms.app.data.Wish
 import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.discover.Suggestions
@@ -153,6 +154,9 @@ class WishlistsModel(
         if (e.code == ClubCareBackend.NOT_YOURS && shelfId != null && mine.refresh()?.none { it.id == shelfId } == true) return Outcome.Failed(MyShelves.GONE)
         return Outcome.Failed(failed.unlessOffline(e))
     }
+
+    /** Into this club's vote. */
+    suspend fun suggest(item: Suggestion, round: OpenRound): Outcome = parts.votes.suggest(item, round, "From our wishlists")
 
     /** The club hears of it: when you brought a shelf, the book goes on that too. It's on Want to read either way. */
     private fun wanted(item: Suggestion) {

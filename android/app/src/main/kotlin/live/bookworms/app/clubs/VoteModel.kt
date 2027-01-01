@@ -19,6 +19,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.BroughtList
 import live.bookworms.app.data.ClubCareBackend
 import live.bookworms.app.data.ClubMember
+import live.bookworms.app.data.Nomination
 import live.bookworms.app.data.RoundDetail
 import live.bookworms.app.data.RoundsBackend
 import live.bookworms.app.data.SavedCopies
@@ -103,9 +104,14 @@ class VoteModel(
 
     /** Each time the page comes up. */
     suspend fun load() = viewModelScope.launch {
+        launch { club.load() }
+        look()
+    }.join()
+
+    /** The same for a page that asks for the club itself. */
+    suspend fun look() = viewModelScope.launch {
         if (!opened) kept.value = copies.read(me, copy, KeptOrder.serializer())
         opened = true
-        launch { club.load() }
         ask()
     }.join()
 
@@ -165,7 +171,7 @@ class VoteModel(
 
     /** Your vote, in place of the one you sent before. */
     suspend fun cast(order: List<String>): Outcome {
-        val roundId = said.value.open?.round?.id ?: return Outcome.Failed(CANCELED)
+        val roundId = said.value.open?.round?.id ?: return Outcome.Failed(ROUND_CANCELED)
         return one {
             settle(
                 roundId, { it.round(roundId)?.ballot == order }, { it.with(roundId) { its -> its.copy(ballot = order, votesIn = its.votesIn + if (its.ballot.isEmpty()) 1 else 0) } }, { BookVote.ballotError(it.code) },
@@ -177,17 +183,10 @@ class VoteModel(
 
     /** [pitch]: why this one. */
     suspend fun nominate(roundId: String, bookId: String, pitch: String?): Outcome = one {
-        fun Said.mine() = round(roundId)?.nominations?.any { it.book.id == bookId && it.byId == me && !it.club } == true
+        fun Said.mine() = round(roundId)?.has(bookId, me) == true
         // One of yours that nobody knew of is the one whose answer got lost.
         val before = said.value.mine()
-        settle(roundId, { !before && it.mine() }, { it }, { e, now ->
-            when {
-                e.code == RoundsBackend.THERE_ALREADY -> "That book is already nominated."
-                e.says("all your nominations") -> "You've used all your nominations for this round."
-                now?.round(roundId)?.round?.status.let { it != null && it != VoteStatus.Nominating } -> "Nominations are closed for this round."
-                else -> "Couldn't nominate that book. Try again."
-            }
-        }) { backend.nominate(roundId, bookId, pitch?.trim()?.ifEmpty { null }) }
+        settle(roundId, { !before && it.mine() }, { it }, { e, now -> notNominated(e, now?.round(roundId)?.round?.status) }) { backend.nominate(roundId, bookId, pitch?.trim()?.ifEmpty { null }) }
     }
 
     suspend fun withdraw(nominationId: String): Outcome = one {
@@ -272,7 +271,7 @@ class VoteModel(
             return when {
                 now == null -> refused(e, words(e, null))
                 done(now) -> Outcome.Saved
-                roundId != null && now.round(roundId) == null -> refused(e, CANCELED)
+                roundId != null && now.round(roundId) == null -> refused(e, ROUND_CANCELED)
                 else -> refused(e, words(e, now))
             }
         }
@@ -302,10 +301,25 @@ class VoteModel(
     }
 
     private companion object {
-        const val CANCELED = "That round was canceled."
         const val NOT_YOURS = "Only club admins can do that."
-
-        /** The database tells its refusals apart by their words. */
-        fun BackendError.says(words: String) = words in message.orEmpty()
     }
 }
+
+internal const val ROUND_CANCELED = "That round was canceled."
+
+/** The database tells its refusals apart by their words. */
+private fun BackendError.says(words: String) = words in message.orEmpty()
+
+/** Why a book didn't go into a round that [stands] there now, as far as that's known. */
+internal fun notNominated(e: BackendError, stands: VoteStatus?): String = when {
+    e.code == RoundsBackend.THERE_ALREADY -> "That book is already nominated."
+    e.says("all your nominations") -> "You've used all your nominations for this round."
+    stands != null && stands != VoteStatus.Nominating -> "Nominations are closed for this round."
+    else -> "Couldn't nominate that book. Try again."
+}.unlessOffline(e)
+
+/** One that [me] put forward, and not the wishlists. */
+internal fun Nomination.isOf(me: String) = byId == me && !club
+
+/** Whether [me] has the book in it. */
+internal fun RoundDetail.has(bookId: String, me: String) = nominations.any { it.book.id == bookId && it.isOf(me) }

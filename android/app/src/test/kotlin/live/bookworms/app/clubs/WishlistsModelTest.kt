@@ -45,7 +45,8 @@ class WishlistsModelTest {
     private val club by lazy { main.kept(ClubModel(service, clubs, copies, ME, "tide") { ZoneOffset.UTC }) }
     private val shelves by lazy { main.kept(MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes)) }
     private val parts by lazy {
-        SuggestionParts(shelf, main.kept(Adding(service, shelf, main.kept(BookActions(service, shelf, notes, today = { "2026-12-31" })), today = { "2026-12-31" })), main.kept(Dismissals(service, notes)), main.kept(Tastes(service, notes)), SeenSuggestions(copies, ME), notes)
+        val adding = main.kept(Adding(service, shelf, main.kept(BookActions(service, shelf, notes, today = { "2026-12-31" })), today = { "2026-12-31" }))
+        SuggestionParts(shelf, adding, main.kept(Dismissals(service, notes)), main.kept(Tastes(service, notes)), SeenSuggestions(copies, ME), notes, main.kept(OpenVotes(service, adding, ME, notes)))
     }
     private var minutes = 0L
     private val model by lazy { main.kept(WishlistsModel(service, club, friends, "tide", ME, parts, shelves) { minutes * 60_000 }) }
