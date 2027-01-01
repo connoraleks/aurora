@@ -241,6 +241,11 @@ data class DiscussionKey(val clubId: String, val clubBookId: String) : OpenedPag
 @SerialName("club meetings")
 data class ClubMeetingsKey(val clubId: String) : OpenedPage
 
+/** What it asks itself. */
+@Serializable
+@SerialName("club polls")
+data class PollsKey(val clubId: String) : OpenedPage
+
 /** One of those times. */
 @Serializable
 @SerialName("club meeting")
@@ -290,6 +295,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         is ClubBooksKey -> Screen.ClubBooks
         is DiscussionKey -> Screen.ClubDiscussion
         is ClubMeetingsKey -> Screen.ClubMeetings
+        is PollsKey -> Screen.ClubPolls
         is ChaptersKey, is StackKey, is SeriesStackKey, is TheirStackKey, GenresKey, CreditsKey, is NoticeKey, AudibleKey, is ClubReportsKey, is MeetingKey -> null
     }
     else -> null
@@ -507,6 +513,7 @@ class Places {
                 is DiscussionKey -> it.clubId == clubId
                 is ClubMeetingsKey -> it.clubId == clubId
                 is MeetingKey -> it.clubId == clubId
+                is PollsKey -> it.clubId == clubId
                 else -> false
             }
         }

@@ -87,7 +87,7 @@ import live.bookworms.rules.UpcomingGoal
 import live.bookworms.rules.WrapMonth
 
 /** When something was changed in it. */
-private const val LATELY = "2026-12-31T12:00:00+00:00"
+internal const val LATELY = "2026-12-31T12:00:00+00:00"
 
 /** The service for tests of screens and models: set what it answers, then look at [asked]. */
 class FakeBackend(start: Session = Session.SignedOut()) : Backend {

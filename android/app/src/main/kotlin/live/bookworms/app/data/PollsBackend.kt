@@ -62,5 +62,11 @@ interface PollsBackend {
     companion object {
         /** What the database calls an option that isn't there, or not anymore. */
         const val NO_SUCH_OPTION = "23503"
+
+        // What it takes.
+        const val LONGEST_QUESTION = 300
+        const val LONGEST_OPTION = 120
+        const val LEAST_OPTIONS = 2
+        const val MOST_OPTIONS = 10
     }
 }
