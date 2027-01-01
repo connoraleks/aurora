@@ -1,0 +1,13 @@
+{"from": "src/domain/friend-notes.ts", "cases": [
+  {"in":-1,"out":"the start"},
+  {"in":0,"out":"the start"},
+  {"in":0.4,"out":"1%"},
+  {"in":1,"out":"1%"},
+  {"in":44.6,"out":"45%"},
+  {"in":45,"out":"45%"},
+  {"in":99,"out":"99%"},
+  {"in":99.4,"out":"100%"},
+  {"in":99.9,"out":"100%"},
+  {"in":100,"out":"the end"},
+  {"in":101,"out":"the end"}
+]}

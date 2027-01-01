@@ -58,7 +58,7 @@ class SocialPageTest : OnPeople() {
         service.withClubs()
     }
 
-    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, league, { opened += "league" }, now = { time }, cheers = cheers, cheered = { cheers = false }) }
+    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, league, { opened += "league" }, between, adding, now = { time }, cheers = cheers, cheered = { cheers = false }) }
     private fun league(title: String) = page.onNode(hasClickAction() and hasText(title))
     private fun SemanticsNodeInteraction.place() = getUnclippedBoundsInRoot()
     private fun later(work: suspend () -> Unit) = page.runOnIdle { page.activity.lifecycleScope.launch { work() } }

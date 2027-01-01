@@ -29,6 +29,7 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.LeagueStore
+import live.bookworms.app.friends.NotesStore
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.ReviewMoves
 import live.bookworms.app.friends.Shown
@@ -36,15 +37,17 @@ import live.bookworms.app.friends.SlimRow
 import live.bookworms.app.friends.WithPeople
 import live.bookworms.app.friends.friendsPart
 import live.bookworms.app.friends.moment
+import live.bookworms.app.friends.rememberSentMoves
+import live.bookworms.app.library.Adding
 import live.bookworms.app.shell.LongPage
 import live.bookworms.app.shell.TabTitle
 
 /** The three parts of Social. */
 enum class SocialPart { Friends, Clubs, Messages }
 
-/** Your friends, your clubs and your messages behind one switch (SocialView on the iPhone). [covers]: swear words are covered. [cheers]: you came for the newest cheer you got, and once it's found, [cheered]. The [league]'s page is a [board] away. */
+/** Your friends, your clubs and your messages behind one switch (SocialView on the iPhone). [covers]: swear words are covered. [cheers]: you came for the newest cheer you got, and once it's found, [cheered]. The [league]'s page is a [board] away. What friends sent you is in [notes], and a book of it gets to yours by [adding]. */
 @Composable
-fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityStore, friends: FriendStore, doors: PeopleDoors, covers: Boolean, clubs: ClubsHere, league: LeagueStore, board: () -> Unit, toTop: Int = 0, now: () -> Instant = Instant::now, cheers: Boolean = false, cheered: () -> Unit = {}) {
+fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityStore, friends: FriendStore, doors: PeopleDoors, covers: Boolean, clubs: ClubsHere, league: LeagueStore, board: () -> Unit, notes: NotesStore, adding: Adding, toTop: Int = 0, now: () -> Instant = Instant::now, cheers: Boolean = false, cheered: () -> Unit = {}) {
     val list = rememberLazyListState()
     val seen = remember { toTop }
     LaunchedEffect(toTop) { if (toTop != seen) list.animateScrollToItem(0) }
@@ -60,6 +63,7 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
     val again: suspend () -> Unit = {
         coroutineScope {
             launch { league.load(force = true) }
+            launch { notes.load(force = true) }
             activity.load(force = true)
         }
     }
@@ -68,6 +72,7 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
     if (part == SocialPart.Friends) {
         Shown { activity.load() }
         Shown { league.load() }
+        Shown { notes.load() }
         LaunchedEffect(cheers) {
             if (!cheers) return@LaunchedEffect
             try {
@@ -86,6 +91,8 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
             lit = null
         }
     }
+    val sent by notes.forYou.collectAsStateWithLifecycle()
+    val sentMoves = rememberSentMoves(notes, adding, activity.userId, covers, doors)
     WithPeople(friends, doors) { moves ->
         LongPage(null, list = list, again = when (part) {
             SocialPart.Friends -> again
@@ -100,7 +107,7 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
             }
             val beside = BookPageLayout.of(width + 40.dp, large)
             when (part) {
-                SocialPart.Friends -> friendsPart(lists, trouble, feed, beside, at, moves, answers, again, lit, line?.let { { room -> SlimRow(R.drawable.trophy, it.title, it.detail, it.answer, board, room) } })
+                SocialPart.Friends -> friendsPart(lists, trouble, sent, sentMoves, feed, beside, at, moves, answers, again, lit, line?.let { { room -> SlimRow(R.drawable.trophy, it.title, it.detail, it.answer, board, room) } })
                 SocialPart.Clubs -> clubsPart(clubsNow, beside)
                 SocialPart.Messages -> item("messages") { Hint("Your messages will be here.") }
             }

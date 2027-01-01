@@ -1,0 +1,13 @@
+{"from": "src/domain/friend-notes.ts", "cases": [
+  {"in":-1,"out":"Opens when you start"},
+  {"in":0,"out":"Opens when you start"},
+  {"in":0.4,"out":"Opens when you reach 1%"},
+  {"in":1,"out":"Opens when you reach 1%"},
+  {"in":44.6,"out":"Opens when you reach 45%"},
+  {"in":45,"out":"Opens when you reach 45%"},
+  {"in":99,"out":"Opens when you reach 99%"},
+  {"in":99.4,"out":"Opens when you reach 100%"},
+  {"in":99.9,"out":"Opens when you reach 100%"},
+  {"in":100,"out":"Opens when you finish"},
+  {"in":101,"out":"Opens when you finish"}
+]}

@@ -23,6 +23,7 @@ import { COMPETITION_CASES } from "./shared-cases-competition";
 import { CUSTOMIZE_CASES } from "./shared-cases-customize";
 import { DISCUSSION_CASES } from "./shared-cases-discussion";
 import { FIND_CASES } from "./shared-cases-find";
+import { FRIEND_NOTES_CASES } from "./shared-cases-friend-notes";
 import { FRIENDS_CASES } from "./shared-cases-friends";
 import { GOALS_CASES } from "./shared-cases-goals";
 import { KEEPSAKE_CASES } from "./shared-cases-keepsakes";
@@ -322,6 +323,7 @@ export const SHARED_CASES: Record<string, SharedCases> = {
   ...STATS_CASES,
   ...THEME_CASES,
   ...NEWS_CASES,
+  ...FRIEND_NOTES_CASES,
   ...FRIENDS_CASES,
   ...USAGE_CASES,
   ...NUMBERS_CASES,

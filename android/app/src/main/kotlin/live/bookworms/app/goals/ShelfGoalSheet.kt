@@ -1,8 +1,6 @@
 package live.bookworms.app.goals
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
@@ -28,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -45,7 +41,7 @@ import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Lines
 import live.bookworms.app.design.PickField
-import live.bookworms.app.design.PickMark
+import live.bookworms.app.design.TickMark
 import live.bookworms.app.design.RowWords
 import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.SwitchRow
@@ -169,7 +165,7 @@ private fun Tick(book: ShelfRow, on: Boolean, tap: () -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(on, role = Role.Checkbox) { tap() }.clearAndSetSemantics { contentDescription = listOf(book.book.title, detail).filter { it.isNotEmpty() }.joinToString(", ") }.padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (on) PickMark(ToggleableState.On) else Box(Modifier.size(24.dp).border(1.5.dp, Theme.colors.fieldEdge, CircleShape))
+        TickMark(on)
         BookCover(book.book.title, book.book.authors.firstOrNull(), book.coverUrl, Modifier.width(36.dp), small = true)
         RowWords(book.book.title, listOf(detail), null, Modifier.weight(1f))
     }

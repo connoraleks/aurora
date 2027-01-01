@@ -31,6 +31,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.FlowRow
+import java.time.Instant
 import kotlinx.coroutines.flow.StateFlow
 import live.bookworms.app.R
 import live.bookworms.app.clubs.ClubDoors
@@ -52,17 +54,19 @@ import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
 import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.FriendStore
+import live.bookworms.app.friends.NotesStore
 import live.bookworms.app.friends.PeopleDoors
+import live.bookworms.app.friends.SharedBook
 import live.bookworms.app.friends.ReviewMoves
 import live.bookworms.app.friends.ReviewWords
 import live.bookworms.rules.BookPeople
 import live.bookworms.rules.Words
 
-/** What a book's page needs to know of others: what you say to them, who they are to you, where they lead, whether swear words are [covers]ed, your [clubs], and [you]. */
-class BookCrowd(val activity: ActivityStore, val friends: FriendStore, val doors: PeopleDoors, val covers: Boolean, val clubs: ClubStore, val clubDoors: ClubDoors, val you: StateFlow<Me?>)
+/** What a book's page needs to know of others: what you say to them, who they are to you, where they lead, whether swear words are [covers]ed, your [clubs], and [you]. What you sent each other is in [notes], and [share] sends a book. */
+class BookCrowd(val activity: ActivityStore, val friends: FriendStore, val doors: PeopleDoors, val covers: Boolean, val clubs: ClubStore, val clubDoors: ClubDoors, val you: StateFlow<Me?>, val notes: NotesStore, val share: (SharedBook) -> Unit, val now: () -> Instant = Instant::now)
 
 /** What a tap on the card does, besides what a review does by itself. */
-internal class PeopleActs(val turnTimes: () -> Unit, val report: (userId: String) -> Unit, val share: () -> Unit)
+internal class PeopleActs(val turnTimes: () -> Unit, val report: (userId: String) -> Unit, val share: () -> Unit, val recommend: () -> Unit)
 
 /**
  * Your clubs that have the book, and who of your friends and clubmates has it, what they thought and how fast they read it. One
@@ -72,7 +76,7 @@ internal class PeopleActs(val turnTimes: () -> Unit, val report: (userId: String
 @Composable
 internal fun PeopleCard(rows: PeopleRows?, moves: ReviewMoves, timesOpen: Boolean, acts: PeopleActs, ways: ClubWays, modifier: Modifier = Modifier, times: Modifier = Modifier) = TitledCard("With your people", modifier) {
     if (rows == null) return@TitledCard Waiting("Looking for your people")
-    if (rows.isEmpty) return@TitledCard Nobody(acts.share)
+    if (rows.isEmpty) return@TitledCard Nobody(acts)
     var all by rememberSaveable { mutableStateOf(false) }
     val parts = buildList<@Composable () -> Unit> {
         for (club in rows.clubs) add { key(club.clubBookId) { ClubOnIt(club, moves.me, ways) } }
@@ -95,9 +99,12 @@ internal fun PeopleCard(rows: PeopleRows?, moves: ReviewMoves, timesOpen: Boolea
 }
 
 @Composable
-private fun Nobody(share: () -> Unit) = Beside(Modifier.fillMaxWidth()) {
+private fun Nobody(acts: PeopleActs) = Beside(Modifier.fillMaxWidth()) {
     Text("None of your friends or clubs have this one yet.", color = Theme.colors.inkMuted, style = Theme.footnote)
-    SmallPill("Share it", share, icon = R.drawable.share)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SmallPill("Recommend", acts.recommend, icon = R.drawable.send)
+        SmallPill("Share it", acts.share, icon = R.drawable.share)
+    }
 }
 
 @Composable

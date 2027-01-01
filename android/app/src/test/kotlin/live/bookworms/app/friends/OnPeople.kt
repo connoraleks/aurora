@@ -26,6 +26,8 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
+import live.bookworms.app.library.Adding
+import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfLooks
@@ -51,6 +53,7 @@ abstract class OnPeople {
     protected val activity by lazy { ActivityStore(service, store, copies, ME, notes) { time } }
     protected val quotes by lazy { QuotesOnPage(service, ShelfModel(service, copies, ME), notes) }
     protected val league by lazy { LeagueStore(service, store, ME, notes, { ZoneOffset.UTC }) { time } }
+    protected val between by lazy { NotesStore(service, store, notes, yourBooks.savedChanges) { time } }
     protected val looks by lazy { ShelfLooks(service, copies, ME, notes) }
     protected val trophies by lazy { Trophies(service, notes) }
     protected val moves by lazy { TrophyMoves(trophies, looks, notes::show) }
@@ -58,6 +61,8 @@ abstract class OnPeople {
     protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" }, review = { id, shown -> opened += "review $id${if (shown) " shown" else ""}" }, guestbook = { opened += "guestbook $it" }, trophy = { who, key -> opened += "trophy ${who?.id ?: "yours"} $key" })
     protected val yourClubs by lazy { ClubStore(service, copies, ME, notes) { time } }
     protected val yourBooks by lazy { ShelfModel(service, copies, ME) }
+
+    protected val adding by lazy { Adding(service, yourBooks, BookActions(service, yourBooks, notes)) }
 
     /** What comes of starting a club's book. */
     protected var started: Outcome = Outcome.Saved

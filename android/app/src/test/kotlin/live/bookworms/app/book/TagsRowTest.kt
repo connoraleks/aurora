@@ -66,7 +66,7 @@ class TagsRowTest {
     private val row = hasText("Tags") and hasClickAction()
     private fun there(what: SemanticsMatcher) = page.waitUntil(5_000) { page.waitForIdle(); page.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
     private fun until(what: () -> Boolean) = page.waitUntil(5_000) { page.waitForIdle(); what() }
-    private fun open() = page.onNode(row).performScrollTo().performClick()
+    private fun open() = page.onNode(row).performScrollTo().performSemanticsAction(SemanticsActions.OnClick) // The tabs float over it.
     private fun named(name: String) = page.onNode(hasContentDescription(name) and hasClickAction())
     private fun count(what: SemanticsMatcher) = page.onAllNodes(what).fetchSemanticsNodes().size
 

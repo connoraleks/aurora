@@ -19,8 +19,6 @@ import live.bookworms.app.discover.SeenSuggestions
 import live.bookworms.app.discover.SuggestionDoors
 import live.bookworms.app.discover.SuggestionParts
 import live.bookworms.app.discover.Tastes
-import live.bookworms.app.library.Adding
-import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.MyShelves
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.SpaceBook
@@ -34,7 +32,6 @@ import org.robolectric.annotation.Config
 /** The lists a club brings, what they share, and bringing yours. */
 class WishlistsPageTest : OnTide() {
     private val shelves by lazy { MyShelves(service, yourBooks.books, { yourBooks.refresh() }, copies, ME, notes) }
-    private val adding by lazy { Adding(service, yourBooks, BookActions(service, yourBooks, notes)) }
     private val parts by lazy { SuggestionParts(yourBooks, adding, Dismissals(service, notes), Tastes(service, notes), SeenSuggestions(copies, ME), notes, OpenVotes(service, adding, ME, notes)) }
     private val vote by lazy { VoteModel(service, club, store, copies, "tide", ME, notes) }
     private val model by lazy { WishlistsModel(service, club, store, "tide", ME, parts, shelves) }

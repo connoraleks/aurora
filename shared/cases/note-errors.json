@@ -1,0 +1,7 @@
+{"from": "src/domain/friend-notes.ts", "cases": [
+  {"in":"friend_note_rate_limit","out":"You've sent a lot today. Try again tomorrow."},
+  {"in":"duplicate key value violates unique constraint \"friend_notes_one_recommendation\"","out":"You've already recommended this book to them."},
+  {"in":"new row violates row-level security policy for table \"friend_notes\"","out":"You can only send this to a friend."},
+  {"in":"something else","out":"That didn't go through. Try again."},
+  {"in":"","out":"That didn't go through. Try again."}
+]}

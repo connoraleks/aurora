@@ -1,0 +1,10 @@
+{"from": "src/domain/friend-notes.ts", "cases": [
+  {"in":{"note":{"kind":"recommend","percent":null,"reached_at":null,"outcome":null},"name":"Sam"},"out":"Sent"},
+  {"in":{"note":{"kind":"recommend","percent":null,"reached_at":null,"outcome":"added"},"name":"Sam"},"out":"Sam has it in their library"},
+  {"in":{"note":{"kind":"spot","percent":0,"reached_at":null,"outcome":null},"name":"Sam"},"out":"Waiting for Sam at the start"},
+  {"in":{"note":{"kind":"spot","percent":0,"reached_at":"2026-12-15T10:00:00Z","outcome":null},"name":"Sam"},"out":"Sam reached it"},
+  {"in":{"note":{"kind":"spot","percent":44.6,"reached_at":null,"outcome":null},"name":"Sam"},"out":"Waiting for Sam at 45%"},
+  {"in":{"note":{"kind":"spot","percent":44.6,"reached_at":"2026-12-15T10:00:00Z","outcome":null},"name":"Sam"},"out":"Sam reached it"},
+  {"in":{"note":{"kind":"spot","percent":100,"reached_at":null,"outcome":null},"name":"Sam"},"out":"Waiting for Sam at the end"},
+  {"in":{"note":{"kind":"spot","percent":100,"reached_at":"2026-12-15T10:00:00Z","outcome":null},"name":"Sam"},"out":"Sam reached it"}
+]}

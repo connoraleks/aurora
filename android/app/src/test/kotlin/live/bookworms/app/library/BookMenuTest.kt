@@ -15,17 +15,23 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
@@ -52,6 +58,7 @@ import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.BookSeriesKey
 import live.bookworms.app.shell.MainScreen
+import live.bookworms.app.shell.PeopleKey
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.app.shell.Tab.Home
@@ -105,7 +112,7 @@ class BookMenuTest {
     @Test fun `each status has its own choices`() {
         inLibrary(row("Reading", "reading", 20.0), row("Wanted", "want_to_read"), row("Done", "finished", 100.0, finished = "2026-11-02"), row("Left", "did_not_finish", 12.0))
         val log = listOf("Log progress", "Finished it today")
-        val end = listOf("Add to shelf…", "Choose cover art", "Share", "Remove from library")
+        val end = listOf("Add to shelf…", "Choose cover art", "Recommend to a friend", "Share", "Remove from library")
         for ((title, offers) in listOf(
             "Reading" to log + listOf("Want to read", "Read…", "Didn't finish") + end,
             "Wanted" to log + listOf("Reading now", "Read…", "Didn't finish") + end,
@@ -226,6 +233,100 @@ class BookMenuTest {
         page.waitForIdle()
         val sent = shadowOf(page.activity).nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
         assertEquals("https://bookworms.live/books/book-Dune", sent?.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    // To a friend
+
+    /** The switch between recommending and leaving a note. */
+    private val note = isSelectable() and hasText("Note at a spot")
+
+    @Test fun `it can be recommended to a friend, or a note left where you are in it`() {
+        service.withPeople()
+        inLibrary(row("Dune", "reading", 41.6), row("Emma", "want_to_read"), row("Circe", "finished", 100.0))
+        for ((title, start) in listOf("Dune" to "It starts where you are now (41%).", "Emma" to "Use the percent from your e-reader, or your page divided by the page count.", "Circe" to "It starts where you are now (100%).")) {
+            there(hasScrollToNodeAction())
+            there(hasText("3 books"))
+            page.onNode(hasScrollToNodeAction()).performScrollToNode(cover("$title by"))
+            hold(cover("$title by"))
+            choose("Recommend to a friend")
+            appears("Share with friends")
+            there(note)
+            page.onNode(note).performClick()
+            appears(start)
+            page.onNodeWithContentDescription("Cancel").performClick()
+            gone(note)
+        }
+    }
+
+    @Test fun `who you recommend it to gets it`() {
+        service.withPeople()
+        inLibrary(row("Dune", "reading", 41.6))
+        hold(cover("Dune by"))
+        choose("Recommend to a friend")
+        there(isToggleable() and hasText("Ana Reyes"))
+        page.onNode(isToggleable() and hasText("Ana Reyes")).performClick()
+        page.onNode(hasText("Recommend") and hasClickAction() and isSelectable().not()).performSemanticsAction(SemanticsActions.OnClick)
+        appears("Recommended to 1 friend.")
+        assertEquals(listOf("sendFriendNote ana book-Dune Recommend null ''"), service.asked.filter { it.startsWith("sendFriendNote") })
+    }
+
+    @Test fun `who's picked and what you wrote stay when the phone turns`() {
+        service.withPeople().books = listOf(row("Dune", "reading", 41.6))
+        places.select(Tab.Library)
+        val turning = StateRestorationTester(page)
+        turning.setContent { App() }
+        hold(cover("Dune by"))
+        choose("Recommend to a friend")
+        val ana = isToggleable() and hasText("Ana Reyes")
+        there(ana)
+        page.onNode(ana).performClick()
+        page.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("Sand!")
+        turning.emulateSavedInstanceStateRestore()
+        there(ana and isOn())
+        there(hasSetTextAction() and hasText("Sand!"))
+    }
+
+    @Test fun `without friends it leads to finding some`() {
+        inLibrary(row("Dune", "want_to_read"))
+        hold(cover("Dune by"))
+        choose("Recommend to a friend")
+        there(hasText("Find friends") and hasAnyAncestor(isDialog()))
+        page.onNode(hasText("Find friends") and hasAnyAncestor(isDialog())).performClick()
+        page.waitUntil(5_000) { page.waitForIdle(); places.stack(places.tab).last() == PeopleKey(find = true) }
+        gone(hasText("Share with friends"))
+    }
+
+    /** One of the catalogs, held in Search. */
+    private fun foundHeld() {
+        service.withPeople().found = { listOf(FoundBook("Saga Land", authors = listOf("Sam Roe"), openLibraryId = "OL1W")) }
+        places.select(Tab.Search)
+        show()
+        there(hasSetTextAction())
+        page.onNode(hasSetTextAction()).performTextInput("saga")
+        there(hasText("Saga Land"))
+        page.onNode(hasText("Saga Land") and hasClickAction()).performScrollTo().performTouchInput { longClick() }
+        there(hasText("See the book"))
+    }
+
+    @Test fun `so can one you don't have, and it stays out of your library`() {
+        foundHeld()
+        assertEquals(listOf("Want to read", "Reading now", "Read", "Recommend to a friend", "See the book", "Share"), choices())
+        choose("Recommend to a friend")
+        there(isToggleable() and hasText("Leo Park"))
+        appears("Saga Land")
+        page.onNode(isToggleable() and hasText("Leo Park")).performClick()
+        page.onNode(hasText("Recommend") and hasClickAction() and isSelectable().not()).performSemanticsAction(SemanticsActions.OnClick)
+        appears("Recommended to 1 friend.")
+        assertEquals(listOf("sendFriendNote leo cat-Saga Land Recommend null ''"), service.asked.filter { it.startsWith("sendFriendNote") })
+        assertEquals(emptyList<ShelfRow>(), service.books)
+    }
+
+    @Test fun `one that can't be put in the catalog isn't recommended, and it's said`() {
+        service.before = { if (it.startsWith("addToCatalog")) throw BackendError(null, "offline", "") }
+        foundHeld()
+        choose("Recommend to a friend")
+        appears("Couldn't recommend Saga Land.")
+        assertTrue(page.onAllNodesWithText("Share with friends").fetchSemanticsNodes().isEmpty())
     }
 
     // Everywhere

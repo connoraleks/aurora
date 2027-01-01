@@ -100,6 +100,10 @@ fun PickMark(picked: ToggleableState, modifier: Modifier = Modifier) = Box(
     contentAlignment = Alignment.Center,
 ) { if (picked != ToggleableState.Off) Icon(painterResource(if (picked == ToggleableState.On) R.drawable.check else R.drawable.minus), null, Modifier.size(16.dp), tint = Theme.colors.primaryInk) }
 
+/** Whether a line of a list is picked, in front of it. */
+@Composable
+fun TickMark(on: Boolean) = if (on) PickMark(ToggleableState.On) else Box(Modifier.size(24.dp).border(1.5.dp, Theme.colors.fieldEdge, CircleShape))
+
 /** A plus on a cover's corner that adds the book. */
 @Composable
 fun CoverPlus(says: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = CoverRound(R.drawable.plus, says, onClick, modifier, busy, enabled, filled = true)
