@@ -10,21 +10,32 @@ import UserNotifications
 final class NotificationsModel {
     let api: AuroraAPI
     private(set) var items: [AppNotification] = []
-    private(set) var badges = NotificationBadges()
+    /// The unread counts, nil until they first arrive: their arriving is not news.
+    private(set) var known: NotificationBadges?
     private(set) var filterProfanity = true
     private(set) var loaded = false
+    @ObservationIgnored private let loads = SoloLoad()
+    @ObservationIgnored private var lastLoaded: Date?
 
     init(api: AuroraAPI) {
         self.api = api
     }
 
+    var badges: NotificationBadges { known ?? NotificationBadges() }
     var unreadItems: [AppNotification] { items.filter(\.unread) }
 
-    func refresh() async {
+    func refresh() async { await loads.run { await self.fetch() } }
+
+    /// As the app opens or comes to the front.
+    func refreshIfStale() async { await loads.runIfStale(since: { lastLoaded }) { await self.fetch() } }
+
+    private func fetch() async {
         async let list = api.notifications()
         async let counts = api.notificationBadges()
-        if let list = try? await list { items = list }
-        if let counts = try? await counts { apply(counts) }
+        let found = (try? await list, try? await counts)
+        if let list = found.0 { items = list }
+        if let counts = found.1 { apply(counts) }
+        if found.0 != nil, found.1 != nil { lastLoaded = .now }
         loaded = true
     }
 
@@ -81,7 +92,7 @@ final class NotificationsModel {
     }
 
     private func apply(_ counts: NotificationBadges) {
-        badges = counts
+        known = counts
         UNUserNotificationCenter.current().setBadgeCount(counts.unread)
     }
 }

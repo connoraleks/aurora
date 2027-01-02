@@ -48,11 +48,11 @@ export const BOOK_FIELDS =
   "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
 
 /**
- * A book for its own page: its fields, your cover when you have it, its series link and what
- * kind of comic it is. The iPhone gets the rest of the page from the website and reads this
- * row for the series line and the comic details.
+ * A book for its own page: its fields, your cover when you have it, its series link, what kind
+ * of comic it is and, for a trade, the single issues it collects. The iPhone gets the rest of
+ * the page from the website and reads this row for the series line and the comic details.
  */
-export const BOOK_PAGE_COLUMNS = `${BOOK_FIELDS}, ${SHOWN_COVER}, series_slug, comic_kind, issue_number, metron_series_id`;
+export const BOOK_PAGE_COLUMNS = `${BOOK_FIELDS}, ${SHOWN_COVER}, series_slug, comic_kind, issue_number, metron_series_id, collects_metron_ids, collects_label, gcd_id`;
 
 /**
  * The book under a bookcase's row, with its comic kind (the Books / Comics filter) and genres

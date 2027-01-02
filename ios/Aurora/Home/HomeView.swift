@@ -1091,7 +1091,7 @@ struct HomeView: View {
                 // Ask the account first (the app may have only just opened): a timer already
                 // running, here or on the website, stays as it is, and its bar is on screen.
                 let timer = ReadingTimerStore.shared
-                await timer.refresh()
+                await timer.refreshIfStale()
                 if timer.timer == nil { await timer.start(current) }
             }
         default:

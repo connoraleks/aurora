@@ -5,7 +5,7 @@ import XCTest
 final class ClubRoomTests: XCTestCase {
     private let a = UUID(), b = UUID(), c = UUID(), d = UUID(), e = UUID()
 
-    private func book(_ title: String) -> SpaceBook { SpaceBook(id: UUID(), title: title, authors: [], coverUrl: nil) }
+    private func book(_ title: String, by author: String? = nil) -> SpaceBook { SpaceBook(id: UUID(), title: title, authors: [author].compactMap { $0 }, coverUrl: nil) }
     private func shared(_ title: String, _ readers: [UUID]) -> ClubRoom.Shared { .init(book: book(title), readers: readers) }
     private func look(_ ink: Bookplate.Ink) -> ClubLook {
         var plate = Bookplate.sample
@@ -139,6 +139,10 @@ final class ClubRoomTests: XCTestCase {
     func testIdeasAreBooksSeveralMembersReadThatTheClubDoesNotHave() {
         let dune = shared("Dune", [a, b]), emma = shared("Emma", [a, b, c]), other = shared("Other", [a, b])
         XCTAssertEqual(ClubPastBooks.ideas([dune, emma, other], has: [book("DUNE!"), other.book]), [emma])
+        // Two books can share a title; one book's editions spell its author their own way.
+        let king = ClubRoom.Shared(book: book("It", by: "Stephen King"), readers: [a, b])
+        XCTAssertEqual(ClubPastBooks.ideas([king], has: [book("It", by: "Alexa Chung")]), [king])
+        XCTAssertEqual(ClubPastBooks.ideas([king], has: [book("IT", by: "Stephen  King")]), [])
         XCTAssertEqual(ClubPastBooks.ideas((0 ..< 30).map { shared("Book \($0)", [a, b]) }, has: []).count, ClubPastBooks.mostIdeas)
         XCTAssertEqual(ClubPastBooks.readBy(2), "Two of you have read it")
         XCTAssertEqual(ClubPastBooks.readBy(4), "4 of you have read it")

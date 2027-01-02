@@ -173,7 +173,7 @@ struct FriendsView: View {
             if phase == .active && onScreen { Task { await reloadIfStale() } }
         }
         // A new friend request or duel while you're looking: show it.
-        .onChange(of: notificationsModel?.badges.friends) { old, new in
+        .onChange(of: notificationsModel?.known?.friends) { old, new in
             if onScreen && Freshness.countRose(from: old, to: new) { Task { await load() } }
         }
         // Opening this half marks friend requests and duel news read.
@@ -327,7 +327,7 @@ struct FriendsView: View {
     // MARK: Loading
 
     private func reloadIfStale() async {
-        if Freshness.needsReload(lastLoaded: data.lastLoaded) { await load() }
+        await data.loads.runIfStale(since: { data.lastLoaded }) { await fetch() }
     }
 
     /// Loads everything again, once more if it is already on its way.

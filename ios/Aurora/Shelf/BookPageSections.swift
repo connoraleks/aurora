@@ -704,10 +704,9 @@ struct BookRaceLine: View {
 /// What the book is about (four lines, then "Read more", with who the description is from on
 /// the same line), its series, and what readers say folded into one line of ratings.
 struct BookAboutCard: View {
-    let api: AuroraAPI
-    let bookId: UUID
     let details: BookDetails
     var ratings: BookRatings?
+    var series: BookSeries?
     /// For a trade: the single issues it collects.
     var collects: CollectsProgress? = nil
     /// Whether the ratings line is open. The page owns it, so a tap on the header's rating opens it.
@@ -743,7 +742,7 @@ struct BookAboutCard: View {
             } else {
                 Text("No description for this one yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            SeriesLineView(api: api, bookId: bookId, alignment: .leading)
+            SeriesLineView(series: series)
             if let collects { CollectsLine(collects: collects) }
             if let awards = details.awards, !awards.isEmpty { BookAwardLines(awards: awards) }
             if let ratings, !ratings.isEmpty {

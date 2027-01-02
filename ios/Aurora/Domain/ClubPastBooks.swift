@@ -40,10 +40,13 @@ enum ClubPastBooks {
     /// Most ideas to show.
     static let mostIdeas = 20
 
+    /// One book in any edition: its title and first author, so two books that share a title stay two.
+    static func key(_ title: String, _ authors: [String]) -> String { SearchMatch.bookKey(title: title, author: authors.first) }
+
     /// Books several members finished that the club doesn't have yet, in any edition: it may have read them together.
     static func ideas(_ shared: [ClubRoom.Shared], has: [SpaceBook]) -> [ClubRoom.Shared] {
-        let ids = Set(has.map(\.id)), titles = Set(has.map { ClubRoom.titleKey($0.title) })
-        return Array(shared.filter { !ids.contains($0.book.id) && !titles.contains(ClubRoom.titleKey($0.book.title)) }.prefix(mostIdeas))
+        let ids = Set(has.map(\.id)), taken = Set(has.map { key($0.title, $0.authors) })
+        return Array(shared.filter { !ids.contains($0.book.id) && !taken.contains(key($0.book.title, $0.book.authors)) }.prefix(mostIdeas))
     }
 
     /// Under an idea: "3 of you have read it".

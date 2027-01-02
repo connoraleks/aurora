@@ -4,8 +4,10 @@ import Foundation
 /// ends, so a change you just made (accept, join, leave) is never missed.
 @MainActor
 final class SoloLoad {
-    private(set) var isRunning = false
+    private var running: Task<Void, Never>?
     private var goesAgain = false
+
+    var isRunning: Bool { running != nil }
 
     nonisolated init() {}
 
@@ -19,13 +21,23 @@ final class SoloLoad {
             goesAgain = true
             return
         }
-        isRunning = true
-        await Task {
+        let task = Task {
             repeat {
                 goesAgain = false
                 await load()
             } while goesAgain
-            isRunning = false
-        }.value
+            running = nil
+        }
+        running = task
+        await task.value
+    }
+
+    /// For a page that comes into view and an app that comes to the front, which both happen as the
+    /// app opens: waits for the load on its way and goes once more only if that one failed. Not
+    /// again either when it loaded moments ago.
+    func runIfStale(since lastLoaded: () -> Date?, _ load: @escaping @MainActor () async -> Void) async {
+        while let running { await running.value }
+        guard Freshness.needsReload(lastLoaded: lastLoaded()) else { return }
+        await run(load)
     }
 }

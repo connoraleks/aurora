@@ -7,7 +7,7 @@ enum Reads {
     static let activityColumns = "id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(id, username, display_name, avatar_url), book:shown_book(id, title, authors, cover_url), cheers(emoji, from_user)"
     static let bookCardColumns = "id, title, authors, cover_url:shown_cover"
     static let bookFields = "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id"
-    static let bookPageColumns = "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id, cover_url:shown_cover, series_slug, comic_kind, issue_number, metron_series_id"
+    static let bookPageColumns = "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id, cover_url:shown_cover, series_slug, comic_kind, issue_number, metron_series_id, collects_metron_ids, collects_label, gcd_id"
     static let bookReviewColumns = "user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)"
     static let cheerReceivedColumns = "id, emoji, created_at, from:profiles!cheers_from_user_fkey(id, username, display_name, avatar_url), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level), copy:user_books(id, rating, review, book:shown_book(id, title, authors, cover_url)), shelf:collections(id, name)"
     static let clubBookColumns = "id, status, book_id, started_at, finish_by, read_year, read_month, is_favorite, book:shown_book(id, title, authors, cover_url)"

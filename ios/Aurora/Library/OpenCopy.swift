@@ -46,6 +46,8 @@ final class OpenCopy {
     /// before it closes by itself. The database gives a copy away after a minute without a word.
     struct Pace {
         var beat = Duration.seconds(10)
+        /// The reader's own copy, which nobody can take back from them.
+        var ownBeat = Duration.seconds(20)
         var patience = Duration.seconds(15)
         var silence: TimeInterval = 25
     }
@@ -212,7 +214,7 @@ final class OpenCopy {
     private func keep() async {
         var silentSince: Date?
         while true {
-            try? await Task.sleep(for: pace.beat)
+            try? await Task.sleep(for: kind.isMine ? pace.ownBeat : pace.beat)
             guard !Task.isCancelled, let desk else { return }
             do {
                 let answer = try await inTime { [fileId, phone] in try await desk.keepOpen(fileId, phone: phone) }
