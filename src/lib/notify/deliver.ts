@@ -4,6 +4,7 @@ import { describeNotification, isMessageKind, notifyPrefs, wants, type Notificat
 import { createAdminClient } from "@/lib/supabase/admin";
 import { apnsConfig, sendPushes, type PushMessage } from "./apns";
 import { emailConfigured, sendEmail, type EmailResult } from "./email";
+import { fcmConfig, readerMark, sendAndroid, type AndroidPush } from "./fcm";
 
 interface Claimed {
   notification: NotificationRow & { user_id: string; group_key: string | null };
@@ -11,7 +12,7 @@ interface Claimed {
   settings: { notify?: unknown; time_zone?: string | null };
   filter_profanity: boolean;
   unread: number;
-  devices: { token: string; environment: "sandbox" | "production" }[];
+  devices: { token: string; environment: "sandbox" | "production"; platform?: "ios" | "android" }[];
   /** Null the first time. On a later try: what is still owed after a failed send. */
   retry?: { attempts: number; email: boolean; push: string[] } | null;
 }
@@ -54,6 +55,7 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
   }
 
   const apns = apnsConfig();
+  const fcm = fcmConfig();
   const canEmail = emailConfigured();
   const site = siteUrl();
 
@@ -67,9 +69,9 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
     if (rows.length === 0) break;
     report.claimed += rows.length;
 
-    const pushes: PushMessage[] = [];
-    // The notification each push belongs to, in the same order.
-    const pushOf: string[] = [];
+    // Each with the notification it belongs to.
+    const iphones: { id: string; push: PushMessage }[] = [];
+    const androids: { id: string; push: AndroidPush }[] = [];
     const emails: { id: string; sent: Promise<EmailResult> }[] = [];
     for (const row of rows) {
       const n = row.notification;
@@ -88,19 +90,30 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
         console.error("couldn't describe notification", n.id, error);
         continue;
       }
-      if (apns && wants(prefs, n.kind, "push")) {
+      if (wants(prefs, n.kind, "push")) {
         for (const device of row.devices) {
           if (retry && !retry.push.includes(device.token)) continue;
-          pushOf.push(n.id);
-          pushes.push({
-            token: device.token,
-            environment: device.environment,
-            title: text.title,
-            body: text.body,
-            badge: row.unread,
-            threadId: n.group_key ?? n.club_id ?? n.kind,
-            data: { href: text.href, notification_id: n.id },
-          });
+          if (device.platform === "android") {
+            androids.push({ id: n.id, push: { fid: device.token, data: {
+              title: text.title,
+              ...(text.body ? { body: text.body } : {}),
+              href: text.href,
+              id: n.id,
+              kind: n.kind,
+              group: n.group_key ?? n.id,
+              reader: readerMark(n.user_id, device.token),
+            } } });
+          } else {
+            iphones.push({ id: n.id, push: {
+              token: device.token,
+              environment: device.environment,
+              title: text.title,
+              body: text.body,
+              badge: row.unread,
+              threadId: n.group_key ?? n.club_id ?? n.kind,
+              data: { href: text.href, notification_id: n.id },
+            } });
+          }
         }
       }
       if (canEmail && row.email && wants(prefs, n.kind, "email") && (!retry || retry.email)) {
@@ -111,8 +124,10 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
       }
     }
 
-    const [pushResults, emailResults] = await Promise.all([
-      apns ? sendPushes(apns, pushes) : Promise.resolve([]),
+    // A service without its key sends nothing, and owes nothing.
+    const [appleResults, googleResults, emailResults] = await Promise.all([
+      apns ? sendPushes(apns, iphones.map((one) => one.push)) : Promise.resolve([]),
+      fcm ? sendAndroid(fcm, androids.map((one) => one.push)) : Promise.resolve([]),
       Promise.all(emails.map((e) => e.sent)),
     ]);
 
@@ -123,11 +138,15 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
       return o;
     };
     const gone = new Set<string>();
-    pushResults.forEach((result, i) => {
+    const pushResults = [
+      ...appleResults.map((result, i) => ({ result, id: iphones[i].id, token: iphones[i].push.token })),
+      ...googleResults.map((result, i) => ({ result, id: androids[i].id, token: androids[i].push.fid })),
+    ];
+    for (const { result, id, token } of pushResults) {
       if (result === "sent") report.pushed++;
-      else if (result === "gone") gone.add(pushes[i].token);
-      else if (result === "failed") owe(pushOf[i]).push.push(pushes[i].token);
-    });
+      else if (result === "gone") gone.add(token);
+      else if (result === "failed") owe(id).push.push(token);
+    }
     emailResults.forEach((result, i) => {
       if (result === "sent") report.emailed++;
       else if (result === "failed") owe(emails[i].id).email = true;

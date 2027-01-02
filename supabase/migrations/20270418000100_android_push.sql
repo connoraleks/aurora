@@ -2,13 +2,13 @@
 -- is which. No row changes, and an iPhone registers, gets its pushes and leaves as before.
 
 -- Google names a phone by an id whose capitals count. What it looks like is Google's to change,
--- so it only has to be letters and signs without a space.
+-- so it may be any letters and signs that mean nothing in an address or a list.
 alter table public.push_devices
   drop constraint push_devices_token_format,
   drop constraint push_devices_platform,
   add constraint push_devices_platform check (platform in ('ios', 'android')),
   add constraint push_devices_token_format check (
-    case platform when 'ios' then token ~ '^[0-9a-f]{32,200}$' else token ~ '^[!-~]+$' and char_length(token) between 16 and 2000 end
+    case platform when 'ios' then token ~ '^[0-9a-f]{32,200}$' else token ~ '^[A-Za-z0-9_:.~+/=-]+$' and char_length(token) between 16 and 2000 end
   );
 
 -- One function with a platform, not two of a name: a call that fits both is refused.

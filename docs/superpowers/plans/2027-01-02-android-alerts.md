@@ -46,7 +46,7 @@
 **Interfaces (produces):**
 - `register_push_device(p_token text, p_environment text default 'production', p_app_version text default null, p_platform text default 'ios')`, the only one of that name; `unregister_push_device(p_token text)` as before.
 - `claim_notification_deliveries` gives each device as `{token, environment, platform}`.
-- `push_devices.platform in ('ios','android')`; a token is `^[0-9a-f]{32,200}$` for ios, `^[!-~]{16,2000}$` for android.
+- `push_devices.platform in ('ios','android')`; a token is `^[0-9a-f]{32,200}$` for ios, 16 to 2,000 of `[A-Za-z0-9_:.~+/=-]` for android.
 
 - [ ] **Step 1:** Tests: an Android address keeps its case, is registered with `p_platform => 'android'`, moves to whoever signs in next, and is taken off by the address as it is; one with a space, one of 15 and one of 2,001 letters, a platform `'windows'`, and an Android address sent as an iPhone's are refused; an iPhone's in capitals is still lowered when registered and when taken off; ten phones at most counts both kinds; an iPhone's call with one, two and three named arguments works; anon may call neither; a claimed message lists an Android phone at version `0.1 (1)` with `platform: 'android'` and still no iPhone at `1.2.1 (21)`. Run `npx vitest run --project db supabase/tests/notifications.test.ts supabase/tests/chat.test.ts`. Expected: the new ones FAIL.
 - [ ] **Step 2:** The migration: new constraints, drop the three-argument function and create the four-argument one with the grants it had, replace `unregister_push_device` and `claim_notification_deliveries`. An iPhone's token is lowered, no other.
@@ -61,7 +61,7 @@
 **Interfaces (produces):**
 - `fcmConfig(): FcmConfig | null` from `FIREBASE_SERVICE_ACCOUNT` (the JSON file's contents); what can't be read is null and says only that it couldn't be read.
 - `interface AndroidPush { fid: string; data: Record<string, string> }`, `sendAndroid(cfg, messages): Promise<PushResult[]>` in the order given, `fcmResult(status, body): PushResult`, `fitted(data): Record<string, string>` (at most 3,800 bytes as JSON, `body` cut first, then `title`, between letters, ending in "…").
-- The data of an alert, which Task 3 reads: `title`, `body` (left out when there's none), `href`, `id` (the notification's), `kind`, `group` (`group_key`, or the id), `to` (the first 16 hex letters of SHA-256 of `<user id>:<fid>`).
+- The data of an alert, which Task 3 reads: `title`, `body` (left out when there's none), `href`, `id` (the notification's), `kind`, `group` (`group_key`, or the id), `reader` (the first 16 hex letters of SHA-256 of `<user id>:<fid>`).
 - Each goes as `{ message: { fid, data, android: { priority: "HIGH", ttl: "172800s" } } }`.
 
 - [ ] **Step 1:** `fcm.test.ts` with a key made in the test and a `fetch` of its own: the signed claim has the account's email, the scope, `https://oauth2.googleapis.com/token` and an hour; one access token serves many sends and is asked anew five minutes before it ends; no token means every message "failed"; `fcmResult` for 200, 404 with `UNREGISTERED`, 404 without, 403 with `SENDER_ID_MISMATCH`, 403 without, 400, 400 whose violation names `message.fid` (gone), 401, 429, 500, 503, 0; a thrown `fetch` is "failed"; nothing it logs contains an address, a title or the key; `fitted` with 5,000 emoji keeps every other key and no broken letter; at most 50 at a time.
@@ -76,10 +76,10 @@
 
 **Interfaces (produces):**
 - `@Serializable data class PushAsk(noes: Int = 0, lastNo: String? = null, place: Place? = null, days: Int = 0, lastSeen: String? = null)` with `enum Place { Home, Club, Vote, Chat }`, `isLast`, `shows(at, now: Instant, zone: ZoneId)`, `seen(at, now, zone): PushAsk`, `notNow(now): PushAsk`, `companion { MOST = 2; DAYS_UP = 3; REST = 14 days }`.
-- `data class Alert(id, title, body: String?, kind, group, path: String?)` with `Alert.of(data: Map<String, String>, userId: String, address: String): Alert?` (null without an id or a title, and when `to` isn't this reader at this address), `category: NotifyCategory`, `conversation: String?` (a UUID, of a message's).
+- `data class Alert(id, title, body: String?, kind, group, path: String?)` with `Alert.of(data: Map<String, String>, userId: String, address: String): Alert?` (null without an id or a title, and when `reader` isn't this one at this address), `category: NotifyCategory`, `conversation: String?` (a UUID, of a message's).
 - `AppPlace.Chat(val id: String)` and `AppPlace.Messages` from `/messages/<uuid>` and `/messages`; `AppPlace.ofAlert(kind, path): AppPlace?` (a recommendation leads to `Friends`, as in the list).
 
-- [ ] **Step 1:** Port the five tests of `PushAskTests.swift` that aren't about the iPhone's old card, in UTC from `1_798_000_000`, and one more: the same day is the phone's own day. `AlertTest`: whose it is by `to` computed in the test with the website's formula, another reader's is null, one without `to` is null, kinds to categories, `/messages/../x` and a bad id lead nowhere. Run `:rules:test`. Expected: doesn't compile.
+- [ ] **Step 1:** Port the five tests of `PushAskTests.swift` that aren't about the iPhone's old card, in UTC from `1_798_000_000`, and one more: the same day is the phone's own day. `AlertTest`: whose it is by `reader` computed in the test with the website's formula, another reader's is null, one without `reader` is null, kinds to categories, `/messages/../x` and a bad id lead nowhere. Run `:rules:test`. Expected: doesn't compile.
 - [ ] **Step 2:** Write them. Run `:rules:test`. Expected: PASS. Commit.
 
 ### Task 4: This phone on the list

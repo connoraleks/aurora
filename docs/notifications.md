@@ -73,15 +73,18 @@ A new place that wants to ask is a new `PushAsk.Place`, never a prompt of its ow
 `/api/v1/notifications/deliver` claims undelivered rows (`claim_notification_deliveries`,
 service role) and sends:
 
-- **Push** through APNs to the phones in `push_devices` (the app registers its token after the
-  reader allows notifications; sign-out removes it).
+- **Push** to the phones in `push_devices` (the app registers after the reader allows
+  notifications; sign-out removes it): iPhones through APNs (`apns.ts`), Android phones through
+  Firebase Cloud Messaging (`fcm.ts`). Both get the same words. An Android phone is named by its
+  Firebase installation id (registration tokens are deprecated) and gets only data, and the app
+  shows the alert itself: one whose `reader` isn't who is signed in there is dropped.
 - **Email** through Resend, from noreply@bookworms.live, for the groups the reader has email on.
 
 It runs when the database wakes it (pg_net, right after rows are written) and once a day as a
 sweep (pg_cron job `aurora-notification-sweep`), which also queues meeting reminders and
 clears out old notifications. pg_cron queues reminders hourly too.
 
-A push or email that fails for a reason that may pass (APNs or Resend down, busy, slow, or
+A push or email that fails for a reason that may pass (APNs, Google or Resend down, busy, slow, or
 refusing our key) is tried again: the sender hands back what is still owed
 (`retry_notification_deliveries`: the email, and the phones that got no push), kept in
 `app.notification_retries`, and that part alone is offered again after 5 minutes, then 30
@@ -105,6 +108,7 @@ the endpoints accept it too.
 |---|---|
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API keys → a secret key (`sb_secret_…`). Without it nothing is pushed or emailed; the in-app list still works. |
 | `APNS_KEY_ID`, `APNS_PRIVATE_KEY` | An Apple Push Notifications key: developer.apple.com → Keys → + → Apple Push Notifications service (APNs), Sandbox & Production. Paste the .p8 file's contents. |
+| `FIREBASE_SERVICE_ACCOUNT` | For Android: Firebase console → Project settings → Service accounts → Generate new private key. Paste all of the JSON file. Without it Android phones get no pushes, and nothing else changes. |
 | `RESEND_API_KEY` | resend.com → API Keys (sending access, bookworms.live domain). |
 
 The iPhone app needs the Push Notifications capability (`aps-environment` in

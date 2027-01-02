@@ -411,7 +411,7 @@ describe("delivery", () => {
 
     it("is refused with an address or a name that can't be one", async () => {
       const who = await db.createUser("android-odd@example.com");
-      for (const odd of ["has a space in it", "a".repeat(15), "a".repeat(2001), "späße".repeat(5), ""]) await expect(register(who, odd), odd).rejects.toThrow();
+      for (const odd of ["has a space in it", "a".repeat(15), "a".repeat(2001), "späße".repeat(5), 'aaaaaaaaaaaaaaaa","bbbb', ""]) await expect(register(who, odd), odd).rejects.toThrow();
       for (const platform of ["windows", "", "iOS"]) await expect(register(who, "ab".repeat(32), platform), platform).rejects.toThrow();
       await expect(register(who, address, "ios")).rejects.toThrow();
       await expect(db.as(who, (q) => q("select public.register_push_device(p_token => $1, p_platform => null)", [address]))).rejects.toThrow();
