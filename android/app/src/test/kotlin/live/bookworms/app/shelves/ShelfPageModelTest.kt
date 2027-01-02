@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import live.bookworms.app.MainNow
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
@@ -65,7 +66,9 @@ class ShelfPageModelTest {
     /** With the page on the screen. */
     private fun watched(id: String = "cozy", work: suspend CoroutineScope.(ShelfPageModel) -> Unit) = opened(id) { model ->
         val watching = launch { model.watch() }
-        until { asked("sharedShelf").isNotEmpty() }
+        while (asked("sharedShelf").isEmpty()) yield()
+        // It asks a moment before it hears of changes.
+        repeat(20) { yield() }
         service.asked.clear()
         work(model)
         watching.cancel()
