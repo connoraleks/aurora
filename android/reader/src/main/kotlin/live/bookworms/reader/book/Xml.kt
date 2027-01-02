@@ -65,6 +65,7 @@ class XmlNode internal constructor(val name: String, val attributes: Map<String,
  * Reads XML as strictly as the library the iPhone has (libxml2), because what is refused is
  * repaired, and repaired text can't be allowed to differ. The phone's own parser isn't used: it is
  * another one than the computer's, which these tests run on. Nothing outside the text is fetched.
+ * A prefix nobody declared (`epub:`, `mbp:`) is let through, as on an iPhone: books are full of them.
  */
 object Xml {
     /** As it is, or else with the habits of HTML put right. Named HTML entities are known. */
@@ -77,7 +78,7 @@ object Xml {
         }
     }
 
-    fun parse(text: String): XmlNode = XmlReader(declaringKnownPrefixes(text).replace("\r\n", "\n").replace('\r', '\n')).read()
+    fun parse(text: String): XmlNode = XmlReader(text.replace("\r\n", "\n").replace('\r', '\n')).read()
 
     private val namedEncoding = Regex("^<\\?xml[^>]*?encoding\\s*=\\s*[\"']([A-Za-z0-9._-]+)[\"']")
 
@@ -95,31 +96,6 @@ object Xml {
         val charset = try { Charset.forName(other) } catch (_: IllegalArgumentException) { return text }
         return if (charset == Charsets.UTF_8 || charset.name().startsWith("UTF-16")) text else String(data, charset)
     }
-
-    private val rootStart = Regex("<[^?!\\s>/][^\\s>/]*")
-
-    /** Books use `epub:` and `xlink:` without saying what they are, which strict XML refuses. */
-    private fun declaringKnownPrefixes(text: String): String {
-        var result = text
-        for ((prefix, address) in listOf("epub" to "http://www.idpf.org/2007/ops", "xlink" to "http://www.w3.org/1999/xlink")) {
-            if ("$prefix:" !in result || "xmlns:$prefix" in result) continue
-            val at = rootNameEnd(result) ?: continue
-            result = result.substring(0, at) + " xmlns:$prefix=\"$address\"" + result.substring(at)
-        }
-        return result
-    }
-
-    private fun rootNameEnd(text: String): Int? {
-        var at = 0
-        while (true) {
-            val open = text.indexOf('<', at)
-            if (open < 0 || open + 1 >= text.length) return null
-            if (text[open + 1] != '?' && text[open + 1] != '!') return rootStart.matchAt(text, open)?.range?.last?.plus(1)
-            val close = text.indexOf('>', open)
-            if (close < 0) return null
-            at = close + 1
-        }
-    }
 }
 
 /** One reading of one text. */
@@ -132,7 +108,6 @@ private class XmlReader(private val s: String) {
     private var at = 0
     private val open = ArrayList<XmlNode>()
     private val openNames = ArrayList<String>()
-    private val prefixes = ArrayList<Set<String>>()
     private val pending = StringBuilder()
 
     private fun fail(): Nothing = throw XmlError(1 + s.substring(0, minOf(at, s.length)).count { it == '\n' })
@@ -288,25 +263,14 @@ private class XmlReader(private val s: String) {
             }
             at++
             found[name.lowercase()] = value.toString()
-            if (name.startsWith("xmlns:")) declared = (declared ?: HashSet()).also { it += name.substring(6) }
-            else prefix(name)?.let { used += it }
         }
         return found
     }
 
-    private var declared: HashSet<String>? = null
-    private val used = ArrayList<String>()
-    private fun prefix(name: String) = name.substringBefore(':', "").takeIf { it.isNotEmpty() && it != "xml" && it != "xmlns" }
-
     private fun element() {
         at++
-        declared = null
-        used.clear()
         val name = name()
-        prefix(name)?.let { used += it }
         val attributes = attributes() ?: emptyMap()
-        val known = (prefixes.lastOrNull() ?: emptySet()).let { above -> declared?.let { above + it } ?: above }
-        if (!known.containsAll(used)) fail()
         val node = XmlNode(name.substringAfterLast(':').lowercase(), attributes)
         text()
         open.lastOrNull()?.add(node)
@@ -321,7 +285,6 @@ private class XmlReader(private val s: String) {
         if (open.size >= DEEPEST) fail()
         open += node
         openNames += name
-        prefixes += known
     }
 
     /** The words gathered so far become one piece of text. */
@@ -369,7 +332,6 @@ private class XmlReader(private val s: String) {
         text()
         open.removeAt(open.lastIndex)
         openNames.removeAt(openNames.lastIndex)
-        prefixes.removeAt(prefixes.lastIndex)
     }
 }
 

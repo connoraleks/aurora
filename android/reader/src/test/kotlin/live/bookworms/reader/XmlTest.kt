@@ -54,7 +54,7 @@ class XmlTest {
     @Test fun strictnessIsLibxml2s() {
         for (xml in listOf(
             "<a b=c/>", "<a b/>", "<a b='1' b='2'/>", "<a b='<'/>", "<a b='1'c='2'/>", "<a>1 & 2</a>", "<a>&nope;</a>", "<a/>tail", "<a/><b/>", "\n<?xml version='1.0'?><a/>",
-            "<a>\u0001</a>", "<a>&#1;</a>", "<a>&#x110000;</a>", "<a><!-- x -- y --></a>", "<a>]]></a>", "<x:a/>", "<a x:b='1'/>", "<1a/>", "< a/>", "<a></a x>", "<a", "<a><![CDATA[x</a>",
+            "<a>\u0001</a>", "<a>&#1;</a>", "<a>&#x110000;</a>", "<a><!-- x -- y --></a>", "<a>]]></a>", "<1a/>", "< a/>", "<a></a x>", "<a", "<a><![CDATA[x</a>",
         )) refuses(xml)
     }
 
@@ -64,6 +64,12 @@ class XmlTest {
         assertEquals("&<>'\"", text("<a>&amp;&lt;&gt;&apos;&quot;</a>"))
         assertEquals("x", text("<x:a xmlns:x='u' x:b='1' xml:lang='en'><x:c>x</x:c></x:a>"))
         assertEquals(mapOf("b" to "1 2 3\n'", "x:y" to ">", "xmlns:x" to "u"), Xml.parse("<a B='1\n2\t3&#10;&apos;' x:Y=\">\" xmlns:x = 'u'/>").attributes)
+    }
+
+    /** Older libraries refuse these. The one on an iPhone doesn't, and books are full of them. */
+    @Test fun aPrefixNobodyDeclaredIsFine() {
+        assertEquals("x", text("<a><x:b c:d='1' e:f:g='2'>x</x:b></a>"))
+        assertEquals("pagebreak", Xml.parse("<mbp:pagebreak/>").name)
     }
 
     @Test fun linesAreUnixLines() = assertEquals("a\nb\nc\n", text("<a>a\r\nb\rc\n</a>"))
