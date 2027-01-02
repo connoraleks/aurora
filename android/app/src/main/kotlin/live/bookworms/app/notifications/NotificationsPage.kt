@@ -8,6 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import live.bookworms.app.design.CardAction
 import live.bookworms.app.design.EmptyNote
+import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Lines
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
@@ -37,6 +38,11 @@ fun NotificationsPage(store: NotificationStore, covers: Boolean, now: () -> Inst
         val (fresh, earlier) = rows.orEmpty().partition { it.isUnread }
         if (fresh.isNotEmpty()) item("new") {
             TitledCard("New", end = { CardAction("Mark all read", onClick = store::readAll) }) { Lines(fresh, { it.id }) { NewsRow(it, at, moves) } }
+        }
+        // The list stops at the newest, and the bell counts those before them too.
+        val older = news.badges.unread
+        if (rows != null && fresh.isEmpty() && older > 0) item("older") {
+            TitledCard("New", end = { CardAction("Mark all read", onClick = store::readAll) }) { Hint(if (older == 1) "1 older one is unread too." else "$older older ones are unread too.") }
         }
         if (earlier.isNotEmpty()) item("earlier") {
             TitledCard("Earlier") { Lines(earlier, { it.id }) { NewsRow(it, at, moves) } }

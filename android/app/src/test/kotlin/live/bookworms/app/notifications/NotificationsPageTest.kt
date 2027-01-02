@@ -56,6 +56,16 @@ class NotificationsPageTest : OnPeople() {
         page.everyTargetIsBigEnough()
     }
 
+    @Test fun `what's unread but older than the list can be read too`() {
+        service.notifications = List(60) { news("n-read-$it", "poll", at = "2026-12-31T11:00:00+00:00", read = true) } + news("n-first", "guestbook", at = "2026-01-01T12:00:00+00:00")
+        show()
+        appears("1 older one is unread too.")
+        page.onNode(hasText("Mark all read")).press()
+        goes("1 older one is unread too.")
+        assertEquals(listOf("markRead all"), marked())
+        assertTrue(!has(hasText("Mark all read")) && has(heading("Earlier")))
+    }
+
     @Test fun `TalkBack hears a row in one go, and how old it is in words`() {
         show()
         appears(title("n-reply"))

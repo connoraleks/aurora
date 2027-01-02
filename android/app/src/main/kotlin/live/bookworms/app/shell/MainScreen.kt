@@ -440,6 +440,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         }
     }
     // The cheers on Home and the news of them are put away together.
+    LaunchedEffect(waiting) { snapshotFlow { places.tab }.drop(1).collect { waiting.load() } }
     LaunchedEffect(waiting) { waiting.cheersRead.collect { activity.loadHome() } }
     LaunchedEffect(waiting) { activity.cheersPutAway.collect { waiting.cheersCleared() } }
     /** One for each club, so what's changed on one of its pages is on the others. */

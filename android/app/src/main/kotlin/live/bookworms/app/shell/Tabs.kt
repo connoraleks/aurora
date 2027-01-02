@@ -3,6 +3,7 @@ package live.bookworms.app.shell
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -98,21 +100,33 @@ private fun TabButton(tab: Tab, open: Boolean, select: (Tab) -> Unit, modifier: 
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
     val look = looks.getValue(tab)
-    Column(
-        modifier.clip(CircleShape)
-            .then(if (open) Modifier.background(colors.accentSoft) else Modifier)
-            .then(if (focused) Modifier.border(3.dp, colors.focus, CircleShape) else Modifier)
-            .selectable(open, touches, ripple(color = ink), role = Role.Tab) { select(tab) }
+    Box(
+        modifier.selectable(open, touches, null, role = Role.Tab) { select(tab) }
             .semantics { if (fresh > 0) contentDescription = "${tab.name}, ${Words.fresh(fresh)}" },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
-        Box {
-            Icon(painterResource(if (open) look.open else look.icon), if (tab == Tab.Search) "Search" else null, Modifier.size(LocalIconMetrics.current.tab), tint = ink)
-            CountDot(fresh, Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-4).dp))
+        // Only the ground is cut to a round end: the count reaches past it.
+        Box(
+            Modifier.matchParentSize().clip(CircleShape)
+                .then(if (open) Modifier.background(colors.accentSoft) else Modifier)
+                .then(if (focused) Modifier.border(3.dp, colors.focus, CircleShape) else Modifier)
+                .indication(touches, ripple(color = ink)),
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box {
+                Icon(painterResource(if (open) look.open else look.icon), if (tab == Tab.Search) "Search" else null, Modifier.size(LocalIconMetrics.current.tab), tint = ink)
+                NoLarger { CountDot(fresh, Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-4).dp)) }
+            }
+            if (tab != Tab.Search) Label(tab.name, ink, open)
         }
-        if (tab != Tab.Search) Label(tab.name, ink, open)
     }
+}
+
+/** What's in a tab grows with the phone's text as far as there's room for it. */
+@Composable
+private fun NoLarger(content: @Composable () -> Unit) {
+    val now = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(now.density, now.fontScale.coerceAtMost(MOST_GROWTH)), content = content)
 }
 
 /** Grows with the phone's text as far as there's room for it beside the others. */

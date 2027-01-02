@@ -38,7 +38,7 @@ data class News(val rows: List<Notification>? = null, val badges: Badges = Badge
  * What's new for you and how much of it, for every page, and the only thing that marks it read.
  * What you read isn't new at once: it's laid over what the database last said until that's saved,
  * and taken away when it couldn't be. Nothing shows of whoever you blocked, which the database
- * leaves to the app.
+ * leaves to the app, and it's marked read: unread it would count again once it's older than the list.
  *
  * Saving goes on when the page that asked for it goes away, and ends when you sign out.
  */
@@ -116,7 +116,11 @@ class NotificationStore(
         if (friends.lists.value == null) trouble = friends.trouble.value ?: trouble
         if (trouble == null) loadedAt = clock()
         draw()
+        val theirs = blocked()?.let { all -> known.orEmpty().filter { it.isUnread && it.isFrom(all) }.map { it.id } }.orEmpty()
+        if (theirs.isNotEmpty()) save(Reading { it.id in theirs }, null) { backend.markRead(theirs) }
     }
+
+    private fun blocked(): Set<String>? = friends.lists.value?.blocked?.mapTo(HashSet()) { it.id }
 
     private fun <T : Any> CoroutineScope.part(ask: suspend () -> T) = async {
         try {
@@ -134,7 +138,7 @@ class NotificationStore(
     }
 
     private fun draw() {
-        val blocked = friends.lists.value?.blocked?.mapTo(HashSet()) { it.id }
+        val blocked = blocked()
         if (blocked == null) {
             drawn.value = News(old = trouble)
             return
@@ -185,7 +189,8 @@ class NotificationStore(
                     done(what)
                     if (cheered) cheers.tryEmit(Unit)
                     // Something came in since, or went on another device.
-                    if (counted?.unread != left) recount()
+                    val counts = counted?.unread
+                    if (counts != null && left > counts) ask() else if (counts != left) recount()
                 } catch (e: BackendError) {
                     reading -= what
                     draw()

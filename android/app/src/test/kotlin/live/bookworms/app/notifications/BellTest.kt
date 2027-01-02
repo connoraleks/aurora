@@ -15,6 +15,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import live.bookworms.app.clubs.withClubs
@@ -51,8 +52,8 @@ class BellTest {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { me = Me("Sam Reed", "sam") }.withPeople().withClubs().withNews()
     private val places = Places()
 
-    private fun show() {
-        page.setContent { BookWormsTheme { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), places, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) { } } }
+    private fun show(now: () -> Instant = { NOON }) {
+        page.setContent { BookWormsTheme { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), places, { LocalDateTime.ofInstant(now(), ZoneId.systemDefault()) }) { } } }
         page.waitForIdle()
     }
 
@@ -97,6 +98,18 @@ class BellTest {
         until { has(called("Notifications")) }
     }
 
+    @Test fun `going to another tab asks again, unless it was just asked`() {
+        var now = NOON
+        show { now }
+        until { has(called("Notifications, 5 unread")) }
+        service.notifications += news("n-more", "guestbook")
+        go(Tab.Library)
+        page.waitForIdle()
+        assertTrue(has(called("Notifications, 5 unread")))
+        now = NOON.plusSeconds(60)
+        go(Tab.You)
+        until { has(called("Notifications, 6 unread")) }
+    }
 
     @Test fun `Social says how much waits there, and which half has it`() {
         show()

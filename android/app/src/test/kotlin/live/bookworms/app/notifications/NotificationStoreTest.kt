@@ -146,6 +146,31 @@ class NotificationStoreTest {
         assertEquals(setOf("n-reply", "n-asks", "n-note", "n-poll", "n-meets"), store.rows.map { it.id }.toSet())
     }
 
+    @Test fun `news of whoever you blocked is read, or it would count once it's older than the list`() = opened { store ->
+        service.blockedIds = listOf("leo")
+        friends.load(force = true)
+        store.load(force = true)
+        until { service.asked.any { it.startsWith("markRead") } }
+        assertEquals(listOf("markRead n-cheer"), service.asked.filter { it.startsWith("markRead") })
+        service.notifications += List(60) { news("n-old-$it", "poll", at = "2026-12-31T11:59:30+00:00", read = true) }
+        store.load(force = true)
+        assertTrue(store.rows.none { it.id == "n-cheer" })
+        assertEquals(4, service.notifications.count { it.isUnread })
+        assertEquals(4, store.count.unread)
+        assertEquals(1, service.asked.count { it.startsWith("markRead") })
+    }
+
+    @Test fun `nothing is said when that fails, and it stays out of the count`() = opened { store ->
+        service.blockedIds = listOf("leo")
+        fails("markRead", broken)
+        friends.load(force = true)
+        store.load(force = true)
+        until { service.asked.any { it.startsWith("markRead") } }
+        yield()
+        assertNull(notes.now.value)
+        assertEquals(4, store.count.unread)
+    }
+
     @Test fun `nothing shows before it's known whom you blocked`() = runBlocking {
         service.before = { if (it == "friendships") throw lost }
         val store = store().apply { load() }
@@ -214,6 +239,7 @@ class NotificationStoreTest {
         until { "badges" in service.asked }
         yield()
         assertEquals(5, store.count.unread)
+        assertTrue("n-new" in store.fresh)
     }
 
     @Test fun `tapped twice it's asked once, and one that's read isn't asked at all`() = opened { store ->
