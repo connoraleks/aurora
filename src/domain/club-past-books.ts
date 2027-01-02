@@ -5,9 +5,9 @@
  * browser. Mirrored on iPhone in ios/Aurora/Domain/ClubPastBooks.swift.
  */
 
-import { titleKey } from "./covers";
 import type { SharedBook } from "./club-shared-books";
 import type { SpaceBook } from "./profile-space";
+import { bookKey } from "./search";
 import { counted, formatCount } from "./words";
 
 /** The month and year a club read a book. Nobody has to remember either. */
@@ -40,10 +40,13 @@ export const PAST_AT_ONCE = 50;
 /** Most ideas to show. */
 export const PAST_IDEAS = 20;
 
+/** One book in any edition: its title and first author, so two books that share a title stay two. */
+export const pastBookKey = (b: { title: string; authors: readonly string[] }): string => bookKey(b.title, b.authors[0]);
+
 /** Books several members finished that the club doesn't have yet, in any edition: it may have read them together. */
-export function pastBookIdeas(shared: readonly SharedBook[], has: readonly Pick<SpaceBook, "id" | "title">[]): SharedBook[] {
-  const taken = new Set(has.flatMap((b) => [b.id, titleKey(b.title)]));
-  return shared.filter((b) => !taken.has(b.id) && !taken.has(titleKey(b.title))).slice(0, PAST_IDEAS);
+export function pastBookIdeas(shared: readonly SharedBook[], has: readonly Pick<SpaceBook, "id" | "title" | "authors">[]): SharedBook[] {
+  const taken = new Set(has.flatMap((b) => [b.id, pastBookKey(b)]));
+  return shared.filter((b) => !taken.has(b.id) && !taken.has(pastBookKey(b))).slice(0, PAST_IDEAS);
 }
 
 /** Under an idea: "3 of you have read it". */
@@ -63,6 +66,8 @@ export const PAST_WORDS = {
   picked: "On their way to the shelf",
   pickedHint: "Say when the club read each one, if you remember.",
   add: (n: number): string => (n > 0 ? `Add ${counted(n, "book")}` : "Add books"),
+  /** On the way out with books picked. */
+  leave: (n: number): string => `Leave without adding ${n === 1 ? "this book" : "these books"}?`,
   notAdded: "Couldn't add them. Try again.",
   tooMany: `That's ${PAST_AT_ONCE} books. Add these first, then pick more.`,
   /** Under the finished books, before there is one. */

@@ -24,6 +24,9 @@ import { LABELS, type ThemeSetting } from "./settings";
 
 export { normalizeHex };
 
+/** Under a color's box, once it's left with less than a whole code in it. */
+export const halfTypedColor = (typed: string): string => `“${typed}” isn't a whole color code, so the color didn't change. Use six letters or digits, like #7a1f2b.`;
+
 export type Mode = "night" | "paper";
 
 /**

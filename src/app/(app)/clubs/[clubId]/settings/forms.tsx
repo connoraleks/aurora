@@ -52,7 +52,7 @@ function ClubColorPicker({ look, onChange }: { look: ClubLook; onChange: (color:
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <span aria-hidden className="text-sm text-ink">{CLUB_COLOR_WORDS.any}</span>
-        <ColorField label={CLUB_COLOR_WORDS.any} value={clubColor(look) ?? INK_COLORS[DEFAULT_BOOKPLATE.ink]} onChange={onChange} />
+        <ColorField label={CLUB_COLOR_WORDS.any} value={clubColor(look)} start={INK_COLORS[DEFAULT_BOOKPLATE.ink]} onChange={onChange} />
       </div>
       <p className="text-sm text-ink-muted">{CLUB_COLOR_WORDS.hint}</p>
     </fieldset>

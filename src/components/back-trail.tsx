@@ -62,7 +62,10 @@ export function BackTrail({ me }: { me: string }) {
       const now = read();
       const last = now.at(-1);
       if (last?.path !== path) return;
-      const label = pageLabel(path, document.title, document.querySelector("main h1")?.textContent, me);
+      const heading = document.querySelector("main h1");
+      // A heading that holds more than the name (a chat's has a photo and a count) marks the name.
+      const name = heading?.querySelector("[data-page-name]") ?? heading;
+      const label = pageLabel(path, document.title, name?.textContent, me);
       if (label !== last.label) write([...now.slice(0, -1), { ...last, label }]);
     }
     document.addEventListener("click", onClick, true);
