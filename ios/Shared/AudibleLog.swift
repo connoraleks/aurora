@@ -25,7 +25,7 @@ enum AudibleLog {
         var audioSeconds: Int?
     }
 
-    struct Place: Equatable {
+    struct Place: Codable, Equatable {
         var percent: Double
         var positionSeconds: Int?
         var totalSeconds: Int?
@@ -82,7 +82,7 @@ enum AudibleLog {
     }
 
     /// A book the screenshot may belong to, and where it would put you in it.
-    struct Choice: Equatable {
+    struct Choice: Codable, Equatable {
         var id: UUID
         var place: Place
     }
