@@ -136,7 +136,9 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" phone-logs
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           (
-            yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" >phone-logs/sdk.txt 2>&1
+            # A download from Google that breaks off is asked for once more, and says so when it breaks again.
+            get() { yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" >phone-logs/sdk.txt 2>&1; }
+            get || { sleep 10; get; } || { tr '\r' '\n' <phone-logs/sdk.txt | tail -5; echo "::error::The simulated phone couldn't be downloaded."; exit 1; }
             echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7
           ) &
           phone=$!
