@@ -700,6 +700,8 @@ class BookPageTest {
         named("Two more weeks: Piranesi").inView().performClick()
         appears("Goes back by Jan 16 · “Signed”")
         isGone("Two more weeks")
+        named("Message Leo").inView().performClick()
+        assertTrue("write to leo" in opened)
         named("I gave it back: Piranesi").inView().performClick()
         goes("Borrowed from Leo")
         assertEquals(listOf("keepLonger l1", "returnLoan l1"), service.asked.filter { "Loan" in it || "keepLonger" in it })

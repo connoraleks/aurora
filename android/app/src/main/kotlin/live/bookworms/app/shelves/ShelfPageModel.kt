@@ -32,7 +32,10 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.outlasting
+import live.bookworms.app.library.twice
 import live.bookworms.app.library.unlessOffline
+import live.bookworms.rules.Chat
+import live.bookworms.rules.Person
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.SearchMatch
 import live.bookworms.rules.SharedShelf
@@ -40,6 +43,7 @@ import live.bookworms.rules.SharedShelves
 import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.ShelfViewer
 import live.bookworms.rules.SpaceBook
+import live.bookworms.rules.WebLinks
 import live.bookworms.rules.Words
 
 /**
@@ -117,6 +121,24 @@ class ShelfPageModel(
 
     /** Puts it in friends' Activity, once. */
     suspend fun share(): Outcome = change(SharedShelves.shareError(null), { it.sharedAt != null }, { it.copy(sharedAt = it.sharedAt ?: "${Instant.now()}") }) { backend.shareShelf(id) }
+
+    /** Its link to one friend, as a message from you called [clientId]. [sent] gets the chat it's in. */
+    suspend fun sendTo(friend: Person, clientId: String, sent: (chat: String) -> Unit): Outcome = viewModelScope.outlasting(notes) {
+        val shelf = page.value.shelf?.takeIf { it.viewer == ShelfViewer.Owner && it.audience != ShelfAudience.Private } ?: return@outlasting Outcome.Failed("A shelf only you can see can't be sent.")
+        var chat: String? = null
+        try {
+            twice { chat = backend.chatWith(friend.id) }
+            chat?.let { twice { backend.sendMessage(it, clientId, SharedShelves.message(shelf.name, WebLinks.shelf(shelf.id)), null, null) } }
+        } catch (e: BackendError) {
+            return@outlasting Outcome.Failed(when (e.code) {
+                "42501" -> if (chat == null) "You can only message friends." else "Couldn't send it. They may have messages turned off."
+                "54000" -> Chat.sendProblem(e.code, offline = false)
+                else -> "Couldn't send it. Try again.".unlessOffline(e)
+            })
+        }
+        chat?.let(sent)
+        Outcome.Saved
+    }
 
     /** Why that book is on it. Nothing takes the note off. */
     suspend fun note(copyId: String, words: String): Outcome {

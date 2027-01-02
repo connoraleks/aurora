@@ -93,17 +93,17 @@ class SocialPageTest : OnPeople() {
         assertEquals(listOf("person ana_reads", "people", "find people"), opened)
     }
 
-    @Test fun `holding a friend offers their page, the book they're in and their guestbook`() {
+    @Test fun `holding a friend offers their page, a message, the book they're in and their guestbook`() {
         show()
         appears("18 min")
-        for (choice in listOf("View profile", "View book", "Sign guestbook")) {
+        for (choice in listOf("View profile", "Message", "View book", "Sign guestbook")) {
             called("Leo Park, reading Emma for 18 min").performSemanticsAction(SemanticsActions.OnLongClick)
             pick(choice)
         }
-        assertEquals(listOf("person leo_reads", "book emma", "guestbook leo_reads"), opened)
+        assertEquals(listOf("person leo_reads", "write to leo", "book emma", "guestbook leo_reads"), opened)
     }
 
-    @Test fun `a friend nothing is known of has only a page`() {
+    @Test fun `a friend nothing is known of has no book to go to`() {
         service.readers = emptyList()
         service.friendsLogs = emptyList()
         service.around = emptyMap()

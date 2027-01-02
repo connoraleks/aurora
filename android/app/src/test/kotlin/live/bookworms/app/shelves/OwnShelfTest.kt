@@ -125,7 +125,7 @@ class OwnShelfTest : OnShelf() {
         change { it.copy(audience = "private") }
         show()
         assertTrue(has(hasText("Only you can open this shelf, so there is nothing to share yet.")))
-        for (words in listOf("Share with friends", "Shared with friends", "Copy link", "Shared Dec 27.")) assertFalse(words, has(says(words)))
+        for (words in listOf("Share with friends", "Shared with friends", "Send to one friend", "Copy link", "Shared Dec 27.")) assertFalse(words, has(says(words)))
     }
 
     @Test fun `and so does a library that only you see, but for a shelf with a link`() {

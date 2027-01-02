@@ -86,7 +86,7 @@ import live.bookworms.rules.Words
 class PersonDoors(
     val book: (bookId: String) -> Unit, val stack: (StackRef?, among: BookKind?, Layout) -> Unit, val numbers: (NumbersReader?) -> Unit,
     /** What they finished, "all" or in a year. */ val finished: (NumbersReader?, scope: String) -> Unit, val author: (name: String) -> Unit, val trophies: (NumbersReader?) -> Unit,
-    val person: (username: String) -> Unit, val club: (id: String) -> Unit, val shelf: (id: String) -> Unit,
+    val person: (username: String) -> Unit, val club: (id: String) -> Unit, val shelf: (id: String) -> Unit, val message: (Person) -> Unit,
 )
 
 /**
@@ -192,7 +192,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                     known.old?.let { part("old") { OutOfDate(it, what = "page", whose = if (mine != null) "your" else "their") } }
                     val reader = NumbersReader(who.person.id, Words.firstName(who.person.displayName)).takeIf { mine == null }
                     part("who") {
-                        val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match }, duel = { duel(who.person) })
+                        val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match }, duel = { duel(who.person) }, message = { doors.message(who.person) })
                         PageHeader(who, books?.banner.orEmpty(), reading.numbers(mine != null, known.trophies.orEmpty().count { it.earned }), covers, model.clock(), {
                             when (it) {
                                 BigNumber.Opens.Books -> doors.finished(reader, "all")
@@ -263,7 +263,7 @@ private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {
     ))
 }
 
-private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit, val duel: () -> Unit)
+private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit, val duel: () -> Unit, val message: () -> Unit)
 
 /** On your own page. One under the other when text is large. */
 @Composable
@@ -288,9 +288,14 @@ private fun NextSteps(who: Someone, stands: Standing?, busy: Boolean, steps: Ste
         // One that's still on its way can't be taken back yet.
         is Standing.Asked -> PillButton("Cancel request", steps.end, across, PillKind.Secondary, enabled = !busy && stands.id != null)
         Standing.None -> if (who.takesRequests) PillButton("Add friend", steps.add, across, enabled = !busy)
-        is Standing.Friend -> Beside(across, equal = true) {
-            PillButton("Duel", steps.duel, across.semantics { contentDescription = "Challenge to a duel" }, PillKind.Secondary, icon = { ButtonIcon(R.drawable.sports_score, PillKind.Secondary) })
-            if (who.seesShelf) PillButton("Reading match", steps.match, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.star_half, PillKind.Secondary) })
+        is Standing.Friend -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val message = @Composable { PillButton("Message", steps.message, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.comment, PillKind.Secondary) }) }
+            if (who.seesShelf) message()
+            Beside(across, equal = true) {
+                if (!who.seesShelf) message()
+                PillButton("Duel", steps.duel, across.semantics { contentDescription = "Challenge to a duel" }, PillKind.Secondary, icon = { ButtonIcon(R.drawable.sports_score, PillKind.Secondary) })
+                if (who.seesShelf) PillButton("Reading match", steps.match, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.star_half, PillKind.Secondary) })
+            }
         }
         Standing.Blocked, Standing.Unknown, null -> {}
     }

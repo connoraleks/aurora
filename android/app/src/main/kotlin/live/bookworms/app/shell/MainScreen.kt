@@ -389,7 +389,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     } }
     fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
         book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
-        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) }, shelf = { places.open(ShelfKey(it)) },
+        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) }, shelf = { places.open(ShelfKey(it)) }, message = people.messages.write,
     )
     // What was searched for and picked there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
@@ -734,7 +734,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is ShelfKey -> ShelfPage(
                         viewModel(account, key = "shelf ${opened.id}") { ShelfPageModel(backend, activity, friends, mine, shelf.books, merge(shelf.savedChanges, shelf.savedPrivates, mine.savedChanges), { shelf.refresh() }, actions.notes, opened.id) },
-                        activity, mine, seenBy, remember(account) { Pickers(shelf, shelfFinder, adding, backend) }, covers, people, opened.atReplies, instant,
+                        activity, mine, seenBy, remember(account) { Pickers(shelf, shelfFinder, adding, backend) }, friends, covers, people, opened.atReplies, instant,
                     ) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username, clock = instant) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }

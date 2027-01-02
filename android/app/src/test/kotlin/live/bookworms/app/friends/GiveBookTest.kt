@@ -51,7 +51,7 @@ private const val FAILED = "Couldn't load the stores. Check your connection and 
 class GiveBookTest : OnPeople() {
     private val counted = Counted()
     private val models = mutableMapOf<String, PersonModel>()
-    private val nowhere = PersonDoors({ opened += "book $it" }, { _, _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {}, {})
+    private val nowhere = PersonDoors({ opened += "book $it" }, { _, _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {})
     private val gifts get() = service.asked.filter { it.startsWith("gift") }
 
     private fun model(id: String) = models.getOrPut(id) { PersonModel(service, store, copies, ME, "${id}_reads", { ZoneOffset.UTC }) { time } }

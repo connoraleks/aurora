@@ -91,13 +91,14 @@ internal fun WithPeople(store: FriendStore, doors: PeopleDoors, content: @Compos
 internal fun Face(person: Person, reading: Boolean, size: Dp) =
     Avatar(person.avatarUrl, person.displayName, Modifier.size(size).then(if (reading) Modifier.border(2.5.dp, Theme.colors.success, CircleShape).padding(3.dp) else Modifier))
 
-/** What holding somebody offers: their page, the book they're in or were in last, and a [friend]'s guestbook. */
+/** What holding somebody offers: their page, a message to a [friend], the book they're in or were in last, and a friend's guestbook. */
 @Composable
 internal fun HeldFriend(person: Person, bookId: String?, friend: Boolean, doors: PeopleDoors, modifier: Modifier = Modifier, content: @Composable (Hold) -> Unit) = Box(modifier) {
     var open by remember { mutableStateOf(false) }
     content(Hold("More") { open = true })
     ChoiceMenu(open, { open = false }, listOfNotNull(
         Choice("View profile", R.drawable.tab_you) { doors.person(person.username) },
+        if (friend) Choice("Message", R.drawable.comment) { doors.messages.write(person) } else null,
         bookId?.let { Choice("View book", R.drawable.book) { doors.book(it) } },
         if (friend) Choice("Sign guestbook", R.drawable.signature) { doors.guestbook(person.username) } else null,
     ))

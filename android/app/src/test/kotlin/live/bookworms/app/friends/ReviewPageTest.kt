@@ -66,6 +66,26 @@ class ReviewPageTest : OnPeople() {
         page.everyTargetIsBigEnough()
     }
 
+    @Test fun `a friend can be answered in private instead`() {
+        show()
+        appears("First!")
+        button("Message Ana privately instead").performScrollTo().performClick()
+        assertEquals(listOf("write to ana"), opened)
+    }
+
+    @Test fun `who isn't a friend can't, and you don't write to yourself`() {
+        service.friendIds = listOf("leo")
+        show()
+        appears("First!")
+        assertFalse(has(hasText("privately", substring = true)))
+    }
+
+    @Test fun `under your own there's nobody to write to`() {
+        show("mine")
+        appears("Told you.")
+        assertFalse(has(hasText("privately", substring = true)))
+    }
+
     @Test fun `faces, the book and a cheer do what they do elsewhere`() {
         show()
         appears("First!")

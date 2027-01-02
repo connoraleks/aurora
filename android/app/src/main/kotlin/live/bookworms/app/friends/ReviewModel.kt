@@ -19,11 +19,14 @@ import live.bookworms.rules.ReportReason
 
 /** A review of the copy [copyId] with what's under it. What may be seen of it, the database says each time. */
 class ReviewModel(private val backend: Backend, private val activity: ActivityStore, friends: FriendStore, private val copyId: String) : ViewModel() {
-    /** [gone]: there is no such review for you. [old]: the last try to ask failed. */
-    data class Page(val thread: Thread? = null, val gone: Boolean = false, val old: Old? = null)
+    /** [gone]: there is no such review for you. [old]: the last try to ask failed. [friend]: it's by one of yours. */
+    data class Page(val thread: Thread? = null, val gone: Boolean = false, val old: Old? = null, val friend: Boolean = false)
 
     private val known = MutableStateFlow(Page())
-    val page: StateFlow<Page> = combine(known, friends.lists) { now, lists -> now.without(lists?.blocked.orEmpty().mapTo(HashSet()) { it.id }) }.stateIn(viewModelScope, SharingStarted.Eagerly, Page())
+    val page: StateFlow<Page> = combine(known, friends.lists) { now, lists -> 
+        val page = now.without(lists?.blocked.orEmpty().mapTo(HashSet()) { it.id })
+        page.copy(friend = page.thread?.card?.user?.id.let { by -> lists?.friends.orEmpty().any { it.id == by } })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, Page())
 
     /** One question at a time, so an older answer never comes in after a newer one. */
     private val turn = Mutex()

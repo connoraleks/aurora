@@ -88,7 +88,7 @@ class FriendPictures {
     private val store = FriendStore(service, copies, ME, Notes()) { NOON }
     private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> }, guestbook = {}, trophy = { _, _ -> }, buddyRead = {}, lending = LendingDoors({}, {}, {}, {}), shelf = { _, _ -> }, messages = MessageDoors({}, {}))
 
-    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {}, {})
+    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {})
 
     private val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
 

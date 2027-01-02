@@ -12,16 +12,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.R
 import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.friends.LoanMoves
 import live.bookworms.app.friends.ReturnPills
 import live.bookworms.rules.Borrowing
 import live.bookworms.rules.Lending
+import live.bookworms.rules.Person
+import live.bookworms.rules.Words
 
-/** Under where you are with a book you borrowed: whose it is, when it goes back, and giving it back (BorrowedCard on the iPhone). */
+/** Under where you are with a book you borrowed: whose it is, when it goes back, giving it back, and a word to them (BorrowedCard on the iPhone). */
 @Composable
-internal fun BorrowedCard(loan: Borrowing, moves: LoanMoves) = GlassPanel(Modifier.fillMaxWidth()) {
+internal fun BorrowedCard(loan: Borrowing, moves: LoanMoves, write: (Person) -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
     val line = Lending.borrowed(loan, moves.today)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp)) {
@@ -31,6 +34,6 @@ internal fun BorrowedCard(loan: Borrowing, moves: LoanMoves) = GlassPanel(Modifi
                 line.detail?.let { Text(it, color = Theme.colors.inkMuted, style = Theme.callout) }
             }
         }
-        ReturnPills(loan, moves)
+        ReturnPills(loan, moves) { loan.owner?.let { SmallPill("Message", { write(it) }, says = "Message ${Words.firstName(it.displayName)}") } }
     }
 }
