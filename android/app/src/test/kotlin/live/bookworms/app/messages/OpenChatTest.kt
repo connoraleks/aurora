@@ -28,7 +28,6 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.friends.NOON
 import live.bookworms.app.friends.before
 import live.bookworms.app.friends.withPeople
-import live.bookworms.app.library.Notes
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.ChatKey
 import live.bookworms.app.shell.MainScreen

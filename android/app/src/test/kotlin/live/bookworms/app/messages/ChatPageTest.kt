@@ -10,15 +10,12 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.performFirstLinkClick
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.Lifecycle
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
-import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.friends.before
