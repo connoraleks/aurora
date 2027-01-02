@@ -64,7 +64,9 @@ class ChatPathTest : PhoneTest() {
         phone.sees("Replying to $FRIEND")
         write(ANSWER)
         phone.doesNotSee(By.text("Replying to $FRIEND"))
-        phone.until("it didn't say what it answers") { said(friend).first().let { it.getString("body") == ANSWER && it.getJSONObject("reply").getString("body") == THIRD } }
+        phone.until("it didn't say what it answers") { said(writer).first().let { it.optString("body") == ANSWER && it.getJSONObject("reply").getString("body") == THIRD } }
+        // It's still about the book, and who wrote it is further than who it's for.
+        assertEquals("How the database hands it to who isn't there yet", "covered", said(friend).first().getString("state"))
 
         assertRefused("A stranger opened a conversation") { asks("POST", "rest/v1/rpc/open_conversation", JSONObject(mapOf("p_friend" to writer.id)), stranger) }
         assertRefused("A stranger read what they wrote") { said(stranger) }
