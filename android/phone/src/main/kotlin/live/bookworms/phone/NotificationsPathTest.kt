@@ -55,8 +55,10 @@ class NotificationsPathTest : PhoneTest() {
             all("user_settings?select=notify", hearer).singleOrNull()?.getJSONObject("notify")?.toString() == """{"meetings":{"email":false}}"""
         }
         phone.tap(By.desc("Back"), Direction.UP)
+        // Home is as it was left: the list they opened first still lies over it.
         phone.tap("Home")
-        leave(pages = 0)
+        phone.sees("Earlier")
+        leave(pages = 1)
     }
 
     private fun recommend(title: String, why: String?, by: Reader, to: Reader) {
