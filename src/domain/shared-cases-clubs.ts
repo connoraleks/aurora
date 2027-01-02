@@ -1,6 +1,6 @@
 import { NOT_YET, START_TELLS, startBookQuestion } from "./club-books";
 import { bookCardClubLine, clubProgressLabel, clubReading, myProgressLabel, newCommentsLabel, roundLine, type ClubCard } from "./club-cards";
-import { booksStatus, CLUB_FINISH_DAYS, clubStanding, finishByShort, finishByStatus, pollsStatus, readingSince, reportsStatus, wishlistStatus } from "./club-hub";
+import { booksStatus, chatStatus, CLUB_FINISH_DAYS, clubStanding, finishByShort, finishByStatus, pollsStatus, readingSince, reportsStatus, wishlistStatus } from "./club-hub";
 import { declinedNote, inviteErrorMessage, inviteStateLabel, inviteSummary, type ClubInviteState } from "./club-invites";
 import { clubColor, clubInk, emblemLabel, parseClubLook } from "./club-look";
 import { PAST_WORDS, pastBookIdeas, pastMonths, pastYears, readByLine, readWhen } from "./club-past-books";
@@ -203,6 +203,8 @@ export const CLUBS_CASES: Record<string, SharedCases> = {
     ["Emma", null].flatMap((next) => [0, 1, 19, 20, 21].map((finished) => ({ next, finished }))),
     ({ next, finished }) => booksStatus(next, finished),
   ),
+
+  "club-chat-status": ask("src/domain/club-hub.ts", [null, "You: On my way"], chatStatus),
 
   "club-polls-status": ask("src/domain/club-hub.ts", [0, 1, 2, 12], (open) => pollsStatus(open)),
 

@@ -227,6 +227,8 @@ import live.bookworms.app.making.Start
 import live.bookworms.app.messages.ChatDoors
 import live.bookworms.app.messages.ChatModel
 import live.bookworms.app.messages.ChatPage
+import live.bookworms.app.messages.ChatsStore
+import live.bookworms.app.messages.MessageDoors
 import live.bookworms.app.messages.WriteToPage
 import live.bookworms.app.news.NewsModel
 import live.bookworms.app.news.NewsTeller
@@ -354,6 +356,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val friends = viewModel(account) { FriendStore(backend, copies, account.userId, actions.notes, counts, instant) }
     val waiting = viewModel(account) { NotificationStore(backend, friends, copies, account.userId, actions.notes, instant) }
     val activity = viewModel(account) { ActivityStore(backend, friends, copies, account.userId, actions.notes, instant) }
+    val chats = viewModel(account) { ChatsStore(backend, friends, copies, account.userId, actions.notes) { waiting.load(force = true) } }
     val photos = viewModel(account) { AuthorPhotos(backend) }
     val covers = settings.now.collectAsStateWithLifecycle().value?.profile?.filterProfanity ?: true
     val here = places.stack(places.tab).last()
@@ -375,7 +378,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             library.openLending()
             places.tagged()
         }, library = places::tagged),
-        shelf = { id, atReplies -> places.open(ShelfKey(id, atReplies)) },
+        shelf = { id, atReplies -> places.open(ShelfKey(id, atReplies)) }, messages = MessageDoors(places::chat) { places.writeTo(it, chats.of(it.id)) },
     ) }
     val toNews = remember(places, library) { { place: AppPlace ->
         when (place) {
@@ -450,7 +453,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     LaunchedEffect(waiting) { activity.cheersPutAway.collect { waiting.cheersCleared() } }
     /** One for each club, so what's changed on one of its pages is on the others. */
     @Composable
-    fun clubOf(id: String) = viewModel(account, key = "club $id") { ClubModel(backend, clubs, copies, account.userId, id, { friends.lists.value?.blocked.orEmpty().mapTo(HashSet()) { it.id } }) }
+    fun clubOf(id: String) = viewModel(account, key = "club $id") { ClubModel(backend, clubs, copies, account.userId, id, { friends.lists.value?.blocked.orEmpty().mapTo(HashSet()) { it.id } }, chats.changed) }
     @Composable
     fun readsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "reads of $id") { ClubReads(backend, clubs, club, id, actions.notes) { now().toLocalDate().toString() } } }
     @Composable
@@ -469,7 +472,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     fun careOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "care of $id") { ClubCare(backend, clubs, club, id, account.userId, actions.notes) } }
     /** What was written there and isn't sent stays, whichever page it's opened from. */
     @Composable
-    fun chatOf(id: String) = viewModel(account, key = "chat $id") { ChatModel(backend, copies, account.userId, friends, actions.notes, id) { waiting.load(force = true) } }
+    fun chatOf(id: String) = viewModel(account, key = "chat $id") { ChatModel(backend, copies, account.userId, friends, actions.notes, id, chats::told) }
     /** The club you're inviting people to. */
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
     /** The club you're choosing a book for, and whether it's the one it reads now. */
@@ -492,13 +495,15 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         if (it.id == carding) carding = null
         if (it.id == decorating) decorating = null
         if (places.leaveClub(it.id) || asking) actions.notes.show(it.words)
+        // Its chat isn't yours anymore either.
+        launch { chats.load() }
     } }
     var starting by rememberSaveable { mutableStateOf(false) }
     val clubDoors = remember(places, adding) {
         ClubDoors(
             club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it }, settings = { places.open(ClubSettingsKey(it)) }, reports = { places.open(ClubReportsKey(it)) },
             books = { places.open(ClubBooksKey(it)) }, choose = { club, now -> choosing = club to now }, past = { adds = it }, talk = { club, book -> places.open(DiscussionKey(club, book)) },
-            wishlists = { places.open(WishlistsKey(it)) }, polls = { places.open(PollsKey(it)) }, vote = { places.open(VoteKey(it)) }, library = { places.open(LibraryKey(it)) }, goal = { places.open(ClubGoalKey(it)) }, decorate = { decorating = it }, card = { carding = it }, switches = { places.open(ClubSettingsKey(it, atSwitches = true)) }, meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
+            wishlists = { places.open(WishlistsKey(it)) }, polls = { places.open(PollsKey(it)) }, vote = { places.open(VoteKey(it)) }, library = { places.open(LibraryKey(it)) }, goal = { places.open(ClubGoalKey(it)) }, decorate = { decorating = it }, card = { carding = it }, switches = { places.open(ClubSettingsKey(it, atSwitches = true)) }, chat = places::clubChat, meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
@@ -605,7 +610,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     }
                     Tab.Social -> {
                         if (places.social == SocialPart.Friends) SeenHere(waiting, Seen.Friends, friends.lists.collectAsStateWithLifecycle().value != null && friends.trouble.collectAsStateWithLifecycle().value == null)
-                        SocialPage(places.social, places::turn, activity, friends, people, covers, ClubsHere(clubs, shelf, clubDoors), league, { places.open(LeagueKey()) }, between, buddies, loans, adding, places.toTop, instant, places.cheering, places::cheered, badges)
+                        SocialPage(places.social, places::turn, activity, friends, people, covers, ClubsHere(clubs, shelf, clubDoors), league, { places.open(LeagueKey()) }, between, buddies, loans, adding, chats, places.toTop, instant, places.cheering, places::cheered, badges)
                     }
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
@@ -661,7 +666,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     NewsKey -> WhatsNewPage(news, { places.newsDoor(it, makeItYours) }) { places.back() }
                     NotificationsKey -> NotificationsPage(waiting, covers, instant, toNews) { places.back() }
                     is ChatKey -> Footed { ChatPage(chatOf(opened.conversation), account.userId, shelf, chatDoors, covers, instant) { places.back() } }
-                    is WriteToKey -> Footed { WriteToPage(opened.name, { backend.chatWith(opened.personId) }, { places.found(opened, it) }) { places.back() } }
+                    is WriteToKey -> Footed { WriteToPage(opened.name, "You can only message friends.", { backend.chatWith(opened.personId) }, { places.found(opened, it) }) { places.back() } }
+                    is ClubChatKey -> Footed { WriteToPage(clubs.lists.collectAsStateWithLifecycle().value?.clubs?.find { it.id == opened.clubId }?.name ?: "Chat", "This club's chat is switched off.", { backend.clubChat(opened.clubId)?.id }, { places.found(opened, it) }) { places.back() } }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     CreditsKey -> CreditsPage(actions.notes::show) { places.back() }
                     AcknowledgementsKey -> AcknowledgementsPage(actions.notes::show, places::open) { places.back() }
@@ -690,7 +696,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is ClubKey -> {
                         val club = clubOf(opened.clubId)
                         SeenHere(waiting, Seen.Club(opened.clubId), club.page.collectAsStateWithLifecycle().value.let { it.club != null && it.old == null })
-                        ClubPage(club, readsOf(opened.clubId), meetingsOf(opened.clubId), shelf, account.userId, clubDoors, instant) { places.back() }
+                        ClubPage(club, readsOf(opened.clubId), meetingsOf(opened.clubId), shelf, account.userId, clubDoors, instant, covers) { places.back() }
                     }
                     is ClubPeopleKey -> ClubPeople(clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is ClubBooksKey -> ClubBooksPage(clubOf(opened.clubId), showingOf(opened.clubId), readsOf(opened.clubId), shelf, studio, account.userId, clubDoors, instant) { places.back() }

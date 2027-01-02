@@ -182,6 +182,13 @@ data class WriteToKey(val personId: String, val username: String, val name: Stri
     override val footed get() = true
 }
 
+/** A club's chat, until it's known which that is. It takes this page's place. */
+@Serializable
+@SerialName("club chat")
+data class ClubChatKey(val clubId: String) : OpenedPage {
+    override val footed get() = true
+}
+
 /** Your favorite genres, from your settings. */
 @Serializable
 @SerialName("genres")
@@ -337,7 +344,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         Tab.Social -> when (social) {
             SocialPart.Friends -> Screen.Friends
             SocialPart.Clubs -> Screen.Clubs
-            SocialPart.Messages -> null
+            SocialPart.Messages -> Screen.Messages
         }
         Tab.Search -> Screen.Search
         Tab.You -> Screen.Profile
@@ -358,7 +365,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         CustomizeKey -> Screen.CustomizePage
         NewsKey -> Screen.WhatsNew
         NotificationsKey -> Screen.Notifications
-        is ChatKey, is WriteToKey -> Screen.Chat
+        is ChatKey, is WriteToKey, is ClubChatKey -> Screen.Chat
         AcknowledgementsKey -> Screen.Acknowledgements
         PickVoteKey -> Screen.HelpMePick
         is PeopleKey -> Screen.People
@@ -465,11 +472,14 @@ class Places {
 
     fun chat(conversation: String) = open(ChatKey(conversation))
 
+    /** To a club's chat: the one that's [known] to be it, or whichever it turns out to be. */
+    fun clubChat(clubId: String, known: String?) = open(if (known != null) ChatKey(known) else ClubChatKey(clubId))
+
     /** To your messages with [person]: the chat that's [known] to be it, or whichever it turns out to be. */
     fun writeTo(person: Person, known: String? = null) = open(if (known != null) ChatKey(known) else WriteToKey(person.id, person.username, person.displayName))
 
     /** It's this [conversation] that [asked] was for. Whoever went on meanwhile finds it where they left that page. */
-    fun found(asked: WriteToKey, conversation: String) {
+    fun found(asked: OpenedPage, conversation: String) {
         val chat = ChatKey(conversation)
         for (pages in stacks.values) {
             if (asked !in pages) continue
@@ -664,6 +674,7 @@ class Places {
             is ClubPeopleKey -> it.clubId == clubId
             is ClubSettingsKey -> it.clubId == clubId
             is ClubReportsKey -> it.clubId == clubId
+            is ClubChatKey -> it.clubId == clubId
             is ClubBooksKey -> it.clubId == clubId
             is DiscussionKey -> it.clubId == clubId
             is ClubMeetingsKey -> it.clubId == clubId

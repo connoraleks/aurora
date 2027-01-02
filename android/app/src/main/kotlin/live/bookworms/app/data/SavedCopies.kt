@@ -49,6 +49,11 @@ class SavedCopies(
         Unit
     }
 
+    /** What's there whose name begins with [start], each to be read or removed by what this calls it. */
+    suspend fun names(userId: String, start: String): List<String> = inTurn {
+        root.resolve(safe(userId)).list().orEmpty().filter { it.startsWith(safe(start)) && it.endsWith(".json") }.map { it.removeSuffix(".json") }
+    }
+
     suspend fun clear() = inTurn {
         root.deleteRecursively()
         Unit

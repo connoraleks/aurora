@@ -22,15 +22,17 @@ import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.shell.FootedPage
 import live.bookworms.app.shell.PageTitle
 
-/** Your messages with [name], until it's known which chat that is: [find] asks, and [found] goes there. */
+/** Your messages with [name], or a club's, until it's known which chat that is: [find] asks, and [found] goes there. Without one it says that there's [none]. */
 @Composable
-internal fun WriteToPage(name: String, find: suspend () -> String, found: (conversation: String) -> Unit, back: () -> Unit) {
+internal fun WriteToPage(name: String, none: String, find: suspend () -> String?, found: (conversation: String) -> Unit, back: () -> Unit) {
     var tries by remember { mutableIntStateOf(0) }
+    var nothing by remember { mutableStateOf(false) }
     var trouble by remember { mutableStateOf<BackendError?>(null) }
     LaunchedEffect(tries) {
         trouble = null
         try {
-            found(find())
+            val chat = find()
+            if (chat != null) found(chat) else nothing = true
         } catch (e: BackendError) {
             trouble = e
         }
@@ -39,8 +41,9 @@ internal fun WriteToPage(name: String, find: suspend () -> String, found: (conve
         Box(Modifier.fillMaxSize().padding(around).verticalScroll(rememberScrollState())) {
             val now = trouble
             when {
+                nothing -> EmptyNote(none)
                 now == null -> WhenSlow { Waiting("Loading your messages") }
-                now.code == ClubCareBackend.NOT_YOURS -> EmptyNote("You can only message friends.")
+                now.code == ClubCareBackend.NOT_YOURS -> EmptyNote(none)
                 else -> EmptyNote(if (now.isOffline) "You're not connected. Connect to see your messages." else "Couldn't open your messages.") { SmallPill("Try again", { tries++ }) }
             }
         }

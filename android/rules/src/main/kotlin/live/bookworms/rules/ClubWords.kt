@@ -80,6 +80,9 @@ object ClubWords {
     /** For who runs it, while a report is open. */
     fun reports(open: Int): String = "$open ${if (open == 1) "report" else "reports"} to look at"
 
+    /** What was said [last] in its chat, or a word to begin. */
+    fun chat(last: String?): String = last ?: "Say hello"
+
     fun polls(open: Int): String = if (open > 0) "$open open" else "None open"
 
     /** How many free books everyone in the club can open. */

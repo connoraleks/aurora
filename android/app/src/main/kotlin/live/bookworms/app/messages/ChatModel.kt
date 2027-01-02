@@ -88,11 +88,11 @@ internal data class ChatCopy(val conversation: Conversation, val said: LoadedCha
 /**
  * One conversation, by its [id]. What you send goes out in the order you wrote it, goes on when its page closes, and
  * ends when you sign out; what couldn't go stays here, and on the phone, until you send it again or take it back.
- * Nothing shows of whoever you blocked. [told] hears that you've read it or muted it, for the counts elsewhere.
+ * Nothing shows of whoever you blocked. [told] hears how it is once you've read it or muted it, for what's said of it elsewhere.
  */
 class ChatModel(
     private val backend: ChatBackend, private val copies: SavedCopies, private val userId: String, private val friends: FriendStore, val notes: Notes,
-    val id: String, private val told: suspend () -> Unit,
+    val id: String, private val told: suspend (Conversation) -> Unit,
 ) : ViewModel() {
     /** [at]: when the newest page was asked for (Ticks). */
     private data class Known(val shown: ChatShown = ChatShown(), val at: Long = 0, /** From the phone, and not asked since. */ val copied: Boolean = false)
@@ -326,7 +326,7 @@ class ChatModel(
         try {
             twice { backend.readConversation(id) }
             known.update { it.copy(shown = it.shown.copy(conversation = it.shown.conversation?.copy(unread = 0))) }
-            told()
+            known.value.shown.conversation?.let { told(it) }
         } catch (_: BackendError) {
             if (seen == newest) seen = null
         }
@@ -426,7 +426,7 @@ class ChatModel(
             twice { backend.muteConversation(id, muted) }
             known.update { it.copy(shown = it.shown.copy(conversation = it.shown.conversation?.copy(muted = muted))) }
             keep()
-            told()
+            known.value.shown.conversation?.let { told(it) }
             Outcome.Saved
         } catch (e: BackendError) {
             if (e.code == ClubCareBackend.NOT_YOURS) ask(all = true)

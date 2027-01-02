@@ -71,7 +71,7 @@ class CountingTest {
             listOf(Screen.Home, Screen.Library, Screen.Friends, Screen.Profile, Screen.Search),
             Tab.entries.map { screenOf(FirstPage(it), discovering = false) },
         )
-        assertEquals("your messages don't count until they're there", listOf(Screen.Clubs, null), listOf(SocialPart.Clubs, SocialPart.Messages).map { screenOf(FirstPage(Tab.Social), social = it) })
+        assertEquals("its other halves", listOf(Screen.Clubs, Screen.Messages), listOf(SocialPart.Clubs, SocialPart.Messages).map { screenOf(FirstPage(Tab.Social), social = it) })
         assertEquals("Discover is the Library's other half", Screen.Discover, screenOf(FirstPage(Tab.Library), discovering = true))
         assertEquals("and only the Library's", Screen.Home, screenOf(FirstPage(Tab.Home), discovering = true))
         for ((key, screen) in listOf(

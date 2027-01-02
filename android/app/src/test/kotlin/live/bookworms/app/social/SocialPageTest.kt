@@ -61,7 +61,7 @@ class SocialPageTest : OnPeople() {
         service.withClubs()
     }
 
-    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, league, { opened += "league" }, between, buddies, loans, adding, now = { time }, cheers = cheers, cheered = { cheers = false }) }
+    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, league, { opened += "league" }, between, buddies, loans, adding, messages, now = { time }, cheers = cheers, cheered = { cheers = false }) }
     private fun league(title: String) = page.onNode(hasClickAction() and hasText(title))
     private fun SemanticsNodeInteraction.place() = getUnclippedBoundsInRoot()
     private fun later(work: suspend () -> Unit) = page.runOnIdle { page.activity.lifecycleScope.launch { work() } }
@@ -74,7 +74,7 @@ class SocialPageTest : OnPeople() {
         page.onNode(isSelectable() and hasText("Clubs")).performClick()
         appears("Tidewater")
         page.onNode(isSelectable() and hasText("Messages")).performClick()
-        page.onNodeWithText("Your messages will be here.").assertIsDisplayed()
+        page.onNode(isHeading() and hasText("Messages")).assertIsDisplayed()
         page.onNode(isSelectable() and hasText("Friends")).performClick()
         appears("See all 2")
     }

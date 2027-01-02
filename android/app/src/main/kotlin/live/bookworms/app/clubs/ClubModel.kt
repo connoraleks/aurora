@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import java.time.ZoneId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -28,6 +30,7 @@ import live.bookworms.app.library.unlessOffline
 import live.bookworms.rules.ClubGoal
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRoom
+import live.bookworms.rules.Conversation
 import live.bookworms.rules.Quest
 import live.bookworms.rules.Race
 import live.bookworms.rules.Superlatives
@@ -47,9 +50,13 @@ data class KnownClub(val club: Club? = null, val places: List<ClubPlace>? = null
 @Serializable
 data class GoalLine(val year: Int, val goal: ClubGoal.Goal? = null)
 
-/** How many polls are open, how many books several of its members want, how many brought a list, what its [vote] asks of you, and how many [free] books its library has. Each is null until somebody could say. */
+/** How many polls are open, how many books several of its members want, how many brought a list, what its [vote] asks of you, how many [free] books its library has, and how its [chat] stands. Each is null until somebody could say. */
 @Serializable
-data class ClubNumbers(val openPolls: Int? = null, val inCommon: Int? = null, val lists: Int? = null, val vote: ClubTurn? = null, val free: Int? = null)
+data class ClubNumbers(val openPolls: Int? = null, val inCommon: Int? = null, val lists: Int? = null, val vote: ClubTurn? = null, val free: Int? = null, val chat: ClubChat? = null)
+
+/** Its [chat] as you have it. Null when the club has switched it off. */
+@Serializable
+data class ClubChat(val chat: Conversation?)
 
 /** Its [open] vote. Null when none is. */
 @Serializable
@@ -62,10 +69,10 @@ data class Board(val weeks: List<Race.Week>? = null, val old: Old? = null)
 @Serializable
 internal data class ClubCopy(val club: Club, val places: List<ClubPlace>? = null, val room: ClubRoom? = null, val meetings: List<Meeting>? = null, val numbers: ClubNumbers = ClubNumbers(), val pick: LastPick? = null, val quests: List<Quest>? = null, val goal: GoalLine? = null)
 
-/** A club, the same one for every page and sheet that's about it. It opens with what this phone last saw of it, and with nothing once you were out of it. Who you [blocked] doesn't count in its numbers. */
+/** A club, the same one for every page and sheet that's about it. It opens with what this phone last saw of it, and with nothing once you were out of it. Who you [blocked] doesn't count in its numbers. [chats] are those you read or mute on their own pages. */
 class ClubModel(
     private val backend: Backend, private val store: ClubStore, private val copies: SavedCopies, private val userId: String, private val clubId: String,
-    private val blocked: () -> Set<String> = { emptySet() }, private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val blocked: () -> Set<String> = { emptySet() }, chats: Flow<Conversation> = emptyFlow(), private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : ViewModel() {
     private val now = MutableStateFlow(KnownClub())
     val page: StateFlow<KnownClub> = now.asStateFlow()
@@ -94,7 +101,20 @@ class ClubModel(
                 }
             }
         }
+        viewModelScope.launch {
+            chats.collect { left ->
+                // After what's being asked, which may not know of it yet.
+                turn.withLock {
+                    val known = now.value
+                    val chat = known.numbers.chat?.chat
+                    if (chat?.id == left.id) stands(known.copy(numbers = known.numbers.copy(chat = ClubChat(chat.copy(unread = left.unread, muted = left.muted)))))
+                }
+            }
+        }
     }
+
+    /** Whether you may see what was said last in its [chat]. What's known may be from before you blocked them. */
+    internal fun shows(chat: Conversation): Boolean = chat.last?.author?.id !in blocked()
 
     /** Each time the page comes up. */
     suspend fun load() = viewModelScope.launch {
@@ -178,6 +198,7 @@ class ClubModel(
             val lists = async { beside(was.numbers.lists) { backend.broughtLists(clubId).count { it.userId in here } } }
             val vote = async { beside(was.numbers.vote) { ClubTurn(backend.roundTurn(clubId)) } }
             val free = async { beside(was.numbers.free) { backend.libraryCount(clubId) } }
+            val chat = async { beside(was.numbers.chat) { ClubChat(backend.clubChat(clubId)) } }
             val pick = async { beside(was.pick) { backend.lastPick(clubId) } }
             val quests = async { beside(was.quests) { backend.clubQuests(clubId) } }
             val goal = async { beside(was.goal) { backend.clubGoal(clubId)?.let { GoalLine(it.year, it.goal) } } }
@@ -185,7 +206,7 @@ class ClubModel(
             val news = async { beside(was.fresh) { backend.newComments(clubId) } }
             val places = tried(was.places) { club.current?.let { backend.clubPlaces(it.id) }.orEmpty() }
             val (coming, askedAt) = meetings.await()
-            val fresh = KnownClub(club, places, room.await(), meetings = coming, meetingsAt = askedAt, reports = reports.await(), fresh = news.await().filterKeys { (visits[it] ?: 0) < at }, numbers = ClubNumbers(polls.await(), wishes.await(), lists.await(), vote.await(), free.await()), pick = pick.await(), quests = quests.await(), goal = goal.await(), titles = titles.await())
+            val fresh = KnownClub(club, places, room.await(), meetings = coming, meetingsAt = askedAt, reports = reports.await(), fresh = news.await().filterKeys { (visits[it] ?: 0) < at }, numbers = ClubNumbers(polls.await(), wishes.await(), lists.await(), vote.await(), free.await(), chat.await()), pick = pick.await(), quests = quests.await(), goal = goal.await(), titles = titles.await())
             if (outs == before) stands(fresh.copy(old = failed?.old))
         }
     }

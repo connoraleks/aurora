@@ -4,10 +4,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -30,11 +32,14 @@ import live.bookworms.app.friends.before
 import live.bookworms.app.friends.withPeople
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.ChatKey
+import live.bookworms.app.shell.ClubChatKey
+import live.bookworms.app.shell.ClubKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.PersonKey
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.app.shell.WriteToKey
+import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.ChatMessage
 import live.bookworms.rules.ChatWriting
 import org.junit.Assert.assertEquals
@@ -97,6 +102,80 @@ class OpenChatTest {
         goes { chat("chat-ana") }
         until { "read chat-ana" in service.asked }
         until { service.asked.count { it == "badges" } > badges }
+    }
+
+    @Test fun `the list leads to a chat, and what you read there isn't new in it`() {
+        show()
+        goes { select(Tab.Social); turn(SocialPart.Messages) }
+        appears("1 new")
+        page.onNode(hasClickAction() and hasText("Ana Reyes")).press()
+        until { here() == ChatKey("chat-ana") }
+        until { "read chat-ana" in service.asked }
+        service.before = { if (it.startsWith("chats")) CompletableDeferred<Unit>().await() }
+        back()
+        appears("2 new")
+        assertFalse(has(hasContentDescription("1 new")))
+    }
+
+    @Test fun `a new message goes to the chat you have with them`() {
+        show()
+        goes { select(Tab.Social); turn(SocialPart.Messages) }
+        appears("Ana Reyes")
+        page.onNode(hasClickAction() and hasText("New message")).press()
+        appears("Leo Park")
+        page.onNode(hasClickAction() and hasText("Ana Reyes") and hasAnyAncestor(isDialog())).press()
+        until { here() == ChatKey("chat-ana") }
+        assertFalse("it's known which", service.asked.any { it.startsWith("chatWith") })
+    }
+
+    @Test fun `a club's page leads to its chat`() {
+        show()
+        goes { open(ClubKey("tide")) }
+        until { has(hasClickAction() and hasText("Chat") and hasText("2 new")) }
+        page.onNode(hasClickAction() and hasText("Chat")).press()
+        until { here() == ChatKey("chat-tide") }
+        until { "read chat-tide" in service.asked }
+        service.before = { if (it.startsWith("clubChat")) CompletableDeferred<Unit>().await() }
+        back()
+        until { has(hasClickAction() and hasText("Chat")) }
+        assertFalse(has(hasText("2 new") and hasText("Chat")))
+    }
+
+    @Test fun `one it knows nothing of is asked for, and takes the page's place`() {
+        show()
+        service.before = { if (it.startsWith("clubChat")) throw BackendError(500, "XX000", "no") }
+        goes { open(ClubKey("tide")) }
+        until { has(hasClickAction() and hasText("Chat")) }
+        page.onNode(hasClickAction() and hasText("Chat")).press()
+        appears("Couldn't open your messages.")
+        assertEquals(ClubChatKey("tide"), here())
+        service.before = {}
+        page.onNode(hasText("Try again") and hasClickAction()).press()
+        until { here() == ChatKey("chat-tide") }
+        back()
+        until { here() == ClubKey("tide") }
+    }
+
+    @Test fun `a chat its club switched off says so`() {
+        service.chats.all = service.chats.all.filter { it.id != "chat-tide" }
+        show()
+        goes { open(ClubKey("tide")); open(ClubChatKey("tide")) }
+        appears("This club's chat is switched off.")
+        assertFalse(has(hasText("Try again")))
+        goes { leaveClub("tide") }
+        until { here() !is ClubChatKey }
+    }
+
+    @Test fun `a club you leave takes its chat off the list`() {
+        show()
+        goes { select(Tab.Social); turn(SocialPart.Messages) }
+        appears("2 new")
+        val before = service.asked.count { it.startsWith("chats") }
+        service.chats.all = service.chats.all.filter { it.id != "chat-tide" }
+        service.clubs = emptyList()
+        service.clubPages = emptyMap()
+        goes { open(ClubKey("tide")) }
+        until { service.asked.count { it.startsWith("chats") } > before }
     }
 
     @Test fun `writing to somebody asks for the chat, which takes the page's place`() {
