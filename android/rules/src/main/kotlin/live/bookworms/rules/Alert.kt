@@ -22,7 +22,7 @@ data class Alert(val id: String, val title: String, val body: String?, val kind:
             return Alert(id, said("title") ?: return null, said("body"), said("kind").orEmpty(), said("group") ?: id, said("href"))
         }
 
-        /** Whose an alert is, without naming them to Google (readerMark on the website). */
+        /** Whose an alert is, without naming them to Google (scrambled on the website). */
         fun mark(userId: String, address: String): String =
             MessageDigest.getInstance("SHA-256").digest("$userId:$address".toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
     }

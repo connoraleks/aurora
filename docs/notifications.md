@@ -79,6 +79,7 @@ service role) and sends:
   Firebase Cloud Messaging (`fcm.ts`). Both get the same words. An Android phone is named by its
   Firebase installation id (registration tokens are deprecated) and gets only data, and the app
   shows the alert itself: one whose `reader` isn't who is signed in there is dropped.
+  No account id goes through Google: `reader` and `group` are scrambled. A link can hold a username.
 - **Email** through Resend, from noreply@bookworms.live, for the groups the reader has email on.
 
 It runs when the database wakes it (pg_net, right after rows are written) and once a day as a

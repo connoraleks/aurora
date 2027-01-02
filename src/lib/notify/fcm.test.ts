@@ -4,7 +4,7 @@ import type { AndroidPush, FcmConfig } from "./fcm";
 
 vi.mock("server-only", () => ({}));
 
-const { fcmConfig, fcmResult, fitted, readerMark, sendAndroid } = await import("./fcm");
+const { fcmConfig, fcmResult, fitted, scrambled, sendAndroid } = await import("./fcm");
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const PEM = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -203,10 +203,10 @@ describe("fitted", () => {
   });
 });
 
-describe("readerMark", () => {
+describe("scrambled", () => {
   it("lets the phone tell whose it is, and nobody else", () => {
-    const mark = readerMark("user-1", "phone-1");
+    const mark = scrambled("user-1", "phone-1");
     expect(mark).toBe(createHash("sha256").update("user-1:phone-1").digest("hex").slice(0, 16));
-    expect(mark).not.toBe(readerMark("user-2", "phone-1"));
+    expect(mark).not.toBe(scrambled("user-2", "phone-1"));
   });
 });

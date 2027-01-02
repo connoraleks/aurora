@@ -30,7 +30,8 @@ internal class PretendGoogle(app: Context, private val google: PushLine) : PushL
 
 /**
  * What the tests say to it: [STAND_IN], and [BRING] with what an alert carries. From here on that goes
- * the way of a real one, through Firebase's own receiver, also when the app is closed.
+ * the way of a real one, through Firebase's own receiver, also when the app is closed. It answers that
+ * it heard: Android can leave a broadcast out without a word.
  */
 internal class PretendGoogleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -40,10 +41,14 @@ internal class PretendGoogleReceiver : BroadcastReceiver() {
                 Intent("com.google.android.c2dm.intent.RECEIVE").setClass(context, FirebaseInstanceIdReceiver::class.java).putExtras(intent),
             )
         }
+        if (isOrderedBroadcast) resultCode = HEARD
     }
 
     companion object {
         const val STAND_IN = "live.bookworms.app.STAND_IN"
         const val BRING = "live.bookworms.app.BRING"
+
+        /** AlertsPathTest knows it too. */
+        const val HEARD = 1
     }
 }

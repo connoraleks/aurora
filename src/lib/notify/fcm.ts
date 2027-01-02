@@ -153,7 +153,7 @@ export function fitted(data: Record<string, string>): Record<string, string> {
   return cut;
 }
 
-/** Tells the app whose an alert is without naming them to Google: it makes the same of who is signed in. */
-export function readerMark(userId: string, fid: string): string {
-  return createHash("sha256").update(`${userId}:${fid}`).digest("hex").slice(0, 16);
+/** What Google carries in place of an id. Of a reader's the app makes the same, and so knows whose an alert is. */
+export function scrambled(id: string, fid: string): string {
+  return createHash("sha256").update(`${id}:${fid}`).digest("hex").slice(0, 16);
 }

@@ -61,7 +61,7 @@ vi.mock("./email", () => ({
 }));
 
 const { deliverPending } = await import("./deliver");
-const { readerMark } = await import("./fcm");
+const { scrambled } = await import("./fcm");
 
 const PHONE = "a".repeat(64);
 const TABLET = "b".repeat(64);
@@ -179,8 +179,18 @@ describe("an Android phone", () => {
     expect(androids.map((m) => m.fid)).toEqual([PIXEL, PIXEL]);
     expect(androids.map((m) => [m.data.title, m.data.body, m.data.href])).toEqual(pushed.map((m) => [m.title, m.body, m.data.href]));
     const { title, body, href } = androids[0].data;
-    expect(androids[0].data).toEqual({ title, body, href, id: "n1", kind: "recommendation", group: "n1", reader: readerMark("u1", PIXEL) });
-    expect(androids[1].data.group).toBe("chat:c1");
+    expect(androids[0].data).toEqual({ title, body, href, id: "n1", kind: "recommendation", group: "n1", reader: scrambled("u1", PIXEL) });
+  });
+
+  it("tells Google no id of anybody in the name of a group", async () => {
+    const about = (id: string, group_key: string) => claimed(id, both, { kind: "recommendation", group_key, data: { actor_name: "Ada", book_title: "Emma", book_id: "b1" } });
+    batches = [[about("n1", "friend_review:user-2"), about("n2", "friend_review:user-2"), about("n3", "friend_review:user-3")]];
+    await deliverPending();
+    const groups = androids.map((m) => m.data.group);
+    expect(groups).toHaveLength(3);
+    expect(JSON.stringify(androids)).not.toMatch(/user-[23]/);
+    expect(groups[0]).toBe(groups[1]);
+    expect(groups[2]).not.toBe(groups[0]);
   });
 
   it("gets no empty words", async () => {

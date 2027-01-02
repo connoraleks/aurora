@@ -1,6 +1,8 @@
 package live.bookworms.app.push
 
+import android.app.NotificationManager
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import java.time.Instant
 import java.time.ZoneId
@@ -15,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
+import live.bookworms.rules.Alert
 import live.bookworms.rules.PushAsk.Place
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -295,6 +298,48 @@ class AlertsTest {
         assertEquals(OTHER to line.number, alerts.whose())
         assertEquals("registerPhone ${line.number} 0.1 (1)", asked().last())
         assertEquals("address", line.asked.last())
+    }
+
+    /** As the website makes it, for [reader] on this phone. */
+    private fun alert(reader: String = ME) = mapOf("id" to "n1", "title" to "Ana Reyes", "kind" to "message", "reader" to Alert.mark(reader, line.number))
+    private fun shade() = context.getSystemService(NotificationManager::class.java).activeNotifications.size
+
+    @Test fun `one that comes in the moment they sign out doesn't stay`() = runTest {
+        lateinit var alerts: Alerts
+        // Google's side is on a thread of its own: they leave after it was seen to be theirs, and before it's shown.
+        var leaves = false
+        val says = object : PhoneSays {
+            override val mustAsk = true
+            override val allows: Boolean get() {
+                if (leaves) {
+                    leaves = false
+                    alerts.left()
+                }
+                return true
+            }
+        }
+        alerts = alerts(says)
+        alerts.entered(ME)
+        runCurrent()
+        alerts.arrived(alert())
+        assertEquals(1, shade())
+        leaves = true
+        alerts.arrived(alert())
+        assertNull(alerts.whose())
+        assertEquals(0, shade())
+    }
+
+    @Test fun `the phone is nobody's before its shade is emptied`() = runTest {
+        // The other way around, one that comes in between would stay.
+        val alerts = on()
+        alerts.arrived(alert())
+        var stood = 0
+        val listens = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> stood = maxOf(stood, shade()) }
+        told.registerOnSharedPreferenceChangeListener(listens)
+        alerts.left()
+        told.unregisterOnSharedPreferenceChangeListener(listens)
+        assertEquals(1, stood)
+        assertEquals(0, shade())
     }
 
     @Test fun `what comes for nobody is called off at Google`() = runTest {

@@ -4,7 +4,7 @@ import { describeNotification, isMessageKind, notifyPrefs, wants, type Notificat
 import { createAdminClient } from "@/lib/supabase/admin";
 import { apnsConfig, sendPushes, type PushMessage } from "./apns";
 import { emailConfigured, sendEmail, type EmailResult } from "./email";
-import { fcmConfig, readerMark, sendAndroid, type AndroidPush } from "./fcm";
+import { fcmConfig, scrambled, sendAndroid, type AndroidPush } from "./fcm";
 
 interface Claimed {
   notification: NotificationRow & { user_id: string; group_key: string | null };
@@ -100,8 +100,9 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
               href: text.href,
               id: n.id,
               kind: n.kind,
-              group: n.group_key ?? n.id,
-              reader: readerMark(n.user_id, device.token),
+              // The name of a group can hold somebody's id. To the app it only has to be the same each time.
+              group: n.group_key ? scrambled(n.group_key, device.token) : n.id,
+              reader: scrambled(n.user_id, device.token),
             } } });
           } else {
             iphones.push({ id: n.id, push: {

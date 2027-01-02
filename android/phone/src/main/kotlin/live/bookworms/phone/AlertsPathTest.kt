@@ -1,5 +1,7 @@
 package live.bookworms.phone
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -7,6 +9,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -55,7 +59,7 @@ class AlertsPathTest : PhoneTest() {
         signOut()
         phone.until("the phone stayed on the list") { listed(reader).isEmpty() }
         alert(chat)
-        // That nothing comes can only be waited for.
+        // The app has it. That nothing comes of it can only be waited for.
         SystemClock.sleep(5_000)
         assertEquals("Who signed out still gets alerts here", emptyList<String>(), alerts())
     }
@@ -75,16 +79,28 @@ class AlertsPathTest : PhoneTest() {
         )
     }
 
-    /** Said as from the computer: no app on the phone may. */
+    /**
+     * Said as from the computer: no app on the phone may. Android looks at that again when the app gets it, which
+     * takes as long as the app takes to start, so it's the computer that speaks until the app has heard.
+     */
     private fun pretendGoogle(what: String, vararg with: Pair<String, String>) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.DUMP")
         try {
-            instrumentation.context.sendBroadcast(
+            val heard = CompletableFuture<Int>()
+            instrumentation.context.sendOrderedBroadcast(
                 Intent("${Phone.APP}.$what").setClassName(Phone.APP, "${Phone.APP}.push.PretendGoogleReceiver")
                     .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES or Intent.FLAG_RECEIVER_FOREGROUND)
                     .apply { for ((name, value) in with) putExtra(name, value) },
+                null,
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        heard.complete(resultCode)
+                    }
+                },
+                null, 0, null, null,
             )
+            assertEquals("Whether the app heard $what", HEARD, heard.get(60, TimeUnit.SECONDS))
         } finally {
             instrumentation.uiAutomation.dropShellPermissionIdentity()
         }
@@ -97,5 +113,6 @@ class AlertsPathTest : PhoneTest() {
 
         /** PretendGoogle's. */
         const val ADDRESS = "pretend-phone-0123456789"
+        const val HEARD = 1
     }
 }

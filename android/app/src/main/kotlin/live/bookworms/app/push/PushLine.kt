@@ -4,7 +4,7 @@ package live.bookworms.app.push
 enum class Reach {
     Yes,
 
-    /** A phone without Google's services, or with ones that are switched off or too old. */
+    /** A phone without Google's services, or with ones that are switched off. */
     NoGoogle,
 
     /** This copy of the app was made without push. */

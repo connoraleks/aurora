@@ -11,7 +11,7 @@ private const val PHONE = "dQw4w9WgXcQ_Az-09"
 private const val CHAT = "33333333-3333-4333-8333-333333333333"
 
 class AlertTest {
-    /** As the website makes it (readerMark in src/lib/notify/fcm.ts). */
+    /** As the website makes it (scrambled in src/lib/notify/fcm.ts). */
     private fun mark(user: String, phone: String) = MessageDigest.getInstance("SHA-256").digest("$user:$phone".toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
 
     private fun sent(vararg more: Pair<String, String?>) = (mapOf("title" to "Ada", "body" to "hi", "href" to "/messages/$CHAT", "id" to "n1", "kind" to "message", "group" to "chat:$CHAT", "reader" to mark(ANA, PHONE)) + more)

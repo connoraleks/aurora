@@ -157,6 +157,8 @@ class Alerts(
         }
         val alert = Alert.of(data, who, address) ?: return
         if (phone.allows && (inFront == null || alert.conversation != inFront)) tray.show(alert, who)
+        // They signed out in this very moment, and what was in the shade before is already gone.
+        if (whose()?.first != who) return tray.clear()
         came.tryEmit(alert)
     }
 
@@ -232,7 +234,6 @@ class Alerts(
 
     /** It's nobody's phone now, and nothing of theirs stays in its shade. */
     private fun forget() {
-        tray.clear()
         val any = listed() != null || trying != null
         said = null
         trying = null
@@ -241,6 +242,8 @@ class Alerts(
             remove(ADDRESS)
             if (any) putBoolean(HANG_UP, true)
         }
+        // Last: what comes in between is then seen to be nobody's.
+        tray.clear()
     }
 
     private fun stands(): AlertState = when (line.reach) {

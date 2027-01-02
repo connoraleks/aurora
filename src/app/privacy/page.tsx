@@ -188,8 +188,8 @@ export default function PrivacyPage() {
         Android phone, and one about a message can show its first words, unless it&rsquo;s about a book you may not have
         finished. On Android the app tells Google nothing until you turn them on. Google then learns that the app is on
         your phone, its version, and the phone&rsquo;s model and system version, and each notification carries a scrambled
-        code that says which account on the phone it is for. Never your name, email or username, unless the
-        notification&rsquo;s own words have one. You choose which ones you get in{" "}
+        code that says which account on the phone it is for. It never carries your email, and a name or username only
+        where the notification&rsquo;s words, or the link to what it is about, have one. You choose which ones you get in{" "}
         <Link href="/settings#notifications" className="underline underline-offset-4">Settings → Notifications</Link>.
       </Section>
 
