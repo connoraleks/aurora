@@ -78,9 +78,9 @@ class SupabaseNotificationsTest {
         val backend = signedIn()
         service.answer("rpc/register_push_device", "")
         service.answer("rpc/unregister_push_device", "")
-        backend.registerPhone("dQw4w9WgXcQ_Az-09", "0.1 (1)")
-        backend.unregisterPhone("dQw4w9WgXcQ_Az-09")
-        assertEquals(listOf(json("""{"p_token":"dQw4w9WgXcQ_Az-09","p_app_version":"0.1 (1)","p_platform":"android"}""")), sent("rpc/register_push_device"))
-        assertEquals(listOf(json("""{"p_token":"dQw4w9WgXcQ_Az-09"}""")), sent("rpc/unregister_push_device"))
+        backend.registerPhone("pretend_phone-0123", "0.1 (1)")
+        backend.unregisterPhone("pretend_phone-0123")
+        assertEquals(listOf(json("""{"p_token":"pretend_phone-0123","p_app_version":"0.1 (1)","p_platform":"android"}""")), sent("rpc/register_push_device"))
+        assertEquals(listOf(json("""{"p_token":"pretend_phone-0123"}""")), sent("rpc/unregister_push_device"))
     }
 }

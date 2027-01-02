@@ -89,7 +89,6 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "home-friends-now", name: "See friends who are reading right now, and cheer them on", android: true },
     { id: "arrange-home", name: "Put Home's cards in your own order or hide some", android: true },
     { id: "goal-prompt", name: "Set a goal for the new year from a card on Home, in December and January", stage: "people", android: true },
-    // On Android the club step comes with clubs, later in "people".
     { id: "getting-started", name: "Follow the first steps on Home when you're new", android: true },
     { id: "listening-nudge", name: "Update your audiobook's place from Home when you've been listening", stage: "sound" },
   ]),

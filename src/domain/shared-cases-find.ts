@@ -55,9 +55,6 @@ const CATALOG: Author[] = [
   author("Stephen Fry"),
 ];
 
-/** Android has these pages by now; the rest join as they're built. */
-const PLACES_HERE = ["import", "settings", "theme", "make-it-yours", "discover", "awards", "stats", "numbers", "goal", "whats-new", "new-club"];
-
 type Status = "reading" | "want_to_read" | "finished" | "did_not_finish";
 
 interface Mine {
@@ -271,8 +268,8 @@ export const FIND_CASES: Record<string, SharedCases> = {
     })),
     ({ query, clubs }) => matchClubs(query, clubs).map((club) => club.name),
   ),
-  "search-places": ask("src/domain/search.ts", ["import", "goodreads", "storygraph csv", "pulitzer", "disc", "recomm", "re", "book", "stats", "streak", "genre", "goal", "reading st", "settings", "whats new", "updates", "club", "start a", "new", ""], (query) =>
-    matchPlaces(query, SEARCH_PLACES.filter((p) => PLACES_HERE.includes(p.id))).map(({ id, title }) => ({ id, title })),
+  "search-places": ask("src/domain/search.ts", ["import", "goodreads", "storygraph csv", "pulitzer", "disc", "recomm", "re", "book", "stats", "streak", "genre", "goal", "reading st", "settings", "whats new", "updates", "club", "start a", "new", "messages", "chat", "inbox", "notif", "alerts", "club goal", "challenge", ""], (query) =>
+    matchPlaces(query, SEARCH_PLACES).map(({ id, title }) => ({ id, title })),
   ),
   "search-without-shown": ask(
     "src/domain/search.ts",

@@ -2,7 +2,7 @@ package live.bookworms.rules
 
 import java.text.Normalizer
 
-/** The app's own pages that Search can take you to. The rest of the iPhone's join as they're built. */
+/** The app's own pages that Search can take you to. The iPhone's for files, audiobooks and widgets join as those are built. */
 enum class SearchPlace(val id: String, val title: String, val words: String) {
     Import("import", "Import from Goodreads and more", "import goodreads storygraph hardcover audible csv"),
     Settings("settings", "Settings", "account profile photo picture avatar password"),
@@ -10,11 +10,14 @@ enum class SearchPlace(val id: String, val title: String, val words: String) {
     MakeItYours("make-it-yours", "Make it yours", "customize personalize walkthrough bookcase shelf"),
     Discover("discover", "Discover", "suggestions recommendations"),
     Awards("awards", "Book awards", "prize winners nominees pulitzer booker hugo nebula edgar newbery national"),
+    Messages("messages", "Messages", "chat message friend dm text inbox"),
+    Notifications("notifications", "Notifications", "alerts"),
     News("whats-new", "What's new", "updates changes"),
     StartClub("new-club", "Start a club", "new create club"),
     Stats("stats", "Reading stats", "stats streak pages time"),
     Numbers("numbers", "Your books in numbers", "numbers genres decades ratings"),
     Goals("goal", "Goals", "reading goal yearly daily challenge target"),
+    ClubGoals("club-goal", "Club goal", "goal club challenge"),
 }
 
 /**
