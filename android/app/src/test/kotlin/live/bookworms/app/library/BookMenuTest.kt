@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -35,6 +36,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonPrimitive
 import live.bookworms.app.clubs.ClubStore
@@ -44,6 +47,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.CoverOption
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.copiesHere
@@ -51,6 +55,7 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.NOON
+import live.bookworms.app.friends.anaShows
 import live.bookworms.app.friends.withLending
 import live.bookworms.app.friends.withPeople
 import live.bookworms.app.home.GettingStarted
@@ -61,6 +66,7 @@ import live.bookworms.app.shell.AuthorKey
 import live.bookworms.app.shell.BookSeriesKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.PeopleKey
+import live.bookworms.app.shell.PersonKey
 import live.bookworms.app.shell.Places
 import live.bookworms.app.shell.Tab
 import live.bookworms.app.shell.Tab.Home
@@ -68,6 +74,7 @@ import live.bookworms.app.shell.Tab.Library
 import live.bookworms.app.shell.Tab.Search
 import live.bookworms.rules.FoundBook
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -84,9 +91,10 @@ class BookMenuTest {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true))
     private val copies = copiesHere()
     private val places = Places()
+    private var now = LocalDateTime.now()
 
     @Composable
-    private fun App() = BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places) {} }
+    private fun App() = BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places, { now }) {} }
 
     private fun show() = page.setContent { App() }
 
@@ -142,6 +150,87 @@ class BookMenuTest {
         assertEquals("reading", service.books.single().status)
         page.onNodeWithText("Undo").performClick()
         page.waitUntil(5_000) { page.waitForIdle(); service.books.single().status == "want_to_read" }
+    }
+
+    // On somebody else's page
+
+    private fun onAnasPage(vararg yours: ShelfRow) {
+        service.withPeople().anaShows()
+        service.books = yours.toList()
+        places.select(Tab.Social)
+        places.open(PersonKey("ana_reads"))
+        show()
+    }
+    /** On their shelves, which stand below the rest of the page. */
+    private fun theirs(title: String): SemanticsNodeInteraction {
+        val it = hasContentDescription("$title by", substring = true) and hasClickAction()
+        page.waitUntil(5_000) { page.waitForIdle(); runCatching { page.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(it) }.isSuccess }
+        return page.onAllNodes(it).onFirst()
+    }
+    private fun holdTheirs(title: String) {
+        theirs(title).performSemanticsAction(SemanticsActions.OnLongClick)
+        there(isPopup())
+    }
+
+    @Test fun `a book of theirs comes into your library from there, and then it has your menu`() {
+        onAnasPage(row("Emma", "finished", author = "Jane Austen"))
+        holdTheirs("Persuasion")
+        assertEquals(listOf("Want to read", "Reading now", "Read", "Recommend to a friend", "Share"), choices())
+        choose("Want to read")
+        appears("Added to Want to read")
+        assertEquals("the one on their page, not another of its name", "want_to_read", service.books.single { it.bookId == "book-Persuasion" }.status)
+        holdTheirs("Persuasion")
+        assertTrue("Remove from library" in choices())
+    }
+
+    @Test fun `it can go on a shelf of yours right away`() {
+        service.mine = listOf(MyShelf("rainy", "Rainy days", null, emptyList()))
+        onAnasPage(row("Emma", "finished", author = "Jane Austen"))
+        holdTheirs("Persuasion")
+        choose("Add to a shelf…")
+        choose("Rainy days")
+        page.waitUntil(5_000) { page.waitForIdle(); service.mine.single().books.isNotEmpty() }
+        assertEquals(listOf(service.books.single { it.bookId == "book-Persuasion" }.id), service.mine.single().books)
+    }
+
+    @Test fun `while your library can't be asked, a book of theirs has no menu`() {
+        service.before = { if (it == "library") throw BackendError(null, "offline", "") }
+        onAnasPage(row("Persuasion", "finished", author = "Jane Austen"))
+        assertFalse("or one you have would pass for new", SemanticsActions.OnLongClick in theirs("Persuasion").fetchSemanticsNode().config)
+    }
+
+    /** Leo reads Emma, and Ana The Salt Road. */
+    private fun withLeo() {
+        now = LocalDateTime.ofInstant(NOON, ZoneId.systemDefault())
+        service.withPeople()
+    }
+    private fun holdOne(title: String) {
+        val cover = hasContentDescription(title, substring = true) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        there(cover)
+        page.onAllNodes(cover).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
+        there(isPopup())
+    }
+
+    @Test fun `so does what a friend reads, in the list of them`() {
+        withLeo()
+        places.select(Tab.Social)
+        places.open(PeopleKey())
+        show()
+        holdOne("Emma")
+        assertEquals(listOf("Want to read", "Reading now", "Read", "Recommend to a friend", "Share"), choices())
+        choose("Want to read")
+        appears("Added to Want to read")
+        holdOne("Emma")
+        assertTrue("Remove from library" in choices())
+    }
+
+    @Test fun `and in Search`() {
+        withLeo()
+        places.select(Tab.Search)
+        show()
+        appears("Your friends are reading")
+        holdOne("The Salt Road")
+        assertEquals(listOf("Want to read", "Reading now", "Read", "Recommend to a friend", "Share"), choices())
     }
 
     // Lending your copy

@@ -31,13 +31,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.jan.supabase.auth.providers.Google
+import java.util.Locale
 import live.bookworms.app.R
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.CardAction
@@ -52,20 +53,25 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.openLink
+import live.bookworms.app.discover.SmallPrint
 import live.bookworms.app.friends.BorrowOffers
 import live.bookworms.app.friends.Offers
-import live.bookworms.app.discover.SmallPrint
 import live.bookworms.app.library.Note
 import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.GetACopy
+import live.bookworms.rules.PrintShop
 import live.bookworms.rules.Signal
 
 /**
  * Whether links to shops show. Google Play's rules on links to where digital books are sold don't
- * settle stores like these (read on 2026-12-29), so only free and library copies do.
+ * settle stores like these (read on 2026-12-29), so only free and library copies do, and the
+ * printed book.
  */
 object Shops {
     const val SHOWN = false
+
+    /** On a phone set to the US, where the shop for printed books is. */
+    fun printBooks(): Boolean = PrintShop.sellsIn(Locale.getDefault().country)
 }
 
 /** So many shops show before "All N stores". */
@@ -73,7 +79,7 @@ private const val FIRST = 2
 
 /** Where to have a book you haven't started: from a friend, free, from your library, and from shops where they may show (GetACopyCard on the iPhone). */
 @Composable
-internal fun GetACopyCard(card: GetACopy?, offers: Offers?, say: (String) -> Unit) = TitledCard("Get a copy", end = if (card == null || card.foldPurchases || card.shopCount == 0) null else ({ SmallPrint("Opens the store's site") })) { Ways(card, offers, short = true, say) }
+internal fun GetACopyCard(card: GetACopy?, offers: Offers?, say: (String) -> Unit) = TitledCard("Get a copy", end = if (card == null || card.foldPurchases || card.shopGroups.all { it.isPrint }) null else ({ SmallPrint("Opens the store's site") })) { Ways(card, offers, short = true, say) }
 
 /** The same as a row of "More", once you've begun it. */
 @Composable
@@ -87,10 +93,12 @@ private fun Ways(card: GetACopy?, offers: Offers?, short: Boolean, say: (String)
 }
 
 internal fun rowWords(card: GetACopy): String {
-    val stores = card.shopCount > 0
+    val free = card.open.any { !it.isLibrary }
     return when {
-        card.open.any { !it.isLibrary } -> if (stores) "Stores and free copies" else "Free copies"
-        card.open.isNotEmpty() -> if (stores) "Libraries and stores" else "Libraries"
+        card.shopCount == 0 -> if (free) "Free copies" else "Libraries"
+        card.shopGroups.all { it.isPrint } -> if (free) "Free copies and the print book" else if (card.open.isNotEmpty()) "Libraries and the print book" else "The print book"
+        free -> "Stores and free copies"
+        card.open.isNotEmpty() -> "Libraries and stores"
         else -> "Stores"
     }
 }
@@ -132,6 +140,7 @@ private fun CopyGroup(group: GetACopy.Group, say: (String) -> Unit) = Column(ver
     GroupTitle(group.title)
     group.note?.let { CopyNote(it) }
     Lines(group.links, { it.id }) { CopyRow(it, say) }
+    group.footnote?.let { SmallPrint(it) }
 }
 
 @Composable
@@ -174,28 +183,33 @@ private fun CopyNote(note: GetACopy.Note) = Row(
 internal fun CopyTile(mark: @Composable () -> Unit) =
     Box(Modifier.size(36.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)).background(Theme.colors.surfaceSunken, RoundedCornerShape(10.dp)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { mark() }
 
-/** One place to have it, which opens its app or the browser. */
+/** One place to have it. */
 @Composable
-private fun CopyRow(link: GetACopy.Link, say: (String) -> Unit) {
+private fun CopyRow(link: GetACopy.Link, say: (String) -> Unit) =
+    StoreRow(link.id, link.monogram, AnnotatedString(link.name), link.detail, "${link.name}. ${link.detail}. ${link.tagLabel}.", link.url, say) { CopyTag(link) }
+
+/** A store or a library, which opens its app or the browser. [says] is all of it to TalkBack, and a [tag] ends it, or stands under it in large text. */
+@Composable
+internal fun StoreRow(id: String, monogram: String, name: AnnotatedString, detail: String, says: String, url: String, say: (String) -> Unit, tag: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     val large = Theme.largeText
     val counts = LocalCounts.current
     val open = {
-        counts.count(Signal.storeOpened(link.id))
-        if (!context.openLink(link.url)) say(NO_BROWSER)
+        counts.count(Signal.storeOpened(id))
+        if (!context.openLink(url)) say(NO_BROWSER)
     }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Open its app or your browser", onClick = open)
-            .semantics(mergeDescendants = true) { contentDescription = "${link.name}. ${link.detail}. ${link.tagLabel}." }.heightIn(min = 48.dp).padding(vertical = 8.dp),
+            .semantics(mergeDescendants = true) { contentDescription = says }.heightIn(min = 48.dp).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        CopyTile { Text(link.monogram, maxLines = 1, style = Theme.footnote.copy(fontWeight = FontWeight.Bold)) }
+        CopyTile { Text(monogram, maxLines = 1, style = Theme.footnote.copy(fontWeight = FontWeight.Bold)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(link.name, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
-            if (link.detail.isNotEmpty()) SmallPrint(link.detail)
-            if (large) CopyTag(link)
+            Text(name, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+            if (detail.isNotEmpty()) SmallPrint(detail)
+            if (large) tag?.invoke()
         }
-        if (!large) CopyTag(link)
+        if (!large) tag?.invoke()
         TextIcon(R.drawable.out, 16.dp, Theme.colors.inkFaint)
     }
 }

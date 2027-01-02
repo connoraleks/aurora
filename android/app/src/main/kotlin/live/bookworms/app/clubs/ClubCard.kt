@@ -87,7 +87,7 @@ internal fun ClubPanel(club: MyClub, card: ClubCard?, books: List<ShelfRow>?, do
                 // The ⋯ reaches into the space around the line.
                 Row(Modifier.reaching(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).seen()) { line() }
-                    MoreButton("More options for ${club.name}", Modifier.offset(x = 12.dp), choices)
+                    MoreButton("More options for ${club.name}", Modifier.offset(x = 12.dp), choices = choices)
                 }
             }
             val book = card?.book

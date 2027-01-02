@@ -61,6 +61,14 @@ Google's page, read December 31, 2026: https://support.google.com/googleplay/and
 
 An Audible screenshot is read on the phone and never leaves it, so it isn't named above.
 
+## The one shop
+
+"Get a copy" on a book's page and "Give to" on a friend's both lead to a printed book at Bookshop.org, on phones set to
+the United States, and to no other shop. Google's payments policy leaves things that are posted to you alone
+(support.google.com/googleplay/android-developer/answer/9858738, read on 2026-12-30), and doesn't settle links to where
+ebooks and audiobooks are sold, so those stay out (`Shops.SHOWN`). Nobody is told that somebody looked, and nothing is
+saved. `PRINT_BOOK_LINKS=off` in Vercel takes the shop away without a new version.
+
 ## Before each release
 
 Read this again when a part adds something that leaves the phone, and change it, the privacy policy and

@@ -139,10 +139,10 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "save-quotes", name: "Save quotes from a book, choose who sees them and post one to a club", android: true },
     { id: "share-quote", name: "Share a quote as a picture, with a link to the book", android: true },
     { id: "share-book", name: "Share a link to a book, or a picture of one you finished", android: true },
-    // On Android the free and library copies show. The shops are built and wait for Google Play's rules (Shops.SHOWN).
-    { id: "get-a-copy", name: "See where to buy a book or get it free", stage: "people" },
+    // On Android that's the free and library copies, and the one shop for the printed book. Shops for ebooks and audiobooks wait for Google Play's rules (Shops.SHOWN).
+    { id: "get-a-copy", name: "See where to buy a book or get it free", android: true },
     { id: "library-card-borrow", name: "Borrow a book with your library card, through Libby or hoopla", android: true },
-    { id: "give-a-book", name: "Give a friend a book they want", stage: "people", screens: ["Give a book"] },
+    { id: "give-a-book", name: "Give a friend a book they want", android: true, screens: ["Give a book"] },
     { id: "book-awards", name: "See what a book won and what else was up for it", android: true },
     { id: "highlights-on-book-page", name: "See your highlights on a book's page, and add a note to one", stage: "reader" },
     { id: "comic-details", name: "See a comic's issues and what a volume collects, and mark earlier issues read", android: true },
@@ -340,7 +340,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "shortcuts", name: "Log an Audible screenshot from the Shortcuts app", instead: "Android's share menu, since it has no Shortcuts app." },
     { id: "icon-actions", name: "Hold the app's icon to log, keep reading, search or start the timer" },
     { id: "app-icon", name: "Pick the app's icon" },
-    { id: "links-open-app", name: "Open Book Worms links in the app", stage: "people" },
+    { id: "links-open-app", name: "Open Book Worms links in the app", stage: "people", android: true },
     { id: "open-with", name: "Open a downloaded book in Book Worms from the phone's files", stage: "reader" },
     // A club's, a friend's, a vote's, your portrait and your library card come with the people stage.
     { id: "save-share-picture", name: "Save or share any share picture", stage: "books", android: true },

@@ -2,6 +2,7 @@ package live.bookworms.app.data
 
 import kotlinx.serialization.json.JsonObject
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookGift
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
@@ -58,8 +59,11 @@ interface FindBackend {
     /** Left out, [category] and [decade] are the website's first choice. */
     suspend fun award(slug: String, category: String? = null, winners: Boolean = false, decade: Int? = null): AwardAnswer
 
-    /** Null for a book there's nothing to say about, such as a comic. */
-    suspend fun copies(bookId: String): GetACopy?
+    /** Null for a book there's nothing to say about, such as a comic. With [print], also where a printed edition is sold in the US. */
+    suspend fun copies(bookId: String, print: Boolean = false): GetACopy?
+
+    /** How to send a friend the printed edition of a book they want. Null when it isn't on their list, or you aren't friends. An error when nobody could say. */
+    suspend fun gift(bookId: String, username: String): BookGift?
 
     /** Your latest vote, open or over. Null when you never asked. */
     suspend fun pickVote(): PickVote?

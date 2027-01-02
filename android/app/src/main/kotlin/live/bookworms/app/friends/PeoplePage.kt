@@ -1,6 +1,6 @@
 package live.bookworms.app.friends
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +49,7 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.Waiting
+import live.bookworms.app.library.Held
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.search.Looking
 import live.bookworms.app.shell.LongPage
@@ -176,9 +177,11 @@ private fun FriendLine(person: Person, status: FriendStatus, now: Instant, doors
         FriendWho(person, Friends.line(status, now) ?: "@${person.username}", status.reading != null, { doors.person(person.username) }, hold, Modifier.fillMaxWidth())
     }
     status.book?.let { book ->
-        Box(
-            Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { doors.book(book.id) }.semantics { contentDescription = book.title }.padding(horizontal = 9.dp, vertical = 3.dp),
-            contentAlignment = Alignment.Center,
-        ) { Box(Modifier.size(30.dp, 45.dp).clearAndSetSemantics {}) { BookCover(book.title, book.author, book.coverUrl, Modifier.width(30.dp), small = true) } }
+        Held(book.asSpaceBook()) { hold ->
+            Box(
+                Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act) { doors.book(book.id) }.semantics { contentDescription = book.title }.padding(horizontal = 9.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.size(30.dp, 45.dp).clearAndSetSemantics {}) { BookCover(book.title, book.author, book.coverUrl, Modifier.width(30.dp), small = true) } }
+        }
     }
 }

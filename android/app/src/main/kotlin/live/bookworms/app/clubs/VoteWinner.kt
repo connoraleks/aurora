@@ -99,7 +99,7 @@ private fun Won(won: WonBook, doors: ClubDoors) = Column(Modifier.fillMaxWidth()
             color = Theme.colors.inkMuted, textAlign = TextAlign.Center, style = Theme.footnote,
         )
     }
-    Held(book.id) { hold ->
+    Held(book) { hold ->
         Box(Modifier.combinedClickable(role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act) { doors.book(book.id) }.semantics { contentDescription = book.title }) {
             Box(Modifier.clearAndSetSemantics {}) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(140.dp), lit = true) }
         }

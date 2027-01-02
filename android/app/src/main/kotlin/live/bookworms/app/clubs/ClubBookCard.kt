@@ -128,7 +128,7 @@ private fun Reads(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfR
 
 /** The name beside it leads to the same page, and is where TalkBack stops. */
 @Composable
-internal fun ClubCover(book: SpaceBook, mine: ShelfRow?, width: Dp, open: (String) -> Unit) = Held(mine, Modifier.clearAndSetSemantics {}) { hold ->
+internal fun ClubCover(book: SpaceBook, mine: ShelfRow?, width: Dp, open: (String) -> Unit) = Held(book, Modifier.clearAndSetSemantics {}, mine) { hold ->
     Box(Modifier.combinedClickable(onLongClick = hold?.act) { open(book.id) }) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(width), lit = true) }
 }
 

@@ -75,11 +75,14 @@ internal data class PageCopy(
 
 /** Somebody's page, by their [username]. It opens with what this phone last saw of it. */
 class PersonModel(
-    private val backend: Backend, private val store: FriendStore, private val copies: SavedCopies, private val userId: String, private val username: String,
+    private val backend: Backend, internal val store: FriendStore, private val copies: SavedCopies, private val userId: String, private val username: String,
     private val zone: () -> ZoneId = ZoneId::systemDefault, private val aside: CoroutineContext = Dispatchers.Default, internal val clock: () -> Instant = Instant::now,
 ) : ViewModel() {
     private val now = MutableStateFlow(KnownPerson())
     val page: StateFlow<KnownPerson> = now.asStateFlow()
+
+    /** How to give them a book they want. */
+    internal val gifts = Gifts(viewModelScope) { backend.gift(it, username) }
 
     private val look = MutableStateFlow(TheirLook())
     private val laid = MutableStateFlow<LibraryView?>(null)

@@ -30,10 +30,10 @@ private const val FACES = 5
 
 /**
  * A book some of a club want, with who does (WishedBookRow on the iPhone), out of so many [lists].
- * [place] is its number in a list of them. Holding it is for a copy of yours. Where it can't be [open]ed it only says what it is.
+ * [place] is its number in a list of them. Holding it has the menu of a book. Where it can't be [open]ed it only says what it is.
  */
 @Composable
-internal fun WishedBook(wish: Wish, club: Club, lists: Int, modifier: Modifier = Modifier, place: Int? = null, open: ((bookId: String) -> Unit)?) = Held(wish.book.id, modifier) { hold ->
+internal fun WishedBook(wish: Wish, club: Club, lists: Int, modifier: Modifier = Modifier, place: Int? = null, open: ((bookId: String) -> Unit)?) = Held(wish.book, modifier) { hold ->
     val book = wish.book
     val tag = if (wish.inClub) "Club book" else if (wish.nominated) "Nominated" else null
     TouchRow(open?.let { { it(book.id) } }, hold = hold) {

@@ -7,10 +7,12 @@ import {
   getACopy,
   librivoxIdFrom,
   librivoxSearch,
+  printGroup,
   sameTitle,
   sourcesFromOpenLibrary,
   storeQuery,
 } from "./get-a-copy";
+import { NO_REFERRALS, REFERRAL_DISCLOSURE } from "./referrals";
 
 // Shapes copied from openlibrary.org/search.json on 2026-12-13.
 const PRIDE = {
@@ -287,5 +289,32 @@ describe("LibriVox's own list", () => {
     expect(librivoxIdFrom(answer, { title: "Frankenstein", authors: [] })).toBeNull();
     expect(librivoxIdFrom({ error: "Audiobooks could not be found" }, { title: "Emma", authors: ["Jane Austen"] })).toBeNull();
     expect(librivoxIdFrom(null, { title: "Emma", authors: ["Jane Austen"] })).toBeNull();
+  });
+});
+
+describe("the print book", () => {
+  const SOFT = "9780593135228";
+
+  it("is one link to that edition's own page, and says who sells it", () => {
+    expect(printGroup(SOFT, { ids: NO_REFERRALS, surface: "app_us" })).toEqual({
+      key: "print",
+      title: "Print book",
+      purchase: true,
+      note: null,
+      links: [
+        {
+          id: "bookshop", name: "Bookshop.org", monogram: "B", detail: "Supports local bookshops", url: `https://bookshop.org/book/${SOFT}`,
+          tag: "print", tagLabel: "Buy", tagTone: "plain", allowedEverywhere: false,
+        },
+      ],
+      footnote: "Book Worms doesn't sell books; you buy from the store.",
+    });
+  });
+
+  it("carries our code where the note about it shows", () => {
+    const ids = { ...NO_REFERRALS, bookshop: "1234" };
+    const group = printGroup(SOFT, { ids, surface: "app_us" });
+    expect(group.links[0]).toMatchObject({ url: `https://bookshop.org/a/1234/${SOFT}`, referral: true });
+    expect(group.footnote).toBe(`Book Worms doesn't sell books; you buy from the store. ${REFERRAL_DISCLOSURE}`);
   });
 });

@@ -51,7 +51,7 @@ internal fun Ending(end: (@Composable () -> Unit)?, line: @Composable (Modifier)
 /** A book in the vote, who put it there and why (NominationLabel on the iPhone). It opens, to read about before you vote. */
 @Composable
 internal fun NominationRow(its: Nomination, doors: ClubDoors, end: (@Composable () -> Unit)? = null) = Ending(end) { modifier ->
-    Held(its.book.id, modifier) { hold ->
+    Held(its.book, modifier) { hold ->
         val book = its.book
         Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // The words beside it lead to the same page.

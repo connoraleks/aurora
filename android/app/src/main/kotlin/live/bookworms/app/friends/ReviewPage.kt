@@ -1,13 +1,10 @@
 package live.bookworms.app.friends
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,8 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -29,7 +24,6 @@ import java.time.ZoneId
 import live.bookworms.app.data.Cheered
 import live.bookworms.app.data.GlowBook
 import live.bookworms.app.data.ReviewCard
-import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.SmallPill
@@ -84,8 +78,7 @@ internal fun ReviewPage(model: ReviewModel, activity: ActivityStore, asked: Bool
 private fun Said(card: ReviewCard, moves: ReviewMoves, shown: Boolean, now: Instant, show: () -> Unit) = GlassPanel(Modifier.fillMaxWidth()) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // The words beside it lead there too, so TalkBack needn't hear it twice.
-            Box(Modifier.clearAndSetSemantics {}) { BookCover(card.book.title, card.book.author, card.book.coverUrl, Modifier.width(44.dp).clip(RoundedCornerShape(4.dp)).clickable { moves.doors.book(card.book.id) }, small = true) }
+            SmallCover(card.book, 44.dp, moves.doors.book)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ReviewHeadline(card, moves)
                 Text(Days.noteTime(Days.instant(card.at), now, ZoneId.systemDefault()), color = Theme.colors.inkMuted, style = Theme.footnote)

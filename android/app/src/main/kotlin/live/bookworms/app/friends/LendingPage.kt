@@ -139,7 +139,7 @@ private fun FreeCard(books: List<FreeToSend>, open: (bookId: String) -> Unit, sh
     EvenGrid(books, { if (large) 1 else (it / 300.dp).toInt().coerceAtLeast(1) }, { it.book.id }, gap = 28.dp, under = 0.dp) { one ->
         val book = one.book
         val row = @Composable { modifier: Modifier ->
-            Held(book.id, modifier) { hold -> OpenRow(book.title, listOfNotNull(book.authors.firstOrNull(), one.formats), { open(book.id) }, chevron = false, hold = hold) { Cover(book.title, book.authors, book.coverUrl) } }
+            Held(book, modifier) { hold -> OpenRow(book.title, listOfNotNull(book.authors.firstOrNull(), one.formats), { open(book.id) }, chevron = false, hold = hold) { Cover(book.title, book.authors, book.coverUrl) } }
         }
         val send = @Composable { SmallPill("Send", { share(SharedBook(book.id, book.title)) }, says = "Send ${book.title} to a friend") }
         // The largest text needs the whole width for the title.
