@@ -170,6 +170,9 @@ class OpenChatTest {
         show()
         goes { select(Tab.Social); turn(SocialPart.Messages) }
         appears("2 new")
+        // Not where the list asks again by itself when it comes back up.
+        goes { select(Tab.Home) }
+        page.waitForIdle()
         val before = service.asked.count { it.startsWith("chats") }
         service.chats.all = service.chats.all.filter { it.id != "chat-tide" }
         service.clubs = emptyList()

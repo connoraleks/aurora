@@ -120,6 +120,16 @@ class ChatsPartTest : OnPeople() {
         appears("Search your friends")
     }
 
+    @Test fun `that there are none isn't said again once it can't be asked`() {
+        chats.all = emptyList()
+        show()
+        appears("No messages yet")
+        fails("chats", offline)
+        later { messages.load() }
+        appears("These may be out of date. You're not connected.")
+        assertFalse(has(hasText("No messages yet")))
+    }
+
     @Test fun `when they can't be asked it says so, and asks again`() {
         fails("chats")
         show()
