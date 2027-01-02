@@ -118,12 +118,9 @@ final class YearGoalTests: XCTestCase {
         XCTAssertEqual(stats.currentGoal?.goalUnit, .hours)
         XCTAssertEqual(stats.weekDaysGoal, 3)
         XCTAssertNil(stats.goalPrompt)
-    }
-
-    /// The same words as `goalPromptText` in src/domain/stats.ts, whose test reads this app's.
-    @MainActor func testGoalCardSaysWhenItStarts() {
-        XCTAssertTrue(GoalPromptCard.text(startsLater: true).hasSuffix("It starts January 1."))
-        XCTAssertFalse(GoalPromptCard.text(startsLater: false).contains("January 1"))
+        XCTAssertNil(stats.finishedLastYear)
+        XCTAssertEqual(stats.goalChoice(for: 2027), YearGoalChoice(unit: .hours, target: 100))
+        XCTAssertNil(stats.goalChoice(for: 2028))
     }
 
     func testUnits() {

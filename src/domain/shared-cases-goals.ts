@@ -1,6 +1,7 @@
 import { finishByLabel, finishPlan, latestFinishBy, planLine, type DailyAverage, type FinishGoal, type PlanCopy } from "./finish-by";
 import { homeLead, homeRows, homeStripCount, homeToStore, isUsualHomeOrder, resolveHome, shownHomeCards, type HomeCard } from "./home-arrangement";
 import { paceProgress, startingUnit, suggestEnd, suggestTarget, weekLabel, type PaceGoal, type PaceUnit } from "./pace-goal";
+import { goalNextText, goalPicks, goalRateText, goalShelf, goalSpots, goalStart, goalVersusText } from "./goal-shelf";
 import { describeToday } from "./rings";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { countFinished, goalOrder, shelfGoalLine, shelfGoalPace } from "./shelf-goals";
@@ -17,6 +18,31 @@ const books: GoalChoice = { unit: "books", target: 24 };
 export const GOALS_CASES: Record<string, SharedCases> = {
   "goal-target": ask("src/domain/stats.ts", [books, { unit: "books", target: 1 }, { unit: "pages", target: 5000 }, { unit: "hours", target: 1 }] as GoalChoice[], goalTargetText),
   "goal-prompt-text": ask("src/domain/stats.ts", [true, false], goalPromptText),
+  "goal-shelf-offer": ask("src/domain/goal-shelf.ts", [null, 0, 3, 12, 18, 24, 30, 70, 2000], (lastYear) => ({ picks: goalPicks(2027, lastYear), start: goalStart(lastYear) })),
+  "goal-shelf-rate": ask("src/domain/goal-shelf.ts", [1, 2, 3, 5, 6, 8, 9, 12, 18, 24, 30, 51, 52, 60, 78, 104, 364, 365, 1000], goalRateText),
+  "goal-shelf-versus": ask(
+    "src/domain/goal-shelf.ts",
+    [
+      { books: 24, lastYear: 18, soFar: false },
+      { books: 18, lastYear: 18, soFar: false },
+      { books: 12, lastYear: 18, soFar: true },
+      { books: 1000, lastYear: null, soFar: false },
+    ],
+    ({ books, lastYear, soFar }) => goalVersusText(books, 2027, lastYear, soFar),
+  ),
+  "goal-shelf-next": ask(
+    "src/domain/goal-shelf.ts",
+    [
+      { books: 24, finished: 0, book: { title: "Dracula", percent: 42.9 }, startsLater: false },
+      { books: 24, finished: 3, book: { title: "Dracula", percent: 0.4 }, startsLater: false },
+      { books: 24, finished: 3, book: null, startsLater: false },
+      { books: 24, finished: 24, book: null, startsLater: false },
+      { books: 24, finished: 0, book: null, startsLater: true },
+    ],
+    goalNextText,
+  ),
+  "goal-shelf-books": ask("src/domain/goal-shelf.ts", [1, 24, 31, 61, 1000], goalShelf),
+  "goal-shelf-spots": ask("src/domain/goal-shelf.ts", [{ books: 4, finished: 1, percent: 42.9 }, { books: 2, finished: 5, percent: null }], ({ books, finished, percent }) => goalSpots(books, finished, percent)),
   "goal-year-first": ask(
     "src/domain/stats.ts",
     [

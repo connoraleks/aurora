@@ -1,0 +1,4 @@
+{"from": "src/domain/goal-shelf.ts", "cases": [
+  {"in":{"books":4,"finished":1,"percent":42.9},"out":[1,0.42,0,0]},
+  {"in":{"books":2,"finished":5,"percent":null},"out":[1,1]}
+]}

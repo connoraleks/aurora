@@ -645,7 +645,7 @@ enum ShowcaseFixtures {
         switch name {
         case "my_blocks": return [Any]()
         case "set_reading_goal":
-            goalWasSet = true
+            if let unit = params["p_unit"] as? String, let target = params["p_target"] as? Int { goalSet = (unit, target) }
             return NSNull()
         case "reader_goal":
             // The year's goal with its progress, in the unit `-showcaseGoal` picks. Next year's isn't set.
@@ -1493,8 +1493,8 @@ enum ShowcaseFixtures {
             "thisWeek": ["pages": 175, "seconds": 2400, "activeDays": 6],
             "lastSevenDays": week,
             "year": ["year": Calendar.current.component(.year, from: Date()), "pages": 9120, "seconds": 162_000, "activeDays": 214,
-                     "booksFinished": 27, "issuesFinished": 0, "finishedPages": 8400, "finishedSeconds": 90000,
-                     "finishedByMonth": [2, 3, 2, 3, 2, 2, 3, 2, 2, 3, 2, 1], "didNotFinish": 1],
+                     "booksFinished": isNewYear ? 0 : 27, "issuesFinished": 0, "finishedPages": 8400, "finishedSeconds": 90000,
+                     "finishedByMonth": isNewYear ? Array(repeating: 0, count: 12) : [2, 3, 2, 3, 2, 2, 3, 2, 2, 3, 2, 1], "didNotFinish": 1],
             "heatmap": heatmap,
             "allTime": ["pages": 41_200, "seconds": 520_000, "activeDays": 812, "booksFinished": 133, "issuesFinished": 0],
             "hasActivity": true,
@@ -1503,6 +1503,7 @@ enum ShowcaseFixtures {
             "yearGoal": asksForGoal ? NSNull() : yearGoal as Any,
             // `-showcaseHome newyear`: no goal yet, so Home asks for one. Once set, it stops.
             "goalPrompt": asksForGoal ? (UpcomingGoal.year(on: day(0)) ?? Calendar.current.component(.year, from: Date())) as Any : NSNull(),
+            "finishedLastYear": isNewYear ? 18 as Any : NSNull(),
             // As the server sends it: next year's goal on offer in December, none set yet.
             "upcomingGoal": UpcomingGoal.year(on: day(0)).map { ["year": $0, "goal": NSNull()] as [String: Any] } as Any? ?? NSNull(),
             "weekDaysGoal": 5,
@@ -1609,11 +1610,17 @@ enum ShowcaseFixtures {
     }
 
     /// `-showcaseHome newyear`, until a goal is set.
-    static var asksForGoal: Bool { Showcase.homeState.contains("newyear") && !goalWasSet }
-    nonisolated(unsafe) static var goalWasSet = false
+    static var asksForGoal: Bool { Showcase.homeState.contains("newyear") && goalSet == nil }
+    nonisolated(unsafe) static var goalSet: (unit: String, target: Int)?
+    /// The first days of January: nothing finished yet.
+    static var isNewYear: Bool { Showcase.homeState.contains("newyear") }
 
     /// The year's goal as /api/v1/stats sends it, in the unit `-showcaseGoal` picks.
     static var yearGoal: [String: Any] {
+        if let goalSet {
+            return ["unit": goalSet.unit, "target": goalSet.target, "finished": 0, "percent": 0, "delta": 0, "status": "on_track",
+                    "perMonthNeeded": 2, "daysLeft": 363]
+        }
         switch Showcase.goalUnit {
         case .books:
             return ["unit": "books", "target": 30, "finished": 27, "percent": 90, "delta": 1, "status": "ahead", "perMonthNeeded": 3, "daysLeft": 19]

@@ -296,10 +296,16 @@ final class ShelfModel {
     /// Puts the card away at once, in the last-seen copy too, and saves that on the account.
     func closeGoalPrompt() {
         guard let year = goalPrompt else { return }
+        goalWasSet()
+        Task { try? await api.closeGoalPrompt(year: year) }
+    }
+
+    /// The year has a goal now: Home stops asking at once, ahead of the next stats.
+    func goalWasSet() {
+        guard let year = goalPrompt else { return }
         closedGoalPrompt = year
         stats?.goalPrompt = nil
         saveSnapshot()
-        Task { try? await api.closeGoalPrompt(year: year) }
     }
 
     // MARK: - Changes shown before the next reload

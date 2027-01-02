@@ -57,6 +57,7 @@ import {
   getReadingNow,
 } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
+import { isGoalSeason } from "@/domain/stats";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -426,12 +427,25 @@ export default async function HomePage() {
       </ul>
     </ClearableCheers>
   );
+  // The goal card shows by itself whether it has anything to ask (GoalPrompt), so the goal that was
+  // just set on it can stay there. An issue of a comic doesn't count toward a goal in books.
+  const goalYear = stats?.upcomingGoal?.year ?? stats?.year.year;
+  const goalCard = stats && goalYear && shelf.length > 0 && isGoalSeason(stats.today) && (
+    <GoalPrompt
+      key={goalYear}
+      year={goalYear}
+      startsLater={goalYear > stats.year.year}
+      asks={stats.goalPrompt === goalYear}
+      goal={stats.upcomingGoal ? stats.upcomingGoal.goal : stats.yearGoal}
+      lastYear={stats.finishedLastYear}
+      finished={goalYear > stats.year.year ? 0 : stats.year.booksFinished}
+      book={current && current.book.comic_kind !== "issue" ? { title: current.book.title, percent: current.progress_percent } : null}
+    />
+  );
   // One card that asks something at a time: at New Year the goal comes first (see goalPromptYear),
   // and the first-day cards are back once it's set or closed.
   const firstDay =
-    stats?.goalPrompt ? (
-      <GoalPrompt key={stats.goalPrompt} year={stats.goalPrompt} startsLater={stats.goalPrompt > stats.year.year} />
-    ) : showsInvite && profile ? (
+    stats?.goalPrompt ? null : showsInvite && profile ? (
       <InvitePrompt
         username={profile.username}
         club={inviteClubTarget(clubs.map((c) => ({ id: c.id, role: c.role, memberCount: c.member_count })))}
@@ -494,8 +508,10 @@ export default async function HomePage() {
         >
           <div className="flex min-w-0 flex-col gap-6">
             {/* Between books (or before the first one) the first-day steps lead. */}
+            {!current && goalCard}
             {!current && firstDay}
             {cards.current}
+            {current && goalCard}
             {cheersLine}
             <NewForYou skipCheers={cheers.length > 0} />
             {lead.strips.map((k) => (
@@ -511,6 +527,7 @@ export default async function HomePage() {
           {shown.slice(0, strips).map((k) => (
             <Fragment key={k}>{cards[k]}</Fragment>
           ))}
+          {goalCard}
           {firstDay}
         </>
       )}

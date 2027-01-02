@@ -1,0 +1,21 @@
+{"from": "src/domain/goal-shelf.ts", "cases": [
+  {"in":1,"out":"One in the whole year"},
+  {"in":2,"out":"About 1 every 6 months"},
+  {"in":3,"out":"About 1 every 4 months"},
+  {"in":5,"out":"About 1 every 2 months"},
+  {"in":6,"out":"About 1 every 2 months"},
+  {"in":8,"out":"About 1 every 2 months"},
+  {"in":9,"out":"About 1 a month"},
+  {"in":12,"out":"About 1 a month"},
+  {"in":18,"out":"About 1.5 a month"},
+  {"in":24,"out":"About 2 a month"},
+  {"in":30,"out":"About 2.5 a month"},
+  {"in":51,"out":"About 4.5 a month"},
+  {"in":52,"out":"About 1 a week"},
+  {"in":60,"out":"About 1 a week"},
+  {"in":78,"out":"About 1.5 a week"},
+  {"in":104,"out":"About 2 a week"},
+  {"in":364,"out":"About 7 a week"},
+  {"in":365,"out":"About 1 a day"},
+  {"in":1000,"out":"About 2.5 a day"}
+]}

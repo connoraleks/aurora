@@ -232,7 +232,7 @@ extension AuroraAPI {
             .execute()
     }
 
-    /// Puts Home's "Set your 2027 reading goal" card away for that year, on the website too.
+    /// Puts Home's "Fill your 2027 shelf" card away for that year, on the website too.
     func closeGoalPrompt(year: Int) async throws {
         let userId = try await currentUserId()
         struct Row: Encodable {

@@ -4,8 +4,8 @@ export default {
   liveAt: "2026-12-31T18:00:00Z",
   items: [
     {
-      title: "Set your 2027 reading goal",
-      how: "Pick a number of books, pages or hours for the year from the card on Home, or on your Goals page any time.",
+      title: "Fill your 2027 shelf",
+      how: "Pick how many books to read this year on the card on Home, and watch them fill a shelf. Pages and hours work too.",
       icon: "star",
       feature: "goal-prompt",
       action: { label: "Set a goal", to: "goals" },

@@ -1,0 +1,11 @@
+{"from": "src/domain/goal-shelf.ts", "cases": [
+  {"in":null,"out":{"picks":[{"books":12,"says":"1 a month"},{"books":24,"says":"2 a month"},{"books":52,"says":"1 a week"}],"start":12}},
+  {"in":0,"out":{"picks":[{"books":12,"says":"1 a month"},{"books":24,"says":"2 a month"},{"books":52,"says":"1 a week"}],"start":12}},
+  {"in":3,"out":{"picks":[{"books":3,"says":"like 2026"},{"books":12,"says":"1 a month"},{"books":24,"says":"2 a month"},{"books":52,"says":"1 a week"}],"start":12}},
+  {"in":12,"out":{"picks":[{"books":12,"says":"like 2026"},{"books":24,"says":"2 a month"},{"books":52,"says":"1 a week"}],"start":12}},
+  {"in":18,"out":{"picks":[{"books":12,"says":"1 a month"},{"books":18,"says":"like 2026"},{"books":24,"says":"2 a month"},{"books":52,"says":"1 a week"}],"start":24}},
+  {"in":24,"out":{"picks":[{"books":12,"says":"1 a month"},{"books":24,"says":"like 2026"},{"books":52,"says":"1 a week"}],"start":24}},
+  {"in":30,"out":{"picks":[{"books":12,"says":"1 a month"},{"books":24,"says":"2 a month"},{"books":30,"says":"like 2026"},{"books":52,"says":"1 a week"}],"start":30}},
+  {"in":70,"out":{"picks":[{"books":12,"says":"1 a month"},{"books":24,"says":"2 a month"},{"books":52,"says":"1 a week"},{"books":70,"says":"like 2026"}],"start":70}},
+  {"in":2000,"out":{"picks":[{"books":12,"says":"1 a month"},{"books":24,"says":"2 a month"},{"books":52,"says":"1 a week"}],"start":1000}}
+]}

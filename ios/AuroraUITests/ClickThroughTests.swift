@@ -936,22 +936,42 @@ final class ClickThroughTests: XCTestCase {
     /// At New Year Home asks for a goal: closing the card puts it away.
     func testTheGoalCardCloses() {
         open("home", ["-showcaseHome", "newyear"])
-        let card = text("reading goal")
+        let card = text("Fill your")
         XCTAssertTrue(card.waitForExistence(timeout: 40))
         keepPicture("home-goal-card")
         app.buttons["Hide reading goal card"].firstMatch.tap()
         XCTAssertTrue(card.waitForNonExistence(timeout: 20), "it didn't close")
     }
 
-    /// Setting a goal from the card saves it, closes the editor and puts the card away.
+    /// Picking a number fills the shelf; setting it saves it and leaves the card up with the spots to fill.
     func testTheGoalCardSetsAGoal() {
         open("home", ["-showcaseHome", "newyear"])
-        let set = app.buttons["Set a goal"].firstMatch
-        XCTAssertTrue(set.waitForExistence(timeout: 40))
-        XCTAssertEqual(app.buttons.matching(identifier: "Set a goal").count, 1, "This week asks for a goal too")
+        let pick = app.buttons["12 books, 1 a month"].firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 40))
+        XCTAssertFalse(app.buttons["Set a goal"].exists, "This week asks for a goal too")
+        reach(pick)
+        pick.tap()
+        app.buttons["One book more"].firstMatch.tap()
+        XCTAssertTrue(app.images["A shelf with 13 books"].waitForExistence(timeout: 20), "the shelf didn't follow the number")
+        let set = app.buttons["Set my goal"].firstMatch
+        reach(set)
         set.tap()
+        XCTAssertTrue(app.images["A shelf with 13 spots to fill"].waitForExistence(timeout: 20), "the card doesn't show the goal")
+        keepPicture("home-goal-set")
+        app.buttons["Change"].firstMatch.tap()
+        XCTAssertTrue(set.waitForExistence(timeout: 20), "it can't be changed")
+    }
+
+    /// A goal in pages goes through the goal editor, and then the card has nothing more to show.
+    func testTheGoalCardSetsAGoalInPages() {
+        open("home", ["-showcaseHome", "newyear"])
+        let other = app.buttons["Pages or hours"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 40))
+        reach(other)
+        other.tap()
         let save = app.buttons["Save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20))
+        XCTAssertTrue(text("pages you read").exists, "the editor didn't open on pages")
         keepPicture("home-goal-editor")
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 20), "the editor stayed open")

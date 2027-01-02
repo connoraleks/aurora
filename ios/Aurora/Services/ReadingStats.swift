@@ -145,9 +145,11 @@ struct ReadingStats: Codable {
     var yearGoal: GoalPace?
     /// In December, next year and the goal set for it so far (older servers send none).
     var upcomingGoal: UpcomingGoal?
-    /// The year Home's "Set your 2027 reading goal" card asks about; nil when it doesn't show. The
+    /// The year Home's "Fill your 2027 shelf" card asks about; nil when it doesn't show. The
     /// website works out when (goalPromptYear in src/domain/stats.ts; older servers send none).
     var goalPrompt: Int?
+    /// In December and January, the books finished in the year before the one that card asks about (older servers send none).
+    var finishedLastYear: Int?
     /// By shelf entry id.
     let estimates: [String: FinishEstimate]
     /// Today, this week and streak rings (older servers send none).
@@ -175,6 +177,12 @@ struct ReadingStats: Codable {
 
     /// This year's goal, whatever it counts.
     var currentGoal: GoalPace? { yearGoal ?? goal }
+
+    /// The goal a year has: this one, or in December the next.
+    func goalChoice(for year: Int) -> YearGoalChoice? {
+        if year == upcomingGoal?.year { return upcomingGoal?.choice }
+        return year == self.year.year ? currentGoal.map { YearGoalChoice(unit: $0.goalUnit, target: $0.target) } : nil
+    }
 
     func estimate(for shelfEntryId: UUID) -> FinishEstimate? {
         estimates[shelfEntryId.uuidString.lowercased()]
