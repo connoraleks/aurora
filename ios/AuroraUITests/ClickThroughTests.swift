@@ -946,14 +946,16 @@ final class ClickThroughTests: XCTestCase {
     /// Picking a number fills the shelf; setting it saves it and leaves the card up with the spots to fill.
     func testTheGoalCardSetsAGoal() {
         open("home", ["-showcaseHome", "newyear"])
-        let pick = app.buttons["12 books, 1 a month"].firstMatch
-        XCTAssertTrue(pick.waitForExistence(timeout: 40))
+        let set = app.buttons["Set my goal"].firstMatch
+        XCTAssertTrue(set.waitForExistence(timeout: 40))
         XCTAssertFalse(app.buttons["Set a goal"].exists, "This week asks for a goal too")
+        // The numbers to tap are only built once they're on screen, so go to the button under them first.
+        reach(set)
+        let pick = app.buttons["12 books, 1 a month"].firstMatch
         reach(pick)
         pick.tap()
         app.buttons["One book more"].firstMatch.tap()
         XCTAssertTrue(app.images["A shelf with 13 books"].waitForExistence(timeout: 20), "the shelf didn't follow the number")
-        let set = app.buttons["Set my goal"].firstMatch
         reach(set)
         set.tap()
         XCTAssertTrue(app.images["A shelf with 13 spots to fill"].waitForExistence(timeout: 20), "the card doesn't show the goal")
