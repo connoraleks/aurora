@@ -21,6 +21,10 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.data.SupabaseBackend
 import live.bookworms.app.design.AppThemeStore
 import live.bookworms.app.news.ThisPhone
+import live.bookworms.app.push.Alerts
+import live.bookworms.app.push.FirebaseLine
+import live.bookworms.app.push.PushLine
+import live.bookworms.app.push.ThisPhoneSays
 import live.bookworms.app.share.PictureFiles
 import live.bookworms.app.usage.CrashReports
 import live.bookworms.app.usage.NoPost
@@ -63,6 +67,11 @@ open class BookWorms : Application() {
         )
     }
 
+    /** Whether alerts come to this phone, and for whom. */
+    val alerts by lazy {
+        Alerts(pushLine(), ThisPhoneSays(this), getSharedPreferences("alerts", MODE_PRIVATE), { backend }, scope, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+    }
+
     override fun onCreate() {
         super.onCreate()
         crashes.start()
@@ -81,6 +90,9 @@ open class BookWorms : Application() {
             }
         }
     }
+
+    protected open fun pushLine(): PushLine =
+        FirebaseLine(this, BuildConfig.FIREBASE_PROJECT, BuildConfig.FIREBASE_APP, BuildConfig.FIREBASE_KEY, BuildConfig.FIREBASE_SENDER)
 
     protected open fun connect(): Backend = SupabaseBackend(
         url = BuildConfig.SUPABASE_URL, key = BuildConfig.SUPABASE_KEY,

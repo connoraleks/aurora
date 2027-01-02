@@ -35,6 +35,8 @@ android {
         buildConfigField("String", "SOURCE_DATE", "\"${setting("AURORA_SOURCE_DATE")}\"")
         // "test" for a copy that sends usage stats and crash reports, marked as a test. Others from a computer send none.
         buildConfigField("String", "REPORTS", "\"${setting("AURORA_REPORTS")}\"")
+        // Which Firebase project carries the alerts. A copy without them has no push, and no button for it.
+        for (part in listOf("PROJECT", "APP", "KEY", "SENDER")) buildConfigField("String", "FIREBASE_$part", "\"${setting("AURORA_FIREBASE_$part")}\"")
         // Only the phone tests ask another one: a copy on the computer (android/phone-test.sh).
         buildConfigField("String", "WEBSITE", "\"${setting("AURORA_WEBSITE", "https://bookworms.live")}\"")
     }
@@ -80,6 +82,8 @@ dependencies {
     implementation(libs.navigation3.ui)
     implementation(libs.browser)
     implementation(libs.coroutines.android)
+    implementation(libs.coroutines.play.services)
+    implementation(libs.firebase.messaging)
     implementation(libs.serialization.json)
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)

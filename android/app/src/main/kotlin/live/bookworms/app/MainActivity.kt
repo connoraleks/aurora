@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { AuthModel(app.backend, createSavedStateHandle()) } }
     }
     private val model: AppModel by viewModels {
-        viewModelFactory { initializer { AppModel(app.backend, app.themes, app.copies, createSavedStateHandle(), app::forgetPictures, app::tell) } }
+        viewModelFactory { initializer { AppModel(app.backend, app.themes, app.copies, createSavedStateHandle(), app::forgetPictures, app::tell, app.alerts) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         app.browser.over(this)
         app.usage.reopened()
+        app.alerts.look()
     }
 
     override fun onDestroy() {

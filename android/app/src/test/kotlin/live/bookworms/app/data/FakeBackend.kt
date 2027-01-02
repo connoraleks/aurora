@@ -1710,6 +1710,9 @@ class FakeBackend(start: Session = Session.SignedOut(), /** What's said in your 
         return notifications.count { it.isUnread }
     }
 
+    override suspend fun registerPhone(address: String, version: String) = ask("registerPhone $address $version")
+    override suspend fun unregisterPhone(address: String) = ask("unregisterPhone $address")
+
     override suspend fun markSeen(where: Seen): Int {
         changing("markSeen $where") { reads("markSeen", where::has) }
         return notifications.count { it.isUnread }

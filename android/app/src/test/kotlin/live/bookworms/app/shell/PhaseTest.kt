@@ -1,8 +1,10 @@
 package live.bookworms.app.shell
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
@@ -18,6 +20,9 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesIn
 import live.bookworms.app.design.AppThemeStore
 import live.bookworms.app.design.Shown
+import live.bookworms.app.push.Alerts
+import live.bookworms.app.push.PretendLine
+import live.bookworms.app.push.PretendSays
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -167,6 +172,20 @@ class PhaseTest {
     }
 
     @Test fun `signing out clears what's saved, the look, the place and every screen's own`() = leaves { app.signOut() }
+
+    @Test fun `signing out takes this phone off your list while the database still listens`() = runBlocking {
+        val told = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("alerts", Context.MODE_PRIVATE)
+        val line = PretendLine()
+        val alerts = Alerts(line, PretendSays(allows = true), told, { service }, this, "0.1 (1)")
+        val model = main.kept(AppModel(service, themes, copies, alerts = alerts))
+        service.signedInAs()
+        open(model)
+        until { alerts.whose() == ME to line.number }
+        model.signOut()
+        comesTo<Phase.SignedOut>(model)
+        until { "hangUp" in line.asked }
+        assertEquals(listOf("registerPhone", "unregisterPhone", "signOut"), service.asked.map { it.substringBefore(' ') }.filter { "Phone" in it || it == "signOut" })
+    }
 
     @Test fun `also without a connection`() = leaves {
         service.before = { if (it == "signOut") throw BackendError(null, "", "") }

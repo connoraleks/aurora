@@ -17,4 +17,10 @@ interface NotificationsBackend {
 
     /** You've seen a page that shows it. Gives back how many are left. */
     suspend fun markSeen(where: Seen): Int
+
+    /** This phone gets your alerts from now on, and nobody else's. [address]: where Google knows it. */
+    suspend fun registerPhone(address: String, version: String)
+
+    /** It doesn't get them anymore. */
+    suspend fun unregisterPhone(address: String)
 }

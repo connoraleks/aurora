@@ -32,8 +32,13 @@ const LIBRARIES = [
   { name: "Coil", modules: ["io.coil-kt.coil3:"], license: APACHE, url: "https://github.com/coil-kt/coil", texts: ["coil-kt/coil/main/LICENSE.txt"] },
   { name: "Compose Multiplatform", modules: ["org.jetbrains.compose.", "org.jetbrains.androidx."], license: APACHE, url: "https://github.com/JetBrains/compose-multiplatform", texts: ["JetBrains/compose-multiplatform/master/LICENSE.txt"] },
   { name: "cryptography-kotlin", modules: ["dev.whyoleg.cryptography:"], license: APACHE, url: "https://github.com/whyoleg/cryptography-kotlin", texts: ["whyoleg/cryptography-kotlin/main/LICENSE"] },
+  { name: "Error Prone annotations", modules: ["com.google.errorprone:"], license: APACHE, url: "https://github.com/google/error-prone", texts: ["google/error-prone/master/COPYING"] },
+  { name: "Firebase", modules: ["com.google.firebase:", "com.google.android.datatransport:"], license: APACHE, url: "https://github.com/firebase/firebase-android-sdk", texts: ["firebase/firebase-android-sdk/main/LICENSE"] },
+  // Google's terms are the ones it hands out with the SDK (dl.google.com/android/repository/repository2-3.xml), the rest is from its own files.
+  { name: "Google Play services", modules: ["com.google.android.gms:"], license: "Android Software Development Kit License", url: "https://developers.google.com/android/guides/overview", texts: ["android/licenses/android-sdk.txt", "android/licenses/play-services-parts.txt"] },
   { name: "Guava (ListenableFuture)", modules: ["com.google.guava:"], license: APACHE, url: "https://github.com/google/guava", texts: ["google/guava/master/LICENSE"] },
   { name: "Java annotations", modules: ["org.jetbrains:annotations"], license: APACHE, url: "https://github.com/JetBrains/java-annotations", texts: ["JetBrains/java-annotations/master/LICENSE.txt"] },
+  { name: "javax.inject (JSR 330)", modules: ["javax.inject:"], license: APACHE, url: "https://github.com/jakartaee/inject", texts: ["jakartaee/inject/master/LICENSE.txt"] },
   { name: "JSpecify", modules: ["org.jspecify:"], license: APACHE, url: "https://github.com/jspecify/jspecify", texts: ["jspecify/jspecify/main/LICENSE"] },
   { name: "kaml", modules: ["com.charleskorn.kaml:"], license: APACHE, url: "https://github.com/charleskorn/kaml", texts: ["charleskorn/kaml/main/LICENSE"] },
   { name: "Kermit", modules: ["co.touchlab:kermit"], license: APACHE, url: "https://github.com/touchlab/Kermit", texts: ["touchlab/Kermit/main/LICENSE.txt"] },
@@ -77,7 +82,7 @@ const FONTS = [
 const texts = [];
 async function kept(place) {
   let text;
-  if (place.startsWith("src/")) text = readFileSync(join(ROOT, place), "utf8");
+  if (/^(src|android)\/(assets|licenses)\//.test(place)) text = readFileSync(join(ROOT, place), "utf8");
   else {
     const answer = await fetch(`https://raw.githubusercontent.com/${place}`);
     if (!answer.ok) throw new Error(`${place}: ${answer.status}`);

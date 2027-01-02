@@ -22,6 +22,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
 import live.bookworms.app.design.AppThemeStore
+import live.bookworms.app.push.Alerts
 import live.bookworms.rules.WebLink
 
 /** Who is in the app, for as long as they are. Their screens' models live in it, and go with it. */
@@ -57,6 +58,7 @@ class AppModel(
     private val forgetPictures: suspend () -> Unit = {},
     /** Who is in, for the usage stats, or null when nobody is. */
     private val tell: (Session.SignedIn?) -> Unit = {},
+    private val alerts: Alerts? = null,
 ) : ViewModel() {
     val places = Places.of(kept.get<Bundle>(PLACES))
 
@@ -81,6 +83,7 @@ class AppModel(
         val userId = session.userId
         close()
         tell(session)
+        alerts?.entered(userId)
         places.restore(userId)
         themes.restore(userId)
         launch { themes.refresh(userId) }
@@ -105,6 +108,7 @@ class AppModel(
     private suspend fun leave() {
         close()
         tell(null)
+        alerts?.left()
         places.forget()
         themes.clear()
         copies.clear()
@@ -140,7 +144,13 @@ class AppModel(
     }
 
     fun signOut() {
-        viewModelScope.launch { backend.signOut() }
+        viewModelScope.launch {
+            // Also when the app closes while the phone is taken off the list.
+            withContext(NonCancellable) {
+                alerts?.leaving()
+                backend.signOut()
+            }
+        }
     }
 
     override fun onCleared() {

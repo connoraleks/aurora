@@ -552,6 +552,8 @@ class Places {
         is AppPlace.Vote -> open(VoteKey(place.clubId))
         is AppPlace.Polls -> open(PollsKey(place.clubId))
         is AppPlace.Library -> open(LibraryKey(place.clubId))
+        AppPlace.Messages -> messages()
+        is AppPlace.Chat -> chat(place.id)
         // The website's own page.
         AppPlace.Reports -> {}
     }
