@@ -46,6 +46,7 @@ class DecorateSheetTest : OnTide() {
         for (words in listOf("Oak", "Walnut", "White", "Mug", "2 of 2 set out")) assertTrue(words, has(hasText(words)))
         for (words in listOf("Cat", "Trophy")) assertFalse(words, has(hasText(words)))
         button("Save").assertIsNotEnabled()
+        assertTrue(has(hasText("The club's shelf, with the books it read together and a keepsake at each end.")))
         page.everyTargetIsBigEnough()
     }
 

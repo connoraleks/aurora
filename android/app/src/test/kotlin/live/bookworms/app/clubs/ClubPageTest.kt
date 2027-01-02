@@ -1,9 +1,10 @@
 package live.bookworms.app.clubs
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -14,16 +15,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.unit.dp
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
 import live.bookworms.app.data.BackendError
-import live.bookworms.app.data.BroughtList
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.ClubMember
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
+import live.bookworms.app.data.Rsvp
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.row
@@ -37,6 +38,7 @@ import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
+import live.bookworms.rules.Race
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.VoteStatus
 import org.junit.Assert.assertEquals
@@ -60,7 +62,7 @@ class ClubPageTest : OnClubs() {
 
     private val meetings by lazy { MeetingsModel(service, model, yourClubs, store, id, ME, notes) { time } }
 
-    @Test fun `the day it meets is the phone's, as on the card below`() {
+    @Test fun `the day it meets is the phone's, as in the book's card`() {
         service.withMeetings()
         service.meetings = service.meetings.map { if (it.id == "m-1") it.copy(at = "2027-01-08T04:00:00+00:00", ends = null) else it }
         show()
@@ -72,6 +74,11 @@ class ClubPageTest : OnClubs() {
     private fun tide(change: (Club) -> Club) {
         service.clubPages += "tide" to change(service.clubPages.getValue("tide"))
     }
+
+    private fun way(title: String) = page.onNode(hasClickAction() and hasText(title))
+    private fun SemanticsNodeInteraction.top() = fetchSemanticsNode().positionInRoot.y
+    private fun SemanticsNodeInteraction.spoken() = fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single().replace('\u00A0', ' ')
+    private fun top(words: String) = page.onNode(hasText(words)).top()
 
     private fun at(words: String) = page.onNode(hasText(words)).fetchSemanticsNode().boundsInRoot
 
@@ -87,27 +94,43 @@ class ClubPageTest : OnClubs() {
         page.everyTargetIsBigEnough()
     }
 
-    @Test fun `the next meeting is under its numbers, and you say there whether you come`() {
+    private fun meeting() = page.onNode(hasClickAction() and says("Next meeting"))
+
+    @Test fun `the next meeting is in the book's card, and asks there whether you come until you said`() {
         service.withMeetings()
         show()
         appears("Next meeting")
-        fun top(words: String) = page.onNode(hasText(words)).fetchSemanticsNode().positionInRoot.y
-        assertTrue(top("Next meeting") < top("Polls"))
-        assertFalse("only the next one", has(hasText("Book club")))
-        page.onNode(hasText("Going") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        val said = "Next meeting, Thu, Jan 7, 7:00 PM UTC, Chapters 1 to 9 · The Anchor, back room · 1 going · 1 maybe"
+        assertEquals(said, meeting().spoken())
+        assertEquals("when it is comes first", AT_SEVEN, meeting().fetchSemanticsNode().config[SemanticsProperties.Text].first().text)
+        assertTrue("under the book", top("Discussion") < meeting().top() && meeting().top() < way("Meetings").top())
+        assertFalse("only the next one", has(says("Book club")))
+        for (answer in listOf("Going", "Maybe", "Can't make it")) assertTrue(answer, has(hasText(answer) and hasClickAction()))
+        page.everyTargetIsBigEnough()
+        button("Going").performSemanticsAction(SemanticsActions.OnClick)
         until { service.meetings.first { it.id == "m-1" }.answerOf(ME) == Coming.Going }
-        appears("2 going · 1 maybe")
-        page.onNode(hasText("Chapters 1 to 9") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
-        page.onNode(hasText("Meetings") and hasText("Jan 7")).performSemanticsAction(SemanticsActions.OnClick)
+        until { meeting().spoken() == said.replace("1 going", "2 going") + ", Going" }
+        assertFalse("it has asked", has(hasText("Maybe") and hasClickAction()))
+        assertTrue(meeting().fetchSemanticsNode().config[SemanticsProperties.Text].any { it.text == "Going" })
+        meeting().performSemanticsAction(SemanticsActions.OnClick)
+        way("Meetings").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("meeting m-1 of tide", "meetings of tide"), opened)
         page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `also where no book is picked yet`() {
+        service.withMeetings()
+        tide { it.copy(books = emptyList()) }
+        show()
+        appears("No book picked yet")
+        assertTrue(has(hasClickAction() and says("Next meeting, ")))
     }
 
     @Test fun `without a meeting only the way to them is there`() {
         service.meetings = emptyList()
         show()
         appears("None yet")
-        assertFalse(has(hasText("Next meeting")))
+        assertFalse(has(says("Next meeting")))
         page.onNode(hasText("Meetings") and hasText("None yet")).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("meetings of tide"), opened)
     }
@@ -117,7 +140,7 @@ class ClubPageTest : OnClubs() {
         show()
         appears("Meetings")
         until { service.asked.any { it.startsWith("comingMeetings") } }
-        assertFalse(has(hasText("None yet")) || has(hasText("Next meeting")))
+        assertFalse(has(hasText("None yet")) || has(says("Next meeting")))
     }
 
     @Test fun `its members with where they are, and what they are in it`() {
@@ -127,10 +150,36 @@ class ClubPageTest : OnClubs() {
         for (line in listOf("At 41%", "At 71%", "At 12%", "Founder", "Admin", "Joined December 2026")) assertTrue(line, has(hasText(line)))
         assertTrue(has(hasText("Former member")))
         page.onNode(hasText("Leo Park") and hasText("At 12%")).performSemanticsAction(SemanticsActions.OnClick)
-        page.onNode(isHeading() and hasText("Members")).performSemanticsAction(SemanticsActions.OnClick)
+        page.onNode(isHeading() and hasText("4 members")).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("person leo_reads", "people of tide"), opened)
         assertFalse("nobody to go to", page.onNode(hasText("Former member")).fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
         assertFalse("all of them are there", has(hasText("All 4 members")))
+        assertTrue("what the club says of itself", top("4 members") < top("Sea stories, once a month.") && top("Sea stories, once a month.") < top("Leo Park"))
+    }
+
+    @Test fun `who read most this week is on the way to the leaderboard`() {
+        show()
+        appears("Tidewater")
+        turnTo(ClubTab.Members)
+        appears("Ana Reyes read on 5 days this week")
+        way("Leaderboard").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("people of tide"), opened)
+        service.weeks = mapOf("tide" to listOf(Race.Week("gone", 7, 1, 9), Race.Week(ME, 1, 1, 1)))
+        later { model.loadBoard() }
+        appears("You read on 1 day this week")
+        service.weeks = emptyMap()
+        later { model.loadBoard() }
+        appears("Nobody has read yet this week")
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `who read most couldn't be asked, and the row says nothing of it`() {
+        service.before = { if (it.startsWith("clubWeeks")) throw BackendError(500, "XX000", "no") }
+        show()
+        appears("Tidewater")
+        turnTo(ClubTab.Members)
+        assertEquals(listOf("Leaderboard"), way("Leaderboard").fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+        assertFalse(has(says("out of date")))
     }
 
     @Test fun `who runs it can invite people from here`() {
@@ -212,34 +261,55 @@ class ClubPageTest : OnClubs() {
         page.everyTargetIsBigEnough()
     }
 
+    private val standing = "You're at 41% · Ana Reyes leads at 71%"
+
     @Test fun `what's new about the books it finished is on the way to them`() {
         service.fresh = mapOf("cb-salt" to 1, "cb-Emma" to 2, "cb-Ulysses" to 4)
         show()
         appears("6 new")
-        assertTrue(has(hasText("Books") and hasText("3 finished") and hasText("6 new")))
+        assertTrue(has(hasText(standing) and hasText("6 new")))
         assertTrue(has(hasText("Discussion") and hasText("1 new")))
+        assertFalse("once is enough", has(hasText("3 finished") and hasText("6 new")))
     }
 
-    private fun tile(title: String) = page.onNode(hasClickAction() and hasText(title))
-    private fun box(title: String) = tile(title).fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
+    @Test fun `and on the row to its books where that line can't be`() {
+        service.fresh = mapOf("cb-Emma" to 2, "cb-Ulysses" to 4)
+        service.before = { if (it.startsWith("clubPlaces")) throw BackendError(500, "XX000", "no") }
+        show()
+        appears("6 new")
+        assertTrue(has(hasText("Books") and hasText("3 finished") and hasText("6 new")))
+    }
 
-    @Test fun `the ways into the club say where each stands`() {
-        service.withPolls().withWishes()
+    @Test fun `what there is to do stands in rows, with where each is`() {
+        service.withPolls().withWishes().withReports().withVote(VoteStatus.Voting)
         service.withMeetings()
         service.libraries = FakeBackend().withLibrary().libraries
         show()
         appears("2 open")
-        for ((title, status) in listOf("Books" to "3 finished", "Meetings" to "Jan 7", "Wishlists" to "3 in common", "Polls" to "2 open", "Library" to "3 free books")) assertTrue(title, has(hasClickAction() and hasText(title) and hasText(status)))
-        for (title in listOf("Books", "Vote", "Library", "Meetings", "Wishlists", "Polls")) tile(title).performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(listOf("books of tide", "vote of tide", "library of tide", "meetings of tide", "wishlists of tide", "polls of tide"), opened)
+        val rows = listOf("Reports" to "4 reports to look at", "Vote" to "Voting is open", "Books" to "3 finished", "Meetings" to "Jan 7", "Polls" to "2 open")
+        for ((title, status) in rows) assertTrue(title, has(hasClickAction() and hasText(title) and hasText(status)))
+        val tops = rows.map { way(it.first).top() }
+        assertEquals("in this order", tops.sorted(), tops)
+        assertEquals("each across the card", 1, rows.map { way(it.first).fetchSemanticsNode().boundsInRoot.run { left to right } }.distinct().size)
+        for ((title) in rows) way(title).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("reports of tide", "vote of tide", "books of tide", "meetings of tide", "polls of tide"), opened)
+        for (elsewhere in listOf("Library", "Wishlists")) assertFalse(elsewhere, has(says(elsewhere)))
         page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `how many reports there are is said once`() {
+        service.withReports()
+        show()
+        appears("4 reports to look at")
+        assertEquals(listOf("Reports", "4 reports to look at"), way("Reports").fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+        assertEquals("and seen on its badge", 1, page.onAllNodes(hasText("4"), useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test fun `the vote's says how far it is, and when it's your turn`() {
         service.withVote(VoteStatus.Voting)
         show()
         appears("Voting is open")
-        assertTrue(has(hasText("Vote") and hasText("Voting is open") and hasContentDescription("Your turn")))
+        assertTrue(has(hasText("Vote") and hasText("Voting is open") and hasText("Your turn")))
         service.withVote(VoteStatus.Voting, listOf("n-hild"))
         later { model.load() }
         goes("Your turn")
@@ -255,62 +325,33 @@ class ClubPageTest : OnClubs() {
 
     @Test fun `with nothing there yet they say so`() {
         show()
-        appears("Bring yours")
-        assertTrue(has(hasText("Vote") and hasText("None open")))
-        assertTrue(has(hasText("Library") and hasText("Free books")))
-        assertTrue(has(hasText("Wishlists") and hasText("Bring yours")) && has(hasText("Polls") and hasText("None open")))
-        service.brought = mapOf("tide" to listOf(BroughtList("ana")))
-        later { model.load() }
-        appears("1 list")
+        appears("None open")
+        assertTrue(has(hasText("Vote") and hasText("None open")) && has(hasText("Polls") and hasText("None open")))
     }
 
     @Test fun `what couldn't be asked has no words, and opens all the same`() {
-        service.withPolls().withWishes()
-        service.before = { if (listOf("openPolls", "broughtLists", "roundTurn", "libraryCount").any(it::startsWith)) throw BackendError(500, "XX000", "no") }
+        service.withPolls()
+        service.before = { if (listOf("openPolls", "roundTurn").any(it::startsWith)) throw BackendError(500, "XX000", "no") }
         show()
         appears("3 finished")
-        for (title in listOf("Vote", "Library", "Wishlists", "Polls")) assertEquals(listOf(title), tile(title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
-        tile("Wishlists").performSemanticsAction(SemanticsActions.OnClick)
-        tile("Polls").performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(listOf("wishlists of tide", "polls of tide"), opened)
+        for (title in listOf("Vote", "Polls")) assertEquals(listOf(title), way(title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+        way("Polls").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("polls of tide"), opened)
         assertFalse("the club itself isn't out of date for it", has(says("out of date")))
     }
 
-    @Test fun `they stand in even rows, as high as the highest`() {
-        service.fresh = mapOf("cb-Emma" to 2)
-        show()
-        appears("2 new")
-        val (books, vote, library, meetings, wishlists) = listOf("Books", "Vote", "Library", "Meetings", "Wishlists").map(::box)
-        val polls = box("Polls")
-        assertTrue(books.right < vote.left && vote.right < library.left && books.bottom < meetings.top && meetings.right < wishlists.left && wishlists.right < polls.left)
-        assertEquals(books.top, vote.top)
-        for (tile in listOf(vote, library, meetings, wishlists, polls)) {
-            assertEquals(books.height, tile.height)
-            assertEquals("a third of the row, to the pixel", books.width, tile.width, 1f)
-        }
-    }
-
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Test fun `a third of the row holds the longer words too`() {
-        service.clubPages += "tide" to service.clubPages.getValue("tide").copy(books = emptyList(), finished = emptyList())
+    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
+    @Test fun `in the largest type on the narrowest phone all of its words are there`() {
+        service.withPolls().withVote(VoteStatus.Voting)
+        service.withMeetings()
+        service.meetings = service.meetings.map { if (it.id == "m-1") it.copy(rsvps = it.rsvps + Rsvp(ME, Coming.No)) else it }
         show()
-        appears("Up next and past books")
-        val lines = mutableListOf<TextLayoutResult>()
-        page.onAllNodes(hasText("Up next and past books"), useUnmergedTree = true).onFirst().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
-        assertFalse(lines.single().run { isLineEllipsized(lineCount - 1) })
-    }
-
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(fontScale = 2f)
-    @Test fun `also in the largest type, with all of their words`() {
-        service.withPolls().withWishes()
-        show()
-        appears("3 in common")
-        assertEquals(box("Books").size, box("Wishlists").size)
-        for (words in listOf("Wishlists", "3 in common", "3 finished")) page.onAllNodes(hasText(words), useUnmergedTree = true).onFirst().let { node ->
+        appears("2 open")
+        for (words in listOf("Voting is open", "Your turn", "Meetings", "3 finished", "Can't make it", AT_SEVEN)) page.onAllNodes(hasText(words), useUnmergedTree = true).onFirst().let { node ->
             val lines = mutableListOf<TextLayoutResult>()
             node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
-            assertTrue(words, lines.single().run { lineCount == 1 && !isLineEllipsized(0) })
+            assertFalse(words, lines.single().run { isLineEllipsized(lineCount - 1) })
         }
         page.everyTargetIsBigEnough()
     }
@@ -455,7 +496,18 @@ class ClubPageTest : OnClubs() {
     @Test fun `the row to its books says what's next`() {
         tide { it.copy(books = it.books + ClubBook("cb-next", SpaceBook("circe", "Circe"), current = false), finished = emptyList()) }
         show()
-        appears("Up next: Circe")
+        appears("Up next")
+        assertTrue(has(hasClickAction() and hasText("Up next") and hasText("Circe")))
+        assertFalse(has(hasText("Books")))
+    }
+
+    @Test fun `without a book the line in its card leads to those it finished, with what's new there`() {
+        service.fresh = mapOf("cb-Emma" to 2)
+        tide { it.copy(books = emptyList()) }
+        show()
+        appears("No book picked yet")
+        assertTrue(has(hasText("3 finished") and hasText("2 new") and !hasText("Books")))
+        assertFalse(has(hasText("Books") and hasText("2 new")))
     }
 
     @Test fun `who runs it chooses a book where there's none`() {
@@ -464,11 +516,12 @@ class ClubPageTest : OnClubs() {
         assertFalse(has(hasText("Discussion")))
         assertFalse(has(hasText("Choose a book")))
         assertTrue(has(hasText("Books") and hasText("Up next and past books")))
+        page.onNode(hasClickAction() and hasText("Up next and past books") and !hasText("Books")).performSemanticsAction(SemanticsActions.OnClick)
         service.clubs = service.clubs.map { it.copy(role = ClubRole.Admin) }
         later { model.load() }
         appears("Choose a book")
         button("Choose a book").performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(listOf("choose for quiet now"), opened)
+        assertEquals(listOf("books of quiet", "choose for quiet now"), opened)
         page.everyTargetIsBigEnough()
     }
 
@@ -515,12 +568,39 @@ class ClubPageTest : OnClubs() {
         appears("Log progress")
     }
 
-    @Test @Config(qualifiers = "w800dp-h1000dp-xhdpi") fun `with room it all stands beside the cover`() {
+    @Test @Config(qualifiers = "w560dp-h1000dp-xhdpi") fun `with room it all stands beside the cover`() {
         show()
         appears("The Salt Road")
         assertTrue(at("Log progress").left > at("The Salt Road").left)
         assertEquals("under the name, not under the cover", at("The Salt Road").left, at("You're at 41% · Ana Reyes leads at 71%").left, 2f)
-        assertTrue("in the middle, no wider than on the iPhone", page.onNode(isHeading() and hasText("Tidewater")).fetchSemanticsNode().positionInRoot.x > 40)
+    }
+
+    private fun left(what: SemanticsMatcher) = page.onAllNodes(what).fetchSemanticsNodes().first().positionInRoot.x
+    private fun high(what: SemanticsMatcher) = page.onAllNodes(what).fetchSemanticsNodes().first().positionInRoot.y
+
+    @Config(qualifiers = "w800dp-h1000dp-xhdpi")
+    @Test fun `on a wide screen each tab stands in two columns`() {
+        service.withGoal().withQuests()
+        show()
+        appears("Log progress")
+        assertTrue("in the middle, no wider than on the iPhone", left(isHeading() and hasText("Tidewater")) > with(page.density) { 40.dp.toPx() })
+        val middle = with(page.density) { 400.dp.toPx() }
+        assertTrue("the rows beside the book", left(hasText("Log progress")) < middle && left(hasText("Vote")) > middle && high(hasText("Vote")) < high(hasText("Log progress")))
+        turnTo(ClubTab.Shelf)
+        assertTrue("the shelf across both", high(hasText("Club library")) > high(hasText("Club card")))
+        assertTrue("and under it the numbers beside what's in common", left(hasText("Club library")) < middle && left(hasText("Books in common")) > middle && high(hasText("Books in common")) < high(hasText("Club library")))
+        turnTo(ClubTab.Members)
+        assertTrue("the trophies beside its people", left(hasText("Leo Park")) < middle && left(hasText("Leaderboard")) > middle && left(hasText("Trophies")) > middle && high(hasText("Leaderboard")) < high(hasText("Trophies")))
+        page.everyTargetIsBigEnough()
+    }
+
+    @Config(qualifiers = "w800dp-h1000dp-xhdpi", fontScale = 2f)
+    @Test fun `and in one with large text`() {
+        show()
+        appears("Log progress")
+        assertTrue(high(hasText("Vote")) > high(hasText("Log progress")))
+        turnTo(ClubTab.Members)
+        assertTrue(high(hasText("Leaderboard")) > high(hasText("Leo Park")))
     }
 
     @Config(fontScale = 2f)
@@ -534,3 +614,5 @@ class ClubPageTest : OnClubs() {
         page.everyTargetIsBigEnough()
     }
 }
+
+private const val AT_SEVEN = "Thu, Jan\u00A07, 7:00\u00A0PM\u00A0UTC"

@@ -29,6 +29,7 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.Chevron
+import live.bookworms.app.design.Fresh
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Saving
@@ -65,11 +66,11 @@ internal fun bookMoves(doors: ClubDoors, adding: Saving): BookMoves {
 
 /**
  * The book the club reads, everyone's place in it, and what to do about it (ClubBookCard on the
- * iPhone). [places] are null when nobody could be asked, and [fresh] is how much is new in its discussion. [mine] is your copy, once your library is [in][known].
- * Who runs the club picks the [day][date] to finish it by here. What won its vote is [under] it.
+ * iPhone). [places] are null when nobody could be asked, and [fresh] is how much is new about each of its books. [mine] is your copy, once your library is [in][known].
+ * Who runs the club picks the [day][date] to finish it by here. When the club meets and what won its vote is [under] it.
  */
 @Composable
-internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, fresh: Int, today: String, moves: BookMoves, doors: ClubDoors, under: @Composable () -> Unit = {}, date: (ClubBook) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), corner = 28.dp, padding = 18.dp, edge = Theme.colors.accent.copy(alpha = 0.45f)) {
+internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, fresh: Map<String, Int>, today: String, moves: BookMoves, doors: ClubDoors, under: @Composable () -> Unit = {}, date: (ClubBook) -> Unit) = GlassPanel(Modifier.fillMaxWidth(), corner = 28.dp, padding = 18.dp, edge = Theme.colors.accent.copy(alpha = 0.45f)) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Reads(club, places, me, mine, known, fresh, today, moves, doors, date)
         under()
@@ -77,10 +78,14 @@ internal fun ClubBookCard(club: Club, places: List<ClubPlace>?, me: String, mine
 }
 
 @Composable
-private fun Reads(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, fresh: Int, today: String, moves: BookMoves, doors: ClubDoors, date: (ClubBook) -> Unit) {
+private fun Reads(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfRow?, known: Boolean, fresh: Map<String, Int>, today: String, moves: BookMoves, doors: ClubDoors, date: (ClubBook) -> Unit) {
+    val finished = club.newOnFinished(fresh)
     val current = club.current ?: return Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         NoBookPicked(club)
-        if (club.role.isAdmin) SmallPill("Choose a book", { doors.choose(club.id, true) }, strong = true)
+        Beside(Modifier.fillMaxWidth()) {
+            WayTo(ClubBooks.status(club.upNext.firstOrNull()?.book?.title, club.finished.size), "Show its books", finished) { doors.books(club.id) }
+            if (club.role.isAdmin) SmallPill("Choose a book", { doors.choose(club.id, true) }, strong = true)
+        }
     }
     val book = current.book
     val title = @Composable { room: Modifier -> ClubTitle(book, moves.open, room) { FinishByLine(current, today, if (club.role.isAdmin) ({ date(current) }) else null) } }
@@ -93,9 +98,9 @@ private fun Reads(club: Club, places: List<ClubPlace>?, me: String, mine: ShelfR
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (rows.isNotEmpty()) RaceLine(rows, me, Race.spoken(rows, me) { if (it == me) "You" else name(it) }, { RacingFace(who[it], yours = it == me) })
                 Beside(Modifier.fillMaxWidth()) {
-                    if (places != null) Standing(ClubWords.standing(places, me, name)) { doors.books(club.id) }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallPill("Discussion", { doors.talk(club.id, current.id) }, fresh = fresh, strong = true)
+                    if (places != null) WayTo(ClubWords.standing(places, me, name), "Show where everyone is", finished) { doors.books(club.id) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SmallPill("Discussion", { doors.talk(club.id, current.id) }, fresh = fresh[current.id] ?: 0, strong = true)
                         NextMove(book, mine, known, moves)
                     }
                 }
@@ -156,11 +161,12 @@ private fun FinishByLine(book: ClubBook, today: String, change: (() -> Unit)?) {
     ) { Text(line ?: "Set a date", Modifier.seen(), color = Theme.colors.inkMuted, style = Theme.footnote.copy(textDecoration = TextDecoration.Underline)) }
 }
 
-/** Where you are beside who leads, and the way to where everyone is. */
+/** A quiet [line] that leads to a page which has all of it. [fresh] is how much is new there. */
 @Composable
-private fun Standing(line: String, open: () -> Unit) = Box(Modifier.reaching().clickable(onClickLabel = "Show where everyone is", role = Role.Button, onClick = open).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+internal fun WayTo(line: String, does: String, fresh: Int = 0, open: () -> Unit) = Box(Modifier.reaching().clickable(onClickLabel = does, role = Role.Button, onClick = open).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
     Row(Modifier.seen(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(line, Modifier.weight(1f, fill = false), color = Theme.colors.inkMuted, style = Theme.footnote)
+        if (fresh > 0) Fresh(fresh)
         Chevron()
     }
 }

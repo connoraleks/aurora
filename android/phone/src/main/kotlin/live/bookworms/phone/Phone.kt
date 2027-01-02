@@ -265,8 +265,52 @@ class Phone {
         until("\"$words\" doesn't go") { afresh().findObject(button(words))?.also { runCatching { it.click() } } == null }
     }
 
-    /** Holds it until its menu opens. */
-    fun hold(what: BySelector) = trying { still(what).longClick() }
+    /**
+     * Holds it until its menu opens, a window of its own. The finger stays down that long: a phone that stands still for
+     * a moment hears of a short hold only once it's over, and takes it for a tap.
+     */
+    fun hold(what: BySelector) = trying {
+        val at = still(what).visibleCenter
+        val before = windows()
+        val finger = Finger(at)
+        try {
+            val end = SystemClock.uptimeMillis() + 10_000
+            do SystemClock.sleep(600) while (windows() <= before && SystemClock.uptimeMillis() < end)
+        } finally {
+            finger.up()
+        }
+    }
+
+    private fun windows(): Int = instrumentation.uiAutomation.run {
+        clearCache()
+        windows.count { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+    }
+
+    /** A finger that is down on the screen from now on, until it's [up]. */
+    private inner class Finger(private var at: Point) {
+        private val down = SystemClock.uptimeMillis()
+
+        init {
+            touch(MotionEvent.ACTION_DOWN)
+        }
+
+        fun to(there: Point) {
+            val from = at
+            repeat(15) {
+                at = Point(from.x + (there.x - from.x) * (it + 1) / 15, from.y + (there.y - from.y) * (it + 1) / 15)
+                touch(MotionEvent.ACTION_MOVE)
+                SystemClock.sleep(16)
+            }
+        }
+
+        fun up() = touch(MotionEvent.ACTION_UP)
+
+        private fun touch(action: Int) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.x.toFloat(), at.y.toFloat(), 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            check(instrumentation.uiAutomation.injectInputEvent(event, true)) { "the finger didn't reach the phone" }
+            event.recycle()
+        }
+    }
 
     /**
      * Holds it until its menu opens, and carries it with the same finger. [to] looks where once it
@@ -274,31 +318,17 @@ class Phone {
      */
     fun carry(what: BySelector, to: () -> Point) = trying {
         val from = still(what).visibleCenter
-        val down = SystemClock.uptimeMillis()
-        fun touch(action: Int, x: Int, y: Int) {
-            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
-            check(instrumentation.uiAutomation.injectInputEvent(event, true)) { "the finger didn't reach the phone" }
-            event.recycle()
-        }
-        fun move(a: Point, b: Point) = repeat(15) {
-            touch(MotionEvent.ACTION_MOVE, a.x + (b.x - a.x) * (it + 1) / 15, a.y + (b.y - a.y) * (it + 1) / 15)
-            SystemClock.sleep(16)
-        }
-        var at = from
-        touch(MotionEvent.ACTION_DOWN, at.x, at.y)
+        val finger = Finger(from)
         try {
             sees("Share")
-            val up = Point(from.x, from.y - device.displayHeight / 20)
-            move(at, up)
-            at = up
+            finger.to(Point(from.x, from.y - device.displayHeight / 20))
             doesNotSee(By.text("Share"))
             val there = to()
             Log.i("phone", "Carries $what to ${there.x},${there.y}")
-            move(at, there)
-            at = there
+            finger.to(there)
             SystemClock.sleep(300)
         } finally {
-            touch(MotionEvent.ACTION_UP, at.x, at.y)
+            finger.up()
         }
     }
 

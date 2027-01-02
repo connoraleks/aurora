@@ -87,7 +87,7 @@ class ClubTabsTest : OnClubs() {
         tab(ClubTab.Shelf).performTouchInput { click() }
         appears("Books in common")
         assertEquals("they don't jump", held, tab(ClubTab.Shelf).place().top, 1f)
-        val first = page.onNode(hasContentDescription("124 books read")).place().top
+        val first = page.onNode(hasContentDescription("Tidewater's room")).place().top
         assertTrue("$first", first > tab(ClubTab.Shelf).place().bottom && first < tab(ClubTab.Shelf).place().bottom + px(80))
     }
 

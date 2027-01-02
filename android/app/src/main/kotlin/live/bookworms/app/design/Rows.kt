@@ -442,15 +442,16 @@ fun TouchRow(open: (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolea
     }
 }
 
-/** A line of a list that opens something: what [start]s it, its [title], and [facts] and more [under] that. [fresh] is how much is new there. TalkBack [says] all of it, unless it's told otherwise. */
+/** A line of a list that opens something: what [start]s it, its [title], and [facts] and more [under] that. [fresh] is how much is new there, and [end] what else stands before where it leads. TalkBack [says] all of it, unless it's told otherwise. */
 @Composable
 fun OpenRow(
     title: String, facts: List<String>, open: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, strong: String? = null, chevron: Boolean = true,
-    hold: Hold? = null, fresh: Int = 0, says: String? = null, under: @Composable () -> Unit = {}, start: @Composable () -> Unit = {},
+    hold: Hold? = null, fresh: Int = 0, says: String? = null, under: @Composable () -> Unit = {}, end: @Composable () -> Unit = {}, start: @Composable () -> Unit = {},
 ) = TouchRow(open, modifier, enabled, hold, says) {
     start()
     RowWords(title, facts, strong, Modifier.weight(1f), under)
     if (fresh > 0) Fresh(fresh)
+    end()
     if (chevron) Chevron()
 }
 

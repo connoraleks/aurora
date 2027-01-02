@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import java.time.LocalDateTime
 import java.time.ZoneId
+import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.ClubCard
 import live.bookworms.app.data.ClubMember
 import live.bookworms.app.data.ClubRound
@@ -22,6 +23,7 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.InvitePreview
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.Rsvp
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
@@ -40,10 +42,16 @@ import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubTab
+import live.bookworms.rules.Coming
+import live.bookworms.rules.Keepsake
 import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
+import live.bookworms.rules.ReadWhen
+import live.bookworms.rules.RoomLook
+import live.bookworms.rules.ShelfStyle
+import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.VoteStatus
 import live.bookworms.rules.WebLink
 import org.junit.Test
@@ -110,9 +118,35 @@ class ClubPictures {
         club("club-your-turn", to = "Polls")
     }
 
-    @Test fun `when it meets next`() = club("club-meets", to = "Next meeting")
+    @Test fun `when it meets next, once you said you come`() {
+        service.withReports()
+        service.meetings = service.meetings.map { if (it.id == "m-1") it.copy(rsvps = it.rsvps + Rsvp(ME, Coming.Going)) else it }
+        club("club-meets", to = "Polls")
+    }
 
-    @Test fun `its room, and the books they have in common`() = club("club-room", tab = ClubTab.Shelf)
+    /** With covers, which aren't loaded here: the plain ones across the top have no words. */
+    private fun sixBooks() {
+        val whens = listOf(ReadWhen(2026, 11), ReadWhen(2026, 9), ReadWhen(2026, 6), ReadWhen(2025, 12), ReadWhen(2024), ReadWhen())
+        val books = listOf("Persuasion", "Ulysses", "Emma", "The Left Hand of Darkness", "Beowulf", "Dracula", "Silas Marner").zip(whens + ReadWhen(2019, 3)) { title, read ->
+            ClubBook("cb-$title", SpaceBook("b-$title", title, coverUrl = "https://covers.example/$title.jpg"), current = false, favorite = title == "Silas Marner", read = read)
+        }
+        service.clubPages += "tide" to service.clubPages.getValue("tide").copy(finished = books, room = RoomLook(ShelfStyle.Walnut, listOf(Keepsake.Cat, Keepsake.Globe)))
+    }
+
+    @Test fun `what it read together`() {
+        sixBooks()
+        club("club-room", tab = ClubTab.Shelf)
+    }
+
+    @Test fun `and that in numbers, with its library`() {
+        sixBooks()
+        club("club-shelf", tab = ClubTab.Shelf, to = "Wishlists")
+    }
+
+    @Test fun `before it finished one`() {
+        service.clubPages += "tide" to service.clubPages.getValue("tide").copy(finished = emptyList())
+        club("club-room-empty", tab = ClubTab.Shelf)
+    }
 
     @Test fun `and who read those`() = club("club-common", tab = ClubTab.Shelf, to = "Three of you have read Middlemarch")
 

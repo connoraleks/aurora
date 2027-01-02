@@ -1,9 +1,14 @@
 package live.bookworms.app.design
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -20,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -107,6 +113,12 @@ private fun metal(tone: StampTone, whole: Rect): Brush {
 
 /** The same gold on a thin frame, where a bright band would be all there is to see. */
 internal val goldFrame = StampTone.Gold.ordinal.minus(StampTone.Bronze.ordinal).let { at -> Brush.linearGradient(0f to Color(Tokens.stampLight[at]), 0.45f to Color(Tokens.stamp[at]), 1f to Color(Tokens.stampDark[at])) }
+
+/** A gold star on the corner of somebody's favorite. */
+@Composable
+internal fun GoldStar(modifier: Modifier = Modifier) = Box(modifier.size(24.dp).background(goldFrame, CircleShape), contentAlignment = Alignment.Center) {
+    Icon(painterResource(R.drawable.star_filled), null, Modifier.size(15.dp), tint = Ink)
+}
 
 private const val BUMPS = 18
 
