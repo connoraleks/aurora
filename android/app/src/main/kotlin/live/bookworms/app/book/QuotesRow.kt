@@ -102,7 +102,7 @@ internal fun QuotingSheet(
     is Quoting.New -> QuoteSheet(null, book.title, quoting.pages, quoting.start, chapters, { new -> quotes().save(null, new).also { if (it == Outcome.Saved) saved() } }, notes::show, close)
     is Quoting.Edit -> QuoteSheet(quoting.quote, book.title, quoting.pages, null, chapters, { new -> quotes().save(quoting.quote.id, new).also { if (it == Outcome.Saved) saved() } }, notes::show, close)
     is Quoting.Picture -> SharePictureSheet(Moment.Quote(quoting.quote.body, book.title, book.authors.firstOrNull(), book.coverUrl, book.id), studio, close = close)
-    is Quoting.Report -> ReportSheet("Report quote", { reason, details -> quotes().report(quoting.id, reason, details) }, close)
+    is Quoting.Report -> ReportSheet("Report quote", { reason, details -> quotes().report(quoting.id, reason, details) }, close = close)
     is Quoting.Delete -> Question("Delete this quote?", "Delete", { run { quotes().delete(quoting.id) } }, close = close)
     is Quoting.Post -> {
         val place = Quotes.placeText(quoting.quote.percent, quoting.quote.placeLabel)?.let { " at $it" }.orEmpty()

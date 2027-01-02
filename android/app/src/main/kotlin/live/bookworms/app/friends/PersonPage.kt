@@ -221,7 +221,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
     view?.let { if (options) TheirOptions(it, model, yours = mine != null) { options = false } }
     if (who != null) when (asking) {
         Asking.Unfriend -> Question("Unfriend ${who.person.displayName}?", "Unfriend", { sure.run { model.end(who.person) } }, "They aren't told, and you can add them again later.") { asking = null }
-        Asking.Block -> Question("Block ${who.person.displayName}?", "Block", { sure.run { store.block(who.person) } }, "You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.") { asking = null }
+        Asking.Block -> BlockQuestion(who.person.displayName, { sure.run { store.block(who.person) } }) { asking = null }
         Asking.Report -> ReportSheet("Report ${who.person.displayName}", { reason, details -> model.report(who.person, reason, details) }) { asking = null }
         Asking.Match -> ReadingMatchSheet(who.person.id, studio) { asking = null }
         Asking.Portrait -> SharePictureSheet(Moment.Portrait, studio) { asking = null }
@@ -235,6 +235,11 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
     }
     listOf(saving, sure, changing).firstNotNullOfOrNull { made -> (made.answer as? Outcome.Failed)?.let { made to it } }?.let { (made, failed) -> Problem(failed.words) { made.told() } }
 }
+
+/** Before somebody is blocked. */
+@Composable
+internal fun BlockQuestion(name: String, block: () -> Unit, close: () -> Unit) =
+    Question("Block $name?", "Block", block, "You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.", close = close)
 
 private fun List<PagePart>.at(panel: Panel): Int? = indexOfFirst { it.key == panel.key }.takeIf { it >= 0 }
 

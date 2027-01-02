@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,25 +49,34 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.Instant
 import kotlinx.coroutines.launch
+import live.bookworms.app.book.ReportSheet
 import live.bookworms.app.data.GlowBook
 import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.BookCover
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.OnCard
+import live.bookworms.app.design.Problem
+import live.bookworms.app.design.Question
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.Waiting
+import live.bookworms.app.design.copyWords
 import live.bookworms.app.design.floating
+import live.bookworms.app.design.keptAsText
 import live.bookworms.app.design.rememberGlow
+import live.bookworms.app.design.rememberSaving
+import live.bookworms.app.friends.BlockQuestion
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
+import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.shell.FootedPage
 import live.bookworms.app.shell.PageTitle
 import live.bookworms.rules.AppPlace
 import live.bookworms.rules.Chat
+import live.bookworms.rules.ChatMessage
 import live.bookworms.rules.ChatWriting
 import live.bookworms.rules.Conversation
 import live.bookworms.rules.SharedShelf
@@ -97,8 +107,22 @@ fun ChatPage(model: ChatModel, me: String, shelf: ShelfModel, doors: ChatDoors, 
     val book = chat?.club?.book
     val glow = book?.coverUrl?.let { url -> rememberGlow(remember(book) { listOf(GlowBook(book.id, book.title, url)) }) }
     val reader = remember(chat, me, covers, books) { ChatReader(me, chat?.isClub == true, chat?.club?.id, covers, shown.canWrite) { id -> books?.find { it.bookId == id }?.let { SharedShelf.Mine(it.status, it.percent) } } }
+    val context = LocalContext.current
+    // They keep what they're about, so they stay also when it goes from the chat meanwhile.
+    var editing by rememberSaveable(stateSaver = keptAsText<ChatMessage?>()) { mutableStateOf(null) }
+    var deleting by rememberSaveable(stateSaver = keptAsText<ChatMessage?>()) { mutableStateOf(null) }
+    var reporting by rememberSaveable(stateSaver = keptAsText<ChatMessage?>()) { mutableStateOf(null) }
+    var blocks by rememberSaveable { mutableStateOf(false) }
+    val asks = remember(model) { MessageAsks({ model.replyTo = it }, context::copyWords, { editing = it }, { deleting = it }) { reporting = it } }
+    val removal = rememberSaving("message delete ${model.id}")
+    val blocking = rememberSaving("chat block ${model.id}")
+    LaunchedEffect(blocking.answer) {
+        if (blocking.answer != Outcome.Saved) return@LaunchedEffect
+        blocking.told()
+        back()
+    }
     FootedPage(
-        back, glow = glow,
+        back, glow = glow, end = if (chat == null) null else ({ ChatMore(chat, doors, model::mute) { blocks = true } }),
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (chat != null) ChatTitle(chat, doors) else if (said == null) PageTitle("Messages")
@@ -107,7 +131,7 @@ fun ChatPage(model: ChatModel, me: String, shelf: ShelfModel, doors: ChatDoors, 
         },
         foot = if (chat == null || said == null) null else ({ Foot(model, chat, shown, doors) }),
     ) { around ->
-        if (chat != null && said != null) ChatList(model, shown, reader, doors, around, now)
+        if (chat != null && said != null) ChatList(model, shown, reader, doors, { choices(it, chat, reader, model, asks) }, around, now)
         else Box(Modifier.fillMaxSize().padding(around).verticalScroll(rememberScrollState())) {
             val trouble = shown.trouble
             when {
@@ -117,6 +141,11 @@ fun ChatPage(model: ChatModel, me: String, shelf: ShelfModel, doors: ChatDoors, 
             }
         }
     }
+    editing?.let { one -> EditMessageSheet(one, { model.edit(one, it) }, model.notes::show) { editing = null } }
+    deleting?.let { one -> Question("Delete your message?", "Delete", { removal.run { model.delete(one) } }, "It goes for everyone.") { deleting = null } }
+    reporting?.let { one -> ReportSheet("Report message", { reason, details -> model.report(one, reason, details) }, Chat.reportNote(chat?.isClub == true)) { reporting = null } }
+    if (blocks && chat != null) BlockQuestion(chat.name, { blocking.run { model.block() } }) { blocks = false }
+    for (saving in listOf(removal, blocking)) (saving.answer as? Outcome.Failed)?.let { Problem(it.words) { saving.told() } }
 }
 
 /** The box to write in, or why there isn't one. */

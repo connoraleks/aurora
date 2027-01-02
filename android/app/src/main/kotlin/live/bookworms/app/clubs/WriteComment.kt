@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
@@ -19,26 +18,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.serialization.Serializable
 import live.bookworms.app.R
-import live.bookworms.app.auth.takesFocus
-import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.FormPart
-import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.PickField
 import live.bookworms.app.design.PlaceSlider
-import live.bookworms.app.design.SheetAction
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
+import live.bookworms.app.design.WordsSheet
 import live.bookworms.app.design.digits
-import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.log.NumberField
 import live.bookworms.rules.About
@@ -49,7 +42,6 @@ import live.bookworms.rules.Passage
 import live.bookworms.rules.Passages
 import live.bookworms.rules.Quotes
 import live.bookworms.rules.SpotKind
-import live.bookworms.rules.Words
 
 /**
  * What somebody began to write: an answer to a comment ([to]) that opens no earlier than the [floor],
@@ -94,7 +86,7 @@ internal fun WriteCommentSheet(begun: Begun, here: Whereabouts, reader: TalkRead
         else -> Writing.To(answers, place, null)
     }
 
-    CommentSheet(if (answers == null) "New comment" else "Reply", if (answers == null) "Post" else "Reply", "comment ${answers?.id} ${begun.passage?.id}", words, "", { post(writing, it) }, tell, close, over = if (begun.passage == null && answers == null) null else ({
+    WordsSheet(if (answers == null) "New comment" else "Reply", if (answers == null) "Post" else "Reply", "comment ${answers?.id} ${begun.passage?.id}", words, "", { post(writing, it) }, tell, close, over = if (begun.passage == null && answers == null) null else ({
         if (begun.passage != null) PassageHeading(begun.passage, reader)
         if (answers != null) Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Replying to ${answers.who}", color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
@@ -124,38 +116,8 @@ internal fun WriteCommentSheet(begun: Begun, here: Whereabouts, reader: TalkRead
 @Composable
 internal fun EditCommentSheet(comment: Comment, save: suspend (String) -> Outcome, tell: (String) -> Unit, close: () -> Unit) {
     val words = rememberTextFieldState(comment.body)
-    CommentSheet("Edit comment", "Save", "comment edit ${comment.id}", words, comment.body, save, tell, close, box = "Comment")
+    WordsSheet("Edit comment", "Save", "comment edit ${comment.id}", words, comment.body, save, tell, close, box = "Comment")
 }
-
-/** A sheet for the [words] of a comment, which were [before]. What's [over] the box says what it's on. */
-@Composable
-private fun CommentSheet(
-    title: String, action: String, name: String, words: TextFieldState, before: String, send: suspend (String) -> Outcome, tell: (String) -> Unit, close: () -> Unit,
-    over: (@Composable () -> Unit)? = null, box: String, focused: Boolean = false, under: (@Composable () -> Unit)? = null,
-) {
-    val saving = rememberSaving(name)
-    val text = words.text.toString()
-    val changed = text.trim() != before.trim()
-    val length = Words.length(text.trim())
-    AppSheet(
-        title,
-        close = {
-            saving.left(tell)
-            close()
-        },
-        unsaved = changed, done = saving.done(changed), action = SheetAction(action, saving.busy, changed && text.isNotBlank() && length <= Discussion.MOST) { saving.run { send(text) } },
-    ) {
-        over?.invoke()
-        FormPart(wrong = (saving.answer as? Outcome.Failed)?.words) {
-            GlassField(words, box, if (focused) Modifier.takesFocus() else Modifier, name = box, lines = 12, least = 4, wrong = length > Discussion.MOST, keyboard = KeyboardOptions(KeyboardCapitalization.Sentences))
-            if (length > Discussion.MOST - NEAR) Text("${Words.formatCount(length)} / ${Words.formatCount(Discussion.MOST)}", Modifier.fillMaxWidth(), color = if (length > Discussion.MOST) Theme.colors.danger else Theme.colors.inkMuted, textAlign = TextAlign.End, style = Theme.footnote)
-        }
-        under?.invoke()
-    }
-}
-
-/** From how many characters before the most on they're counted. */
-private const val NEAR = 200
 
 /** What was typed, as a page of the book. */
 private fun TextFieldState.page(pages: Int) = (text.toString().toIntOrNull() ?: 1).coerceIn(1, pages)

@@ -331,9 +331,9 @@ private fun AppSwitch(on: Boolean, enabled: Boolean = true) = Switch(
  */
 class Choice(val label: String, @param:DrawableRes val icon: Int? = null, val danger: Boolean = false, val apart: Boolean = false, val under: String? = null, val picked: Boolean? = null, val on: Boolean? = null, val note: String? = null, val more: (() -> List<Choice>)? = null, val enabled: Boolean = true, val pick: () -> Unit = {})
 
-/** The menu that opens from what it stands in a Box with. It closes before the pick is carried out. */
+/** The menu that opens from what it stands in a Box with, with its [head] over the choices. It closes before the pick is carried out. */
 @Composable
-fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard {
+fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>, head: (@Composable () -> Unit)? = null) = OnCard {
     val scroll = rememberScrollState()
     DropdownMenu(open, close, Modifier.widthIn(min = 200.dp), scrollState = scroll, shape = RoundedCornerShape(18.dp), containerColor = Theme.card.surfaceRaised) {
         // Whose list is open. The menu forgets it when it closes.
@@ -346,7 +346,7 @@ fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard
                 Modifier.semantics { onClick("Go back", null) }, leadingIcon = { TextIcon(R.drawable.back, 22.dp, Theme.colors.inkMuted) },
             )
             RowDivider(Modifier.padding(vertical = 4.dp))
-        }
+        } else head?.invoke()
         for (choice in opened?.invoke() ?: choices) {
             val ink = if (!choice.enabled) Theme.colors.inkMuted else if (choice.danger) Theme.colors.danger else Theme.colors.ink
             if (choice.apart) RowDivider(Modifier.padding(vertical = 4.dp))
@@ -393,11 +393,11 @@ fun ChoiceMenu(open: Boolean, close: () -> Unit, choices: List<Choice>) = OnCard
 
 /** The ⋯ that opens a menu with [choices]. What it's about may [turn] it [open] too, when it's held. */
 @Composable
-fun MenuButton(says: String, open: Boolean, turn: (Boolean) -> Unit, modifier: Modifier = Modifier, choices: List<Choice>, enabled: Boolean = true) = Box(modifier) {
+fun MenuButton(says: String, open: Boolean, turn: (Boolean) -> Unit, modifier: Modifier = Modifier, choices: List<Choice>, enabled: Boolean = true, head: (@Composable () -> Unit)? = null) = Box(modifier) {
     Box(Modifier.size(48.dp).clip(CircleShape).alpha(if (enabled) 1f else 0.4f).clickable(enabled, role = Role.Button) { turn(true) }.semantics { contentDescription = says }, contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.more), null, Modifier.size(22.dp), tint = Theme.colors.inkMuted)
     }
-    ChoiceMenu(open, { turn(false) }, choices)
+    ChoiceMenu(open, { turn(false) }, choices, head)
 }
 
 /** A card with its [title], and what stands at the end of that line. */

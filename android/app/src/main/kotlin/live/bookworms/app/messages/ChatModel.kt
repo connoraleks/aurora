@@ -91,7 +91,7 @@ internal data class ChatCopy(val conversation: Conversation, val said: LoadedCha
  * Nothing shows of whoever you blocked. [told] hears that you've read it or muted it, for the counts elsewhere.
  */
 class ChatModel(
-    private val backend: ChatBackend, private val copies: SavedCopies, private val userId: String, private val friends: FriendStore, private val notes: Notes,
+    private val backend: ChatBackend, private val copies: SavedCopies, private val userId: String, private val friends: FriendStore, val notes: Notes,
     val id: String, private val told: suspend () -> Unit,
 ) : ViewModel() {
     /** [at]: when the newest page was asked for (Ticks). */
@@ -137,9 +137,21 @@ class ChatModel(
     init {
         // Whoever you block is off the page at once, and out of its copy.
         viewModelScope.launch {
+            var before: Known? = null
             blocked.collect { all ->
-                if (all == null || known.value.shown.conversation == null) return@collect
-                if (known.value.shown.conversation?.friend?.id in all) close() else keep()
+                val friend = (before ?: known.value).shown.conversation?.friend?.id
+                if (all == null) return@collect
+                if (friend in all) {
+                    if (before == null) before = known.value
+                    return@collect close()
+                }
+                // They aren't after all, such as when it couldn't be saved. What hadn't gone by then waits for your word.
+                before?.let { was ->
+                    known.value = was.copy(shown = was.shown.copy(going = was.shown.going.map { it.copy(problem = it.problem ?: Chat.sendProblem(null, false)) }))
+                    before = null
+                    again()
+                }
+                if (known.value.shown.conversation != null) keep()
             }
         }
     }

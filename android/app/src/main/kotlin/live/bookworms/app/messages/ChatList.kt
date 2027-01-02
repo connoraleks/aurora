@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import live.bookworms.app.design.Choice
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.TextButton
@@ -53,6 +54,7 @@ import live.bookworms.app.design.floating
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
 import live.bookworms.rules.Chat
+import live.bookworms.rules.ChatMessage
 import live.bookworms.rules.ChatRow
 import live.bookworms.rules.ChatRows
 
@@ -77,13 +79,13 @@ private val Reach = 56.dp
  * reads further up stays there, also when earlier ones come in over it.
  */
 @Composable
-internal fun ChatList(model: ChatModel, shown: ChatShown, reader: ChatReader, doors: ChatDoors, around: PaddingValues, now: () -> Instant) {
+internal fun ChatList(model: ChatModel, shown: ChatShown, reader: ChatReader, doors: ChatDoors, choices: (ChatMessage) -> List<Choice>, around: PaddingValues, now: () -> Instant) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val lines = remember(shown.said, shown.going) {
         (ChatRows.of(shown.said?.messages.orEmpty(), reader.zone, now()).map { Line.Row(it) } + shown.going.map { Line.Going(it) }).asReversed().distinctBy { it.key }
     }
-    val moves = BubbleMoves(doors, model::reveal, model::react) { id ->
+    val moves = BubbleMoves(doors, choices, model::reveal, model::react) { id ->
         lines.indexOfFirst { it is Line.Row && it.row is ChatRow.Said && it.row.message.id == id }.takeIf { it >= 0 }?.let { at ->
             // In the middle, clear of what floats over both ends.
             { scope.launch { list.animateScrollToItem(at, -list.layoutInfo.viewportSize.height / 3) } }
@@ -155,5 +157,5 @@ private fun SentAt(time: String, modifier: Modifier, pull: () -> Float) = Box(mo
 @Composable
 private fun Start(shown: ChatShown, earlier: () -> Unit) = Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
     if (shown.older != Older.None) SmallPill(if (shown.older == Older.Asking) "Loading…" else "Earlier messages", earlier, enabled = shown.older != Older.Asking)
-    else shown.conversation?.let { Text(Chat.intro(it), Modifier.padding(horizontal = 20.dp), color = Theme.colors.inkMuted, textAlign = TextAlign.Center, style = Theme.footnote) }
+    else shown.conversation?.let { Text("${Chat.intro(it)} Tap a message to react, reply or report it.", Modifier.padding(horizontal = 20.dp), color = Theme.colors.inkMuted, textAlign = TextAlign.Center, style = Theme.footnote) }
 }

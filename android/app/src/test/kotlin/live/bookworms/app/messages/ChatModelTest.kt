@@ -208,6 +208,26 @@ class ChatModelTest {
         assertNull(copies.read(ME, ChatModel.copyOf("chat-ana"), ChatCopy.serializer()))
     }
 
+    @Test fun `a block that fails gives the chat back, and sends nothing by itself`() = opened { model ->
+        val held = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("send")) held.await()
+            if (it.startsWith("block ")) throw broken
+        }
+        model.says("one")
+        model.says("two")
+        assertEquals(Outcome.Failed("That didn't save. Try again."), model.block())
+        assertFalse(model.now.gone)
+        assertEquals("a-4", model.now.said!!.messages.last().id)
+        assertEquals(listOf("one" to "Not sent. Try again.", "two" to "Not sent. Try again."), model.now.going.map { it.body to it.problem })
+        assertEquals(2, copies.read(ME, ChatModel.copyOf("chat-ana"), ChatCopy.serializer())!!.going.size)
+        held.complete(Unit)
+        assertEquals("the first had left already", listOf("two"), model.now.going.map { it.body })
+        model.again(model.now.going.single())
+        assertEquals(listOf("one", "two"), chats.said.getValue("chat-ana").takeLast(2).map { it.body })
+        assertEquals(2, asked("send").size)
+    }
+
     @Test fun `seen once for each new one`() = opened { model ->
         model.read()
         model.read()

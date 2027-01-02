@@ -3,7 +3,10 @@ package live.bookworms.app.messages
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +22,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,9 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +64,9 @@ import androidx.compose.ui.unit.sp
 import java.time.ZoneId
 import live.bookworms.app.R
 import live.bookworms.app.design.Avatar
+import live.bookworms.app.design.Choice
+import live.bookworms.app.design.ChoiceMenu
+import live.bookworms.app.design.MenuButton
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.TextButton
@@ -84,8 +96,8 @@ internal class ChatReader(val me: String, val inClub: Boolean, val clubId: Strin
     fun time(message: ChatMessage) = ChatRows.time(message.at, zone)
 }
 
-/** What a tap on a line does, besides leading somewhere. [jump] goes to another message, and there's none for one that isn't here. */
-internal class BubbleMoves(val doors: ChatDoors, val reveal: (ChatMessage) -> Unit, val react: (ChatMessage, kind: String, on: Boolean) -> Unit, val jump: (id: String) -> (() -> Unit)?)
+/** What a tap on a line does, besides leading somewhere. [choices] are those of its menu. [jump] goes to another message, and there's none for one that isn't here. */
+internal class BubbleMoves(val doors: ChatDoors, val choices: (ChatMessage) -> List<Choice>, val reveal: (ChatMessage) -> Unit, val react: (ChatMessage, kind: String, on: Boolean) -> Unit, val jump: (id: String) -> (() -> Unit)?)
 
 private enum class Look { Mine, Theirs, Covered, Empty }
 
@@ -94,14 +106,14 @@ private val Small @Composable get() = Theme.footnote.copy(fontSize = 12.sp, line
 
 /** The shape a message sits in. */
 @Composable
-private fun Bubble(look: Look, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun Bubble(look: Look, modifier: Modifier = Modifier, touches: MutableInteractionSource? = null, content: @Composable ColumnScope.() -> Unit) {
     val ground = when (look) {
         Look.Mine -> Modifier.background(Theme.colors.accent, Corner)
         Look.Theirs -> Modifier.background(Theme.card.surface, Corner).border(1.dp, Theme.card.line, Corner)
         Look.Empty -> Modifier.border(1.dp, Theme.colors.line, Corner)
         Look.Covered -> Modifier.dashed(Theme.colors.lineStrong)
     }
-    val inside = @Composable { Column(modifier.clip(Corner).then(ground).padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = content) }
+    val inside = @Composable { Column(modifier.clip(Corner).then(ground).then(if (touches == null) Modifier else Modifier.indication(touches, ripple())).padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = content) }
     if (look == Look.Theirs) OnCard(inside) else inside()
 }
 
@@ -173,14 +185,41 @@ private fun Said(message: ChatMessage, mine: Boolean, cards: Map<String, ChatBoo
             val link = remember(words) { ChatLinks.shared(words) }
             val book = link?.let { cards[it.id] }
             val left = if (book == null) words else link.words
-            if (left.isNotEmpty() || book == null || message.reply != null || message.book != null) Spoken(message, left, mine, reader, moves, told)
-            if (book != null) BookLinkCard(book, reader.mark(book.id), told) { moves.doors.book(book.id) }
+            var open by remember { mutableStateOf(false) }
+            val choices = moves.choices(message)
+            val head = @Composable {
+                MessageHead(message, reader) { kind, on ->
+                    open = false
+                    moves.react(message, kind, on)
+                }
+            }
+            val spoken = left.isNotEmpty() || book == null || message.reply != null || message.book != null
+            if (spoken) Pressed({ open = true }, choices, mine, told) { touches ->
+                Spoken(message, left, mine, reader, moves, Modifier.seen(), touches)
+                ChoiceMenu(open, { open = false }, choices, head)
+            }
+            // A tap on the book opens it, so what has no words gets a button for its menu.
+            if (book != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                BookLinkCard(book, reader.mark(book.id), Modifier.weight(1f, fill = false).then(told), hold = { open = true }) { moves.doors.book(book.id) }
+                if (!spoken) MenuButton("More about this message", open, { open = it }, choices = choices, head = head)
+            }
         }
     }
 }
 
+/** A bubble whose menu opens with a tap, or a finger that stays. TalkBack also has the plain [choices] right on it. */
 @Composable
-private fun Spoken(message: ChatMessage, words: String, mine: Boolean, reader: ChatReader, moves: BubbleMoves, told: Modifier) = Bubble(if (mine) Look.Mine else Look.Theirs, told) {
+private fun Pressed(open: () -> Unit, choices: List<Choice>, mine: Boolean, told: Modifier, content: @Composable (MutableInteractionSource) -> Unit) {
+    val touches = remember { MutableInteractionSource() }
+    Box(
+        Modifier.reaching().then(told).combinedClickable(touches, null, onClickLabel = "Open its menu", onLongClick = open, onClick = open)
+            .semantics { customActions = choices.filter { it.more == null }.map { CustomAccessibilityAction(it.label) { it.pick(); true } } }.defaultMinSize(48.dp, 48.dp),
+        contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart,
+    ) { content(touches) }
+}
+
+@Composable
+private fun Spoken(message: ChatMessage, words: String, mine: Boolean, reader: ChatReader, moves: BubbleMoves, told: Modifier, touches: MutableInteractionSource? = null) = Bubble(if (mine) Look.Mine else Look.Theirs, told, touches) {
     val ink = if (mine) Theme.colors.accentInk else Theme.colors.ink
     message.reply?.let { Quote(it, mine, reader, moves.jump(it.id)) }
     message.book?.let { book ->

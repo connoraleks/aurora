@@ -2,7 +2,7 @@ package live.bookworms.app.messages
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,9 +28,9 @@ import live.bookworms.app.shelves.ShelfMark
 import live.bookworms.rules.ChatBook
 import live.bookworms.rules.SharedShelf
 
-/** A book somebody shared by its link: its cover, who wrote it, and where it stands in your own library. */
+/** A book somebody shared by its link: its cover, who wrote it, and where it stands in your own library. A finger that stays [holds][hold] it. */
 @Composable
-internal fun BookLinkCard(book: ChatBook, mine: SharedShelf.Mine?, modifier: Modifier = Modifier, open: () -> Unit) = OnCard {
+internal fun BookLinkCard(book: ChatBook, mine: SharedShelf.Mine?, modifier: Modifier = Modifier, hold: (() -> Unit)? = null, open: () -> Unit) = OnCard {
     val shape = RoundedCornerShape(18.dp)
     val cover = @Composable { Box(Modifier.clearAndSetSemantics {}) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(48.dp)) } }
     val words = @Composable { room: Modifier ->
@@ -40,7 +40,7 @@ internal fun BookLinkCard(book: ChatBook, mine: SharedShelf.Mine?, modifier: Mod
             if (mine != null) ShelfMark(mine)
         }
     }
-    Box(modifier.widthIn(max = 288.dp).clip(shape).background(Theme.card.surface).border(1.dp, Theme.card.line, shape).clickable(onClickLabel = "Open the book", role = Role.Button, onClick = open).padding(horizontal = 14.dp, vertical = 12.dp)) {
+    Box(modifier.widthIn(max = 288.dp).clip(shape).background(Theme.card.surface).border(1.dp, Theme.card.line, shape).combinedClickable(onClickLabel = "Open the book", role = Role.Button, onLongClick = hold, onClick = open).padding(horizontal = 14.dp, vertical = 12.dp)) {
         if (Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             cover()
             words(Modifier)

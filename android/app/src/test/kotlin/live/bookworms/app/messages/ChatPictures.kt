@@ -1,7 +1,10 @@
 package live.bookworms.app.messages
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
 import java.time.LocalDateTime
 import java.time.ZoneId
 import live.bookworms.app.data.FakeBackend
@@ -39,4 +42,8 @@ class ChatPictures {
     }
 
     @Test fun `a club's chat`() = picture("chat-club", until = hasText("I will, like last time"), content = app { chat("chat-tide") })
+
+    @Test fun `what you can do with a message`() = picture(
+        "chat-menu", until = hasText("I will, like last time"), then = { onNode(hasText("I will, like last time") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) }, content = app { chat("chat-tide") },
+    )
 }
