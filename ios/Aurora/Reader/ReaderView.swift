@@ -96,7 +96,7 @@ struct ReaderView: View, ReaderScreen {
         .onReaderPage(isDark: isDarkPage)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
-        .task { await model.keepPresence() }
+        .task { await model.presence.keep() }
         .onAppear(perform: appeared)
         .onChange(of: appTheme) { followApp() }
         .onChange(of: scenePhase) { _, phase in

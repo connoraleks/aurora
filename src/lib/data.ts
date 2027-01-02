@@ -1179,7 +1179,7 @@ export interface FriendActivity {
  */
 export async function getFriendActivity(friendIds: string[], limit = 20): Promise<(FriendActivity & { gain: number | null })[]> {
   if (friendIds.length === 0) return [];
-  const supabase = await createClient();
+  const [supabase, timeZone] = await Promise.all([createClient(), getViewerTimeZone()]);
   const { data } = await supabase
     .from("progress_events")
     .select(
@@ -1190,7 +1190,7 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
     // The reader logs often; read enough raw logs to fill `limit` rows after collapsing.
     .limit(limit * 15);
   const raw = ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent), cheers: a.cheers ?? [] }));
-  return collapseFriendActivity(raw, limit).map(({ latest, gain }) => ({ ...latest, gain }));
+  return collapseFriendActivity(raw, timeZone, limit).map(({ latest, gain }) => ({ ...latest, gain }));
 }
 
 /**

@@ -25,7 +25,9 @@ async function tapInOrder(page: Page, ...titles: string[]) {
 async function dragUp(page: Page, title: string) {
   const handle = page.getByRole("button", { name: new RegExp(`^Move ${title}\\.`) });
   // The page gets shorter after the last tap, and what's on it slides down under the mouse. Hovering
-  // waits until the handle stands still.
+  // alone isn't enough: a busy browser starts the slide a few frames late, and it all stands still
+  // until then. So first whatever travels (src/components/ui/flights.tsx) has to land.
+  await page.waitForFunction(() => !document.getAnimations().some((a) => a.id === "flight"));
   await handle.hover();
   const { x, y, width, height } = (await handle.boundingBox())!;
   await page.mouse.down();

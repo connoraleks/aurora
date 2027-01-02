@@ -20,7 +20,7 @@ describe("friend feed", () => {
       ev("sam", "piranesi", 40, "2026-12-13T00:30:00Z"),
       ev("connor", "dcc", 60, "2026-12-12T20:00:00Z"),
     ];
-    const rows = collapseFriendActivity(events);
+    const rows = collapseFriendActivity(events, "UTC");
     expect(rows.map((r) => [r.latest.user.id, r.latest.percent, r.gain])).toEqual([
       ["connor", 66, 6],
       ["sam", 40, null],
@@ -36,7 +36,7 @@ describe("friend feed", () => {
       ev("kit", "dune", 100, "2026-12-12T04:00:00Z"),
       ev("kit", "dune", 90, "2026-12-11T04:00:00Z"),
     ];
-    const rows = collapseFriendActivity(events);
+    const rows = collapseFriendActivity(events, "UTC");
     expect(rows.map((r) => [r.latest.user.id, r.latest.created_at.slice(0, 10)])).toEqual([
       ["connor", "2026-12-12"],
       ["kit", "2026-12-12"],
@@ -44,9 +44,23 @@ describe("friend feed", () => {
     ]);
   });
 
+  it("ends a day at the viewer's midnight, not at 7 PM on the East Coast", () => {
+    const events = [
+      ev("sam", "dune", 40, "2026-12-31T05:10:00Z"), // 12:10 AM in New York
+      ev("sam", "dune", 30, "2026-12-31T00:20:00Z"), // 7:20 PM
+      ev("sam", "dune", 25, "2026-12-30T23:40:00Z"), // 6:40 PM
+      ev("sam", "dune", 10, "2026-12-30T04:59:00Z"), // 11:59 PM the evening before
+    ];
+    expect(collapseFriendActivity(events, "America/New_York").map((r) => [r.latest.percent, r.gain])).toEqual([
+      [40, 10],
+      [30, 20],
+      [10, null],
+    ]);
+  });
+
   it("stops at the limit and labels gains", () => {
     const events = Array.from({ length: 30 }, (_, i) => ev(`u${i}`, "b", 10, "2026-12-13T04:00:00Z"));
-    expect(collapseFriendActivity(events, 5)).toHaveLength(5);
+    expect(collapseFriendActivity(events, "UTC", 5)).toHaveLength(5);
     expect(gainLabel(9.6, 50)).toBe("+9%");
     expect(gainLabel(0.4, 50)).toBeNull();
     expect(gainLabel(null, 50)).toBeNull();
@@ -70,7 +84,7 @@ describe("collapseQuoteSaves", () => {
       save("sam", "emma", "2026-12-13T19:00:00Z"),
       save("sam", "dune", "2026-12-12T23:00:00Z"),
     ];
-    const rows = collapseQuoteSaves(saves);
+    const rows = collapseQuoteSaves(saves, "UTC");
     expect(rows.map((r) => [r.latest.user?.id, r.latest.book?.id, r.latest.created_at.slice(0, 10), r.count])).toEqual([
       ["sam", "dune", "2026-12-13", 2],
       ["kit", "dune", "2026-12-13", 1],
@@ -82,9 +96,9 @@ describe("collapseQuoteSaves", () => {
   });
 
   it("skips saves whose friend or book can't be seen, and stops at the limit", () => {
-    expect(collapseQuoteSaves([save(null, "dune", "2026-12-13T21:00:00Z"), save("sam", null, "2026-12-13T21:00:00Z")])).toEqual([]);
+    expect(collapseQuoteSaves([save(null, "dune", "2026-12-13T21:00:00Z"), save("sam", null, "2026-12-13T21:00:00Z")], "UTC")).toEqual([]);
     const many = Array.from({ length: 30 }, (_, i) => save(`u${i % 10}`, "b", "2026-12-13T04:00:00Z"));
-    const rows = collapseQuoteSaves(many, 5);
+    const rows = collapseQuoteSaves(many, "UTC", 5);
     expect(rows).toHaveLength(5);
     // Later saves still count toward the rows that made it.
     expect(rows[0].count).toBe(3);

@@ -357,7 +357,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val news = viewModel(account) { NewsModel(backend, phone, instant) }
     val friends = viewModel(account) { FriendStore(backend, copies, account.userId, actions.notes, counts, instant) }
     val waiting = viewModel(account) { NotificationStore(backend, friends, copies, account.userId, actions.notes, instant) }
-    val activity = viewModel(account) { ActivityStore(backend, friends, copies, account.userId, actions.notes, instant) }
+    val activity = viewModel(account) { ActivityStore(backend, friends, copies, account.userId, actions.notes, now = instant) }
     val chats = viewModel(account) { ChatsStore(backend, friends, copies, account.userId, actions.notes) { waiting.load(force = true) } }
     val photos = viewModel(account) { AuthorPhotos(backend) }
     val covers = settings.now.collectAsStateWithLifecycle().value?.profile?.filterProfanity ?: true
