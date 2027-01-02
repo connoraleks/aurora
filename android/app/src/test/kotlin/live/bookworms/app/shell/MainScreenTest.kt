@@ -232,6 +232,8 @@ class MainScreenTest {
         show()
         page.runOnIdle { places.open(ClubKey("tide")) }
         appears("Members")
+        tab("Members").performSemanticsAction(SemanticsActions.OnClick)
+        appears("4 members")
         button("Invite").performSemanticsAction(SemanticsActions.OnClick)
         appears("Priya Nair")
         page.onNodeWithContentDescription("Close").performClick()
@@ -249,6 +251,8 @@ class MainScreenTest {
         service.withClubs()
         show()
         page.runOnIdle { places.open(ClubKey("tide")) }
+        appears("Shelf")
+        tab("Shelf").performSemanticsAction(SemanticsActions.OnClick)
         appears("Club card")
         page.onNodeWithContentDescription("Decorate the club room").performSemanticsAction(SemanticsActions.OnClick)
         appears("2 of 2 set out")
@@ -272,6 +276,8 @@ class MainScreenTest {
         service.withClubs()
         show()
         page.runOnIdle { places.open(ClubKey("tide")) }
+        appears("Shelf")
+        tab("Shelf").performSemanticsAction(SemanticsActions.OnClick)
         appears("Club card")
         button("Club card").performSemanticsAction(SemanticsActions.OnClick)
         appears("The picture has the club's name, what it has read, and books you have in common. It names nobody.")
@@ -374,8 +380,10 @@ class MainScreenTest {
         service.withLibrary()
         show()
         page.runOnIdle { places.open(ClubKey("tide")) }
+        appears("Shelf")
+        tab("Shelf").performSemanticsAction(SemanticsActions.OnClick)
         appears("3 free books")
-        button("Library").performSemanticsAction(SemanticsActions.OnClick)
+        button("Club library").performSemanticsAction(SemanticsActions.OnClick)
         appears("The club never sees which books you have.")
         assertEquals(LibraryKey("tide"), places.stack(Tab.Home).last())
         page.onNodeWithContentDescription("The Secret Garden, Frances Hodgson Burnett, Read").performSemanticsAction(SemanticsActions.OnClick)
