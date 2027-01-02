@@ -127,6 +127,57 @@ final class ListeningOnTests: XCTestCase {
         XCTAssertEqual(next.readAlong.phase, .off)
     }
 
+    /// What friends are told: the book, or nil when reading ends.
+    private func watchPresence(_ time: @escaping () -> Date = Date.init) -> () -> [UUID?] {
+        var told: [UUID?] = []
+        model.presence = ReadingPresence(book: { ShowcaseFixtures.lantern }, now: time) { told.append($0) }
+        return { told }
+    }
+
+    /// The glow's clock asks ten times a second, so it can take a moment.
+    private func wait(until isDone: () -> Bool) async throws {
+        for _ in 0 ..< 60 where !isDone() { try await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    /// Connor, 2027-01-02: every way of reading shows friends the same "reading now". Listening's
+    /// went out with the page, though the narrator was still moving the place.
+    func testFriendsSeeReadingNowWhileTheNarratorIsHeardWithTheBookClosed() async throws {
+        var time = Date()
+        let told = watchPresence { time }
+        try await startListening()
+        XCTAssertEqual(told(), [], "the open page says so itself")
+        listeningOn.pageClosed(model)
+        try await narrate(from: 5, characters: 600)
+        try await wait(until: { !told().isEmpty })
+        XCTAssertEqual(told(), [ShowcaseFixtures.lantern])
+        try await narrate(from: 6, characters: 600)
+        XCTAssertEqual(told().count, 1, "every couple of minutes is enough")
+        time += ReadingNow.heartbeatSeconds
+        try await narrate(from: 7, characters: 600)
+        try await wait(until: { told().count > 1 })
+        XCTAssertEqual(told(), [ShowcaseFixtures.lantern, ShowcaseFixtures.lantern])
+        ear.onEvent?(.ended("Screen sharing ended."))
+        XCTAssertEqual(told(), [ShowcaseFixtures.lantern, ShowcaseFixtures.lantern, nil])
+    }
+
+    func testFriendsSeeReadingNowWhileTheNarratorIsHeardInAnotherApp() async throws {
+        let told = watchPresence()
+        // Off to start the audiobook: nothing is heard yet.
+        model.readAlong.appIsAway(true)
+        model.flush()
+        XCTAssertEqual(told(), [nil])
+        try await startListening()
+        try await wait(until: { told().count > 1 })
+        XCTAssertEqual(told(), [nil, ShowcaseFixtures.lantern])
+        // Back in the book and out again, with the narrator reading all along.
+        model.readAlong.appIsAway(false)
+        model.readAlong.appIsAway(true)
+        model.flush()
+        XCTAssertEqual(told(), [nil, ShowcaseFixtures.lantern], "it stays on")
+        model.readAlong.stop()
+        XCTAssertEqual(told(), [nil, ShowcaseFixtures.lantern, nil])
+    }
+
     func testClosingABookWithoutListeningKeepsNothing() {
         listeningOn.pageClosed(model)
         XCTAssertNil(listeningOn.model(for: model.bookId))

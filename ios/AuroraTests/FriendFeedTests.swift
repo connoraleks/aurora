@@ -2,6 +2,7 @@ import XCTest
 @testable import Aurora
 
 final class FriendFeedTests: XCTestCase {
+    private let utc = TimeZone(identifier: "UTC")!
     private let connor = UUID(), sam = UUID(), kit = UUID()
     private let dcc = UUID(), piranesi = UUID(), dune = UUID()
 
@@ -18,9 +19,26 @@ final class FriendFeedTests: XCTestCase {
             ev(sam, piranesi, 40, "2026-12-13T00:30:00Z"),
             ev(connor, dcc, 60, "2026-12-12T20:00:00Z"),
         ]
-        let rows = FriendFeed.collapse(events)
+        let rows = FriendFeed.collapse(events, zone: utc)
         XCTAssertEqual(rows.map(\.index), [0, 4, 5])
         XCTAssertEqual(rows.map(\.gain), [6, nil, nil])
+    }
+
+    /// It used to roll over at midnight UTC: 7 PM on the East Coast, in the middle of an evening.
+    func testADayEndsAtTheViewersMidnight() throws {
+        let newYork = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let events = [
+            ev(sam, dune, 40, "2026-12-31T05:10:00+00:00"), // 12:10 AM in New York
+            ev(sam, dune, 30, "2026-12-31T00:20:00.123456+00:00"), // 7:20 PM
+            ev(sam, dune, 25, "2026-12-30T23:40:00+00:00"), // 6:40 PM
+            ev(sam, dune, 10, "2026-12-30T04:59:00+00:00"), // 11:59 PM the evening before
+        ]
+        let rows = FriendFeed.collapse(events, zone: newYork)
+        XCTAssertEqual(rows.map(\.index), [0, 1, 3])
+        XCTAssertEqual(rows.map(\.gain), [10, 20, nil])
+        let saves = [save(sam, dune, "2026-12-31T00:20:00Z"), save(sam, dune, "2026-12-30T23:40:00Z")]
+        XCTAssertEqual(FriendFeed.collapseQuotes(saves, zone: newYork).map(\.count), [2])
+        XCTAssertEqual(FriendFeed.collapseQuotes(saves, zone: utc).map(\.count), [1, 1])
     }
 
     func testDropsBackwardDaysButKeepsTheFinish() {
@@ -31,7 +49,7 @@ final class FriendFeedTests: XCTestCase {
             ev(kit, dune, 100, "2026-12-12T04:00:00Z"),
             ev(kit, dune, 90, "2026-12-11T04:00:00Z"),
         ]
-        XCTAssertEqual(FriendFeed.collapse(events).map(\.index), [1, 3, 4])
+        XCTAssertEqual(FriendFeed.collapse(events, zone: utc).map(\.index), [1, 3, 4])
     }
 
     func testAFinishWithACardStepsAside() {
@@ -71,7 +89,7 @@ final class FriendFeedTests: XCTestCase {
             save(sam, piranesi, "2026-12-13T19:00:00Z"),
             save(sam, dune, "2026-12-12T23:00:00Z"),
         ]
-        let rows = FriendFeed.collapseQuotes(saves)
+        let rows = FriendFeed.collapseQuotes(saves, zone: utc)
         XCTAssertEqual(rows.map(\.index), [0, 1, 3, 4])
         XCTAssertEqual(rows.map(\.count), [2, 1, 1, 1])
     }

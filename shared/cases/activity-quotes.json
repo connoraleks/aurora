@@ -1,5 +1,7 @@
 {"from": "src/domain/friend-feed.ts", "cases": [
-  {"in":{"saves":[]},"out":[]},
-  {"in":{"saves":[["ana","salt","2026-12-30T22:00:00Z"],["leo","salt","2026-12-30T21:00:00Z"],["ana","salt","2026-12-30T20:00:00Z"],[null,"salt","2026-12-30T19:00:00Z"],["ana","emma","2026-12-30T18:00:00Z"],["ana","salt","2026-12-29T20:00:00Z"]]},"out":[{"index":0,"count":2,"says":"saved 2 quotes from"},{"index":1,"count":1,"says":"saved a quote from"},{"index":4,"count":1,"says":"saved a quote from"},{"index":5,"count":1,"says":"saved a quote from"}]},
-  {"in":{"saves":[["ana","salt","2026-12-30T22:00:00Z"],["ana","emma","2026-12-30T21:00:00Z"],["ana","dune","2026-12-30T20:00:00Z"],["ana","salt","2026-12-30T19:00:00Z"]],"limit":2},"out":[{"index":0,"count":2,"says":"saved 2 quotes from"},{"index":1,"count":1,"says":"saved a quote from"}]}
+  {"in":{"zone":"UTC","saves":[]},"out":[]},
+  {"in":{"zone":"UTC","saves":[["ana","salt","2026-12-30T22:00:00Z"],["leo","salt","2026-12-30T21:00:00Z"],["ana","salt","2026-12-30T20:00:00Z"],[null,"salt","2026-12-30T19:00:00Z"],["ana","emma","2026-12-30T18:00:00Z"],["ana","salt","2026-12-29T20:00:00Z"]]},"out":[{"index":0,"count":2,"says":"saved 2 quotes from"},{"index":1,"count":1,"says":"saved a quote from"},{"index":4,"count":1,"says":"saved a quote from"},{"index":5,"count":1,"says":"saved a quote from"}]},
+  {"in":{"zone":"America/New_York","saves":[["ana","salt","2026-12-31T00:20:00Z"],["ana","salt","2026-12-30T23:40:00Z"]]},"out":[{"index":0,"count":2,"says":"saved 2 quotes from"}]},
+  {"in":{"zone":"UTC","saves":[["ana","salt","2026-12-31T00:20:00Z"],["ana","salt","2026-12-30T23:40:00Z"]]},"out":[{"index":0,"count":1,"says":"saved a quote from"},{"index":1,"count":1,"says":"saved a quote from"}]},
+  {"in":{"zone":"UTC","saves":[["ana","salt","2026-12-30T22:00:00Z"],["ana","emma","2026-12-30T21:00:00Z"],["ana","dune","2026-12-30T20:00:00Z"],["ana","salt","2026-12-30T19:00:00Z"]],"limit":2},"out":[{"index":0,"count":2,"says":"saved 2 quotes from"},{"index":1,"count":1,"says":"saved a quote from"}]}
 ]}

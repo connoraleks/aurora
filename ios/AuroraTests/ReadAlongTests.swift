@@ -295,6 +295,7 @@ final class ReadAlongTests: XCTestCase {
         pass(40, along)
         XCTAssertEqual(along.phase, .running)
         XCTAssertFalse(along.isWithAudiobook, "nothing was heard for a while")
+        XCTAssertFalse(along.hearsBook)
         say(212 ..< 220)
         XCTAssertTrue(along.isWithAudiobook)
         // Turned a moment early, and then read on alone.
@@ -302,6 +303,7 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertTrue(along.isWithAudiobook)
         pages.readerGoes(to: 30)
         XCTAssertFalse(along.isWithAudiobook, "reading elsewhere by eye")
+        XCTAssertTrue(along.hearsBook, "the narrator is still heard")
         along.backToNarration()
         XCTAssertTrue(along.isWithAudiobook)
     }

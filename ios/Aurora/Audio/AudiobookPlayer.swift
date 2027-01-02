@@ -58,6 +58,8 @@ final class AudiobookPlayer {
     @ObservationIgnored private var library: LibraryStore?
     @ObservationIgnored private var sessions: SessionLog?
     @ObservationIgnored private var api: AuroraAPI?
+    /// "Reading now" for friends.
+    @ObservationIgnored private var presence: ReadingPresence?
     @ObservationIgnored private var syncer: ProgressSyncer?
 
     @ObservationIgnored private var timeline = AudioTimeline(tracks: [])
@@ -85,7 +87,6 @@ final class AudiobookPlayer {
 
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var lastSaved = Date.distantPast
-    @ObservationIgnored private var lastPresence = Date.distantPast
     @ObservationIgnored private var pausedAt: Date?
     /// Pick up a little earlier on the next play (cleared by any move the listener makes).
     @ObservationIgnored private var rewindOnPlay = false
@@ -118,6 +119,7 @@ final class AudiobookPlayer {
         self.library = library
         self.sessions = sessions
         self.api = api
+        presence = ReadingPresence(api: api) { [weak self] in self?.book?.auroraBookId }
     }
 
     // MARK: - What's playing
@@ -370,7 +372,7 @@ final class AudiobookPlayer {
         isPlaying = true
         lastTick = Date()
         touchSession(at: Date())
-        pingPresence()
+        presence?.ping()
         updateNowPlaying()
     }
 
@@ -384,7 +386,7 @@ final class AudiobookPlayer {
         readPosition()
         savePlace(force: true)
         if let current = reading { sessions?.upsert(current) }
-        endPresence()
+        presence?.end()
         updateNowPlaying()
         letGoLater()
     }
@@ -570,7 +572,7 @@ final class AudiobookPlayer {
         if heard > 0, heard < 5 { listened(heard) }
         touchSession(at: date)
         runSleepTimer(wall: wall)
-        if date.timeIntervalSince(lastPresence) >= ReadingNow.heartbeatSeconds { pingPresence() }
+        presence?.pingIfDue()
         if chapterIndex != shownChapter { updateNowPlaying() }
     }
 
@@ -618,7 +620,7 @@ final class AudiobookPlayer {
         sleepChapterEnd = nil
         savePlace(force: true)
         endSession()
-        endPresence()
+        presence?.end()
         updateNowPlaying()
         letGoLater()
         // The log is on its way; the stamp lands once nothing covers it.
@@ -784,7 +786,7 @@ final class AudiobookPlayer {
             player.pause()
             isPlaying = false
             if let current = reading { sessions?.upsert(current) }
-            endPresence()
+            presence?.end()
         }
         updateNowPlaying()
     }
@@ -913,21 +915,6 @@ final class AudiobookPlayer {
         let spot = timeline.locate(position)
         setItem(track: spot.track)
         seekPlayer(to: spot.offset)
-    }
-
-    // MARK: - Reading now
-
-    private var presenceBookId: UUID? { book?.auroraBookId }
-
-    private func pingPresence() {
-        lastPresence = Date()
-        guard let api, let id = presenceBookId else { return }
-        Task { try? await api.setReadingNow(bookId: id) }
-    }
-
-    private func endPresence() {
-        guard let api, presenceBookId != nil else { return }
-        Task { try? await api.setReadingNow(bookId: nil) }
     }
 
     // MARK: - Sittings

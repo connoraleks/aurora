@@ -4,6 +4,7 @@ import { collapseQuoteSaves } from "@/domain/friend-feed";
 import type { BookQuote, BookQuotes, ReaderQuote, ReaderQuotes } from "@/domain/quotes";
 import { FRIEND_QUOTE_COLUMNS } from "@/lib/reads";
 import { createClient } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
 
 type Numeric = number | string | null;
 const num = (v: Numeric) => (v == null ? null : Number(v));
@@ -62,7 +63,7 @@ export interface QuoteFeedItem {
  */
 export async function getQuoteFeed(friendIds: string[], limit = 20): Promise<QuoteFeedItem[]> {
   if (friendIds.length === 0) return [];
-  const supabase = await createClient();
+  const [supabase, timeZone] = await Promise.all([createClient(), getViewerTimeZone()]);
   const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const { data } = await supabase
     .from("quotes")
@@ -73,7 +74,7 @@ export async function getQuoteFeed(friendIds: string[], limit = 20): Promise<Quo
     .order("created_at", { ascending: false })
     .limit(200);
   type Row = Pick<QuoteFeedItem, "id" | "created_at"> & { user: QuoteFeedItem["user"] | null; book: QuoteFeedItem["book"] | null };
-  return collapseQuoteSaves((data ?? []) as unknown as Row[], limit).flatMap(({ latest, count }) =>
+  return collapseQuoteSaves((data ?? []) as unknown as Row[], timeZone, limit).flatMap(({ latest, count }) =>
     latest.user && latest.book ? [{ id: latest.id, created_at: latest.created_at, count, user: latest.user, book: latest.book }] : [],
   );
 }

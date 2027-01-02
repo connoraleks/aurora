@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -119,6 +120,7 @@ class ActivityStore(
     private val copies: SavedCopies,
     val userId: String,
     private val notes: Notes,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val now: () -> Instant = Instant::now,
 ) : ViewModel() {
     /** A day's last log of a friend in a book. */
@@ -256,8 +258,8 @@ class ActivityStore(
         }
     }
 
-    private fun days(logs: List<FriendLog>) = Activity.collapse(logs.map { it.line() }).map { Day(logs[it.index], it.gain) }
-    private fun saves(quotes: List<QuoteSave>) = Activity.quotes(quotes.map { Activity.Save(it.at, it.user.id, it.book.id) }).map { Saves(quotes[it.index], it.count) }
+    private fun days(logs: List<FriendLog>) = Activity.collapse(logs.map { it.line() }, zone().id).map { Day(logs[it.index], it.gain) }
+    private fun saves(quotes: List<QuoteSave>) = Activity.quotes(quotes.map { Activity.Save(it.at, it.user.id, it.book.id) }, zone().id).map { Saves(quotes[it.index], it.count) }
     private fun FriendLog.line() = Activity.Log(percent, at, userId, book.id)
 
     /** For Home: who reads now, and the cheers that aren't put away. */

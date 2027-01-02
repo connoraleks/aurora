@@ -14,12 +14,12 @@ class ActivityTest {
     private data class Kept(val index: Int, val gain: Double?)
 
     @Serializable
-    private data class Logs(val logs: List<List<JsonPrimitive>>, val limit: Int = 20)
+    private data class Logs(val logs: List<List<JsonPrimitive>>, val zone: String, val limit: Int = 20)
 
     private fun List<List<JsonPrimitive>>.logs() = map { (user, book, percent, at) -> Activity.Log(percent.double, at.content, user.contentOrNull, book.contentOrNull) }
 
     @Test fun `one line for a friend, a book and a day`() =
-        replay<Logs, List<Kept>>("activity-days") { asked -> Activity.collapse(asked.logs.logs(), asked.limit).map { Kept(it.index, it.gain) } }
+        replay<Logs, List<Kept>>("activity-days") { asked -> Activity.collapse(asked.logs.logs(), asked.zone, asked.limit).map { Kept(it.index, it.gain) } }
 
     @Serializable
     private data class Gained(val gain: Double?, val percent: Double)
@@ -27,13 +27,13 @@ class ActivityTest {
     @Test fun `how far they came that day`() = replay<Gained, String?>("activity-gain") { Activity.gain(it.gain, it.percent) }
 
     @Serializable
-    private data class Saved(val saves: List<List<JsonPrimitive>>, val limit: Int = 20)
+    private data class Saved(val saves: List<List<JsonPrimitive>>, val zone: String, val limit: Int = 20)
 
     @Serializable
     private data class Line(val index: Int, val count: Int, val says: String)
 
     @Test fun `quotes saved in a day are one line`() = replay<Saved, List<Line>>("activity-quotes") { asked ->
-        Activity.quotes(asked.saves.map { (user, book, at) -> Activity.Save(at.content, user.contentOrNull, book.contentOrNull) }, asked.limit).map { Line(it.index, it.count, Activity.quoteVerb(it.count)) }
+        Activity.quotes(asked.saves.map { (user, book, at) -> Activity.Save(at.content, user.contentOrNull, book.contentOrNull) }, asked.zone, asked.limit).map { Line(it.index, it.count, Activity.quoteVerb(it.count)) }
     }
 
     @Serializable

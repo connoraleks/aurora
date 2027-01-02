@@ -71,7 +71,7 @@ struct ComicReaderView: View, ReaderScreen {
         .onReaderPage(isDark: true)
         .persistentSystemOverlays(stage.showsChrome || stage.cover != nil ? .automatic : .hidden)
         .task { await model.load() }
-        .task { await model.keepPresence() }
+        .task { await model.presence.keep() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 model.resume()
