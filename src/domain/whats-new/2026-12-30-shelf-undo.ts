@@ -5,7 +5,7 @@ export default {
   items: [
     {
       title: "Taken off a shelf by mistake?",
-      how: "On your shelf's page, Undo puts the book back where it stood, with your note. In the iPhone app you can also drag a book to a new place by its handle.",
+      how: "On your shelf's page, Undo puts the book back where it stood, with your note. In the app you can also drag a book to a new place by its handle.",
       icon: "list",
       feature: "share-shelves",
       action: { label: "Open Library", to: "library" },
