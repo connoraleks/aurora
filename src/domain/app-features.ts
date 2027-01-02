@@ -267,7 +267,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "privacy", name: "Choose who sees your reading, who can ask to be friends and who can message you", android: true },
     { id: "strong-language", name: "Filter strong language", android: true },
     { id: "notifications-list", name: "See what's new for you, and mark it read or clear it", screens: ["Notifications"], android: true },
-    { id: "push", name: "Get notifications on the phone, and choose which" },
+    { id: "push", name: "Get notifications on the phone, and choose which", android: true },
     { id: "notification-email", name: "Choose which notifications come by email", android: true },
     { id: "finish-moment-choice", name: "Choose how the app celebrates a finished book", android: true },
     { id: "icon-size", name: "Make the icons bigger or smaller", android: true },

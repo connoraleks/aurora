@@ -1,6 +1,6 @@
 # Notifications
 
-What people hear about, and how it reaches them. Web and iPhone show the same things.
+What people hear about, and how it reaches them. The website and both apps show the same things.
 
 ## What triggers one
 
@@ -42,28 +42,29 @@ them in step.
 - **Web:** bell in the header with the unread count, `/notifications`, "New for you" at the
   top of Home, a dot on Social in the nav and a count on Clubs and Friends in its switch,
   Settings → Notifications.
-- **iPhone:** the same card on Home, a bell at the top of Home, the list, a badge count on
-  the Social tab (clubs plus friends), a count on Clubs and Friends in its switch and on the
+- **iPhone and Android:** the same card on Home, a bell at the top of Home, the list, a badge count on
+  the Social tab (clubs plus friends), a count on Clubs and Friends in its switch and, on the iPhone, on the
   app icon, push notifications, Settings → Notifications.
 - Opening a discussion, a club or the friends page marks what's about it read
   (`mark_notifications_read_for`).
 
-## Asking to send them (iPhone)
+## Asking to send them (iPhone and Android)
 
-iOS shows its own prompt once, so a card of ours asks first (`PushAskCard`), and only where alerts
+The phone shows its own prompt once, so a card of ours asks first (`PushAskCard`), and only where alerts
 are worth having: a club's page (where joining leads), an open book vote, a conversation with a
 friend (there it's a slim banner at the top, `PushAskBanner`, that never covers a message or the
 writing box), and Home for somebody with a club or a friend. Never on a first day with nobody to
 hear from. The website has no push, so it asks nothing.
 
-The rules are in `ios/Aurora/Notifications/PushAsk.swift` (Connor, 2026-12-28: not annoying):
+The rules are in `ios/Aurora/Notifications/PushAsk.swift` and, the same for Android, `PushAsk.kt` in `android/rules` (Connor, 2026-12-28: not annoying):
 
 - One memory for all of those places, and one of them shows it at a time: the first it was seen in,
   except that it leaves Home once somebody gets to one of the others.
 - Twice at most on a phone, ever. The second is two weeks after "Not now" or later, not on Home,
   and its button says "Don't ask again".
 - A card nobody answers goes away after three days of being seen, and counts as a "Not now".
-- Nobody is asked once iOS has their answer, yes or no. Settings keeps its own button.
+- Nobody is asked once the phone has their answer, yes or no. Settings keeps its own button. (Android before 13
+  has no prompt: there the card's own answer counts.)
 - "Not now" on the card from before these rules counts as the first of the two.
 
 A new place that wants to ask is a new `PushAsk.Place`, never a prompt of its own.
@@ -110,6 +111,10 @@ the endpoints accept it too.
 | `APNS_KEY_ID`, `APNS_PRIVATE_KEY` | An Apple Push Notifications key: developer.apple.com → Keys → + → Apple Push Notifications service (APNs), Sandbox & Production. Paste the .p8 file's contents. |
 | `FIREBASE_SERVICE_ACCOUNT` | For Android: Firebase console → Project settings → Service accounts → Generate new private key. Paste all of the JSON file. Without it Android phones get no pushes, and nothing else changes. |
 | `RESEND_API_KEY` | resend.com → API Keys (sending access, bookworms.live domain). |
+
+The Android app takes four values from the same Firebase project when it's built (`android/README.md`), and has no push
+without them. What it does with an alert, and whom it registers the phone for, is in
+`android/app/src/main/kotlin/live/bookworms/app/push`.
 
 The iPhone app needs the Push Notifications capability (`aps-environment` in
 `Aurora.entitlements`); automatic signing adds it to the App ID on the next build.

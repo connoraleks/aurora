@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:networkSecurityConfig="@xml/network_security_config" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:name=".DebugBookWorms"
+        android:networkSecurityConfig="@xml/network_security_config"
+        tools:replace="android:name">
+        <!-- Only a computer with the phone on its cable holds this permission, never another app. -->
+        <receiver
+            android:name=".push.PretendGoogleReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
 </manifest>
