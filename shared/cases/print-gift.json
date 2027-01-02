@@ -1,0 +1,5 @@
+{"from": "src/domain/give-a-book.ts", "cases": [
+  {"in":{"isbn13":"9781635577808","code":null},"out":{"choices":[{"id":"bookshop","kind":"Print book","store":"Bookshop.org","monogram":"B","detail":"Your message is printed on the packing slip","url":"https://bookshop.org/book/9781635577808","referral":false}],"footnote":"Priya isn't told you looked. You buy from the store."}},
+  {"in":{"isbn13":"9781635577808","code":"1234"},"out":{"choices":[{"id":"bookshop","kind":"Print book","store":"Bookshop.org","monogram":"B","detail":"Your message is printed on the packing slip","url":"https://bookshop.org/a/1234/9781635577808","referral":true}],"footnote":"Priya isn't told you looked. You buy from the store. Book Worms may earn a small commission if you buy or sign up through these links. The price is the same for you."}},
+  {"in":{"isbn13":null,"code":null},"out":{"choices":[],"footnote":"Priya isn't told you looked. You buy from the store."}}
+]}

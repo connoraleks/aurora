@@ -27,7 +27,6 @@ import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.SectionView
 import live.bookworms.app.library.ShelfDoors
 import live.bookworms.app.library.Standing
-import live.bookworms.app.library.Theirs
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.library.line
 import live.bookworms.app.library.seriesShelf
@@ -61,7 +60,10 @@ internal fun TheirStackPage(key: TheirStackKey, model: PersonModel, own: (bookId
     LaunchedEffect(reading) { if (key.layout == Layout.Spines) model.findColors() }
     val bindery = view?.bindery
     val on = remember(key, reading, bindery) { reading?.let(key::shelf)?.let { bindery?.bind(it) ?: it } }
-    CompositionLocalProvider(LocalShelfLook provides (reading?.bookcase?.look ?: ShelfLook()), LocalTheirs provides remember(own) { Theirs(own) }) {
+    Shown(model.store)
+    val lists by model.store.lists.collectAsStateWithLifecycle()
+    val friend = who?.person?.takeIf { lists?.standing(it.id) is Standing.Friend }
+    CompositionLocalProvider(LocalShelfLook provides (reading?.bookcase?.look ?: ShelfLook()), LocalTheirs provides giveable(model, friend, own)) {
         val room = shelfRoom(palettes)
         GridPage(back, key.title(reading, on), again = { model.load() }) { width ->
             when {

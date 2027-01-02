@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -52,9 +53,9 @@ import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.openLink
+import live.bookworms.app.discover.SmallPrint
 import live.bookworms.app.friends.BorrowOffers
 import live.bookworms.app.friends.Offers
-import live.bookworms.app.discover.SmallPrint
 import live.bookworms.app.library.Note
 import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.GetACopy
@@ -182,28 +183,33 @@ private fun CopyNote(note: GetACopy.Note) = Row(
 internal fun CopyTile(mark: @Composable () -> Unit) =
     Box(Modifier.size(36.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)).background(Theme.colors.surfaceSunken, RoundedCornerShape(10.dp)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { mark() }
 
-/** One place to have it, which opens its app or the browser. */
+/** One place to have it. */
 @Composable
-private fun CopyRow(link: GetACopy.Link, say: (String) -> Unit) {
+private fun CopyRow(link: GetACopy.Link, say: (String) -> Unit) =
+    StoreRow(link.id, link.monogram, AnnotatedString(link.name), link.detail, "${link.name}. ${link.detail}. ${link.tagLabel}.", link.url, say) { CopyTag(link) }
+
+/** A store or a library, which opens its app or the browser. [says] is all of it to TalkBack, and a [tag] ends it, or stands under it in large text. */
+@Composable
+internal fun StoreRow(id: String, monogram: String, name: AnnotatedString, detail: String, says: String, url: String, say: (String) -> Unit, tag: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     val large = Theme.largeText
     val counts = LocalCounts.current
     val open = {
-        counts.count(Signal.storeOpened(link.id))
-        if (!context.openLink(link.url)) say(NO_BROWSER)
+        counts.count(Signal.storeOpened(id))
+        if (!context.openLink(url)) say(NO_BROWSER)
     }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Open its app or your browser", onClick = open)
-            .semantics(mergeDescendants = true) { contentDescription = "${link.name}. ${link.detail}. ${link.tagLabel}." }.heightIn(min = 48.dp).padding(vertical = 8.dp),
+            .semantics(mergeDescendants = true) { contentDescription = says }.heightIn(min = 48.dp).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        CopyTile { Text(link.monogram, maxLines = 1, style = Theme.footnote.copy(fontWeight = FontWeight.Bold)) }
+        CopyTile { Text(monogram, maxLines = 1, style = Theme.footnote.copy(fontWeight = FontWeight.Bold)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(link.name, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
-            if (link.detail.isNotEmpty()) SmallPrint(link.detail)
-            if (large) CopyTag(link)
+            Text(name, color = Theme.colors.ink, style = Theme.callout.copy(fontWeight = FontWeight.SemiBold))
+            if (detail.isNotEmpty()) SmallPrint(detail)
+            if (large) tag?.invoke()
         }
-        if (!large) CopyTag(link)
+        if (!large) tag?.invoke()
         TextIcon(R.drawable.out, 16.dp, Theme.colors.inkFaint)
     }
 }

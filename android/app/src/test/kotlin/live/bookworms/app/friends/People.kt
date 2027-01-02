@@ -14,6 +14,7 @@ import live.bookworms.app.data.SuggestedFriend
 import live.bookworms.app.data.TheirGoal
 import live.bookworms.app.data.TheirReading
 import live.bookworms.app.library.row
+import live.bookworms.rules.BookGift
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.CheeredCopy
 import live.bookworms.rules.CheeredLog
@@ -95,3 +96,7 @@ fun stamps(): List<Trophy> {
         one("critic", "social", listOf(1, 10, 50), 3.0, 1, "2026-05-01T10:00:00Z"), one("duelist", "competition", listOf(1, 10), 0.0, 0, null), one("night_owl", "hidden", listOf(1), 1.0, 1, "2026-01-05T10:00:00Z"),
     )
 }
+
+/** How a friend's book can be sent to Ana, as the website says it. */
+fun giftOf(url: String = "https://bookshop.org/book/9781635577808") =
+    BookGift(listOf(BookGift.Choice("bookshop", "Print book", "Bookshop.org", "B", "Your message is printed on the packing slip", url)), "Ana isn't told you looked. You buy from the store.")

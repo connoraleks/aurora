@@ -17,8 +17,8 @@ import live.bookworms.rules.FoundBook
 @Composable
 internal fun addingChoices(book: FoundBook, moves: CatalogMoves): List<Choice> = addingChoices(book, moves, LocalBookMenu.current)
 
-/** The same with this [menu] to do it. Where a tap [sees] the book already, that isn't offered again. */
-internal fun addingChoices(book: FoundBook, moves: CatalogMoves, menu: BookMenu?, sees: Boolean = true): List<Choice> {
+/** The same with this [menu] to do it, and an [extra] one. Where a tap [sees] the book already, that isn't offered again. */
+internal fun addingChoices(book: FoundBook, moves: CatalogMoves, menu: BookMenu?, sees: Boolean = true, extra: Choice? = null): List<Choice> {
     val shelves = menu?.shelves?.takeIf { !it.all.isNullOrEmpty() }
     return listOfNotNull(
         Choice(Bookcase.title("want_to_read"), R.drawable.bookmark) { moves.add(book, "want_to_read") },
@@ -29,6 +29,7 @@ internal fun addingChoices(book: FoundBook, moves: CatalogMoves, menu: BookMenu?
         },
         menu?.let { recommending(apart = true) { it.recommendFound(book) } },
         Choice("See the book", R.drawable.info, apart = menu == null) { moves.open(book) }.takeIf { sees },
+        extra,
         Choice("Share", R.drawable.share) { moves.share(book) },
     )
 }

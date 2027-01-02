@@ -20,6 +20,7 @@ import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Suggestion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -386,6 +387,23 @@ class SupabaseFindingTest {
         )
         assertEquals("You buy from the store.", backend.copies("b1", print = true)?.groups?.single()?.footnote)
         assertEquals(listOf("1", "USA", null), one("/api/v1/books/b1/copies").let { listOf(it.param("print"), it.param("storefront"), it.param("downloads")) })
+    }
+
+    @Test fun `a friend's book is given as the printed one, and one that isn't on their list isn't`() = runBlocking {
+        val backend = signedIn()
+        val path = "/api/v1/books/b1/gift"
+        service.answer(
+            path,
+            """{"gift":{"choices":[{"id":"bookshop","kind":"Print book","store":"Bookshop.org","monogram":"B","detail":"Your message is printed on the packing slip","url":"https://bookshop.org/book/9781635577808","referral":false}],"footnote":"Ana isn't told you looked. You buy from the store."},"friend":{"username":"ana_reads","first_name":"Ana"},"book":{"id":"b1"}}""",
+        )
+        val gift = backend.gift("b1", "ana_reads")
+        assertEquals("Print book · Bookshop.org", gift?.choices?.single()?.title)
+        assertEquals("Ana isn't told you looked. You buy from the store.", gift?.footnote)
+        assertEquals(listOf("ana_reads", "1", "USA"), one(path).let { listOf(it.param("to"), it.param("print"), it.param("storefront")) })
+        service.answer(path, """{"error":"That book isn't on a friend's list."}""", 404)
+        assertNull(backend.gift("b1", "ana_reads"))
+        service.answer(path, """{"error":"Try again in a moment."}""", 503)
+        assertEquals(503, assertThrows(BackendError::class.java) { runBlocking { backend.gift("b1", "ana_reads") } }.status)
     }
 
     // Help me pick

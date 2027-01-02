@@ -27,6 +27,7 @@ import live.bookworms.app.library.row
 import live.bookworms.app.search.authors
 import live.bookworms.rules.AppVersions
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookGift
 import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
@@ -808,6 +809,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     var awards = listOf<AwardSummary>()
     var award: AwardAnswer? = null
     var copies: GetACopy? = null
+    var gift: BookGift? = null
     var vote: PickVote? = null
     var collectsAdded: Collects? = null
     var issues = listOf<ComicPage>()
@@ -933,6 +935,11 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun copies(bookId: String, print: Boolean): GetACopy? {
         ask(if (print) "copies $bookId print" else "copies $bookId")
         return copies
+    }
+
+    override suspend fun gift(bookId: String, username: String): BookGift? {
+        ask("gift $bookId to $username")
+        return gift
     }
 
     override suspend fun pickVote(): PickVote? {

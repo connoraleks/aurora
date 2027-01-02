@@ -61,7 +61,10 @@ val LocalBookMenu = staticCompositionLocalOf<BookMenu?> { null }
 /** Set where the books and stacks that stand there are somebody else's: then a book has the menu of your [own] copy of it, or without one what gets you the book, and a stack has none. */
 val LocalTheirs = staticCompositionLocalOf<Theirs?> { null }
 
-class Theirs(val own: (bookId: String) -> ShelfRow?)
+class Theirs(/** What one of their books offers besides. */ val extra: (ShelfRow) -> BookExtra? = { null }, val own: (bookId: String) -> ShelfRow?)
+
+/** One more [choice] in a book's menu. It can change while the menu is open, and [opened] is when to find out what it says. */
+class BookExtra(val opened: () -> Unit, val choice: () -> Choice)
 
 /** What a menu asks before anything is changed. */
 private enum class Asks { Log, FinishDate, Cover, NewShelf, Lend, Remove, RenameStack, Unstack }
@@ -79,8 +82,8 @@ class BookMenu internal constructor(
     /** Puts a book you don't have in your library. None until it's known what's there, or one of yours would pass for new. */ internal val catalog: () -> CatalogMoves?,
     /** Does it, and says when it didn't save. */ internal val does: (suspend () -> Outcome) -> Unit,
 ) {
-    /** With one that puts it in [place] among the books it stands with. */
-    fun choices(row: ShelfRow, place: Choice? = null): List<Choice> = buildList {
+    /** With one that puts it in [place] among the books it stands with, and an [extra] one. */
+    fun choices(row: ShelfRow, place: Choice? = null, extra: Choice? = null): List<Choice> = buildList {
         if (row.status == "finished") {
             add(Choice("Change finish date…", R.drawable.calendar) { finishEarlier(row, null) })
         } else {
@@ -98,6 +101,7 @@ class BookMenu internal constructor(
         add(Choice("Choose cover art", R.drawable.picture, apart = true) { cover(row) })
         add(recommending { recommend(row) })
         lend(row)?.let(::add)
+        extra?.let(::add)
         add(Choice("Share", R.drawable.share) { share(row) })
         add(Choice("Remove from library", R.drawable.remove, danger = true, apart = true) { takeOut(row) })
     }
@@ -255,28 +259,34 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, adding: Ad
 
 /** What this book offers, whosever it is. */
 @Composable
-private fun choicesFor(row: ShelfRow, place: Choice?): (() -> List<Choice>)? {
+private fun choicesFor(row: ShelfRow, place: Choice?, extra: BookExtra?): (() -> List<Choice>)? {
     val theirs = LocalTheirs.current
-    return choicesFor(if (theirs == null) row else theirs.own(row.bookId), place) { FoundBook(row.book.title, authors = row.book.authors, coverUrl = row.coverUrl, bookId = row.bookId) }
+    return choicesFor(if (theirs == null) row else theirs.own(row.bookId), place, extra) { FoundBook(row.book.title, authors = row.book.authors, coverUrl = row.coverUrl, bookId = row.bookId) }
 }
 
 /** Of a book you have no copy of, what gets you [one]. Nothing as long as it isn't known whether you do (AnyBookMenu on the iPhone). */
 @Composable
-private fun choicesFor(yours: ShelfRow?, place: Choice?, one: () -> FoundBook): (() -> List<Choice>)? {
+private fun choicesFor(yours: ShelfRow?, place: Choice?, extra: BookExtra?, one: () -> FoundBook): (() -> List<Choice>)? {
     val menu = LocalBookMenu.current ?: return null
-    if (yours != null) return { menu.choices(yours, place) }
+    if (yours != null) return { menu.choices(yours, place, extra?.choice?.invoke()) }
     val catalog = menu.catalog() ?: return null
     // Every place these stand in leads to the book's page by itself.
-    return { addingChoices(one(), catalog, menu, sees = false) }
+    return { addingChoices(one(), catalog, menu, sees = false, extra = extra?.choice?.invoke()) }
 }
+
+@Composable
+private fun extraOf(row: ShelfRow): BookExtra? = LocalTheirs.current?.extra?.invoke(row)
 
 /** Gives [content] what holding it does: the menu of this book of yours, or where they're somebody else's the one it has for you. */
 @Composable
-internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, place: Choice? = null, content: @Composable (Hold?) -> Unit) = HeldFor(row?.let { choicesFor(it, place) }, modifier, content)
+internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, place: Choice? = null, content: @Composable (Hold?) -> Unit) {
+    val extra = row?.let { extraOf(it) }
+    HeldFor(row?.let { choicesFor(it, place, extra) }, modifier, { extra?.opened?.invoke() }, content)
+}
 
 /** The same for a book that stands somewhere else than in your library. [yours] is your copy of it. */
 @Composable
-internal fun Held(book: SpaceBook, modifier: Modifier = Modifier, yours: ShelfRow? = yoursOf(book.id), content: @Composable (Hold?) -> Unit) = HeldFor(choicesFor(yours, null) { book.found }, modifier, content)
+internal fun Held(book: SpaceBook, modifier: Modifier = Modifier, yours: ShelfRow? = yoursOf(book.id), content: @Composable (Hold?) -> Unit) = HeldFor(choicesFor(yours, null, null) { book.found }, modifier, content = content)
 
 @Composable
 private fun yoursOf(bookId: String): ShelfRow? = (LocalTheirs.current?.own ?: LocalBookMenu.current?.yours)?.invoke(bookId)
@@ -285,30 +295,37 @@ private fun yoursOf(bookId: String): ShelfRow? = (LocalTheirs.current?.own ?: Lo
 @Composable
 internal fun HeldStack(stackId: String?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) {
     val menu = LocalBookMenu.current.takeIf { LocalTheirs.current == null }
-    HeldFor(if (stackId == null || menu == null) null else ({ menu.choices(stackId) }), modifier, content)
+    HeldFor(if (stackId == null || menu == null) null else ({ menu.choices(stackId) }), modifier, content = content)
 }
 
-/** The same for anything with [choices] of its own. */
+/** The same for anything with [choices] of its own. Hears when they're [opened]. */
 @Composable
-internal fun HeldFor(choices: (() -> List<Choice>)?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Box(modifier) {
+internal fun HeldFor(choices: (() -> List<Choice>)?, modifier: Modifier = Modifier, opened: () -> Unit = {}, content: @Composable (Hold?) -> Unit) = Box(modifier) {
     var open by remember { mutableStateOf(false) }
     // The finger that held it moved on with it.
     val carrying = LocalBookDrag.current?.carried != null
     LaunchedEffect(carrying) { if (carrying) open = false }
-    content(if (choices == null) null else Hold("More options") { open = true })
+    content(if (choices == null) null else Hold("More options") {
+        open = true
+        opened()
+    })
     if (choices != null) ChoiceMenu(open && !carrying, { open = false }, choices())
 }
 
 /** The same menu for who doesn't know about holding. */
 @Composable
 internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier, place: Choice? = null) {
-    val choices = choicesFor(row, place) ?: return
-    MoreButton("More options for ${row.book.title}", modifier) { choices() }
+    val extra = extraOf(row)
+    val choices = choicesFor(row, place, extra) ?: return
+    MoreButton("More options for ${row.book.title}", modifier, { extra?.opened?.invoke() }) { choices() }
 }
 
 @Composable
-internal fun MoreButton(says: String, modifier: Modifier = Modifier, choices: BookMenu.() -> List<Choice>) {
+internal fun MoreButton(says: String, modifier: Modifier = Modifier, opened: () -> Unit = {}, choices: BookMenu.() -> List<Choice>) {
     val menu = LocalBookMenu.current ?: return
     var open by remember { mutableStateOf(false) }
-    MenuButton(says, open, { open = it }, modifier, menu.choices())
+    MenuButton(says, open, {
+        open = it
+        if (it) opened()
+    }, modifier, menu.choices())
 }
