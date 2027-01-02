@@ -355,6 +355,7 @@ private struct ProfileActionLabel: View {
     let iconAbove: Bool
     /// Taller than any of the symbols, and grows with the text.
     @ScaledMetric(relativeTo: .subheadline) private var iconBox: CGFloat = 22
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let layout = iconAbove ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(alignment: .center, spacing: 7))
@@ -367,7 +368,8 @@ private struct ProfileActionLabel: View {
                 .accessibilityHidden(true)
             Text(title)
                 .font((iconAbove ? Font.footnote : .subheadline).weight(.semibold))
-                .lineLimit(1)
+                // The largest text has the card's width to itself, and still needs two lines for "Add past books".
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 .minimumScaleFactor(0.75)
         }
     }
