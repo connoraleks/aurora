@@ -29,6 +29,7 @@ class ClubGoalPathTest : PhoneTest() {
 
         signIn(owner)
         phone.tap(By.text("Reading $BOOK"))
+        phone.tap("Members")
         phone.tap(By.text("$year club goal"))
         phone.tap("Set the goal")
         phone.sees("Books finished")
@@ -59,6 +60,7 @@ class ClubGoalPathTest : PhoneTest() {
 
         signIn(owner)
         phone.tap(By.text("Reading $BOOK"))
+        phone.tap("Members")
         phone.tap(By.text("$year club goal"))
         phone.tap("Change the goal")
         phone.sees("Books finished")

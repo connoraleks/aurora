@@ -157,8 +157,6 @@ export function roomStats(room: ClubRoom, today: string, timeZone: string, clubB
 
 /** Books on the room's shelf: two rows on a phone, one on a wide screen. */
 export const SHELF_BOOKS = 6;
-/** On Android's, until it has the tabs. */
-export const ROOM_BOOKS = 3;
 
 /**
  * The books on the club's shelf: only ones the club read together (Connor, 2027-01-01), in the app
@@ -166,7 +164,7 @@ export const ROOM_BOOKS = 3;
  * it, then the ones before that. The club's favorite always has a place, if need be the last one.
  * The one it is reading now is on Reading, so not here.
  */
-export function roomShelf<T extends SpaceBook>(current: SpaceBook | null, finished: readonly T[], favorite: string | null = null, most: number = ROOM_BOOKS): { last: T | null; others: T[] } {
+export function roomShelf<T extends SpaceBook>(current: SpaceBook | null, finished: readonly T[], favorite: string | null = null, most: number = SHELF_BOOKS): { last: T | null; others: T[] } {
   const taken = new Set(current ? [current.id, titleKey(current.title)] : []);
   // Another edition of a book already there is the same book to look at.
   const own = finished.filter((book) => {
@@ -178,19 +176,6 @@ export function roomShelf<T extends SpaceBook>(current: SpaceBook | null, finish
   const shown = star >= most ? [...own.slice(0, most - 1), own[star]] : own.slice(0, most);
   const [last = null, ...others] = shown;
   return { last, others };
-}
-
-/** Android's second shelf, until it has the tabs, holds this many things: seals first, then portraits. */
-export const ROOM_PLACES = 6;
-export const ROOM_SEALS = 2;
-
-/** Which seals and portraits stand on the second shelf, and how many members are left over ("+3"). */
-export function roomPortraits<S, M>(seals: readonly S[], members: readonly M[]): { seals: S[]; members: M[]; more: number } {
-  const shown = seals.slice(0, ROOM_SEALS);
-  const places = ROOM_PLACES - shown.length;
-  // The "+3" stands in a place of its own.
-  const people = members.length > places ? members.slice(0, places - 1) : [...members];
-  return { seals: shown, members: people, more: members.length - people.length };
 }
 
 // ---------------------------------------------------------------------------

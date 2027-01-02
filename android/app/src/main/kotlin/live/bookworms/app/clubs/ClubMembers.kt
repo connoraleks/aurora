@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import live.bookworms.app.design.Beside
 import live.bookworms.app.design.CardAction
 import live.bookworms.app.design.Chevron
 import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Lines
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
@@ -34,7 +36,7 @@ import live.bookworms.rules.Person
 import live.bookworms.rules.Superlatives
 import live.bookworms.rules.Words
 
-/** The first of its members, each with where they are in the club's book or what they've read and the title they hold, and the way to all of them (ClubMembersCard on the iPhone). */
+/** What the club says of itself, and the first of its members, each with where they are in the club's book or what they've read and the title they hold, and the way to all of them (ClubMembersCard on the iPhone). */
 @Composable
 internal fun MembersCard(club: Club, places: List<ClubPlace>?, room: ClubRoom?, titles: Superlatives?, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth()) {
     val all = { doors.people(club.id) }
@@ -43,13 +45,14 @@ internal fun MembersCard(club: Club, places: List<ClubPlace>?, room: ClubRoom?, 
             Modifier.reaching().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "See all members", role = Role.Button, onClick = all).heightIn(min = 48.dp).semantics { heading() },
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Members", Modifier.seen(), style = Theme.display(20))
+            Text(Words.counted(club.members.size, "member"), Modifier.seen(), style = Theme.display(20))
             Chevron()
         } }
         if (!club.role.isAdmin) name() else Beside(Modifier.fillMaxWidth()) {
             name()
             SmallPill("Invite", { doors.invite(club.id) })
         }
+        club.description?.let { Hint(it, Modifier.padding(bottom = 6.dp)) }
         Lines(club.members.take(ClubRoom.MEMBER_ROWS), { it.userId }) { member ->
             val line = ClubRoom.memberLine(club.current?.book?.title, places?.find { it.userId == member.userId }, room?.members?.get(member.userId), member.joinedAt)
             MemberRow(member, line, ClubRoom.memberBadge(member.userId, member.role, room?.founder, titles), doors.person)

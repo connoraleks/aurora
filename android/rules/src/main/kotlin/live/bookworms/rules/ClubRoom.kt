@@ -19,19 +19,19 @@ data class RoomStat(val value: String, val label: String)
 /** What a club has read together, as far as you may see it (src/domain/club-room.ts). [members] has only those whose reading you may see. */
 @Serializable
 data class ClubRoom(val since: String, val founder: String? = null, val booksRead: Int = 0, val members: Map<String, MemberReading> = emptyMap(), val sharedCount: Int = 0, /** Most readers first. */ val shared: List<SharedBook> = emptyList()) {
-    /** "3 club books done", "124 books read", "21 in common", "17 days together". A number that's still 0 waits. */
-    fun stats(clubBooks: Int, today: String, zone: ZoneId): List<RoomStat> {
+    /** "3 club books done", "124 books read", "21 in common", "17 days together". A number that's still 0 waits. [before], for a club that read together before it came here, takes the days' place. */
+    fun stats(clubBooks: Int, today: String, zone: ZoneId, before: RoomStat? = null): List<RoomStat> {
         val days = Days.daysBetween(Days.dayKey(since, zone.id), today).coerceAtLeast(1)
         fun stat(count: Int, one: String, many: String) = RoomStat(Words.formatCount(count), if (count == 1) one else many)
         return listOfNotNull(
             stat(clubBooks, "club book done", "club books done").takeIf { clubBooks > 0 }, stat(booksRead, "book read", "books read").takeIf { booksRead > 0 },
-            stat(sharedCount, "in common", "in common").takeIf { sharedCount > 0 }, stat(days, "day together", "days together"),
+            stat(sharedCount, "in common", "in common").takeIf { sharedCount > 0 }, before ?: stat(days, "day together", "days together"),
         )
     }
 
     companion object {
         /** Members listed on the club's page. The rest are on its People page. */
-        const val MEMBER_ROWS = 6
+        const val MEMBER_ROWS = 12
 
         /** From what club_room() answers, which is nothing for somebody who isn't in the club. */
         fun of(stored: JsonElement?): ClubRoom? {

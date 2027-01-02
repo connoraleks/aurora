@@ -27,6 +27,7 @@ class ClubRoomPathTest : PhoneTest() {
 
         signIn(owner)
         phone.tap(By.text("Reading $BOOK"))
+        phone.tap("Shelf")
         phone.tap(By.desc("Decorate the club room"))
         phone.tap("Oak")
         // Everybody has every achievement here, so there's a cat to set out.
@@ -55,19 +56,23 @@ class ClubRoomPathTest : PhoneTest() {
         phone.tap(By.text("Hand out superlatives").hasAncestor(By.checkable(true)))
         phone.until("superlatives aren't on") { club(club, owner).getBoolean("superlatives") }
         phone.tap(By.desc("Back"))
+        // The tab they left is still open.
+        phone.reaches(By.desc("Decorate the club room"))
         phone.reaches(By.text(MOTTO), Direction.UP)
         leave(pages = 1)
 
         signIn(member)
         phone.tap(By.text("Reading $BOOK"))
         phone.reaches(By.text(MOTTO), Direction.UP)
+        phone.tap("Shelf")
         phone.tap("Club card")
         phone.reaches(phone.button("Share"))
         assertFalse("They're offered to invite", phone.afresh().hasObject(By.text("Invite people")))
         phone.tap(By.desc("Close"))
         phone.doesNotSee(By.text("Tall (stories)"))
         assertFalse("They can decorate", phone.afresh().hasObject(By.desc("Decorate the club room")))
-        phone.tap(By.text("Members"))
+        phone.tap(phone.button("Members"), Direction.UP)
+        phone.tap("2 members")
         phone.reaches(By.text("Titles start once the club has 3 members."))
 
         val before = club(club, owner).toString()

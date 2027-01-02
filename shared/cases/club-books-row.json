@@ -1,0 +1,6 @@
+{"from": "src/domain/club-tabs.ts", "cases": [
+  {"in":{"upNext":"Emma","finished":3},"out":{"title":"Up next","status":"Emma"}},
+  {"in":{"upNext":null,"finished":3},"out":{"title":"Books","status":"3 finished"}},
+  {"in":{"upNext":null,"finished":0},"out":{"title":"Books","status":"Up next and past books"}},
+  {"in":{"upNext":null,"finished":200},"out":{"title":"Books","status":"200+ finished"}}
+]}

@@ -1,6 +1,5 @@
 package live.bookworms.app.clubs
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.Role
@@ -18,9 +17,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 
-/** What a club earned together, on its page and in its room. */
+/** What a club earned together, on its page. */
 class TrophiesCardTest : OnTide() {
-    private fun cards(room: Boolean = true, prepare: () -> Unit) {
+    private fun cards(prepare: () -> Unit) {
         service.withGoal().withQuests()
         service.itIs = Instant.parse("2026-07-01T12:00:00Z")
         prepare()
@@ -28,12 +27,9 @@ class TrophiesCardTest : OnTide() {
         inRoom {
             val known by club.page.collectAsState()
             val its = known.club ?: return@inRoom
-            Column {
-                if (room) ClubRoomCard(its, known.quests, clubDoors)
-                TrophiesCard(its, known.quests, known.goal, clubDoors)
-            }
+            TrophiesCard(its, known.quests, known.goal, clubDoors)
         }
-        if (room) appears("Club room")
+        until { club.page.value.club != null }
     }
 
     private fun seals(words: String) = page.onAllNodes(hasContentDescription(words)).fetchSemanticsNodes().size
@@ -47,7 +43,7 @@ class TrophiesCardTest : OnTide() {
         cards {}
         appears("Trophies")
         appears("2 earned")
-        assertEquals("in the room and on the card", listOf(2, 2, 1), listOf(november, halfway, december).map(::seals))
+        assertEquals(listOf(1, 1, 1), listOf(november, halfway, december).map(::seals))
         appears("Next: read 1,200 pages together in December")
         assertEquals(Role.Image, page.onAllNodes(hasContentDescription(december)).fetchSemanticsNodes().single().config[SemanticsProperties.Role])
         assertEquals(listOf("2026 club goal", "18 of 60 books"), goal().fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
@@ -76,16 +72,15 @@ class TrophiesCardTest : OnTide() {
         assertFalse(has(says("earned")))
     }
 
-    @Test fun `a room has two seals at most, and the card six`() {
+    @Test fun `it shows six seals at most`() {
         cards { service.quests = mapOf("tide" to List(30) { Quest("q-$it", pages = true, month = "2026-%02d-01".format(it % 12 + 1), bookTitle = null, target = 900 + it, earned = it > 0) }) }
         appears("29 earned")
-        assertEquals("the one to earn has its place", 2 + 6 + 1, page.onAllNodes(says("pages together") and !hasText("Next:", substring = true)).fetchSemanticsNodes().size)
+        assertEquals("and the one to earn", 6 + 1, page.onAllNodes(says("pages together") and !hasText("Next:", substring = true)).fetchSemanticsNodes().size)
     }
 
     @Test @Config(fontScale = 2f, qualifiers = "w320dp-h700dp-xhdpi")
     fun `fits the largest text on a narrow phone`() {
-        // The portraits are smaller on so narrow a phone.
-        cards(room = false) { service.quests = mapOf("tide" to listOf(Quest("q", pages = false, month = null, bookTitle = "The Personal History, Adventures, Experience and Observation of David Copperfield the Younger", target = 50, earned = false))) }
+        cards { service.quests = mapOf("tide" to listOf(Quest("q", pages = false, month = null, bookTitle = "The Personal History, Adventures, Experience and Observation of David Copperfield the Younger", target = 50, earned = false))) }
         appears("Next: everyone past halfway in The Personal History")
         page.everyTargetIsBigEnough()
     }

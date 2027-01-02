@@ -9,6 +9,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.ClubTab
 import live.bookworms.rules.HeldTitle
 import live.bookworms.rules.Superlative
 import live.bookworms.rules.Superlatives
@@ -23,7 +24,10 @@ class SuperlativesTest : OnTide() {
     private val offer = "Superlatives are off. They hand out a few friendly titles, like Conversation starter and Page turner."
 
     private fun people() = onClubs { ClubPeople(club, ME, clubDoors) {} }
-    private fun page() = onClubs { ClubPage(club, ClubReads(service, yourClubs, club, "tide", notes) { "2026-12-31" }, MeetingsModel(service, club, yourClubs, store, "tide", ME, notes) { time }, yourBooks, ME, clubDoors, { time }) {} }
+    private fun page() = onClubs { ClubPage(club, ClubReads(service, yourClubs, club, "tide", notes) { "2026-12-31" }, MeetingsModel(service, club, yourClubs, store, "tide", ME, notes) { time }, yourBooks, ME, clubDoors, { time }) {} }.also {
+        appears("Tidewater")
+        turnTo(ClubTab.Members)
+    }
     private fun top(words: String) = page.onNode(says(words)).fetchSemanticsNode().boundsInRoot.top
 
     @Test fun `who has one wears it on the club's page, in place of what they are`() {

@@ -17,6 +17,7 @@ import live.bookworms.app.share.PictureFiles
 import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.share.png
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.ClubTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -44,7 +45,8 @@ class ClubCardTest : OnTide() {
 
     @Test fun `who runs the club can decorate its room and fill its shelf, and everybody has its card`() {
         room()
-        appears("Club room")
+        appears("Tidewater")
+        turnTo(ClubTab.Shelf)
         called("Decorate the club room").press()
         button("Add past books").press()
         button("Club card").press()

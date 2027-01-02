@@ -13,4 +13,10 @@ object BookTitles {
     /** The same for one title however its accents, its case and its punctuation are written. */
     fun key(title: String): String =
         Normalizer.normalize(fraction.replace(title) { " ${fractions[it.groupValues[1]]} " }, Normalizer.Form.NFKD).replace(accents, "").lowercase(Locale.ROOT).replace(between, " ").trim()
+
+    /** Whether the [book] isn't among what's [taken] in any edition, as another one of it is the same to look at. It is from then on. */
+    internal fun fresh(book: SpaceBook, taken: MutableSet<String>): Boolean {
+        val its = listOf(book.id, key(book.title))
+        return its.none(taken::contains).also { if (it) taken += its }
+    }
 }

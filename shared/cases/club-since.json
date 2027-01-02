@@ -1,0 +1,10 @@
+{"from": "src/domain/club-tabs.ts", "cases": [
+  {"in":[],"out":null},
+  {"in":[{"year":null,"month":null}],"out":null},
+  {"in":[{"year":2026,"month":12}],"out":null},
+  {"in":[{"year":2026,"month":null}],"out":null},
+  {"in":[{"year":2027,"month":1}],"out":null},
+  {"in":[{"year":2026,"month":11}],"out":{"year":2026,"month":11,"value":"2026","label":"since November"}},
+  {"in":[{"year":2026,"month":12},{"year":2024,"month":9},{"year":2024,"month":3},{"year":null,"month":null}],"out":{"year":2024,"month":3,"value":"2024","label":"since March"}},
+  {"in":[{"year":2024,"month":3},{"year":2024,"month":null}],"out":{"year":2024,"month":null,"value":"2024","label":"first book"}}
+]}

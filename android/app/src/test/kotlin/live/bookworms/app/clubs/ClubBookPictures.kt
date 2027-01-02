@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -117,6 +118,7 @@ class ClubBookPictures {
     private fun past(name: String, then: ComposeUiTest.() -> Unit = {}) {
         service.rooms = service.rooms.mapValues { (_, room) -> room.copy(shared = listOf("Middlemarch" to "George Eliot", "Rebecca" to "Daphne du Maurier", "The Left Hand of Darkness" to "Ursula K. Le Guin").mapIndexed { i, (title, author) -> SharedBook(SpaceBook("s$i", title, listOf(author)), List(4 - i) { "r$it" }) }) }
         picture(name, until = hasText("Tidewater"), then = {
+            onNode(isSelectable() and hasText("Shelf")).performSemanticsAction(SemanticsActions.OnClick)
             comes("Add past books")
             press("Add past books")
             comes("Was it as a club?")

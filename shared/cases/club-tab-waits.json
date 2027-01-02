@@ -1,0 +1,5 @@
+{"from": "src/domain/club-tabs.ts", "cases": [
+  {"in":{"chat":0,"yourVote":false,"comments":0,"reports":0},"out":0},
+  {"in":{"chat":2,"yourVote":true,"comments":3,"reports":1},"out":7},
+  {"in":{"chat":0,"yourVote":true,"comments":0,"reports":0},"out":1}
+]}

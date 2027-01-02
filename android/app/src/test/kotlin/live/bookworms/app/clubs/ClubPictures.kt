@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import java.time.LocalDateTime
 import java.time.ZoneId
+import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.ClubCard
 import live.bookworms.app.data.ClubMember
 import live.bookworms.app.data.ClubRound
@@ -21,6 +23,7 @@ import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.InvitePreview
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.Rsvp
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
@@ -38,10 +41,17 @@ import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.ClubTab
+import live.bookworms.rules.Coming
+import live.bookworms.rules.Keepsake
 import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
 import live.bookworms.rules.PlateMotif
+import live.bookworms.rules.ReadWhen
+import live.bookworms.rules.RoomLook
+import live.bookworms.rules.ShelfStyle
+import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.VoteStatus
 import live.bookworms.rules.WebLink
 import org.junit.Test
@@ -76,10 +86,17 @@ class ClubPictures {
     @OptIn(ExperimentalTestApi::class)
     private fun ComposeUiTest.typed(field: String, words: String) = onNode(hasSetTextAction() and hasText(field)).performTextInput(words)
 
-    private fun club(name: String, until: String = "Tidewater", id: String = "tide", to: String? = null) = picture(name, until = hasText(until), then = {
+    private fun club(name: String, until: String = "Tidewater", id: String = "tide", tab: ClubTab? = null, to: String? = null) = picture(name, until = hasText(until), then = {
+        if (tab != null) opens(tab)
         if (to != null) onNode(hasText(to)).performScrollTo()
     }) {
         MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey(id)) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun ComposeUiTest.opens(tab: ClubTab) {
+        onNode(isSelectable() and hasText(tab.label)).performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
     }
 
     private fun wears(look: ClubLook) {
@@ -101,18 +118,44 @@ class ClubPictures {
         club("club-your-turn", to = "Polls")
     }
 
-    @Test fun `when it meets next`() = club("club-meets", to = "Club room")
+    @Test fun `when it meets next, once you said you come`() {
+        service.withReports()
+        service.meetings = service.meetings.map { if (it.id == "m-1") it.copy(rsvps = it.rsvps + Rsvp(ME, Coming.Going)) else it }
+        club("club-meets", to = "Polls")
+    }
 
-    @Test fun `its room, and the books they have in common`() = club("club-room", to = "The club finished Persuasion")
+    /** With covers, which aren't loaded here: the plain ones across the top have no words. */
+    private fun sixBooks() {
+        val whens = listOf(ReadWhen(2026, 11), ReadWhen(2026, 9), ReadWhen(2026, 6), ReadWhen(2025, 12), ReadWhen(2024), ReadWhen())
+        val books = listOf("Persuasion", "Ulysses", "Emma", "The Left Hand of Darkness", "Beowulf", "Dracula", "Silas Marner").zip(whens + ReadWhen(2019, 3)) { title, read ->
+            ClubBook("cb-$title", SpaceBook("b-$title", title, coverUrl = "https://covers.example/$title.jpg"), current = false, favorite = title == "Silas Marner", read = read)
+        }
+        service.clubPages += "tide" to service.clubPages.getValue("tide").copy(finished = books, room = RoomLook(ShelfStyle.Walnut, listOf(Keepsake.Cat, Keepsake.Globe)))
+    }
 
-    @Test fun `and who read those`() = club("club-common", to = "Three of you have read Middlemarch")
+    @Test fun `what it read together`() {
+        sixBooks()
+        club("club-room", tab = ClubTab.Shelf)
+    }
 
-    @Test fun `and its members`() = club("club-members", to = "Members")
+    @Test fun `and that in numbers, with its library`() {
+        sixBooks()
+        club("club-shelf", tab = ClubTab.Shelf, to = "Wishlists")
+    }
+
+    @Test fun `before it finished one`() {
+        service.clubPages += "tide" to service.clubPages.getValue("tide").copy(finished = emptyList())
+        club("club-room-empty", tab = ClubTab.Shelf)
+    }
+
+    @Test fun `and who read those`() = club("club-common", tab = ClubTab.Shelf, to = "Three of you have read Middlemarch")
+
+    @Test fun `and its members`() = club("club-members", tab = ClubTab.Members)
 
     @Test fun `what it earned, and next year's goal`() {
         service.goals = mapOf("tide" to listOf(PAGES))
         service.withQuests()
-        club("club-trophies", to = "0 of 50,000 pages")
+        club("club-trophies", tab = ClubTab.Members, to = "0 of 50,000 pages")
     }
 
     private fun people(name: String, to: String? = null) = picture(name, until = hasText("People"), then = {
@@ -158,7 +201,8 @@ class ClubPictures {
     }
 
     @OptIn(ExperimentalTestApi::class)
-    @Test fun `inviting people`() = picture("club-invite", until = hasText("Members"), then = {
+    @Test fun `inviting people`() = picture("club-invite", until = hasText("Tidewater"), then = {
+        opens(ClubTab.Members)
         onNode(hasClickAction() and hasText("Invite")).performSemanticsAction(SemanticsActions.OnClick)
         waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeBy(100); waitForIdle(); onAllNodes(hasText("Priya Nair")).fetchSemanticsNodes().isNotEmpty() }
     }) { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {} }

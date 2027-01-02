@@ -69,6 +69,7 @@ class ClubLibraryPathTest : PhoneTest() {
     /** From Home to the club's library, which the way there [says] is so far. The app has a tab of that name too. */
     private fun toTheLibrary(says: String) {
         phone.tap(By.text("Reading $BOOK"))
+        phone.tap("Shelf")
         phone.tap(By.text(says))
         phone.sees("The club never sees which books you have.")
     }
