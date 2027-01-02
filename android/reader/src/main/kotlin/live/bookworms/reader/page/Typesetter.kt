@@ -137,6 +137,10 @@ class Typesetter(
         private var firstSize: Double? = null
         private var firstRise = 0.0
 
+        // However deep it is in, some of each line is on the page.
+        private val first = min(paragraph.first, maxOf(0.0, width - NARROWEST))
+        private val head = min(paragraph.head, maxOf(0.0, width - NARROWEST))
+
         fun made(start: Int, opens: Boolean, places: MutableList<OffsetMap.Piece>): SetBlock {
             val lead = block.runs.firstOrNull()?.style ?: block.style
             (block.kind as? BlockKind.ListItem)?.marker?.takeIf { it.isNotEmpty() }?.let { add("$it\t", lead) }
@@ -152,7 +156,7 @@ class Typesetter(
                 if (run.link != null && shown.length > at) span(LinkSpan(run.link, if (run.isNoteRef) run.link.substringAfter('#', "").ifEmpty { null } else null), at)
                 if (!run.isGenerated) places += OffsetMap.Piece(start + at, run.at.start, run.at.length)
             }
-            val x = min(paragraph.first, paragraph.head)
+            val x = min(first, head)
             return SetBlock(
                 start, words.toString(), paragraph, firstSize, firstRise,
                 if (shown.isEmpty()) null else layout(lead, x), px(x), block.kind is BlockKind.Heading, opens, alts,
@@ -208,18 +212,18 @@ class Typesetter(
             span(Lines(paragraph.line.toFloat(), plain.takeIf { block.kind != BlockKind.Image }), 0)
             // Only its very first line is its first: what follows a line break isn't.
             val end = shown.indexOf('\n').let { if (it < 0) shown.length else it + 1 }
-            val (first, others) = px(paragraph.first - x).roundToInt() to px(paragraph.head - x).roundToInt()
-            if (first != 0 || others != 0) {
-                span(LeadingMarginSpan.Standard(first, others), 0, end)
+            val (opening, others) = px(first - x).roundToInt() to px(head - x).roundToInt()
+            if (opening != 0 || others != 0) {
+                span(LeadingMarginSpan.Standard(opening, others), 0, end)
                 if (end < shown.length) span(LeadingMarginSpan.Standard(others), end)
             }
             if ('\t' in shown) {
-                val (stop, step) = if (block.kind is BlockKind.ListItem) paragraph.head - x to size * 2 else CELL to CELL
+                val (stop, step) = if (block.kind is BlockKind.ListItem) head - x to size * 2 else CELL to CELL
                 for (i in 0 until 12) span(TabStopSpan.Standard(px(stop + i * step).roundToInt()), 0)
             }
             val asIs = block.kind == BlockKind.Preformatted
             val hyphenates = style.hyphenate && !asIs && block.kind !is BlockKind.Heading
-            return StaticLayout.Builder.obtain(shown, 0, shown.length, paint, px(maxOf(40.0, width - x + paragraph.tail)).toInt())
+            return StaticLayout.Builder.obtain(shown, 0, shown.length, paint, px(maxOf(NARROWEST, width - x + paragraph.tail)).toInt())
                 .setAlignment(
                     when (paragraph.align) {
                         Align.CENTER -> Layout.Alignment.ALIGN_CENTER
@@ -271,7 +275,7 @@ class Typesetter(
 
     // Pictures
 
-    private fun room(block: Block, width: Double) = maxOf(40.0, width - block.style.marginLeft - block.style.marginRight)
+    private fun room(block: Block, width: Double) = maxOf(NARROWEST, width - block.style.marginLeft - block.style.marginRight)
 
     /** A cover or a map is a page of its own. After a page break half a page is enough for that: less is an ornament. */
     private fun isPageOfItsOwn(block: Block, width: Double, height: Double): Boolean {
@@ -295,6 +299,9 @@ class Typesetter(
 
     private companion object {
         val HEADINGS = listOf(1.6, 1.35, 1.2, 1.1)
+
+        /** The least room a line gets, in points. */
+        const val NARROWEST = 40.0
 
         /** Where the cells of a table's row line up, in points. */
         const val CELL = 28.0

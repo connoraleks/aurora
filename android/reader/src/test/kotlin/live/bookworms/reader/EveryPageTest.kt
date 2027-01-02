@@ -43,8 +43,8 @@ class EveryPageTest {
                     assertTrue("$where: page $page of ${pages.count} ends at ${pages.bottom(page)}", pages.bottom(page) <= height)
                     if (pages.count > 1) assertTrue("$where: page $page is empty", pages.bottom(page) > 0)
                     // A line of stars isn't the book's, so a page with nothing else has no place of its own.
-                    val stars = pages.text(page).all { it in "*\u2003 \n" }
-                    assertEquals("$where: page $page", if (stars) page + 1 else page, pages.pageAt(pages.canonicalStart(page)))
+                    val stars = pages.text(page).let { text -> text.isNotEmpty() && text.all { it in "*\u2003 \n" } }
+                    assertEquals("$where: page $page, ${pages.text(page).take(40)}", if (stars) page + 1 else page, pages.pageAt(pages.canonicalStart(page)))
                     next = range.last + 1
                 }
             }

@@ -33,6 +33,13 @@ class CssTest {
         assertTrue(face.italic)
     }
 
+    /** A page is upright, also where two lie side by side. The iPhone takes rules for a screen turned sideways. */
+    @Test fun stylesForAScreenTurnedSideways() {
+        fun taken(query: String) = Stylesheet.parse("@media $query { p { margin: 5em } }", "a.css").rules.size == 1
+        for (query in listOf("screen", "all", "", "only screen", "SCREEN and (orientation: portrait)", "print, screen", "screen and (orientation:landscape), all")) assertTrue(query, taken(query))
+        for (query in listOf("print", "not screen", "not all and (monochrome)", "screen and (orientation: landscape)", "all and (orientation :landscape)", "amzn-kf8")) assertTrue(query, !taken(query))
+    }
+
     @Test fun selectors() {
         val root = Xml.parse("<html><body><div class='chap'><p id='a' class='first'>x</p><p>y<em>z</em></p></div></body></html>")
         val (a, b) = root.descendants().filter { it.name == "p" }

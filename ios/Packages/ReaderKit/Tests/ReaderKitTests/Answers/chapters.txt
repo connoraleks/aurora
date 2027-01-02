@@ -1140,3 +1140,19 @@ chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=-
   run 0+1 s10 "x"
  para book 0+1 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
  para own 0+1 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+# a picture beside nothing
+chapter 0 OEBPS/c.xhtml linear=1 length=8 sha=acd055ceb60ddd7d title=T
+ text "\n\ufffc\u00a0\ufffc\u2003 \ufffc "
+ paragraph 0+2 s1
+  run 0+1 s3 "\u2028"
+  run 1+1 s3 "\ufffc" image=OEBPS/p.png,-,-,-
+ image 2+3 s1
+  run 2+1 s1 "\u00a0"
+  run 3+1 s3 "\ufffc" image=OEBPS/p.png,-,-,-
+  run 4+1 s1 "\u2003"
+ image 6+1 s1
+  run 6+1 s3 "\ufffc" image=OEBPS/p.png,-,-,-
+ para book 0+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 2+3 center size=16 first=0 head=0 tail=0 before=0 after=16 line=1 top=0 shift=0
+ para own 0+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+3 center size=20.4 first=0 head=0 tail=0 before=6 after=6 line=1 top=0 shift=0

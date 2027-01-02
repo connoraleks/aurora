@@ -13,16 +13,20 @@ import live.bookworms.reader.book.words
 class Selector private constructor(private val parts: List<Part>, private val joints: List<Char>, val pseudoElement: String?) {
     val specificity: Int = parts.sumOf { it.specificity } + if (pseudoElement == null) 0 else 1
 
-    fun matches(node: XmlNode): Boolean = matches(parts.lastIndex, node)
+    fun matches(node: XmlNode): Boolean = matches(parts.lastIndex, node, Steps())
 
-    private fun matches(at: Int, node: XmlNode): Boolean {
+    /** Many alike in a row can stand beside each other in more ways than anybody can try. */
+    private class Steps { var left = 10_000 }
+
+    private fun matches(at: Int, node: XmlNode, steps: Steps): Boolean {
+        if (steps.left-- <= 0) return false
         if (!parts[at].matches(node)) return false
         if (at == 0) return true
         return when (joints[at - 1]) {
-            '>' -> node.parent?.let { matches(at - 1, it) } ?: false
-            '+' -> node.previousElementSibling?.let { matches(at - 1, it) } ?: false
-            '~' -> generateSequence(node.previousElementSibling) { it.previousElementSibling }.any { matches(at - 1, it) }
-            else -> generateSequence(node.parent) { it.parent }.any { matches(at - 1, it) }
+            '>' -> node.parent?.let { matches(at - 1, it, steps) } ?: false
+            '+' -> node.previousElementSibling?.let { matches(at - 1, it, steps) } ?: false
+            '~' -> generateSequence(node.previousElementSibling) { it.previousElementSibling }.any { matches(at - 1, it, steps) }
+            else -> generateSequence(node.parent) { it.parent }.any { matches(at - 1, it, steps) }
         }
     }
 
@@ -130,7 +134,8 @@ class Selector private constructor(private val parts: List<Part>, private val jo
             return if (first == "*") local else "$first:$local"
         }
 
-        private fun part(): Pair<Part, String?>? {
+        private fun part(depth: Int = 0): Pair<Part, String?>? {
+            if (depth > 32) return null
             val part = Part()
             var any = false
             while (more) {
@@ -155,7 +160,7 @@ class Selector private constructor(private val parts: List<Part>, private val jo
                             name == "not" -> {
                                 if (!next('(')) return null
                                 spaces()
-                                val (inner, pseudo) = part() ?: return null
+                                val (inner, pseudo) = part(depth + 1) ?: return null
                                 spaces()
                                 if (pseudo != null || !next(')')) return null
                                 part.nots += inner

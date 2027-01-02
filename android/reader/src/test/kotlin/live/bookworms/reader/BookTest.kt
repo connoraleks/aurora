@@ -43,6 +43,15 @@ class BookTest {
         book.chapter(1)
     }
 
+    /** Not allowed, and then a place belongs to the first, as on the iPhone. */
+    @Test fun aChapterListedTwiceIsItsFirst() {
+        val made = FixtureBook.minimal("OEBPS/a.xhtml" to page, "OEBPS/b.xhtml" to page)
+        made.change("OEBPS/content.opf", "</spine>", "<itemref idref='c1'/></spine>")
+        val book = made.open()
+        assertEquals(listOf("OEBPS/a.xhtml", "OEBPS/b.xhtml", "OEBPS/a.xhtml"), book.readingOrder.map { it.href })
+        assertEquals(0, book.indexOf("OEBPS/a.xhtml"))
+    }
+
     @Test fun whatTheManifestDoesntHaveIsSkipped() {
         val made = FixtureBook.minimal("OEBPS/ch1.xhtml" to page)
         made.change("OEBPS/content.opf", "</spine>", "<itemref idref='ghost'/><itemref idref='gone'/></spine>")

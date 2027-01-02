@@ -53,12 +53,14 @@ class StyleResolver(sheets: List<Stylesheet>, private val rootFontSize: Double =
 
     private val sizes = mapOf("xx-small" to 9, "x-small" to 10, "small" to 13, "medium" to 16, "large" to 18, "x-large" to 24, "xx-large" to 32, "xxx-large" to 48)
 
-    private fun fontSize(value: String, parent: Double): Double {
+    private fun fontSize(value: String, parent: Double): Double = sizeSaid(value, parent).coerceIn(0.0, MOST_SIZE)
+
+    private fun sizeSaid(value: String, parent: Double): Double {
         val v = value.lowercase().trim()
         sizes[v]?.let { return it * rootFontSize / 16 }
         if (v == "smaller") return parent * 0.83
         if (v == "larger") return parent * 1.2
-        val length = Length.parse(v) ?: return parent
+        val length = Length.parse(v)?.takeIf { it.value >= 0 } ?: return parent
         return when (length.unit) {
             Length.Unit.EM -> length.value * parent
             Length.Unit.PERCENT -> length.value / 100 * parent
@@ -148,6 +150,8 @@ class StyleResolver(sheets: List<Stylesheet>, private val rootFontSize: Double =
     companion object {
         /** What a share of the width is a share of: how wide the column really is isn't known yet. */
         const val ASSUMED_WIDTH = 320.0
+        /** A letter higher than any page. */
+        private const val MOST_SIZE = 1000.0
 
         private val breaks = setOf("always", "page", "left", "right", "recto", "verso")
         private val displays = mapOf(

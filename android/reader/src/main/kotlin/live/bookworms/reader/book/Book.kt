@@ -42,7 +42,7 @@ class Book private constructor(private val zip: Zip, private val parts: Package,
     val key: String = metadata.identifier ?: hashKey()
 
     private fun <T> read(path: String?, parse: (ByteArray, String) -> List<T>): List<T> = try {
-        if (path == null) emptyList() else parse(zip.data(path), path)
+        if (path == null) emptyList() else parse(zip.words(path), path)
     } catch (_: IOException) {
         emptyList()
     } catch (_: XmlError) {
@@ -59,13 +59,14 @@ class Book private constructor(private val zip: Zip, private val parts: Package,
     /** Its first bytes, which say what kind of picture it is and how big. */
     fun start(href: String): ByteArray = zip.start(href)
 
-    private val indexes = readingOrder.associateBy { it.href }
+    /** The first, should one be listed twice. */
+    private val indexes = readingOrder.asReversed().associateBy { it.href }
     fun indexOf(href: String): Int? = indexes[Paths.normalize(href)]?.index
 
     fun chapter(index: Int): ChapterDom {
         val resource = readingOrder[index]
         val root = try {
-            Xml.parseLenient(zip.data(resource.href))
+            Xml.parseLenient(zip.words(resource.href))
         } catch (_: XmlError) {
             throw BookError.Chapter(resource.href)
         } catch (_: ZipError) {
@@ -78,7 +79,7 @@ class Book private constructor(private val zip: Zip, private val parts: Package,
                 node.name == "style" -> node.textContent to resource.href
                 node.name == "link" && "stylesheet" in (node.attribute("rel") ?: "").lowercase().split(' ') -> {
                     val path = Paths.resolve(node.attribute("href") ?: continue, resource.href)
-                    (try { String(zip.data(path)) } catch (_: ZipError) { continue }) to path
+                    (try { String(zip.words(path)) } catch (_: ZipError) { continue }) to path
                 }
                 else -> continue
             }
@@ -102,7 +103,7 @@ class Book private constructor(private val zip: Zip, private val parts: Package,
     companion object {
         fun open(source: ByteSource): Book {
             val zip = try { Zip(source) } catch (_: ZipError) { throw BookError.NotABook() }
-            fun part(path: String) = try { zip.data(path) } catch (_: ZipError) { null }
+            fun part(path: String) = try { zip.words(path) } catch (_: ZipError) { null }
             val container = part("META-INF/container.xml") ?: throw BookError.MissingParts()
             val parts = try {
                 val path = Package.path(container) ?: throw BookError.MissingParts()

@@ -1,7 +1,10 @@
 package live.bookworms.reader.css
 
 /** A number as CSS writes one. Kotlin alone would also take "1f" and "NaN". */
-internal fun String.cssNumber(): Double? = if (NUMBER.matches(this)) toDoubleOrNull() else null
+internal fun String.cssNumber(): Double? = if (NUMBER.matches(this)) toDoubleOrNull()?.coerceIn(-MOST, MOST) else null
+
+/** Longer than any page, and short enough to reckon with. */
+private const val MOST = 100_000.0
 private val NUMBER = Regex("[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)(e[+-]?[0-9]+)?", RegexOption.IGNORE_CASE)
 
 /** A CSS length. A pixel is a point, and a point a dp: what a phone's own text is measured in. */
@@ -23,7 +26,7 @@ data class Length(val value: Double, val unit: Unit) {
 
         fun parse(text: String): Length? {
             val (number, unit) = pattern.matchEntire(text.trim().lowercase())?.destructured ?: return null
-            val value = number.toDouble()
+            val value = number.toDouble().coerceIn(-MOST, MOST)
             if (value == 0.0) return ZERO
             return when (unit) {
                 "px", "" -> Length(value, Unit.PX)

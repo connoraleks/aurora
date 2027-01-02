@@ -23,10 +23,14 @@ internal object Sfnt {
     fun plain(font: ByteArray): ByteArray? {
         if (font.tag(0) != "wOFF") return font
         val count = font.u16(12)
+        if (44 + count * 20 > font.size) return null
+        var all = 0L
         val tables = (0 until count).map { i ->
             val at = 44 + i * 20
             val (from, packed, size) = Triple(font.u32(at + 4), font.u32(at + 8), font.u32(at + 12))
-            if (from > font.size - packed || packed > size || size > MOST) return null
+            if (from > font.size - packed || packed > size) return null
+            all += size
+            if (all > MOST) return null
             val data = font.copyOfRange(from, from + packed)
             Triple(font.copyOfRange(at, at + 4), font.copyOfRange(at + 16, at + 20), if (packed == size) data else unpacked(data, size) ?: return null)
         }

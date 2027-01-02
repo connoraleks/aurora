@@ -112,6 +112,40 @@ class ChapterPagesTest {
         assertEquals("One", lay(long, height = lay(long).bottom(0) - 30.0).text(0))
     }
 
+    @Test fun headingsInARowShareTheirPages() {
+        val contents = (1..60).joinToString("") { "<h3>Part $it</h3>" }
+        val pages = lay(chapter(contents))
+        assertWhole(pages, 560)
+        val rows = (0 until pages.count - 1).map { pages.text(it).lines().size }
+        assertTrue("$rows", pages.count <= 8 && rows.count { it < 5 } <= 1)
+        // A few of them still go along with the words they open.
+        val together = lay(chapter("<p>${"a<br/>".repeat(20)}b</p><h2>Book</h2><h3>Part</h3><h4>Chapter</h4><p>Words</p>"))
+        assertEquals("Book\nPart\nChapter\nWords", together.text(1))
+    }
+
+    @Test fun aTitleStaysWholeAboveATallPicture() {
+        val title = "A rather long title that takes two lines"
+        val pages = lay(chapter("<h1>$title</h1><p><img src='a.jpg' alt='A view'/></p>"), TextStyle(sizeScale = 1.6), RedPictures(300f, 460f))
+        assertEquals(listOf(title, "A view"), (0 until pages.count).map(pages::text))
+    }
+
+    @Test fun aHeadingBeforeAPageOfItsOwnStays() {
+        val body = "<p>a</p><div style='height:500px'></div><h3>Last</h3><h3 style='page-break-before:always'>Next</h3><h3>And</h3><p>b</p>"
+        assertEquals(listOf("a\nLast", "Next\nAnd\nb"), lay(chapter(body)).let { p -> (0 until p.count).map(p::text) })
+    }
+
+    @Test fun theLastLineBreakOfAListingIsNoLine() {
+        val (with, without) = lay(chapter("<pre>a\nb\n</pre><p>c</p>")) to lay(chapter("<pre>a\nb</pre><p>c</p>"))
+        assertEquals(without.bottom(0), with.bottom(0))
+    }
+
+    @Test fun deepQuotesStayOnThePage() {
+        val pages = lay(chapter("<blockquote>".repeat(12) + "<p>${"far in ".repeat(20)}</p>" + "</blockquote>".repeat(12)))
+        val picture = drawn(pages, 0)
+        assertTrue((0 until 320).any { x -> (0 until 560).any { picture.getPixel(x, it) != 0 } })
+        assertTrue(pages.bottom(0) < 560)
+    }
+
     @Test fun aPictureWithItsCaptionFitsInLooseText() {
         val content = chapter("<p>Before</p><p><img src='map.png'/><br/>Caption</p><p>After the figure.</p>")
         val pages = lay(content, TextStyle(TextStyle.Mode.OWN, lineHeight = 1.7), RedPictures(2000f, 3000f))

@@ -374,7 +374,7 @@ private class ChapterBuilder(private val dom: ChapterDom, private val resolver: 
         // Its own top margin is in `room` with those around it. Its bottom margin comes when it closes.
         val style = context.style.copy(marginLeft = context.left, marginRight = context.right, marginTop = room.total, marginBottom = 0.0)
         room = Room()
-        val seen = runs.filter { it.image != null || it.text.trimmed().isNotEmpty() }
+        val seen = runs.filter { it.image != null || it.text.any { c -> c != '\t' && c.category != CharCategory.SPACE_SEPARATOR } }
         val kind = when {
             seen.isNotEmpty() && seen.all { it.image != null } -> BlockKind.Image
             context.emitted && context.kind is BlockKind.ListItem -> BlockKind.Paragraph

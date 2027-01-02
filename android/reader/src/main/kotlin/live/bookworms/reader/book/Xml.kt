@@ -125,8 +125,8 @@ object Xml {
 /** One reading of one text. */
 private class XmlReader(private val s: String) {
     private companion object {
-        /** Far more than any book has, and few enough to walk through. */
-        const val DEEPEST = 1000
+        /** As far as libxml2 goes, and little enough to walk through on a small thread. */
+        const val DEEPEST = 257
     }
 
     private var at = 0
@@ -336,7 +336,8 @@ private class XmlReader(private val s: String) {
             val next = s.indexOfAny(charArrayOf('<', '&'), at).let { if (it < 0) s.length else it }
             if (next > at) {
                 checkCharacters(at, next)
-                s.indexOf("]]>", at).let { if (it in at until next) fail() }
+                // Looked for only in here: it can't go on past a "<" or "&".
+                for (i in at..next - 3) if (s[i] == ']' && s[i + 1] == ']' && s[i + 2] == '>') fail()
                 pending.append(s, at, next)
                 at = next
             }

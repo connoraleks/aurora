@@ -17,8 +17,9 @@ class Zip(private val source: ByteSource) {
     private class Entry(val nameLength: Int, val method: Int, val locked: Boolean, val packed: Long, val unpacked: Long, val start: Long)
 
     private companion object {
-        /** More than any page or chapter has, so a broken zip can't fill the memory. */
-        const val MOST = 512L shl 20
+        /** More than any picture, typeface or chapter has, so no file can fill a phone's memory. */
+        const val MOST = 32L shl 20
+        const val MOST_WORDS = 16L shl 20
         const val FAR = 0xFFFFFFFFL
     }
 
@@ -36,7 +37,7 @@ class Zip(private val source: ByteSource) {
             val path = text(list, at + 46, name)
             val sizes = longArrayOf(list.number(at + 24, 4), list.number(at + 20, 4), list.number(at + 42, 4))
             widen(sizes, list, at + 46 + name, extra)
-            if (!path.endsWith("/") && sizes.all { it in 0..maxOf(source.size, MOST) }) {
+            if (!path.endsWith("/") && sizes.all { it >= 0 }) {
                 entries[Paths.normalize(path)] = Entry(name, list.number(at + 10, 2).toInt(), list.number(at + 8, 2).toInt() and 1 != 0, sizes[1], sizes[0], sizes[2])
             }
             at += 46 + name + extra + list.number(at + 32, 2).toInt()
@@ -98,6 +99,9 @@ class Zip(private val source: ByteSource) {
         return unpacked(entry, entry.packed, entry.unpacked.toInt())
     }
 
+    /** A file of markup or styles, which takes several times its size to read. */
+    fun words(path: String): ByteArray = if (entry(path).unpacked > MOST_WORDS) throw ZipError("too much") else data(path)
+
     /** The first 32 KB, for what a picture's own header says. */
     fun start(path: String, count: Int = 32 shl 10): ByteArray {
         val entry = entry(path)
@@ -136,7 +140,7 @@ class Zip(private val source: ByteSource) {
             // One byte more than there is: some versions want to see past the end.
             inflater.setInput(packed.copyOf(packed.size + 1))
             // Grows with what really comes, whatever the list says.
-            val out = ByteArrayOutputStream(minOf(size, 1 shl 20))
+            val out = ByteArrayOutputStream(minOf(size, 4 shl 20))
             val piece = ByteArray(minOf(size, 64 shl 10))
             while (out.size() < size) {
                 val n = inflater.inflate(piece, 0, minOf(piece.size, size - out.size()))

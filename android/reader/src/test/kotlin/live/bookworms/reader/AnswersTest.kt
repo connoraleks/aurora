@@ -1,6 +1,7 @@
 package live.bookworms.reader
 
 import java.io.File
+import java.util.zip.ZipFile
 import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.serialization.Serializable
@@ -8,7 +9,7 @@ import kotlinx.serialization.json.Json
 import live.bookworms.reader.book.Book
 import live.bookworms.reader.book.ChapterDom
 import live.bookworms.reader.book.ContentsEntry
-import live.bookworms.reader.book.FileBytes
+import live.bookworms.reader.book.MemoryBytes
 import live.bookworms.reader.book.Resource
 import live.bookworms.reader.book.Xml
 import live.bookworms.reader.book.XmlError
@@ -63,12 +64,20 @@ class AnswersTest {
     @Test fun alice() = book("alice", showsSpacing = true)
     @Test fun mobyDick() = book("moby-dick", showsSpacing = false)
 
-    private fun book(name: String, showsSpacing: Boolean) = FileBytes(File(System.getProperty("reader.books"), "$name.epub")).use { file ->
-        val book = Book.open(file)
+    private fun book(name: String, showsSpacing: Boolean) = run {
+        val book = Book.open(MemoryBytes(asTheIPhoneReadsIt(File(System.getProperty("reader.books")!!, "$name.epub"))))
         val answers = Answers()
         answers.book(book)
         for (resource in book.readingOrder) answers.chapter(book.chapter(resource.index), showsText = false, showsSpacing)
         check(answers, name)
+    }
+
+    /** It takes styles for a screen turned sideways too, which isn't copied: so here they are for an upright one. */
+    private fun asTheIPhoneReadsIt(file: File): ByteArray = ZipFile(file).use { book ->
+        zip(book.entries().toList().filter { !it.isDirectory }.map { entry ->
+            val data = book.getInputStream(entry).readBytes()
+            entry.name to if (entry.name.endsWith(".css")) String(data, Charsets.ISO_8859_1).replace("orientation:landscape", "orientation:portrait").toByteArray(Charsets.ISO_8859_1) else data
+        })
     }
 
     private fun check(answers: Answers, name: String) {

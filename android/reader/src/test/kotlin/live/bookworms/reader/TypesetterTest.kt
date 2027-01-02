@@ -12,6 +12,7 @@ import live.bookworms.reader.page.PictureSpan
 import live.bookworms.reader.page.Pictures
 import live.bookworms.reader.page.SetBlock
 import live.bookworms.reader.page.TextStyle
+import live.bookworms.reader.text.BlockKind
 import live.bookworms.reader.text.ChapterContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,6 +73,12 @@ class TypesetterTest {
         val small = set("<p>Before</p><div style='page-break-before:always'><img src='o.png'/></div><p>After</p>", pictures = RedPictures(40f, 40f))
         assertEquals(40 to 40, small[1].picture())
         assertEquals(listOf(true, true, false), small.map { it.opensPage })
+    }
+
+    /** Only spaces and tabs are nothing beside a picture. The iPhone counts a line break as words. */
+    @Test fun aPictureAfterALineBreakIsAParagraph() {
+        assertEquals(BlockKind.Paragraph, chapter("<p><br/><img src='a.jpg'/></p>").blocks.single().kind)
+        assertEquals(BlockKind.Image, chapter("<p> <img src='a.jpg'/> </p>").blocks.single().kind)
     }
 
     @Test fun aPictureThatCantBeShownShowsNothing() {

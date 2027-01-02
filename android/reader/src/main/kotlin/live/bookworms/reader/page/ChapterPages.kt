@@ -128,12 +128,19 @@ class ChapterPages private constructor(
                 pieces = ArrayList()
                 y = 0.0
             }
-            // Under a heading there must be room for a line of what it opens, or it opens nothing.
+            // Under a heading there must be room for a line of what it opens, or it opens nothing. Headings
+            // in a row go together, unless they wouldn't fit on a page of their own.
             fun needs(i: Int): Double {
-                val (block, next) = blocks[i] to (blocks.getOrNull(i + 1) ?: return 0.0)
-                if (!block.isHeading) return 0.0
-                val line = if (next.opensPage || next.layout == null) 0 else next.layout.getLineBottom(0)
-                return (block.paragraph.after + next.paragraph.before) * density + line + if (next.lines == 1) needs(i + 1) else 0.0
+                val own = blocks[i].layout?.height ?: 0
+                var (at, room) = i to 0.0
+                while (blocks[at].isHeading) {
+                    val next = blocks.getOrNull(at + 1)?.takeIf { !it.opensPage } ?: break
+                    room += (blocks[at].paragraph.after + next.paragraph.before) * density
+                    room += next.layout?.let { if (next.isHeading) it.height else it.getLineBottom(0) } ?: 0
+                    if (own + room > height) return 0.0
+                    at++
+                }
+                return room
             }
             for ((i, block) in blocks.withIndex()) {
                 val layout = block.layout ?: continue
@@ -144,13 +151,14 @@ class ChapterPages private constructor(
                     y += block.paragraph.before * density
                 }
                 var line = 0
-                val end = layout.lineCount - 1
+                // A listing often ends with a line break, which starts no line.
+                val end = (layout.lineCount - 1).let { if (it > 0 && layout.getLineStart(it) == layout.text.length) it - 1 else it }
                 while (line <= end) {
                     val top = layout.getLineTop(line)
-                    fun reach(last: Int) = y.toInt() + layout.getLineBottom(last) - top + if (last == end) needs(i) else 0.0
+                    fun reach(last: Int) = y.toInt() + layout.getLineBottom(last) - top
                     fun fits(last: Int) = reach(last) <= height
                     // A heading stays in one piece.
-                    if (pieces.isNotEmpty() && !fits(if (block.isHeading) end else line)) { turn(); continue }
+                    if (pieces.isNotEmpty() && if (block.isHeading) reach(end) + needs(i) > height else !fits(line)) { turn(); continue }
                     // The room above gives way to a line that needs it. One higher than the whole page is
                     // cut off at its foot, and what follows still shows.
                     if (!fits(line)) y = maxOf(0.0, y + height - reach(line))

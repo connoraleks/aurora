@@ -23,14 +23,15 @@ class Stylesheet(val rules: List<Rule>, val fontFaces: List<FontFace>) {
             val rules = ArrayList<Rule>()
             val faces = ArrayList<FontFace>()
             var order = firstOrder
-            fun collect(css: String) {
+            fun collect(css: String, depth: Int) {
+                if (depth > DEEPEST) return
                 for ((prelude, body) in statements(css)) {
                     val head = prelude.trimmed()
                     if (body == null || head.isEmpty()) continue // @import, @charset, @namespace
                     if (head.startsWith("@")) {
                         when (head.drop(1).takeWhile { it.isLetter() || it == '-' }.lowercase()) {
-                            "media" -> head.substring("@media".length).lowercase().trim().let { if (it.isEmpty() || "screen" in it || "all" in it) collect(body) }
-                            "supports" -> collect(body)
+                            "media" -> if (isForPages(head.substring("@media".length).lowercase())) collect(body, depth + 1)
+                            "supports" -> collect(body, depth + 1)
                             "font-face" -> fontFace(declarations(body), base)?.let { faces += it }
                         }
                         continue
@@ -41,9 +42,17 @@ class Stylesheet(val rules: List<Rule>, val fontFaces: List<FontFace>) {
                     order++
                 }
             }
-            collect(comment.replace(text, " "))
+            collect(comment.replace(text, " "), 0)
             return Stylesheet(rules, faces)
         }
+
+        private const val DEEPEST = 32
+        private val screens = Regex("\\b(screen|all)\\b")
+        private val sideways = Regex("orientation\\s*:\\s*landscape")
+
+        /** A page is upright, also beside another. Widths aren't asked about: they are for browsers' windows. */
+        private fun isForPages(media: String) = media.isBlank() ||
+            media.split(',').any { screens.containsMatchIn(it) && !sideways.containsMatchIn(it) && !it.trimmed().startsWith("not ") }
 
         /** `a: b; c: d !important`, with the short forms written out. */
         fun declarations(block: String): List<Declaration> = apart(block, ';').flatMap { item ->
