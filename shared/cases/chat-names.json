@@ -1,0 +1,5 @@
+{"from": "src/domain/chat.ts", "cases": [
+  {"in":{"id":"c1","kind":"friends","at":"2026-12-31T18:05:00+00:00","muted":false,"unread":0,"writing":"yes","last":null,"club":null,"friend":{"id":"ana","username":"ana_reads","display_name":"Ana Reyes","avatar_url":null}},"out":"Ana Reyes"},
+  {"in":{"id":"c1","kind":"club","at":"2026-12-31T18:05:00+00:00","muted":false,"unread":0,"writing":"yes","last":null,"club":{"id":"c1c1c1c1-1111-4111-8111-111111111111","name":"Tidewater","role":"member","members":4,"book":null},"friend":null},"out":"Tidewater"},
+  {"in":{"id":"c1","kind":"friends","at":"2026-12-31T18:05:00+00:00","muted":false,"unread":0,"writing":"yes","last":null,"club":null,"friend":null},"out":"Former member"}
+]}

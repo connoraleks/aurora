@@ -1,0 +1,8 @@
+{"from": "src/domain/chat.ts", "cases": [
+  {"in":"yes","out":null},
+  {"in":"not_friends","out":"You and Ana Reyes aren't friends on Book Worms, so you can't message each other."},
+  {"in":"off_me","out":"You turned messages off in Settings."},
+  {"in":"off_them","out":"Ana Reyes isn't taking messages right now."},
+  {"in":"no","out":"You can't write here anymore."},
+  {"in":"something newer","out":"You can't write here anymore."}
+]}

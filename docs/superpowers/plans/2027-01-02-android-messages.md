@@ -20,7 +20,7 @@
 - Text over 2,000 letters is pointed out, never cut.
 - What couldn't be asked is never said to be none: "No messages yet" only once the list was asked. Offline the last copy shows with the out-of-date line.
 - Who you blocked is off the page at once, in every list. Leaving a club, blocking somebody, and a chat that's gone take its copy off the phone; signing out takes all.
-- Every conversation, message, book and person id from a link or a stored row is a UUID before it's asked for; a username is 3 to 24 of a-z, 0-9 and _.
+- A book's id in a link is a UUID before it's asked for, and where a line of news leads goes through `AppPlace.of`, which trusts nothing.
 - Nothing of a message, and no conversation's id, goes to a log, a crash report or the usage stats.
 - Nothing depends on a hold or a swipe: each message's actions are also TalkBack actions and its menu opens from a visible button or a tap; times also stand in the menu.
 - Targets are 48 dp, text has 4.5:1, text grows with the phone; a chat is one column of at most 720 dp.

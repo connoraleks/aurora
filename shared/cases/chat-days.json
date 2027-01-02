@@ -1,0 +1,20 @@
+{"from": "src/domain/chat.ts", "cases": [
+  {"in":{"at":"2026-12-31T18:05:00+00:00","now":"2026-12-31T18:06:00+00:00","timeZone":"Europe/Lisbon"},"out":{"day":"Today","time":"6:05 PM","stretch":"Today 6:05 PM","later":"6:05 PM"}},
+  {"in":{"at":"2026-12-31T18:05:00+00:00","now":"2026-12-31T18:06:00+00:00","timeZone":"America/Los_Angeles"},"out":{"day":"Today","time":"10:05 AM","stretch":"Today 10:05 AM","later":"10:05 AM"}},
+  {"in":{"at":"2026-12-31T18:05:00+00:00","now":"2026-12-31T18:00:00+00:00","timeZone":"Europe/Lisbon"},"out":{"day":"Today","time":"6:05 PM","stretch":"Today 6:05 PM","later":"6:05 PM"}},
+  {"in":{"at":"2026-12-31T18:05:00+00:00","now":"2026-12-31T18:00:00+00:00","timeZone":"America/Los_Angeles"},"out":{"day":"Today","time":"10:05 AM","stretch":"Today 10:05 AM","later":"10:05 AM"}},
+  {"in":{"at":"2026-12-31T05:05:00+00:00","now":"2026-12-31T18:00:00+00:00","timeZone":"Europe/Lisbon"},"out":{"day":"Today","time":"5:05 AM","stretch":"Today 5:05 AM","later":"5:05 AM"}},
+  {"in":{"at":"2026-12-31T05:05:00+00:00","now":"2026-12-31T18:00:00+00:00","timeZone":"America/Los_Angeles"},"out":{"day":"Yesterday","time":"9:05 PM","stretch":"Yesterday 9:05 PM","later":"9:05 PM"}},
+  {"in":{"at":"2026-12-30T23:59:59.5+00:00","now":"2026-12-31T12:00:00+00:00","timeZone":"Europe/Lisbon"},"out":{"day":"Yesterday","time":"11:59 PM","stretch":"Yesterday 11:59 PM","later":"11:59 PM"}},
+  {"in":{"at":"2026-12-30T23:59:59.5+00:00","now":"2026-12-31T12:00:00+00:00","timeZone":"America/Los_Angeles"},"out":{"day":"Yesterday","time":"3:59 PM","stretch":"Yesterday 3:59 PM","later":"3:59 PM"}},
+  {"in":{"at":"2026-12-25T12:00:00+00:00","now":"2026-12-31T12:00:00+00:00","timeZone":"Europe/Lisbon"},"out":{"day":"Friday","time":"12:00 PM","stretch":"Friday 12:00 PM","later":"12:00 PM"}},
+  {"in":{"at":"2026-12-25T12:00:00+00:00","now":"2026-12-31T12:00:00+00:00","timeZone":"America/Los_Angeles"},"out":{"day":"Friday","time":"4:00 AM","stretch":"Friday 4:00 AM","later":"4:00 AM"}},
+  {"in":{"at":"2026-12-24T12:00:00+00:00","now":"2026-12-31T12:00:00+00:00","timeZone":"Europe/Lisbon"},"out":{"day":"Thu, Dec 24","time":"12:00 PM","stretch":"Thu, Dec 24, 12:00 PM","later":"12:00 PM"}},
+  {"in":{"at":"2026-12-24T12:00:00+00:00","now":"2026-12-31T12:00:00+00:00","timeZone":"America/Los_Angeles"},"out":{"day":"Thu, Dec 24","time":"4:00 AM","stretch":"Thu, Dec 24, 4:00 AM","later":"4:00 AM"}},
+  {"in":{"at":"2026-12-30T12:00:00+00:00","now":"2027-01-02T12:00:00+00:00","timeZone":"Europe/Lisbon"},"out":{"day":"Wednesday","time":"12:00 PM","stretch":"Wednesday 12:00 PM","later":"12:00 PM"}},
+  {"in":{"at":"2026-12-30T12:00:00+00:00","now":"2027-01-02T12:00:00+00:00","timeZone":"America/Los_Angeles"},"out":{"day":"Wednesday","time":"4:00 AM","stretch":"Wednesday 4:00 AM","later":"4:00 AM"}},
+  {"in":{"at":"2026-02-03T00:00:00+00:00","now":"2026-12-31T12:00:00+00:00","timeZone":"Europe/Lisbon"},"out":{"day":"Tue, Feb 3","time":"12:00 AM","stretch":"Tue, Feb 3, 12:00 AM","later":"12:00 AM"}},
+  {"in":{"at":"2026-02-03T00:00:00+00:00","now":"2026-12-31T12:00:00+00:00","timeZone":"America/Los_Angeles"},"out":{"day":"Mon, Feb 2","time":"4:00 PM","stretch":"Mon, Feb 2, 4:00 PM","later":"4:00 PM"}},
+  {"in":{"at":"2025-12-20T12:00:00+00:00","now":"2026-12-31T12:00:00+00:00","timeZone":"Europe/Lisbon"},"out":{"day":"Dec 20, 2025","time":"12:00 PM","stretch":"Dec 20, 2025, 12:00 PM","later":"12:00 PM"}},
+  {"in":{"at":"2025-12-20T12:00:00+00:00","now":"2026-12-31T12:00:00+00:00","timeZone":"America/Los_Angeles"},"out":{"day":"Dec 20, 2025","time":"4:00 AM","stretch":"Dec 20, 2025, 4:00 AM","later":"4:00 AM"}}
+]}

@@ -1,0 +1,6 @@
+{"from": "src/domain/chat.ts", "cases": [
+  {"in":"54000","out":"That's a lot of messages at once. Wait a moment, then try again."},
+  {"in":"42501","out":"You can't write here right now."},
+  {"in":"P0002","out":"The message you replied to is gone."},
+  {"in":null,"out":"Not sent. Check your connection and try again."}
+]}

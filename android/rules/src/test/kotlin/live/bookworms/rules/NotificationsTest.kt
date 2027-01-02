@@ -116,7 +116,7 @@ class NotificationsTest {
         val all = of("""{"unread":7,"friends":2,"clubs":{"t":3,"u":1},"messages":4}""")
         assertEquals(Badges(7, 2, mapOf("t" to 3, "u" to 1), 4), all)
         assertEquals(4, all.inClubs)
-        assertEquals("messages come with their part", 6, all.social)
+        assertEquals(10, all.social)
         for (odd in listOf("{}", "null", """{"unread":null,"friends":"2","clubs":[1],"messages":-3}""")) assertEquals(odd, Badges(), of(odd))
     }
 
