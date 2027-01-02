@@ -69,9 +69,14 @@ class ClubReads(
         ) { backend.setClubFinishDay(book.id, day) }
     }
 
-    /** What it read before it came here, with when. One the club has in any edition stays as it is. */
+    /** What it read before it came here, with when. One the club has in any edition stays as it is, which only the database can tell of every edition, so that's said afterwards. */
     suspend fun addPast(books: List<Pair<SpaceBook, ReadWhen>>): Outcome = one(PAST) {
-        page.saved(clubs, NOT_ADDED, { NOT_YOUR_SHELF }, { club -> books.all { (book) -> club.place(book.found) != null } }, { it }) { backend.addPastBooks(clubId, books.map { (book, read) -> PastBook(book.id, read) }) }
+        var had = 0
+        page.saved(clubs, NOT_ADDED, { NOT_YOUR_SHELF }, { club -> books.all { (book) -> club.place(book.found) != null } }, { it }) {
+            had = books.size - backend.addPastBooks(clubId, books.map { (book, read) -> PastBook(book.id, read) })
+        }.also {
+            if (it == Outcome.Saved && had > 0) notes.show(if (had == 1) "The club had one of these already. That one stays as it was." else "The club had $had of these already. Those stay as they were.")
+        }
     }
 
     /** When it [read] one of its finished books, and whether that's its [favorite], of which there is one. Only what's new is sent. */
@@ -89,7 +94,14 @@ class ClubReads(
 
     /** The club is asked again after it, which has all of it in order. */
     private suspend fun shelf(failed: String, book: ClubBook, done: (Club) -> Boolean, save: suspend () -> Unit): Outcome =
-        page.saved(clubs, failed, { club -> if (club.finished.none { it.id == book.id }) "That book isn't on the club's shelf anymore." else NOT_YOUR_SHELF }, done, { it }, save)
+        page.saved(clubs, failed, { closed(it, book) ?: NOT_YOUR_SHELF }, done, { it }, save)
+
+    /** Why [book] can't be changed on the shelf of the [club] as it is now, or null when it can. */
+    fun closed(club: Club, book: ClubBook): String? = when {
+        !club.role.isAdmin -> NOT_YOUR_SHELF
+        club.finished.none { it.id == book.id } -> "That book isn't on the club's shelf anymore."
+        else -> null
+    }
 
     private suspend fun one(id: String, work: suspend () -> Outcome): Outcome {
         if (!going.compareAndSet(null, id)) return Outcome.Busy

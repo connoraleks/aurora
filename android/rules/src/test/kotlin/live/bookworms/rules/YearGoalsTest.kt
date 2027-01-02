@@ -22,6 +22,7 @@ class YearGoalsTest {
         assertEquals(listOf(2027, 2027, 2027, 2027), listOf("2026-12-01", "2026-12-31", "2027-01-01", "2027-01-31").map(::asks))
         assertEquals(List(4) { null }, listOf("2026-11-30", "2027-02-01", "2027-12-01", "2025-12-31").map(::asks))
         assertNull(YearGoals.asks(null, LocalDate.parse("2027-01-01")))
+        assertEquals(listOf(2028, 2027, null, null), listOf("2027-12-01", "2027-01-31", "2027-02-01", "2027-11-30").map { YearGoals.askable(LocalDate.parse(it)) })
     }
 
     @Test

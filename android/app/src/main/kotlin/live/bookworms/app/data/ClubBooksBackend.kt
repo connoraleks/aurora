@@ -24,8 +24,8 @@ interface ClubBooksBackend {
     /** Null also when the club has no such book anymore. */
     suspend fun clubFinishDay(clubBookId: String): String?
 
-    /** Puts these of the library on the shelf of what it read, at most [ClubPastBooks.AT_ONCE], and tells nobody. One the club has in any edition stays as it is, but one that's up next moves over. So asking twice is harmless. */
-    suspend fun addPastBooks(clubId: String, books: List<PastBook>)
+    /** Puts these of the library on the shelf of what it read, at most [ClubPastBooks.AT_ONCE], and tells nobody. One the club has in any edition stays as it is, but one that's up next moves over. So asking twice is harmless. Says how many weren't there yet. */
+    suspend fun addPastBooks(clubId: String, books: List<PastBook>): Int
 
     /** When it read one it finished. */
     suspend fun setReadWhen(clubId: String, clubBookId: String, read: ReadWhen)

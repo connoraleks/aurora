@@ -70,7 +70,7 @@ internal class SupabaseClubBooks(private val door: SupabaseDoor) : ClubBooksBack
         rows.firstOrNull()?.jsonObject?.get("finish_by")?.jsonPrimitive?.contentOrNull
     }
 
-    override suspend fun addPastBooks(clubId: String, books: List<PastBook>) = door.signedIn {
+    override suspend fun addPastBooks(clubId: String, books: List<PastBook>): Int = door.signedIn {
         val past = buildJsonArray {
             for ((id, read) in books) addJsonObject {
                 put("book_id", id)
@@ -78,8 +78,7 @@ internal class SupabaseClubBooks(private val door: SupabaseDoor) : ClubBooksBack
                 put("month", read.month)
             }
         }
-        door.call("add_past_club_books", "p_club" to JsonPrimitive(clubId), "p_books" to past)
-        Unit
+        door.call("add_past_club_books", "p_club" to JsonPrimitive(clubId), "p_books" to past).trim().toInt()
     }
 
     override suspend fun setReadWhen(clubId: String, clubBookId: String, read: ReadWhen) = change(

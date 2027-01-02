@@ -32,6 +32,7 @@ import live.bookworms.rules.SharedBook
 import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -131,6 +132,7 @@ class PastBooksTest : OnClubs() {
         page.everyTargetIsBigEnough()
         button("Add 2 books").press()
         closed()
+        assertNull(notes.now.value)
         assertEquals("a found one goes in the catalog only now", listOf("addToCatalog The Song of Achilles"), sent("addToCatalog"))
         assertEquals(listOf("addPastBooks tide cat-The Song of Achilles 1998, s-circe Mar 2024"), sent())
         val club = model.page.value.club!!
@@ -210,6 +212,17 @@ class PastBooksTest : OnClubs() {
         button("Add 1 book").press()
         closed()
         assertEquals(1, sent().size)
+    }
+
+    @Test fun `what the database knows the club has already isn't said to be added`() {
+        show()
+        called("Pick Circe").press()
+        called("Pick Low Tide").press()
+        // Another admin was quicker.
+        tide { it.copy(finished = it.finished + ClubBook("cb-circe", SpaceBook("s-circe", "Circe", listOf("Madeline Miller")), current = false)) }
+        button("Add 2 books").press()
+        closed()
+        until { notes.now.value?.text == "The club had one of these already. That one stays as it was." }
     }
 
     @Test fun `when it didn't work it says so, and all of it is still there`() {

@@ -80,7 +80,7 @@ class SupabaseClubBooksTest {
     @Test fun `adds past books, with when the club read them`() = runBlocking {
         val backend = signedIn()
         service.answer("rpc/add_past_club_books", "2")
-        backend.addPastBooks("c1", listOf(PastBook("b1", ReadWhen(2024, 3)), PastBook("b2", ReadWhen(1998)), PastBook("b3", ReadWhen())))
+        assertEquals("the club had one of them", 2, backend.addPastBooks("c1", listOf(PastBook("b1", ReadWhen(2024, 3)), PastBook("b2", ReadWhen(1998)), PastBook("b3", ReadWhen()))))
         assertEquals(
             json("""{"p_club":"c1","p_books":[{"book_id":"b1","year":2024,"month":3},{"book_id":"b2","year":1998,"month":null},{"book_id":"b3","year":null,"month":null}]}"""),
             json(one("rpc/add_past_club_books").body),

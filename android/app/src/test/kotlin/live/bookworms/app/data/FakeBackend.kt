@@ -1838,19 +1838,23 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         changesBooks(clubOf(clubBookId)) { club -> club.copy(books = club.books.map { if (it.id == clubBookId) it.copy(finishBy = day) else it }) }
     }
 
-    override suspend fun addPastBooks(clubId: String, books: List<PastBook>) = changing("addPastBooks $clubId " + books.joinToString { "${it.bookId} ${it.read.text() ?: "-"}" }) {
-        changesBooks(clubId) { club ->
-            books.fold(club) { now, (id, read) ->
-                val book = bookOf(id)
-                val same = { has: ClubBook -> has.book.id == id || BookTitles.key(has.book.title) == BookTitles.key(book.title) }
-                val waits = now.upNext.find(same)
-                if (waits == null && (now.books + now.finished).any(same)) now else now.copy(
-                    books = now.books - setOfNotNull(waits),
-                    finished = (now.finished + (waits?.copy(finishBy = null) ?: ClubBook("cb-$id", book, current = false)).copy(read = read))
-                        .sortedWith(compareByDescending(nullsFirst<Int>()) { it.read.year }),
-                )
+    override suspend fun addPastBooks(clubId: String, books: List<PastBook>): Int {
+        var added = 0
+        changing("addPastBooks $clubId " + books.joinToString { "${it.bookId} ${it.read.text() ?: "-"}" }) {
+            changesBooks(clubId) { club ->
+                books.fold(club) { now, (id, read) ->
+                    val book = bookOf(id)
+                    val same = { has: ClubBook -> has.book.id == id || BookTitles.key(has.book.title) == BookTitles.key(book.title) }
+                    val waits = now.upNext.find(same)
+                    if (waits == null && (now.books + now.finished).any(same)) now else now.also { added++ }.copy(
+                        books = now.books - setOfNotNull(waits),
+                        finished = (now.finished + (waits?.copy(finishBy = null) ?: ClubBook("cb-$id", book, current = false)).copy(read = read))
+                            .sortedWith(compareByDescending(nullsFirst<Int>()) { it.read.year }),
+                    )
+                }
             }
         }
+        return added
     }
 
     private fun changesFinished(clubId: String, id: String, change: (ClubBook) -> ClubBook?) = changesBooks(clubId) { club ->

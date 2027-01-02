@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 /**
  * What a club read before it came here. Who runs it finds a book, says when that was, makes it the favorite and
  * takes it off again. A member sees all of it and changes nothing, nobody hears of it, and a stranger is turned
- * down. In December and January Home asks who runs it for a goal first.
+ * down. In December and January Home asks who runs it for a goal first, which they close.
  */
 @RunWith(AndroidJUnit4::class)
 class PastBooksPathTest : PhoneTest() {
@@ -28,7 +28,7 @@ class PastBooksPathTest : PhoneTest() {
 
         signIn(owner)
         phone.reaches(By.text("Arrange Home"))
-        setsTheNewYearsGoal()
+        saysNoToTheNewYearsGoal()
 
         phone.tap(By.text("Reading $BOOK"), Direction.UP)
         phone.tap("Add past books")
@@ -88,8 +88,8 @@ class PastBooksPathTest : PhoneTest() {
         leave()
     }
 
-    /** The card for it is there for two months. It goes once the year has a goal. */
-    private fun setsTheNewYearsGoal() {
+    /** The card for it is there for two months. Closed it stays away on every device. */
+    private fun saysNoToTheNewYearsGoal() {
         val today = LocalDate.now()
         val year = when (today.monthValue) {
             12 -> today.year + 1
@@ -97,12 +97,9 @@ class PastBooksPathTest : PhoneTest() {
             else -> return phone.doesNotSee(By.textEndsWith(" reading goal"))
         }
         phone.reaches(By.text("Set your $year reading goal"), Direction.UP)
-        phone.tap("Set a goal")
-        phone.sees("Reading goal")
-        phone.tap("Save")
-        phone.doesNotSee(By.text("Reading goal"))
-        phone.until("the year has no goal") { all("reading_goals?select=year&user_id=eq.${owner.id}", owner).map { it.getInt("year") } == listOf(year) }
+        phone.tap(By.desc("Hide reading goal card"))
         phone.doesNotSee(By.text("Set your $year reading goal"))
+        phone.until("the account doesn't know it was closed") { all("signup_answers?select=goal_prompt_closed_for&user_id=eq.${owner.id}", owner).single().optInt("goal_prompt_closed_for") == year }
     }
 
     /** What the club has read as [seenBy] is handed it: each with its year, its month, and whether it's the favorite. */

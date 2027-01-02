@@ -14,6 +14,7 @@ import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.UpcomingGoal
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -123,6 +124,16 @@ class GoalPromptTest : OnHome() {
         assertFalse(has(says("Reading's better together")))
         answer.complete(Unit)
         appears(CARD)
+    }
+
+    @Test fun `in the other ten months nothing waits for it`() {
+        time = Instant.parse("2027-03-02T12:00:00Z")
+        service.friendIds = emptyList()
+        service.clubs = emptyList()
+        service.invitation = Invitation(hasLogged = true, done = false)
+        service.before = { if (it.startsWith("stats")) awaitCancellation() }
+        show("Arrange Home")
+        appears("Reading's better together")
     }
 
     @Test fun `what the phone kept from January doesn't ask in March`() {

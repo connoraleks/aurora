@@ -73,7 +73,14 @@ object YearGoals {
      * src/domain/stats.ts). What the phone kept can be from before: a year that's under way, or
      * far off, isn't asked for.
      */
-    fun asks(prompt: Int?, today: LocalDate): Int? = prompt?.takeIf { it == if (today.month == Month.DECEMBER) today.year + 1 else if (today.month == Month.JANUARY) today.year else null }
+    fun asks(prompt: Int?, today: LocalDate): Int? = prompt?.takeIf { it == askable(today) }
+
+    /** The year that somebody can be asked for [today]. None for most of the year. */
+    fun askable(today: LocalDate): Int? = when (today.month) {
+        Month.DECEMBER -> today.year + 1
+        Month.JANUARY -> today.year
+        else -> null
+    }
 
     /** What the card that asks says. The year can start [later]. */
     fun promptText(later: Boolean): String = "Pick a number of books, pages or hours for the year" + if (later) ". It starts January 1." else ", and we'll tell you if you're on pace."

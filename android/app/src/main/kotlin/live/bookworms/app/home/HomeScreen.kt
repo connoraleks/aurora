@@ -204,7 +204,7 @@ fun HomeScreen(
                         // One card that asks something at a time, and the new year's goal comes first.
                         val day = when {
                             goalless != null -> FirstDay.Goal(goalless, later = goalless > today.year)
-                            numbers == null && lost == null -> FirstDay.Wait
+                            numbers == null && lost == null && YearGoals.askable(today) != null -> FirstDay.Wait
                             else -> start.today(hasBook = !empty, me)
                         }
                         Books(

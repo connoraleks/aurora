@@ -229,11 +229,36 @@ class ClubShelfBookTest : OnClubs() {
         val had = service.clubPages.getValue("tide")
         tide { club -> club.copy(finished = club.finished.filter { it.id != "cb-Emma" }) }
         button("Save").press()
-        appears("That book isn't on the club's shelf anymore.")
-        service.clubPages += "tide" to had.copy(role = ClubRole.Member)
+        appears(GONE)
+        // Nothing of it can be saved anymore, so nothing is asked about it.
+        button("Save").assertIsNotEnabled()
+        button("Take off the shelf").assertIsNotEnabled()
+        called("Cancel").press()
+        closed()
+        assertFalse(has(hasText("Keep editing")))
+        service.clubPages += "tide" to had
+        later { model.load() }
+        open("Emma")
+        page.onNode(star).press()
+        tide { it.copy(role = ClubRole.Member) }
         button("Save").press()
         appears("Only the owner and admins can change the club's shelf.")
-        assertTrue("what you picked is still there", has(hasContentDescription("Year, Emma: 2020")))
+        page.onNode(star).assertIsNotEnabled()
+        called("Cancel").press()
+        closed()
+    }
+
+    @Test fun `it says so as soon as it's known that another admin took it off`() {
+        show()
+        open("Emma")
+        page.onNode(star).press()
+        tide { club -> club.copy(finished = club.finished.filter { it.id != "cb-Emma" }) }
+        assertFalse(has(hasText(GONE)))
+        later { model.load() }
+        appears(GONE)
+        page.onNode(star).assertIsOn()
+        called("Cancel").press()
+        closed()
     }
 
     @Test fun `taking off what's gone already is no mistake`() {
@@ -290,5 +315,9 @@ class ClubShelfBookTest : OnClubs() {
         button("Save").press()
         closed()
         assertEquals(2, sent().size)
+    }
+
+    private companion object {
+        const val GONE = "That book isn't on the club's shelf anymore."
     }
 }

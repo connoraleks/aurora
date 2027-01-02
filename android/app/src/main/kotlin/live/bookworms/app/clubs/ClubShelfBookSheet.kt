@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,7 +44,11 @@ internal fun ClubShelfBookSheet(book: ClubBook, reads: ClubReads, today: String,
     var asking by rememberSaveable { mutableStateOf(false) }
     val saving = rememberSaving("the club's ${book.id} on its shelf")
     val title = book.book.title
-    val unsaved = read != book.read || favorite != book.favorite
+    val known by reads.page.page.collectAsStateWithLifecycle()
+    // Somebody else changed the club meanwhile, so nothing picked here can be saved anymore. What this saves itself comes with its own answer.
+    val closed = known.club?.takeIf { !saving.busy && saving.answer != Outcome.Saved }?.let { reads.closed(it, book) }
+    val open = !saving.busy && closed == null
+    val unsaved = (read != book.read || favorite != book.favorite) && closed == null
     val save = { saving.run { reads.setShelfBook(book, read, favorite) } }
     AppSheet(
         "On the club's shelf",
@@ -53,9 +58,9 @@ internal fun ClubShelfBookSheet(book: ClubBook, reads: ClubReads, today: String,
         },
         unsaved = unsaved && !saving.busy, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, unsaved, save), save = save,
     ) {
-        FormPart(wrong = (saving.answer as? Outcome.Failed)?.words) { Text(title, style = Theme.display(20)) }
+        FormPart(wrong = closed ?: (saving.answer as? Outcome.Failed)?.words) { Text(title, style = Theme.display(20)) }
         Part("When the club read it") {
-            ReadWhenPick(title, read, today, enabled = !saving.busy) {
+            ReadWhenPick(title, read, today, enabled = open) {
                 saving.told()
                 read = it
             }
@@ -63,8 +68,8 @@ internal fun ClubShelfBookSheet(book: ClubBook, reads: ClubReads, today: String,
         SwitchRow("Club favorite", "The favorite always has a place on the club's shelf, with a star.", favorite, {
             saving.told()
             favorite = it
-        }, enabled = !saving.busy)
-        TextButton(TAKE_OFF, { asking = true }, enabled = !saving.busy, color = Theme.colors.danger, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
+        }, enabled = open)
+        TextButton(TAKE_OFF, { asking = true }, enabled = open, color = Theme.colors.danger, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
     }
     if (asking) Question("Take $title off the club's shelf?", TAKE_OFF, { saving.run { reads.takeOff(book) } }, "Its discussion goes with it, for everyone.") { asking = false }
 }
