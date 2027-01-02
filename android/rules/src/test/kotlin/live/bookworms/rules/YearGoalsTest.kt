@@ -1,8 +1,10 @@
 package live.bookworms.rules
 
+import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,6 +15,17 @@ class YearGoalsTest {
     private val books = GoalChoice(GoalUnit.Books, 24)
     private fun year(goal: GoalChoice?) = GoalYear(2026, goal)
     private fun next(goal: GoalChoice?) = GoalYear(2027, goal, later = true)
+
+    @Test
+    fun `the card for a new goal stands in December and January, whatever the phone kept`() {
+        fun asks(today: String) = YearGoals.asks(2027, LocalDate.parse(today))
+        assertEquals(listOf(2027, 2027, 2027, 2027), listOf("2026-12-01", "2026-12-31", "2027-01-01", "2027-01-31").map(::asks))
+        assertEquals(List(4) { null }, listOf("2026-11-30", "2027-02-01", "2027-12-01", "2025-12-31").map(::asks))
+        assertNull(YearGoals.asks(null, LocalDate.parse("2027-01-01")))
+    }
+
+    @Test
+    fun `the card says what the website's says`() = replay<Boolean, String>("goal-prompt-text", YearGoals::promptText)
 
     @Test
     fun `a goal is named as on the website`() = replay<GoalChoice, String>("goal-target") { it.text }

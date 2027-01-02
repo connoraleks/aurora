@@ -529,7 +529,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             BookMenus(shelf, mine, stacks, adding, actions, timer, backend::chapters, { sharing = it }, lending, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
-                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, league, { places.open(LeagueKey(lastWeek = true)) }, instant), ClubsHere(clubs, shelf, clubDoors), race, almost, { places.open(TrophiesKey(opensOn = it)) }, places.toTop, now,
+                        shelf, you.me.collectAsStateWithLifecycle().value, home, actions, backend::chapters, gettingStarted, goals, places::find, { places.open(ImportKey) }, { places.open(StatsKey) }, { places.open(GoalsKey) }, HomeFriends(activity, people, places::cheers, league, { places.open(LeagueKey(lastWeek = true)) }, instant), ClubsHere(clubs, shelf, clubDoors), race, almost, { places.open(TrophiesKey(opensOn = it)) }, places.toTop, now,
                         notice = newer.onHome.collectAsStateWithLifecycle().value?.let { { modifier -> UpdateCard(it, get, newer::notNow, modifier) } },
                         next = { NextReadCard(nextRead, suggested, places::discover, { places.open(PickVoteKey) }, it) },
                     ) { places.open(BookKey(it)) }

@@ -1245,8 +1245,11 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         ask("setYearGoal $year ${goal?.text}")
         stats = if (year == stats.upcomingGoal?.year) stats.copy(upcomingGoal = UpcomingGoal(year, goal)) else
             stats.copy(goal = null, yearGoal = goal?.let { GoalPace(it.target, stats.yearGoal?.finished ?: 0, 0, 0, "on_track", 1.0, 2, it.unit) })
+        if (goal != null && year == stats.goalPrompt) stats = stats.copy(goalPrompt = null)
         after("setYearGoal")
     }
+
+    override suspend fun closeGoalPrompt(year: Int) = changing("closeGoalPrompt $year") { stats = stats.copy(goalPrompt = null) }
 
     override suspend fun saveDailyGoal(goal: DailyGoal) {
         ask("saveDailyGoal ${goal.pages} ${goal.unit} ${goal.minutes} ${goal.weekDays}")

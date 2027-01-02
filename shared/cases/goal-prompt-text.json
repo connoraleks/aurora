@@ -1,0 +1,4 @@
+{"from": "src/domain/stats.ts", "cases": [
+  {"in":true,"out":"Pick a number of books, pages or hours for the year. It starts January 1."},
+  {"in":false,"out":"Pick a number of books, pages or hours for the year, and we'll tell you if you're on pace."}
+]}

@@ -38,6 +38,8 @@ data class ReadingStats(
     val streakFix: FixWeek? = null,
     /** Next year with its goal so far, all through December. */
     val upcomingGoal: UpcomingGoal? = null,
+    /** The year Home asks for a goal for: all through December and January, until it has one or you closed that. */
+    val goalPrompt: Int? = null,
     /** Your books with a day to finish them by, soonest first. */
     val finishGoals: List<FinishGoal> = emptyList(),
     val shelfGoals: List<ShelfGoal> = emptyList(),

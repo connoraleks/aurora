@@ -6,9 +6,15 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import live.bookworms.app.clubs.OnClubs
+import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
+import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.goals.Goals
 import live.bookworms.app.library.BookActions
+import live.bookworms.app.library.MyShelves
+import live.bookworms.app.library.Notes
+import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.someStats
 
@@ -29,7 +35,7 @@ abstract class OnHome : OnClubs() {
         onClubs {
             CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                 HomeScreen(
-                    yourBooks, Me("Sam Reed", "sam"), home, actions, service::chapters, start, {}, {}, {}, {}, HomeFriends(activity, doors, {}, league, { opened += "last week" }) { time }, clubs, CardClubs(service, ME), AlmostThere(service, copies, ME), {}, 0, { LocalDateTime.ofInstant(time, ZoneOffset.UTC) }, next = {},
+                    yourBooks, Me("Sam Reed", "sam"), home, actions, service::chapters, start, yearGoals(service, yourBooks, copies, notes), {}, {}, {}, {}, HomeFriends(activity, doors, {}, league, { opened += "last week" }) { time }, clubs, CardClubs(service, ME), AlmostThere(service, copies, ME), {}, 0, { LocalDateTime.ofInstant(time, ZoneOffset.UTC) }, next = {},
                 ) { opened += it }
             }
         }
@@ -37,3 +43,6 @@ abstract class OnHome : OnClubs() {
         appears(ready)
     }
 }
+
+/** What sets the year's goal, for the card on Home that asks for one. */
+internal fun yearGoals(service: FakeBackend, books: ShelfModel, copies: SavedCopies, notes: Notes) = Goals(service, books, MyShelves(service, books.books, { books.refresh() }, copies, ME, notes), notes)

@@ -1,5 +1,7 @@
 package live.bookworms.rules
 
+import java.time.LocalDate
+import java.time.Month
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
@@ -66,6 +68,16 @@ data class GoalDraft(val unit: GoalUnit, val target: Int?, val saved: GoalChoice
 }
 
 object YearGoals {
+    /**
+     * The year Home asks for a goal for, of the one the website said to ask for (goalPromptYear in
+     * src/domain/stats.ts). What the phone kept can be from before: a year that's under way, or
+     * far off, isn't asked for.
+     */
+    fun asks(prompt: Int?, today: LocalDate): Int? = prompt?.takeIf { it == if (today.month == Month.DECEMBER) today.year + 1 else if (today.month == Month.JANUARY) today.year else null }
+
+    /** What the card that asks says. The year can start [later]. */
+    fun promptText(later: Boolean): String = "Pick a number of books, pages or hours for the year" + if (later) ". It starts January 1." else ", and we'll tell you if you're on pace."
+
     /** This year, and next year when it can have one. */
     fun years(year: Int, goal: GoalChoice?, upcoming: UpcomingGoal?): List<GoalYear> = listOfNotNull(
         GoalYear(year, goal?.takeIf { it.known != null }),
