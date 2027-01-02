@@ -2,8 +2,12 @@ package live.bookworms.app.data
 
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,6 +22,9 @@ import live.bookworms.rules.ReportReason
 
 /** Messages at the database: the same questions and changes as the iPhone app's (ChatAPI.swift). */
 internal class SupabaseChat(private val door: SupabaseDoor) : ChatBackend {
+    /** One connection for every page that listens, which stays a moment when you go from one to the next. */
+    private val news = ChatSignal(door::line).heard().shareIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.WhileSubscribed(1_000))
+
     override suspend fun conversations(most: Int, before: String?, words: String?): List<Conversation> = door.signedIn {
         val rows = door.rows(door.call("my_conversations", "p_before" to said(before), "p_limit" to JsonPrimitive(most), "p_search" to said(words?.trim()?.ifEmpty { null })))
         rows.mapNotNull(Conversation::of).also { if (it.isEmpty() && rows.isNotEmpty()) throw door.unreadable("rows", "No chat could be read") }
@@ -59,7 +66,7 @@ internal class SupabaseChat(private val door: SupabaseDoor) : ChatBackend {
         door.rows(door.client.from("books").select(Columns.raw(Reads.BOOK_CARD_COLUMNS)) { filter { isIn("id", ids) } }.data).mapNotNull(ChatBook::of)
     }
 
-    override fun chatNews(): Flow<String?> = emptyFlow()
+    override fun chatNews(): Flow<String?> = news
 
     private suspend fun tell(name: String, vararg params: Pair<String, JsonElement>) {
         door.signedIn { door.call(name, *params) }

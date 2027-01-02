@@ -2,7 +2,6 @@ package live.bookworms.rules
 
 import java.time.Instant
 import java.time.ZoneId
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals

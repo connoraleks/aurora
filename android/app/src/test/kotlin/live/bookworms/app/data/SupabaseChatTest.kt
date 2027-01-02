@@ -146,4 +146,9 @@ class SupabaseChatTest {
         assertEquals(emptyList<ChatBook>(), backend.chatBooks(emptyList()))
         assertEquals("nothing to ask for", 0, service.asked.size)
     }
+
+    @Test fun `nobody's chats are listened to before somebody is signed in`() = runBlocking {
+        val door = SupabaseDoor("https://made-up.supabase.co", "sb_publishable_made_up", folder.newFolder(), TestKeys(), service.engine, followsTheApp = false) { _, _ -> }
+        assertNull(door.line())
+    }
 }
