@@ -9,11 +9,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.ClubBooksBackend
+import live.bookworms.app.data.PastBook
+import live.bookworms.app.friends.found
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.outlasting
+import live.bookworms.rules.ReadWhen
 import live.bookworms.rules.SpaceBook
 
 /**
@@ -66,6 +69,40 @@ class ClubReads(
         ) { backend.setClubFinishDay(book.id, day) }
     }
 
+    /** What it read before it came here, with when. One the club has in any edition stays as it is, which only the database can tell of every edition, so that's said afterwards. */
+    suspend fun addPast(books: List<Pair<SpaceBook, ReadWhen>>): Outcome = one(PAST) {
+        var had = 0
+        page.saved(clubs, NOT_ADDED, { NOT_YOUR_SHELF }, { club -> books.all { (book) -> club.place(book.found) != null } }, { it }) {
+            had = books.size - backend.addPastBooks(clubId, books.map { (book, read) -> PastBook(book.id, read) })
+        }.also {
+            if (it == Outcome.Saved && had > 0) notes.show(if (had == 1) "The club had one of these already. That one stays as it was." else "The club had $had of these already. Those stay as they were.")
+        }
+    }
+
+    /** When it [read] one of its finished books, and whether that's its [favorite], of which there is one. Only what's new is sent. */
+    suspend fun setShelfBook(book: ClubBook, read: ReadWhen, favorite: Boolean): Outcome = one(book.id) {
+        shelf("Couldn't save that. Try again.", book, { club -> club.finished.any { it.id == book.id && it.read == read && it.favorite == favorite } }) {
+            if (read != book.read) backend.setReadWhen(clubId, book.id, read)
+            if (favorite != book.favorite) backend.setFavorite(book.id, favorite)
+        }
+    }
+
+    /** Its discussion goes with it. */
+    suspend fun takeOff(book: ClubBook): Outcome = one(book.id) {
+        shelf("Couldn't take that book off. Try again.", book, { club -> club.finished.none { it.id == book.id } }) { backend.removeFinished(clubId, book.id) }
+    }
+
+    /** The club is asked again after it, which has all of it in order. */
+    private suspend fun shelf(failed: String, book: ClubBook, done: (Club) -> Boolean, save: suspend () -> Unit): Outcome =
+        page.saved(clubs, failed, { closed(it, book) ?: NOT_YOUR_SHELF }, done, { it }, save)
+
+    /** Why [book] can't be changed on the shelf of the [club] as it is now, or null when it can. */
+    fun closed(club: Club, book: ClubBook): String? = when {
+        !club.role.isAdmin -> NOT_YOUR_SHELF
+        club.finished.none { it.id == book.id } -> "That book isn't on the club's shelf anymore."
+        else -> null
+    }
+
     private suspend fun one(id: String, work: suspend () -> Outcome): Outcome {
         if (!going.compareAndSet(null, id)) return Outcome.Busy
         return viewModelScope.outlasting(notes) {
@@ -105,24 +142,29 @@ class ClubReads(
         }
     }, done, becomes, save)
 
-    private companion object {
-        const val NOT_STARTED = "Couldn't start that book. Try again."
-        const val NOT_SAVED = "Couldn't save that book. Try again."
-        const val NOT_YOURS = "Only club admins can set the club's books."
-        const val GONE = "That book isn't in the club anymore."
+    internal companion object {
+        const val NOT_ADDED = "Couldn't add them. Try again."
+        private const val NOT_YOUR_SHELF = "Only the owner and admins can change the club's shelf."
 
-        fun Club.has(book: ClubBook) = (books + finished).any { it.id == book.id }
+        /** Of several books at once. */
+        private const val PAST = "past books"
+        private const val NOT_STARTED = "Couldn't start that book. Try again."
+        private const val NOT_SAVED = "Couldn't save that book. Try again."
+        private const val NOT_YOURS = "Only club admins can set the club's books."
+        private const val GONE = "That book isn't in the club anymore."
 
-        fun Club.ends(id: String): Club {
+        private fun Club.has(book: ClubBook) = (books + finished).any { it.id == book.id }
+
+        private fun Club.ends(id: String): Club {
             val (ended, others) = books.partition { it.id == id }
             return copy(books = others, finished = ended.map { it.copy(current = false) } + finished.filter { it.id != id })
         }
 
-        fun Club.starts(book: ClubBook, day: String?): Club = (current?.let { ends(it.id) } ?: this).let { club ->
+        private fun Club.starts(book: ClubBook, day: String?): Club = (current?.let { ends(it.id) } ?: this).let { club ->
             club.copy(books = listOf(book.copy(current = true, startedAt = null, finishBy = day)) + club.books.filter { it.id != book.id }, finished = club.finished.filter { it.id != book.id })
         }
 
         /** One it has read waits again. A new one has no id yet, so it comes with the club. */
-        fun Club.next(book: SpaceBook): Club = finished.find { it.book.id == book.id }?.let { copy(books = books + it, finished = finished - it) } ?: this
+        private fun Club.next(book: SpaceBook): Club = finished.find { it.book.id == book.id }?.let { copy(books = books + it, finished = finished - it) } ?: this
     }
 }

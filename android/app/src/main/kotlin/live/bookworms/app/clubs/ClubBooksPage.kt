@@ -1,5 +1,6 @@
 package live.bookworms.app.clubs
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,7 +84,7 @@ import live.bookworms.rules.Words
 private enum class Over { Replace, Finish, Remove, Day }
 
 /** What you can do about the club's books. Those of who runs it do nothing for anybody else. */
-private class ClubBookMoves(val doors: ClubDoors, val own: BookMoves, val busy: Boolean, val share: (Moment) -> Unit, val ask: (Over, ClubBook) -> Unit, val start: (ClubBook) -> Unit)
+private class ClubBookMoves(val doors: ClubDoors, val own: BookMoves, val busy: Boolean, val share: (Moment) -> Unit, val ask: (Over, ClubBook) -> Unit, val start: (ClubBook) -> Unit, val change: (ClubBook) -> Unit)
 
 /**
  * A club's books (ClubBooksView on the iPhone): the one it reads, with where everyone is, what's
@@ -101,6 +102,8 @@ fun ClubBooksPage(model: ClubModel, showing: ShowingModel, reads: ClubReads, she
     var picture by rememberSaveable(stateSaver = keptAsText<Moment?>()) { mutableStateOf(null) }
     var over by rememberSaveable { mutableStateOf<Over?>(null) }
     var about by rememberSaveable { mutableStateOf<String?>(null) }
+    /** One it has read, which who runs it says more about. As it was then, so the sheet stays when it goes meanwhile. */
+    var shelved by rememberSaveable(stateSaver = keptAsText<ClubBook?>()) { mutableStateOf(null) }
     /** The one that's asked about in its place. */
     var starting by rememberSaveable { mutableStateOf<String?>(null) }
     InTheClub(model, shelf, me, {
@@ -127,7 +130,8 @@ fun ClubBooksPage(model: ClubModel, showing: ShowingModel, reads: ClubReads, she
                     over = what
                     about = book.id
                 },
-            ) { starting = it.id }
+                { starting = it.id },
+            ) { shelved = it }
             at.known.old?.let { OutOfDate(it, what = "club", whose = "this") }
             BoxWithConstraints {
                 val now = @Composable { ReadingNow(club, at, me, today, zone, moves) }
@@ -135,7 +139,7 @@ fun ClubBooksPage(model: ClubModel, showing: ShowingModel, reads: ClubReads, she
                     UpNext(club, starting, moves, share) { book ->
                         StartQuestion(book, club.current, today, changing.busy, { day -> changing.run { reads.start(book, club.current?.id, day) } }) { starting = null }
                     }
-                    if (club.finished.isNotEmpty()) Finished(club, at.known.fresh, moves)
+                    if (club.finished.isNotEmpty() || club.role.isAdmin) Finished(club, at.known.fresh, moves)
                 }
                 if (maxWidth >= 720.dp && !Theme.largeText) Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Column(Modifier.weight(1f)) { now() }
@@ -150,6 +154,7 @@ fun ClubBooksPage(model: ClubModel, showing: ShowingModel, reads: ClubReads, she
         val book = club?.let { if (over == Over.Remove) it.upNext else listOfNotNull(it.current) }?.find { it.id == about }
         LaunchedEffect(club == null, book == null) { if (club != null && book == null) over = null }
         if (book != null) Overs(over, club, book, today, reads, doors, { changing.run(it) }) { over = null }
+        shelved?.let { ClubShelfBookSheet(it, reads, today) { shelved = null } }
         picture?.let { SharePictureSheet(it, studio) { picture = null } }
     }
     for (saving in listOf(adding, changing)) (saving.answer as? Outcome.Failed)?.let { Problem(it.words) { saving.told() } }
@@ -288,33 +293,54 @@ private fun UpNext(club: Club, starting: String?, moves: ClubBookMoves, share: (
                             Choice("Start reading it now", R.drawable.play, enabled = !moves.busy) { moves.start(book) },
                             Choice("Remove", R.drawable.remove, danger = true, enabled = !moves.busy) { moves.ask(Over.Remove, book) },
                         )
-                    } else Box(
-                        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { moves.share(club.pick(book)) }.semantics { contentDescription = "Share $title as a picture" }, contentAlignment = Alignment.Center,
-                    ) { Icon(painterResource(R.drawable.share), null, Modifier.size(22.dp), tint = Theme.colors.inkMuted) }
+                    } else IconTap(R.drawable.share, "Share $title as a picture") { moves.share(club.pick(book)) }
                 }
                 if (starting == book.id && club.role.isAdmin) Box(Modifier.padding(top = 4.dp, bottom = 12.dp)) { question(book) }
             }
         }
     }
 
+/** What can be done about a line, at its end. */
+@Composable
+private fun IconTap(@DrawableRes icon: Int, says: String, tap: () -> Unit) = Box(
+    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = tap).semantics { contentDescription = says }, contentAlignment = Alignment.Center,
+) { Icon(painterResource(icon), null, Modifier.size(22.dp), tint = Theme.colors.inkMuted) }
+
 /** A book in a list. Held it has the menu of your own copy, or what gets you one. */
 @Composable
 private fun BookRow(book: ClubBook, open: (String) -> Unit, modifier: Modifier = Modifier) = Held(book.book, modifier) { hold ->
-    OpenRow(book.book.title, listOf(book.book.authors.joinToString()), { open(book.book.id) }, chevron = false, hold = hold) { BookCover(book.book.title, book.book.authors.firstOrNull(), book.book.coverUrl, Modifier.width(36.dp), small = true) }
+    OpenRow(book.book.title, listOf(book.book.authors.joinToString()), { open(book.book.id) }, chevron = false, hold = hold, under = { ClubBookWhen(book) }) { BookCover(book.book.title, book.book.authors.firstOrNull(), book.book.coverUrl, Modifier.width(36.dp), small = true) }
 }
 
 /** All it has read, each with what the club says of it. What's new there comes first. */
 @Composable
-private fun Finished(club: Club, fresh: Map<String, Int>, moves: ClubBookMoves) = TitledCard("Finished", end = { Text(Words.counted(club.finished.size, "book"), color = Theme.colors.inkMuted, style = Theme.footnote) }) {
+private fun Finished(club: Club, fresh: Map<String, Int>, moves: ClubBookMoves) = TitledCard("Finished", end = {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        if (club.finished.isNotEmpty()) Text(Words.counted(club.finished.size, "book"), color = Theme.colors.inkMuted, style = Theme.footnote)
+        if (club.role.isAdmin) CardAction("Add past books", Modifier.reaching()) { moves.doors.past(club.id) }
+    }
+}) {
+    val latest = club.finished.firstOrNull() ?: return@TitledCard Hint("Nothing yet. Add what the club read before Book Worms, and it goes on the club's shelf.")
     Lines(club.finished.sortedBy { (fresh[it.id] ?: 0) == 0 }, { it.id }) { book ->
         val new = fresh[book.id] ?: 0
-        // Under a title it would squeeze, the button lines up with it.
-        Beside(Modifier.fillMaxWidth(), under = 0.dp, inset = 48.dp) {
-            BookRow(book, moves.doors.book)
-            SmallPill("Discussion", { moves.doors.talk(club.id, book.id) }, says = "Discussion for ${book.book.title}" + if (new > 0) ", ${Words.fresh(new)}" else "", fresh = new, strong = new > 0)
+        val title = book.book.title
+        val talk = @Composable { SmallPill("Discussion", { moves.doors.talk(club.id, book.id) }, says = "Discussion for $title" + if (new > 0) ", ${Words.fresh(new)}" else "", fresh = new, strong = new > 0) }
+        val change = @Composable { if (club.role.isAdmin) IconTap(R.drawable.edit, "Change $title") { moves.change(book) } }
+        // Under a title it would squeeze, the button lines up with it. The largest text needs all of the line.
+        if (Theme.largeText) Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BookRow(book, moves.doors.book, Modifier.weight(1f))
+                change()
+            }
+            talk()
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
+            Beside(Modifier.weight(1f), under = 0.dp, inset = 48.dp) {
+                BookRow(book, moves.doors.book)
+                talk()
+            }
+            change()
         }
     }
-    val latest = club.finished.first()
     SmallPill("Share how we rated ${latest.book.title}", { moves.share(Moment.ClubFinish(latest.id, latest.book.id, club.name)) }, icon = R.drawable.share)
 }
 

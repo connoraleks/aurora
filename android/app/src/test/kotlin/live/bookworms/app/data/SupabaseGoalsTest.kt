@@ -100,6 +100,14 @@ class SupabaseGoalsTest {
         assertEquals(listOf(json("""{"p_year":2027,"p_unit":"pages","p_target":5000}"""), json("""{"p_year":2026,"p_unit":"books","p_target":null}""")), sent("rpc/set_reading_goal"))
     }
 
+    @Test fun `closing the card that asks for one is kept with the year, and nothing else changes`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /rest/v1/signup_answers", "", 201)
+        backend.closeGoalPrompt(2027)
+        assertEquals("user_id", service.asked("POST /rest/v1/signup_answers").single().param("on_conflict"))
+        assertEquals(listOf(json("""{"user_id":"$ME","goal_prompt_closed_for":2027}""")), sent("POST /rest/v1/signup_answers"))
+    }
+
     @Test fun `a day's goal is saved in one go, with only what changed`() = runBlocking {
         val backend = signedIn()
         service.answer("POST /rest/v1/user_settings", "")

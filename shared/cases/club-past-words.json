@@ -1,0 +1,8 @@
+{"from": "src/domain/club-past-books.ts", "cases": [
+  {"in":0,"out":{"add":"Add books","readBy":"0 of you have read it"}},
+  {"in":1,"out":{"add":"Add 1 book","readBy":"1 of you have read it"}},
+  {"in":2,"out":{"add":"Add 2 books","readBy":"Two of you have read it"}},
+  {"in":3,"out":{"add":"Add 3 books","readBy":"3 of you have read it"}},
+  {"in":50,"out":{"add":"Add 50 books","readBy":"50 of you have read it"}},
+  {"in":1200,"out":{"add":"Add 1,200 books","readBy":"1,200 of you have read it"}}
+]}

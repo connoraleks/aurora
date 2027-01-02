@@ -36,17 +36,18 @@ import live.bookworms.rules.Trophy
  * Your week and the year's goal (ThisWeekCard on the iPhone). The week is one button to all your
  * [stats], what's under it another to your [goals], and at its foot is the achievement you're
  * closest to, [almost], which leads to all of them. A [compact] one stands beside another card:
- * its words share their lines, and what height that one has over goes to the bars.
+ * its words share their lines, and what height that one has over goes to the bars. While Home has [asked] for a goal this card doesn't.
  */
 @Composable
-internal fun WeekCard(week: ReadingStats, compact: Boolean, almost: Trophy?, stats: () -> Unit, goals: () -> Unit, trophy: (key: String) -> Unit, modifier: Modifier = Modifier) = GlassPanel(modifier.fillMaxWidth(), padding = 0.dp) {
+internal fun WeekCard(week: ReadingStats, compact: Boolean, almost: Trophy?, stats: () -> Unit, goals: () -> Unit, trophy: (key: String) -> Unit, modifier: Modifier = Modifier, asked: Boolean = false) = GlassPanel(modifier.fillMaxWidth(), padding = 0.dp) {
     val space = if (compact) 12.dp else 16.dp
+    val goal = week.currentGoal
+    val goalRow = goal != null || !asked
     Column(if (compact) Modifier.fillMaxHeight() else Modifier) {
-        Week(week, compact, space, (if (compact) Modifier.weight(1f) else Modifier).clickable(role = Role.Button, onClick = stats).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = space))
-        RowDivider(Modifier.padding(horizontal = 20.dp))
-        val goal = week.currentGoal
+        Week(week, compact, space, (if (compact) Modifier.weight(1f) else Modifier).clickable(role = Role.Button, onClick = stats).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = if (goalRow || almost != null) space else 20.dp))
+        if (goalRow) RowDivider(Modifier.padding(horizontal = 20.dp))
         val inner = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = goals).heightIn(min = 48.dp).padding(start = 20.dp, end = 20.dp, top = space, bottom = if (almost == null) 20.dp else space)
-        if (compact && goal != null) {
+        if (!goalRow) Unit else if (compact && goal != null) {
             Row(inner, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 GoalSummary(goal, week.year.year, Modifier.weight(1f), ring = 46.dp)
                 Chevron()

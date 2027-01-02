@@ -75,7 +75,7 @@ internal fun YearGoalCard(stats: ReadingStats, goals: Goals) {
 
 /** Sets the goals of these [years]: this one and, in December, the next (GoalEditor on the iPhone). */
 @Composable
-private fun YearGoalSheet(years: List<GoalYear>, goals: Goals, close: () -> Unit) {
+internal fun YearGoalSheet(years: List<GoalYear>, goals: Goals, close: () -> Unit) {
     // What it was opened with, also once it's saved.
     val opened = rememberSaveable(saver = keptAsText()) { years }
     var year by rememberSaveable { mutableIntStateOf(YearGoals.first(opened).year) }

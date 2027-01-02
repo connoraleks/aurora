@@ -64,6 +64,9 @@ internal sealed interface FirstDay {
     /** Not known yet. */
     data object Wait : FirstDay
 
+    /** Set a goal for this [year], in December and January. It can start [later]. */
+    data class Goal(val year: Int, val later: Boolean) : FirstDay
+
     /** What's left to do, and what you did. */
     data class Steps(val hasBook: Boolean, val hasClub: Boolean, val hasFriend: Boolean) : FirstDay
 
@@ -185,8 +188,8 @@ internal fun GettingStarted.today(hasBook: Boolean, me: Me?): FirstDay {
 
 /** The top of a card you can put away. */
 @Composable
-private fun Closable(title: String, says: String, close: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(title, Modifier.weight(1f).semantics { heading() }, style = Theme.display(22))
+internal fun Closable(title: String, says: String, close: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(title, Modifier.weight(1f).padding(vertical = 6.dp).semantics { heading() }, style = Theme.display(22))
     // Its mark lines up with the card's edge.
     IconButton(close, Modifier.offset(x = 14.dp).size(48.dp).semantics { contentDescription = says }) { TextIcon(R.drawable.close, 20.dp, Theme.colors.inkMuted) }
 }

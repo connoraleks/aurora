@@ -6,11 +6,14 @@ import io.github.jan.supabase.postgrest.query.filter.PostgrestFilterBuilder
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import live.bookworms.rules.ReadWhen
 
 /** A club's books at the database, changed as the iPhone app does. Who may is decided there. */
 internal class SupabaseClubBooks(private val door: SupabaseDoor) : ClubBooksBackend {
@@ -26,16 +29,7 @@ internal class SupabaseClubBooks(private val door: SupabaseDoor) : ClubBooksBack
         eq("club_id", clubId)
     }
 
-    override suspend fun dropClubBook(clubId: String, clubBookId: String) = door.signedIn {
-        door.found(books.delete {
-            filter {
-                eq("id", clubBookId)
-                eq("club_id", clubId)
-                eq("status", UPCOMING)
-            }
-            select(Columns.list("id"))
-        }.data)
-    }
+    override suspend fun dropClubBook(clubId: String, clubBookId: String) = take(clubId, clubBookId, UPCOMING)
 
     override suspend fun chooseClubBook(clubId: String, bookId: String, now: Boolean) = door.signedIn {
         suspend fun put(status: String, stays: Boolean) = books.upsert(buildJsonObject {
@@ -74,6 +68,47 @@ internal class SupabaseClubBooks(private val door: SupabaseDoor) : ClubBooksBack
     override suspend fun clubFinishDay(clubBookId: String): String? = door.signedIn {
         val rows = door.rows(books.select(Columns.list("finish_by")) { filter { eq("id", clubBookId) } }.data)
         rows.firstOrNull()?.jsonObject?.get("finish_by")?.jsonPrimitive?.contentOrNull
+    }
+
+    override suspend fun addPastBooks(clubId: String, books: List<PastBook>): Int = door.signedIn {
+        val past = buildJsonArray {
+            for ((id, read) in books) addJsonObject {
+                put("book_id", id)
+                put("year", read.year)
+                put("month", read.month)
+            }
+        }
+        door.call("add_past_club_books", "p_club" to JsonPrimitive(clubId), "p_books" to past).trim().toInt()
+    }
+
+    override suspend fun setReadWhen(clubId: String, clubBookId: String, read: ReadWhen) = change(
+        buildJsonObject {
+            put("read_year", read.year)
+            put("read_month", read.month)
+        },
+    ) {
+        eq("id", clubBookId)
+        eq("club_id", clubId)
+        eq("status", FINISHED)
+    }
+
+    override suspend fun setFavorite(clubBookId: String, on: Boolean) = door.signedIn {
+        door.call("set_club_favorite", "p_club_book" to JsonPrimitive(clubBookId), "p_on" to JsonPrimitive(on))
+        Unit
+    }
+
+    override suspend fun removeFinished(clubId: String, clubBookId: String) = take(clubId, clubBookId, FINISHED)
+
+    /** Takes one off while it's still what it was. */
+    private suspend fun take(clubId: String, clubBookId: String, status: String) = door.signedIn {
+        door.found(books.delete {
+            filter {
+                eq("id", clubBookId)
+                eq("club_id", clubId)
+                eq("status", status)
+            }
+            select(Columns.list("id"))
+        }.data)
     }
 
     private fun status(to: String) = buildJsonObject { put("status", to) }

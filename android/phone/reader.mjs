@@ -1,11 +1,11 @@
-// Makes forty-six readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes forty-eight readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
 // stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, one has no books yet,
 // one asks another to be friends, one is that one's friend and a stranger to the first, one makes a page of
 // their own that a friend looks at, one is about to earn their first achievement, one starts a club and one
 // joins it, two talk about a book one is further along in, two meet about one, two vote and want to read the same, two pick their club's next book, two share its library, two read toward its goal, one shares what their
-// club votes on with another, two compete, one sends another a book and a note, two read a book together, one lends another a book, one shares a shelf with a friend, and one would give a friend a book. Prints what the tests are told, as Gradle properties.
+// club votes on with another, two compete, one sends another a book and a note, two read a book together, one lends another a book, one shares a shelf with a friend, one would give a friend a book, and two say what their club read before. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -25,8 +25,11 @@ async function ask(path, method, body, headers = {}) {
 }
 const add = (table, rows) => ask(`/rest/v1/${table}`, "POST", rows, { Prefer: "return=representation" });
 
-/** Somebody with a password who is all set up. `picture` is a file for their profile. `fresh`: Make it yours has yet to come by itself. */
-async function signUp(name, picture, fresh = false) {
+/** The year Home would ask for a goal for. Everybody said no to that already, or its card would lie over what a test looks at. */
+const goalYear = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).getUTCFullYear();
+
+/** Somebody with a password who is all set up. `picture` is a file for their profile. `fresh`: Make it yours has yet to come by itself. `asked`: in December and January Home asks them for the new year's goal. */
+async function signUp(name, picture, fresh = false, asked = false) {
   const username = `t_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
   const email = `${username}@example.com`;
   const password = randomUUID();
@@ -38,7 +41,7 @@ async function signUp(name, picture, fresh = false) {
   await ask(`/rest/v1/profiles?id=eq.${id}`, "PATCH", {
     username, display_name: name, onboarded_at: now, ...(picture && { avatar_url: `${api}/storage/v1/object/public/avatars/${id}/phone.png` }),
   });
-  if (!fresh) await add("signup_answers", { user_id: id, make_it_yours_seen_at: now });
+  if (!fresh) await add("signup_answers", { user_id: id, make_it_yours_seen_at: now, ...(!asked && { goal_prompt_closed_for: goalYear }) });
   return { id, email, password };
 }
 const addBooks = (by, books) => add("books", books.map((book) => ({ ...book, created_by: by })));
@@ -340,12 +343,18 @@ const wishing = await signUp("Hollis Crewe");
 await addCopies(wishing.id, await addBooks(wishing.id, [{ title: "The Kite Maker", authors: ["Wren Aldous"], page_count: 280, open_library_id: "OL900004W" }]), { "The Kite Maker": { status: "want_to_read" } });
 await add("friendships", { requester_id: giving.id, addressee_id: wishing.id, status: "accepted", responded_at: new Date().toISOString() });
 
+// The names PastBooksPathTest looks for: the one who runs a club, whom Home asks for a goal, and a member of it.
+const remembering = await signUp("Ephraim Holt", undefined, false, true);
+const listening = await signUp("Saskia Voss");
+const bell = await addBooks(remembering.id, [{ title: "The Bell at Farrow", authors: ["Nell Strand"], page_count: 300 }]);
+for (const who of [remembering, listening]) await addCopies(who.id, bell, { "The Bell at Farrow": midway });
+
 // Everybody has every achievement already and has seen it, or the card for a new one would lie over what a test
 // looks at. Two have yet to get their first: it's what their tests are about.
 const stamps = await ask("/rest/v1/achievements?select=key,thresholds,yearly", "GET");
 const year = new Date().getFullYear();
 const seen_at = "2026-01-01T12:00:00Z";
-for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting, running, ranking, adding, opening, counting, helping, furnishing, calling, sharing, following, racing, chasing, sending, receiving, pacing, keeping, lending, borrowing, gathering, visiting, giving, wishing]) {
+for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting, running, ranking, adding, opening, counting, helping, furnishing, calling, sharing, following, racing, chasing, sending, receiving, pacing, keeping, lending, borrowing, gathering, visiting, giving, wishing, remembering, listening]) {
   const has = [stacking, earning].includes(who) ? stamps.filter((stamp) => stamp.key !== "bookworm") : stamps;
   await add("user_achievements", has.flatMap(({ key, thresholds, yearly }) =>
     (yearly ? [year - 1, year, year + 1] : thresholds.map((_, i) => i + 1)).map((level) => ({ user_id: who.id, key, level, earned_at: seen_at, seen_at, backfilled: true }))));
@@ -398,5 +407,7 @@ const args = {
   visitingEmail: visiting.email, visitingPassword: visiting.password, visitingUserId: visiting.id,
   givingEmail: giving.email, givingPassword: giving.password, givingUserId: giving.id,
   wishingEmail: wishing.email, wishingPassword: wishing.password, wishingUserId: wishing.id,
+  rememberingEmail: remembering.email, rememberingPassword: remembering.password, rememberingUserId: remembering.id,
+  listeningEmail: listening.email, listeningPassword: listening.password, listeningUserId: listening.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

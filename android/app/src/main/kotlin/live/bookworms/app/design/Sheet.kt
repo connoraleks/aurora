@@ -69,14 +69,14 @@ class SheetAction(val label: String, val working: Boolean = false, val enabled: 
  * so what you type in stays in place while the rest comes and goes. The [foot] stays under what scrolls,
  * and [over] lies over all of it. What has to be done [before] it goes is done first. A sheet with steps
  * has an arrow [back] to the one before, which the phone's own Back takes too. The ✕ stands at the end then,
- * so such a step has no [action].
+ * so such a step has no [action]. [leaving] is what it asks when what's unsaved isn't something you wrote.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSheet(
     title: String, close: () -> Unit, unsaved: Boolean = false, done: Boolean = false, action: SheetAction? = null,
     scroll: ScrollState = rememberScrollState(), way: String = "Cancel", full: Boolean = false,
-    save: (() -> Unit)? = null, foot: (@Composable () -> Unit)? = null, before: Before? = null, over: (@Composable () -> Unit)? = null, back: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+    save: (() -> Unit)? = null, foot: (@Composable () -> Unit)? = null, before: Before? = null, over: (@Composable () -> Unit)? = null, back: (() -> Unit)? = null, leaving: Leaving = Leaving(), content: @Composable ColumnScope.() -> Unit,
 ) = OnCard {
     var asking by remember { mutableStateOf(false) }
     var going by remember { mutableStateOf(false) }
@@ -140,10 +140,13 @@ fun AppSheet(
             going = true
             leave()
         }
-        if (save == null) Question("Discard what you wrote?", "Discard", discard, keep = "Keep writing") { asking = false }
+        if (save == null) Question(leaving.words, leaving.action, discard, keep = leaving.keep) { asking = false }
         else Question("Save your changes?", "Discard", discard, keep = "Keep editing", other = "Save" to save, loses = false) { asking = false }
     }
 }
+
+/** Asks before what you did in a sheet is lost. [action] loses it. */
+class Leaving(val words: String = "Discard what you wrote?", val action: String = "Discard", val keep: String = "Keep writing")
 
 /** What a sheet does before it goes: [settle] what [waits]. It stays when that's false. */
 class Before(val waits: () -> Boolean, val settle: suspend () -> Boolean)

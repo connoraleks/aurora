@@ -4,7 +4,7 @@ import { paceProgress, startingUnit, suggestEnd, suggestTarget, weekLabel, type 
 import { describeToday } from "./rings";
 import { ask, type SharedCases } from "./shared-cases-ask";
 import { countFinished, goalOrder, shelfGoalLine, shelfGoalPace } from "./shelf-goals";
-import { goalTargetText, goalYearFirst, type GoalChoice, type UpcomingGoal } from "./stats";
+import { goalPromptText, goalTargetText, goalYearFirst, type GoalChoice, type UpcomingGoal } from "./stats";
 
 // Your goals and Home's own order (shared-cases.ts says what these are for).
 
@@ -16,6 +16,7 @@ const books: GoalChoice = { unit: "books", target: 24 };
 
 export const GOALS_CASES: Record<string, SharedCases> = {
   "goal-target": ask("src/domain/stats.ts", [books, { unit: "books", target: 1 }, { unit: "pages", target: 5000 }, { unit: "hours", target: 1 }] as GoalChoice[], goalTargetText),
+  "goal-prompt-text": ask("src/domain/stats.ts", [true, false], goalPromptText),
   "goal-year-first": ask(
     "src/domain/stats.ts",
     [

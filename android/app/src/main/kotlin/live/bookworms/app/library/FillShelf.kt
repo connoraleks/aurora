@@ -139,20 +139,20 @@ internal fun FillShelf(shelfId: String, model: ShelfModel, mine: MyShelves, addi
 
 private const val SHELF = "this shelf"
 
-/** Looks for books, or what else is in [scope], with what you type in it. It's where you begin, and its keyboard goes as you scroll through what was found. */
+/** Looks for books, or what else is in [scope], with what you type in it. It's where you [begin][begins], and its keyboard goes as you scroll through what was found. */
 @Composable
-internal fun FinderField(text: TextFieldState, label: String, name: String, finder: SearchModel, scroll: ScrollState, scope: SearchScope = SearchScope.Books) {
+internal fun FinderField(text: TextFieldState, label: String, name: String, finder: SearchModel, scroll: ScrollState, scope: SearchScope = SearchScope.Books, begins: Boolean = true) {
     val typed = text.text.trim().toString()
     LaunchedEffect(typed, scope) { finder.look(typed, scope) }
-    FinderField(text, label, name, scroll, finder::again)
+    FinderField(text, label, name, scroll, finder::again, begins)
 }
 
 /** The same for whoever looks for what's typed by itself. [again] is for the keyboard's own button. */
 @Composable
-internal fun FinderField(text: TextFieldState, label: String, name: String, scroll: ScrollState, again: () -> Unit) {
+internal fun FinderField(text: TextFieldState, label: String, name: String, scroll: ScrollState, again: () -> Unit, begins: Boolean = true) {
     val keys = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
-    var began by rememberSaveable { mutableStateOf(false) }
+    var began by rememberSaveable { mutableStateOf(!begins) }
     LaunchedEffect(Unit) {
         if (!began) focus.requestFocus()
         began = true

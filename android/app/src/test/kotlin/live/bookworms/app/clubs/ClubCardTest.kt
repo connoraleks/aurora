@@ -42,16 +42,18 @@ class ClubCardTest : OnTide() {
     private fun ready() = until { has(hasClickAction() and hasText("Share") and isEnabled()) }
     private fun room() = inRoom { ClubPage(club, ClubReads(service, yourClubs, club, "tide", notes) { "2026-12-31" }, MeetingsModel(service, club, yourClubs, store, "tide", ME, notes) { time }, yourBooks, ME, clubDoors, { time }) {} }
 
-    @Test fun `who runs the club can decorate its room, and everybody has its card`() {
+    @Test fun `who runs the club can decorate its room and fill its shelf, and everybody has its card`() {
         room()
         appears("Club room")
         called("Decorate the club room").press()
+        button("Add past books").press()
         button("Club card").press()
-        assertEquals(listOf("decorate tide", "card of tide"), opened)
+        assertEquals(listOf("decorate tide", "past books of tide", "card of tide"), opened)
         page.everyTargetIsBigEnough()
         role(ClubRole.Member)
         later { club.load() }
         until { !has(hasContentDescription("Decorate the club room")) }
+        assertFalse(has(hasText("Add past books")))
         button("Club card").press()
         assertEquals("card of tide", opened.last())
     }

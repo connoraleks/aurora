@@ -244,6 +244,25 @@ class ShelfModelTest {
         assertEquals(week, model.stats.value)
     }
 
+    @Test fun `closing the card for a goal holds for what's kept, and for an answer from before it`() = runBlocking {
+        service.stats = week.copy(goalPrompt = 2027)
+        val model = model().apply { load() }
+        until { model.stats.value?.goalPrompt == 2027 }
+        model.askForGoal(2027, ask = false)
+        assertEquals(null, model.stats.value?.goalPrompt)
+        until { runBlocking { copies.read(ME, "stats", ReadingStats.serializer())?.let { it.goalPrompt == null } == true } }
+        model.askStats()
+        assertEquals(null, model.stats.value?.goalPrompt)
+        // That didn't save.
+        model.askForGoal(2027, ask = true)
+        assertEquals(2027, model.stats.value?.goalPrompt)
+        // Another year's is another card.
+        model.askForGoal(2027, ask = false)
+        service.stats = week.copy(goalPrompt = 2028)
+        model.askStats()
+        assertEquals(2028, model.stats.value?.goalPrompt)
+    }
+
     @Test fun `what an older version kept doesn't count as knowing your week`() = runBlocking {
         copies.write(ME, "stats", ReadingStats.serializer(), ReadingStats("2026-12-28"))
         fails(null)

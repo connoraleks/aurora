@@ -1,0 +1,9 @@
+{"from": "src/domain/club-past-books.ts", "cases": [
+  {"in":{"year":null,"month":null},"out":{"short":null,"long":null}},
+  {"in":{"year":2024,"month":null},"out":{"short":"2024","long":"2024"}},
+  {"in":{"year":2024,"month":3},"out":{"short":"Mar 2024","long":"March 2024"}},
+  {"in":{"year":1999,"month":9},"out":{"short":"Sep 1999","long":"September 1999"}},
+  {"in":{"year":2027,"month":12},"out":{"short":"Dec 2027","long":"December 2027"}},
+  {"in":{"year":2024,"month":13},"out":{"short":"2024","long":"2024"}},
+  {"in":{"year":null,"month":5},"out":{"short":null,"long":null}}
+]}

@@ -3,6 +3,7 @@ import { bookCardClubLine, clubProgressLabel, clubReading, myProgressLabel, newC
 import { booksStatus, CLUB_FINISH_DAYS, clubStanding, finishByShort, finishByStatus, pollsStatus, readingSince, reportsStatus, wishlistStatus } from "./club-hub";
 import { declinedNote, inviteErrorMessage, inviteStateLabel, inviteSummary, type ClubInviteState } from "./club-invites";
 import { clubColor, clubInk, emblemLabel, parseClubLook } from "./club-look";
+import { PAST_WORDS, pastBookIdeas, pastMonths, pastYears, readByLine, readWhen } from "./club-past-books";
 import { canChangeRole, canEditClub, canLeave, canRemove, type Role } from "./club-roles";
 import { clubTheme, memberLine, parseClubRoom, parseRoomLook, roomPortraits, roomShelf, roomStats } from "./club-room";
 import { sharedEmpty, sharedLine, sharedReaders } from "./club-shared-books";
@@ -328,6 +329,37 @@ export const CLUBS_CASES: Record<string, SharedCases> = {
     const line = sharedLine(books, members);
     return { empty: sharedEmpty(members), line: line && { text: line.text, book: line.book.id } };
   }),
+
+  "club-read-when": ask(
+    "src/domain/club-past-books.ts",
+    [{ year: null, month: null }, { year: 2024, month: null }, { year: 2024, month: 3 }, { year: 1999, month: 9 }, { year: 2027, month: 12 }, { year: 2024, month: 13 }, { year: null, month: 5 }],
+    (when) => ({ short: readWhen(when), long: readWhen(when, true) }),
+  ),
+
+  "club-past-years": ask("src/domain/club-past-books.ts", ["2027-01-02", "2026-12-31"], pastYears),
+
+  "club-past-months": ask(
+    "src/domain/club-past-books.ts",
+    [{ year: 2027, today: "2027-01-02" }, { year: 2026, today: "2027-01-02" }, { year: 2026, today: "2026-09-30" }, { year: 2026, today: "2026-12-01" }],
+    ({ year, today }) => pastMonths(year, today),
+  ),
+
+  "club-past-ideas": ask(
+    "src/domain/club-past-books.ts",
+    [
+      { shared: [], has: [] },
+      { shared: ["a|Emma", "b|Dune", "c|Circe"], has: [] },
+      // The same book by its id, and another edition by its title.
+      { shared: ["a|Emma", "b|Dune", "c|Circe"], has: ["a|Emma: a novel", "x|DUNE!"] },
+      { shared: Array.from({ length: 24 }, (_, i) => `s${i}|Saga ${i}`), has: ["s0|Saga 0"] },
+    ],
+    ({ shared, has }) => {
+      const book = (said: string) => ({ ...spaceBook(said.split("|")[0]!), title: said.split("|")[1]! });
+      return pastBookIdeas(shared.map((s) => ({ ...book(s), readers: [] })), has.map(book)).map((b) => b.id);
+    },
+  ),
+
+  "club-past-words": ask("src/domain/club-past-books.ts", [0, 1, 2, 3, 50, 1200], (n) => ({ add: PAST_WORDS.add(n), readBy: readByLine(n) })),
 
   "shared-readers": ask("src/domain/club-shared-books.ts", [[], ["Ana"], ["you", "Ana"], ["you", "Ana", "Leo"]], sharedReaders),
 

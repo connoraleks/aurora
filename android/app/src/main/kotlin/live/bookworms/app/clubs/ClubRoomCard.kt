@@ -121,8 +121,9 @@ internal fun ClubRoomCard(club: Club, quests: List<Quest>?, doors: ClubDoors) = 
                 }
             }
             club.description?.let { Hint(it) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (club.role.isAdmin) SmallPill("Decorate", { doors.decorate(club.id) }, icon = R.drawable.palette, says = "Decorate the club room")
+                if (club.role.isAdmin) SmallPill("Add past books", { doors.past(club.id) }, icon = R.drawable.plus)
                 SmallPill(TITLE, { doors.card(club.id) }, icon = R.drawable.library_card)
             }
         }

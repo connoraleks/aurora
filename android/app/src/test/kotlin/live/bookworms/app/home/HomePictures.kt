@@ -52,6 +52,7 @@ import live.bookworms.rules.ReviewPart
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Suggestion
 import live.bookworms.rules.SuggestionRow
+import live.bookworms.rules.UpcomingGoal
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -199,6 +200,12 @@ class HomePictures {
         nobody()
         service.invitation = Invitation(hasLogged = true, done = false)
         draw("home-invite", hasText("Reading's better together")) { onNodeWithText("Also reading").performScrollTo() }
+    }
+
+    @Test fun `home, asking for next year's goal`() {
+        reading()
+        service.stats = service.stats.copy(yearGoal = null, upcomingGoal = UpcomingGoal(2027), goalPrompt = 2027)
+        draw("home-goal-card", hasText("Set your 2027 reading goal"))
     }
 
     @Test fun `home, the first day`() {

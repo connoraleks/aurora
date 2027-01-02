@@ -16,6 +16,8 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.outlasting
+import live.bookworms.app.library.twice
+import live.bookworms.app.library.unlessOffline
 import live.bookworms.rules.GoalChoice
 import live.bookworms.rules.PaceGoal
 
@@ -41,6 +43,20 @@ class Goals(private val backend: GoalsBackend, private val shelf: ShelfModel, pr
     suspend fun setYears(goals: List<Pair<Int, GoalChoice?>>): Outcome {
         if (goals.isEmpty()) return Outcome.Saved
         return saving({ stats -> goals.all { (year, goal) -> stats.goalFor(year) == goal } }) { for ((year, goal) in goals) backend.setYearGoal(year, goal) }
+    }
+
+    /** Puts Home's card for this year's goal away. It's back when that didn't save. */
+    suspend fun closePrompt(year: Int): Outcome {
+        shelf.askForGoal(year, ask = false)
+        return viewModelScope.outlasting(notes) {
+            try {
+                twice { backend.closeGoalPrompt(year) }
+                Outcome.Saved
+            } catch (e: BackendError) {
+                shelf.askForGoal(year, ask = true)
+                Outcome.Failed(BookActions.DIDNT_SAVE.unlessOffline(e))
+            }
+        }
     }
 
     /** With only what changed in it. */

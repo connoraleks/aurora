@@ -88,6 +88,8 @@ import live.bookworms.app.friends.Shown
 import live.bookworms.app.friends.invitation
 import live.bookworms.app.friends.isStill
 import live.bookworms.app.friends.moment
+import live.bookworms.app.goals.Goals
+import live.bookworms.app.goals.YearGoalSheet
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.BooksPage
 import live.bookworms.app.library.CoverButton
@@ -107,12 +109,14 @@ import live.bookworms.app.settings.SettingsGear
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.RingsToday
 import live.bookworms.rules.Estimates
+import live.bookworms.rules.GoalYear
 import live.bookworms.rules.Greeting
 import live.bookworms.rules.HomeCard
 import live.bookworms.rules.HomeOrder
 import live.bookworms.rules.Percent
 import live.bookworms.rules.Trophy
 import live.bookworms.rules.Words
+import live.bookworms.rules.YearGoals
 
 /**
  * Home (HomeView on the iPhone): the book you're in, your week, what else you're reading and what's
@@ -122,7 +126,7 @@ import live.bookworms.rules.Words
  */
 @Composable
 fun HomeScreen(
-    shelf: ShelfModel, me: Me?, home: HomeCards, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, find: () -> Unit, import: () -> Unit, stats: () -> Unit, goals: () -> Unit, friends: HomeFriends, clubs: ClubsHere, race: CardClubs, almost: AlmostThere, trophy: (key: String) -> Unit,
+    shelf: ShelfModel, me: Me?, home: HomeCards, actions: BookActions, chapters: suspend (bookId: String) -> ChapterLists, start: GettingStarted, goal: Goals, find: () -> Unit, import: () -> Unit, stats: () -> Unit, goals: () -> Unit, friends: HomeFriends, clubs: ClubsHere, race: CardClubs, almost: AlmostThere, trophy: (key: String) -> Unit,
     toTop: Int = 0, now: () -> LocalDateTime = LocalDateTime::now, notice: (@Composable (Modifier) -> Unit)? = null, next: @Composable (Modifier) -> Unit, open: (bookId: String) -> Unit,
 ) {
     var logging by rememberSaveable { mutableStateOf<String?>(null) }
@@ -152,6 +156,9 @@ fun HomeScreen(
     val context = LocalContext.current
     val invite: () -> Unit = { me?.username?.let { if (!context.shareWords(invitation(it))) problem = NO_SHARING } }
     val closeInvitation: () -> Unit = { scope.launch { (start.close() as? Outcome.Failed)?.let { problem = it.words } } }
+    /** The year Home asks for a goal for. Its sheet stays while the card goes. */
+    val goalless = YearGoals.asks(numbers?.goalPrompt, today)
+    var settingGoal by rememberSaveable { mutableStateOf<Int?>(null) }
     val clear: () -> Unit = { scope.launch { (friends.activity.clearCheers() as? Outcome.Failed)?.let { problem = it.words } } }
 
     val yours = clubs.now(at)
@@ -194,10 +201,16 @@ fun HomeScreen(
                     is ShelfState.Failed -> NoBooks(state.offline, trying, Modifier.padding(sides), again)
                     is ShelfState.Books, ShelfState.Empty -> {
                         val empty = state == ShelfState.Empty
-                        val day = start.today(hasBook = !empty, me)
+                        // One card that asks something at a time, and the new year's goal comes first.
+                        val day = when {
+                            goalless != null -> FirstDay.Goal(goalless, later = goalless > today.year)
+                            numbers == null && lost == null && YearGoals.askable(today) != null -> FirstDay.Wait
+                            else -> start.today(hasBook = !empty, me)
+                        }
                         Books(
-                            books.orEmpty(), numbers, near, others, at, friends, clear, ended?.let { { modifier -> LastWeekCard(it, friends.activity.userId, friends.board, modifier) } }, yours.takeIf { !it.lists?.clubs.isNullOrEmpty() }?.let { { modifier -> YourClubs(it, alone = (state as? ShelfState.Books)?.old == null, modifier) } }, order, twoColumns(width, Theme.largeText), width >= STACKED, sides, { logging = it.id }, stats, goals, trophy,
+                            books.orEmpty(), numbers, near, others, at, friends, clear, ended?.let { { modifier -> LastWeekCard(it, friends.activity.userId, friends.board, modifier) } }, yours.takeIf { !it.lists?.clubs.isNullOrEmpty() }?.let { { modifier -> YourClubs(it, alone = (state as? ShelfState.Books)?.old == null, modifier) } }, order, twoColumns(width, Theme.largeText), width >= STACKED, sides, { logging = it.id }, stats, goals, trophy, asksForGoal = goalless != null,
                             first = when (day) {
+                                is FirstDay.Goal -> ({ GoalPrompt(day.year, day.later, { settingGoal = day.year }, { scope.launch { (goal.closePrompt(day.year) as? Outcome.Failed)?.let { problem = it.words } } }, it) })
                                 is FirstDay.Invite -> ({ BringSomebody(invite, clubs.doors.start.takeIf { day.start }, yours.lists?.clubs?.let(::smallestYouRun)?.let { club -> { clubs.doors.invite(club.id) } }, closeInvitation, it) })
                                 is FirstDay.Steps -> ({ GettingStartedCard(day, find, import, clubs.doors.all, { friends.doors.people(true) }, start::hide, it) })
                                 // It says nothing of "Nothing on the go" until it's known which of the two it is.
@@ -220,6 +233,7 @@ fun HomeScreen(
     }
     problem?.let { Problem(it) { problem = null } }
     if (arranging) ArrangeHome(home) { arranging = false }
+    settingGoal?.let { YearGoalSheet(listOf(GoalYear(it, goal = null, later = it > today.year)), goal) { settingGoal = null } }
     logging?.let { id ->
         // It may have left the library since, on another phone.
         val row = books?.find { it.id == id }
@@ -276,7 +290,7 @@ private fun Today(stats: ReadingStats, now: () -> LocalDateTime) {
  */
 @Composable
 private fun Books(
-    books: List<ShelfRow>, stats: ReadingStats?, almost: Trophy?, news: HomeNews, now: Instant, friends: HomeFriends, clear: () -> Unit, league: (@Composable (Modifier) -> Unit)?, clubs: (@Composable (Modifier) -> Unit)?, order: HomeOrder, twoColumns: Boolean, wide: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit, openGoals: () -> Unit, openTrophy: (key: String) -> Unit,
+    books: List<ShelfRow>, stats: ReadingStats?, almost: Trophy?, news: HomeNews, now: Instant, friends: HomeFriends, clear: () -> Unit, league: (@Composable (Modifier) -> Unit)?, clubs: (@Composable (Modifier) -> Unit)?, order: HomeOrder, twoColumns: Boolean, wide: Boolean, sides: PaddingValues, log: (ShelfRow) -> Unit, openStats: () -> Unit, openGoals: () -> Unit, openTrophy: (key: String) -> Unit, asksForGoal: Boolean,
     first: (@Composable (Modifier) -> Unit)?, asks: Boolean, between: @Composable (Modifier) -> Unit, club: (@Composable () -> Unit)?, suggested: @Composable (Modifier) -> Unit, open: (ShelfRow) -> Unit,
 ) {
     val reading = remember(books) { books.reading() }
@@ -293,7 +307,7 @@ private fun Books(
     val cheers: (@Composable (Modifier) -> Unit)? = if (news.cheers.isEmpty()) null else ({ CheersForYou(news.cheers, friends.cheers, clear, it) })
     // Without your week the one you're closest to stands on a card of its own.
     val week = @Composable { compact: Boolean, modifier: Modifier ->
-        if (numbers != null) WeekCard(numbers, compact, almost, openStats, openGoals, openTrophy, modifier) else if (almost != null) AlmostThereCard(almost, openTrophy, modifier)
+        if (numbers != null) WeekCard(numbers, compact, almost, openStats, openGoals, openTrophy, modifier, asked = asksForGoal) else if (almost != null) AlmostThereCard(almost, openTrophy, modifier)
     }
     val readers = @Composable { room: PaddingValues -> ReadingNowRow(news.reading, news.friends, now, friends.doors, room) }
 

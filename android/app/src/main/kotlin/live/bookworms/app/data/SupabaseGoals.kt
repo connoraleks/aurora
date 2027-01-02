@@ -29,6 +29,8 @@ internal class SupabaseGoals(private val door: SupabaseDoor) : GoalsBackend {
         Unit
     }
 
+    override suspend fun closeGoalPrompt(year: Int) = row("signup_answers") { put("goal_prompt_closed_for", year) }
+
     override suspend fun saveDailyGoal(goal: DailyGoal) = settings {
         goal.pages?.let { put("daily_goal_pages", it) }
         goal.unit?.let { put("daily_goal_unit", it) }
@@ -98,8 +100,11 @@ internal class SupabaseGoals(private val door: SupabaseDoor) : GoalsBackend {
     }
 
     /** Your settings are one row, which someone new may not have yet. */
-    private suspend fun settings(change: JsonObjectBuilder.() -> Unit) = door.signedIn { me ->
-        client.from("user_settings").upsert(buildJsonObject {
+    private suspend fun settings(change: JsonObjectBuilder.() -> Unit) = row("user_settings", change)
+
+    /** Only what it [change]s in a table that has one row for each person. */
+    private suspend fun row(table: String, change: JsonObjectBuilder.() -> Unit) = door.signedIn { me ->
+        client.from(table).upsert(buildJsonObject {
             put("user_id", me)
             change()
         }) { onConflict = "user_id" }

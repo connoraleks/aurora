@@ -20,6 +20,7 @@ import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.ClubShowing
 import live.bookworms.rules.Person
 import live.bookworms.rules.Race
+import live.bookworms.rules.ReadWhen
 import live.bookworms.rules.Reads
 import live.bookworms.rules.RoomLook
 import live.bookworms.rules.SpaceBook
@@ -149,8 +150,8 @@ internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
     }
 
     @Serializable
-    private data class BookRow(val id: String, val status: String, val book: FriendBookRow? = null, @SerialName("started_at") val startedAt: String? = null, @SerialName("finish_by") val finishBy: String? = null, @SerialName("is_favorite") val favorite: Boolean = false) {
-        fun book() = book?.let { ClubBook(id, SpaceBook(it.id, it.title, it.authors, it.cover), status == CURRENT, startedAt, finishBy, favorite) }
+    private data class BookRow(val id: String, val status: String, val book: FriendBookRow? = null, @SerialName("started_at") val startedAt: String? = null, @SerialName("finish_by") val finishBy: String? = null, @SerialName("is_favorite") val favorite: Boolean = false, @SerialName("read_year") val year: Int? = null, @SerialName("read_month") val month: Int? = null) {
+        fun book() = book?.let { ClubBook(id, SpaceBook(it.id, it.title, it.authors, it.cover), status == CURRENT, startedAt, finishBy, favorite, ReadWhen(year, month)) }
     }
 
     @Serializable

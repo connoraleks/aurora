@@ -258,6 +258,38 @@ class ClubsTest {
         SharedWords(SharedBooks.empty(asked.members), SharedBooks.line(asked.books.map(Book::shared), asked.members)?.let { SharedWords.Top(it.text, it.book.id) })
     }
 
+    @Serializable
+    private data class WhenWords(val short: String?, val long: String?)
+
+    @Test fun `says when a club read a book like the website`() = replay<ReadWhen, WhenWords>("club-read-when") { WhenWords(it.text(), it.text(long = true)) }
+
+    @Test fun `offers the years of a past book like the website`() = replay<String, List<Int>>("club-past-years", ClubPastBooks::years)
+
+    @Serializable
+    private data class MonthsOf(val year: Int, val today: String)
+
+    @Test fun `offers the months of a year like the website`() = replay<MonthsOf, List<Int>>("club-past-months") { ClubPastBooks.months(it.year, it.today) }
+
+    @Serializable
+    private data class Ideas(val shared: List<String>, val has: List<String>)
+
+    @Test fun `knows which the club may have read like the website`() = replay<Ideas, List<String>>("club-past-ideas") { asked ->
+        val book = { said: String -> SpaceBook(said.substringBefore('|'), said.substringAfter('|'), emptyList()) }
+        ClubPastBooks.ideas(asked.shared.map { SharedBook(book(it), emptyList()) }, asked.has.map(book)).map { it.book.id }
+    }
+
+    @Serializable
+    private data class PastWords(val add: String, val readBy: String)
+
+    @Test fun `counts past books like the website`() = replay<Int, PastWords>("club-past-words") { PastWords(ClubPastBooks.add(it), ClubPastBooks.readBy(it)) }
+
+    @Test fun `a month that hasn't come goes when you pick this year`() {
+        assertEquals(ReadWhen(2026, 11), ReadWhen(2027, 11).inYear(2026, "2027-02-10"))
+        assertEquals(ReadWhen(2027, 2), ReadWhen(2026, 2).inYear(2027, "2027-02-10"))
+        assertEquals(ReadWhen(2027, null), ReadWhen(2026, 3).inYear(2027, "2027-02-10"))
+        assertEquals("a month never without a year", ReadWhen(), ReadWhen(2026, 3).inYear(null, "2027-02-10"))
+    }
+
     @Test fun `names who read it like the website`() = replay<List<String>, String>("shared-readers", SharedBooks::readers)
 
     @Serializable

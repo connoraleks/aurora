@@ -14,6 +14,9 @@ interface GoalsBackend {
     /** One goal a year: a new one takes the old one's place, and null takes it away. */
     suspend fun setYearGoal(year: Int, goal: GoalChoice?)
 
+    /** Puts Home's card that asks for this year's goal away, on all your devices. */
+    suspend fun closeGoalPrompt(year: Int)
+
     /** All or none. */
     suspend fun saveDailyGoal(goal: DailyGoal)
 

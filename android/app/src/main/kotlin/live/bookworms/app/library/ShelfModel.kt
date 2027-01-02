@@ -77,6 +77,9 @@ class ShelfModel(
     /** Why your numbers couldn't be asked for the last time. Then they are from before, or there are none. */
     val statsLost: StateFlow<Old?> = lost.asStateFlow()
 
+    /** The year for which you put Home's card for a goal away. */
+    private var noGoalFor: Int? = null
+
     /** How often they were asked for, and which of those the ones that show are from. */
     private var statsAsked = 0
     private var statsFrom = 0
@@ -209,7 +212,7 @@ class ShelfModel(
         val turn = ++statsAsked
         // While there are none it's loading. Those from before stay from before until others come.
         if (pace.value?.known != true) lost.value = null
-        val fresh = try {
+        val said = try {
             backend.stats(zone())
         } catch (error: BackendError) {
             if (turn == statsAsked) lost.value = if (error.isOffline) Old.Offline else Old.Failed
@@ -219,9 +222,20 @@ class ShelfModel(
         if (turn < statsFrom) return true
         statsFrom = turn
         lost.value = null
+        // It may have been asked before you closed the card.
+        val fresh = if (said.goalPrompt == noGoalFor) said.copy(goalPrompt = null) else said
         pace.value = fresh
         copies.write(userId, STATS, ReadingStats.serializer(), fresh)
         return true
+    }
+
+    /** Whether Home asks for a goal for this [year]. Putting that away holds for what the phone keeps, too. */
+    fun askForGoal(year: Int, ask: Boolean) {
+        noGoalFor = year.takeIf { !ask }
+        pace.value?.copy(goalPrompt = year.takeIf { ask })?.let {
+            pace.value = it
+            viewModelScope.launch { copies.write(userId, STATS, ReadingStats.serializer(), it) }
+        }
     }
 
     private suspend fun <T : Any> orNull(ask: suspend () -> T): T? = try {
