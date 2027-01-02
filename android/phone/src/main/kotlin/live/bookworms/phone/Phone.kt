@@ -344,13 +344,14 @@ class Phone {
             over = when {
                 keyboard()?.contains(found.visibleCenter.x, found.visibleCenter.y) == true -> "the keyboard"
                 underTabs(found) -> "the tabs"
+                underClubTabs(found) -> "the club's tabs"
                 found.visibleCenter.y < clock() -> "the clock"
                 else -> null
             }
             if (over != null) Log.i("phone", "$what is under $over")
             if (found.visibleBounds == before && over == null) break
             // A little of the page the way it has to go. A tap on the clock's line never comes to the app.
-            if (over == "the tabs" || over == "the clock") nudge(if (over == "the clock") Direction.DOWN else Direction.UP)
+            if (over != null && over != "the keyboard") nudge(if (over == "the tabs") Direction.UP else Direction.DOWN)
             // When the phone is slow and it has to be looked for again, the time alone is over after one look.
             if (++looks >= STILL && SystemClock.uptimeMillis() > end) throw AssertionError(if (over != null) "$what stayed under $over" else "$what never stood still")
         }
@@ -368,6 +369,14 @@ class Phone {
         val under = tab.top > device.displayHeight * 3 / 4 && thing.visibleCenter.y >= tab.top
         // The tabs themselves, and Search beside them, stand in one row.
         return under && generateSequence(thing) { it.parent }.none { abs(it.visibleBounds.top - tab.top) <= 2 && abs(it.visibleBounds.bottom - tab.bottom) <= 2 }
+    }
+
+    /** Whether the tabs of a club's page lie over it: they stay near the top while the page runs under them. */
+    private fun underClubTabs(thing: UiObject2): Boolean {
+        val tabs = Rect()
+        node { it.contentDescription?.toString() == "Club page" }?.getBoundsInScreen(tabs) ?: return false
+        val at = thing.visibleCenter
+        return tabs.contains(at.x, at.y) && generateSequence(thing) { it.parent }.none { it.visibleBounds == tabs || it.contentDescription == "Club page" }
     }
 
     /** Types into the box with this name. */

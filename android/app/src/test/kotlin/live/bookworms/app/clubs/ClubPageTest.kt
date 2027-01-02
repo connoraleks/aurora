@@ -182,6 +182,19 @@ class ClubPageTest : OnClubs() {
         assertFalse(has(says("out of date")))
     }
 
+    @Test fun `who led last time isn't this week's leader once it can't be asked`() {
+        show()
+        appears("Tidewater")
+        turnTo(ClubTab.Members)
+        appears("Ana Reyes read on 5 days this week")
+        service.before = { if (it.startsWith("clubWeeks")) throw BackendError(500, "XX000", "no") }
+        later { model.loadBoard() }
+        goes("Ana Reyes read on 5 days this week")
+        assertEquals(listOf("Leaderboard"), way("Leaderboard").fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text })
+        way("Leaderboard").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("people of tide"), opened)
+    }
+
     @Test fun `who runs it can invite people from here`() {
         show()
         appears("Tidewater")
