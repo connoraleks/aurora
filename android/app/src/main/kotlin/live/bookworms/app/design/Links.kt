@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.provider.CalendarContract
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,9 @@ fun Context.openLink(address: String): Boolean = start(Intent(Intent.ACTION_VIEW
 fun Context.openInBrowser(address: Uri): Boolean = start(
     Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE).apply { selector = Intent(Intent.ACTION_VIEW, Uri.fromParts("https", "", null)).addCategory(Intent.CATEGORY_BROWSABLE) },
 )
+
+/** What Android lets this app show, and its list of the kinds. */
+fun Context.openAlertSettings(): Boolean = start(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
 
 /** Starts an email to [address] in whatever you write yours with. False when there's nothing to. */
 fun Context.writeTo(address: String): Boolean = start(Intent(Intent.ACTION_SENDTO, "mailto:$address".toUri()))

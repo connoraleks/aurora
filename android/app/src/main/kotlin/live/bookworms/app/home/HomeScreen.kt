@@ -108,6 +108,8 @@ import live.bookworms.app.log.LogSheet
 import live.bookworms.app.notifications.HeadButtons
 import live.bookworms.app.notifications.NewForYouCard
 import live.bookworms.app.notifications.NewsHere
+import live.bookworms.app.push.PushAskCard
+import live.bookworms.app.push.rememberAsking
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.RingsToday
 import live.bookworms.rules.Estimates
@@ -117,6 +119,7 @@ import live.bookworms.rules.HomeCard
 import live.bookworms.rules.HomeOrder
 import live.bookworms.rules.Notification
 import live.bookworms.rules.Percent
+import live.bookworms.rules.PushAsk
 import live.bookworms.rules.Trophy
 import live.bookworms.rules.Words
 import live.bookworms.rules.YearGoals
@@ -168,6 +171,9 @@ fun HomeScreen(
     val fresh = whatsNew?.store?.now?.collectAsStateWithLifecycle()?.value?.rows.orEmpty().let { rows -> remember(rows, news.cheers.isEmpty()) { Notification.forYou(rows, skipCheers = news.cheers.isNotEmpty()) } }
 
     val yours = clubs.now(at)
+    val clubless = yours.lists?.clubs?.isEmpty() == true
+    // Not on a first day with nobody to hear from yet.
+    val alerting = rememberAsking(PushAsk.Place.Home).takeIf { yours.lists != null && (!clubless || news.friends.isNotEmpty()) }
     val first = remember(books) { books?.reading()?.firstOrNull() }
     val on = remember(first?.bookId, yours.lists) { first?.let { yours.lists?.on(it.bookId) } }
     val racing by race.now.collectAsStateWithLifecycle()
@@ -229,7 +235,10 @@ fun HomeScreen(
                             club = racing?.takeIf { on != null && it.clubBookId == on.clubBookId }?.let { known ->
                                 { CardClub(on!!, yours.lists!!.clubs.first { it.id == on.clubId }.name, known, first!!, race.userId, me, now().toLocalDate().toString()) { clubs.doors.club(on.clubId) } }
                             },
-                            suggested = next, forYou = whatsNew?.takeIf { fresh.isNotEmpty() }?.let { { modifier -> NewForYouCard(fresh, at, it, modifier) } },
+                            suggested = next, forYou = whatsNew.takeIf { fresh.isNotEmpty() || alerting != null }?.let { its -> { modifier ->
+                                alerting?.let { PushAskCard(it, modifier, friendsOnly = clubless) }
+                                if (fresh.isNotEmpty()) NewForYouCard(fresh, at, its, modifier)
+                            } },
                         ) { open(it.bookId) }
                         // Not before it's known how you have it, or saving could undo that.
                         if (known) TextButton("Arrange Home", { arranging = true }, Modifier.padding(sides).align(Alignment.CenterHorizontally), style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))

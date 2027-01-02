@@ -72,10 +72,12 @@ import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.Pickers
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.push.PushAskCard
 import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.BookVote
 import live.bookworms.rules.Days
+import live.bookworms.rules.PushAsk
 import live.bookworms.rules.PutForward
 import live.bookworms.rules.VoteMember
 import live.bookworms.rules.VoteStatus
@@ -137,6 +139,7 @@ internal fun VotePage(model: VoteModel, club: ClubModel, showing: ShowingModel, 
             if (open == null) NoRound(vote, its, me, startWith, doors, { starting = true }) { id -> ticked = startWith.toSet().let { if (id in it) it - id else it + id } }
             else key(open.round.id) {
                 OpenRound(open, vote, its, me, doors, model, scroll, share, { saving.run { model.cast(vote.order) } }, RoundMoves(saving.busy, { asks = it }, { nominating = open.round.id }, { one -> saving.run { model.withdraw(one.id) } }) { removing = it.id })
+                PushAskCard(PushAsk.Place.Vote)
                 if (open.round.status == VoteStatus.Nominating) FromWishlists(open, vote, its, me, doors, saving.busy) { wish -> saving.run { model.nominate(open.round.id, wish) } }
             }
             if (won == null) vote.last?.let { LastRound(it, its, doors) }

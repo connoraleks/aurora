@@ -91,6 +91,9 @@ class Alerts(
     /** On the list since this start, so a return doesn't say it again. */
     private var said: Pair<String, String>? = null
 
+    /** Android has a question of its own about this. */
+    val mustAsk: Boolean get() = phone.mustAsk
+
     /** Whose alerts this phone gets, and under which address. Also when the app was only woken up for one. */
     fun whose(): Pair<String, String>? = listed()
 

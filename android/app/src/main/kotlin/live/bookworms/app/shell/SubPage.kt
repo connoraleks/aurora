@@ -175,12 +175,12 @@ internal fun GridPage(
 internal val LocalPageFoot = staticCompositionLocalOf<(Dp) -> Unit> { {} }
 
 /**
- * A page that's read from its end, such as a chat: its [title] stays between the two buttons, and its
+ * A page that's read from its end, such as a chat: its [title] stays between the two buttons, with what goes [under] it, and its
  * [foot] over the end of what's on it, above the keyboard. The [content] passes behind both, and is told
  * what room there is between them, in a column down the middle.
  */
 @Composable
-internal fun FootedPage(back: () -> Unit, width: Dp = 720.dp, end: (@Composable () -> Unit)? = null, glow: GlowArt? = null, title: @Composable () -> Unit, foot: (@Composable () -> Unit)? = null, content: @Composable (around: PaddingValues) -> Unit) = Frame(back, null, end, glow) {
+internal fun FootedPage(back: () -> Unit, width: Dp = 720.dp, end: (@Composable () -> Unit)? = null, glow: GlowArt? = null, title: @Composable () -> Unit, under: (@Composable () -> Unit)? = null, foot: (@Composable () -> Unit)? = null, content: @Composable (around: PaddingValues) -> Unit) = Frame(back, null, end, glow) {
     val room = LocalPageRoom.current
     val low = PaddingValues(bottom = room.calculateBottomPadding())
     val density = LocalDensity.current
@@ -191,7 +191,10 @@ internal fun FootedPage(back: () -> Unit, width: Dp = 720.dp, end: (@Composable 
         Middle(width, 0.dp) { _, around ->
             val direction = LocalLayoutDirection.current
             content(with(density) { PaddingValues(around.calculateStartPadding(direction), above.toDp() + 12.dp, around.calculateEndPadding(direction), below.toDp() + 12.dp) })
-            Box(Modifier.fillMaxWidth().padding(start = room.calculateStartPadding(direction) + 56.dp, end = room.calculateEndPadding(direction) + 56.dp).onSizeChanged { above = it.height }.padding(top = room.calculateTopPadding() + 4.dp), contentAlignment = Alignment.TopCenter) { title() }
+            Column(Modifier.fillMaxWidth().onSizeChanged { above = it.height }.padding(top = room.calculateTopPadding() + 4.dp)) {
+                Box(Modifier.fillMaxWidth().padding(start = room.calculateStartPadding(direction) + 56.dp, end = room.calculateEndPadding(direction) + 56.dp), contentAlignment = Alignment.TopCenter) { title() }
+                if (under != null) Box(Modifier.padding(start = around.calculateStartPadding(direction), end = around.calculateEndPadding(direction))) { under() }
+            }
             if (foot != null) Box(
                 Modifier.align(Alignment.BottomCenter).padding(start = around.calculateStartPadding(direction) - 8.dp, end = around.calculateEndPadding(direction) - 8.dp)
                     .onSizeChanged { below = it.height }.onGloballyPositioned { footed(with(density) { (it.findRootCoordinates().size.height - it.positionInRoot().y).toDp() }) },

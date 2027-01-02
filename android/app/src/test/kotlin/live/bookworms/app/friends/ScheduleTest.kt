@@ -21,6 +21,8 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ChapterLists
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.push.AlertState
+import live.bookworms.app.push.pretendAlerts
 import live.bookworms.rules.BuddyRead
 import live.bookworms.rules.BuddyRole
 import live.bookworms.rules.BuddySchedule
@@ -118,6 +120,13 @@ class ScheduleTest : OnPeople() {
         appears(if (known) "Everyone gets a reminder" else "Finish by")
     }
     private val save get() = button("Save")
+
+    @Test fun `where alerts come, the reminder needs no word about it`() {
+        alerts = pretendAlerts(service, AlertState.On)
+        sheet()
+        assertTrue(has(says("Everyone gets a reminder the morning each week starts.")))
+        assertFalse(has(says("can't alert you")))
+    }
 
     @Test fun `starts with four weeks and splits them by chapter`() {
         changed { it.copy(starts = null, ends = null, weeks = emptyList()) }

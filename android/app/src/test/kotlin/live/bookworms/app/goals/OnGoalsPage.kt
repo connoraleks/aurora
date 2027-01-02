@@ -23,6 +23,8 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.library.MyShelves
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.push.Alerts
+import live.bookworms.app.push.LocalAlerts
 import live.bookworms.app.shell.LocalPageRoom
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -40,6 +42,7 @@ abstract class OnGoalsPage {
     protected val opened = mutableListOf<String>()
     protected var backs = 0
     protected lateinit var shelves: MyShelves
+    protected var alerts: Alerts? = null
 
     protected fun show() {
         val shelf = ShelfModel(service, copies, ME)
@@ -47,7 +50,7 @@ abstract class OnGoalsPage {
         shelves = MyShelves(service, shelf.books, { shelf.refresh() }, copies, ME, notes)
         val goals = Goals(service, shelf, shelves, notes)
         turn.setContent {
-            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) { GoalsPage(shelf, goals, opened::add) { backs++ } } }
+            BookWormsTheme { CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp), LocalAlerts provides alerts) { GoalsPage(shelf, goals, opened::add) { backs++ } } }
         }
     }
 
