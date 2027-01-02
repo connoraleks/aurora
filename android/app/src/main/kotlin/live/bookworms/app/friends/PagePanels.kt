@@ -55,10 +55,10 @@ import live.bookworms.rules.Words
 /** From here on a page has room for things beside each other. */
 internal val PageWide = 600.dp
 
-/** A cover on somebody's page: it opens the book, and held it has the menu of your own copy. [says] is all of it, with what belongs to it in [content]. */
+/** A cover on somebody's page: it opens the book, and held it has the menu of your own copy, or what gets you one. [says] is all of it, with what belongs to it in [content]. */
 @Composable
 internal fun PageCover(book: SpaceBook, open: (bookId: String) -> Unit, modifier: Modifier = Modifier, says: String = book.title, content: @Composable () -> Unit = { Lit(book) }) =
-    Held(book.id, modifier) { hold -> CoverTap(says, { open(book.id) }, hold = hold, content = content) }
+    Held(book, modifier) { hold -> CoverTap(says, { open(book.id) }, hold = hold, content = content) }
 
 /** A book of theirs as it stands on a shelf. */
 @Composable

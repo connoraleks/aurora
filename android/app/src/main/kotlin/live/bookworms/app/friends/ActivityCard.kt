@@ -3,6 +3,7 @@ package live.bookworms.app.friends
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.time.ZoneId
 import live.bookworms.app.data.Cheered
@@ -62,6 +64,7 @@ import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
 import live.bookworms.app.design.tone
+import live.bookworms.app.library.Held
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.shelves.SharedShelfRow
@@ -110,7 +113,7 @@ private fun Rows(entries: List<FeedEntry>, moves: ReviewMoves, lit: String?) = C
             is FeedEntry.Progress -> Progress(entry, moves)
             is FeedEntry.Review -> Review(entry.card, moves)
             is FeedEntry.Trophy -> Earned(entry.earned, moves)
-            is FeedEntry.Quotes -> Entry({ Cover(entry.book, moves) }, entry.at) { Headline(entry.person.displayName, entry.person, entry.book, sentence("${Activity.quoteVerb(entry.count)} ", entry.book.title), moves.doors) }
+            is FeedEntry.Quotes -> Entry({ SmallCover(entry.book, 36.dp, moves.doors.book) }, entry.at) { Headline(entry.person.displayName, entry.person, entry.book, sentence("${Activity.quoteVerb(entry.count)} ", entry.book.title), moves.doors) }
             is FeedEntry.Cheered -> CheeredYou(entry.group, moves)
             is FeedEntry.Shelf -> SharedShelfRow(entry.shelf, moves)
         }
@@ -135,8 +138,9 @@ private fun CameFor(lit: Boolean, line: @Composable () -> Unit) {
 
 // The words beside a cover or a stamp lead there too, so TalkBack needn't hear it twice.
 @Composable
-private fun Cover(book: FriendBook, moves: ReviewMoves) =
-    Box(Modifier.clearAndSetSemantics {}) { BookCover(book.title, book.author, book.coverUrl, Modifier.width(36.dp).clip(RoundedCornerShape(4.dp)).clickable { moves.doors.book(book.id) }, small = true) }
+internal fun SmallCover(book: FriendBook, width: Dp, open: (bookId: String) -> Unit) = Held(book.asSpaceBook(), Modifier.clearAndSetSemantics {}) { hold ->
+    BookCover(book.title, book.author, book.coverUrl, Modifier.width(width).clip(RoundedCornerShape(4.dp)).combinedClickable(onLongClick = hold?.act) { open(book.id) }, small = true)
+}
 
 @Composable
 private fun Stamp(key: String, tone: StampTone, open: () -> Unit) = Box(Modifier.clearAndSetSemantics {}) { StampFace(key, tone, 36.dp, Modifier.clip(CircleShape).clickable(onClick = open)) }
@@ -193,7 +197,7 @@ internal fun sentence(verb: String, title: String, end: String = "", gain: Strin
 private fun Progress(entry: FeedEntry.Progress, moves: ReviewMoves) {
     val log = entry.log
     val done = log.percent >= 100
-    Entry({ Cover(log.book, moves) }, log.at, {
+    Entry({ SmallCover(log.book, 36.dp, moves.doors.book) }, log.at, {
         if (!done) ProgressLine(log.percent, Modifier.widthIn(max = 220.dp), height = 3.dp)
         CheerBar(Cheers.tally(log.cheers, moves.me), { cheer, give -> moves.cheer(Cheered.Log(log.id), cheer, give) })
     }) {
@@ -216,7 +220,7 @@ private fun Earned(earned: EarnedTrophy, moves: ReviewMoves) {
 @Composable
 private fun Review(card: ReviewCard, moves: ReviewMoves) {
     var shown by rememberSaveable { mutableStateOf(false) }
-    Entry({ Cover(card.book, moves) }, card.at, { ReviewWords(card, moves, shown, { shown = true }, lines = 6) }) { ReviewHeadline(card, moves) }
+    Entry({ SmallCover(card.book, 36.dp, moves.doors.book) }, card.at, { ReviewWords(card, moves, shown, { shown = true }, lines = 6) }) { ReviewHeadline(card, moves) }
 }
 
 /** "**Ana Reyes** finished **Emma** 🎉", with the stars under it. Your own says "You". */
@@ -229,7 +233,7 @@ internal fun ReviewHeadline(card: ReviewCard, moves: ReviewMoves) = Column(verti
 /** "**Ana and Leo** cheered your progress in Emma", with which cheers, and where you were. */
 @Composable
 private fun CheeredYou(group: Cheers.Group, moves: ReviewMoves) = Entry(
-    group.latest.trophy?.let { { Stamp(it.key, StampTone.Gold) { moves.doors.trophy(null, it.key) } } } ?: group.latest.book?.let { { Cover(it, moves) } }, group.latest.at,
+    group.latest.trophy?.let { { Stamp(it.key, StampTone.Gold) { moves.doors.trophy(null, it.key) } } } ?: group.latest.book?.let { { SmallCover(it, 36.dp, moves.doors.book) } }, group.latest.at,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val words = buildAnnotatedString {

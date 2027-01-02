@@ -77,7 +77,7 @@ internal fun VotePodium(order: List<SpaceBook>, open: (String) -> Unit) = Column
         Row(Modifier.semantics { isTraversalGroup = true }, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
             for ((at, book) in if (top.size == 3) listOf(top[1], top[0], top[2]) else top) key(book.id) {
                 Column(Modifier.width(wide(at) * share).semantics { traversalIndex = at.toFloat() }, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Held(book.id) { hold ->
+                    Held(book) { hold ->
                         Box(Modifier.combinedClickable(role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act) { open(book.id) }.clearAndSetSemantics {
                             contentDescription = "${at + 1}. ${book.title}"
                             role = Role.Button

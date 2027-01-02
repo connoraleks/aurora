@@ -50,7 +50,7 @@ internal fun RoundResults(detail: RoundDetail, doors: ClubDoors, named: Boolean 
 }
 
 @Composable
-private fun Counted(at: Int, book: SpaceBook, its: RoundResult, share: Double, won: Boolean, doors: ClubDoors) = Held(book.id) { hold ->
+private fun Counted(at: Int, book: SpaceBook, its: RoundResult, share: Double, won: Boolean, doors: ClubDoors) = Held(book) { hold ->
     TouchRow({ doors.book(book.id) }, hold = hold, gap = 10.dp, inset = 2.dp) {
         Text("${at + 1}", Modifier.widthIn(min = with(LocalDensity.current) { 16.sp.toDp() }), color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontFeatureSettings = "tnum"))
         Box(Modifier.clearAndSetSemantics {}) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(30.dp), small = true) }
@@ -79,7 +79,7 @@ internal fun LastRound(detail: RoundDetail, club: Club, doors: ClubDoors) {
 }
 
 @Composable
-private fun NominatedBook(book: SpaceBook, doors: ClubDoors) = Held(book.id) { hold ->
+private fun NominatedBook(book: SpaceBook, doors: ClubDoors) = Held(book) { hold ->
     OpenRow(book.title, listOf(book.authors.joinToString()), { doors.book(book.id) }, chevron = false, hold = hold) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(40.dp), small = true) }
 }
 

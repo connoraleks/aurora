@@ -91,6 +91,7 @@ import live.bookworms.app.friends.PersonRow
 import live.bookworms.app.friends.Shown
 import live.bookworms.app.friends.Standing
 import live.bookworms.app.friends.WithPeople
+import live.bookworms.app.friends.asSpaceBook
 import live.bookworms.app.friends.noteOn
 import live.bookworms.app.library.AddByHand
 import live.bookworms.app.library.Adding
@@ -313,12 +314,12 @@ private fun BeforeTyping(scope: SearchScope, recent: List<String>, forget: () ->
 /** So many of your friends' books show before you type. */
 private const val FRIENDS_BOOKS = 8
 
-/** What your friends are in, to have a look at. Held, one of [yours] has its menu. */
+/** What your friends are in, to have a look at. Held, one of [yours] has its menu, and another what gets you one. */
 @Composable
 private fun FriendsBooks(theirs: List<Pair<FriendBook, Person>>, yours: List<ShelfRow>, open: (bookId: String) -> Unit) = TitledCard("Your friends are reading") {
     Row(Modifier.bleeds(20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         for ((book, who) in theirs) key(book.id) {
-            Held(yours.find { it.bookId == book.id }, Modifier.width(if (Theme.largeText) 132.dp else 84.dp)) { hold ->
+            Held(book.asSpaceBook(), Modifier.width(if (Theme.largeText) 132.dp else 84.dp), yours.find { it.bookId == book.id }) { hold ->
                 CoverTap("${book.title}, ${who.displayName}", { open(book.id) }, hold = hold) {
                     BookCover(book.title, book.author, book.coverUrl, Modifier.fillMaxWidth())
                     Text(book.title, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = Theme.footnote.copy(fontWeight = FontWeight.Medium))

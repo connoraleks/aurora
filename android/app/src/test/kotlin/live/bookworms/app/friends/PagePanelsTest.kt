@@ -4,7 +4,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -134,13 +133,15 @@ class PagePanelsTest : OnPeople() {
         page.everyTargetIsBigEnough()
     }
 
-    @Test fun `a cover that's held has the menu of your own copy`() {
+    @Test fun `a cover that's held has the menu of your own copy, or what gets you one`() {
         yours = mapOf("dune" to row("Dune", id = "mine"))
         show(ProfileSpace(topBooks = listOf(dune, emma)))
         to("Number 1: Dune").performSemanticsAction(SemanticsActions.OnLongClick)
         pick("Log progress")
         assertEquals(listOf("log mine"), opened)
-        page.onNode(hasContentDescription("Number 2: Emma")).assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
+        page.onNode(hasContentDescription("Number 2: Emma")).performSemanticsAction(SemanticsActions.OnLongClick)
+        pick("Want to read")
+        assertEquals("one you don't have comes in from there", "add Emma to want_to_read", opened.last())
     }
 
     @Test fun `the book that sums them up, and why`() {

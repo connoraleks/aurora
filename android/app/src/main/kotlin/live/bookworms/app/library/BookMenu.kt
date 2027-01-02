@@ -15,12 +15,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import java.io.Serializable
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.add
 import live.bookworms.app.R
 import live.bookworms.app.book.CoverSheet
 import live.bookworms.app.book.FinishDateSheet
@@ -38,26 +40,28 @@ import live.bookworms.app.friends.KnownLoans
 import live.bookworms.app.friends.LendSheet
 import live.bookworms.app.friends.LendingHere
 import live.bookworms.app.friends.SharedBook
+import live.bookworms.app.friends.found
 import live.bookworms.app.friends.shared
 import live.bookworms.app.log.LogSheet
 import live.bookworms.app.log.Timed
+import live.bookworms.app.search.CatalogMoves
+import live.bookworms.app.search.addingChoices
+import live.bookworms.app.search.sharing
 import live.bookworms.app.search.yours
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Lending
+import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.WebLinks
 
 /** What a book of yours offers wherever it stands: when it's held, and behind its ⋯. Null where there's nobody to do it. */
 val LocalBookMenu = staticCompositionLocalOf<BookMenu?> { null }
 
-/** Set where the books and stacks that stand there are somebody else's: then a book has the menu of your [own] copy of it, if you have one, and a stack has none. */
+/** Set where the books and stacks that stand there are somebody else's: then a book has the menu of your [own] copy of it, or without one what gets you the book, and a stack has none. */
 val LocalTheirs = staticCompositionLocalOf<Theirs?> { null }
 
 class Theirs(val own: (bookId: String) -> ShelfRow?)
-
-/** Whose menu this book has. */
-private fun Theirs?.menuOf(row: ShelfRow?) = if (this == null || row == null) row else own(row.bookId)
 
 /** What a menu asks before anything is changed. */
 private enum class Asks { Log, FinishDate, Cover, NewShelf, Lend, Remove, RenameStack, Unstack }
@@ -70,7 +74,10 @@ class BookMenu internal constructor(
     private val log: (ShelfRow) -> Unit, private val finishToday: (ShelfRow) -> Unit, private val finishEarlier: (ShelfRow, day: String?) -> Unit,
     private val move: (ShelfRow, status: String) -> Unit, private val cover: (ShelfRow) -> Unit, private val recommend: (ShelfRow) -> Unit, private val lend: (ShelfRow) -> Choice?,
     /** The same for one that isn't in your library. */ internal val recommendFound: (FoundBook) -> Unit, private val share: (ShelfRow) -> Unit, private val takeOut: (ShelfRow) -> Unit,
-    internal val shelves: ShelfMoves, private val stacks: StackMoves, /** Does it, and says when it didn't save. */ internal val does: (suspend () -> Outcome) -> Unit,
+    internal val shelves: ShelfMoves, private val stacks: StackMoves,
+    /** Your copy of a book that stands somewhere else. */ internal val yours: (bookId: String) -> ShelfRow?,
+    /** Puts a book you don't have in your library. None until it's known what's there, or one of yours would pass for new. */ internal val catalog: () -> CatalogMoves?,
+    /** Does it, and says when it didn't save. */ internal val does: (suspend () -> Outcome) -> Unit,
 ) {
     /** With one that puts it in [place] among the books it stands with. */
     fun choices(row: ShelfRow, place: Choice? = null): List<Choice> = buildList {
@@ -149,10 +156,17 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, adding: Ad
     val recommends by rememberUpdatedState(recommend)
     val loans = lending.store.mine.collectAsStateWithLifecycle()
     val hidden by rememberUpdatedState(lending.hidden)
-    val menu = remember(actions, scope, context, shelves, names, lending.store, loans) {
+    val books = shelf.books.collectAsStateWithLifecycle()
+    // Books stand on pages that don't ask for your library themselves.
+    val life = LocalLifecycleOwner.current
+    LaunchedEffect(shelf, life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { shelf.load() } }
+    val share by rememberUpdatedState(sharing(adding) { problem = it })
+    val menu = remember(actions, adding, scope, context, shelves, names, books, lending.store, loans) {
         fun run(change: suspend () -> Outcome) {
             scope.launch { (change() as? Outcome.Failed)?.let { problem = it.words } }
         }
+        // Nothing where it's held shows that it came in, so that's said.
+        val catalog = CatalogMoves(emptySet(), emptySet(), adding::copy, {}, { share(it) }) { book, status, onto -> run { adding.add(book, status, tell = true, onto = onto) } }
         BookMenu(
             log = { asking = Asking(Asks.Log, it.id) },
             finishToday = { run { actions.finishToday(it) } },
@@ -179,6 +193,8 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, adding: Ad
                 make = { asking = Asking(Asks.NewShelf, it.id) },
             ),
             stacks = StackMoves(names, { run { stacks.takeOut(listOf(it)) } }, { asking = Asking(Asks.RenameStack, it) }, { asking = Asking(Asks.Unstack, it) }),
+            yours = { id -> books.value?.find { it.bookId == id } },
+            catalog = { catalog.takeIf { books.value != null } },
             does = ::run,
         )
     }
@@ -237,22 +253,39 @@ fun BookMenus(shelf: ShelfModel, mine: MyShelves, stacks: StackStore, adding: Ad
     problem?.let { Problem(it) { problem = null } }
 }
 
-/** Gives [content] what holding it does, when the book is yours. */
+/** What this book offers, whosever it is. */
 @Composable
-internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, place: Choice? = null, content: @Composable (Hold?) -> Unit) = Held(LocalTheirs.current.menuOf(row), { choices(it, place) }, modifier, content)
+private fun choicesFor(row: ShelfRow, place: Choice?): (() -> List<Choice>)? {
+    val theirs = LocalTheirs.current
+    return choicesFor(if (theirs == null) row else theirs.own(row.bookId), place) { FoundBook(row.book.title, authors = row.book.authors, coverUrl = row.coverUrl, bookId = row.bookId) }
+}
 
-/** The same for a book on somebody's page, wherever it stands there. */
+/** Of a book you have no copy of, what gets you [one]. Nothing as long as it isn't known whether you do (AnyBookMenu on the iPhone). */
 @Composable
-internal fun Held(bookId: String, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Held(LocalTheirs.current?.own(bookId), { choices(it) }, modifier, content)
+private fun choicesFor(yours: ShelfRow?, place: Choice?, one: () -> FoundBook): (() -> List<Choice>)? {
+    val menu = LocalBookMenu.current ?: return null
+    if (yours != null) return { menu.choices(yours, place) }
+    val catalog = menu.catalog() ?: return null
+    // Every place these stand in leads to the book's page by itself.
+    return { addingChoices(one(), catalog, menu, sees = false) }
+}
+
+/** Gives [content] what holding it does: the menu of this book of yours, or where they're somebody else's the one it has for you. */
+@Composable
+internal fun Held(row: ShelfRow?, modifier: Modifier = Modifier, place: Choice? = null, content: @Composable (Hold?) -> Unit) = HeldFor(row?.let { choicesFor(it, place) }, modifier, content)
+
+/** The same for a book that stands somewhere else than in your library. [yours] is your copy of it. */
+@Composable
+internal fun Held(book: SpaceBook, modifier: Modifier = Modifier, yours: ShelfRow? = yoursOf(book.id), content: @Composable (Hold?) -> Unit) = HeldFor(choicesFor(yours, null) { book.found }, modifier, content)
+
+@Composable
+private fun yoursOf(bookId: String): ShelfRow? = (LocalTheirs.current?.own ?: LocalBookMenu.current?.yours)?.invoke(bookId)
 
 /** The same for a stack of yours. */
 @Composable
-internal fun HeldStack(stackId: String?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) = Held(stackId.takeIf { LocalTheirs.current == null }, { choices(it) }, modifier, content)
-
-@Composable
-private fun <T> Held(what: T?, choices: BookMenu.(T) -> List<Choice>, modifier: Modifier, content: @Composable (Hold?) -> Unit) {
-    val menu = LocalBookMenu.current
-    HeldFor(if (what == null || menu == null) null else ({ menu.choices(what) }), modifier, content)
+internal fun HeldStack(stackId: String?, modifier: Modifier = Modifier, content: @Composable (Hold?) -> Unit) {
+    val menu = LocalBookMenu.current.takeIf { LocalTheirs.current == null }
+    HeldFor(if (stackId == null || menu == null) null else ({ menu.choices(stackId) }), modifier, content)
 }
 
 /** The same for anything with [choices] of its own. */
@@ -269,8 +302,8 @@ internal fun HeldFor(choices: (() -> List<Choice>)?, modifier: Modifier = Modifi
 /** The same menu for who doesn't know about holding. */
 @Composable
 internal fun MoreButton(row: ShelfRow, modifier: Modifier = Modifier, place: Choice? = null) {
-    val yours = LocalTheirs.current.menuOf(row) ?: return
-    MoreButton("More options for ${row.book.title}", modifier) { choices(yours, place) }
+    val choices = choicesFor(row, place) ?: return
+    MoreButton("More options for ${row.book.title}", modifier) { choices() }
 }
 
 @Composable

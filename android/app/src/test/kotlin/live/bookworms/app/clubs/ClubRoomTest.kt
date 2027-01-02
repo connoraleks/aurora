@@ -154,7 +154,9 @@ class ClubRoomTest : OnClubs() {
         show()
         appears("Persuasion")
         until { page.onAllNodes(hasClickAction() and hasContentDescription("Persuasion")).fetchSemanticsNodes().single().config.contains(SemanticsActions.OnLongClick) }
-        assertFalse(called("Ulysses").fetchSemanticsNode().config.contains(SemanticsActions.OnLongClick))
+        called("Ulysses").performSemanticsAction(SemanticsActions.OnLongClick)
+        pick("Reading now")
+        assertEquals("one you don't have goes where you say", "add Ulysses to reading", opened.last())
     }
 
     @Config(fontScale = 2f)

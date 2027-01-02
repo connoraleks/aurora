@@ -134,9 +134,9 @@ private fun Ranked(at: Int, book: SpaceBook) {
     }
 }
 
-/** A book that isn't in the order. A tap puts it in this [place], and holding it is for a copy of yours. */
+/** A book that isn't in the order. A tap puts it in this [place], and holding it has the menu of a book. */
 @Composable
-private fun Waits(book: SpaceBook, place: Int, enabled: Boolean, put: () -> Unit) = Held(book.id) { hold ->
+private fun Waits(book: SpaceBook, place: Int, enabled: Boolean, put: () -> Unit) = Held(book) { hold ->
     Column(
         Modifier.combinedClickable(enabled, role = Role.Button, onLongClickLabel = hold?.says, onLongClick = hold?.act, onClick = put).semantics { contentDescription = "Put ${book.title} in place $place" },
         verticalArrangement = Arrangement.spacedBy(8.dp),

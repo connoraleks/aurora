@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -23,7 +24,6 @@ import live.bookworms.app.data.ShelfRow
 import live.bookworms.app.data.TheirBookcase
 import live.bookworms.app.data.TheirReading
 import live.bookworms.app.design.BookWormsTheme
-import live.bookworms.app.search.CatalogMoves
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.LibraryView
 import live.bookworms.app.library.LocalBookMenu
@@ -35,6 +35,7 @@ import live.bookworms.app.library.pretendMenu
 import live.bookworms.app.library.row
 import live.bookworms.app.library.shelfRoom
 import live.bookworms.app.library.shelves
+import live.bookworms.app.search.CatalogMoves
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.ShelfOrder
 import org.junit.Assert.assertEquals
@@ -133,16 +134,16 @@ class TheirBooksTest {
 class TheirBookMenuTest {
     @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
 
-    private val theirs = listOf(row("Emma", "finished", rating = 10).copy(id = "their emma"), row("Dune", "reading", 30.0, id = "their dune").copy(stackId = "s1"), row("Kim", "reading", id = "their kim").copy(stackId = "s1"))
+    private val theirs = listOf(row("Emma", "finished", rating = 10).copy(id = "their emma"), row("Dune", "reading", 30.0, id = "their dune").copy(stackId = "s1"), row("Kim", "reading", id = "their kim").copy(stackId = "s1"), row("Ida", "want_to_read", id = "their ida"))
     private val mine = row("Emma", "want_to_read").copy(id = "my emma")
     private val asked = mutableListOf<String>()
 
-    private fun shows(layout: Layout, own: List<ShelfRow> = listOf(mine)) {
+    private fun shows(layout: Layout, own: List<ShelfRow> = listOf(mine), knows: Boolean = true) {
         val view = TheirBooks().view(TheirReading(theirs, stacks = mapOf("s1" to "Sea")), TheirLook(layout = layout))
         val moves = CatalogMoves.None
         page.setContent {
             BookWormsTheme {
-                CompositionLocalProvider(LocalBookMenu provides pretendMenu { asked += it }, LocalTheirs provides Theirs { id -> own.find { it.bookId == id } }) {
+                CompositionLocalProvider(LocalBookMenu provides pretendMenu(knows = knows) { asked += it }, LocalTheirs provides Theirs { id -> own.find { it.bookId == id } }) {
                     val room = shelfRoom(380.dp, emptyMap())
                     Box(Modifier.padding(15.dp)) { LazyVerticalGrid(GridCells.Fixed(room.columns)) { shelves(view, room, moves, ShelfDoors({ asked += "open $it" }, { asked += "stack" })) } }
                 }
@@ -161,8 +162,29 @@ class TheirBookMenuTest {
         assertEquals(listOf("log my emma"), asked)
     }
 
-    @Test fun `without one there's none`() {
-        shows(Layout.List, own = emptyList())
+    private fun offered() = page.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }
+
+    private val short = listOf("Want to read", "Reading now", "Read", "Recommend to a friend", "Share")
+
+    @Test fun `without one it's what gets you the book`() {
+        shows(Layout.Covers)
+        book("Ida").performTouchInput { longClick() }
+        page.waitForIdle()
+        assertEquals(short, offered())
+        page.onNode(hasText("Want to read") and hasAnyAncestor(isPopup())).performClick()
+        assertEquals("and the book itself stays shut", listOf("add Ida to want_to_read"), asked)
+    }
+
+    @Test fun `and so does the button beside it in a list`() {
+        shows(Layout.List)
+        page.onNode(hasContentDescription("More options for Ida")).performClick()
+        assertEquals(short, offered())
+        page.onNode(hasText("Recommend to a friend") and hasAnyAncestor(isPopup())).performClick()
+        assertEquals(listOf("recommend Ida"), asked)
+    }
+
+    @Test fun `as long as nobody knows what's yours there's none`() {
+        shows(Layout.List, own = emptyList(), knows = false)
         assertFalse(SemanticsActions.OnLongClick in book("Emma").fetchSemanticsNode().config)
         assertEquals(0, page.onAllNodes(hasContentDescription("options", substring = true, ignoreCase = true)).fetchSemanticsNodes().size)
         book("Emma").performClick()
