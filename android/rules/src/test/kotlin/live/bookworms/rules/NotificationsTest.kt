@@ -30,9 +30,9 @@ class NotificationsTest {
         news(one.kind, "${one.data}", club = one.clubId, subject = one.subjectId).text(ZoneId.of(one.timeZone), one.filterProfanity).let { Words(it.title, it.body?.replace('\u00A0', ' '), it.href) }
     }
 
-    @Test fun `each way the website has is a place here, but its own list, messages and what's gone`() {
+    @Test fun `each way the website has is a place here, but its own list and what's gone`() {
         val ways = cases("notification-words").filter { (asked, _) -> (asked as JsonObject).getValue("club_id") != JsonNull }.map { (_, says) -> (says as JsonObject).getValue("href").text!! }.toSet()
-        assertEquals(setOf("/notifications", "/home", "/goals", "/messages/$SUBJECT"), ways.filter { AppPlace.of(it) == null }.toSet())
+        assertEquals(setOf("/notifications", "/home", "/goals"), ways.filter { AppPlace.of(it) == null }.toSet())
     }
 
     @Test fun `where it leads`() {
