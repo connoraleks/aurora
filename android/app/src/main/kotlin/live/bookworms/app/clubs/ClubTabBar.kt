@@ -42,7 +42,12 @@ import live.bookworms.rules.Words
 @Composable
 internal fun ClubTabBar(open: ClubTab, waits: Int, modifier: Modifier = Modifier, pick: (ClubTab) -> Unit) = OnCard {
     Row(modifier.height(56.dp).floating(CircleShape).padding(4.dp).semantics { contentDescription = ClubTabs.NAME }.selectableGroup()) {
-        for (tab in ClubTab.entries) OneTab(tab, tab == open, if (tab == ClubTab.Reading && tab != open) waits else 0, Modifier.weight(1f).fillMaxHeight()) { if (tab != open) pick(tab) }
+        for (tab in ClubTab.entries) {
+            val count = if (tab == ClubTab.Reading && tab != open) waits else 0
+            // Large words need all the room there is, so each has as much as it's long.
+            val share = if (Theme.largeText) tab.label.length + AROUND + (if (count > 0) BADGE else 0f) else 1f
+            OneTab(tab, tab == open, count, Modifier.weight(share).fillMaxHeight()) { if (tab != open) pick(tab) }
+        }
     }
 }
 
@@ -71,3 +76,7 @@ private fun OneTab(tab: ClubTab, open: Boolean, waits: Int, modifier: Modifier, 
 }
 
 private const val MOST_GROWTH = 1.5f
+
+/** What stands around a tab's word and what its count takes, in letters. */
+private const val AROUND = 2f
+private const val BADGE = 4f

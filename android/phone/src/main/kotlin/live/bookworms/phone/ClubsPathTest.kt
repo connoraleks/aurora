@@ -2,6 +2,7 @@ package live.bookworms.phone
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import java.util.regex.Pattern
 import org.json.JSONArray
@@ -32,6 +33,7 @@ class ClubsPathTest : PhoneTest() {
         phone.tap("Create club")
         // It's theirs, and it opens.
         phone.sees("No book picked yet")
+        phone.tap("Members")
         phone.reaches(By.text(STARTER))
         val club = members(starter).getJSONObject(0).getString("club_id")
         assertEquals("The starter alone, as its owner", listOf("owner"), members(starter).let { all -> List(all.length()) { all.getJSONObject(it).getString("role") } })
@@ -51,7 +53,8 @@ class ClubsPathTest : PhoneTest() {
         phone.tap(By.desc("Close"))
 
         // Its first book is one of their own.
-        phone.tap(phone.button("Choose a book"), Direction.UP)
+        phone.tap(phone.button("Reading"), Direction.UP)
+        phone.tap("Choose a book")
         phone.sees("In your library")
         phone.tap(BOOK)
         phone.keyboardGoes()
@@ -73,7 +76,7 @@ class ClubsPathTest : PhoneTest() {
         phone.until("it isn't up next") { books(club).map { it.getString("status") }.sorted() == listOf("current", "upcoming") }
         phone.reaches(By.desc("Options for $NEXT"))
         phone.tap(By.desc("Back"))
-        phone.reaches(By.text("Up next: $NEXT"))
+        phone.reaches(UP_NEXT)
 
         phone.tap(By.desc("Back"))
         phone.reaches(By.text(CLUB))
@@ -89,10 +92,11 @@ class ClubsPathTest : PhoneTest() {
         phone.reaches(By.text(BOOK))
         phone.reaches(By.text(Pattern.compile("by \\w+ \\d+ · \\d+ days left")))
         phone.reaches(By.text("You're in the lead at 60%"))
-        phone.reaches(By.text("Up next: $NEXT"))
+        phone.reaches(UP_NEXT)
+        phone.tap(phone.button("Members"), Direction.UP)
         phone.reaches(By.text(STARTER))
         phone.reaches(By.text("At 30%"))
-        phone.tap("Members")
+        phone.tap("2 members")
         phone.sees("People")
         phone.reaches(By.text(STARTER))
         phone.reaches(By.text(JOINER))
@@ -115,6 +119,7 @@ class ClubsPathTest : PhoneTest() {
         phone.closeInBackground()
         phone.open()
         // The club's page is still open.
+        phone.tap("Members")
         phone.reaches(phone.button("Invite"))
         phone.tap(By.desc("Club settings"))
         phone.tap("Leave $CLUB…")
@@ -143,7 +148,7 @@ class ClubsPathTest : PhoneTest() {
         // The next book ends the first. Then the owner ends the club, for everyone.
         signIn(starter)
         phone.tap(By.text("Reading $BOOK"))
-        phone.tap("Books")
+        phone.tap(UP_NEXT)
         phone.tap(By.desc("Options for $NEXT"))
         phone.tap("Start reading it now")
         phone.tap("Start $NEXT")
@@ -173,5 +178,8 @@ class ClubsPathTest : PhoneTest() {
         const val BOOK = "The Tidal Clock"
         const val NEXT = "The Salt Road"
         const val CLUB = "Slack Water"
+
+        /** The way to its books on the club's page. */
+        val UP_NEXT: BySelector = By.clickable(true).hasDescendant(By.text("Up next")).hasDescendant(By.text(NEXT))
     }
 }

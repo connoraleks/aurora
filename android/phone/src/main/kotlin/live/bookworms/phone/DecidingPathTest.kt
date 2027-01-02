@@ -67,7 +67,9 @@ class DecidingPathTest : PhoneTest() {
 
         signIn(asker)
         phone.tap(By.text("Reading $BOOK"))
+        phone.tap("Shelf")
         phone.reaches(By.text("2 in common"))
+        phone.tap("Reading")
         phone.tap("Polls")
         phone.reaches(By.text("1 person voted"))
         phone.tap(By.desc("Poll options"))
@@ -81,6 +83,7 @@ class DecidingPathTest : PhoneTest() {
 
     /** What they want to read, from the club's page, where the way there [says] where it stands. */
     private fun bring(says: String) {
+        phone.tap("Shelf")
         phone.reaches(By.text(says))
         phone.tap("Wishlists")
         phone.tap("Bring my wishlist")

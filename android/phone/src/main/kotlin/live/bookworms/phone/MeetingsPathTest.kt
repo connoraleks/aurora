@@ -2,6 +2,7 @@ package live.bookworms.phone
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import org.json.JSONObject
@@ -48,11 +49,11 @@ class MeetingsPathTest : PhoneTest() {
 
         signIn(guest)
         phone.tap(By.text("Reading $BOOK"))
-        phone.reaches(By.text("Next meeting"))
+        phone.reaches(NEXT)
         phone.tap("Going")
         phone.until("nobody is coming") { answers(club, host) == listOf(guest.id to "going") }
-        phone.reaches(By.textContains("1 going"))
-        phone.tap(By.text(TITLE))
+        phone.reaches(By.descContains(ONE_COMES))
+        phone.tap(NEXT)
         phone.reaches(By.text(PLACE))
         phone.reaches(By.text("Discussing $BOOK"))
         phone.reaches(By.text(GUEST))
@@ -63,8 +64,8 @@ class MeetingsPathTest : PhoneTest() {
         // Who comes is told to who planned it, and stays as it is when it's moved.
         signIn(host)
         phone.tap(By.text("Reading $BOOK"))
-        phone.reaches(By.textContains("1 going"))
-        phone.tap(By.text(TITLE))
+        phone.reaches(By.descContains(ONE_COMES))
+        phone.tap(NEXT)
         phone.reaches(By.text(GUEST))
         phone.tap(By.desc("Meeting options"))
         phone.tap("Edit")
@@ -79,7 +80,7 @@ class MeetingsPathTest : PhoneTest() {
 
         signIn(guest)
         phone.tap(By.text("Reading $BOOK"))
-        phone.tap(By.text(TITLE))
+        phone.tap(NEXT)
         phone.reaches(By.text(ELSEWHERE))
         phone.reaches(By.text(GUEST))
         asks("POST", "rest/v1/rpc/set_club_member_role", JSONObject(mapOf("p_club" to club, "p_user" to guest.id, "p_role" to "admin")), host)
@@ -96,13 +97,13 @@ class MeetingsPathTest : PhoneTest() {
         phone.close("Delete")
         phone.until("it's still on") { meetings(club, host).isEmpty() }
         phone.reaches(By.text("None yet"))
-        phone.doesNotSee(By.text(TITLE))
+        phone.doesNotSee(NEXT)
 
         // The next one goes while they look at it.
         asks("POST", "rest/v1/meetings", JSONObject(mapOf("club_id" to club, "title" to TITLE, "starts_at" to planned.getString("starts_at"), "timezone" to "America/New_York", "created_by" to host.id)), host)
         phone.closeInBackground()
         phone.open()
-        phone.tap(By.text(TITLE))
+        phone.tap(NEXT)
         phone.reaches(By.text("Are you coming?"))
         asks("DELETE", "rest/v1/meetings?club_id=eq.$club", reader = host)
         phone.closeInBackground()
@@ -119,6 +120,10 @@ class MeetingsPathTest : PhoneTest() {
         const val BOOK = "The Glass Harbor"
         const val CLUB = "Lamplighters"
         const val TITLE = "The first half"
+
+        /** Under the book on the club's page, where no line ends between a number and its word. */
+        val NEXT: BySelector = By.descStartsWith("Next meeting, ")
+        const val ONE_COMES = "1\u00A0going"
         const val PLACE = "The Anchor, back room"
         const val ELSEWHERE = "Wilhelmina's porch"
     }

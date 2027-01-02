@@ -44,7 +44,7 @@ internal fun NextMeeting(meeting: Meeting, me: String, answer: (Coming?) -> Unit
 
 /** Whether you come. Tapping what you said takes it back. Under one another when they don't fit beside each other. */
 @Composable
-internal fun ComingPills(meeting: Meeting, me: String, answer: (Coming?) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun ComingPills(meeting: Meeting, me: String, answer: (Coming?) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     val mine = meeting.answerOf(me)
     for (coming in Coming.entries) SmallPill(coming.label, { answer(coming.takeIf { it != mine }) }, on = coming == mine, strong = coming == mine)
 }

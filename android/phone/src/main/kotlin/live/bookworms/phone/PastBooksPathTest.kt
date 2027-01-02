@@ -31,6 +31,7 @@ class PastBooksPathTest : PhoneTest() {
         saysNoToTheNewYearsGoal()
 
         phone.tap(By.text("Reading $BOOK"), Direction.UP)
+        phone.tap("Shelf")
         phone.tap("Add past books")
         phone.sees(By.textEndsWith("They go on the club's shelf, and nobody gets an alert."))
         // In the website's catalog (e2e/outside-world.mjs), and in nobody's library.
@@ -46,7 +47,8 @@ class PastBooksPathTest : PhoneTest() {
         phone.doesNotSee(By.text("On their way to the shelf"))
         assertEquals("What the club has read", listOf(listOf(READ, 2024, 3, false)), shelf(club, member))
 
-        phone.tap(phone.button("Books"), Direction.UP)
+        phone.tap(phone.button("Reading"), Direction.UP)
+        phone.tap("Books")
         phone.tap(By.desc("Change $READ"))
         phone.sees("When the club read it")
         phone.tap(By.text("Club favorite").hasAncestor(By.checkable(true)))

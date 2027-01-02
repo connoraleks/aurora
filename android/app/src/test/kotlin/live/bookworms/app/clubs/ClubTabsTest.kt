@@ -161,10 +161,12 @@ class ClubTabsTest : OnClubs() {
         val lines = mutableListOf<TextLayoutResult>()
         page.onAllNodes(hasText(words), useUnmergedTree = true).onFirst().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
         assertTrue(words, lines.single().run { lineCount == 1 && !isLineEllipsized(0) && !hasVisualOverflow })
+        val letter = lines.single().run { (getLineRight(0) - getLineLeft(0)) / words.length } / px(1)
+        assertTrue("A letter of $words is $letter wide", letter >= 6.5f)
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
+    @Config(qualifiers = "w288dp-h640dp-xhdpi", fontScale = 2f) // What the edges of a page leave of 320 dp.
     @Test fun `three words that can all be read on the narrowest phone in large type`() {
         service.fresh = mapOf("cb-salt" to 12)
         show()
