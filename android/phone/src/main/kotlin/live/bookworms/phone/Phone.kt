@@ -194,6 +194,16 @@ class Phone {
         return moved
     }
 
+    /** To the foot of a long page, as TalkBack goes there. With a finger a slow phone took a minute for it. */
+    fun toTheEnd() {
+        repeat(MOST_SCREENS) {
+            val before = layout()
+            val moved = node { AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD in it.actionList }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+            if (!moved) return
+            settled(before)
+        }
+    }
+
     /** Waits until the page is somewhere else than [before] and stands still. */
     private fun settled(before: List<String>) {
         val end = SystemClock.uptimeMillis() + 4_000
@@ -495,6 +505,9 @@ class Phone {
 
         /** So many swipes come to both ends of a long page. */
         private const val BOTH_WAYS = 15
+
+        /** No page is longer than this. */
+        private const val MOST_SCREENS = 30
 
         /** A finger's pixels a second. */
         private const val SLOWLY = 2_000
