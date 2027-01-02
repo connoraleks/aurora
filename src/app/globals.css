@@ -1388,6 +1388,62 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 }
 
 /*
+ * A yearly goal as a shelf (src/components/goal-shelf.tsx), from one edge of its card to the other:
+ * one or two boards, and a book or an empty spot for each in the goal. Every row is spaced for a
+ * full one. The wood's colors arrive as --shelf-* and --back-*, a book's as --spine.
+ */
+.goal-shelf {
+  container-type: inline-size;
+  display: grid;
+  grid-auto-rows: 1fr;
+  height: 7.625rem;
+  margin-top: 0.875rem;
+  background:
+    linear-gradient(rgb(0 0 0 / 0.4), transparent 20px),
+    linear-gradient(var(--back-from), var(--back-to));
+}
+.goal-shelf-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--per-row), minmax(0, clamp(1.25rem, 4cqw, 1.625rem)));
+  align-items: end;
+  gap: clamp(1px, 0.4cqw, 3px);
+  min-height: 0;
+  padding: 0 var(--spacing-card) 8px;
+}
+.goal-shelf-row::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 8px;
+  background:
+    linear-gradient(var(--shelf-top) 0 1.5px, transparent 1.5px),
+    linear-gradient(var(--shelf-from), var(--shelf-to));
+  box-shadow: 0 3px 6px rgb(0 0 0 / 0.35);
+}
+.goal-spine,
+.goal-spot {
+  border-radius: 2px 2px 0 0;
+  animation: goal-drop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+}
+/* Round in the light, with a thin gilt rule near its head and its foot. */
+.goal-spine {
+  background:
+    linear-gradient(rgb(255 240 215 / 0.5), rgb(255 240 215 / 0.5)) 0 5px / 100% 1px no-repeat,
+    linear-gradient(rgb(255 240 215 / 0.5), rgb(255 240 215 / 0.5)) 0 calc(100% - 5px) / 100% 1px no-repeat,
+    linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.12) 35%, rgb(0 0 0 / 0.22)),
+    var(--spine);
+}
+.goal-spot {
+  border: 1px dashed rgb(244 239 228 / 0.45);
+  border-bottom: 0;
+  background: linear-gradient(to top, var(--spine) var(--full), rgb(244 239 228 / 0.06) var(--full)) border-box no-repeat;
+}
+@keyframes goal-drop {
+  from { opacity: 0; transform: translateY(-26px); }
+}
+
+/*
  * A club's shelf (src/components/club-room.tsx): lit boards that run from one edge of their card to
  * the other, three books to a board on a phone and, where there is room, both boards end to end
  * as one. The light is one soft round pool that fades out inside its own box, so it never ends

@@ -1,0 +1,7 @@
+{"from": "src/domain/goal-shelf.ts", "cases": [
+  {"in":{"books":24,"finished":0,"book":{"title":"Dracula","percent":42.9},"startsLater":false},"out":"Dracula is 42% of the way to the first spot."},
+  {"in":{"books":24,"finished":3,"book":{"title":"Dracula","percent":0.4},"startsLater":false},"out":"Finish Dracula to fill the next spot."},
+  {"in":{"books":24,"finished":3,"book":null,"startsLater":false},"out":"Finish a book to fill the next spot."},
+  {"in":{"books":24,"finished":24,"book":null,"startsLater":false},"out":"Goal reached!"},
+  {"in":{"books":24,"finished":0,"book":null,"startsLater":true},"out":"Your goal is set. It starts January 1."}
+]}

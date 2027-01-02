@@ -67,6 +67,8 @@ export interface ReadingStats {
   upcomingGoal: UpcomingGoal | null;
   /** The year Home's "Set your reading goal" card asks about, or null when it doesn't show. */
   goalPrompt: number | null;
+  /** In December and January, the books finished in the year before the one that card asks about. Otherwise null. */
+  finishedLastYear: number | null;
   /** Books with a day to finish them by, soonest first: the reader's own dates and their clubs'. */
   finishGoals: FinishGoal[];
   /** Shelves whose books the reader wants to read, in the order the goals were set. */
@@ -388,6 +390,7 @@ export async function loadReadingStats(
     goal: goal?.unit === "books" ? goalPace(goal.target, goal.finished, today) : null,
     upcomingGoal,
     goalPrompt: goalPromptYear(today, { goal, upcoming: upcomingGoal, hasBook: shelf.length > 0, closedFor: promptClosedFor }),
+    finishedLastYear: isGoalSeason(today) ? (nextYear ? yearStats : yearSummary(shelfStats, days, year - 1)).booksFinished : null,
     finishGoals: mergeFinishGoals(shelf, finishDates.own, finishDates.clubs),
     shelfGoals,
     paceGoal,

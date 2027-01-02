@@ -77,18 +77,21 @@ export function GoalForm({
   year: thisYear,
   current: own,
   upcoming = null,
+  startUnit = "books",
   onDone,
 }: {
   year: number;
   current: GoalChoice | null;
   upcoming?: UpcomingGoal | null;
+  /** What a goal that isn't set yet counts at first. */
+  startUnit?: GoalUnit;
   onDone?: () => void;
 }) {
   const [year, setYear] = useState(goalYearFirst(thisYear, own, upcoming));
   const goalOf = (y: number) => (y === upcoming?.year ? upcoming.goal : own);
   const current = goalOf(year);
-  const [unit, setUnit] = useState<GoalUnit>(current?.unit ?? "books");
-  const [target, setTarget] = useState(String(current?.target ?? GOAL_LIMITS.books.suggest));
+  const [unit, setUnit] = useState<GoalUnit>(current?.unit ?? startUnit);
+  const [target, setTarget] = useState(String(current?.target ?? GOAL_LIMITS[startUnit].suggest));
   // Until the number is typed in, switching the unit suggests a number that suits it, and
   // switching the year shows that year's goal.
   const [typed, setTyped] = useState(false);
@@ -148,8 +151,8 @@ export function GoalForm({
                   setYear(next);
                   if (typed) return;
                   const goal = goalOf(next);
-                  setUnit(goal?.unit ?? "books");
-                  setTarget(String(goal?.target ?? GOAL_LIMITS.books.suggest));
+                  setUnit(goal?.unit ?? startUnit);
+                  setTarget(String(goal?.target ?? GOAL_LIMITS[startUnit].suggest));
                 }}
                 aria-label="Year"
                 className={selectClass}

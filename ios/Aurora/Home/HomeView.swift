@@ -34,9 +34,13 @@ struct HomeView: View {
     /// For "Invite a friend or your club": logged anything yet, and put the card away?
     @State private var invitePrompt: (hasLogged: Bool, done: Bool)?
     @State private var startingClub = false
-    /// The new year whose goal is being set, from the goal card. Here and not on the card, which
-    /// goes away as the goal is saved.
+    /// The new year whose goal is being set in pages or hours, from the goal card. Here and not on
+    /// the card, which goes away as the goal is saved.
     @State private var settingGoal: GoalYear?
+    /// The goal in books just set on that card, which stays to show it until you leave Home.
+    @State private var goalJustSet: GoalYear?
+    /// The number picked on it so far.
+    @State private var pickedGoal: Int?
     @State private var importingBooks = false
     /// Find friends, from Getting started. Closing it comes back to Home.
     @State private var findingFriends = false
@@ -107,6 +111,7 @@ struct HomeView: View {
             }
             .task { await shelf.load() }
             .task { await loadSocial() }
+            .onDisappear { (goalJustSet, pickedGoal) = (nil, nil) }
             .task(id: BookClubLoad(bookId: shelf.reading.first?.bookId, loads: socialLoads)) { await loadBookClub() }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { otherAudioPlaying = ListeningNudge.otherAudioPlaying }
@@ -164,7 +169,15 @@ struct HomeView: View {
                 }
             }
             .sheet(item: $settingGoal) { year in
-                GoalEditor(api: api, years: [year]) { await shelf.refreshEverything() }
+                GoalEditor(api: api, years: [year], startUnit: .pages) {
+                    await shelf.refreshEverything()
+                    // The card stays for a goal in books; one in pages or hours is on This week.
+                    let goal = shelf.stats?.goalChoice(for: year.year)
+                    Motion.run {
+                        pickedGoal = nil
+                        goalJustSet = goal?.unit == .books ? GoalYear(year: year.year, goal: goal, startsLater: year.startsLater) : nil
+                    }
+                }
             }
             .sheet(isPresented: $arranging) {
                 ArrangeHomeSheet(api: api, current: arrangement) { saved in
@@ -423,6 +436,7 @@ struct HomeView: View {
     }
 
     private var flatScroll: AnyView {
+    ScrollViewReader { page in
     ScrollView {
         VStack(alignment: .leading, spacing: 28) {
             brandBar
@@ -443,6 +457,7 @@ struct HomeView: View {
                 let strips = HomeArrangement.stripCount(cards)
                 ForEach(cards.prefix(strips)) { card($0) }
                 listeningNudge
+                goalCard
                 firstDayCard
                 arrangedGrid(Array(cards.dropFirst(strips)))
             }
@@ -455,6 +470,11 @@ struct HomeView: View {
         .padding(.top, 8)
         .padding(.bottom, 32)
         .toTopOnTabTap()
+    }
+    // The button that sets the goal is at its card's foot, and the card gets shorter: back up to its title.
+    .onChange(of: goalJustSet) { _, goal in
+        if goal != nil { Motion.run { page.scrollTo(GoalPromptCard.titleID) } }
+    }
     }
     .boxed()
     }
@@ -520,7 +540,7 @@ struct HomeView: View {
                 // beside it (Connor, 2026-12-22).
                 if !shelf.upNext.isEmpty { upNext }
             } else {
-                if betweenBooks { firstDayCard }
+                if betweenBooks { goalCard; firstDayCard }
                 HStack(alignment: .top, spacing: 20) {
                     homeColumn { currentRead(fillsHeight: hasStats) }
                     homeColumn {
@@ -559,14 +579,15 @@ struct HomeView: View {
 
     /// The book, then what sits under it. Between books the first-day card comes first.
     @ViewBuilder private func bookAndNews(_ strips: [HomeCard]) -> some View {
-        if betweenBooks { firstDayCard }
+        if betweenBooks { goalCard; firstDayCard }
         currentRead()
         underBook(strips)
     }
 
-    /// Under Continue reading: your cheers, the news cards, the short strips that follow the
+    /// Under Continue reading: the goal card at New Year, your cheers, the news cards, the short strips that follow the
     /// book, and (with a book on the go) the first-day card.
     @ViewBuilder private func underBook(_ strips: [HomeCard]) -> some View {
+        if !betweenBooks { goalCard }
         if !cheers.isEmpty { cheersList }
         news(showsUpdate: !showsUpdateAboveBook)
         ForEach(strips) { card($0) }
@@ -591,19 +612,46 @@ struct HomeView: View {
         .boxed()
     }
 
+    /// At New Year, until the year has a goal or the card is closed; and then the goal just set on it.
+    private var goalCard: AnyView {
+        Group {
+            if let year = goalJustSet?.year ?? shelf.goalPrompt {
+                let startsLater = year > (shelf.stats?.year.year ?? year)
+                // An issue of a comic doesn't count toward a goal in books.
+                let book = shelf.reading.first.flatMap { $0.book.comicKind == "issue" ? nil : GoalShelf.Current(title: $0.book.title, percent: $0.progressPercent) }
+                GoalPromptCard(year: year, startsLater: startsLater, lastYear: shelf.stats?.finishedLastYear,
+                               finished: startsLater ? 0 : shelf.stats?.year.booksFinished ?? 0, book: book,
+                               goal: goalJustSet?.goal?.target, picked: $pickedGoal) { books in
+                    let goal = YearGoalChoice(unit: .books, target: books)
+                    try await api.setYearlyGoal(year: year, goal: goal)
+                    Haptics.success()
+                    Motion.run {
+                        goalJustSet = GoalYear(year: year, goal: goal, startsLater: startsLater)
+                        pickedGoal = nil
+                        shelf.goalWasSet()
+                    }
+                    Task { await shelf.refreshEverything() }
+                } onOtherUnit: {
+                    settingGoal = GoalYear(year: year, goal: goalJustSet?.goal, startsLater: startsLater)
+                } onClose: {
+                    Motion.run {
+                        if goalJustSet == nil { shelf.closeGoalPrompt() }
+                        (goalJustSet, pickedGoal) = (nil, nil)
+                    }
+                }
+            }
+        }
+        .boxed()
+    }
+
+    private var showsGoalCard: Bool { goalJustSet != nil || shelf.goalPrompt != nil }
+
     /// One card that asks something at a time: at New Year the goal comes first, then after the
     /// first log the invite card stands in for Getting started, which comes back once it's closed
     /// (as on the website). They wait for the stats, which say whether to ask for a goal.
     private var firstDayCard: AnyView {
         Group {
-            if let year = shelf.goalPrompt {
-                let startsLater = year > (shelf.stats?.year.year ?? year)
-                GoalPromptCard(year: year, startsLater: startsLater) {
-                    settingGoal = GoalYear(year: year, startsLater: startsLater)
-                } onClose: {
-                    Motion.run { shelf.closeGoalPrompt() }
-                }
-            } else if let clubs, let friendCount, !shelf.isLoading, shelf.stats != nil || shelf.settledVersion > 0 {
+            if !showsGoalCard, let clubs, let friendCount, !shelf.isLoading, shelf.stats != nil || shelf.settledVersion > 0 {
                 if let invitePrompt, let username = shelf.username, showsInvitePrompt {
                     InvitePromptCard(username: username, club: InvitePromptCard.clubTarget(clubs)) { target in
                         switch target {
@@ -852,7 +900,7 @@ struct HomeView: View {
     private func thisWeek(fillsHeight: Bool = false) -> AnyView {
         Group {
             if let stats = shelf.stats {
-                ThisWeekCard(stats: stats, showsLink: true, asksForGoal: shelf.goalPrompt == nil, almost: almost,
+                ThisWeekCard(stats: stats, showsLink: true, asksForGoal: !showsGoalCard, almost: almost,
                              username: shelf.username, fillsHeight: fillsHeight,
                              isCompact: HomeLayout.compactWeek(width: width, largeText: typeSize.isAccessibilitySize))
             } else if let almost, almost.next != nil, let username = shelf.username {
@@ -1161,37 +1209,6 @@ struct InvitePromptCard: View {
             Button(club == .start ? "Start a club" : "Invite your club") { openClub(club) }
                 .buttonStyle(.smallPill)
         }
-    }
-}
-
-/// "Set your 2027 reading goal", in December and January; the same card and words as the website's
-/// GoalPrompt. It goes once the year has a goal, or when closed (which puts it away on the website too).
-struct GoalPromptCard: View {
-    let year: Int
-    let startsLater: Bool
-    let onSet: () -> Void
-    let onClose: () -> Void
-
-    static func text(startsLater: Bool) -> String {
-        startsLater
-            ? "Pick a number of books, pages or hours for the year. It starts January 1."
-            : "Pick a number of books, pages or hours for the year, and we'll tell you if you're on pace."
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Set your \(String(year)) reading goal").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                Spacer()
-                CardCloseButton(label: "Hide reading goal card", action: onClose)
-            }
-            Text(Self.text(startsLater: startsLater))
-                .font(.subheadline).foregroundStyle(Theme.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Set a goal", action: onSet).buttonStyle(.smallPill(selected: true))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassPanel()
     }
 }
 
