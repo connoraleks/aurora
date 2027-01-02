@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -38,6 +39,7 @@ import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.ClubTab
 import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
 import live.bookworms.rules.PlateInk
@@ -76,10 +78,17 @@ class ClubPictures {
     @OptIn(ExperimentalTestApi::class)
     private fun ComposeUiTest.typed(field: String, words: String) = onNode(hasSetTextAction() and hasText(field)).performTextInput(words)
 
-    private fun club(name: String, until: String = "Tidewater", id: String = "tide", to: String? = null) = picture(name, until = hasText(until), then = {
+    private fun club(name: String, until: String = "Tidewater", id: String = "tide", tab: ClubTab? = null, to: String? = null) = picture(name, until = hasText(until), then = {
+        if (tab != null) opens(tab)
         if (to != null) onNode(hasText(to)).performScrollTo()
     }) {
         MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey(id)) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun ComposeUiTest.opens(tab: ClubTab) {
+        onNode(isSelectable() and hasText(tab.label)).performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
     }
 
     private fun wears(look: ClubLook) {
@@ -101,18 +110,18 @@ class ClubPictures {
         club("club-your-turn", to = "Polls")
     }
 
-    @Test fun `when it meets next`() = club("club-meets", to = "Club room")
+    @Test fun `when it meets next`() = club("club-meets", to = "Next meeting")
 
-    @Test fun `its room, and the books they have in common`() = club("club-room", to = "The club finished Persuasion")
+    @Test fun `its room, and the books they have in common`() = club("club-room", tab = ClubTab.Shelf)
 
-    @Test fun `and who read those`() = club("club-common", to = "Three of you have read Middlemarch")
+    @Test fun `and who read those`() = club("club-common", tab = ClubTab.Shelf, to = "Three of you have read Middlemarch")
 
-    @Test fun `and its members`() = club("club-members", to = "Members")
+    @Test fun `and its members`() = club("club-members", tab = ClubTab.Members)
 
     @Test fun `what it earned, and next year's goal`() {
         service.goals = mapOf("tide" to listOf(PAGES))
         service.withQuests()
-        club("club-trophies", to = "0 of 50,000 pages")
+        club("club-trophies", tab = ClubTab.Members, to = "0 of 50,000 pages")
     }
 
     private fun people(name: String, to: String? = null) = picture(name, until = hasText("People"), then = {
@@ -158,7 +167,8 @@ class ClubPictures {
     }
 
     @OptIn(ExperimentalTestApi::class)
-    @Test fun `inviting people`() = picture("club-invite", until = hasText("Members"), then = {
+    @Test fun `inviting people`() = picture("club-invite", until = hasText("Tidewater"), then = {
+        opens(ClubTab.Members)
         onNode(hasClickAction() and hasText("Invite")).performSemanticsAction(SemanticsActions.OnClick)
         waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeBy(100); waitForIdle(); onAllNodes(hasText("Priya Nair")).fetchSemanticsNodes().isNotEmpty() }
     }) { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {} }

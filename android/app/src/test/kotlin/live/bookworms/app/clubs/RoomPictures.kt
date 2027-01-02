@@ -85,7 +85,10 @@ class RoomPictures {
 
     @Test fun `its card`() {
         service.drawn = card(1080, 1080, Color.rgb(28, 24, 38), Color.rgb(243, 185, 65))
-        club("club-card", "Club card", ClubKey("tide")) { opens("Club card", "Share") }
+        club("club-card", "Tidewater", ClubKey("tide")) {
+            opens("Shelf", "Club card")
+            opens("Club card", "Share")
+        }
     }
 
     @Test fun `who holds its titles`() = club("club-titles", "Superlatives", ClubPeopleKey("tide")) {

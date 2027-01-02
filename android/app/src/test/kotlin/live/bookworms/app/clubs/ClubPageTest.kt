@@ -31,6 +31,7 @@ import live.bookworms.rules.Bookplate
 import live.bookworms.rules.ClubLook
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubRole
+import live.bookworms.rules.ClubTab
 import live.bookworms.rules.Coming
 import live.bookworms.rules.Person
 import live.bookworms.rules.PlateFrame
@@ -81,6 +82,7 @@ class ClubPageTest : OnClubs() {
         assertTrue(has(hasText("Ines Duarte")))
         assertTrue("the line for whoever can't see it", has(hasContentDescription("Ana Reyes 71%, You 41%, Leo Park 12%")))
         assertTrue(has(hasText("You're at 41% · Ana Reyes leads at 71%")))
+        turnTo(ClubTab.Shelf)
         for (number in listOf("3 club books done", "124 books read", "21 in common", "17 days together")) assertTrue(number, has(hasContentDescription(number)))
         page.everyTargetIsBigEnough()
     }
@@ -90,7 +92,7 @@ class ClubPageTest : OnClubs() {
         show()
         appears("Next meeting")
         fun top(words: String) = page.onNode(hasText(words)).fetchSemanticsNode().positionInRoot.y
-        assertTrue(top("Next meeting") < top("Club room"))
+        assertTrue(top("Next meeting") < top("Polls"))
         assertFalse("only the next one", has(hasText("Book club")))
         page.onNode(hasText("Going") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         until { service.meetings.first { it.id == "m-1" }.answerOf(ME) == Coming.Going }
@@ -120,7 +122,8 @@ class ClubPageTest : OnClubs() {
 
     @Test fun `its members with where they are, and what they are in it`() {
         show()
-        appears("Members")
+        appears("Tidewater")
+        turnTo(ClubTab.Members)
         for (line in listOf("At 41%", "At 71%", "At 12%", "Founder", "Admin", "Joined December 2026")) assertTrue(line, has(hasText(line)))
         assertTrue(has(hasText("Former member")))
         page.onNode(hasText("Leo Park") and hasText("At 12%")).performSemanticsAction(SemanticsActions.OnClick)
@@ -132,7 +135,8 @@ class ClubPageTest : OnClubs() {
 
     @Test fun `who runs it can invite people from here`() {
         show()
-        appears("Members")
+        appears("Tidewater")
+        turnTo(ClubTab.Members)
         button("Invite").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("invite to tide"), opened)
         page.everyTargetIsBigEnough()
@@ -141,18 +145,18 @@ class ClubPageTest : OnClubs() {
     @Test fun `a member can't invite anybody`() {
         tide { it.copy(role = ClubRole.Member) }
         show()
-        appears("Members")
+        appears("Tidewater")
+        turnTo(ClubTab.Members)
+        assertTrue(has(hasText("Founder")))
         assertFalse(has(hasText("Invite")))
         called("Club settings").performClick()
         assertEquals(listOf("settings of tide"), opened)
     }
 
-    @Test fun `reports that wait come before the club's own cards, for who runs it`() {
+    @Test fun `reports that wait, for who runs it`() {
         service.withReports()
         show()
         appears("4 reports to look at")
-        fun top(words: String) = page.onNode(hasText(words)).fetchSemanticsNode().positionInRoot.y
-        assertTrue(top("Reports") < top("Club room") && top("Club room") < top("Members"))
         page.onNode(hasText("4 reports to look at")).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("reports of tide"), opened)
         page.everyTargetIsBigEnough()
@@ -160,21 +164,23 @@ class ClubPageTest : OnClubs() {
 
     @Test fun `with none waiting there's no row, and a member never has one`() {
         show()
-        appears("Members")
+        appears("Set a date")
         assertFalse(has(hasText("Reports")))
         service.withReports()
         tide { it.copy(role = ClubRole.Member) }
         later { model.load() }
-        until { !has(hasText("Invite")) }
+        goes("Set a date")
         assertFalse(has(says("to look at")))
     }
 
-    @Test fun `six of a larger club, and the way to all of them`() {
-        tide { it.copy(members = it.members + (1..5).map { n -> ClubMember("m$n", ClubRole.Member, "2026-12-20T10:00:00+00:00", Person("m$n", "m$n", "Reader $n")) }) }
+    @Test fun `twelve of a larger club, and the way to all of them`() {
+        tide { it.copy(members = it.members + (1..11).map { n -> ClubMember("m$n", ClubRole.Member, "2026-12-20T10:00:00+00:00", Person("m$n", "m$n", "Reader $n")) }) }
         show()
-        appears("Reader 2")
-        assertFalse(has(hasText("Reader 3")))
-        page.onNode(hasText("All 9 members")).performSemanticsAction(SemanticsActions.OnClick)
+        appears("Tidewater")
+        turnTo(ClubTab.Members)
+        appears("Reader 8")
+        assertFalse(has(hasText("Reader 9")))
+        page.onNode(hasText("All 15 members")).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("people of tide"), opened)
     }
 
@@ -186,6 +192,8 @@ class ClubPageTest : OnClubs() {
         later { yourBooks.refresh() }
         appears("You're in the lead at 80%")
         assertTrue(has(hasContentDescription("You 80%, Ana Reyes 71%, Leo Park 12%")))
+        assertFalse(has(says("41%")))
+        turnTo(ClubTab.Members)
         assertTrue(has(hasText("At 80%")))
         assertFalse(has(says("41%")))
     }
@@ -342,6 +350,7 @@ class ClubPageTest : OnClubs() {
         assertFalse(has(hasText("Log progress")) || has(hasText("Start reading")))
         talk().assertExists()
         assertTrue(has(hasContentDescription("You finished, Ana Reyes 71%, Leo Park 12%")))
+        turnTo(ClubTab.Members)
         assertTrue(has(hasText("Finished The Salt Road")))
     }
 
@@ -370,6 +379,7 @@ class ClubPageTest : OnClubs() {
         appears("The Salt Road")
         assertFalse(has(hasText("Nobody has logged progress yet")))
         assertTrue(has(says("out of date")))
+        turnTo(ClubTab.Members)
         assertTrue("your numbers here would be made up", has(hasText("Leo Park")) && !has(says("0%")))
     }
 
@@ -379,6 +389,7 @@ class ClubPageTest : OnClubs() {
         show()
         appears("You're at 41%")
         assertTrue(has(hasContentDescription("Ana Reyes 71%, You 41%")))
+        turnTo(ClubTab.Members)
         assertTrue(has(hasText("Leo Park") and hasText("Joined December 2026")))
         assertFalse(has(says("0%")))
     }
@@ -509,14 +520,17 @@ class ClubPageTest : OnClubs() {
         appears("The Salt Road")
         assertTrue(at("Log progress").left > at("The Salt Road").left)
         assertEquals("under the name, not under the cover", at("The Salt Road").left, at("You're at 41% · Ana Reyes leads at 71%").left, 2f)
-        assertTrue("in the middle, no wider than on the iPhone", page.onNode(hasText("Members")).fetchSemanticsNode().positionInRoot.x > 80)
+        assertTrue("in the middle, no wider than on the iPhone", page.onNode(isHeading() and hasText("Tidewater")).fetchSemanticsNode().positionInRoot.x > 40)
     }
 
     @Config(fontScale = 2f)
     @Test fun `with large text everything is still there`() {
         show()
         appears("The Salt Road")
-        for (words in listOf("Log progress", "Set a date", "Founder", "At 71%")) assertTrue(words, has(hasText(words)))
+        for (words in listOf("Log progress", "Set a date")) assertTrue(words, has(hasText(words)))
+        page.everyTargetIsBigEnough()
+        turnTo(ClubTab.Members)
+        for (words in listOf("Founder", "At 71%")) assertTrue(words, has(hasText(words)))
         page.everyTargetIsBigEnough()
     }
 }

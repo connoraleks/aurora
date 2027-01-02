@@ -1,10 +1,6 @@
 package live.bookworms.app.friends
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -13,27 +9,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -43,14 +31,11 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import coil3.compose.rememberConstraintsSizeResolver
 import java.time.Instant
-import kotlin.math.ceil
 import live.bookworms.app.data.Someone
 import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.BookplateView
-import live.bookworms.app.design.CoverArt
-import live.bookworms.app.design.OnCard
+import live.bookworms.app.design.CoverCard
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.rules.BigNumber
@@ -73,27 +58,22 @@ private const val HANGING = 0.55f
  */
 @Composable
 internal fun PageHeader(who: Someone, banner: List<SpaceBook>, numbers: List<BigNumber>, covers: Boolean, now: Instant, open: (BigNumber.Opens) -> Unit, club: (id: String) -> Unit, under: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
-    val accent = Theme.card.accent
     val over = banner.isNotEmpty()
-    Box(Modifier.fillMaxWidth().clip(shape).background(Theme.card.surface).border(1.dp, accent.copy(alpha = 0.45f), shape)) {
-        if (over) Banner(banner) else Box(Modifier.fillMaxWidth().height(4.dp).background(accent))
-        OnCard {
-            Column(Modifier.fillMaxWidth().padding(Inset).padding(top = if (over) BannerHeight - OnBanner * HANGING - Inset else 0.dp), Arrangement.spacedBy(12.dp)) {
-                val top = @Composable {
-                    Picture(who, over)
-                    Names(who)
-                }
-                if (over || Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { top() } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { top() }
-                who.space.status?.let { Status(it, covers, now) }
-                who.bio?.let { Text(it, color = Theme.colors.inkMuted) }
-                if (who.clubs.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text("You're both in", color = Theme.colors.inkMuted, style = Theme.callout)
-                    for (one in who.clubs) SmallPill(one.name, { club(one.id) })
-                }
-                if (numbers.isNotEmpty()) BigNumbers(numbers, open)
-                under()
+    CoverCard(banner, BannerHeight) {
+        Column(Modifier.fillMaxWidth().padding(Inset).padding(top = if (over) BannerHeight - OnBanner * HANGING - Inset else 0.dp), Arrangement.spacedBy(12.dp)) {
+            val top = @Composable {
+                Picture(who, over)
+                Names(who)
             }
+            if (over || Theme.largeText) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { top() } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { top() }
+            who.space.status?.let { Status(it, covers, now) }
+            who.bio?.let { Text(it, color = Theme.colors.inkMuted) }
+            if (who.clubs.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text("You're both in", color = Theme.colors.inkMuted, style = Theme.callout)
+                for (one in who.clubs) SmallPill(one.name, { club(one.id) })
+            }
+            if (numbers.isNotEmpty()) BigNumbers(numbers, open)
+            under()
         }
     }
 }
@@ -138,49 +118,6 @@ private fun Status(status: PageStatus, covers: Boolean, now: Instant) {
             if (!under) aged(Modifier.alignByBaseline())
         }
         if (under) aged(Modifier)
-    }
-}
-
-private val CoverWide = 64.dp
-private val CoverHigh = 96.dp
-private val Gap = 8.dp
-
-/** How far the rows start outside the card, so that leaning leaves no corner bare. */
-private val StartsLeft = 40.dp
-private val StartsAbove = 20.dp
-
-/** Two leaning rows of covers that fade above the name. The books themselves are further down the page. */
-@Composable
-private fun Banner(books: List<SpaceBook>) = BoxWithConstraints(
-    Modifier.fillMaxWidth().height(BannerHeight).clearAndSetSemantics {}
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = 0.92f; clip = true }
-        .drawWithContent {
-            drawContent()
-            drawRect(Brush.verticalGradient(0.2f to Color.Black, 0.62f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-        },
-) {
-    val across = ceil((maxWidth + StartsLeft * 2) / (CoverWide + Gap)).toInt()
-    // A short list goes round again. The second row carries on from the first, moved along when that would put every book under itself.
-    val shift = if (across % books.size == 0) books.size / 2 else 0
-    Column(
-        Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(-StartsLeft, -StartsAbove).graphicsLayer {
-            rotationZ = -5f
-            transformOrigin = TransformOrigin(0.2f, 0f)
-        },
-        Arrangement.spacedBy(Gap),
-    ) {
-        for (row in 0..1) Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            for (place in 0 until across) BannerCover(books[(place + row * (across + shift)) % books.size])
-        }
-    }
-}
-
-@Composable
-private fun BannerCover(book: SpaceBook) {
-    val shape = RoundedCornerShape(4.dp)
-    val space = rememberConstraintsSizeResolver()
-    Box(Modifier.size(CoverWide, CoverHigh).dropShadow(shape, Shadow(radius = 6.dp, color = Color.Black, offset = DpOffset(0.dp, 2.dp), alpha = 0.4f)).clip(shape).then(space)) {
-        CoverArt(book.title, null, book.coverUrl, space = space, words = false)
     }
 }
 

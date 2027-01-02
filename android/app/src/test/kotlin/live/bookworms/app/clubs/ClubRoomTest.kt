@@ -11,13 +11,11 @@ import java.time.ZoneOffset
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubBook
-import live.bookworms.app.data.ClubMember
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
-import live.bookworms.rules.ClubRole
+import live.bookworms.rules.ClubTab
 import live.bookworms.rules.Keepsake
-import live.bookworms.rules.Person
 import live.bookworms.rules.RoomLook
 import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SpaceBook
@@ -31,13 +29,14 @@ import org.robolectric.annotation.Config
 class ClubRoomTest : OnClubs() {
     private val model by lazy { ClubModel(service, yourClubs, copies, ME, "tide") { ZoneOffset.UTC } }
 
-    private fun show() = onClubs { ClubPage(model, ClubReads(service, yourClubs, model, "tide", notes) { "2026-12-31" }, MeetingsModel(service, model, yourClubs, store, "tide", ME, notes) { time }, yourBooks, ME, clubDoors, { time }) { opened += "back" } }
+    private fun show() = onClubs { ClubPage(model, ClubReads(service, yourClubs, model, "tide", notes) { "2026-12-31" }, MeetingsModel(service, model, yourClubs, store, "tide", ME, notes) { time }, yourBooks, ME, clubDoors, { time }) { opened += "back" } }.also {
+        appears("Tidewater")
+        turnTo(ClubTab.Shelf)
+    }
 
     private fun tide(change: (Club) -> Club) {
         service.clubPages += "tide" to change(service.clubPages.getValue("tide"))
     }
-
-    private fun crowd(size: Int) = tide { club -> club.copy(members = club.members + (1..size - club.members.size).map { ClubMember("m$it", ClubRole.Member, "2026-12-20T10:00:00+00:00", Person("m$it", "m$it", "Reader $it")) }) }
 
     private fun wide(says: String) = called(says).fetchSemanticsNode().size.width.toFloat()
     private fun open(says: String) = called(says).performSemanticsAction(SemanticsActions.OnClick)
@@ -81,27 +80,6 @@ class ClubRoomTest : OnClubs() {
         appears("Persuasion")
         assertTrue(has(hasContentDescription("Silas Marner")))
         assertFalse(has(hasContentDescription("Emma")))
-    }
-
-    @Test fun `everybody hangs in a frame that leads to them, but who isn't there anymore`() {
-        show()
-        appears("Persuasion")
-        open("Leo Park")
-        assertEquals(listOf("person leo_reads"), opened)
-        val gone = page.onNode(hasContentDescription("Former member")).fetchSemanticsNode()
-        assertFalse(gone.config.contains(SemanticsActions.OnClick))
-        assertFalse(has(says("more members")))
-    }
-
-    @Test fun `of a crowd five hang there, and the way to the rest`() {
-        crowd(100)
-        show()
-        appears("95 more members")
-        assertTrue(has(hasClickAction() and hasContentDescription("Reader 1")))
-        assertFalse(has(hasContentDescription("Reader 2")))
-        open("95 more members")
-        assertEquals(listOf("people of tide"), opened)
-        page.everyTargetIsBigEnough()
     }
 
     @Test fun `the books they have in common, with who read each`() {
@@ -161,19 +139,17 @@ class ClubRoomTest : OnClubs() {
 
     @Config(fontScale = 2f)
     @Test fun `with large text everything is still there`() {
-        crowd(7)
         show()
         appears("The club finished Persuasion")
-        for (words in listOf("2 more members", "All 21", "Three of you have read Middlemarch")) assertTrue(words, has(says(words)))
+        for (words in listOf("All 21", "Three of you have read Middlemarch")) assertTrue(words, has(says(words)))
         page.everyTargetIsBigEnough()
     }
 
     @Config(qualifiers = "w320dp-h640dp-xhdpi")
     @Test fun `all of it fits on the narrowest phone`() {
-        crowd(7)
         show()
         appears("The club finished Persuasion")
-        val edges = listOf("Persuasion", "Ulysses", "Emma", "2 more members").map { called(it).fetchSemanticsNode() } + listOf(Keepsake.Candle, Keepsake.Plant).map { page.onNode(hasContentDescription(it.says)).fetchSemanticsNode() }
+        val edges = listOf("Persuasion", "Ulysses", "Emma").map { called(it).fetchSemanticsNode() } + listOf(Keepsake.Candle, Keepsake.Plant).map { page.onNode(hasContentDescription(it.says)).fetchSemanticsNode() }
         val inside = with(page.density) { 0f..320.dp.toPx() }
         for (at in edges) assertTrue("${at.positionInRoot} ${at.size}", at.positionInRoot.x in inside && at.positionInRoot.x + at.size.width in inside && at.size.width > 20)
     }

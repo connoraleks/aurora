@@ -33,6 +33,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -66,8 +68,10 @@ private fun Frame(back: (() -> Unit)?, again: (suspend () -> Unit)?, end: (@Comp
     val top = room.calculateTopPadding()
     val scope = rememberCoroutineScope()
     var asked by remember { mutableStateOf(false) }
+    val frame = remember { PageFrame() }
     // A tab's own first page lies on what's drawn there already.
-    Box(if (bare) Modifier.fillMaxSize() else Modifier.page(glow)) {
+    Box((if (bare) Modifier.fillMaxSize() else Modifier.page(glow)).onPlaced { frame.at = it }) {
+        val page = @Composable { CompositionLocalProvider(LocalPageFrame provides frame, content = page) }
         if (again == null) {
             page()
         } else {

@@ -11,7 +11,7 @@ const none = { finished: [], current: null, upNext: [], shared: [] };
 const when = (year: number | null, month: number | null = null): ReadWhen => ({ year, month });
 const MADE = "2026-12-10";
 
-export const CLUB_TABS_CASES: SharedCases = {
+export const CLUB_TABS_CASES: Record<string, SharedCases> = {
   "club-tab-words": ask("src/domain/club-tabs.ts", [null], () => ({
     tabs: CLUB_TABS.map((tab) => tab.label as string),
     name: CLUB_TAB_WORDS.tabs as string,
