@@ -9,12 +9,14 @@ struct ThemedHeaderBackground: View {
     /// The page's accent (`PageTheme.tint`), or the app's own on an author's page.
     let tint: Color
     var banner: [SpaceBook] = []
+    /// How far down the covers reach.
+    var bannerHeight = CoverBanner.height
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         GlassFill(shape: shape)
             .overlay(alignment: .top) {
-                if banner.isEmpty { tint.frame(height: 4) } else { CoverBanner(books: banner) }
+                if banner.isEmpty { tint.frame(height: 4) } else { CoverBanner(books: banner, height: bannerHeight) }
             }
             .clipShape(shape)
             .overlay(shape.stroke(tint.opacity(0.45), lineWidth: 1))
@@ -27,6 +29,7 @@ struct ThemedHeaderBackground: View {
 struct CoverBanner: View {
     let books: [SpaceBook]
     /// How far down the card the covers reach before they have faded out.
+    var height = Self.height
     static let height: CGFloat = 116
 
     private static let cover = CGSize(width: 64, height: 96)
@@ -61,7 +64,7 @@ struct CoverBanner: View {
             .rotationEffect(.degrees(-5), anchor: UnitPoint(x: 0.2, y: 0))
             .offset(x: Self.start.x, y: Self.start.y)
         }
-        .frame(height: Self.height)
+        .frame(height: height)
         .clipped()
         .mask(LinearGradient(stops: [
             .init(color: .black, location: 0.2), .init(color: .black.opacity(0.55), location: 0.62), .init(color: .clear, location: 1),
@@ -213,7 +216,7 @@ private struct BigNumberView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(rating) stars")
             } else {
-                Text(Words.formatCount(number.value)).pageHeading(24).monospacedDigit().foregroundStyle(Theme.ink)
+                Text(number.text ?? Words.formatCount(number.value)).pageHeading(24).monospacedDigit().foregroundStyle(Theme.ink)
             }
             Text(number.label).font(.caption).foregroundStyle(Theme.inkMuted)
         }
@@ -352,6 +355,7 @@ private struct ProfileActionLabel: View {
     let iconAbove: Bool
     /// Taller than any of the symbols, and grows with the text.
     @ScaledMetric(relativeTo: .subheadline) private var iconBox: CGFloat = 22
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let layout = iconAbove ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(alignment: .center, spacing: 7))
@@ -364,7 +368,8 @@ private struct ProfileActionLabel: View {
                 .accessibilityHidden(true)
             Text(title)
                 .font((iconAbove ? Font.footnote : .subheadline).weight(.semibold))
-                .lineLimit(1)
+                // The largest text has the card's width to itself, and still needs two lines for "Add past books".
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 .minimumScaleFactor(0.75)
         }
     }

@@ -93,6 +93,9 @@ final class ClubRoomTests: XCTestCase {
         // The club's own books come first.
         XCTAssertEqual(room.stats(clubBooks: 1, now: now, zone: zone).first, BigNumber(value: 1, label: "club book done"))
         XCTAssertEqual(room.stats(clubBooks: 12, now: now, zone: zone).first, BigNumber(value: 12, label: "club books done"))
+        // A club from before Book Worms says since when.
+        let before = BigNumber(value: 2024, label: "since March", text: "2024")
+        XCTAssertEqual(room.stats(together: before, now: now, zone: zone).last, before)
         room.booksRead = 1
         room.sharedCount = 0
         room.since = "2026-12-27T15:00:00Z"
@@ -100,24 +103,24 @@ final class ClubRoomTests: XCTestCase {
     }
 
     func testTheShelfHoldsOnlyWhatTheClubReadTogetherLatestFirst() {
-        let now = book("Now"), last = book("Last"), older = book("Older"), third = book("Third"), fourth = book("Fourth")
-        XCTAssertEqual(ClubRoom.shelf(current: now, finished: []), .init())
-        XCTAssertEqual(ClubRoom.shelf(current: now, finished: [last]), .init(last: last))
-        XCTAssertEqual(ClubRoom.shelf(current: nil, finished: [last, older, third, fourth]), .init(last: last, others: [older, third]))
+        let now = book("Now"), read = (1 ... 8).map { book("Book \($0)") }
+        XCTAssertEqual(ClubRoom.shelf(current: now, finished: []), [])
+        XCTAssertEqual(ClubRoom.shelf(current: now, finished: [read[0]]), [read[0]])
+        XCTAssertEqual(ClubRoom.shelf(current: nil, finished: read), Array(read.prefix(6)))
     }
 
-    func testTheShelfLeavesOutTheBookOnTopOfThePageInAnyEdition() {
+    func testTheShelfLeavesOutTheBookBeingReadInAnyEdition() {
         let older = book("Older")
         // A book read again: the one finished before it stands there.
-        XCTAssertEqual(ClubRoom.shelf(current: book("Dune"), finished: [book("Dune"), older, book("OLDER!")]), .init(last: older))
+        XCTAssertEqual(ClubRoom.shelf(current: book("Dune"), finished: [book("Dune"), older, book("OLDER!")]), [older])
     }
 
     func testTheFavoriteAlwaysHasAPlaceOnTheShelf() {
-        let one = book("One"), two = book("Two"), three = book("Three"), four = book("Four")
-        XCTAssertEqual(ClubRoom.shelf(current: nil, finished: [one, two, three, four], favorite: four.id), .init(last: one, others: [two, four]))
-        XCTAssertEqual(ClubRoom.shelf(current: nil, finished: [one, two, three, four], favorite: two.id), .init(last: one, others: [two, three]))
-        // Being read again, it's at the top of the page.
-        XCTAssertEqual(ClubRoom.shelf(current: four, finished: [one, four], favorite: four.id), .init(last: one))
+        let read = (1 ... 8).map { book("Book \($0)") }
+        XCTAssertEqual(ClubRoom.shelf(current: nil, finished: read, favorite: read[7].id), Array(read.prefix(5)) + [read[7]])
+        XCTAssertEqual(ClubRoom.shelf(current: nil, finished: read, favorite: read[1].id), Array(read.prefix(6)))
+        // Being read again, it's on Reading.
+        XCTAssertEqual(ClubRoom.shelf(current: read[7], finished: read, favorite: read[7].id), Array(read.prefix(6)))
     }
 
     // MARK: Books from before Book Worms
@@ -154,19 +157,6 @@ final class ClubRoomTests: XCTestCase {
         XCTAssertEqual(ClubRoom.titleKey("Les Misérables!"), "les miserables")
         XCTAssertEqual(ClubRoom.titleKey("7½ Deaths"), ClubRoom.titleKey("7 1/2 Deaths"))
         XCTAssertEqual(ClubRoom.titleKey("Пикник на обочине"), "пикник на обочине")
-    }
-
-    func testPortraits() {
-        func check(_ seals: Int, _ members: Int, _ shows: (Int, Int, Int), line: UInt = #line) {
-            let shown = ClubRoom.portraits(seals: Array(0 ..< seals), members: Array(0 ..< members))
-            XCTAssertEqual(shown.seals, Array(0 ..< shows.0), line: line)
-            XCTAssertEqual(shown.members, Array(0 ..< shows.1), line: line)
-            XCTAssertEqual(shown.more, shows.2, line: line)
-        }
-        check(0, 2, (0, 2, 0))
-        check(3, 4, (2, 4, 0))
-        check(3, 5, (2, 3, 2))
-        check(0, 9, (0, 5, 4))
     }
 
     func testWhoSharesTheMostReadBook() {

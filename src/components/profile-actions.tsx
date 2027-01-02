@@ -23,7 +23,7 @@ export function ProfileActionRow({ children }: { children: React.ReactNode }) {
 export function profileActionClasses({ iconAbove = false, lead = false }: { iconAbove?: boolean; lead?: boolean } = {}) {
   return cn(
     "flex w-full min-w-0 items-center justify-center font-semibold transition-colors select-none hover:bg-surface-sunken active:bg-surface-sunken",
-    iconAbove ? "min-h-14 flex-col gap-1 py-2 text-[13px] leading-none sm:min-h-0 sm:flex-row sm:gap-2 sm:py-0 sm:text-sm" : "h-12 gap-2 text-sm",
+    iconAbove ? "min-h-14 flex-col gap-1 px-1 py-2 text-center text-[13px] leading-tight sm:min-h-0 sm:flex-row sm:gap-2 sm:py-0 sm:text-sm" : "h-12 gap-2 text-sm",
     // The card clips what hangs outside it, so the focus ring sits inside the row.
     "-outline-offset-4 sm:outline-offset-2",
     "sm:h-8 sm:w-auto sm:rounded-full! sm:border sm:px-3.5 sm:whitespace-nowrap",

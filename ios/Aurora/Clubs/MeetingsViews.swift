@@ -47,7 +47,10 @@ struct RsvpButtons: View {
 
     private var shown: RsvpResponse? { tapped ?? mine }
 
-    private let options: [(RsvpResponse, String)] = [("going", "Going"), ("maybe", "Maybe"), ("not_going", "Can't make it")]
+    private static let options: [(RsvpResponse, String)] = [("going", "Going"), ("maybe", "Maybe"), ("not_going", "Can't make it")]
+
+    /// An answer in words: "Can't make it".
+    static func label(_ response: RsvpResponse) -> String? { options.first { $0.0 == response }?.1 }
 
     var body: some View {
         // One under another when the three don't fit across (large text cut them to
@@ -59,7 +62,7 @@ struct RsvpButtons: View {
     }
 
     private var buttons: some View {
-        ForEach(options, id: \.0) { value, label in
+        ForEach(Self.options, id: \.0) { value, label in
             Button(label) {
                 let next: RsvpResponse? = shown == value ? nil : value
                 Haptics.tap()

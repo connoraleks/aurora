@@ -123,11 +123,11 @@ export function ThemeWash({ className = "-z-10", layer = "page", washed = true }
  * `banner` books (src/domain/favorite-books.ts) their covers run in a band behind the top of
  * the card and fade out above the name; without, a line in the accent.
  */
-export function ThemedHeader({ banner = [], children }: { banner?: SpaceBook[]; children: ReactNode }) {
+export function ThemedHeader({ banner = [], className, children }: { banner?: SpaceBook[]; className?: string; children: ReactNode }) {
   return (
     <header
       data-banner={banner.length > 0 || undefined}
-      className="group/header glass relative overflow-hidden rounded-[28px] p-card data-banner:pt-(--banner-h)"
+      className={cn("group/header glass relative overflow-hidden rounded-[28px] p-card data-banner:pt-(--banner-h)", className)}
       style={{ borderColor: "color-mix(in srgb, var(--page-accent) 45%, transparent)" }}
     >
       {banner.length > 0 ? <CoverBanner books={banner} /> : <div aria-hidden className="bg-page-accent absolute inset-x-0 top-0 h-1" />}

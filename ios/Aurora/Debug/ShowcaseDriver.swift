@@ -175,22 +175,27 @@ enum ShowcaseDriver {
             return [.wait(2), .tap("You're at…"), .wait(2)]
         case "club-books-more":
             return [.wait(2), .tap("You're at…"), .wait(2), .scroll(620, 0.6)]
-        // The room's own buttons (`-showcaseHome clubadmin` for all but the club card). Past books
+        // The club's other tabs, and the tabs staying at the top as Shelf scrolls.
+        case "club-shelf":
+            return [.wait(2), .tap("Shelf"), .wait(1.5)]
+        case "club-shelf-more":
+            return [.wait(2), .tap("Shelf"), .wait(1), .scroll(620, 0.6), .wait(1)]
+        // The shelf's own buttons (`-showcaseHome clubadmin` for all but the club card). Past books
         // start with two picked from what members have read.
         case "club-past":
-            return [.wait(2.5), .tap("Add past books"), .wait(3)]
+            return [.wait(2), .tap("Shelf"), .wait(1), .tap("Add past books"), .wait(3)]
         case "club-past-picked":
-            return [.wait(2.5), .tap("Add past books"), .wait(3), .tap("Pick Ember Season"), .wait(1), .tap("Pick The Glass Orchard"), .wait(1.5)]
+            return [.wait(2), .tap("Shelf"), .wait(1), .tap("Add past books"), .wait(3), .tap("Pick Ember Season"), .wait(1), .tap("Pick The Glass Orchard"), .wait(1.5)]
         // On the Books page: when the club read a book, and whether it's the favorite.
         case "club-past-change":
             return [.wait(2.5), .tap("Change Dracula"), .wait(2.5)]
         case "club-decorate":
-            return [.wait(2.5), .tap("Decorate the club room"), .wait(3)]
+            return [.wait(2), .tap("Shelf"), .wait(1), .tap("Decorate the club room"), .wait(3)]
         case "club-card":
-            return [.wait(2.5), .tap("Club card"), .wait(3)]
+            return [.wait(2), .tap("Shelf"), .wait(1), .tap("Club card"), .wait(3)]
         // Every book in common, on the club's page itself.
         case "club-common":
-            return [.wait(2.5), .scroll(620, 0.6), .wait(1), .tap("All 6"), .wait(1.5)]
+            return [.wait(2), .tap("Shelf"), .wait(1), .scroll(620, 0.6), .wait(1), .tap("All 6"), .wait(1.5)]
         // The club's library (`showcase-club-library`): a free book, the club's book with your own file,
         // one you have no file of, and "Add a free book". `-copyFixture free` lets "Read" find one.
         case "club-library-free":
@@ -213,7 +218,7 @@ enum ShowcaseDriver {
         case "club-chat":
             return [.wait(2), .tap("Chat…"), .wait(2.5)]
         case "club-people":
-            return [.wait(2), .scroll(900, 0.6), .wait(1), .tap("Members"), .wait(2)]
+            return [.wait(2), .tap("Members"), .wait(1), .tap("4 members"), .wait(2)]
         // Ways from a club to a book's page: the club page's title, an up next book, a book in
         // the vote, the discussion's title and the meeting's "Discussing …" line.
         case "club-book":
@@ -263,7 +268,7 @@ enum ShowcaseDriver {
         case "club-meeting-guest":
             return [.wait(2), .tap("Next meeting…"), .wait(2), .tap("Leo Martins"), .wait(2.5)]
         case "club-members":
-            return [.wait(2), .scroll(900, 0.6), .wait(1)]
+            return [.wait(2), .tap("Members"), .wait(1.5)]
         // Home's "Listening to …?" card (with `-showcaseListening`): switched off for good, that
         // undone, and its switch in Settings.
         case "listening-off":

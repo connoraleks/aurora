@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { pickAudibleEdition, pickShortReading } from "@/domain/audible";
+import { audibleSearches, pickAudibleEdition, pickShortReading, type AudibleCandidate } from "@/domain/audible";
 import { pause } from "@/domain/wait";
 import { fetchAudibleChaptersOrThrow, searchAudibleOrThrow } from "@/lib/audible";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -36,15 +36,19 @@ export interface AudioLookupState {
 }
 
 const RETRY_MS = 30 * 86_400_000;
-/** Lookups before this turned short recordings down, so a book without a length is asked about once more. */
-const LENGTHS_SINCE = Date.parse("2026-12-30T06:00:00Z");
+/**
+ * Lookups before this turned down short recordings (until 2026-12-30), and titles and authors
+ * written another way ("Dark Tower I", "Cixin Liu"), so a book without a length is asked about
+ * once more.
+ */
+const RULES_SINCE = Date.parse("2027-01-02T06:00:00Z");
 
 /** The same rule as app.audio_chapters_wanted in the database, plus the one more time above. */
 export function audioLookupDue(book: AudioLookupState, now = Date.now()): boolean {
   if (book.audio_chapters_source || book.comic_kind) return false;
   if (!book.audio_chapters_checked_at) return true;
   const checked = Date.parse(book.audio_chapters_checked_at);
-  return checked < now - RETRY_MS || (book.audio_seconds == null && checked < LENGTHS_SINCE);
+  return checked < now - RETRY_MS || (book.audio_seconds == null && checked < RULES_SINCE);
 }
 
 /** Looks one book up and saves what was found (or that nothing was). Throws when Audible or Audnexus can't be reached. */
@@ -52,9 +56,14 @@ async function lookUp(admin: SupabaseClient, book: DueBook): Promise<boolean> {
   let asin = book.audible_asin;
   let seconds: number | null = null;
   if (!asin) {
-    const query = [book.title, book.authors[0]].filter(Boolean).join(" ");
-    const editions = await searchAudibleOrThrow(query);
-    const full = pickAudibleEdition(book, editions);
+    const editions: AudibleCandidate[] = [];
+    let full: AudibleCandidate | null = null;
+    for (const [i, query] of audibleSearches(book).entries()) {
+      if (i > 0) await pause(250);
+      editions.push(...(await searchAudibleOrThrow(query)));
+      full = pickAudibleEdition(book, editions);
+      if (full) break;
+    }
     asin = full?.asin ?? null;
     seconds = (full ?? pickShortReading({ ...book, pages: await pagesOf(admin, book.id) }, editions))?.runtimeSeconds ?? null;
   }

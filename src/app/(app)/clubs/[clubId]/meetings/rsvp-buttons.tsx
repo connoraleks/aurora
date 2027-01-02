@@ -8,6 +8,8 @@ const OPTIONS: { value: RsvpResponse; label: string }[] = [
   { value: "not_going", label: "Can't make it" },
 ];
 
+export const RSVP_LABELS = Object.fromEntries(OPTIONS.map((o) => [o.value, o.label])) as Record<RsvpResponse, string>;
+
 /** Three RSVP buttons; the current answer is highlighted and pressing it again clears it. */
 export function RsvpButtons({ clubId, meetingId, mine }: { clubId: string; meetingId: string; mine: RsvpResponse | null }) {
   return (

@@ -94,7 +94,7 @@ export default async function ClubPeoplePage({ params }: PageProps<"/clubs/[club
             </CardBody>
           </Card>
 
-          <Card>
+          <Card id="leaderboard" className="scroll-mt-24">
             <CardHeader>
               <CardTitle>Leaderboard</CardTitle>
               <span className="text-xs text-ink-faint">This week</span>

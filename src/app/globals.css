@@ -1122,6 +1122,13 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   .cover-banner,
   [data-banner] { --banner-h: 9rem; --banner-cover: 5.5rem; --picture: 7rem; }
 }
+/* A club's is lower: its book comes first, and has to fit under this on a folded phone. */
+.club-header[data-banner],
+.club-header .cover-banner { --banner-h: 5.5rem; --picture: 5.25rem; }
+@media (min-width: 40rem) {
+  .club-header[data-banner],
+  .club-header .cover-banner { --banner-h: 6.5rem; --banner-cover: 4.5rem; --picture: 6rem; }
+}
 .cover-banner {
   position: absolute;
   inset: 0 0 auto;
@@ -1381,27 +1388,29 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 }
 
 /*
- * A club's room (src/components/club-room.tsx): a lit shelf that runs from one edge of its card to
- * the other. The light is one soft round pool that fades out inside its own box, so it never ends
+ * A club's shelf (src/components/club-room.tsx): lit boards that run from one edge of their card to
+ * the other, three books to a board on a phone and, where there is room, both boards end to end
+ * as one. The light is one soft round pool that fades out inside its own box, so it never ends
  * in a line; it falls on the wall behind what stands there and stops at the board. Everything on
- * a shelf is sized by the card's width (cqw), up to the sizes it has on the folded iPhone Duo and a
- * little over. The board's colors are the shelf's own (shelfProps).
+ * a shelf is sized by its board's width (cqw). The board runs behind the foot of what stands on
+ * it, over the months underneath. Its colors are the shelf's own (shelfProps).
  */
 .room-shelf {
   --room-light: rgb(255 232 190 / 0.4);
   --room-light-far: rgb(255 232 190 / 0.13);
-  position: relative;
-  container-type: inline-size;
+  container: room / inline-size;
   margin-inline: calc(-1 * var(--spacing-card));
 }
+.room-rows { display: flex; flex-direction: column; row-gap: 1.25rem; }
 [data-theme="paper"] .room-shelf { --room-light: rgb(255 246 224 / 0.95); --room-light-far: rgb(255 246 224 / 0.4); }
 @media (prefers-color-scheme: light) {
   [data-theme="system"] .room-shelf { --room-light: rgb(255 246 224 / 0.95); --room-light-far: rgb(255 246 224 / 0.4); }
 }
-.room-shelf::before {
+.room-row { --board: 14px; --when: 1.75rem; position: relative; flex: 1; min-width: 0; container-type: inline-size; }
+.room-row::before {
   content: "";
   position: absolute;
-  inset: -2.5rem 0 -0.5rem;
+  inset: -2.5rem 0 calc(var(--when) - 0.5rem);
   pointer-events: none;
   background: radial-gradient(closest-side, var(--room-light), var(--room-light-far) 55%, transparent);
 }
@@ -1410,38 +1419,42 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  gap: min(0.75rem, 2.4cqw);
-  /* What stands at the ends keeps clear of the card's edge. */
-  padding-inline: min(1rem, 1.5cqw);
+  gap: min(1rem, 2.8cqw);
+  padding-bottom: calc(var(--board) + var(--when));
 }
 .room-board {
-  position: relative;
-  height: 14px;
+  position: absolute;
+  inset: auto 0 var(--when);
+  height: var(--board);
   background:
     linear-gradient(var(--shelf-top) 0 2px, transparent 2px),
     linear-gradient(var(--shelf-from), var(--shelf-to));
   box-shadow: 0 1px 0 var(--shelf-edge), 0 8px 12px -4px rgb(0 0 0 / 0.4);
 }
-.room-book { position: relative; display: block; flex: none; width: min(4.5rem, 17.5cqw); }
-.room-book[data-lit] { width: min(7rem, 27.5cqw); }
+.room-place { position: relative; flex: none; width: min(6.75rem, 21cqw); }
+/* When the club read it, under the board. */
+.room-when {
+  position: absolute;
+  top: calc(100% + var(--board) + 0.5rem);
+  left: 50%;
+  translate: -50%;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
 /* The club's favorite, on the corner of its cover. */
 .room-star { position: absolute; top: -0.5rem; right: -0.5rem; z-index: 1; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: linear-gradient(135deg, #f9e5ad, var(--stamp-gold) 45%, #ab7d2c); box-shadow: 0 2px 5px rgb(0 0 0 / 0.4); }
 .room-star path { fill: #3b2a0a; stroke: none; }
-.room-empty { width: min(5.5rem, 21.5cqw); aspect-ratio: 2 / 3; margin-bottom: 4px; border: 1.5px dashed var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
-.room-keepsake { flex: none; width: min(3.25rem, 12.9cqw); filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.35)); }
-.room-seal { width: min(3.375rem, 13.9cqw); height: auto; }
-/* A member's portrait in a thin gold frame, as tall as the seals beside it. */
-.room-frame {
-  display: grid;
-  flex: none;
-  width: min(3.25rem, 13.4cqw);
-  aspect-ratio: 1 / 1.1;
-  padding: 3px;
-  border-radius: 5px;
-  background: linear-gradient(135deg, #f9e5ad, var(--stamp-gold) 45%, #ab7d2c);
-  box-shadow: 0 4px 6px rgb(0 0 0 / 0.4);
+.room-empty { display: block; aspect-ratio: 2 / 3; margin-bottom: 4px; border: 1.5px dashed var(--ink-faint); border-radius: 6px; }
+.room-keepsake { flex: none; width: min(3.25rem, 11cqw); filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.35)); }
+/* Room for both boards side by side: they meet in the middle, and the books stand in one row. */
+@container room (min-width: 44rem) {
+  .room-rows { flex-direction: row; }
+  .room-keepsake[data-inner] { display: none; }
+  .room-row:not(:only-child) .room-things { justify-content: flex-start; padding-inline-start: 0.5rem; }
+  .room-row:first-child:not(:only-child) .room-things { justify-content: flex-end; padding-inline: 0 0.5rem; }
 }
-.room-frame > * { width: 100%; height: 100%; border-radius: 3px; }
 
 /*
  * Spines view (src/components/spine-shelf.tsx): books standing spine-out in rows that wrap,

@@ -106,6 +106,8 @@ struct FavoriteBooks: Equatable {
 struct BigNumber: Equatable, Identifiable {
     let value: Int
     let label: String
+    /// Shown in place of `value`, for a year ("2024", not "2,024").
+    var text: String? = nil
     /// Set for a rating, which shows in place of `value`: "4.2" and a star.
     var stars: Double? = nil
     /// What it opens on a profile: the books it counts, or the trophies. Nil: it's only a number.
