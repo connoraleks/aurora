@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import java.time.LocalDateTime
@@ -26,6 +27,7 @@ import live.bookworms.app.shell.ClubKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.SharedBook
 import live.bookworms.rules.SpaceBook
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,5 +87,33 @@ class ClubBookPictures {
         comes("Choose for the club")
         onNode(hasText("Reading now") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         comes("moves to finished books")
+    }
+
+    private fun ComposeUiTest.press(says: String) = onAllNodes(hasClickAction() and (hasText(says) or hasContentDescription(says))).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+
+    /** From the club's own page. */
+    private fun past(name: String, then: ComposeUiTest.() -> Unit = {}) {
+        service.rooms = service.rooms.mapValues { (_, room) -> room.copy(shared = listOf("Middlemarch" to "George Eliot", "Rebecca" to "Daphne du Maurier", "The Left Hand of Darkness" to "Ursula K. Le Guin").mapIndexed { i, (title, author) -> SharedBook(SpaceBook("s$i", title, listOf(author)), List(4 - i) { "r$it" }) }) }
+        picture(name, until = hasText("Tidewater"), then = {
+            comes("Add past books")
+            press("Add past books")
+            comes("Was it as a club?")
+            then()
+        }) {
+            MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), Places().apply { clubs(); open(ClubKey("tide")) }, { LocalDateTime.ofInstant(NOON, ZoneId.systemDefault()) }) {}
+        }
+    }
+
+    @Test fun `what it may have read before`() = past("club-past-ideas")
+
+    @Test fun `some of it picked`() = past("club-past-books") {
+        press("Pick Middlemarch")
+        comes("Add 1 book")
+        press("Year, Middlemarch: Not sure")
+        comes("2026")
+        press("2026")
+        comes("Just the year")
+        press("Pick Rebecca")
+        comes("Add 2 books")
     }
 }

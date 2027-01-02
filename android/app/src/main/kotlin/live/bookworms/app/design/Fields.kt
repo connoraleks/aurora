@@ -120,9 +120,9 @@ fun FieldButton(words: String, says: String, open: () -> Unit) {
     ) { Text(words, color = Theme.card.inkMuted) }
 }
 
-/** Shows what's picked of a long list, and opens it. [none] while nothing is. */
+/** Shows what's picked of a long list, and opens it. [none] while nothing is. TalkBack [says] what it's for where the [name] alone doesn't. */
 @Composable
-fun PickField(name: String, choices: List<String>, picked: Int?, modifier: Modifier = Modifier, none: String = "Pick one", pick: (Int) -> Unit) {
+fun PickField(name: String, choices: List<String>, picked: Int?, modifier: Modifier = Modifier, none: String = "Pick one", says: String = name, enabled: Boolean = true, pick: (Int) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
     val touches = remember { MutableInteractionSource() }
@@ -130,8 +130,8 @@ fun PickField(name: String, choices: List<String>, picked: Int?, modifier: Modif
     val shown = picked?.let(choices::getOrNull)
     Row(
         modifier.fillMaxWidth().clip(shape).background(Theme.card.surface).border(if (focused) 3.dp else 1.dp, if (focused) Theme.colors.focus else Theme.card.fieldEdge, shape)
-            .clickable(touches, ripple(), role = Role.DropdownList) { open = true }
-            .semantics { contentDescription = "$name: ${shown ?: none}" }
+            .clickable(touches, ripple(), enabled, role = Role.DropdownList) { open = true }
+            .semantics { contentDescription = "$says: ${shown ?: none}" }
             .defaultMinSize(minHeight = 54.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
