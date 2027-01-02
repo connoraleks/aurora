@@ -63,6 +63,7 @@ import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.design.seen
 import live.bookworms.app.friends.ActivityStore
 import live.bookworms.app.friends.CheerBar
+import live.bookworms.app.friends.Count
 import live.bookworms.app.friends.Draft
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.Replies
@@ -100,7 +101,9 @@ internal fun TheirShelf(shelf: SharedShelf, model: ShelfPageModel, activity: Act
 
 /** What was said to a shelf, whoever's it is. */
 @Composable
-internal fun ShelfReplies(shelf: SharedShelf, model: ShelfPageModel, me: String, covers: Boolean, doors: PeopleDoors, draft: Draft, now: Instant, modifier: Modifier = Modifier) = TitledCard("Replies", modifier) {
+internal fun ShelfReplies(shelf: SharedShelf, model: ShelfPageModel, me: String, covers: Boolean, doors: PeopleDoors, draft: Draft, now: Instant, modifier: Modifier = Modifier) = TitledCard(
+    "Replies", modifier, shelf.replies.size.takeIf { it > 0 }?.let { many -> { Count(many, if (many == 1) "reply" else "replies") } },
+) {
     Replies(
         shelf.replies.map { Reply(it.id, it.author, it.body, it.at) }, shelf.owner, "Shelf owner", me, covers, now, draft, ReplyMoves(model::answer, model::removeReply, model::reportReply, doors.person),
         none = SharedShelves.noReplies(shelf.owner.id == me, shelf.canAnswer, Words.firstName(shelf.owner.displayName)), most = SharedShelves.REPLY, write = shelf.canAnswer,

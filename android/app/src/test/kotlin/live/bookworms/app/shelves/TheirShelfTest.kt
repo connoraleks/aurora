@@ -178,13 +178,15 @@ class TheirShelfTest : OnShelf() {
         assertEquals(listOf("takeBackSuggestion mine"), asked("takeBack"))
     }
 
-    @Test fun `a reply goes up once the database has it, and the button counts it`() {
+    @Test fun `a reply goes up once the database has it, and the button and the card count it`() {
         open()
         appears("Reply to Ana…")
         assertTrue(has(hasText("1 reply")))
+        assertTrue(has(hasText("1") and hasContentDescription("1 reply")))
         write("Reply to Ana…", "Start with the Inn.")
         button("Reply").press()
         until { has(hasText("2 replies")) }
+        assertTrue(has(hasText("2") and hasContentDescription("2 replies")))
         assertTrue(has(hasText("Start with the Inn.")))
         assertEquals(listOf("answerShelf cozy Start with the Inn."), asked("answerShelf"))
     }
