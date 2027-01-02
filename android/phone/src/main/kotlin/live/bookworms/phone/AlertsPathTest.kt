@@ -54,8 +54,8 @@ class AlertsPathTest : PhoneTest() {
         phone.sees(By.pkg(Phone.APP).text(WORDS))
         phone.until("the alert is still there") { alerts().isEmpty() }
 
+        // The app started with the chat, over Home.
         phone.tap(By.desc("Back"))
-        phone.tap("Home")
         signOut()
         phone.until("the phone stayed on the list") { listed(reader).isEmpty() }
         alert(chat)
