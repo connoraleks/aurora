@@ -8,7 +8,8 @@ import UserNotifications
 /// Readers run it from a Shortcuts automation when Audible opens or when they take a screenshot,
 /// or from Back Tap / the Action button (Settings → Log Audible automatically shows how).
 /// Pictures that aren't a player are skipped silently, so a screenshot automation can run it on
-/// every screenshot. The result shows as a notification that opens the book.
+/// every screenshot. The result shows as a notification that opens the book; holding it shows
+/// Undo, or the answers when it has a question (AudibleNote).
 struct LogAudibleScreenshotIntent: AppIntent {
     static let title: LocalizedStringResource = "Log Audible Screenshot"
     static let description = IntentDescription(
@@ -106,14 +107,25 @@ enum AudibleScreenshotLogger {
         var books: [AudibleLog.Book] = []
         for entry in entries {
             let lists = (try? await api.chapterLists(bookId: entry.bookId))?.lists ?? Chapters.Lists()
-            books.append(AudibleLog.Book(
-                id: entry.id, percent: entry.progressPercent, totalSeconds: entry.totalSeconds,
-                isAudiobook: entry.format == "audiobook",
-                chapters: Chapters.merge(lists), audioSeconds: lists.audioSeconds
-            ))
+            books.append(book(entry, lists: lists))
         }
+        return await follow(AudibleLog.decide(text: text, books: books), entries: entries, api: api)
+    }
 
-        switch AudibleLog.decide(text: text, books: books) {
+    private static func book(_ entry: ShelfEntry, lists: Chapters.Lists = .init()) -> AudibleLog.Book {
+        AudibleLog.Book(
+            id: entry.id, title: entry.book.title, authors: entry.book.authors,
+            series: SeriesShelf.placement(entry.bookcaseSeries).map { WidgetSnapshot.Book.seriesLine(name: $0.name, position: $0.position) },
+            percent: entry.progressPercent, totalSeconds: entry.totalSeconds,
+            isAudiobook: entry.format == "audiobook",
+            chapters: Chapters.merge(lists), audioSeconds: lists.audioSeconds
+        )
+    }
+
+    /// Saves the place, or asks. `picked`: the book was just tapped on a notification, so
+    /// "already there" is said out loud.
+    private static func follow(_ outcome: AudibleLog.Outcome, entries: [ShelfEntry], api: AuroraAPI, picked: Bool = false) async -> (String?, Bool) {
+        switch outcome {
         case .notPlayer:
             return (nil, false)
         case .cantPlace(let chapter):
@@ -121,35 +133,76 @@ enum AudibleScreenshotLogger {
             return (await notify(title: "Couldn't place that screenshot",
                                 body: found + "not where it is in your book. Add the audiobook's length when you log it in Book Worms once.",
                                 bookId: nil), false)
-        case .unsure:
-            return (await notify(title: "Which book was that?",
-                                body: "That screenshot fits more than one book you're reading. Log it from the book in Book Worms.",
-                                bookId: nil), false)
-        case .alreadyThere:
+        case .which(let choices):
+            let titles = choices.map { choice in entries.first { $0.id == choice.id }?.book.title ?? "Book Worms" }
+            return (await notify(title: AudibleShare.whichBook,
+                                body: "Your screenshot could be from more than one book. Hold this to pick it.",
+                                bookId: entries.first { $0.id == choices.first?.id }?.bookId,
+                                note: .which(choices, titles: titles)), false)
+        case .alreadyThere(let id, let place):
             // Opening Audible again without listening: nothing new, and no notification to wave away.
-            return ("Already up to date.", true)
+            guard picked, let entry = entries.first(where: { $0.id == id }) else { return ("Already up to date.", true) }
+            return (await notify(title: entry.book.title, body: "Already saved at \(AudibleLog.summary(place)).", bookId: entry.bookId), true)
         case .wentBack(let id, let place):
-            let entry = entries.first { $0.id == id }
-            return (await notify(title: entry?.book.title ?? "Not saved",
-                                body: "That's earlier than your last log (\(AudibleLog.summary(place))). Open the book to move back.",
-                                bookId: entry?.bookId), false)
+            guard let entry = entries.first(where: { $0.id == id }) else { return (nil, false) }
+            return (await notify(title: entry.book.title,
+                                body: AudibleShare.earlier(place, at: entry.progressPercent) + " Hold this to move back.",
+                                bookId: entry.bookId,
+                                note: .earlier(.init(id: id, place: place), at: entry.progressPercent)), false)
         case .log(let id, let place):
             guard let entry = entries.first(where: { $0.id == id }) else { return (nil, false) }
-            do {
-                try await api.logManualProgress(
-                    entry: entry, format: "audiobook", percent: place.percent,
-                    positionSeconds: place.positionSeconds, totalSeconds: place.totalSeconds, chapter: place.chapter,
-                    mode: place.byChapter ? .chapter : .left, via: .shortcut, shownSpeed: place.speed
-                )
-            } catch {
-                return (await notify(title: "Couldn't save your place", body: ErrorText.reason(error), bookId: entry.bookId), false)
-            }
-            return (await notify(title: entry.book.title, body: "Saved your place: \(AudibleLog.summary(place))", bookId: entry.bookId), true)
+            return await save(place, to: entry, api: api)
         }
     }
 
-    /// A local notification (when the reader allowed notifications); tapping it opens the book.
-    private static func notify(title: String, body: String, bookId: UUID?, href: String? = nil) async -> String {
+    private static func save(_ place: AudibleLog.Place, to entry: ShelfEntry, api: AuroraAPI) async -> (String?, Bool) {
+        do {
+            try await api.logManualProgress(
+                entry: entry, format: "audiobook", percent: place.percent,
+                positionSeconds: place.positionSeconds, totalSeconds: place.totalSeconds, chapter: place.chapter,
+                mode: place.byChapter ? .chapter : .left, via: .shortcut, shownSpeed: place.speed
+            )
+        } catch {
+            return (await notify(title: "Couldn't save your place", body: ErrorText.reason(error), bookId: entry.bookId), false)
+        }
+        return (await notify(title: entry.book.title, body: "Saved your place: \(AudibleLog.summary(place))", bookId: entry.bookId,
+                             note: .saved(.init(id: entry.id, place: place))), true)
+    }
+
+    // MARK: - The notification's buttons
+
+    /// A button pressed on the notification (AppDelegate). What came of it is the next notification.
+    static func answer(_ button: String, to note: AudibleNote) async {
+        guard let answer = note.answer(to: button), answer != .keep, let api = AppServices.shared?.api else { return }
+        do {
+            switch answer {
+            case .keep:
+                break
+            case .undo(let choice):
+                let logs = try await api.progressEvents(shelfEntryId: choice.id)
+                    .map { (id: $0.id, format: $0.format, percent: $0.percent, position: $0.positionSeconds) }
+                if let log = AudibleNote.logId(for: choice.place, in: logs) { try await api.deleteProgressEvent(log) }
+                guard let entry = try await api.shelf().first(where: { $0.id == choice.id }) else { return }
+                let undone = AudibleShare.undone(title: entry.book.title, percent: entry.progressPercent, entryId: entry.id)
+                _ = await notify(title: undone.title, body: undone.message, bookId: entry.bookId)
+            case .save(let choice):
+                guard let entry = try await api.shelf().first(where: { $0.id == choice.id }) else { return }
+                record(await save(choice.place, to: entry, api: api))
+            case .pick(let choice):
+                let entries = try await api.shelf()
+                guard let entry = entries.first(where: { $0.id == choice.id }) else { return }
+                record(await follow(AudibleLog.settle(choice.place, in: book(entry)), entries: entries, api: api, picked: true))
+            }
+        } catch {
+            _ = await notify(title: "Couldn't change your place", body: ErrorText.reason(error), bookId: nil)
+        }
+    }
+
+    private static func record(_ result: (String?, Bool)) { AudibleLogStatus.record(result.1 ? .saved : .notSaved) }
+
+    /// A local notification (when the reader allowed notifications); tapping it opens the book,
+    /// and holding it shows the note's buttons.
+    private static func notify(title: String, body: String, bookId: UUID?, href: String? = nil, note: AudibleNote? = nil) async -> String {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         if settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional {
@@ -157,7 +210,19 @@ enum AudibleScreenshotLogger {
             content.title = title
             content.body = body
             content.threadIdentifier = "audible-log"
-            if let path = href ?? bookId.map({ "/books/\($0.uuidString.lowercased())" }) { content.userInfo = ["href": path] }
+            if let path = href ?? bookId.map({ "/books/\($0.uuidString.lowercased())" }) { content.userInfo["href"] = path }
+            if let note {
+                content.userInfo[AudibleNote.key] = note.stored
+                content.categoryIdentifier = "audible-log"
+                // The buttons carry book titles and percents, so they're named for each note. This is
+                // the app's only category; reading it back makes sure iOS has it before the banner.
+                center.setNotificationCategories([UNNotificationCategory(
+                    identifier: "audible-log",
+                    actions: note.buttons.map { UNNotificationAction(identifier: $0.id, title: $0.title) },
+                    intentIdentifiers: []
+                )])
+                _ = await center.notificationCategories()
+            }
             // One at a time: a newer log replaces the last banner instead of stacking up.
             let request = UNNotificationRequest(identifier: "audible-log", content: content, trigger: nil)
             try? await center.add(request)

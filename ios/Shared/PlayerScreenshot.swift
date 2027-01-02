@@ -197,6 +197,13 @@ enum PlayerScreenshot {
         return reading
     }
 
+    /// The numbered chapters the screen names, as `Chapters.key` gives them ("ch:2"). Words on the
+    /// cover can be among them ("Book II of the Red Rising Trilogy" is not: it has no chapter number).
+    static func chapterKeys(_ text: String) -> Set<String> {
+        Set(text.components(separatedBy: CharacterSet(charactersIn: "\n\t"))
+            .compactMap { chapterText(tidy($0)) }.map(Chapters.key).filter { $0.hasPrefix("ch:") })
+    }
+
     /// Seconds into the audiobook: the book's time left (scaled back by speed) if the runtime
     /// is known, else chapter start plus time into it.
     static func audioPosition(_ r: Reading, chapters: [Chapters.Chapter], totalSeconds: Int?) -> Int? {

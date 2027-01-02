@@ -206,7 +206,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let href = response.notification.request.content.userInfo["href"] as? String
+        let info = response.notification.request.content.userInfo
+        // A button on the Audible screenshot's notification: done in the background, nothing opens.
+        if response.actionIdentifier != UNNotificationDefaultActionIdentifier {
+            guard let note = (info[AudibleNote.key] as? String).flatMap(AudibleNote.init(stored:)) else { return }
+            await AudibleScreenshotLogger.answer(response.actionIdentifier, to: note)
+            return
+        }
+        let href = info["href"] as? String
         await MainActor.run {
             PushRegistration.shared.openedPath = href ?? "/notifications"
             PushRegistration.shared.noteReceived()

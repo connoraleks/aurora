@@ -21,7 +21,7 @@ struct AudibleAutoLogView: View {
                     step(2, "Take a screenshot. If Audible opens its own Share sheet, close it.")
                     step(3, "Tap the screenshot's preview in the corner, then tap Share.")
                     step(4, "Pick Book Worms. If it's not in the row of apps, swipe to the end and tap More.")
-                    step(5, "Book Worms shows the chapter and percent it saved. Then tap Done and Delete Screenshot, so it doesn't stay in Photos.")
+                    step(5, "Book Worms shows the chapter and percent it saved, with an Undo. Then tap Done and Delete Screenshot, so it doesn't stay in Photos.")
                 } header: {
                     Text("How")
                 } footer: {
@@ -55,6 +55,8 @@ struct AudibleAutoLogView: View {
                 "Take the screenshot on the player, the screen with the chapter and time left, not your library.")
             tip("\"Open Book Worms first\"",
                 "Open Book Worms and sign in, so it knows which books you're reading, and mark the audiobook as reading.")
+            tip("\"Which book?\"",
+                "Nothing on the screenshot said for sure which of your books it was. Tap the right one, or None of these to save nothing.")
             tip("\"Couldn't place that screenshot\"",
                 "Log the audiobook once by hand with its length (Log progress → Audiobook), then sharing can work out the rest.")
             tip("\"Saved on this phone\"",

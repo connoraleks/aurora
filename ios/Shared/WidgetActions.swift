@@ -133,6 +133,19 @@ enum WidgetActions {
         return last
     }
 
+    /// Takes back the last log, saved or not: the snapshot goes back, and the log leaves the queue
+    /// and the server. False when `logId` isn't the last log any more. Call `flush` after it.
+    @discardableResult
+    static func takeBack(_ logId: UUID) -> Bool {
+        guard var snapshot = WidgetStore.read(), let undone = undo(logId, in: &snapshot) else { return false }
+        WidgetStore.write(snapshot, force: true)
+        WidgetStore.writePending(WidgetStore.readPending().filter { $0.id != logId })
+        // It may have been saved already (or be on its way): delete it on the server too.
+        WidgetStore.writePendingUndos(WidgetStore.readPendingUndos() + [.init(shelfEntryId: undone.entryId, createdAt: undone.at)])
+        WidgetCenter.shared.reloadAllTimelines()
+        return true
+    }
+
     /// Today counts as read: the streak no longer needs today, and today's ring fills.
     /// `effort` is pages; `minutes` is time read, for a Today ring that counts minutes.
     static func markReadToday(_ snapshot: inout WidgetSnapshot, effort: Int, minutes: Int = 0, now: Date, calendar: Calendar) {
@@ -276,14 +289,7 @@ struct UndoReadingLogIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        guard let id = UUID(uuidString: logId), var snapshot = WidgetStore.read(),
-              let undone = WidgetActions.undo(id, in: &snapshot) else { return .result() }
-        WidgetStore.write(snapshot, force: true)
-        let pending = WidgetStore.readPending()
-        WidgetStore.writePending(pending.filter { $0.id != id })
-        // It may have been saved already (or be on its way): delete it on the server too.
-        WidgetStore.writePendingUndos(WidgetStore.readPendingUndos() + [.init(shelfEntryId: undone.entryId, createdAt: undone.at)])
-        WidgetCenter.shared.reloadAllTimelines()
+        guard let id = UUID(uuidString: logId), WidgetActions.takeBack(id) else { return .result() }
         Task { @MainActor in await WidgetActions.flush() }
         return .result()
     }
