@@ -93,7 +93,7 @@ private fun GiveBookSheet(book: SpaceBook, first: String, ways: GiftWays?, find:
     CountSheet(Screen.GiveABook)
     // Android closed the app in between.
     LaunchedEffect(ways == null) { if (ways == null) find() }
-    AppSheet("Give to $first", close) {
+    AppSheet("Give to $first", close, way = "Close") {
         BesideCover(book, 64.dp) {
             Text(book.title, style = Theme.display(24))
             Text(listOfNotNull(book.authors.firstOrNull(), "$first wants to read this").joinToString(" · "), color = Theme.colors.inkMuted, style = Theme.callout)

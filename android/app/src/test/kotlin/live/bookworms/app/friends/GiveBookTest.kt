@@ -100,6 +100,8 @@ class GiveBookTest : OnPeople() {
         assertEquals("https://bookshop.org/book/9781635577808", shadowOf(page.activity).nextStartedActivity.dataString)
         assertEquals(listOf("Store.opened · bookshop"), counted.signals)
         assertTrue(counted.screens.toString(), Screen.GiveABook in counted.screens)
+        // There's nothing in it to cancel.
+        page.onNode(hasClickAction() and hasContentDescription("Close")).assertExists()
         // Once for the menu, and once more as it's picked.
         assertEquals(List(2) { "gift book-$TITLE to ana_reads" }, gifts)
     }
