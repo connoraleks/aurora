@@ -20,6 +20,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.clubs.SHARED
+import live.bookworms.app.clubs.has
 import live.bookworms.app.discover.suggestions
 import live.bookworms.app.friends.on
 import live.bookworms.app.library.label
@@ -27,6 +28,7 @@ import live.bookworms.app.library.row
 import live.bookworms.app.search.authors
 import live.bookworms.rules.AppVersions
 import live.bookworms.rules.Author
+import live.bookworms.rules.Badges
 import live.bookworms.rules.BookGift
 import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSeries
@@ -91,6 +93,7 @@ import live.bookworms.rules.MissingBook
 import live.bookworms.rules.Moment
 import live.bookworms.rules.MyCopy
 import live.bookworms.rules.NoteKind
+import live.bookworms.rules.Notification
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.PaceGoal
 import live.bookworms.rules.PageStatus
@@ -111,6 +114,7 @@ import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.Reviews
 import live.bookworms.rules.RoomLook
+import live.bookworms.rules.Seen
 import live.bookworms.rules.SharedShelf
 import live.bookworms.rules.SharedShelves
 import live.bookworms.rules.ShelfAudience
@@ -1510,7 +1514,10 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return clearedAt
     }
 
-    override suspend fun clearCheers() = changing("clearCheers") { clearedAt = cheersGot.maxOfOrNull { it.at } }
+    override suspend fun clearCheers() = changing("clearCheers") {
+        clearedAt = cheersGot.maxOfOrNull { it.at }
+        reads("clearCheers") { it.isCheer }
+    }
 
     override suspend fun cheer(on: Cheered, cheer: Cheer, give: Boolean) {
         val name = when (on) {
@@ -1663,7 +1670,36 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
 
     override suspend fun unblock(userId: String) = changing("unblock $userId") { blockedIds -= userId }
 
-    override suspend fun active() = ask("active")
+    /** What's new for you, the newest first, and how many of your chats have something new. */
+    var notifications = listOf<Notification>()
+    var chatsWaiting = 0
+    private fun reads(question: String, which: (Notification) -> Boolean) {
+        notifications = notifications.map { if (it.isUnread && which(it)) it.copy(readAt = "2026-12-31T12:00:00+00:00") else it }
+        // Reading news of a cheer puts Home's cheers away, as the database does.
+        if (notifications.any { it.isCheer && it.readAt == "2026-12-31T12:00:00+00:00" } && question != "clearCheers") clearedAt = cheersGot.maxOfOrNull { it.at }
+    }
+
+    override suspend fun notifications(most: Int): List<Notification> {
+        ask("notifications $most")
+        return notifications.sortedByDescending { it.updatedAt }.take(most).also { after("notifications $most") }
+    }
+
+    override suspend fun badges(): Badges {
+        ask("badges")
+        val waiting = notifications.filter { it.isUnread }
+        return Badges(waiting.size, waiting.count(Seen.Friends::has), waiting.mapNotNull { it.clubId }.groupingBy { it }.eachCount(), chatsWaiting).also { after("badges") }
+    }
+
+    override suspend fun markRead(ids: List<String>?): Int {
+        val question = "markRead ${ids?.joinToString(" ") ?: "all"}"
+        changing(question) { reads(question) { ids == null || it.id in ids } }
+        return notifications.count { it.isUnread }
+    }
+
+    override suspend fun markSeen(where: Seen): Int {
+        changing("markSeen $where") { reads("markSeen", where::has) }
+        return notifications.count { it.isUnread }
+    }
 
     var clubs = listOf<MyClub>()
     var clubCards = mapOf<String, ClubCard>()

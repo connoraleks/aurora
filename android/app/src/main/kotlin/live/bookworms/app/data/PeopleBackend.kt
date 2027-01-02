@@ -184,7 +184,4 @@ interface PeopleBackend {
 
     /** Tells the people who run Book Worms about somebody. Twice is the same as once. */
     suspend fun report(userId: String, reason: ReportReason, details: String?)
-
-    /** Says that you're here. */
-    suspend fun active()
 }

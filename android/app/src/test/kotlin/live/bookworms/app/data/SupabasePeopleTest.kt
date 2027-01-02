@@ -395,11 +395,4 @@ class SupabasePeopleTest {
         backend.reportNote("n1", ReportReason.entries.first(), " Mean. ")
         assertEquals(json("""{"subject_type":"guestbook","subject_id":"n1","reason":"${ReportReason.entries.first().key}","details":"Mean."}"""), sent("/rest/v1/reports"))
     }
-
-    @Test fun `says that you're here by asking for what's new, as the iPhone app does`() = runBlocking {
-        val backend = signedIn()
-        service.answer("rpc/notification_badges", """{"unread":0,"messages":0,"friends":0,"clubs":0}""")
-        backend.active()
-        assertEquals(1, service.asked("rpc/notification_badges").size)
-    }
 }

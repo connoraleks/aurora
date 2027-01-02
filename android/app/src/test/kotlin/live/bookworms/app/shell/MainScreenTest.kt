@@ -148,7 +148,7 @@ class MainScreenTest {
 
     @Test fun `it says you're here`() {
         show()
-        page.waitUntil(5_000) { page.waitForIdle(); "active" in service.asked }
+        page.waitUntil(5_000) { page.waitForIdle(); "badges" in service.asked }
     }
 
     @Test fun `Social leads to all your people, and to somebody's own page, which goes everywhere once they're blocked`() {

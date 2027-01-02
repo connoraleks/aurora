@@ -120,6 +120,32 @@ class NotificationsTest {
         for (odd in listOf("{}", "null", """{"unread":null,"friends":"2","clubs":[1],"messages":-3}""")) assertEquals(odd, Badges(), of(odd))
     }
 
+    @Test fun `what's read isn't counted`() {
+        val all = Badges(9, 2, mapOf("t" to 3, "u" to 1), 4)
+        assertEquals(Badges(5, 1, mapOf("t" to 1, "u" to 1), 4), all.without(listOf(news("friend_request"), news("poll", club = "t"), news("reply", club = "t"), news("cheer"))))
+        assertEquals("read before", all, all.without(listOf(news("poll", club = "t", read = "2026-12-31T10:00:00+00:00"))))
+        assertEquals("more than were counted", Badges(0, 0, emptyMap(), 4), Badges(1, 0, mapOf("t" to 1), 4).without(List(3) { news("duel_result", club = "t") }))
+    }
+
+    @Test fun `how much more there is`() {
+        val before = Badges(5, 2, mapOf("t" to 2), 1)
+        assertEquals(Badges(2, 0, mapOf("t" to 1, "u" to 1), 0), Badges(7, 1, mapOf("t" to 3, "u" to 1), 1).over(before))
+        assertNull(before.over(before))
+        assertNull(Badges().over(before))
+    }
+
+    @Test fun `what a page shows of it`() {
+        val talk = news("reply", """{"club_book_id":"cb"}""", club = "t")
+        val posts = news("discussion", """{"club_book_id":"cb"}""", club = "t")
+        val read = news("club_read", """{"club_book_id":"cb"}""", club = "t")
+        val asks = news("friend_request")
+        fun seen(where: Seen) = listOf(talk, posts, read, asks, news("duel_accepted"), news("cheer")).filter(where::has).map { it.kind }
+        assertEquals(listOf("club_read"), seen(Seen.Club("t")))
+        assertEquals(emptyList<String>(), seen(Seen.Club("u")))
+        assertEquals(listOf("reply", "discussion"), seen(Seen.Discussion("cb")))
+        assertEquals(listOf("friend_request", "duel_accepted"), seen(Seen.Friends))
+    }
+
     @Test fun `words this version can't make sense of stop nothing`() {
         val odd = news("meeting_new", """{"title":3,"starts_at":"soon","meeting_id":["x"],"club_name":null}""")
         assertEquals("New meeting in your club: Meeting", odd.text(ZoneId.of("UTC"), true).title)

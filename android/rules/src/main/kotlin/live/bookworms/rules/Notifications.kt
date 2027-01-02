@@ -29,6 +29,10 @@ data class Notification(
     /** Whether any of these people is in it, also as one of several. */
     fun isFrom(people: Set<String>): Boolean = (data.parts?.get("actor_ids").items.map { it.text } + data.parts?.get("reviewer_id").text + data.parts?.get("owner_id").text).any { it in people }
 
+    /** What others wrote about a club's book, which its discussion shows. */
+    internal val isTalk: Boolean get() = kind == "reply" || kind == "discussion"
+    internal val isFriends: Boolean get() = kind in FRIENDS
+
     /** "now", "5m", "2h", "3d", "4w" */
     fun age(now: Instant): String {
         val ago = MeetingTimes.moment(updatedAt)?.let { Duration.between(it, now) } ?: return "now"
@@ -51,11 +55,32 @@ data class Notification(
         /** What the list asks for, which is also all that the phone keeps. */
         const val MOST = 60
 
+        private val FRIENDS = setOf("friend_request", "friend_accepted", "duel_challenge", "duel_accepted", "duel_result")
+
         /** Messages wait in Social, never in this list. */
         fun isMessage(kind: String): Boolean = kind == "message" || kind == "club_message" || kind == "message_reply"
 
         /** What Home lists: what's unread, without cheers while it has those in a line of their own ([skipCheers]). */
         fun forYou(all: List<Notification>, skipCheers: Boolean): List<Notification> = all.filter { it.isUnread && !(skipCheers && it.isCheer) }
+    }
+}
+
+/** A page that shows what some news is about, so that you needn't read it in the list as well (public.mark_notifications_read_for). */
+sealed interface Seen {
+    fun has(news: Notification): Boolean
+
+    /** Everything about it but what's said of its books. */
+    data class Club(val id: String) : Seen {
+        override fun has(news: Notification) = news.clubId == id && !news.isTalk
+    }
+
+    data class Discussion(val clubBookId: String) : Seen {
+        override fun has(news: Notification) = news.isTalk && news.data.parts?.get("club_book_id").text == clubBookId
+    }
+
+    /** Who wants to be your friend, and duels. */
+    data object Friends : Seen {
+        override fun has(news: Notification) = news.isFriends
     }
 }
 
@@ -65,6 +90,14 @@ data class Badges(val unread: Int = 0, val friends: Int = 0, val clubs: Map<Stri
 
     /** What the Social tab says. */
     val social: Int get() = inClubs + friends
+
+    /** Without these, of which only what's unread was counted. */
+    fun without(read: Collection<Notification>): Badges = read.filter { it.isUnread }.let { those ->
+        Badges((unread - those.size).coerceAtLeast(0), (friends - those.count { it.isFriends }).coerceAtLeast(0), clubs.mapValues { (club, count) -> count - those.count { it.clubId == club } }.filterValues { it > 0 }, messages)
+    }
+
+    /** By how much there's more than [before], or null when there isn't. */
+    fun over(before: Badges): Badges? = Badges((unread - before.unread).coerceAtLeast(0), (friends - before.friends).coerceAtLeast(0), clubs.mapValues { (club, count) -> count - (before.clubs[club] ?: 0) }.filterValues { it > 0 }, (messages - before.messages).coerceAtLeast(0)).takeIf { it != Badges() }
 
     companion object {
         fun of(json: JsonElement?): Badges {

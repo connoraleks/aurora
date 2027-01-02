@@ -76,7 +76,6 @@ import live.bookworms.app.book.BookPage
 import live.bookworms.app.book.ChaptersModel
 import live.bookworms.app.book.ChaptersPage
 import live.bookworms.app.clubs.ChooseClubBookSheet
-import live.bookworms.app.clubs.PastBooksSheet
 import live.bookworms.app.clubs.ClubBooksPage
 import live.bookworms.app.clubs.ClubCardSheet
 import live.bookworms.app.clubs.ClubCare
@@ -106,6 +105,7 @@ import live.bookworms.app.clubs.MeetingPage
 import live.bookworms.app.clubs.MeetingsModel
 import live.bookworms.app.clubs.MeetingsPage
 import live.bookworms.app.clubs.OpenVotes
+import live.bookworms.app.clubs.PastBooksSheet
 import live.bookworms.app.clubs.PollsModel
 import live.bookworms.app.clubs.PollsPage
 import live.bookworms.app.clubs.ShowingModel
@@ -229,6 +229,7 @@ import live.bookworms.app.news.UpdateCard
 import live.bookworms.app.news.UpdateModel
 import live.bookworms.app.news.WhatsNewPage
 import live.bookworms.app.news.newsDoor
+import live.bookworms.app.notifications.NotificationStore
 import live.bookworms.app.pick.PickVoteModel
 import live.bookworms.app.pick.PickVotePage
 import live.bookworms.app.search.ComicSheet
@@ -335,6 +336,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val instant = { now().atZone(ZoneId.systemDefault()).toInstant() }
     val news = viewModel(account) { NewsModel(backend, phone, instant) }
     val friends = viewModel(account) { FriendStore(backend, copies, account.userId, actions.notes, counts, instant) }
+    val waiting = viewModel(account) { NotificationStore(backend, friends, copies, account.userId, actions.notes, instant) }
     val activity = viewModel(account) { ActivityStore(backend, friends, copies, account.userId, actions.notes, instant) }
     val photos = viewModel(account) { AuthorPhotos(backend) }
     val covers = settings.now.collectAsStateWithLifecycle().value?.profile?.filterProfanity ?: true
@@ -411,6 +413,17 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val onlyMe = seenBy == WhoSees.OnlyMe
     val lending = remember(loans, onlyMe, now) { LendingHere(loans, onlyMe) { now().toLocalDate().toString() } }
     val clubs = viewModel(account) { ClubStore(backend, copies, account.userId, actions.notes, counts) }
+    // News came in about something the pages show: an answer to a request, a club's new member, a duel that ended.
+    LaunchedEffect(waiting) {
+        waiting.grown.collect { more ->
+            if (more.friends > 0) launch { friends.load(force = true) }
+            if (more.clubs.isNotEmpty()) launch { clubs.load(force = true) }
+            if (more.unread > 0) trophies.check()
+        }
+    }
+    // The cheers on Home and the news of them are put away together.
+    LaunchedEffect(waiting) { waiting.cheersRead.collect { activity.loadHome() } }
+    LaunchedEffect(waiting) { activity.cheersPutAway.collect { waiting.cheersCleared() } }
     /** One for each club, so what's changed on one of its pages is on the others. */
     @Composable
     fun clubOf(id: String) = viewModel(account, key = "club $id") { ClubModel(backend, clubs, copies, account.userId, id, { friends.lists.value?.blocked.orEmpty().mapTo(HashSet()) { it.id } }) }
@@ -491,7 +504,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             launch { news.look() }
             launch { atStart.look() }
             launch { newer.look() }
-            launch { friends.here() }
+            // That also says that you're here.
+            launch { waiting.load() }
             trophies.cameBack()
             if (back) launch { themes.refresh(account.userId) }
             back = true
