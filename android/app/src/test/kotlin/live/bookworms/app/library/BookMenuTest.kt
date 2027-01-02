@@ -91,7 +91,9 @@ class BookMenuTest {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true))
     private val copies = copiesHere()
     private val places = Places()
-    private var now = LocalDateTime.now()
+
+    /** The day the made-up readers live on: on a later one they'd have stopped reading, and Home would be another page. */
+    private val now = LocalDateTime.ofInstant(NOON, ZoneId.systemDefault())
 
     @Composable
     private fun App() = BookWormsTheme { MainScreen(service, copies, Account(ME, "sam@example.com"), places, { now }) {} }
@@ -201,7 +203,6 @@ class BookMenuTest {
 
     /** Leo reads Emma, and Ana The Salt Road. */
     private fun withLeo() {
-        now = LocalDateTime.ofInstant(NOON, ZoneId.systemDefault())
         service.withPeople()
     }
     private fun holdOne(title: String) {
@@ -506,16 +507,18 @@ class BookMenuTest {
 
     @Test fun `on Home the book you're in, the others and what's next all have it`() {
         service.books = listOf(row("Dune", "reading", 80.0, updated = "2026-12-05T10:00:00Z"), row("Emma", "reading", 10.0, updated = "2026-12-04T10:00:00Z"), row("Circe", "want_to_read"))
-        // With a friend, and the first steps put away, nothing stands between them.
+        // With a friend, and the first steps put away, nothing stands between them. Leo would be reading Emma too.
         service.withPeople()
+        service.readers = emptyList()
         val notes = Notes()
         GettingStarted(service, FriendStore(service, copies, ME, notes) { NOON }, ClubStore(service, copies, ME, notes) { NOON }, copies, ME, notes).hide()
         show()
         for (title in listOf("Dune", "Emma", "Circe")) {
             val what = (hasText(title) or hasContentDescription(title, substring = true)) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
             there(what)
-            page.onNode(what).performScrollTo()
-            hold(what)
+            // Scrolled to, the last one is under the tab bar, where a finger doesn't reach it.
+            page.onNode(what).performSemanticsAction(SemanticsActions.OnLongClick)
+            there(hasText("Remove from library"))
             back()
             gone(isPopup())
         }
