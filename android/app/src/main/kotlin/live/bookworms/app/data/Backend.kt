@@ -30,7 +30,7 @@ data class Providers(val apple: Boolean = false, val google: Boolean = false)
  *
  * Whatever goes wrong comes out as a [BackendError] or [UsernameTaken].
  */
-interface Backend : BookBackend, FindBackend, LibraryBackend, ShelvesBackend, StacksBackend, StatsBackend, GoalsBackend, PicturesBackend, QuotesBackend, AccountBackend, ThemeBackend, NewsBackend, PeopleBackend, ActivityBackend, TrophyBackend, MyPageBackend, ClubsBackend, ClubCareBackend, ClubBooksBackend, DiscussionBackend, MeetingsBackend, PollsBackend, WishlistsBackend, RoundsBackend, ClubLibraryBackend, ClubGoalsBackend, LeagueBackend, FriendNotesBackend, BuddyReadsBackend, LendingBackend, SharedShelvesBackend, NotificationsBackend {
+interface Backend : BookBackend, FindBackend, LibraryBackend, ShelvesBackend, StacksBackend, StatsBackend, GoalsBackend, PicturesBackend, QuotesBackend, AccountBackend, ThemeBackend, NewsBackend, PeopleBackend, ActivityBackend, TrophyBackend, MyPageBackend, ClubsBackend, ClubCareBackend, ClubBooksBackend, DiscussionBackend, MeetingsBackend, PollsBackend, WishlistsBackend, RoundsBackend, ClubLibraryBackend, ClubGoalsBackend, LeagueBackend, FriendNotesBackend, BuddyReadsBackend, LendingBackend, SharedShelvesBackend, NotificationsBackend, ChatBackend {
     val session: StateFlow<Session>
 
     /** Whether to ask this address for a password or email it a code. */
