@@ -56,6 +56,9 @@ class SharedShelfPathTest : PhoneTest() {
         assertRefused("A stranger suggested a book") { suggest(shelf, copy(owner, BOOK).getString("book_id"), stranger) }
         assertRefused("A stranger saved a copy") { calls("save_shelf_copy", stranger, "p_shelf" to shelf) }
 
+        // With an answer there, the shelf says "1 reply", and "Reply" is the button that sends one.
+        asks("POST", "rest/v1/shelf_replies", JSONObject(mapOf("collection_id" to shelf, "body" to FIRST)), owner)
+
         signIn(friend)
         phone.tap("Social")
         phone.reaches(By.text("shared a shelf"))
@@ -72,6 +75,7 @@ class SharedShelfPathTest : PhoneTest() {
         phone.fill("Reply to Agatha…", WORDS)
         phone.closeKeyboard()
         phone.tap("Reply")
+        phone.until("the reply didn't go out") { all("shelf_replies?select=body&author_id=eq.${friend.id}", friend).map { it.getString("body") } == listOf(WORDS) }
         phone.reaches(By.text(WORDS))
         phone.reaches(By.text(NOTE))
         assertFalse("They see a book that's kept private", phone.afresh().hasObject(By.textContains(PRIVATE)))
@@ -136,5 +140,6 @@ class SharedShelfPathTest : PhoneTest() {
         const val NOTE = "Start with this one"
         const val WHY = "It has the best fog"
         const val WORDS = "Reading these in order"
+        const val FIRST = "The fog gets thicker"
     }
 }

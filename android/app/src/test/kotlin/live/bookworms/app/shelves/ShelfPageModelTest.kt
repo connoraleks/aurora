@@ -26,6 +26,7 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.library.row
 import live.bookworms.rules.ReportReason
 import live.bookworms.rules.SharedShelf
 import live.bookworms.rules.ShelfAudience
@@ -162,6 +163,25 @@ class ShelfPageModelTest {
         assertEquals(listOf("Tide Charts", "The Goblin Almanac", "Kettle and Crow"), model.titles)
         assertEquals(listOf("tide", "goblin", "kettle"), model.shelf.books.map { it.copyId })
         hold.complete(Unit)
+    }
+
+    @Test fun `what you changed on another device shows once the page is asked again`() = opened("rainy") { model ->
+        val before = service.mine
+        service.mine = before.map { if (it.id == "rainy") it.copy(name = "Storms", books = listOf("tide")) else it }
+        model.load()
+        assertEquals("Storms" to listOf("Tide Charts"), model.shelf.name to model.titles)
+        service.mine = before
+        // And a book that's new in your library too.
+        service.books += row("Salt Roads", id = "new")
+        service.mine = before.map { if (it.id == "rainy") it.copy(books = it.books + "new") else it }
+        model.load()
+        assertEquals(listOf("Kettle and Crow", "Tide Charts", "Salt Roads"), model.titles)
+    }
+
+    @Test fun `one that's the same in both asks for nothing more, and a friend's never does`() = opened("rainy") { model ->
+        model.load()
+        model("cozy").load()
+        assertEquals(listOf("sharedShelf rainy", "sharedShelf cozy"), service.asked)
     }
 
     @Test fun `one of yours that this phone doesn't know yet is shown as the database has it`() = opened("cozy") {

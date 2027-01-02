@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.espresso.Espresso
 import kotlinx.coroutines.CompletableDeferred
+import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.row
@@ -363,6 +365,20 @@ class OwnShelfTest : OnShelf() {
         button("Save").press()
         until { !has(hasSetTextAction()) }
         assertTrue(has(hasText("The rain in it")))
+    }
+
+    @Test fun `while one is being saved no other is begun, so it's still there when it couldn't be`() {
+        show()
+        val hold = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("noteOnShelf")) { hold.await(); throw BackendError(500, "XX000", "no") } }
+        noting("The rain in it")
+        button("Save").press()
+        told("noteOnShelf rainy kettle 'The rain in it'")
+        called("Add a note on Tide Charts").assertIsNotEnabled()
+        hold.complete(Unit)
+        appears("Couldn't save the note. Try again.")
+        assertTrue(has(hasSetTextAction() and hasText("The rain in it")))
+        called("Add a note on Tide Charts").assertIsEnabled()
     }
 
     @Test fun `Back asks about one that's half typed, and so does another book's`() {

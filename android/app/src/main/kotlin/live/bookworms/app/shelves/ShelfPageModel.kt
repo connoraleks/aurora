@@ -85,13 +85,28 @@ class ShelfPageModel(
         merge(flowOf(Unit), moves, blocks).conflate().collect { load() }
     }
 
-    suspend fun load() = turn.withLock {
-        known.value = try {
-            val now = activity.shelf(id)
-            Page(now?.shelf, now?.at ?: 0, gone = now == null)
-        } catch (e: BackendError) {
-            known.value.copy(old = if (e.isOffline) Old.Offline else Old.Failed)
+    suspend fun load() {
+        turn.withLock {
+            known.value = try {
+                val now = activity.shelf(id)
+                Page(now?.shelf, now?.at ?: 0, gone = now == null)
+            } catch (e: BackendError) {
+                known.value.copy(old = if (e.isOffline) Old.Offline else Old.Failed)
+            }
         }
+        if (changedElsewhere()) {
+            refresh()
+            mine.load()
+        }
+    }
+
+    /** Whether the database has your shelf otherwise than this phone: you changed it on another device. */
+    private fun changedElsewhere(): Boolean {
+        val page = known.value
+        val said = page.shelf?.takeIf { page.old == null && it.viewer == ShelfViewer.Owner } ?: return false
+        val here = said.yours(mine.all.value, books.value)
+        fun SharedShelf.kept() = listOf(name, description.orEmpty(), numbered, audience, books.map { it.copyId })
+        return said.kept() != here.kept()
     }
 
     fun again() {

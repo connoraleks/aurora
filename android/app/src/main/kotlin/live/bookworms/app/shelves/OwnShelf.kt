@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
@@ -32,6 +33,7 @@ import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Problem
 import live.bookworms.app.design.Question
 import live.bookworms.app.design.RowDivider
+import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.friends.CheerCounts
@@ -143,8 +145,14 @@ private fun Books(shelf: SharedShelf, mine: MyShelves, note: NoteDraft, pickers:
                     // What's being changed stands in its box, not above it as well.
                     ShelfBookRow(if (note.copyId == id) entry.copy(note = null) else entry, if (shelf.numbered) at + 1 else null, covers, { doors.book(entry.book.id) }, hold = hold, under = {
                         if (note.copyId == id) NoteBox(note, entry.book.title) { save(id, it) }
-                        else CardAction(if (entry.note == null) "Add a note" else "Edit", Modifier.semantics { contentDescription = "${if (entry.note == null) "Add a note" else "Edit the note"} on ${entry.book.title}" }) {
-                            if (stand.any(note::waits)) next = id else write(id)
+                        else {
+                            // Not while another is on its way: the box is still that one's, in case it can't be saved.
+                            val free = !note.saving.busy
+                            TextButton(
+                                if (entry.note == null) "Add a note" else "Edit", { if (stand.any(note::waits)) next = id else write(id) },
+                                Modifier.semantics { contentDescription = "${if (entry.note == null) "Add a note" else "Edit the note"} on ${entry.book.title}" },
+                                free, if (free) Theme.colors.accent else Theme.colors.inkMuted, Theme.callout.copy(fontWeight = FontWeight.SemiBold),
+                            )
                         }
                     })
                 }
